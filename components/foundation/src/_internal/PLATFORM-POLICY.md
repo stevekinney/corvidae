@@ -74,7 +74,14 @@ A page is **unhydrated** when it has Cinder's server HTML and stylesheets and Ci
 
 One set of markup serves the unhydrated and hydrated page. There is no `static` prop, and no fallback that hydration swaps out. A fix that applies only when scripting is off, such as `@media (scripting: none)` or `<noscript>`, does not count.
 
-The first three rules are tested on every example of every component (in a browser, the images and the text the example itself writes): the server HTML by `components/examples/src/unhydrated-contract.integration.test.ts`, and the same HTML in a browser, with what its styles hide, by `components/core/browser/tests/unhydrated-contract.playwright.ts`. A component that cannot meet one records the rule and why in `unhydratedExemptions` in its `<name>.meta.json`; the rule names are `content-in-html`, `content-visible`, `field-submits` and `form-submits`. A test fails on an exemption with no reason and on one that is no longer needed. The last two rules are reviewed by hand.
+The browser test judges every image, and the text the example itself passes. It does not count as hidden:
+
+- **Closed but openable:** a closed `<details>`, `hidden="until-found"`, and a closed popover with a `popovertarget` button.
+- **For screen readers:** text in a one-pixel box, or in a zero-size clipping box that never wraps, such as a table caption.
+- **Repeated:** words the same component also shows elsewhere, and an `aria-hidden` or `inert` copy of words shown elsewhere.
+- **Swapped by width:** content shown at 375px, or once the widths the example sets are removed.
+
+The test covers the components of Cinder, Chat, Editor and Terminal. The first three rules are tested on every example of each: the server HTML by `components/examples/src/unhydrated-contract.integration.test.ts`, and the same HTML in a browser, with what its styles hide, by `components/core/browser/tests/unhydrated-contract.playwright.ts`. A component that cannot meet one records the rule and why in `unhydratedExemptions` in its `<name>.meta.json`; the rule names are `content-in-html`, `content-visible`, `field-submits` and `form-submits`. A test fails on an exemption with no reason and on one that is no longer needed. The last two rules are reviewed by hand.
 
 ## Field-control wiring
 

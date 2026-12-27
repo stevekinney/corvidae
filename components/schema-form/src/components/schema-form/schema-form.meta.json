@@ -29,6 +29,10 @@
     {
       "rule": "field-submits",
       "reason": "The field `name` names is a hidden input the script serializes into, and the visible controls have no names, so nothing a person types is submitted without a script."
+    },
+    {
+      "rule": "form-submits",
+      "reason": "Where Chat draws it to ask a structured question, its form has no method or action, so it cannot be sent without a script."
     }
   ]
 }

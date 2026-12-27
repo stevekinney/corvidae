@@ -98,13 +98,30 @@ export type RenderedExample = Example & InstrumentedExample & ServerBatchResult;
 const FIELD_ATTRIBUTES = /HTML(?:Input|Textarea|Select)Attributes/u;
 const FORM_ATTRIBUTES = /HTMLFormAttributes/u;
 
-function resolveCinderComponents() {
-  return resolvePackageComponents(CORE_ROOT, REPOSITORY_ROOT, { includeFamilies: true });
+/** The packages beside Cinder whose components keep their own examples under `src/lib`. */
+const OTHER_PACKAGES = ['chat', 'editor', 'terminal'].map((name) =>
+  join(REPOSITORY_ROOT, 'components', name),
+);
+const otherComponentRoots = OTHER_PACKAGES.map((root) => join(root, 'src', 'lib', 'components'));
+
+/** Every component the rules bind: Cinder's and the other packages'. */
+function resolveContractComponents() {
+  const cinder = resolvePackageComponents(CORE_ROOT, REPOSITORY_ROOT, { includeFamilies: true });
+  const others = OTHER_PACKAGES.flatMap((packageRoot) => {
+    const root = join(packageRoot, 'src', 'lib', 'components');
+    return readdirSync(root)
+      .filter((id) => existsSync(join(root, id, `${id}.meta.json`)))
+      .map((id) => ({ id, directory: join(root, id), packageRoot }));
+  });
+  return [
+    ...cinder.map((component) => ({ ...component, cinder: true })),
+    ...others.map((component) => ({ ...component, cinder: false })),
+  ];
 }
 
 /** Each component that records an exemption, and the rules it records, from its metadata. */
 export function declaredExemptions(): { component: string; rules: UnhydratedRule[] }[] {
-  return resolveCinderComponents().flatMap(({ id, directory }) => {
+  return resolveContractComponents().flatMap(({ id, directory }) => {
     const read = readComponentMeta(directory, id);
     const exemptions = read.ok ? read.metadata.unhydratedExemptions : undefined;
     return exemptions === undefined
@@ -113,14 +130,14 @@ export function declaredExemptions(): { component: string; rules: UnhydratedRule
   });
 }
 
-/** Every Cinder component, from its metadata, and the metadata that does not read. */
+/** Every component the rules bind, from its metadata, and the metadata that does not read. */
 export function discoverContractComponents(): {
   components: Map<string, ContractComponent>;
   errors: string[];
 } {
   const components = new Map<string, ContractComponent>();
   const errors: string[] = [];
-  for (const { id, directory, packageRoot } of resolveCinderComponents()) {
+  for (const { id, directory, packageRoot, cinder } of resolveContractComponents()) {
     const read = readComponentMeta(directory, id);
     if (!read.ok) {
       errors.push(`${id}: ${read.error.reason}`);
@@ -128,8 +145,12 @@ export function discoverContractComponents(): {
     }
     const typesPath = join(directory, `${id}.types.ts`);
     const types = existsSync(typesPath) ? readFileSync(typesPath, 'utf8') : '';
-    const schema = JSON.parse(
-      readFileSync(componentMetadataPath(packageRoot, id, 'schema'), 'utf8'),
+    // Cinder's schemas are generated before this runs, and one that is missing fails loudly. The
+    // other packages' have no form field, so their types say all this needs.
+    const schema = (
+      cinder
+        ? JSON.parse(readFileSync(componentMetadataPath(packageRoot, id, 'schema'), 'utf8'))
+        : {}
     ) as { properties?: Record<string, unknown> };
     components.set(id, {
       id,
@@ -153,7 +174,8 @@ const CONTRACT_FIXTURES = join(import.meta.dirname, '..', 'unhydrated-contract')
 
 /** Every example and contract fixture of every component, by the directory it sits in. */
 export function contractExamples(): Example[] {
-  return [...cinderExampleRoots(CORE_ROOT), CONTRACT_FIXTURES].flatMap((root) =>
+  const roots = [...cinderExampleRoots(CORE_ROOT), ...otherComponentRoots, CONTRACT_FIXTURES];
+  return roots.flatMap((root) =>
     readdirSync(root, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'examples')))
       .flatMap((entry) =>
@@ -173,9 +195,19 @@ export function contractExamples(): Example[] {
  * host's page holds only what its own fixtures import.
  */
 export async function allComponentStyles(): Promise<string> {
-  const bundle = await Bun.build({ entrypoints: [join(CORE_ROOT, 'src', 'styles', 'all.css')] });
-  const outputs = await Promise.all(bundle.outputs.map((output) => output.text()));
-  return outputs.join('\n');
+  // The other packages' components import their own stylesheets, which have no one entry point.
+  const others = otherComponentRoots.flatMap((root) =>
+    [...new Bun.Glob('**/*.css').scanSync({ cwd: root, absolute: true })].toSorted(),
+  );
+  const sheets = [join(CORE_ROOT, 'src', 'styles', 'all.css'), ...others];
+  const styles = await Promise.all(
+    sheets.map(async (sheet) => {
+      const bundle = await Bun.build({ entrypoints: [sheet] });
+      const outputs = await Promise.all(bundle.outputs.map((output) => output.text()));
+      return outputs.join('\n');
+    }),
+  );
+  return styles.join('\n');
 }
 
 /** A short, stable name for an example: `accordion/basic`. */
@@ -565,8 +597,8 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
   const hides = (element: Element) => {
     const { display, opacity, contentVisibility, overflowX, overflowY } = style(element);
     if (display === 'none' || opacity === '0' || contentVisibility === 'hidden') return true;
-    // A clipping box with no size, as a collapsed region is. One that also never wraps is text
-    // for screen readers only.
+    // A clipping box with no size, as a collapsed region is. One that also never wraps is a
+    // screen-reader caption or label, meant to be read and not seen.
     const clips = overflowX !== 'visible' || overflowY !== 'visible';
     if (!clips || (element.clientWidth > 0 && element.clientHeight > 0)) return false;
     return style(element).whiteSpace !== 'nowrap';
@@ -646,7 +678,8 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
     // A component that draws the same words twice, and lets CSS show one, hides nothing.
     const whole = element.closest(`.cinder-${component}`);
     if (seen.some((other) => other.key === key && whole?.contains(other.element))) continue;
-    // Nor does a copy kept out of use until it is wanted, as a title repeated in a sticky bar is.
+    // Nor does a copy kept out of use until it is wanted: the title a sticky bar repeats is
+    // `aria-hidden`, and its actions are `inert`, while the reader has the originals.
     const copy = element.closest('[aria-hidden="true"], [inert]') !== null;
     if (copy && seen.some((other) => other.key === key)) continue;
     const by = `<${hider.localName} class=${quoted(hider.getAttribute('class') ?? '')}>`;

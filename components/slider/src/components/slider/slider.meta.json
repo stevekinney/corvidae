@@ -31,7 +31,7 @@
   "unhydratedExemptions": [
     {
       "rule": "content-visible",
-      "reason": "With scripting off, the value readout is hidden, because nothing could update it as a thumb moves."
+      "reason": "With JavaScript off, a reader loses the number and sees only the thumb: a `@media (scripting: none)` style hides it, a kind of fix the unhydrated-page policy rules out."
     }
   ]
 }

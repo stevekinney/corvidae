@@ -20,5 +20,11 @@
   "related": ["markdown-editor"],
   "compound": {
     "parts": ["chat-composer-popover", "chat-conversation-header", "chat-conversation-list"]
-  }
+  },
+  "unhydratedExemptions": [
+    {
+      "rule": "form-submits",
+      "reason": "The field for a question you answer in your own words sits in a form with no method or action, so it cannot be sent without a script."
+    }
+  ]
 }

@@ -19,6 +19,7 @@ import {
   renderContractExamples,
   SERVER_RULES,
   unrenderedComponents,
+  untracedComponents,
 } from '../browser/fixture-support/scripts/unhydrated-contract.ts';
 
 setupHappyDom();

@@ -84,8 +84,8 @@ async function judge(page: Page, example: RenderedExample): Promise<Violation[]>
   if (!findings.some(({ rule }) => rule === 'content-visible')) {
     return violationsOf(example, findings);
   }
-  // Content one width swaps for another is not hidden: what counts is what no width shows, on a
-  // phone or with the widths the example holds its components to taken away.
+  // Content one width swaps for another is not hidden. A table's stacked sort control shows at
+  // phone width, and a tool call's duration once the example's narrow box is let go.
   const wide = page.viewportSize()!;
   await resizeAndSettle(page, NARROW);
   const atNarrow = await page.evaluate(judgeDocument, input);
