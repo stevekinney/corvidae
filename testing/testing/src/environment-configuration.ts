@@ -25,6 +25,8 @@ const schema = z.object({
     .optional()
     .meta({ env: 'CINDER_VISUAL_CAPTURE_DIRECTORY' }),
   cinderVisualDiff: z.string().optional().meta({ env: 'CINDER_VISUAL_DIFF' }),
+  // `verdana` draws a wide-font layout check in Verdana itself, on a host that has it.
+  cinderWideFont: z.string().optional().meta({ env: 'CINDER_WIDE_FONT' }),
   corvidaeNodeBinary: z.string().optional().meta({ env: 'CORVIDAE_NODE_BINARY' }),
   nodeEnv: z.string().optional().meta({ env: 'NODE_ENV' }),
   path: z.string().optional().meta({ env: 'PATH' }),
@@ -51,6 +53,7 @@ function loadEnvironment() {
     CINDER_UPDATE_SNAPSHOTS: 'cinderUpdateSnapshots',
     CINDER_VISUAL_CAPTURE_DIRECTORY: 'cinderVisualCaptureDirectory',
     CINDER_VISUAL_DIFF: 'cinderVisualDiff',
+    CINDER_WIDE_FONT: 'cinderWideFont',
     CORVIDAE_AGENT_CONTROLS_PACKAGE: 'agentControlsPackage',
     CORVIDAE_NODE_BINARY: 'corvidaeNodeBinary',
     NODE_ENV: 'nodeEnv',

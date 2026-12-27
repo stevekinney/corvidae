@@ -114,6 +114,39 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(fills.group).not.toBe(fills.page);
   });
 
+  // COR-3602: a `facts` value is the list's content, so it reads as text under its muted term.
+  test(`in ${colorScheme}, only facts draws its definition in the default text colour`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await open(page, colorScheme);
+    for (const variant of VARIANTS) {
+      const tones = await page.getByTestId(`${variant}-divided`).evaluate((host) => {
+        const probe = host.appendChild(document.createElement('span'));
+        const resolve = (color: string) => {
+          probe.style.color = color;
+          return getComputedStyle(probe).color;
+        };
+        const of = (selector: string) =>
+          getComputedStyle(
+            host.querySelector(`${selector} .cinder-_value-text`) ?? host.querySelector(selector)!,
+          ).color;
+        const result = {
+          term: getComputedStyle(host.querySelector('dt')!).color,
+          definition: of('dd'),
+          defaultText: resolve('var(--cinder-text-default)'),
+          mutedText: resolve('var(--cinder-text-muted)'),
+        };
+        probe.remove();
+        return result;
+      });
+      // Every other variant keeps the colour it had: these three already read as text.
+      const asText = ['fields', 'framed', 'facts', 'grid'].includes(variant);
+      expect.soft(tones.definition, variant).toBe(asText ? tones.defaultText : tones.mutedText);
+      if (variant === 'facts') expect(tones.term).toBe(tones.mutedText);
+    }
+  });
+
   test(`in ${colorScheme}, an undivided list has bold terms above muted definitions`, async ({
     page,
   }) => {
