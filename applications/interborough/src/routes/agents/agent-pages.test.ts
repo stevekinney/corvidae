@@ -624,7 +624,9 @@ describe('the list of agents, and the agent editor', () => {
     );
 
     await fireEvent.input(getByRole('searchbox'), { target: { value: 'agent notes' } });
-    await waitFor(() => expect(container.querySelector('[data-agent="tools"]')).toBeNull());
+    await waitFor(() =>
+      expect(container.querySelector('[data-agent="tools"]') === null).toBe(true),
+    );
     expect(container.querySelector('[data-agent="notes"]')).not.toBeNull();
   });
 

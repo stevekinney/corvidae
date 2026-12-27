@@ -6,10 +6,19 @@
  */
 import { request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test';
 
+import { readFile } from 'node:fs/promises';
+
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { AGENT_EDITOR_COPY, AGENTS_COPY } from '~/src/application/copy/agents.ts';
 import { agentDuplicatePath, agentEditPath } from '~/src/lib/agent-paths.ts';
-import { bureau, createAgentFile, readAgent, removeAgent } from './agent-support.ts';
+import {
+  agentFilePath,
+  bureau,
+  createAgentFile,
+  listedStateOf,
+  removeAgent,
+  writeAgentFileAtomically,
+} from './agent-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BARRIER_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -40,8 +49,11 @@ const STOPPED = {
     'This run can’t continue after a restart, because the record of the agent it started with can’t be read. Send the message again to start a new run.',
 } as const;
 
-/** The host at `path`, with an agent on it that a chat can start until `hold` names its payer. */
-async function prepare(request: APIRequestContext, path: string, id: string, payer?: string) {
+/**
+ * The host at `path`, with an agent on it that a chat can start until `hold` names its payer, in the
+ * file, as a person who edits it would: the Bureau refuses to save one that could not run.
+ */
+async function prepare(request: APIRequestContext, path: string, id: string) {
   const prepared = await request.get(`${E2E_BARRIER_URL}${path}`);
   expect(prepared.ok()).toBe(true);
   const { origin, workspace } = (await prepared.json()) as { origin: string; workspace: string };
@@ -52,19 +64,18 @@ async function prepare(request: APIRequestContext, path: string, id: string, pay
     model: 'codex/gpt-5',
     tools: [],
     card: [],
-    codex: { workingDirectory: workspace, ...(payer === undefined ? {} : { billing: payer }) },
+    codex: { workingDirectory: workspace },
   });
   return {
     origin,
     api,
     async hold(billing: string) {
-      const { definition, hash } = await readAgent(api, id);
-      const saved = await bureau(api, 'bureau.agents.definitions.update', {
-        id,
-        expectedHash: hash,
-        definition: { ...definition, codex: { workingDirectory: workspace, billing } },
-      });
-      expect(saved.fault).toBeUndefined();
+      const file = await agentFilePath(api, id);
+      const text = await readFile(file, 'utf8');
+      const named = text.replace(/^codex:\n/m, `codex:\n  billing: ${billing}\n`);
+      expect(named).not.toBe(text);
+      await writeAgentFileAtomically(file, named);
+      await expect.poll(() => listedStateOf(api, id)).toBe('invalid');
     },
     async close() {
       await removeAgent(api, id);
@@ -99,8 +110,9 @@ for (const width of [390, 1280]) {
       checkA11y,
     }) => {
       const id = `held-${payer}-${width}`;
-      const { origin, close } = await prepare(request, host, id, payer);
+      const { origin, api, hold, close } = await prepare(request, host, id);
       try {
+        await hold(payer);
         await resizeAndSettle(page, { width, height: 900 });
         await page.goto(`${origin}/agents`);
         const row = page.locator(`[data-state="needs-setup"]`);
@@ -133,15 +145,19 @@ for (const width of [390, 1280]) {
         await page.goto(`${origin}${agentDuplicatePath(id)}`);
         await expect(page.getByTestId('agent-codex-setup')).toContainText(SETUP.copy);
         await expect(page.getByTestId('agent-try-provider')).toHaveCount(0);
-        await expect(
-          page.getByRole('button', { name: AGENT_EDITOR_COPY.createAction }),
-        ).toBeEnabled();
+        const save = page.getByRole('button', { name: AGENT_EDITOR_COPY.createAction });
+        await expect(save).toBeEnabled();
         await checkA11y(`the copy form at ${width}px`);
         await captureForDesignReview(page, {
           route: '/agents/new',
           state: `copy-needs-setup-${payer}`,
           source: SOURCE,
         });
+
+        // It does save, before its payer can be used.
+        await save.click();
+        await expect(page).toHaveURL(/\/agents\/(?!new)[^/?]+$/);
+        await removeAgent(api, decodeURIComponent(new URL(page.url()).pathname.split('/').at(-1)!));
       } finally {
         await close();
       }
