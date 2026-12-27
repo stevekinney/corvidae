@@ -1,9 +1,9 @@
 {
   "issue": "COR-3668",
   "branch": "steve/cor-3668-remote-routing",
-  "checkedAt": "55cb0505232a648e2328ec5db81168f086bad68d",
+  "checkedAt": "64dad397c389ea0f268a3e6276c718231a43efa3",
   "briefVersion": "82232d6b9d9f",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "bulk-operations-purge.test.ts: leave nothing in the store after purgeById (four task states); leave nothing in the store after a bulk purge; the enqueue, pending-record, answer and claim races against a purge"
+      "evidence": "bulk-operations-purge.test.ts: leave nothing in the store after purgeById (four task states); leave nothing in the store after a bulk purge; stay as they were when a start under the same ID is refused (five cases); a record that cannot be read stops neither purge, purgeById nor start-new; the enqueue, pending-record, answer and claim races against a purge"
     },
     {
       "id": "AC6",
@@ -47,8 +47,8 @@
     },
     {
       "id": "AC9",
-      "status": "needs-decision",
-      "evidence": "model-workflow-recovery.test.ts: four restart tests resume a waiting and a running model workflow, neither cancelled nor reported. The last sentence, that an unregistered type is still cancelled, is not how main behaves; the test pins main's behaviour"
+      "status": "met-on-branch",
+      "evidence": "model-workflow-recovery.test.ts: four restart tests resume a waiting and a running model workflow, neither cancelled nor reported; an agent run whose type cannot be read is still classified by its input. A type nobody registered is left untouched and reported, as on main, and a test pins it"
     },
     {
       "id": "AC10",
