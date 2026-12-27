@@ -53,6 +53,7 @@
     getPrincipalStore,
     isForbidden,
     scopeGate,
+    principalQueryScope,
     scopeReason,
   } from '~/src/lib/scopes.svelte.ts';
   import QueryFaultBanner from '~/src/routes/system/query-fault-banner.svelte';
@@ -94,6 +95,7 @@
   import ManifestDiagnosticsView from './manifest-diagnostics-view.svelte';
   import type { WorkerManifestDiagnostics } from './worker-manifest-diagnostics.ts';
   import WorkerDiagnosticsSection from './worker-diagnostics-section.svelte';
+  import PairedWorkersSection from './paired-workers-section.svelte';
   import WorkersLiveStatus from './workers-live-status.svelte';
   import {
     hasProvenanceFilters,
@@ -150,6 +152,7 @@
   const principalStore = getPrincipalStore();
   const queryClient = useQueryClient();
 
+  const principalKey = $derived(JSON.stringify(principalQueryScope(principalStore.principal)));
   const locked = $derived(!principalStore.hasScope('system:read'));
   const adminGate = $derived(scopeGate(principalStore, ['system:admin']));
 
@@ -746,7 +749,16 @@
           {/snippet}
         </WorkersListDetail>
       {/if}
+    {/if}
 
+    <!-- Whatever the reads above are doing: these are the host's own records, not the server's
+         worker sessions. A new person or workspace starts it over, so nothing of the last one's
+         rows, dialogs or code is left. -->
+    {#key principalKey}
+      <PairedWorkersSection />
+    {/key}
+
+    {#if !locked && !fleetSettling && !inProcessOnly}
       <Collapsible
         lazy
         open={advancedOpen}

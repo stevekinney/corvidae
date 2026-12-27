@@ -21,6 +21,7 @@
     AUTHORIZATION_SCOPES,
     providePrincipalStore,
     type AuthorizationScope,
+    type PrincipalStore,
   } from '~/src/lib/scopes.svelte.ts';
 
   interface Props {
@@ -30,6 +31,8 @@
     /** Props forwarded to the wrapped component, for one that takes some. */
     componentProps?: Record<string, unknown>;
     principalScopes?: readonly AuthorizationScope[];
+    /** Hands the store over, for a test that changes who is signed in. */
+    onPrincipalStore?: (store: PrincipalStore) => void;
   }
 
   let {
@@ -38,6 +41,7 @@
     component: RouteComponent,
     componentProps = {},
     principalScopes,
+    onPrincipalStore,
   }: Props = $props();
 
   provideClient(untrack(() => client));
@@ -47,6 +51,7 @@
     scopes: untrack(() => principalScopes) ?? AUTHORIZATION_SCOPES,
     unauthenticatedAccess: null,
   });
+  untrack(() => onPrincipalStore?.(principalStore));
 
   // `index.svelte`'s `getFleetEventSource()` call (the Live toggle's shared
   // subscription — plan §5's one-fleet-SSE budget) needs a real provided
