@@ -153,6 +153,16 @@ export function contractExamples(): Example[] {
   );
 }
 
+/**
+ * Every component's stylesheet, as an application that imports them all has them: the fixture
+ * host's page holds only what its own fixtures import.
+ */
+export async function allComponentStyles(): Promise<string> {
+  const bundle = await Bun.build({ entrypoints: [join(CORE_ROOT, 'src', 'styles', 'all.css')] });
+  const outputs = await Promise.all(bundle.outputs.map((output) => output.text()));
+  return outputs.join('\n');
+}
+
 /** A short, stable name for an example: `accordion/basic`. */
 export function exampleName(path: string): string {
   return `${basename(dirname(dirname(path)))}/${basename(path, '.example.svelte')}`;

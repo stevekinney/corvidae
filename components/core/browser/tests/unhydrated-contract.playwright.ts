@@ -17,6 +17,7 @@ import {
   serverRenderedPage,
 } from '../../../examples/browser/fixture-support/scripts/server-rendered-page.ts';
 import {
+  allComponentStyles,
   BROWSER_RULES,
   compareExemptions,
   contractExamples,
@@ -34,10 +35,6 @@ import {
 } from '../../../examples/browser/fixture-support/scripts/unhydrated-contract.ts';
 
 const PATH = '/server-rendered/unhydrated-contract';
-// Every component's stylesheet, as an application that imports them all has them: the fixture
-// host's page holds only what its own fixtures import.
-const ALL_STYLES = new URL('../../src/styles/all.css', import.meta.url).pathname;
-
 const NARROW = { width: 375, height: 812 };
 
 /** What a finding says is hidden, without the element that hides it, which a width may change. */
@@ -61,11 +58,10 @@ test.beforeAll(async () => {
   const [examples, host, styles] = await Promise.all([
     renderContractExamples(components),
     fetchHostPage(),
-    Bun.build({ entrypoints: [ALL_STYLES] }),
+    allComponentStyles(),
   ]);
   rendered = examples;
-  const css = await Promise.all(styles.outputs.map((output) => output.text()));
-  hostPage = host.replace('</head>', () => `<style>${css.join('\n')}</style></head>`);
+  hostPage = host.replace('</head>', () => `<style>${styles}</style></head>`);
 });
 
 async function judge(page: Page, example: RenderedExample): Promise<Violation[]> {
