@@ -1776,6 +1776,7 @@ export function createBureauHandler(
                 workspaceAuthority: host.workspaceAuthority,
                 mayAccess: host.ownership.mayAccess,
                 ownerOf: (resource) => bureau.ownerOf(resource),
+                hiddenModels: host.hiddenModels,
               },
               createStartable(bureau, options.a2aAgents ?? [], options.hiddenModels),
               options.agUi,

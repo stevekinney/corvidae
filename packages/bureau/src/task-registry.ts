@@ -31,6 +31,7 @@
 import type { RuntimeIdentifiers } from '@lostgradient/lifecycle';
 import {
   type AgentInput,
+  type BillingSource,
   type JSONValue,
   type CleanupAcknowledgement,
   type CleanupAcknowledgementReason,
@@ -64,6 +65,14 @@ import {
   type TaskListingScope,
   type TaskListingSiblings,
 } from './task-list-snapshots';
+import {
+  isTaskUsage,
+  sameTaskUsage,
+  type TaskUsage,
+  taskUsageView,
+  withChildSources,
+  withInheritedAccounting,
+} from './task-usage';
 import { isTryAgentName } from './agent-try';
 import { isRunStarter, type RunStarter, startedByField } from './run-starter';
 import { runRefusalOf, type RunRefusal } from './run-refusal';
@@ -196,18 +205,6 @@ export interface TaskSettlement {
    * process's, or one the Bureau wrote), which keeps what the record holds.
    */
   readonly failure?: TaskFailure | undefined;
-}
-
-/**
- * COR-2524 — what a task's run has used and what it cost, as the record keeps it and the view
- * shows it. `costUsd` is `null`, never `0`, until a request has been priced from the model catalog:
- * a model with no price, or a run with nothing priced yet, is unknown, not free.
- */
-export interface TaskUsage {
-  readonly promptTokens: number;
-  readonly completionTokens: number;
-  readonly totalTokens: number;
-  readonly costUsd: number | null;
 }
 
 /**
@@ -379,8 +376,20 @@ export interface TaskRecord {
    * with the run's own total in the write that settles it. A settlement written by another process
    * (a cancellation, an owner-lost sweep) leaves the last figure the run recorded. Absent before the
    * run's first step, and in a record written before it was kept; the view then reads `null`.
+   *
+   * COR-3643 — a {@link TaskUsage} as stored, not judged: figures this build cannot read (a wrong
+   * count, or a value a newer build added) must not hide the run they belong to. Read it through
+   * the registry's `usageOf`, which answers `undefined` for those.
    */
-  readonly usage?: TaskUsage | undefined;
+  readonly usage?: unknown;
+  /**
+   * COR-3643 — the child runs an approved call started after the task settled that have not
+   * finished. Who they bill is not known yet, so the view adds `unknown` while one is here, and
+   * `usage` holds only what was billed. A child whose process dies stays here, and so stays
+   * unknown. Absent when none is running, and in a record written before it was kept. Stored, not
+   * judged, as `usage` is: read it through {@link lateChildrenOf}.
+   */
+  readonly lateChildren?: unknown;
   /**
    * COR-2526 — whether the task is stalled or looping, kept on the record so a process that does not
    * hold the run reads it. Absent when neither holds, and in a record written before it was kept.
@@ -868,6 +877,18 @@ export interface TaskRegistry {
    */
   recordUsage(taskId: string, usage: TaskUsage): Promise<void>;
   /**
+   * COR-3643 — adds a child run that started after its task settled, which only an approved call
+   * dispatches, to who the task billed: it reads `unknown` while the child runs, then who it
+   * `billed`. It writes only a settled record that holds a usage, and does not count as a change of
+   * the record. The children of one run may be recorded by several processes, in any order.
+   * Resolves whether the task was one.
+   */
+  recordLateChildBilling(
+    taskId: string,
+    childRunId: string,
+    billed?: readonly BillingSource[],
+  ): Promise<boolean>;
+  /**
    * COR-2534 — stores the text a model wrote about why a task failed, replacing the one it held. It
    * writes only a task that has failed, and does not count as a change of the record: it moves no
    * `revision` and leaves the run's `usage` as it was. The write is fenced on `fence`, the identity
@@ -1018,6 +1039,13 @@ export interface TaskRegistry {
    * including any that begin while it waits. A shutdown awaits it before storage closes.
    */
   flush(): Promise<void>;
+  /**
+   * COR-3643 — resolves once a settlement this process is writing for the task has landed or failed,
+   * and at once when there is none. A run's end reaches its streams in the turn the write starts, so
+   * a stream that serves the record's usage waits here. Unlike {@link flush} it waits for no other
+   * task, and for nothing the settlement is announced to.
+   */
+  settlementWritten(taskId: string): Promise<void>;
   /** The records of tasks that have not been settled: the ones a crash may have left so. */
   unsettled(): Promise<readonly TaskRecord[]>;
   /**
@@ -1333,17 +1361,6 @@ function isPendingWakeup(value: unknown): boolean {
   return isRecord(value) && typeof value['wakeAt'] === 'number' && Number.isFinite(value['wakeAt']);
 }
 
-function isTaskUsage(value: unknown): boolean {
-  if (!isRecord(value)) return false;
-  const count = (field: unknown): boolean => typeof field === 'number' && Number.isFinite(field);
-  return (
-    count(value['promptTokens']) &&
-    count(value['completionTokens']) &&
-    count(value['totalTokens']) &&
-    (value['costUsd'] === null || count(value['costUsd']))
-  );
-}
-
 function isStoredTaskAttention(value: unknown): boolean {
   return (
     isRecord(value) &&
@@ -1381,7 +1398,6 @@ function isTaskRecord(value: unknown): value is TaskRecord {
     (value['startedBy'] === undefined || isRunStarter(value['startedBy'])) &&
     (value['ownerProcess'] === undefined || typeof value['ownerProcess'] === 'string') &&
     (value['pendingWakeup'] === undefined || isPendingWakeup(value['pendingWakeup'])) &&
-    (value['usage'] === undefined || isTaskUsage(value['usage'])) &&
     (value['attention'] === undefined || isStoredTaskAttention(value['attention'])) &&
     (value['overspending'] === undefined || isTaskOverspending(value['overspending'])) &&
     (value['failure'] === undefined || isTaskFailure(value['failure'])) &&
@@ -1398,6 +1414,18 @@ function isTaskRecord(value: unknown): value is TaskRecord {
     (value['cleanupAcknowledgement'] === undefined ||
       isCleanupAcknowledgement(value['cleanupAcknowledgement']))
   );
+}
+
+/**
+ * The late children a record says are running. A damaged list does not hide the run: it reads as one
+ * child nobody can name, which never finishes, because nothing says that those it held have.
+ */
+function lateChildrenOf(record: TaskRecord): readonly string[] {
+  const stored = record.lateChildren;
+  if (stored === undefined) return [];
+  const readable =
+    Array.isArray(stored) && stored.every((child): child is string => typeof child === 'string');
+  return readable ? stored : ['unreadable'];
 }
 
 function parseRecord(key: string, raw: string): TaskRecord {
@@ -1469,6 +1497,17 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     return write;
   }
 
+  /** The settlement being written for each task, for {@link TaskRegistry.settlementWritten}. */
+  const settlementWrites = new Map<string, Promise<unknown>>();
+  function trackSettlement<T>(taskId: string, write: Promise<T>): Promise<T> {
+    settlementWrites.set(taskId, write);
+    const finished = (): void => {
+      if (settlementWrites.get(taskId) === write) settlementWrites.delete(taskId);
+    };
+    write.then(finished, finished);
+    return track(write);
+  }
+
   /**
    * The latest usage, stall or loop write queued for each task (COR-2524, COR-2526), so a task's
    * live writes apply in the order they were asked: two compare-and-swap loops racing would otherwise
@@ -1497,14 +1536,34 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     return Object.keys(kept).length === 0 ? rest : { ...rest, attention: kept };
   }
 
-  function sameUsage(left: TaskUsage | undefined, right: TaskUsage): boolean {
-    return (
-      left !== undefined &&
-      left.promptTokens === right.promptTokens &&
-      left.completionTokens === right.completionTokens &&
-      left.totalTokens === right.totalTokens &&
-      left.costUsd === right.costUsd
+  /**
+   * COR-3643 — what each task's record held before this process first wrote its usage: `undefined`
+   * for a run this process started, and what an earlier process learned for one it took over. Kept
+   * once that first write commits, so a source that no longer holds (a child still running when a
+   * step was written) is not carried from this process's own writes.
+   */
+  const inheritedUsage = new Map<string, TaskUsage | undefined>();
+
+  /** The record's usage, or `undefined` when it has none or holds one this build cannot read. */
+  function usageOf(record: TaskRecord): TaskUsage | undefined {
+    if (record.usage === undefined || isTaskUsage(record.usage)) return record.usage;
+    diagnose(
+      `Ignored the unreadable usage of task "${record.taskId}"`,
+      new Error(`The usage of task "${record.taskId}" is not one this version can read.`),
     );
+    return undefined;
+  }
+
+  /** `usage` with what the task's record held before this process, and a way to keep that. */
+  function usageWrite(taskId: string, usage: TaskUsage) {
+    let inherited: TaskUsage | undefined;
+    return {
+      over(record: TaskRecord): TaskUsage {
+        inherited = inheritedUsage.has(taskId) ? inheritedUsage.get(taskId) : usageOf(record);
+        return withInheritedAccounting(inherited, usage);
+      },
+      committed: () => void inheritedUsage.set(taskId, inherited),
+    };
   }
 
   async function read(taskId: string): Promise<TaskRecord | undefined> {
@@ -1571,6 +1630,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
 
   function viewOf(record: TaskRecord, reviews: readonly PendingReview[] | undefined): TaskView {
     const live = host.liveTask(record.taskId);
+    const usage = usageOf(record);
     const openWaits: TaskOpenWait[] = (reviews ?? []).map((review) =>
       review.kind === 'human-wait'
         ? { kind: 'human-wait', reviewId: review.id, signalName: review.signalName }
@@ -1673,7 +1733,13 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         record,
         status === 'completed' || status === 'failed' || status === 'canceled',
       ),
-      usage: record.usage ?? null,
+      // COR-3643 — a late child still running bills someone not yet known.
+      usage:
+        usage === undefined
+          ? null
+          : taskUsageView(
+              withChildSources(usage, lateChildrenOf(record).length === 0 ? [] : ['unknown']),
+            ),
       attention,
       stalledSince,
       failure,
@@ -2203,7 +2269,8 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       newlySettled: false,
       replacedInference: false,
     };
-    const recorded = await track(
+    const recorded = await trackSettlement(
+      taskId,
       update(
         taskId,
         (record) => {
@@ -2228,6 +2295,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       // record, and one a cancellation settles, keeps its note until the Bureau is disposed: at
       // most one small entry for each such refused run.
       notedRefusals.delete(taskId);
+      if (settlement.usage !== undefined) inheritedUsage.delete(taskId);
       await announceRecordedSettlement(taskId, captured.settled, captured.newlySettled);
     }
     return recorded;
@@ -2244,7 +2312,9 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       record.incarnation === '' || record.kind === 'schedule-fire'
         ? (settlement.answer ?? record.settled?.answer)
         : undefined;
-    const { answer: _ignored, usage, failure, ...rest } = settlement;
+    const { answer: _ignored, usage: ownUsage, failure, ...rest } = settlement;
+    const usage =
+      ownUsage === undefined ? undefined : usageWrite(record.taskId, ownUsage).over(record);
     // COR-2526: an ended task is neither stalled nor looping, so the settlement drops both. COR-2531:
     // nor is it retrying, and a failure the record held belongs to the settlement it replaces.
     const {
@@ -2535,17 +2605,51 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
 
     recordUsage(taskId, usage) {
       return queueLiveWrite(taskId, async () => {
-        await update(
+        const write = usageWrite(taskId, usage);
+        let live = false;
+        const recorded = await update(
           taskId,
           (record) => {
             // The settlement carries the run's own total: a step figure that lands after it is stale.
-            if (record.settled !== undefined) return undefined;
-            return sameUsage(record.usage, usage) ? undefined : { ...record, usage };
+            live = record.settled === undefined;
+            if (!live) return undefined;
+            const next = write.over(record);
+            return sameTaskUsage(usageOf(record), next) ? undefined : { ...record, usage: next };
           },
           false,
           undefined,
           true,
         );
+        if (recorded && live) write.committed();
+      });
+    },
+
+    recordLateChildBilling(taskId, childRunId, billed) {
+      return queueLiveWrite(taskId, async () => {
+        // The settlement of the run the approval belongs to may still be landing.
+        await settlementWrites.get(taskId)?.catch(() => undefined);
+        let settled = false;
+        await update(
+          taskId,
+          (record) => {
+            const usage = usageOf(record);
+            settled = record.settled !== undefined && usage !== undefined;
+            // A live run's own next figure counts the child.
+            if (record.settled === undefined || usage === undefined) return undefined;
+            // Each write changes only what it knows, from the stored record: another process may be
+            // recording another child of the same run.
+            const { lateChildren: _stored, ...rest } = record;
+            const running = lateChildrenOf(record).filter((child) => child !== childRunId);
+            if (billed === undefined) running.push(childRunId);
+            return {
+              ...rest,
+              ...(running.length === 0 ? {} : { lateChildren: running }),
+              usage: withChildSources(usage, billed ?? []),
+            };
+          },
+          false,
+        );
+        return settled;
       });
     },
 
@@ -2657,7 +2761,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
             ? (record.attention?.loopingSince ?? null)
             : null,
           overspending: record.overspending ?? null,
-          costUsd: record.usage?.costUsd ?? null,
+          costUsd: view.usage?.costUsd ?? null,
           settledAt: record.settled?.at ?? null,
         });
       }
@@ -2856,6 +2960,10 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     },
 
     settleAbandoned,
+
+    async settlementWritten(taskId) {
+      await settlementWrites.get(taskId)?.catch(() => undefined);
+    },
 
     async flush() {
       while (inFlight.size > 0) await Promise.allSettled(inFlight);

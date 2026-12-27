@@ -150,7 +150,10 @@ type EligibilityRead = {
 
 /** The authoritative store of {@link EligibilityState}. */
 export type EligibilityStateStore = {
-  /** Reads the record. Throws when it cannot be read or does not parse: a denial follows. */
+  /**
+   * Reads the record. Throws when it cannot be read or does not parse, and
+   * {@link NewerEligibilityRecordError} when it is a newer version's: a denial follows either.
+   */
   read(): Promise<EligibilityRead>;
   /** Writes `state` only when the record still has `revision`. False means another write won. */
   write(state: EligibilityState, revision: string | undefined): Promise<boolean>;
@@ -170,7 +173,20 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** The record was written by a newer version, which only that version may read or replace. */
+export class NewerEligibilityRecordError extends Error {
+  constructor() {
+    super('The eligibility record was written by a newer version.');
+    this.name = 'NewerEligibilityRecordError';
+  }
+}
+
 function parseState(raw: unknown): EligibilityState {
+  if (isPlainObject(raw) && Object.hasOwn(raw, 'version')) {
+    const version = raw['version'];
+    if (typeof version === 'number' && Number.isInteger(version) && version > 1)
+      throw new NewerEligibilityRecordError();
+  }
   if (!isPlainObject(raw) || !Object.hasOwn(raw, 'version') || raw['version'] !== 1) {
     throw new Error('The eligibility record is not readable.');
   }

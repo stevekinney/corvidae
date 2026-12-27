@@ -28,7 +28,7 @@ import { authorizeWorkspaceOperation } from '../workspace-authorization.ts';
  * @module decisions-operations
  */
 
-import { type DecisionRequest, DecisionSchemaError } from '@lostgradient/operative';
+import { type DecisionRequest, DecisionSchemaError, withoutBilling } from '@lostgradient/operative';
 import { defineOperation, type OperationFault } from '@lostgradient/backchannel';
 import { z } from 'zod';
 
@@ -257,7 +257,7 @@ export const decisionsDecideOperation = defineOperation<
         ...(decision.rationale === undefined ? {} : { rationale: decision.rationale }),
         provider: decision.provider,
         model: decision.model,
-        ...(decision.usage === undefined ? {} : { usage: { ...decision.usage } }),
+        ...(decision.usage === undefined ? {} : { usage: { ...withoutBilling(decision.usage) } }),
       };
     } catch (error) {
       if (error instanceof DecisionSchemaError) {

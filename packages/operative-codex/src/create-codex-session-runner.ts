@@ -18,6 +18,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 
 import { sessionToolOf, sessionToolStartOf } from './codex-items.ts';
+import { codexBillingSource, type CodexClientPort } from './codex-ports.ts';
 
 type SessionClient = Pick<
   CodexAppServerClient,
@@ -32,6 +33,8 @@ type ThreadPort = Pick<CodexThread, 'id'> & {
 };
 
 type SessionConnection = Omit<SessionClient, 'startThread' | 'resumeThread' | 'forkThread'> & {
+  /** Who the host said this client bills, when it did. */
+  readonly billing?: CodexClientPort['billing'];
   startThread(...arguments_: Parameters<SessionClient['startThread']>): Promise<ThreadPort>;
   resumeThread(...arguments_: Parameters<SessionClient['resumeThread']>): Promise<ThreadPort>;
   forkThread(
@@ -67,6 +70,13 @@ function threadIdOf(state: JSONValue | undefined): string | undefined {
     if (typeof threadId === 'string' && threadId !== '') return threadId;
   }
   throw new Error('The saved Codex thread identifier is invalid.');
+}
+
+/** Who the saved turn bills, or `undefined` for a checkpoint that does not say. */
+function savedBilling(state: JSONValue | undefined): CodexClientPort['billing'] {
+  const billing: unknown =
+    typeof state === 'object' && state !== null ? Reflect.get(state, 'billing') : undefined;
+  return billing === 'plan-token' || billing === 'api-key' ? billing : undefined;
 }
 
 type ApprovalInput = Parameters<ExternalTurnInput['approvals']['request']>[0];
@@ -233,6 +243,10 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
     const pendingReviews = new Set<string>();
     const filePreviews = recoverFilePreviews(recovery);
     const decisions = new Map<string, ReviewReceipt>();
+    let billing = savedBilling(recovery);
+    // COR-3643: a saved turn was sent, and billed, whether or not this process can rejoin it. The
+    // process that sent it saved who it billed; the connection of this one did not send it.
+    if (recovery !== undefined) yield { type: 'call', billing: codexBillingSource(billing) };
     let checkpointWrite = Promise.resolve();
     let checkpointFailure: unknown;
     let denialNoteFailed = false;
@@ -273,6 +287,7 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
                 activeTurnId: active.turn.id,
                 directory,
                 model,
+                ...(billing === undefined ? {} : { billing }),
                 files: [...filePreviews].map(([requestId, preview]) => ({
                   requestId,
                   fileCount: preview.fileCount,
@@ -343,11 +358,18 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
         threadId = thread.id;
         yield { type: 'state', state: { threadId } };
         input.signal.throwIfAborted();
-        turn = await thread.startTurn(
+        const opening = thread.startTurn(
           input.message,
           { sandboxPolicy: CODEX_WORKSPACE_SANDBOX_POLICY },
           { signal: turnSignal },
         );
+        // Awaited below; a failure in between is not an unhandled one.
+        opening.catch(() => undefined);
+        // COR-3643: recorded as the turn is sent, so a turn that is then canceled, or whose answer
+        // never comes, still says who it billed.
+        billing = started.billing;
+        yield { type: 'call', billing: codexBillingSource(billing) };
+        turn = await opening;
       } else {
         if (attached === undefined || id === undefined || typeof activeTurnId !== 'string') {
           throw new Error('The saved Codex active turn is invalid.');

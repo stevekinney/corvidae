@@ -51,9 +51,12 @@ describe('instance guard', () => {
       startedAt: 'mine',
     });
     expect(lstatSync(path).mode & 0o777).toBe(0o600);
+    const { token } = JSON.parse(readFileSync(path, 'utf8')) as GuardRecord;
+    expect(held.token).toBe(token);
     expect(await inspectGuard(path, { processTable: alone })).toEqual({
       state: 'running',
       pid: process.pid,
+      token,
     });
 
     await held.release();
@@ -85,6 +88,7 @@ describe('instance guard', () => {
     expect(await inspectGuard(path, { processTable: withSelf })).toEqual({
       state: 'stale',
       pid: other,
+      token: 'theirs',
     });
     expect(readFileSync(path, 'utf8')).toBe(record());
 
@@ -151,6 +155,7 @@ describe('instance guard', () => {
     expect(await inspectGuard(path, { processTable: exiting })).toEqual({
       state: 'stale',
       pid: other,
+      token: 'theirs',
     });
   });
 

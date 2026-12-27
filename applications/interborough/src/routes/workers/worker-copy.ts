@@ -63,6 +63,9 @@ export const WORKER_COPY = {
     empty: {
       title: 'No workers connected',
       description: 'Work runs inside Interborough. Connect a worker to run it elsewhere.',
+      /** When no Worker is paired either, so the page has nothing else to say it. */
+      wholeDescription:
+        "Work runs inside Interborough. Connect a worker to run it elsewhere. You can also pair one on Interborough's computer, but Interborough doesn't send it work yet.",
       howToConnect: 'How to connect a worker',
       /** The guide that says how: Weft's remote workers guide, in the public repository. */
       guideAddress:
@@ -193,5 +196,104 @@ export const WORKER_COPY = {
     confirm: 'Forget worker',
     body: (queue: string, waiting: number, failed: number): string =>
       `Interborough stops listing it. ${forgetHeldLine(queue, waiting, failed)} If the worker is still running, it shows up again the next time it checks in.`,
+  },
+} as const;
+
+/** What the page says to run, from a Corvidae folder, because `corvidae-worker` isn't published. */
+export const WORKER_COMMAND = './applications/personal-worker/src/main.ts';
+export const UNPAIR_COMMAND = `${WORKER_COMMAND} unpair`;
+
+/**
+ * What the "Paired Workers" section says (COR-3264). The words are the outcome tables' of that
+ * issue, so a change here is a change to them.
+ */
+export const PAIRED_WORKER_COPY = {
+  title: 'Paired Workers',
+  description:
+    "Programs you paired on Interborough's computer. Interborough doesn't send them work yet.",
+  /** While the state that says how to connect a worker is above it. */
+  descriptionUnderEmpty:
+    "Programs you paired on Interborough's computer. Interborough doesn't send them work yet; to run work elsewhere, connect a worker above.",
+  pair: 'Pair a Worker',
+  removeAccess: 'Remove access',
+  tryAgain: 'Try again',
+  loading: 'Loading paired Workers',
+  emptyTitle: 'No Worker paired',
+  emptyDescription: 'Pair one to see it here.',
+  readFailed: "Couldn't load paired Workers.",
+  refreshFailed: "Couldn't refresh paired Workers. This may be out of date.",
+  forbidden: 'Only a workspace administrator can see or pair Workers.',
+  readOnly: "You can see paired Workers but you can't change them.",
+  row: {
+    active: { label: 'Paired' },
+    confirmed: { label: 'Finishing setup', reason: 'Waiting for the pair command to finish' },
+    expired: { label: "Setup didn't finish", reason: 'Pair it again with a new code' },
+    revoked: { label: 'Access removed' },
+  },
+  pairing: {
+    title: 'Pair a Worker',
+    titleFor: (name: string): string => `Pair ${name}`,
+    pairedTitle: 'Worker paired',
+    place: 'The Worker must be on the same computer as Interborough.',
+    name: 'Name',
+    nameHelp: 'So you can tell it apart, such as Studio laptop.',
+    nameMissing: 'Enter a name.',
+    nameTooLong: 'Use 128 characters or fewer.',
+    create: 'Create code',
+    creating: 'Creating code…',
+    createFailed: "Couldn't create a code.",
+    unavailable:
+      "Pairing isn't available here. A Worker can only pair with Interborough on its own computer.",
+    forbidden: 'You no longer have permission to pair Workers.',
+    cancelled: 'This code was cancelled.',
+    cancelling: 'Cancelling the code…',
+    checking: 'Checking whether the code was used…',
+    where: "In a terminal on Interborough's computer, from your Corvidae folder, run:",
+    setUp: '1. Set up the Worker',
+    start: '2. Start pairing',
+    paste: '3. When it asks "Pairing code:", paste this code. Nothing shows as you paste.',
+    warning:
+      'Anyone who uses this code can pair a Worker in your name. Paste it only into that command.',
+    expiresIn: (left: string): string => `Expires in ${left}`,
+    waiting: 'Waiting for a Worker to use the code…',
+    copyFailed: "Couldn't copy. Select the text and copy it yourself.",
+    expiring: 'This code is about to expire.',
+    checkFailing: "Can't check whether the code was used. Trying again.",
+    expired: 'This code expired. Nothing was paired.',
+    expiredUnknown: 'This code expired. Check the list to see whether a Worker used it.',
+    finishing: 'A Worker used your code. Waiting for the command to finish…',
+    compare:
+      'Check that this matches the "Installation:" line printed after you pasted the code. Step 1 printed a different one.',
+    mismatch: "If it doesn't match, something else used your code. Remove its access.",
+    unfinished:
+      "A Worker used your code but didn't finish. Create a new code and run the pair command again.",
+    removed: "That Worker's access was removed.",
+    usedUnknown: 'The code was used. Check the list of paired Workers.',
+    cancelFailed: (time: string): string =>
+      `Couldn't cancel the code. It still works until ${time}.`,
+    copySetUp: 'Copy setup command',
+    copyPair: 'Copy pair command',
+    commandCopied: 'Command copied',
+    copyCode: 'Copy code',
+    codeCopied: 'Code copied',
+    newCode: 'New code',
+    cancelCode: 'Cancel code',
+    cancel: 'Cancel',
+    close: 'Close',
+    closeAnyway: 'Close anyway',
+    done: 'Done',
+  },
+  removal: {
+    title: (name: string): string => `Remove access for ${name}?`,
+    body: 'It loses access now. To use it again, pair it with a new code.',
+    busy: 'Removing access…',
+    installation: 'Installation',
+    typeLabel: (characters: string): string => `Type ${characters} to confirm`,
+    already: 'Access was already removed.',
+    changed: (name: string): string =>
+      `${name} changed since you opened this, so nothing was removed. Check it and try again.`,
+    absent: 'Interborough no longer lists this Worker.',
+    unchecked: "Couldn't check this Worker, so nothing was removed.",
+    failed: "Couldn't remove access. It may still have access.",
   },
 } as const;

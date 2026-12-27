@@ -156,7 +156,7 @@ export type SharedActionTypeAttemptsCreate_94e70c6b = {
     readonly workflowId: string | null;
   } | null;
 };
-export type SharedActorAgentNameAttention_30e4f494 = {
+export type SharedActorAgentNameAttention_e0c6ef9e = {
   readonly actor: string | null;
   readonly agentName: string | null;
   readonly attention: ReadonlyArray<'stalled' | 'looping' | 'overspending'>;
@@ -196,7 +196,7 @@ export type SharedActorAgentNameAttention_30e4f494 = {
   readonly status: 'submitted' | 'working' | 'input-required' | 'completed' | 'failed' | 'canceled';
   readonly statusMessage: string | null;
   readonly updatedAt: string;
-  readonly usage: SharedCompletionTokensCostUsdP_d1874ac1 | null;
+  readonly usage: SharedBillingCompletionTokensC_8d1ca05d | null;
   readonly wakeAt: string | null;
   readonly workflow: SharedAwaitingSignalScheduleId_0d425163;
 };
@@ -505,6 +505,17 @@ export type SharedAwaitingSignalScheduleId_0d425163 = {
   } | null;
   readonly type: string;
 };
+export type SharedBillingCompletionTokensC_8d1ca05d = {
+  readonly billing?: ReadonlyArray<'api-key' | 'plan' | 'platform' | 'none' | 'unknown'>;
+  readonly completionTokens: number;
+  readonly costBasis?: 'reported' | 'estimated' | 'mixed';
+  readonly costIncomplete?: true;
+  readonly costUsd: number | null;
+  readonly promptTokens: number;
+  readonly runtime?: 'local' | 'hosted' | 'customer-managed';
+  readonly tokensUnstated?: true;
+  readonly totalTokens: number;
+};
 export type SharedBreakingFromKind_01f3feee = {
   readonly breaking: false;
   readonly from: string | null;
@@ -643,12 +654,6 @@ export type SharedCommandOutcome_2d8e5749 = {
 export type SharedCommandOutcome_69ccd5e0 = {
   readonly command: SharedConfigVersionFailureId_72126ec5;
   readonly outcome: 'replayed';
-};
-export type SharedCompletionTokensCostUsdP_d1874ac1 = {
-  readonly completionTokens: number;
-  readonly costUsd: number | null;
-  readonly promptTokens: number;
-  readonly totalTokens: number;
 };
 type SharedConfigVersionFailureId_72126ec5 = {
   readonly configVersion: number;
