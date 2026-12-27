@@ -61,11 +61,13 @@ afterEach(() => {
 async function start(options: Parameters<typeof sharedWorkspace>[1] = {}) {
   const held = { reached: Promise.withResolvers<void>(), gate: Promise.withResolvers<void>() };
   let holding: string | undefined;
+  let failure: Error | undefined;
   cleanups.push(() => held.gate.resolve());
   const { resolver } = fakeProvider('answered');
   const holdable: typeof resolveProviderGenerate = (...given) => {
     const generate = resolver(...given);
     return withBackendDescriptors<typeof generate>(async (context) => {
+      if (failure !== undefined) throw failure;
       const answer = await generate(context);
       if (holding === 'every' || holding === given[1].provider) {
         held.reached.resolve();
@@ -91,6 +93,10 @@ async function start(options: Parameters<typeof sharedWorkspace>[1] = {}) {
     hold: (provider?: string) => {
       holding = provider ?? 'every';
       return held.reached.promise;
+    },
+    /** Fails each later model call with `error`. */
+    fail: (error: Error) => {
+      failure = error;
     },
     release: () => {
       holding = undefined;
@@ -143,13 +149,13 @@ async function calling(held: Promise<void>, { stream }: Awaited<ReturnType<typeo
   early.catch(() => undefined);
 }
 
-/** The usage recorded for a finished run, as Bureau itself reads it. */
-async function recorded(workspace: Workspace, taskId: string) {
+/** The usage recorded for a run that ended as `status`, as Bureau itself reads it. */
+async function recorded(workspace: Workspace, taskId: string, status = 'completed') {
   const { bureau } = workspace.host;
   await bureau.internals.whenTaskRecorded(taskId);
   await bureau.internals.taskRegistry.settlementWritten(taskId);
   const task = await bureau.tasks.get(taskId);
-  expect(task?.status).toBe('completed');
+  expect(task?.status).toBe(status);
   return task?.usage;
 }
 
@@ -356,6 +362,26 @@ describe('who each route says a run billed', () => {
       billing: ['api-key', 'plan'],
       costIncomplete: true,
     });
+  });
+
+  test('a call that failed after it was billed says who it billed, and one with no usage nothing', async () => {
+    const workspace = await start({ deploymentSecrets: { 'anthropic-api-key': DEPLOYMENT_KEY } });
+    workspace.fail(
+      Object.assign(new Error('The answer could not be read.'), {
+        usage: { prompt: 5, completion: 2, total: 7 },
+      }),
+    );
+    const billed = await startRun(workspace, 'keyed');
+    await billed.stream.ended;
+    expect(await recorded(workspace, billed.id, 'failed')).toMatchObject({
+      totalTokens: 7,
+      billing: ['api-key'],
+    });
+
+    workspace.fail(new Error('The call was refused.'));
+    const refused = await startRun(workspace, 'keyed');
+    await refused.stream.ended;
+    expect(await recorded(workspace, refused.id, 'failed')).not.toHaveProperty('billing');
   });
 
   test('an agent whose code answers itself is unknown', async () => {

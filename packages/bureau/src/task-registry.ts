@@ -2594,7 +2594,9 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
             settled = record.settled !== undefined && usage !== undefined;
             // A live run's own next figure counts the child.
             if (record.settled === undefined || usage === undefined) return undefined;
-            const kept = new Set<BillingSource>(usage.billing);
+            // An older record names no source, and its counts show calls whose source is not known.
+            const called = usage.promptTokens + usage.completionTokens + usage.totalTokens > 0;
+            const kept = new Set<BillingSource>(usage.billing ?? (called ? ['unknown'] : []));
             // `unknown` stood for the children still running, unless something else said it.
             if (done && late.addedUnknown) kept.delete('unknown');
             addedUnknown = late.addedUnknown || (billed === undefined && !kept.has('unknown'));

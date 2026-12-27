@@ -4,7 +4,7 @@
  */
 import { EventType } from '@ag-ui/core';
 import { MemoryStorage, textValueStore } from '@lostgradient/storage';
-import { waitUntil } from '@lostgradient/testing/wait-until';
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import {
   createAgent,
   createSubagentTool,
@@ -121,6 +121,13 @@ async function recorded(bureau: FileBureauHarness['bureau'], taskId: string) {
   await bureau.internals.whenTaskRecorded(taskId);
   await bureau.internals.taskRegistry.flush();
   return usageIn(bureau.tasks, taskId);
+}
+
+/** Puts `usage` in the stored record of a task, as another version would have written it. */
+async function storeUsage(storage: MemoryStorage, taskId: string, usage: object) {
+  const kv = textValueStore(storage);
+  const key = `${TASK_RECORD_KEY_PREFIX}${taskId}`;
+  await kv.set(key, JSON.stringify({ ...JSON.parse((await kv.get(key))!), usage }));
 }
 
 describe.each(['non-durable', 'durable'] as const)(
@@ -358,12 +365,14 @@ it('a child agent called as a tool joins who the parent billed', async () => {
 });
 
 it.each([
-  ['a known source', STEP, ['api-key', 'unknown'], ['api-key', 'plan']],
+  ['a known source', STEP, false, ['api-key', 'unknown'], ['api-key', 'plan']],
   // The unknown the run settled with is its own, so the child's answer does not take it away.
-  ['an unknown one', { ...STEP, billing: undefined }, ['unknown'], ['plan', 'unknown']],
+  ['an unknown one', { ...STEP, billing: undefined }, false, ['unknown'], ['plan', 'unknown']],
+  // A run recorded before sources were made calls nobody can name.
+  ['the four fields of an older record', STEP, true, ['unknown'], ['plan', 'unknown']],
 ] as const)(
   'a child that an approved call dispatches after its run settled on %s joins the record',
-  async (_name, usage, whileRunning, billing) => {
+  async (_name, usage, older, whileRunning, billing) => {
     const reached = Promise.withResolvers<void>();
     const gate = Promise.withResolvers<void>();
     const child = createAgent({
@@ -407,13 +416,19 @@ it.each([
       }),
       stopWhen: stopWhen.toolOutcome('action_required'),
     });
-    const harness = await startFileBureau({ agents: { parent } });
+    const storage = new MemoryStorage();
+    const harness = await startFileBureau({ agents: { parent }, overrides: { storage } });
     harnesses.push(harness);
     const { bureau } = harness;
     const task = await bureau.tasks.start('parent', 'Go.');
     await task.result();
-    const before = await recorded(bureau, task.id);
+    let before = await recorded(bureau, task.id);
     expect(before?.billing).toEqual(usage.billing === undefined ? ['unknown'] : [usage.billing]);
+    if (older) {
+      const { promptTokens, completionTokens, totalTokens, costUsd } = before!;
+      before = { promptTokens, completionTokens, totalTokens, costUsd };
+      await storeUsage(storage, task.id, before);
+    }
 
     const [review] = bureau.reviews.list();
     const approved = bureau.reviews.resolve({
@@ -521,6 +536,51 @@ it('serves every field where a task is listed, read, inspected and canceled, and
   expect(await answer('bureau.tasks.cancel', { taskId })).toMatchObject({ task: served });
 });
 
+it('RUN_FINISHED waits for the settlement that is still being written', async () => {
+  const held = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  /** Holds every write of a task's usage until the gate opens. */
+  class HoldingStorage extends MemoryStorage {
+    override async conditionalBatch(
+      ...parameters: Parameters<MemoryStorage['conditionalBatch']>
+    ): ReturnType<MemoryStorage['conditionalBatch']> {
+      const writesUsage = parameters[1].some(
+        (operation) =>
+          operation.type === 'put' &&
+          operation.key.includes(TASK_RECORD_KEY_PREFIX) &&
+          new TextDecoder().decode(operation.value).includes('"usage"'),
+      );
+      if (writesUsage) {
+        held.resolve();
+        await gate.promise;
+      }
+      return super.conditionalBatch(...parameters);
+    }
+  }
+  const { bureau } = await start(
+    'durable',
+    { parent: heldCall(-1, []).script },
+    { overrides: { id: 'accounting', durable: true, storage: new HoldingStorage() } },
+  );
+  const handler = createBureauHandler(bureau, { unauthenticatedAccess: 'allow', agUi: {} });
+  let ended = false;
+  const reading = readAgUiStream(
+    await handler(startRequest(runAgentInput(), {}, 'parent')),
+  ).finally(() => {
+    ended = true;
+  });
+  // A stream that ends with no write held fails below instead of waiting for one.
+  await Promise.race([held.promise, reading]);
+  await quietFor(50);
+  const endedEarly = ended;
+  gate.resolve();
+
+  const finished = (await reading).at(-1)!.event as { type: string; usage?: unknown };
+  expect(finished.type).toBe(EventType.RUN_FINISHED);
+  expect(finished.usage).toMatchObject([{ billing: ['api-key'], costBasis: 'reported' }]);
+  expect(endedEarly).toBe(false);
+});
+
 it('keeps every field after the settlement and after the Bureau is opened again', async () => {
   const { storage, harness, taskId } = await runWithEveryField();
   expect(await recorded(harness.bureau, taskId)).toEqual(ALL_FIELDS);
@@ -563,9 +623,7 @@ describe('a stored usage', () => {
   async function readWith(usage: object) {
     const { storage, harness, taskId } = await runWithEveryField();
     await recorded(harness.bureau, taskId);
-    const kv = textValueStore(storage);
-    const key = `${TASK_RECORD_KEY_PREFIX}${taskId}`;
-    await kv.set(key, JSON.stringify({ ...JSON.parse((await kv.get(key))!), usage }));
+    await storeUsage(storage, taskId, usage);
     return harness.bureau.tasks.get(taskId);
   }
 
