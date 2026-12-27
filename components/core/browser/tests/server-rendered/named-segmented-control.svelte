@@ -10,7 +10,7 @@
   const long = ['Send a webhook', 'Start a workflow', 'Notify me'];
 
   let view = $state('list');
-  const days = new SvelteSet(['mon']);
+  let days = $state.raw(new SvelteSet(['mon']));
   let narrow = $state('Send a webhook');
   let picked = $state('Send a webhook');
   let changes = $state<string[]>([]);
@@ -32,17 +32,8 @@
     </SegmentedControl>
   </div>
 
-  <div data-testid="unnamed">
-    <SegmentedControl id="unnamed" label="Unnamed" value="list">
-      <Segment value="list">List</Segment>
-      <Segment value="board">Board</Segment>
-      <Segment value="map">Map</Segment>
-      <Segment value="week" disabled>Week</Segment>
-    </SegmentedControl>
-  </div>
-
   <div data-testid="days">
-    <SegmentedControl id="days" label="Days" name="days" selectionMode="multiple" value={days}>
+    <SegmentedControl id="days" label="Days" name="days" selectionMode="multiple" bind:value={days}>
       <Segment value="mon">Monday</Segment>
       <Segment value="tue">Tuesday</Segment>
       <Segment value="wed">Wednesday</Segment>
@@ -53,6 +44,15 @@
     <SegmentedControl id="locked" label="Locked" name="locked" value="on" disabled>
       <Segment value="on">On</Segment>
       <Segment value="off">Off</Segment>
+    </SegmentedControl>
+  </div>
+
+  <div data-testid="unnamed">
+    <SegmentedControl id="unnamed" label="Unnamed" value="list">
+      <Segment value="list">List</Segment>
+      <Segment value="board">Board</Segment>
+      <Segment value="map">Map</Segment>
+      <Segment value="week" disabled>Week</Segment>
     </SegmentedControl>
   </div>
 

@@ -133,7 +133,6 @@ for (const javaScriptEnabled of [false, true]) {
       await page.keyboard.press('ArrowRight');
       await page.keyboard.press('ArrowRight');
       await page.keyboard.press('Tab');
-      await page.keyboard.press('Tab');
       await expect(control(page, 'days').getByRole('checkbox', { name: 'Monday' })).toBeFocused();
       await page.keyboard.press('Space');
       await page.keyboard.press('Tab');

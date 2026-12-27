@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts" generics="T extends string = string">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { SvelteSet } from 'svelte/reactivity';
 
@@ -77,8 +77,9 @@
   let mounted = $state(false);
   // What a person chose before the script arrived, read before the template writes its own state
   // over the native inputs. `undefined` when there is no server HTML to read.
+  const servedStrip = untrack(() => unhydratedElement(id, 'div'));
   const servedChoices = untrack(() => {
-    const strip = unhydratedElement(id, 'div');
+    const strip = servedStrip;
     if (strip === null) return undefined;
     const inputs = strip.querySelectorAll<HTMLInputElement>('.cinder-segmented-control-native');
     return Array.from(inputs)
@@ -304,8 +305,19 @@
 
   setSegmentedControlContext(contextValue);
 
+  /** A native input that holds focus turns `inert` at mount, so its label takes the focus over. */
+  function keepFocus(): void {
+    const focused = document.activeElement;
+    if (!servedStrip?.contains(focused) || !(focused instanceof HTMLInputElement)) return;
+    const label = focused.parentElement;
+    void tick().then(() => {
+      if (label?.isConnected) label.focus();
+    });
+  }
+
   // Runs after every segment has registered.
   onMount(() => {
+    keepFocus();
     mounted = true;
     if (servedChoices === undefined) return;
     if (selectionMode !== 'multiple') {
