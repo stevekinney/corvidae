@@ -58,7 +58,11 @@
       author={{ name: 'Priya Raman', role: 'Staff engineer' }}
       image={featured}
     />
-    <Stack gap="var(--cinder-space-4)" style="block-size: 100%; display: grid; grid-auto-rows: 1fr">
+    <!-- One stretched column: a card sizes by its own width, so a column left to its content has none. -->
+    <Stack
+      gap="var(--cinder-space-4)"
+      style="block-size: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr"
+    >
       {#each recent as post (post.title)}
         <ArticleCard
           layout="horizontal"

@@ -93,6 +93,7 @@
     "@lostgradient/steps": "workspace:*",
     "@lostgradient/table": "workspace:*",
     "@lostgradient/tag-input": "workspace:*",
+    "@lostgradient/terminal": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/textarea": "workspace:*",
     "@lostgradient/time-field": "workspace:*",

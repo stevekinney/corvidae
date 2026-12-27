@@ -81,6 +81,24 @@ const KEYBOARD_SHORTCUT_HALF_MAX_LENGTH = 120;
 const A11Y_NOTE_MAX_LENGTH = 280;
 const COMPONENT_ID_PATTERN = '^[a-z][a-z0-9-]*$';
 
+/**
+ * The unhydrated-page rules a test holds every component to (PLATFORM-POLICY.md). A component that
+ * cannot meet one records it, with why, in `unhydratedExemptions`.
+ */
+export const UNHYDRATED_RULES = [
+  'content-in-html',
+  'content-visible',
+  'field-submits',
+  'form-submits',
+] as const;
+
+export type UnhydratedRule = (typeof UNHYDRATED_RULES)[number];
+
+/** A rule the component does not meet on an unhydrated page, and why. */
+export type UnhydratedExemption = { rule: UnhydratedRule; reason: string };
+
+const EXEMPTION_REASON_MAX_LENGTH = 280;
+
 /** One "avoid when" entry: why not, and optionally the component to use instead. */
 export type AvoidWhenEntry = {
   /** Why not to use this component in this situation. 1–140 characters. */
@@ -131,6 +149,8 @@ export type ComponentMeta = ComponentMetadata & {
   composeOnly?: true;
   /** Explicit scenario order when lexical order is unsuitable. */
   exampleOrder?: string[];
+  /** The unhydrated-page rules the component does not yet meet. Absent when it meets them all. */
+  unhydratedExemptions?: UnhydratedExemption[];
 };
 
 /** A structured read failure for one component. */
@@ -301,6 +321,21 @@ export function buildComponentMetaSchema(): Record<string, unknown> {
           'A compound part with no standalone use: only ever rendered inside its root, so the playground lists it under the root.',
       },
       exampleOrder: { type: 'array', minItems: 1, uniqueItems: true, items: componentId },
+      unhydratedExemptions: {
+        type: 'array',
+        minItems: 1,
+        description:
+          'The unhydrated-page rules (PLATFORM-POLICY.md) the component does not yet meet. The contract test fails on one that is no longer needed.',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['rule', 'reason'],
+          properties: {
+            rule: { enum: [...UNHYDRATED_RULES] },
+            reason: text(EXEMPTION_REASON_MAX_LENGTH),
+          },
+        },
+      },
       rules: {
         ...ruleClaimsSchema(false),
         description:
@@ -357,9 +392,39 @@ const KNOWN_FIELDS = new Set([
   'compound',
   'composeOnly',
   'exampleOrder',
+  'unhydratedExemptions',
   'rules',
   'settableVariables',
 ]);
+
+function isUnhydratedRule(value: unknown): value is UnhydratedRule {
+  return UNHYDRATED_RULES.some((rule) => rule === value);
+}
+
+function parseUnhydratedExemptions(value: unknown): UnhydratedExemption[] | string {
+  if (!Array.isArray(value) || value.length === 0) {
+    return 'unhydratedExemptions must be a non-empty array';
+  }
+  const exemptions: UnhydratedExemption[] = [];
+  for (const entry of value) {
+    const rule = isRecord(entry) ? entry['rule'] : undefined;
+    const reason = isRecord(entry) ? entry['reason'] : undefined;
+    if (!isUnhydratedRule(rule)) {
+      return `unhydratedExemptions rule ${JSON.stringify(rule)} must be one of ${UNHYDRATED_RULES.join(', ')}`;
+    }
+    if (typeof reason !== 'string' || reason.trim() === '') {
+      return `unhydratedExemptions '${rule}' needs a non-empty reason`;
+    }
+    if (reason.length > EXEMPTION_REASON_MAX_LENGTH) {
+      return `unhydratedExemptions '${rule}' reason exceeds ${EXEMPTION_REASON_MAX_LENGTH} characters (got ${reason.length})`;
+    }
+    if (exemptions.some((other) => other.rule === rule)) {
+      return `unhydratedExemptions lists '${rule}' twice`;
+    }
+    exemptions.push({ rule, reason });
+  }
+  return exemptions;
+}
 
 function parseAvoidWhen(value: unknown): AvoidWhenEntry[] | string {
   if (!Array.isArray(value)) return 'avoidWhen must be an array';
@@ -523,6 +588,11 @@ export function parseComponentMeta(
       return fail('exampleOrder must list unique kebab-case scenario ids');
     metadata.exampleOrder = order;
   }
+  if (value['unhydratedExemptions'] !== undefined) {
+    const exemptions = parseUnhydratedExemptions(value['unhydratedExemptions']);
+    if (typeof exemptions === 'string') return fail(exemptions);
+    metadata.unhydratedExemptions = exemptions;
+  }
   if (value['rules'] !== undefined) {
     const rules = parseRuleClaims(value['rules'], 'rules');
     if (typeof rules === 'string') return fail(rules);
@@ -597,6 +667,7 @@ export function manifestFields(meta: ComponentMeta): ComponentMetadata {
     compound: _compound,
     composeOnly: _composeOnly,
     exampleOrder: _exampleOrder,
+    unhydratedExemptions: _unhydratedExemptions,
     ...fields
   } = meta;
   return fields;

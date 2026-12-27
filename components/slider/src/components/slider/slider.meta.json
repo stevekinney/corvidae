@@ -27,5 +27,11 @@
     "compact-header-and-value",
     "reversible-preview",
     "position"
+  ],
+  "unhydratedExemptions": [
+    {
+      "rule": "content-visible",
+      "reason": "With JavaScript off, a reader loses the number and sees only the thumb: a `@media (scripting: none)` style hides it, a kind of fix the unhydrated-page policy rules out."
+    }
   ]
 }

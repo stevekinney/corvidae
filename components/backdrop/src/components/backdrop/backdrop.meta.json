@@ -17,5 +17,11 @@
       "reason": "Showing structured content in a dialog — use modal or drawer, which render their own native `<dialog>::backdrop` scrim."
     }
   ],
-  "related": ["modal", "drawer"]
+  "related": ["modal", "drawer"],
+  "unhydratedExemptions": [
+    {
+      "rule": "content-in-html",
+      "reason": "Draws nothing until hydrated, even when open, so what a caller passes as children is not in the server HTML."
+    }
+  ]
 }
