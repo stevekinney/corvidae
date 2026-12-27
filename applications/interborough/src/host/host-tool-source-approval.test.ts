@@ -12,6 +12,7 @@
  * The host is the real one: a file agent, the Bureau's reviews, the encrypted vault, and the loader.
  * Only the model is a stub, and the servers are in-process on the loopback.
  */
+import { principalFromUnauthenticatedLocal } from '@lostgradient/backchannel';
 import { resolveProviderGenerate } from '@lostgradient/bureau';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
@@ -248,6 +249,7 @@ const approve = (host: Host, id: string, remember = false) =>
     id,
     decision: 'approve',
     principal: OWNER,
+    reviewer: principalFromUnauthenticatedLocal(),
     ...(remember ? { remember: true } : {}),
   });
 

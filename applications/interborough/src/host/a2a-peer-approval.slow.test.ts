@@ -1,3 +1,4 @@
+import { principalFromUnauthenticatedLocal } from '@lostgradient/backchannel';
 import { resolveProviderGenerate } from '@lostgradient/bureau';
 import { createAgent, stopWhen } from '@lostgradient/operative';
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -120,6 +121,7 @@ describe('configured A2A peer approval', () => {
         id: review.id,
         decision: 'approve',
         principal: 'anonymous:local',
+        reviewer: principalFromUnauthenticatedLocal(),
       });
       const result = await caller.bureau.tasks.wait(task.id);
       expect(sends).toBe(1);
