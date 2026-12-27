@@ -871,6 +871,7 @@
         "**/*.integration.test.ts",
         "src/guard-holder.test-support.ts",
         "src/connect-entry.test-support.ts",
+        "src/run-entry.test-support.ts",
         "src/main.ts!"
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "!src/**/*.test-support.ts!"]

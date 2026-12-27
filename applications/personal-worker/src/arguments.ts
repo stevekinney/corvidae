@@ -9,6 +9,8 @@ const valueFlags = {
   '--timeout': 'a number of seconds',
   '--provider': 'a provider, chatgpt or openai',
   '--key-fd': 'a file descriptor number',
+  '--engine': 'an engine address',
+  '--model': 'a model identifier',
 } as const;
 type ValueFlag = keyof typeof valueFlags;
 
@@ -36,6 +38,7 @@ const commandFlags = new Map<string, readonly string[]>([
   ['refresh', ['--provider']],
   ['disconnect', ['--provider', '--json']],
   ['capability', ['--share', '--withdraw']],
+  ['run', ['--engine', '--provider', '--model', '--key-stdin', '--key-fd', '--timeout']],
 ]);
 
 export type ParsedArguments = {
@@ -57,6 +60,8 @@ export type ParsedArguments = {
   readonly keyDescriptor: string | undefined;
   readonly share: boolean;
   readonly withdraw: boolean;
+  readonly engine: string | undefined;
+  readonly model: string | undefined;
 };
 
 /** The flags that are on or off. */
@@ -124,7 +129,7 @@ export function parseArguments(
       );
     } else if (name === '--key' || name === '--api-key') {
       throw usage(
-        'An API key is never taken from an argument, where other processes can read it. Use the prompt, --key-stdin or --key-fd, and replace the key at the provider.',
+        'A key is never taken from an argument, where other processes can read it. Use the prompt, --key-stdin or --key-fd, and replace the key where it was issued.',
       );
     } else if (token.startsWith('-')) throw usage(`Unknown flag${flagName(token)}.`);
     else if (command === undefined) {
@@ -171,5 +176,7 @@ export function parseArguments(
     keyDescriptor: values.get('--key-fd'),
     share: switches.has('--share'),
     withdraw: switches.has('--withdraw'),
+    engine: values.get('--engine'),
+    model: values.get('--model'),
   };
 }

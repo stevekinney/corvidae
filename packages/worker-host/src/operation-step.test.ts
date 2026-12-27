@@ -50,7 +50,8 @@ describe('a retry of a real Weft workflow', () => {
 
     expect(await handle.result()).toEqual({ status: 'ambiguous', dispatched: true });
     expect(machine.state.providerCalls).toHaveLength(1);
-    const attempts = (await rig.operations()).toSorted();
+    const operations = await rig.operations();
+    const attempts = operations.toSorted();
     // The exact names `stepOf` reads. A change of their form fails here before it costs a call.
     const step = `async-act:v1:${handle.id}:0`;
     expect(attempts).toEqual([`${step}:1`, `${step}:2`]);

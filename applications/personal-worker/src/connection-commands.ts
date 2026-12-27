@@ -133,13 +133,16 @@ function usage(message: string): CommandFailure {
   return new CommandFailure(`${message} Run corvidae-worker --help.`, exitCodes.usage);
 }
 
-function providerOf(parsed: ParsedArguments): ProviderName {
+export function providerOf(parsed: ParsedArguments): ProviderName {
   if (!isProviderName(parsed.provider))
     throw usage(`${parsed.command} needs --provider chatgpt or --provider openai.`);
   return parsed.provider;
 }
 
-async function openForWrite(context: ConnectionCommandContext): Promise<ConnectionHome> {
+/** What opening the connection home takes of a command's context. */
+type HomeContext = Pick<ConnectionCommandContext, 'installation' | 'ports'>;
+
+async function openForWrite(context: HomeContext): Promise<ConnectionHome> {
   const home = await openConnectionHome({
     installation: context.installation,
     access: 'write',
@@ -150,13 +153,13 @@ async function openForWrite(context: ConnectionCommandContext): Promise<Connecti
 }
 
 /** The home for reading, or `undefined` when nothing was ever connected. */
-function openForRead(context: ConnectionCommandContext): Promise<ConnectionHome | undefined> {
+function openForRead(context: HomeContext): Promise<ConnectionHome | undefined> {
   return openConnectionHome({ installation: context.installation, access: 'read' });
 }
 
 /** Opens an existing home for writing, creating nothing for a provider never connected. */
-async function openExisting(
-  context: ConnectionCommandContext,
+export async function openExisting(
+  context: HomeContext,
   provider: ProviderName,
 ): Promise<ConnectionHome> {
   const existing = await openForRead(context);
@@ -165,7 +168,7 @@ async function openExisting(
   return openForWrite(context);
 }
 
-function accountReason(reason: AccountRefusalReason): ConnectionReason {
+export function accountReason(reason: AccountRefusalReason): ConnectionReason {
   if (reason === 'reauthorize' || reason === 'signed_out' || reason === 'not_signed_in')
     return 'reauthorize_required';
   if (reason === 'plan_not_granted' || reason === 'ineligible') return 'ineligible';
@@ -435,30 +438,38 @@ async function requireReplaceable(
   if (records.newer) throw new NewerRecord('ChatGPT credential record');
 }
 
-/** The API key, read without echo. It is never repeated back. */
-async function readApiKey(
-  context: ConnectionCommandContext,
+/**
+ * A key, read without echo. It is never repeated back. `consequence` says what a failed read leaves
+ * behind.
+ */
+export async function readKey(
+  context: Pick<ConnectionCommandContext, 'input' | 'startDeadline'>,
   source: 'stdin' | number | undefined,
   seconds: number,
+  {
+    name,
+    prompt,
+    consequence,
+  }: { name: 'API key' | 'engine key' } & Record<'prompt' | 'consequence', string>,
 ): Promise<string> {
   let text: string;
   try {
     text = await withinDeadline(context.startDeadline, seconds, (signal) =>
       source === undefined
-        ? context.input.readTerminal('OpenAI API key: ', false, signal)
+        ? context.input.readTerminal(prompt, false, signal)
         : context.input.readProtected(source, signal),
     );
   } catch (error) {
     if (!(error instanceof InputFailure)) throw error;
     throw new CommandFailure(
-      `No API key was read: ${inputFailureText(error.reason, seconds)}. Nothing changed.`,
+      `No ${name} was read: ${inputFailureText(error.reason, seconds)}. ${consequence}`,
     );
   }
-  const apiKey = text.trim();
+  const key = text.trim();
   // The key travels in a header, where any other character would fail with the key in the error.
-  if (!/^[!-~]{1,4096}$/.test(apiKey))
-    throw new CommandFailure('That is not an API key. Nothing changed.');
-  return apiKey;
+  if (!/^[!-~]{1,4096}$/.test(key))
+    throw new CommandFailure(`That is not an ${name}. ${consequence}`);
+  return key;
 }
 
 async function connect(context: ConnectionCommandContext): Promise<number> {
@@ -470,7 +481,14 @@ async function connect(context: ConnectionCommandContext): Promise<number> {
   const source = protectedSource(parsed.keyStdin, parsed.keyDescriptor, '--key-fd');
   // Refused before anything is read or written.
   requirePermitted(ports, provider);
-  const apiKey = provider === 'openai' ? await readApiKey(context, source, seconds) : undefined;
+  const apiKey =
+    provider === 'openai'
+      ? await readKey(context, source, seconds, {
+          name: 'API key',
+          prompt: 'OpenAI API key: ',
+          consequence: 'Nothing changed.',
+        })
+      : undefined;
   requirePermitted(ports, provider);
   const home = await openForWrite(context);
   const attempt: Attempt = { dropped: new Set() };
@@ -526,7 +544,7 @@ async function list(context: ConnectionCommandContext): Promise<number> {
 }
 
 /** The connection's entry, or the reason it cannot be used. */
-async function usable(
+export async function usable(
   home: ConnectionHome,
   ports: ConnectionPorts,
   provider: ProviderName,
@@ -580,6 +598,20 @@ async function reject(
 const forbidden =
   ' The provider refused this request (403). That does not say the credential is refused, so it is not marked; check the account and where this machine is.';
 
+/** The credential of the connection as it is recorded: the access token, renewed if due, or the key. */
+export async function storedCredential(
+  home: ConnectionHome,
+  provider: ProviderName,
+  entry: ConnectionEntry,
+  account: ReturnType<typeof chatgptAccount>,
+): Promise<string> {
+  if (provider === 'chatgpt') return account.accessToken();
+  const apiKey = await home.readApiKey();
+  if (apiKey === null || accountDigest(apiKey) !== entry.account)
+    throw new ConnectionRefusal(provider, 'reauthorize_required');
+  return apiKey;
+}
+
 /** The provider's model list through the admitted connection: the one call this command makes. */
 async function listModels(
   context: ConnectionCommandContext,
@@ -592,19 +624,12 @@ async function listModels(
   const account = chatgptAccount(home, ports, { exchanges });
   /** The generation of the credential the provider is given, taken after any renewal. */
   let used: string | undefined;
-  async function readStored(): Promise<string> {
-    if (provider === 'chatgpt') return account.accessToken();
-    const apiKey = await home.readApiKey();
-    if (apiKey === null || accountDigest(apiKey) !== entry.account)
-      throw new ConnectionRefusal(provider, 'reauthorize_required');
-    return apiKey;
-  }
   const eligibility = eligibilityOf(home, provider, {
     permitted: isPermitted(ports),
     account: entry.account,
     revision: entry.revision,
     readCredential: async () => {
-      const credential = await readStored();
+      const credential = await storedCredential(home, provider, entry, account);
       used = await home.credentialRevision(provider);
       return credential;
     },
@@ -835,7 +860,7 @@ class UnremovedConnections extends CommandFailure {
 }
 
 /** Runs a step of removing the connection home, and says so when it cannot be done. */
-function removing(installation: Installation, change: () => void): void {
+export function removing(installation: Installation, change: () => void): void {
   try {
     change();
   } catch (error) {

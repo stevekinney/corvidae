@@ -65,6 +65,7 @@ describe('help and version', () => {
       'refresh',
       'disconnect',
       'capability',
+      'run',
     ]);
     const version = await invoke(['version']);
     expect(version.output).toBe(`corvidae-worker ${manifest.version}\n`);
