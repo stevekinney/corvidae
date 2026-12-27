@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { compileModule } from 'svelte/compiler';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import {
   applyAnchoredOverlayMaxBlockSize,
   getAnchoredOverlayAvailableHeightStyle,
@@ -90,6 +90,7 @@ mock.module('@floating-ui/dom', () => ({
 }));
 
 const { cleanup, render, screen, waitFor } = await import('@testing-library/svelte');
+const { settled } = await import('svelte');
 const { default: AnchoredOverlayBoundaryFixture } =
   await import('../test/fixtures/anchored-overlay-boundary-fixture.svelte');
 
@@ -220,7 +221,10 @@ describe('anchored overlay width styles', () => {
     await waitFor(() => {
       expect(computePositionSpy).toHaveBeenCalledTimes(2);
     });
-    expect(panel.getAttribute('style')).toContain('max-block-size: min(24rem, 120px)');
+    // The second position is written a turn after it is measured.
+    await waitFor(() => {
+      expect(panel.getAttribute('style')).toContain('max-block-size: min(24rem, 120px)');
+    });
   });
 
   test('clears available-height sizing when size turns off while open', async () => {
@@ -279,6 +283,138 @@ describe('anchored overlay width styles', () => {
     expect(style).not.toContain('top:');
     expect(style).not.toContain('bottom:');
     expect(style).not.toContain('right:');
+  });
+});
+
+describe('anchored overlay coordinate mode', () => {
+  // Floating UI answers in the coordinates of the mode the panel is in when it measures it, not
+  // the `strategy` it is asked for. Every surface's stylesheet says `position: fixed`, so a panel in
+  // a dialog was first measured fixed and then written `absolute` with those viewport numbers.
+  const answerInTheModeOf = (panel: HTMLElement, options: unknown) => {
+    const relativeToDialog = panel.style.position === (options as { strategy: string }).strategy;
+    return {
+      ...(relativeToDialog ? { x: 21, y: 777 } : { x: 405, y: 793 }),
+      placement: 'bottom-start',
+      middlewareData: {},
+    };
+  };
+
+  // happy-dom lays nothing out, and only a laid-out panel is measured: the fixture's panel takes
+  // the width each test gives it.
+  let widthOf = (_panel: HTMLElement) => 186;
+  beforeEach(() => {
+    widthOf = () => 186;
+    Object.defineProperty(HTMLDivElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return widthOf(this);
+      },
+    });
+  });
+  afterEach(() => {
+    delete (HTMLDivElement.prototype as { offsetWidth?: number }).offsetWidth;
+  });
+
+  test('computes again until the panel is as wide as where it was put leaves it', async () => {
+    // Past 700px there is only room for 160px, and a centred panel's `left` follows its width.
+    widthOf = (panel) => (Number.parseFloat(panel.style.left) > 700 ? 160 : 200);
+    const answer = async (_anchor: Element, panel: HTMLElement) => ({
+      x: 838 - panel.offsetWidth / 2,
+      y: 18,
+      placement: 'bottom-start',
+      middlewareData: {},
+    });
+    computePositionSpy.mockImplementationOnce(answer).mockImplementationOnce(answer);
+    render(AnchoredOverlayBoundaryFixture, { size: false });
+    const panel = screen.getByTestId('panel');
+
+    await waitFor(() => expect(panel.style.left).not.toBe(''));
+    await waitFor(() => expect(computePositionSpy).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(panel.style.left).toBe('758px'));
+  });
+
+  test('puts back exactly the style of a panel whose template ignores the position', async () => {
+    const found = 'position: absolute !important; left: 0px; top: 0px; color: red;';
+    let measured = '';
+    computePositionSpy.mockImplementationOnce(async (_anchor, panel) => {
+      measured = panel.getAttribute('style') ?? '';
+      throw new Error('no layout');
+    });
+    const view = render(AnchoredOverlayBoundaryFixture, { open: false, size: false });
+    const panel = screen.getByTestId('panel');
+    panel.setAttribute('style', found);
+
+    await view.rerender({ open: true });
+    await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
+    await waitFor(() => expect(panel.getAttribute('style')).toBe(found));
+    expect(measured).not.toBe(found);
+  });
+
+  test('leaves no measuring style behind on a size overlay closed while it measures', async () => {
+    let release = () => {};
+    computePositionSpy.mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return { x: 21, y: 777, placement: 'bottom-start', middlewareData: {} };
+    });
+    const view = render(AnchoredOverlayBoundaryFixture);
+    const panel = screen.getByTestId('panel');
+    const styles = () => [panel.style.position, panel.style.left, panel.style.top];
+    await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
+    expect(styles()).toEqual(['fixed', '0px', '0px']);
+
+    await view.rerender({ open: false });
+    expect(styles()).toEqual(['', '', '']);
+    release();
+    await settled();
+    expect(styles()).toEqual(['', '', '']);
+  });
+
+  test('writes a first position in the mode the panel is in, inside a dialog', async () => {
+    computePositionSpy.mockImplementationOnce(async (_anchor, panel, options) =>
+      answerInTheModeOf(panel, options),
+    );
+    const dialog = document.body.appendChild(document.createElement('dialog'));
+    render(AnchoredOverlayBoundaryFixture, { target: dialog, props: { size: false } });
+    const panel = screen.getByTestId('panel');
+
+    // The written position, not the origin the panel measures from.
+    await waitFor(() => expect(panel.getAttribute('style')).toMatch(/left: (21|405)px/));
+    expect([panel.style.position, panel.style.left, panel.style.top]).toEqual([
+      'absolute',
+      '21px',
+      '777px',
+    ]);
+    dialog.remove();
+  });
+
+  test('measures at the width it writes, and leaves nothing behind when it writes nothing', async () => {
+    const styles = (panel: HTMLElement) => [
+      panel.style.position,
+      panel.style.left,
+      panel.style.top,
+      panel.style.inlineSize,
+    ];
+    let measured: string[] = [];
+    computePositionSpy.mockImplementationOnce(async (_anchor, panel) => {
+      measured = styles(panel);
+      throw new Error('no layout');
+    });
+    // A panel widened after it was measured was placed by its narrower width.
+    const restore = stubPrototypeMethod(
+      HTMLButtonElement.prototype,
+      'getBoundingClientRect',
+      () => ({ width: 136 }) as DOMRect,
+    );
+    try {
+      render(AnchoredOverlayBoundaryFixture, { size: false, widthMode: 'match-anchor' });
+      await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
+      await waitFor(() => expect(styles(screen.getByTestId('panel'))).toEqual(['', '', '', '']));
+      expect(measured).toEqual(['fixed', '0px', '0px', '136px']);
+    } finally {
+      restore();
+    }
   });
 });
 
