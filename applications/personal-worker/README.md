@@ -205,7 +205,7 @@ A stop can also cut off a ChatGPT renewal. The task then fails as `unknown_outco
 | Message on standard error | Meaning |
 | --- | --- |
 | `Cannot register with the engine; retrying.` | The engine is unreachable or refused the key. Tasks stay queued. Check the address and the key; a new key needs a new start. |
-| `Cannot register with Interborough; retrying.` | Interborough still accepts the pairing but refused the connection, for example because a copy of this installation is already connected. Stop the other one. |
+| `Cannot register with Interborough; retrying.` | Interborough confirms the pairing but the connection failed. The Worker keeps trying. If it lasts, run `doctor --check-controller`. |
 | `Connection blocked. Stop, run connect, then run again.` | The provider rejected the sign-in or the key. Later tasks are refused until you do as it says. |
 | `Cannot write receipts.jsonl; the next run writes the missing receipts.` | The file cannot be written, for example because the disk is full. Calls go on. Said once until a receipt is written again. |
 | `Cannot write live.json; doctor cannot report this Worker.` | The record cannot be written. The Worker goes on. Said once until the record is written again. |
