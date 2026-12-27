@@ -44,9 +44,9 @@ Leave out `onSelect` for a read-only view, and `onAction` to draw no actions. A 
 
 Only a connected Worker with `eligibility: { kind: 'eligible' }` can be chosen. A read-only or revoked Worker draws no control. A status the list does not recognize is treated as `unknown`. An action with a blank label is not drawn.
 
-Mark an action that removes or destroys something `destructive`, and give it an `icon`, a snippet drawn before its label and hidden from assistive technology. A destructive action draws as danger, even when it is also `primary`.
+Mark an action that removes or destroys something `destructive`, and give it an `icon`, a snippet drawn before its label and hidden from assistive technology. A destructive action draws as ghost-danger, red words with no fill at rest, even when it is also `primary`.
 
-`standing` puts the host's own words and dot tone where the status's would be, for what a connection state cannot say, such as a Worker that is paired and has never connected. It changes only what is read: `status` still decides whether the Worker can be chosen, its actions and its other text. A blank label or a tone `StatusDot` does not know says the status instead.
+`standing` puts the host's own words and dot tone where the status's would be, for what a connection state cannot say, such as a Worker that is paired and has never connected. It changes only what is read: `status` still decides whether the Worker can be chosen, its actions and its other text. A blank label or a tone `StatusDot` does not know says the status instead. For the pairing states use `success` when paired, `pending` while setup is finishing and `danger` when setup did not finish. The words must make sense without the color, because forced colors draws the dots alike.
 
 ```svelte
 <script lang="ts">
@@ -67,7 +67,11 @@ Mark an action that removes or destroys something `destructive`, and give it an 
 
 {#snippet removeIcon()}<UserMinus />{/snippet}
 
-<WorkerList label="Workers" {workers} onAction={(workerId) => host.confirmRemoval(workerId)} />
+<WorkerList
+  label="Workers"
+  {workers}
+  onAction={(workerId, actionId) => host.confirm(workerId, actionId)}
+/>
 ```
 
 Worker identifiers must be unique in the list: rendering throws when two share one. Action identifiers must be unique within their Worker, or a focused button cannot be held to its action.

@@ -37,9 +37,19 @@ for (const direction of ['ltr', 'rtl'] as const) {
             Number.parseFloat(getComputedStyle(word).lineHeight),
         ),
         buttons: row.querySelectorAll('button').length,
-        danger: button.classList.contains('button-variant-danger'),
+        danger: button.classList.contains('button-variant-ghost-danger'),
         icon: button.querySelector('svg')!.getBoundingClientRect().width,
         clipped: button.scrollWidth - button.clientWidth,
+        // From the title's start edge to the icon's, in the writing direction.
+        inset: (() => {
+          const title = row
+            .querySelector('.cinder-grouped-list-item__title')!
+            .getBoundingClientRect();
+          const icon = button.querySelector('svg')!.getBoundingClientRect();
+          return getComputedStyle(row).direction === 'rtl'
+            ? title.right - icon.right
+            : icon.left - title.left;
+        })(),
       };
     });
 
@@ -50,5 +60,6 @@ for (const direction of ['ltr', 'rtl'] as const) {
     expect(measured.page).toBeLessThanOrEqual(320);
     expect(measured.past).toEqual([]);
     expect(measured.clipped).toBeLessThanOrEqual(0);
+    expect(Math.abs(measured.inset)).toBeLessThanOrEqual(0.5);
   });
 }

@@ -92,7 +92,7 @@
         key: JSON.stringify(['action', action.id, occurrence]),
         label: text,
         accessibleName: named(text),
-        variant: action.destructive ? 'danger' : action.primary ? 'primary' : 'secondary',
+        variant: action.destructive ? 'ghost-danger' : action.primary ? 'primary' : 'secondary',
         ...(action.icon === undefined ? {} : { icon: action.icon }),
         changes: true,
         disabled: action.disabledReason !== undefined,

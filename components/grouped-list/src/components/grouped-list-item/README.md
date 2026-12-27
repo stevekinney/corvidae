@@ -26,7 +26,7 @@ Pass the `trailing` snippet unconditionally. When it renders no text or elements
 
 Pass `actions` for a row whose button is its point, such as Review on an approval waiting on you. Each action is a secondary small button, or a link drawn as one when it has `href`, at the end of the row and above the row's own link. The row measures its own width: narrower than 26rem, as on a phone, the actions leave the end of the row for a line of their own under the text, each at its own width from the text's leading edge, each a 44px target under a coarse pointer; they never fold into a menu. A disabled action stays focusable with `aria-disabled`, says its `disabledReason` as its description, and does nothing when chosen. `changes` marks one that changes something (`data-changes`), so an application that holds such controls while its server does not answer holds it too. A status goes at the start of the subtitle as a `StatusDot` with its word, never in a column of its own.
 
-An action that removes or destroys something takes `variant: 'danger'` and an `icon`, so it reads as destructive by its picture and words as well as its color, forced colors included. The `icon` is a snippet drawn before the label and hidden from assistive technology, so the action's name is its words alone. The row asks for no confirmation: the host confirms.
+An action that removes or destroys something takes `variant: 'ghost-danger'` and an `icon`, so it reads as destructive by its picture and words as well as its color, forced colors included. It draws no fill at rest, so a list of them does not outweigh its rows' names, and on a narrow row one that starts a line has its icon on the text's leading edge. The `icon` is a snippet drawn before the label and hidden from assistive technology, so the action's name is its words alone. The row asks for no confirmation: the host confirms.
 
 ```svelte
 <script lang="ts">
@@ -40,7 +40,9 @@ An action that removes or destroys something takes `variant: 'danger'` and an `i
 
 <GroupedList aria-label="Paired computers">
   <GroupedListItem
-    actions={[{ label: 'Remove access', variant: 'danger', icon: removeIcon, onclick: onRemove }]}
+    actions={[
+      { label: 'Remove access', variant: 'ghost-danger', icon: removeIcon, onclick: onRemove },
+    ]}
   >
     {#snippet title()}Studio desktop{/snippet}
   </GroupedListItem>

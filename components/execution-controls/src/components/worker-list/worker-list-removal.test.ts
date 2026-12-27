@@ -42,8 +42,12 @@ const statusDot = (container: Element) =>
 // COR-3649
 describe('worker removal actions', () => {
   test.each([
-    ['destructive', { destructive: true }, 'button-variant-danger'],
-    ['destructive and primary', { destructive: true, primary: true }, 'button-variant-danger'],
+    ['destructive', { destructive: true }, 'button-variant-ghost-danger'],
+    [
+      'destructive and primary',
+      { destructive: true, primary: true },
+      'button-variant-ghost-danger',
+    ],
     ['primary', { primary: true }, 'button-variant-primary'],
     ['neither', {}, 'button-variant-secondary'],
   ])('an action marked %s draws %s', (_, marks, variant) => {

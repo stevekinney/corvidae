@@ -19,16 +19,16 @@ describe('GroupedListItem destructive actions', () => {
   test.each([
     ['a button', undefined],
     ['a link', '/remove'],
-  ])('%s with variant danger draws the danger button', (_, href) => {
+  ])('%s with variant ghost-danger draws the ghost-danger button', (_, href) => {
     const { container } = render(GroupedListItem, {
       props: {
         title: text('Studio desktop'),
-        actions: [{ label: 'Remove access', variant: 'danger', ...(href ? { href } : {}) }],
+        actions: [{ label: 'Remove access', variant: 'ghost-danger', ...(href ? { href } : {}) }],
       },
     });
 
     const control = container.querySelector('.cinder-grouped-list-item__actions .cinder-button')!;
-    expect(control.classList.contains('button-variant-danger')).toBe(true);
+    expect(control.classList.contains('button-variant-ghost-danger')).toBe(true);
   });
 
   test.each([

@@ -32,7 +32,7 @@ export type WorkerAction = {
   readonly id: string;
   readonly label: string;
   readonly primary?: boolean | undefined;
-  /** Removes or destroys something: the button draws as danger, even when also `primary`. */
+  /** Removes or destroys something: the button draws as ghost-danger, even when also `primary`. */
   readonly destructive?: boolean | undefined;
   /** A decorative icon drawn before the label. Give a destructive action one. */
   readonly icon?: Snippet | undefined;

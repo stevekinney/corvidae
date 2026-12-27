@@ -591,6 +591,31 @@
       flex-wrap: nowrap;
     }
 
+    /* A `ghost-danger` action draws no face at rest, so one that starts a line puts its icon on the
+       text edge: it reaches back by its own start padding and border (a small Button's, less the
+       trim beside a leading icon), and only its hover tint and focus ring reach past. CSS cannot
+       tell which button starts a wrapped line, so every one reaches back and the button before it
+       gives the same room, which leaves the gap between them as it was (COR-3649). */
+    .cinder-grouped-list-item__actions {
+      --_cinder-grouped-list-item-action-pull: calc(
+        var(--cinder-button-padding-x-sm) - var(--cinder-space-0-5) + var(--cinder-border-width)
+      );
+    }
+
+    .cinder-grouped-list-item__actions
+      > .button-variant-ghost-danger:has(> .cinder-button__icon--leading) {
+      margin-inline-start: calc(-1 * var(--_cinder-grouped-list-item-action-pull));
+      max-inline-size: calc(100% + var(--_cinder-grouped-list-item-action-pull));
+    }
+
+    .cinder-grouped-list-item__actions
+      > .cinder-button:has(
+        + .button-variant-ghost-danger > .cinder-button__icon--leading,
+        + .cinder-sr-only + .button-variant-ghost-danger > .cinder-button__icon--leading
+      ) {
+      margin-inline-end: var(--_cinder-grouped-list-item-action-pull);
+    }
+
     .cinder-grouped-list-item__actions--together > .cinder-button {
       flex: 0 1 auto;
       min-inline-size: 0;

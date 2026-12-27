@@ -32,11 +32,11 @@ export type GroupedListItemAction = {
    */
   key?: string;
   /**
-   * A secondary action by default. Use primary for the row’s main action, and danger for one that
-   * removes or destroys something. Give a danger action an `icon` too, and words that say what it
-   * does, so it never reads as destructive by color alone.
+   * A secondary action by default. Use primary for the row’s main action, and ghost-danger for one
+   * that removes or destroys something: red words with no fill at rest. Give it an `icon` too, and
+   * words that say what it does, so it never reads as destructive by color alone.
    */
-  variant?: 'primary' | 'secondary' | 'danger';
+  variant?: 'primary' | 'secondary' | 'ghost-danger';
   /**
    * A decorative icon drawn before the label and hidden from assistive technology. The action's
    * accessible name is its words alone.

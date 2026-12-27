@@ -3,7 +3,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
 import { toneOf } from '../../../../testing/testing/src/playwright/reason-tone-support.ts';
 
-// COR-3649: a row's destructive action draws Cinder's danger button, with its icon and words.
+// COR-3649: a row's destructive action draws Cinder's ghost-danger button, with its icon and words,
+// and on a narrow row one that starts a line has its icon on the text edge.
 
 async function open(page: Page, width: number): Promise<void> {
   await resizeAndSettle(page, { width, height: 900 });
@@ -13,15 +14,58 @@ async function open(page: Page, width: number): Promise<void> {
 const danger = (page: Page, row: string): Locator =>
   page.getByTestId(row).getByRole('button', { name: 'Remove access', exact: true });
 
-/** The fill a button paints, and the fill the danger token resolves to. */
-function fills(control: Locator) {
+/** A button's fill and text color, beside what the danger text token resolves to. */
+function paint(control: Locator) {
   return control.evaluate((button) => {
     const probe = document.createElement('span');
-    probe.style.background = 'var(--cinder-status-danger-solid)';
+    probe.style.color = 'var(--cinder-status-danger-text)';
     document.body.append(probe);
-    const token = getComputedStyle(probe).backgroundColor;
+    const token = getComputedStyle(probe).color;
     probe.remove();
-    return { own: getComputedStyle(button).backgroundColor, token };
+    const own = getComputedStyle(button);
+    return { face: own.backgroundColor, text: own.color, token };
+  });
+}
+
+/**
+ * Where a row's action sits against its title, along the start edge of the writing direction: how
+ * far the icon is from the text edge, whether the button starts a line, the gap to the button
+ * before it, and how much room is left for the focus ring inside the group.
+ */
+function placement(control: Locator) {
+  return control.evaluate((button) => {
+    const row = button.closest('li')!;
+    const rtl = getComputedStyle(button).direction === 'rtl';
+    const start = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+      return rtl ? -rect.right : rect.left;
+    };
+    const end = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+      return rtl ? -rect.left : rect.right;
+    };
+    const own = button.getBoundingClientRect();
+    const before = [...button.parentElement!.querySelectorAll('.cinder-button')].filter(
+      (other) =>
+        other !== button && Math.abs(other.getBoundingClientRect().top - own.top) < own.height / 2,
+    )[0];
+    const style = getComputedStyle(button);
+    // What a focus ring reaches past the button: the outline forced colors draws, or the shadow.
+    const outline =
+      style.outlineStyle === 'none'
+        ? 0
+        : Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth);
+    const spreads = [...style.boxShadow.matchAll(/0px 0px 0px ([\d.]+)px/g)].map((match) =>
+      Number(match[1]),
+    );
+    const group = row.closest('.cinder-grouped-list__group')!;
+    return {
+      icon: start(button.querySelector('svg')!) - start(row.querySelector('[class*="__title"]')!),
+      startsLine: before === undefined,
+      gap: before === undefined ? undefined : start(button) - end(before),
+      room: start(button) - start(group),
+      ring: Math.max(outline, ...spreads),
+    };
   });
 }
 
@@ -53,7 +97,7 @@ function overflow(control: Locator) {
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`in ${colorScheme}, a danger action paints the danger fill and reads on it`, async ({
+  test(`in ${colorScheme}, a danger action has no fill at rest and danger words that read`, async ({
     page,
   }) => {
     await page.addInitScript(
@@ -63,14 +107,57 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await open(page, 1280);
     await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
-    const painted = await fills(danger(page, 'pair'));
-    expect(painted.own).toBe(painted.token);
-    const ordinary = await fills(page.getByRole('button', { name: 'Rename' }));
-    expect(ordinary.own).not.toBe(ordinary.token);
+    const rest = await paint(danger(page, 'pair'));
+    expect(rest.face).toBe('rgba(0, 0, 0, 0)');
+    expect(rest.text).toBe(rest.token);
     const words = await danger(page, 'pair').evaluate(toneOf);
     expect(words.contrast).toBeGreaterThanOrEqual(4.5);
+    await danger(page, 'pair').hover();
+    // Hovering fills it, which is the button's shape.
+    await expect(danger(page, 'pair')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   });
 }
+
+// COR-3649: 240px wraps the second action of the `pair` row, so it starts a line there too.
+for (const direction of ['ltr', 'rtl'] as const) {
+  for (const width of [240, 320, 390]) {
+    for (const size of ['100%', '200%'] as const) {
+      test(`at ${width}px, ${direction}, ${size} text, an action that starts a line has its icon on the text edge`, async ({
+        page,
+      }) => {
+        await open(page, width);
+        await page.evaluate(
+          ([dir, fontSize]) => {
+            document.documentElement.dir = dir!;
+            document.documentElement.style.fontSize = fontSize!;
+          },
+          [direction, size],
+        );
+        for (const row of ['pair', 'alone']) {
+          // Focused from the keyboard, so the ring that is drawn is measured.
+          await danger(page, row).focus();
+          await page.keyboard.press('Shift+Tab');
+          await page.keyboard.press('Tab');
+          await expect(danger(page, row)).toBeFocused();
+          const placed = await placement(danger(page, row));
+          if (placed.startsLine) {
+            expect.soft(Math.abs(placed.icon), `${row}: on the text edge`).toBeLessThanOrEqual(0.5);
+          } else {
+            expect.soft(placed.gap, `${row}: clear of the one before`).toBeGreaterThanOrEqual(7.5);
+          }
+          expect.soft(placed.ring, `${row}: draws a ring`).toBeGreaterThan(0);
+          expect.soft(placed.room, `${row}: the ring fits`).toBeGreaterThanOrEqual(placed.ring);
+        }
+      });
+    }
+  }
+}
+
+test('at 240px a wrapped action is measured as starting its own line', async ({ page }) => {
+  await open(page, 240);
+  const placed = await placement(danger(page, 'pair'));
+  expect(placed.startsLine).toBe(true);
+});
 
 test('under forced colors the icon and the words still carry the action', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
