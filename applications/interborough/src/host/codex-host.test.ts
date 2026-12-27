@@ -1,7 +1,10 @@
 import { CodexStartError, PINNED_CODEX_VERSION } from '@lostgradient/codex-app-server';
 import { chatgptEligibility } from '@lostgradient/host-eligibility';
+import type { ExternalRunner, ExternalTurnInput } from '@lostgradient/operative';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { expect, spyOn, test } from 'bun:test';
+import { Conversation } from 'conversationalist';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -399,6 +402,168 @@ test('removes stored projects from the sessions home before a child of its own s
     executable.mockRestore();
     start.mockRestore();
     await rm(home, { recursive: true, force: true });
+  }
+});
+
+/**
+ * A Codex host over accounts a test changes, and a client that lists one model. It counts every
+ * client it starts; a turn needs the server's record in the sessions folder first, which is absent
+ * for as long as none was.
+ */
+async function payerHost(accounts: { plan: boolean; key: boolean }) {
+  const home = await mkdtemp(join(tmpdir(), 'interborough-codex-'));
+  const installed = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin');
+  await mkdir(installed, { recursive: true });
+  await writeFile(join(installed, 'codex'), '', { mode: 0o755 });
+  const executable = spyOn(codexProcess, 'executableVersion').mockResolvedValue(
+    PINNED_CODEX_VERSION,
+  );
+  const start = spyOn(codexProcess, 'startCodexClient').mockResolvedValue({
+    listModels: async () => ({
+      data: [{ model: 'gpt-5', displayName: 'GPT-5', hidden: false }],
+      nextCursor: null,
+    }),
+    close: async () => undefined,
+    closed: Promise.resolve(),
+  } as unknown as Awaited<ReturnType<typeof codexProcess.startCodexClient>>);
+  const host = createCodexHost({
+    home,
+    enabled: () => true,
+    plan: {
+      ...lentPlan,
+      status: async () => ({
+        available: true,
+        signedIn: accounts.plan,
+        pending: false,
+        models: [],
+      }),
+      accessToken: async () => 'unused',
+    },
+    readOpenAIKey: async () => (accounts.key ? 'fixture-key' : undefined),
+    connections: installedConnections(),
+    bureau: () => undefined,
+  });
+  await host.restoreModels();
+  await host.modelChoices();
+  const resolve = (billing?: 'plan' | 'api-key') =>
+    host.resolveFileAgent({
+      name: 'Release notes',
+      description: null,
+      instructions: '',
+      model: 'codex/gpt-5',
+      codex: { workingDirectory: home, ...(billing === undefined ? {} : { billing }) },
+      tools: [],
+      card: [],
+      a2a: false,
+    });
+  return {
+    host,
+    start,
+    resolve,
+    /** Who pays for an agent that names no payer, or `undefined` when Codex cannot run it. */
+    payer: () => {
+      const resolved = resolve();
+      return resolved !== undefined && 'descriptor' in resolved
+        ? resolved.descriptor.provider
+        : undefined;
+    },
+    /** Whether Codex's server was ever started for a turn. */
+    served: () => existsSync(join(home, 'codex', 'sessions', 'interborough-daemon-binding')),
+    async dispose() {
+      executable.mockRestore();
+      start.mockRestore();
+      await host.close();
+      await rm(home, { recursive: true, force: true });
+    },
+  };
+}
+
+/** Runs one turn of `runner` to its end, as Bureau does. */
+async function drain(runner: ExternalRunner): Promise<void> {
+  const turn = runner.runTurn({
+    runId: 'run-1',
+    message: 'go',
+    history: new Conversation().current,
+    state: undefined,
+    approvals: {} as ExternalTurnInput['approvals'],
+    claimInput: async () => [],
+    signal: new AbortController().signal,
+  });
+  for await (const _event of turn);
+}
+
+test.each([
+  {
+    named: 'plan',
+    before: { plan: true, key: true },
+    after: { plan: false, key: true },
+    says: 'This agent’s codex.billing is plan, but Codex isn’t using a ChatGPT plan now. Sign in with ChatGPT, or change codex.billing in the agent’s file.',
+  },
+  {
+    named: 'api-key',
+    before: { plan: false, key: true },
+    after: { plan: true, key: true },
+    says: 'This agent’s codex.billing is api-key, but Codex isn’t using an OpenAI API key now. Sign out of ChatGPT and save an OpenAI API key, or change codex.billing in the agent’s file.',
+  },
+] as const)(
+  'an agent that names $named is refused while Codex would use the other account (COR-3265)',
+  async ({ named, before, after, says }) => {
+    const accounts: { plan: boolean; key: boolean } = { ...before };
+    const codex = await payerHost(accounts);
+    try {
+      const built = codex.resolve(named);
+      if (built === undefined || !('runner' in built)) throw new Error('expected a runner');
+      expect(built.billing).toBe(named);
+
+      Object.assign(accounts, after);
+      codex.start.mockClear();
+      // The agent was built before the change, and is asked for a turn after it.
+      expect(await rejectionOf(drain(built.runner))).toMatchObject({
+        message: 'The Codex credential changed. Reload Codex models before continuing.',
+      });
+      expect(codex.start).not.toHaveBeenCalled();
+      expect(codex.served()).toBe(false);
+
+      await codex.host.refreshAccount();
+      const refused = codex.resolve(named);
+      expect(refused).toMatchObject({
+        code: 'needs-setup',
+        message: says,
+        issues: [{ path: 'codex.billing', message: says }],
+      });
+      expect(refused).not.toHaveProperty('runner');
+      expect(codex.served()).toBe(false);
+    } finally {
+      await codex.dispose();
+    }
+  },
+);
+
+test('an agent that names no payer runs on the plan first, and on the key without one (COR-3265)', async () => {
+  const accounts = { plan: true, key: false };
+  const codex = await payerHost(accounts);
+  try {
+    const seen: [string, string | undefined][] = [['only a plan', codex.payer()]];
+    const change = async (name: string, next: Partial<typeof accounts>) => {
+      Object.assign(accounts, next);
+      await codex.host.refreshAccount();
+      seen.push([name, codex.payer()]);
+    };
+    await change('both', { key: true });
+    await change('signed out, with a key', { plan: false });
+    await change('neither', { key: false });
+    await change('only a key', { key: true });
+    await change('both again', { plan: true });
+    expect(seen).toEqual([
+      ['only a plan', 'chatgpt'],
+      ['both', 'chatgpt'],
+      ['signed out, with a key', 'openai'],
+      ['neither', undefined],
+      ['only a key', 'openai'],
+      ['both again', 'chatgpt'],
+    ]);
+  } finally {
+    await codex.dispose();
   }
 });
 

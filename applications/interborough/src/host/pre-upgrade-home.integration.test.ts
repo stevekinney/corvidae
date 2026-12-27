@@ -847,6 +847,50 @@ describe('a home whose plan credential cannot be opened', () => {
   });
 });
 
+describe('the agents a home saved before a file could name who pays (COR-3265)', () => {
+  test('each name the same connection after two restarts, and no file is rewritten', async () => {
+    const world = await createWorld('plan-and-key');
+    const saved = {
+      'planned.md': SAVED_MODEL['plan-and-key'],
+      'keyed.md': SAVED_MODEL['key-only'],
+      'codex.md': 'codex/gpt-5',
+    };
+    for (const [name, model] of Object.entries(saved)) {
+      const codex = model.startsWith('codex/') ? `codex:\n  workingDirectory: ${tmpdir()}\n` : '';
+      const text = `---\nmodel: ${model}\n${codex}---\nAn agent this home saved.\n`;
+      await writeFile(join(world.directory, 'agents', name), text);
+    }
+    const agents = async () =>
+      [...(await snapshot(world.directory))].filter(([path]) => path.startsWith('agents/'));
+    const before = await agents();
+    expect(before.map(([path]) => path).toSorted()).toEqual([
+      'agents/assistant.md',
+      'agents/codex.md',
+      'agents/keyed.md',
+      'agents/planned.md',
+    ]);
+
+    const named: unknown[] = [];
+    for (let starts = 0; starts < 3; starts += 1) {
+      const host = await startAt(world);
+      named.push(
+        await Promise.all(Object.values(saved).map((model) => host.connectionForChoice(model))),
+      );
+      await closeHost(world, host);
+      expect(await agents()).toEqual(before);
+    }
+
+    expect(named[0]).toMatchObject([
+      { provider: 'chatgpt', kind: 'plan', id: expect.stringMatching(/^connection-/) },
+      { provider: 'openai', kind: 'api-key', id: expect.stringMatching(/^connection-/) },
+      // A Codex agent names no connection by its model: Codex's own choice says who pays.
+      undefined,
+    ]);
+    expect(named).toEqual([named[0], named[0], named[0]]);
+    expect(blocked).toEqual([]);
+  });
+});
+
 describe('a home with an API key alone', () => {
   test('keeps using its key across two restarts, and never asks the plan or the issuer', async () => {
     const world = await createWorld('key-only');
