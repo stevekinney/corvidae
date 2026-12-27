@@ -122,8 +122,6 @@ export interface CodexHarnessOptions {
   readonly reconnectable?: boolean;
   /** The release the installed script reports; `null` installs none. */
   readonly release?: string | null;
-  /** A workspace with members: chats use the plan, and Codex is lent none of it. */
-  readonly shared?: boolean;
 }
 
 export type CodexHarness = Awaited<ReturnType<typeof createCodexHarness>>;
@@ -328,7 +326,7 @@ async function createCodexHarness(harness: CodexHarnessOptions = {}) {
       status: async () => {
         const base = { available: true, pending: false, models: [] as const };
         if (plan.unknown) return { ...base, signedIn: false, accountUnknown: true as const };
-        if (!plan.signedIn || harness.shared === true) return { ...base, signedIn: false };
+        if (!plan.signedIn) return { ...base, signedIn: false };
         const eligible = await chatsRun();
         return {
           ...base,
