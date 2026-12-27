@@ -28,7 +28,14 @@
 
 <!-- Submitted first by each case, so the validator's library is loaded before the one measured. -->
 <section id="native-warm">
-  <SchemaForm {schema} {value} name="payload" onSubmit={() => (warmed = true)} />
+  <SchemaForm
+    {schema}
+    {value}
+    name="payload"
+    onSubmit={() => {
+      warmed = true;
+    }}
+  />
   <output>{warmed ? 'ready' : ''}</output>
 </section>
 
@@ -70,7 +77,14 @@
 </section>
 
 <section id="native-callback">
-  <SchemaForm {schema} {value} name="payload" onSubmit={(next) => (called = [...called, next])} />
+  <SchemaForm
+    {schema}
+    {value}
+    name="payload"
+    onSubmit={(next) => {
+      called = [...called, next];
+    }}
+  />
   <output>{JSON.stringify(called)}</output>
 </section>
 
@@ -81,7 +95,9 @@
     name="payload"
     action="/native-post/callback"
     method="post"
-    onSubmit={(next) => (calledWithAction = [...calledWithAction, next])}
+    onSubmit={(next) => {
+      calledWithAction = [...calledWithAction, next];
+    }}
   />
   <output>{JSON.stringify(calledWithAction)}</output>
 </section>

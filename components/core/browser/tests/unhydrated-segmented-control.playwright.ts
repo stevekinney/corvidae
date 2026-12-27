@@ -13,6 +13,7 @@ import { basename, join, resolve } from 'node:path';
 
 import { buildBrowser } from '@lostgradient/testing';
 import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import {
   openServerRenderedPage,
@@ -293,7 +294,7 @@ test.describe('design review captures', () => {
     for (const width of [320, 390, 1280]) {
       for (const variant of ['left to right', 'right to left', 'forced colors'] as const) {
         test(`${theme} at ${width}px, ${variant}`, async ({ page }, testInfo) => {
-          await page.setViewportSize({ width, height: 900 });
+          await resizeAndSettle(page, { width, height: 900 });
           if (variant === 'forced colors') await page.emulateMedia({ forcedColors: 'active' });
           const hydrate = await openHydratable(page, theme);
           if (variant === 'right to left') {
