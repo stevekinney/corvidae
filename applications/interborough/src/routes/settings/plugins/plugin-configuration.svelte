@@ -42,9 +42,11 @@
     plugin: PluginStanding;
     /** Whether nothing can be saved here: the host or the caller's permission says so. */
     locked: boolean;
+    /** Whether the page's notice already says only the host's operator can change these. */
+    operatorOnly: boolean;
   }
 
-  let { plugin, locked }: Props = $props();
+  let { plugin, locked, operatorOnly }: Props = $props();
 
   const copy = PLUGINS_COPY.configuration;
   const queryClient = useQueryClient();
@@ -140,7 +142,10 @@
           onChange={reported}
         />
       {/key}
-      <FormActions error={failure} errorTitle={copy.failureLead}>
+      <FormActions
+        error={operatorOnly && failure === PLUGINS_COPY.operatorOnly ? '' : failure}
+        errorTitle={copy.failureLead}
+      >
         {#snippet summary()}
           <span class="ib-plugin-configuration__note">
             <RotateCw size={14} aria-hidden="true" />

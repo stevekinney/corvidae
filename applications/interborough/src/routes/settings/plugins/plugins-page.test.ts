@@ -1819,8 +1819,14 @@ describe('a caller who may not change plugin configuration', () => {
 
     await fireEvent.click(saveButton(container));
 
-    await waitFor(() => expect(notices(container)).toContain(PLUGINS_COPY.operatorOnly));
+    await waitFor(() =>
+      expect(container.querySelector('[data-testid="plugins-operator-only"]')).not.toBeNull(),
+    );
     await waitFor(() => expect(teamKey(container).value).toBe('COR'));
+    // The reason, once: the page's notice takes over from the words the save left.
+    await waitFor(() =>
+      expect(container.textContent?.split(PLUGINS_COPY.operatorOnly)).toHaveLength(2),
+    );
     expect(container.textContent).not.toContain(PLUGINS_COPY.configuration.failed);
     expect(saveButton(container).hasAttribute('disabled')).toBe(true);
     await saveKey(container);

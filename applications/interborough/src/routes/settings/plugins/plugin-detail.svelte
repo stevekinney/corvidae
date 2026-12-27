@@ -288,7 +288,11 @@
   {/if}
 
   {#key `${name}:${JSON.stringify(plugin.configuration)}`}
-    <PluginConfiguration {plugin} locked={locked || configurationLocked} />
+    <PluginConfiguration
+      {plugin}
+      locked={locked || configurationLocked}
+      operatorOnly={configurationLocked}
+    />
   {/key}
 
   {#if secrets.length > 0}
