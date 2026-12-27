@@ -136,14 +136,14 @@ describe('createExternalActiveRun', () => {
   });
 
   describe('COR-3643: who its calls bill', () => {
-    const accountingOf = async (events: readonly ExternalTurnEvent[]) =>
-      (
-        await createExternalActiveRun(scriptedRunner(events), {
-          runId: 'run-billing',
-          message: 'go',
-          conversation: conversationWithUserTurn('go'),
-        }).result
-      ).accounting;
+    const accountingOf = async (events: readonly ExternalTurnEvent[]) => {
+      const { accounting } = await createExternalActiveRun(scriptedRunner(events), {
+        runId: 'run-billing',
+        message: 'go',
+        conversation: conversationWithUserTurn('go'),
+      }).result;
+      return accounting;
+    };
     const call = { id: 'c', name: 'codex:command', arguments: {} };
 
     it.each([
@@ -194,7 +194,7 @@ describe('createExternalActiveRun', () => {
       run.abort('stop');
       const result = await run.result;
       expect(result.accounting?.billing).toEqual(['plan']);
-      expect(aborted?.accounting).toEqual(result.accounting!);
+      expect(aborted?.accounting).toEqual(result.accounting);
     });
   });
 

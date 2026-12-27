@@ -203,9 +203,7 @@ describe('createCodexDelegationTool: what Codex does becomes what Bureau holds',
         settled: (parent: string, _child: string, sources: readonly string[]) =>
           told.push([parent, ...sources]),
       };
-      const context = bureauInvariantsField(
-        withChildBilling(() => ({}) as never, observer as never),
-      );
+      const context = bureauInvariantsField(withChildBilling(() => ({}) as never, observer));
       return { h, told, context };
     }
 

@@ -273,7 +273,8 @@ describe('Codex session runner', () => {
       type: 'state',
       state: { threadId: 'thread-1' },
     });
-    expect((await events.next()).value).toEqual({ type: 'call', billing: 'unknown' });
+    const call = await events.next();
+    expect(call.value).toEqual({ type: 'call', billing: 'unknown' });
     const reply = await events.next();
     expect(reply.value).toEqual({ type: 'message', text: 'Ready.' });
     expect(await rejectionOf(events.next())).toEqual(
@@ -318,7 +319,8 @@ describe('Codex session runner', () => {
       });
       const events = runner.runTurn(input())[Symbol.asyncIterator]();
       await events.next();
-      expect((await events.next()).value).toEqual({ type: 'call', billing: expected });
+      const call = await events.next();
+      expect(call.value).toEqual({ type: 'call', billing: expected });
     });
 
     const saved = {
@@ -343,7 +345,8 @@ describe('Codex session runner', () => {
         }),
       });
       const turn = resumed.resumeTurn!(input(), checkpoint)[Symbol.asyncIterator]();
-      expect((await turn.next()).value).toEqual({ type: 'call', billing: expected });
+      const call = await turn.next();
+      expect(call.value).toEqual({ type: 'call', billing: expected });
       expect(await rejectionOf(turn.next())).toEqual(
         new Error('The saved Codex turn is no longer active.'),
       );
@@ -371,7 +374,7 @@ describe('Codex session runner', () => {
                 async *[Symbol.asyncIterator]() {
                   void approvals?.commandExecution?.(
                     { itemId: 'item', command: 'pwd', startedAtMs: 0 } as never,
-                    { requestId: 1 } as never,
+                    { requestId: 1 },
                   );
                   await parked.promise;
                 },

@@ -395,7 +395,7 @@ test('nothing else the host answers says who a call billed, and what does names 
     deploymentSecrets: { 'anthropic-api-key': DEPLOYMENT_KEY },
     options: {
       hookFetch: (async (_url: unknown, init?: RequestInit) => {
-        hooked.push(JSON.parse(String(init?.body)));
+        hooked.push(await new Response(init?.body).json());
         return new Response('ok');
       }) as unknown as typeof fetch,
     },

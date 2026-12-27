@@ -636,10 +636,11 @@ describe('a model’s generate', () => {
   });
   const apiKeys = new Map([['anthropic', 'fixture-key'] as const]);
 
-  test('is resolved through the provider path with the contributed definitions, the model and the key', () => {
+  test('is resolved through the provider path with the contributed definitions, the model and the key', async () => {
     const seen: unknown[] = [];
     const seenDefinitions: unknown[] = [];
-    const generate = async () => ({ content: 'ok', toolCalls: [] });
+    const answer = { content: 'ok', toolCalls: [] };
+    const generate = async () => answer;
     const resolved = createCatalogGenerate(
       { provider: 'anthropic', model: 'sonnet' },
       {
@@ -653,7 +654,7 @@ describe('a model’s generate', () => {
         },
       },
     );
-    expect(resolved).toBe(generate);
+    expect(await resolved({} as never)).toBe(answer);
     expect(seenDefinitions).toEqual([[anthropicProvider]]);
     expect(seen).toEqual([
       { provider: 'anthropic', model: 'claude-sonnet-5', apiKey: 'fixture-key' },
