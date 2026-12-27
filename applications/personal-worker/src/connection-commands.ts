@@ -18,6 +18,7 @@ import {
   forgetRemoval,
   holdsNewerEnvelope,
   holdsUnfinishedRemoval,
+  NewerSharedRecord,
   openConnectionHome,
   removalDirectory,
   removeConnectionHome,
@@ -515,18 +516,20 @@ async function list(context: ConnectionCommandContext): Promise<number> {
   const { parsed, ports, writeOutput } = context;
   requirePermitted(ports);
   let home: ConnectionHome | undefined;
-  let unreadable = false;
+  /** What both providers are when there is no home to ask. */
+  let unopened: HeldState = 'not_connected';
   try {
     home = await openForRead(context);
   } catch (error) {
-    if (!(error instanceof UnreadableConnections)) throw error;
-    unreadable = true;
+    if (error instanceof UnreadableConnections) unopened = 'unreadable';
+    else if (error instanceof NewerSharedRecord) unopened = 'newer_version';
+    else throw error;
   }
   let connections: ConnectionsReport['connections'];
   try {
     const found = [];
     for (const provider of providerNames) {
-      let state: HeldState = unreadable ? 'unreadable' : 'not_connected';
+      let state: HeldState = unopened;
       if (home !== undefined) state = await heldState(home, ports, provider);
       found.push({ provider, state });
     }

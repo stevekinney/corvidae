@@ -37,7 +37,7 @@ Run the file itself, as above, rather than through `bun <path>`: its first line 
 
 `doctor [--json] [--check-controller] [--home <path>]` reports what is known about this installation from this computer, and one repair sentence for each problem found. `doctor --json` is the redacted report to share: every value in it is a fixed word, a version or an installation identifier, so it carries no path, origin, scope, owner, account, key or token. The text form is built from the same report.
 
-`doctor` takes no guard and changes no record. Reading the pairing database marks its `-shm` file and can create an empty `-wal`; after a `pair` that was killed, the read also moves the `-wal` into the database, which changes the files and not the record. SQLite also gives an empty `-wal` the database's mode and deletes a stray `-journal` file. It opens no credential: a machine secret and a saved connection are judged by whether their files exist, so `present` can still be refused, expired or signed out (`connections` judges a connection). To list saved connections it unseals the connection state, which holds account identifiers, never printed, and no token or key.
+`doctor` takes no guard and changes no record. Reading the pairing database marks its `-shm` file and can create an empty `-wal`; after a `pair` that was killed, the read also moves the `-wal` into the database, which changes the files and not the record. SQLite also gives an empty `-wal` the database's mode and deletes a stray `-journal` file. It opens no credential: a machine secret and a saved connection are judged by whether their files exist, so `present` can still be refused, expired or signed out (`connections` judges a connection). To list saved connections it unseals the connection state, and to recognize a newer version it unseals the eligibility record and the connection list. The first two hold account identifiers, which are never printed, and none of the three holds a token or a key. A newer API key or ChatGPT record inside a current envelope is therefore not reported here; `connections` reports it.
 
 It contacts nobody unless `--check-controller` is given. Then, for a paired installation whose secret can be read, it asks the recorded controller once, read-only, whether the pairing still stands, authenticating with the machine key. In any other case `controller` is `not_checked` and a finding says why. `revoked` comes only from the controller's own answer about this generation; a controller that cannot be reached or gives no usable answer says nothing about revocation.
 
@@ -195,6 +195,19 @@ cd applications/personal-worker
 bun ../../scripts/bun-test.ts ./src/worker-start.integration.test.ts
 ```
 
+## Moving between versions
+
+A home belongs to no one version, so a newer or an older `corvidae-worker` can take it over where it is:
+
+- **To upgrade:** stop the Worker, then start the new version on the same home.
+- **To go back:** stop the Worker, then start the old version on the same home.
+
+Neither needs a new pairing or a new `connect`, and queued tasks wait for whichever version starts next. A call that was cut off ends `ambiguous` and is never sent again, by either version, as after any other restart. While one version runs, the other exits 3 and names the process that holds the home.
+
+An older version refuses a record it is too old to read: the command exits 3, says that a newer version wrote it and leaves it as it is, so use the newer version again. A newer API key or ChatGPT record stops its own provider and every `disconnect`. A newer sealing key, connection state, eligibility record or connection list stops both providers, and `run` with them.
+
+Restoring an old copy of a home isn't supported yet. The copy has forgotten every call made since it was taken, so a task that is delivered again can be paid for twice. This program never makes a copy. One you make yourself holds the pairing secret and the provider keys in readable form: the pairing secret is plain text, and the key that opens the sealed records lies beside them.
+
 ## Model connections
 
 Two providers can be connected, one account each. No pairing is needed.
@@ -218,7 +231,7 @@ corvidae-worker disconnect --provider chatgpt
 | `connected` | A credential is stored, and the provider has not refused it. |  |
 | `reauthorize_required` | It expired, was revoked or refused, or a command died half way. | `connect` or `disconnect`; `refresh` also renews a refused ChatGPT credential |
 | `unreadable` | Its record is damaged. | `disconnect` removes it, then `connect` |
-| `newer_version` | A newer version wrote it. Nothing here replaces or removes it. | Use that version |
+| `newer_version` | A newer version wrote it, or a record both providers use. Nothing here replaces or removes it. | Use that version |
 
 A damaged sealing key or connection state makes both providers `unreadable`. `disconnect` then removes the whole connection home, both providers with it, and says so. It renames `model-connections/` to `model-connections.removing/` in one step, deletes what is inside, reports, and only then removes the empty directory. That directory left behind means a removal whose report has not been delivered: every connection command finishes deleting it first, holding the instance guard, and the next `disconnect` exits 4 and says so. If the files cannot be deleted, the command exits 3 and names where they are; with `--json`, `disconnect` also prints its object with `"local": "failed"`.
 
