@@ -445,7 +445,6 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
       stopAutoUpdate?.();
       boundaryResizeObserver?.disconnect();
       // Before anything else changes the style, so the measuring one is still recognised.
-      // Before anything else changes the style, so the measuring one is still recognised.
       stopMeasuring(panel);
       panel.style.removeProperty('max-block-size');
       positionReady = false;
