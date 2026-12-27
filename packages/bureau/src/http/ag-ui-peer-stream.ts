@@ -46,6 +46,7 @@ import type {
 } from '../bureau-types/reviews.ts';
 import type { BureauContexts } from '../bureau-types/contexts.ts';
 import type { BureauTasks } from '../bureau-types/tasks.ts';
+import type { TaskUsage } from '../task-usage.ts';
 import { toInterrupt } from './ag-ui-interrupts.ts';
 import { type AnswerRow, snapshotMessages, snapshotMessagesWithAnswers } from './ag-ui-messages.ts';
 import {
@@ -53,7 +54,7 @@ import {
   MAXIMUM_STEPS_CODE,
   type NativeTerminal,
   RECORDED,
-  recordedCostUsd,
+  recordedRunUsage,
   usageOf,
 } from './ag-ui-projection.ts';
 import { readSessionOwnedBy } from './ag-ui-session-owner.ts';
@@ -79,7 +80,7 @@ export type PeerStreamBureau = {
   readonly tasks: Pick<BureauTasks, 'get' | 'workflow' | 'wait' | 'events' | 'subscribeEvents'>;
 } & { readonly reviews: Pick<BureauReviews, 'pendingOf'> } & {
   readonly contexts: Pick<BureauContexts, 'get' | 'subscribeEvents'>;
-};
+} & Pick<Parameters<typeof recordedRunUsage>[0], 'internals'>;
 
 /** The terminal a peer learned, and whether it came from the run's durable history. */
 type PeerTerminal = NativeTerminal & { readonly cursor?: string | undefined };
@@ -94,6 +95,8 @@ export type PeerStreamContext = {
   readonly runId: string;
   readonly nativeRunId: string;
   readonly owner: string;
+  /** Whether the caller may be told now that the run billed a plan (COR-3643). */
+  readonly readsPlan: () => Promise<boolean>;
   /** The interrupts a resume just answered, which a peer may still read as pending. */
   readonly answered: ReadonlySet<string>;
   readonly answerRows: ReadonlyArray<AnswerRow>;
@@ -627,11 +630,16 @@ async function finishPeer(
     ),
   ]);
   if (context.isEnded()) return;
-  // The record's own figure, for a terminal the stream read from the run's status, which carries
-  // tokens only (COR-2524).
-  const recordedCost = await recordedCostUsd(context.bureau.tasks, context.nativeRunId);
+  // The record's own figures: a terminal the stream read from the run's status carries tokens only
+  // (COR-2524), and none says who the run billed (COR-3643).
+  const recordedUsage = await recordedRunUsage(
+    context.bureau,
+    context.nativeRunId,
+    context.readsPlan,
+    { heldElsewhere: true },
+  );
   if (context.isEnded()) return;
-  context.finish(terminalEvent(context, terminal, session, label, recordedCost), terminal.cursor);
+  context.finish(terminalEvent(context, terminal, session, label, recordedUsage), terminal.cursor);
 }
 
 function terminalEvent(
@@ -639,7 +647,7 @@ function terminalEvent(
   terminal: PeerTerminal,
   session: AgentSession,
   label: { readonly durable: boolean; readonly cursor?: string; readonly tripwire?: true },
-  recordedCost: number | null,
+  recordedUsage: TaskUsage | null,
 ): Event {
   const { threadId, runId, stampContext } = context;
   if (terminal.outcome === 'error') {
@@ -667,7 +675,7 @@ function terminalEvent(
         approvals.length > 0
           ? { type: 'interrupt', interrupts: approvals.map(toInterrupt) }
           : { type: 'success' },
-      usage: usageOf(terminal.detail, recordedCost),
+      usage: usageOf(terminal.detail, recordedUsage),
     },
     stampContext,
     label,

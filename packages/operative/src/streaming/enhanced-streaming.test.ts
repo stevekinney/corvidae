@@ -200,6 +200,19 @@ describe('withEnhancedStreaming', () => {
     expect(finalState).toBeDefined();
   });
 
+  it('saves a row that does not say who the call bills, and answers what does (COR-3643)', async () => {
+    const counts = { prompt: 10, completion: 20, total: 30 };
+    const context = makeContext();
+
+    const response = await withEnhancedStreaming(async ({ streaming }) => {
+      streaming.update('Hi');
+      return { ...textResponse('Hi'), usage: { ...counts, billing: 'plan' } };
+    })(context);
+
+    expect(context.conversation.getMessages().at(-1)?.tokenUsage).toStrictEqual(counts);
+    expect(response.usage).toStrictEqual({ ...counts, billing: 'plan' });
+  });
+
   it('works with existing withStreaming behavior preserved', async () => {
     const conversation = new Conversation();
 

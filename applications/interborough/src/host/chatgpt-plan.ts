@@ -103,6 +103,7 @@ import type { GenerateResponse } from '@lostgradient/operative';
 
 import { CHATGPT_RUN_FAILURE } from '~/src/lib/chatgpt-run-failure.ts';
 
+import { billedTo } from './billed-response.ts';
 import type { HostContributedProvider } from './provider-manager.ts';
 import { missingModelMessage } from './providers.ts';
 
@@ -962,7 +963,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   ): Promise<GenerateResponse> {
     const revision = connectionRevision;
     try {
-      const response = await generate();
+      const response = await billedTo('plan', generate);
       if (revision === connectionRevision && signal?.aborted !== true) {
         const changed = issue !== undefined;
         issue = undefined;

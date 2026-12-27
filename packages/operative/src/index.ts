@@ -645,6 +645,15 @@ export * from './liveness';
 export type { EventDispatcher } from './loop';
 export * from './providers';
 export * from './retry';
+export {
+  BILLING_SOURCES,
+  billingOfResult,
+  createChildBilling,
+  withoutBilling,
+  type BillingSource,
+  type ChildBilling,
+  type ChildBillingObserver,
+} from './run-accounting';
 export * from './run-envelope';
 export { validateStoredResponseParts, type StoredResponsePartsValidation } from './stored-parts';
 /*

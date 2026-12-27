@@ -1329,7 +1329,11 @@ describe('the AG-UI routes owner predicate', () => {
       };
       const mount = createAgUiMount(
         harness.bureau,
-        { mayAccess: counting, ownerOf: (resource) => harness.bureau.ownerOf(resource) },
+        {
+          mayAccess: counting,
+          ownerOf: (resource) => harness.bureau.ownerOf(resource),
+          hiddenModels: async () => undefined,
+        },
         { includes: async (agentName) => agentName === 'assistant' },
         {},
       );

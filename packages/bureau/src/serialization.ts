@@ -1,5 +1,5 @@
 import type { RunState } from '@lostgradient/operative';
-import { AgentRunError, finishReasonOfError } from '@lostgradient/operative';
+import { AgentRunError, finishReasonOfError, withoutBilling } from '@lostgradient/operative';
 import { Conversation, currentConversationFromSnapshot } from 'conversationalist';
 
 import { safeStringify, serializeAgentRunErrorForBureau, toJsonSafe } from './serialization-json';
@@ -147,6 +147,43 @@ function serializeError(record: object): object {
  * collapse to `{}` under `JSON.stringify`.
  */
 export function serializeActionDetail(eventType: string, detail: unknown): unknown {
+  return withoutBillingDetail(eventType, projectActionDetail(eventType, detail));
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** The fields of an event, a result or a step that hold token counts or their accounting. */
+const FIELDS_NAMING_BILLING = ['usage', 'stepUsage', 'totalUsage', 'accounting'] as const;
+
+/**
+ * COR-3643 — an event's detail, already JSON, without who its calls bill. An event is read by
+ * whoever may read the run, and only a task's own `usage.billing` is served through the check on
+ * who may be told of a plan. Only the places the loop writes it are touched: a tool's own data may
+ * hold a field of the same name.
+ */
+function withoutBillingDetail(eventType: string, detail: unknown): unknown {
+  if (!isRecord(detail)) return detail;
+  const next = { ...detail };
+  for (const field of FIELDS_NAMING_BILLING) {
+    const value = next[field];
+    if (!isRecord(value) || !('billing' in value)) continue;
+    const { billing: _billing, ...rest } = value;
+    next[field] = rest;
+  }
+  if (eventType === 'generate.completed' && 'response' in next) {
+    next['response'] = withoutBillingDetail('', next['response']);
+  }
+  if (eventType === 'run.completed') {
+    if ('result' in next) next['result'] = withoutBillingDetail(eventType, next['result']);
+    if (Array.isArray(next['steps'])) {
+      next['steps'] = next['steps'].map((step) => withoutBillingDetail('', step));
+    }
+  }
+  return next;
+}
+
+function projectActionDetail(eventType: string, detail: unknown): unknown {
   if (!detail || typeof detail !== 'object') return detail;
 
   const record = stripLiveConversation(detail);
@@ -271,7 +308,7 @@ export function serializeRunState(
     sessionId: sessionId ?? '',
     status: runState.status,
     steps: runState.steps.length,
-    usage: { ...runState.usage },
+    usage: { ...withoutBilling(runState.usage) },
     finishReason: runState.finishReason,
     error: runState.error !== undefined ? serializeUnknownError(runState.error) : undefined,
     actionCount: runState.actions.length,
@@ -307,7 +344,7 @@ export function serializeRunDetail(
       parts: step.parts,
       ...(step.messageId === undefined ? {} : { messageId: step.messageId }),
       final: step.final,
-      usage: step.usage,
+      usage: step.usage && withoutBilling(step.usage),
       toolCalls: step.toolCalls.map((toolCall) => ({
         id: toolCall.id,
         name: toolCall.name,

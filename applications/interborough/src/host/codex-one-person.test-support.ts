@@ -398,6 +398,7 @@ export async function openCodexHome(root: string, workspaceId: string) {
     send,
     pendingReview,
     approve,
+    chat,
     /** Has one finished chat with each agent, `saved-<agent>`. */
     async saveChats(): Promise<void> {
       for (const agent of [DIRECT_AGENT, DELEGATE_AGENT]) {
