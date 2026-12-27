@@ -1,99 +1,99 @@
 {
   "issue": "COR-3265",
   "branch": "steve/cor-3265-agent-payer",
-  "checkedAt": "ed78f3df04a2135351451d328ca163034ac90c80",
+  "checkedAt": "9f1986103eaa4e10f8c4fa3fd6bf2ba3cc015265",
   "briefVersion": "fb8853514476",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
-      "status": "needs-decision",
-      "evidence": "billing test passes for parse, save, get, versions, restore and update; the run-snapshot case fails because no snapshot is recorded"
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/agent-file-codex-billing.test.ts, exit 0: parse, save, get, versions, restore, duplicate, run snapshot, and an update that omits billing"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "agent-file-codex-billing.test.ts, five refused values"
+      "evidence": "agent-file-codex-billing.test.ts, exit 0: refused values in a file, on the wire and in a stored snapshot"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "agent-file-codex-billing.test.ts, the payer a new Codex agent is written with"
+      "evidence": "agent-file-codex-billing.test.ts, exit 0: the payer a new or duplicated agent is written with, expectedHash and stale updates"
     },
     {
       "id": "AC4",
-      "status": "not-met",
-      "evidence": "implemented in codex-host.ts; no test written"
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/codex-host.test.ts, exit 0: both directions, exact message, no Codex process, and a change after the agent is built"
     },
     {
       "id": "AC5",
-      "status": "needs-decision",
-      "evidence": "refused when the file still names the old payer; a turn started on plan is handed to the api-key runner when the file was edited to api-key before the restart"
+      "status": "met-on-branch",
+      "evidence": "agent-file-codex-billing.test.ts restart table, exit 0; codex-payer-switch.integration.test.ts on a real host, exit 0"
     },
     {
       "id": "AC6",
-      "status": "not-met",
-      "evidence": "payer test not written"
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/agent-payer.slow.test.ts, exit 0: create, edit, restart, resume, switch then fork, and retry, by request counts and connectionForChoice"
     },
     {
       "id": "AC7",
-      "status": "not-met",
-      "evidence": "payer test not written"
+      "status": "met-on-branch",
+      "evidence": "agent-payer.slow.test.ts and connection-withheld-agents.test.ts, exit 0. After a grant ends a member can still copy their own chat, but no turn runs in the copy and no request is sent"
     },
     {
       "id": "AC8",
-      "status": "not-met",
-      "evidence": "payer test not written"
+      "status": "met-on-branch",
+      "evidence": "agent-payer.slow.test.ts, exit 0: key removed, plan signed out, grant ended, each with a control"
     },
     {
       "id": "AC9",
-      "status": "not-met",
-      "evidence": "payer test not written"
+      "status": "met-on-branch",
+      "evidence": "agent-payer.slow.test.ts, exit 0: 3 key and 1 plan, and the reverse. A person without the plan is refused at the parent, so neither pair sends anything"
     },
     {
       "id": "AC10",
-      "status": "not-met",
-      "evidence": "pre-upgrade-home test not extended"
+      "status": "met-on-branch",
+      "evidence": "pre-upgrade-home.integration.test.ts, exit 0: same connection identifiers over three starts, agent files byte-equal, the unnamed Codex file included"
     },
     {
       "id": "AC11",
-      "status": "not-met",
-      "evidence": "payer test not written"
+      "status": "met-on-branch",
+      "evidence": "agent-payer.slow.test.ts, exit 0: key, tokens and account email absent from every file outside the secrets folders and from definition, version, audit and task answers, with positive controls"
     },
     {
       "id": "AC12",
       "status": "met-on-branch",
-      "evidence": "agent-file-codex-billing.test.ts, restoring a version"
+      "evidence": "agent-file-codex-billing.test.ts, exit 0"
     },
     {
       "id": "AC13",
-      "status": "not-met",
-      "evidence": "no test written"
+      "status": "met-on-branch",
+      "evidence": "codex-host.test.ts, exit 0"
     },
     {
       "id": "AC14",
-      "status": "not-met",
-      "evidence": "refreshAccount implemented and awaited by onApplied; no test written"
+      "status": "met-on-branch",
+      "evidence": "chatgpt-host-wiring.test.ts, exit 0; it fails with refreshAccount removed"
     },
     {
       "id": "AC15",
-      "status": "not-met",
-      "evidence": "Bureau half passes in agent-file-codex-billing.test.ts; the editor is changed but has no test and no captures"
+      "status": "met-on-branch",
+      "evidence": "agent-editor-state.test.ts, agent-editor-copy.test.ts and agent-file-codex-billing.test.ts, exit 0"
     },
     {
       "id": "AC16",
       "status": "met-on-branch",
-      "evidence": "chatgpt-plan.test.ts exit 0"
+      "evidence": "chatgpt-plan.test.ts, exit 0"
     },
     {
       "id": "AC17",
       "status": "met-on-branch",
-      "evidence": "agent-file-codex-billing.test.ts, a write while Codex uses another payer; duplicate and copy have their own cases"
+      "evidence": "agent-file-codex-billing.test.ts, exit 0"
     },
     {
       "id": "AC18",
       "status": "met-on-branch",
-      "evidence": "agent-file-codex-billing.test.ts, is refused when it chooses the payer Codex does not use"
+      "evidence": "agent-file-codex-billing.test.ts, exit 0"
     }
   ]
 }
