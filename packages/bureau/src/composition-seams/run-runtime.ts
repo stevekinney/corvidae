@@ -126,12 +126,12 @@ export function createRunRuntimeSeam(core: CompositionCore, peers: RunRuntimePee
   function governedByChat(toolbox: BureauToolbox, runId: string): BureauToolbox {
     const read = dependencies.permissionModeOfRun;
     const lifetimeOf = dependencies.approvalLifetimeOfRun;
-    const governed = (inner: BureauToolbox): BureauToolbox =>
-      lifetimeOf === undefined ? inner : withApprovalLifetime(inner, () => lifetimeOf(runId));
+    const timed =
+      lifetimeOf === undefined ? toolbox : withApprovalLifetime(toolbox, () => lifetimeOf(runId));
     return read === undefined
-      ? governed(toolbox)
+      ? timed
       : withChatPermission(
-          toolbox,
+          timed,
           () => read(runId),
           // A chat whose mode cannot be read holds its runs to `read-only`: say so, once per call.
           (error) =>
