@@ -253,6 +253,14 @@ function rowStanding({
   };
 }
 
+/** Whether a Worker that has access isn't connected, so there is one to start. */
+export function anyOffline(workers: readonly EnrolledWorker[]): boolean {
+  return workers.some(
+    ({ state, presence }) =>
+      state === 'active' && (presence === undefined || presence.state === 'offline'),
+  );
+}
+
 const list = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
 
 /** The models a Worker said it may call, by who pays for them. Blank when it said none. */

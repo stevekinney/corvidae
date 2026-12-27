@@ -284,14 +284,14 @@
 
   function openDrainDialog(target: DrainTarget): void {
     drainRefusal = null;
-    drainObserved = drainFingerprint(workersQuery.data?.items ?? [], target);
+    drainObserved = drainFingerprint(workersQuery.data?.everyWorker ?? [], target);
     drainTarget = target;
     drainDialogOpen = true;
   }
 
   function handleDrainConfirm(reason: string | undefined): void {
     if (!drainTarget) return;
-    if (drainFingerprint(workersQuery.data?.items ?? [], drainTarget) !== drainObserved) {
+    if (drainFingerprint(workersQuery.data?.everyWorker ?? [], drainTarget) !== drainObserved) {
       drainDialogOpen = false;
       drainRefusal = `${drainTarget.kind === 'deployment' ? 'That deployment' : 'That worker'} changed while the dialog was open, so nothing was drained. Check how it is now, then drain it again if you still mean to.`;
       return;
@@ -808,7 +808,10 @@
                 registryError={registryQuery.error ?? null}
               >
                 {#snippet deployment(deploymentName)}
-                  <DeploymentsPanel workers={workersQuery.data?.items ?? []} {deploymentName} />
+                  <DeploymentsPanel
+                    workers={workersQuery.data?.everyWorker ?? []}
+                    {deploymentName}
+                  />
                 {/snippet}
                 {#snippet diagnostics()}
                   <WorkerDiagnosticsSection workerId={openWorker.id} onInspectTask={selectTask} />
@@ -942,7 +945,7 @@
               </TabPanel>
 
               <TabPanel lazy value="deployments">
-                <DeploymentsPanel workers={workersQuery.data?.items ?? []} />
+                <DeploymentsPanel workers={workersQuery.data?.everyWorker ?? []} />
               </TabPanel>
 
               <TabPanel lazy value="conformance">

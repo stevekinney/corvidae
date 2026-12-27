@@ -6,8 +6,10 @@ import { cleanup, fireEvent, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
+import { queryKeys } from '~/src/lib/query.ts';
 import { router } from '~/src/lib/router.svelte.ts';
-import { ScriptedFetch } from '~/src/lib/workers-route.test-support.ts';
+import { openAdvanced, ScriptedFetch } from '~/src/lib/workers-route.test-support.ts';
+import { diagnosticsBody, version } from './deployments-test-support.test-support.ts';
 import { deployment, queue, routeHappyPaths, worker } from './index-actions.test-support.ts';
 import WorkersRoute from './index.svelte';
 import type { EnrolledWorker } from './paired-workers-data.ts';
@@ -20,7 +22,6 @@ import {
   TestClock,
   TestHost,
 } from './paired-workers.test-support.ts';
-import { withoutIdlePersonalQueues, withoutPairedWorkers } from './workers-data.ts';
 
 const FIRST = 'aaaaaaaa-1111-4111-8111-111111111111';
 const SECOND = 'bbbbbbbb-2222-4222-8222-222222222222';
@@ -315,6 +316,31 @@ describe('whether a paired Worker is connected', () => {
   });
 });
 
+describe('how to start an offline Worker', () => {
+  const START =
+    "To start an offline Worker, open a terminal on Interborough's computer. The first time, from your Corvidae folder, run ./applications/personal-worker/src/main.ts connect --provider openai to add your OpenAI API key. Then run ./applications/personal-worker/src/main.ts run --provider openai --model <model-id> with a model's name in place of <model-id>. For a ChatGPT plan, change openai to chatgpt in both.";
+  const offline = {
+    state: 'offline' as const,
+    connections: [{ provider: 'openai', billing: 'api-key', models: ['x; echo pasted'] }],
+  };
+
+  test('is said once while any Worker that has access is offline', async () => {
+    const page = await open([
+      enrolled({ presence: { ...offline, state: 'connected' } }),
+      enrolled({ installationId: SECOND, state: 'revoked' }),
+    ]);
+    expect(page.text(page.section)).not.toContain('To start an offline Worker');
+    host.workers = [
+      enrolled({ presence: offline }),
+      enrolled({ installationId: SECOND, presence: offline }),
+    ];
+    await clock.pass(30_000);
+    expect(page.text(page.section).split(START)).toHaveLength(2);
+    // What a Worker says of itself is never in a command to paste.
+    expect(page.text(page.section)).not.toContain('echo pasted');
+  });
+});
+
 /** COR-3273, AC12. */
 describe('a paired Worker that is running', () => {
   const session = worker({
@@ -361,19 +387,77 @@ describe('a paired Worker that is running', () => {
     expect(page.section.querySelectorAll('[data-worker]')).toHaveLength(1);
   });
 
-  test('keeps in the lists what is not only its own', () => {
-    const { items, deployments } = withoutPairedWorkers({
-      items: [session, worker({ id: 'other', deploymentName: 'corvidae-personal-worker' })],
-      deployments: [reported, deployment()],
-      routingPolicy: 'least-loaded',
+  // `other` is an ordinary worker on the same program, whose own detail shows the deployment too.
+  test.each([
+    ['the Deployments tab', '/health/workers?tab=deployments', []],
+    [
+      'the detail of another worker on the same program',
+      '/health/workers?worker=other',
+      [worker({ id: 'other', deploymentName: 'corvidae-personal-worker', buildId: 'theirs' })],
+    ],
+  ])('counts on its build in %s, which cannot be removed under it', async (_, path, others) => {
+    router.navigate(path, { replace: true });
+    host.workers = [enrolled({ presence })];
+    routeHappyPaths(fleet, {
+      workers: [...others, { ...session, buildId: 'its-build', inFlight: 0 }],
+      deployments: [reported],
+      queues: [queue()],
     });
-    expect(items.map(({ id }) => id)).toEqual(['other']);
-    expect(deployments).toEqual([reported, deployment()]);
-    const waiting = { ...itsQueue, backlog: 1 };
-    expect(withoutIdlePersonalQueues({ items: [itsQueue, waiting, queue()] }).items).toEqual([
-      waiting,
-      queue(),
-    ]);
+    const builds = [
+      version('its-build', { deploymentName: 'corvidae-personal-worker', state: 'draining' }),
+    ];
+    fleet.routeJsonRpcMethodBy('weft.worker.deployments.diagnostics', () =>
+      diagnosticsBody(builds, null),
+    );
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    await openAdvanced(page.view);
+    await settle();
+    const deployed = page.view.getByRole('region', { name: 'corvidae-personal-worker' });
+    const row = within(deployed).getByRole('row', { name: /its-build/ });
+    expect(page.text(row)).toContain('1 worker, 0/4 in flight');
+    expect(page.text(row)).toContain('Cannot remove: 1 connected worker still reports build');
+    expect(within(row).getByRole<HTMLButtonElement>('button', { name: 'Remove' }).disabled).toBe(
+      true,
+    );
+    expect(page.text(deployed)).toContain(
+      'Paired Workers run this program. See each one in Paired Workers, above.',
+    );
+  });
+
+  test('that connects while its deployment is being drained stops the drain', async () => {
+    router.navigate('/health/workers?worker=other', { replace: true });
+    const other = worker({ id: 'other', deploymentName: 'corvidae-personal-worker' });
+    routeHappyPaths(fleet, { workers: [other] });
+    fleet.routeJsonRpcMethod('weft.worker.deployments.diagnostics', diagnosticsBody([], null));
+    fleet.routeJsonRpcMethod('weft.deployments.drain', { ok: true });
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    await openAdvanced(page.view);
+    await settle();
+    await page.press('Drain deployment', document.body);
+    routeHappyPaths(fleet, { workers: [other, session] });
+    await page.queryClient.invalidateQueries({ queryKey: queryKeys.workers.list() });
+    await page.press('Drain deployment');
+    expect(page.text(document.body)).toContain('That deployment changed while the dialog was open');
+  });
+
+  test('keeps in the lists what is not only its own', async () => {
+    router.navigate('/health/workers?tab=queues', { replace: true });
+    routeHappyPaths(fleet, {
+      workers: [session, worker({ id: 'other', deploymentName: 'corvidae-personal-worker' })],
+      deployments: [reported],
+      // A task waits on the second Worker's queue, and nothing is on the first one's.
+      queues: [itsQueue, queue({ queue: `worker-${SECOND}`, backlog: 1 }), queue()],
+    });
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-worker-row]')];
+    expect(rows.map((row) => row.dataset['workerRow'])).toEqual(['other']);
+    const queues = page.text(page.view.getByRole('tabpanel', { name: 'Task queues' }));
+    expect(queues).toContain(`worker-${SECOND}`);
+    expect(queues).toContain('default');
+    expect(queues).not.toContain(`worker-${FIRST}`);
   });
 });
 
@@ -1471,16 +1555,17 @@ describe('AC13: the Weft workers', () => {
     const page = new Page(clock, WorkersRoute);
     await settle();
     const empty = emptyState(page);
-    expect(page.text(empty)).toContain(
-      'Work runs inside Interborough. Connect a worker to run it elsewhere.',
+    expect(page.text(empty)).toStartWith(
+      'All work runs inside Interborough Connect a worker to run it elsewhere.',
     );
+    expect(page.text(document.body)).not.toContain('No workers connected');
     expect(page.text(empty)).not.toContain('You can also pair one');
     expect(secondaryButtons(page, empty)).toEqual([
       expect.stringContaining('How to connect a worker'),
     ]);
     expect(empty.querySelector('[data-list-empty]')).toBeNull();
     expect(page.text(page.section)).toContain(
-      "Interborough doesn't send them work yet; to run work elsewhere, connect a worker above.",
+      "Programs you paired on Interborough's computer. Interborough doesn't send them work yet.",
     );
   });
 });
@@ -1557,7 +1642,10 @@ describe('a page with no Workers at all', () => {
     host.refuse('list', 500);
     const page = new Page(clock, WorkersRoute);
     await settle();
-    expect(page.view.getAllByRole('heading', { name: 'No workers connected' })).toHaveLength(1);
+    expect(
+      page.view.getAllByRole('heading', { name: 'All work runs inside Interborough' }),
+    ).toHaveLength(1);
+    expect(page.text(document.body)).not.toContain('No workers connected');
     expect(emptyState(page).querySelector('[data-list-empty]')).toBeNull();
     expect(page.text(page.section)).toContain("Couldn't load paired Workers.");
     host.usual('list');

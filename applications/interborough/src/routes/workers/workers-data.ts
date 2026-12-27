@@ -188,7 +188,7 @@ const onPersonalQueue = ({ queue }: { readonly queue: string }) =>
  * The fleet without the sessions of paired Workers, which "Paired Workers" draws from their
  * pairings (COR-3273), and without a deployment that only such sessions reported.
  */
-export function withoutPairedWorkers(fleet: WorkersListOutput): WorkersListOutput {
+function withoutPairedWorkers(fleet: WorkersListOutput): WorkersListOutput {
   const items = fleet.items.filter((worker) => !onPersonalQueue(worker));
   if (items.length === fleet.items.length) return fleet;
   const named = (workers: WorkersListOutput['items']) =>
@@ -203,8 +203,21 @@ export function withoutPairedWorkers(fleet: WorkersListOutput): WorkersListOutpu
   };
 }
 
+/**
+ * What the page draws of the fleet, with `everyWorker` for what goes by who is really connected:
+ * the builds of a deployment, and whether one can be removed or drained as it was shown.
+ */
+type WorkersPageFleet = WorkersListOutput & {
+  readonly everyWorker: WorkersListOutput['items'];
+};
+
+const fleetOfPage = (fleet: WorkersListOutput): WorkersPageFleet => ({
+  ...withoutPairedWorkers(fleet),
+  everyWorker: fleet.items,
+});
+
 /** The queues without a paired Worker's own, unless one has a task on it to show. */
-export function withoutIdlePersonalQueues(queues: TaskQueuesListOutput): TaskQueuesListOutput {
+function withoutIdlePersonalQueues(queues: TaskQueuesListOutput): TaskQueuesListOutput {
   return {
     ...queues,
     items: queues.items.filter(
@@ -214,7 +227,7 @@ export function withoutIdlePersonalQueues(queues: TaskQueuesListOutput): TaskQue
 }
 
 /** `GET /v1/workers` (`system:read`) — fleet + deployment rollup + routing policy. */
-export function workersListQuery(client: WorkersOperations): CreateQueryResult<WorkersListOutput> {
+export function workersListQuery(client: WorkersOperations): CreateQueryResult<WorkersPageFleet> {
   // `worker:connected`, `worker:disconnected` and `worker:deployment-changed` ask for the list
   // again; the timer runs only while the fleet feed is not live.
   const fleetLive = useFleetEventsLive();
@@ -223,7 +236,7 @@ export function workersListQuery(client: WorkersOperations): CreateQueryResult<W
     return {
       queryKey: queryKeys.workers.list(),
       queryFn: () => client.operations['weft.workers.list']({}),
-      select: withoutPairedWorkers,
+      select: fleetOfPage,
       // poll-reason: fallback
       refetchInterval: polling ? REFETCH_INTERVAL_MS : false,
     };

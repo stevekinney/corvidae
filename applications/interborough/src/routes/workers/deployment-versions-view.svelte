@@ -30,6 +30,7 @@
     versionStatePresentation,
   } from './deployments-presentation.ts';
   import type { WorkerSummary } from './worker-catalog-types.ts';
+  import { PAIRED_WORKER_COPY, PAIRED_WORKER_DEPLOYMENT } from './worker-copy.ts';
   import WorkflowBucketExplainer from './workflow-bucket-explainer.svelte';
 
   interface DeploymentVersionsViewProps {
@@ -78,7 +79,13 @@
       {@const removed = overview.versions.length - visible.length}
       <section class="weft-workers-panel weft-deployment" aria-label={overview.deploymentName}>
         <div class="weft-deployment__bar">
-          <SectionHeading level={3} title={overview.deploymentName}>
+          <SectionHeading
+            level={3}
+            title={overview.deploymentName}
+            {...overview.deploymentName === PAIRED_WORKER_DEPLOYMENT
+              ? { description: PAIRED_WORKER_COPY.deployment }
+              : {}}
+          >
             {#snippet actions()}
               {#if adminGate.disabled}
                 <Tooltip text={adminGate.title ?? ''}>

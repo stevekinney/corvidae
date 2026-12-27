@@ -7,6 +7,7 @@
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { outcomeOf, rethrow } from '@lostgradient/testing/module-scope-scenario';
 import { waitUntil } from '@lostgradient/testing/wait-until';
+import { WEFT_CLAIM_HEADER } from '@lostgradient/worker-host/weft';
 import { describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -19,6 +20,21 @@ import { queueOf, upgradeAnswer } from './worker-presence.test-support.ts';
 const entry = join(import.meta.dir, '../../../personal-worker/src/run-entry.test-support.ts');
 const PROVIDER_KEY = 'sk-synthetic-KEY-PRESENCE-0000000000';
 
+/** What a task has to claim, from the facts `run` printed as it started. */
+function claimOf(output: string) {
+  const fact = (label: string) => new RegExp(`^${label}: (.+)$`, 'm').exec(output)![1]!;
+  const [scope, id] = fact('Connection').split('/');
+  return {
+    version: 1,
+    principal: fact('Owner'),
+    scope: fact('Scope'),
+    installationId: fact('Installation'),
+    expectedGeneration: Number(fact('Generation')),
+    connection: { reference: { scope, id }, revision: Number(fact('Revision')) },
+    billingIntent: fact('Billing'),
+  };
+}
+
 // The scenario starts processes, so it runs at module scope, where no per-test timeout applies.
 const presence = await outcomeOf(async () => {
   const directory = await mkdtemp(join(tmpdir(), 'interborough-present-worker-'));
@@ -26,11 +42,18 @@ const presence = await outcomeOf(async () => {
   await using world = await createWorld();
   /** Every provider address the Worker asked for. */
   const asked: string[] = [];
+  /** Lets each call the provider has not answered end. */
+  const held: (() => void)[] = [];
   using provider = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
-    fetch(request) {
-      asked.push(request.headers.get('x-target') ?? request.url);
+    async fetch(request) {
+      const target = request.headers.get('x-target') ?? request.url;
+      asked.push(target);
+      if (target.endsWith('/responses')) {
+        await new Promise<void>((resolve) => held.push(resolve));
+        return new Response('', { status: 500 });
+      }
       return Response.json({
         object: 'list',
         data: [{ id: 'key-model', object: 'model', created: 1, owned_by: 'test' }],
@@ -146,12 +169,32 @@ const presence = await outcomeOf(async () => {
       message: 'readiness again',
     });
 
-    // Told to stop at its computer.
+    // Told to stop at its computer, while a call it has to finish keeps its socket open. Interborough
+    // sends no work yet, so the test hands it this call itself.
+    const live = async () =>
+      JSON.parse(await readFile(join(home, 'live.json'), 'utf8')) as { state: string };
+    const sent = await world.host().server.dispatchTask({
+      operationId: 'held-call',
+      workflowType: 'model',
+      activityName: 'model.generate',
+      queue: queueOf(installationId),
+      input: { model: 'key-model', tools: [], input: { prompt: 'Wait.' } },
+      headers: { [WEFT_CLAIM_HEADER]: JSON.stringify(claimOf(running.seen.output)) },
+    });
+    expect(sent).toBe(true);
+    await waitUntil(() => held.length === 1, { message: 'the call to reach the provider' });
     running.child.kill('SIGTERM');
+    await waitUntil(async () => (await pluck(live(), 'state')) === 'draining', {
+      message: 'the Worker to be stopping',
+    });
+    expect(await presenceNow()).toMatchObject({
+      state: 'connected',
+      connections: [{ provider: 'openai', billing: 'api-key', models: ['key-model'] }],
+    });
+    held.pop()!();
     expect(await running.finished).toMatchObject({ exit: 0 });
     await becomes('offline');
-    const live = JSON.parse(await readFile(join(home, 'live.json'), 'utf8')) as object;
-    expect(live).toMatchObject({ state: 'stopped', lastRegistration: expect.any(String) });
+    expect(await live()).toMatchObject({ state: 'stopped', lastRegistration: expect.any(String) });
 
     // Its access is removed while it runs.
     const again = start(run);

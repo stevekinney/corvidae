@@ -274,7 +274,7 @@ const sectionStates: readonly PairingState[] = [
       await press(page, 'Done');
       await expect(dialog(page)).toHaveCount(0);
     },
-    shows: "Interborough doesn't send them work yet; to run work elsewhere",
+    shows: 'All work runs inside Interborough',
   },
   {
     name: 'section-list',

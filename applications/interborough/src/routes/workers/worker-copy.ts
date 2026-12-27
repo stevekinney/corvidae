@@ -62,10 +62,13 @@ export const WORKER_COPY = {
     stillLoadingMilliseconds: 10_000,
     empty: {
       title: 'No workers connected',
-      description: 'Work runs inside Interborough. Connect a worker to run it elsewhere.',
-      /** When no Worker is paired either, so the page has nothing else to say it. */
-      wholeDescription:
+      description:
         "Work runs inside Interborough. Connect a worker to run it elsewhere. You can also pair one on Interborough's computer, but Interborough doesn't send it work yet.",
+      /** While "Paired Workers" is below, where a Worker may well read "Connected" (COR-3273). */
+      abovePaired: {
+        title: 'All work runs inside Interborough',
+        description: 'Connect a worker to run it elsewhere.',
+      },
       howToConnect: 'How to connect a worker',
       /** The guide that says how: Weft's remote workers guide, in the public repository. */
       guideAddress:
@@ -202,6 +205,17 @@ export const WORKER_COPY = {
 /** What the page says to run, from a Corvidae folder, because `corvidae-worker` isn't published. */
 export const WORKER_COMMAND = './applications/personal-worker/src/main.ts';
 export const UNPAIR_COMMAND = `${WORKER_COMMAND} unpair`;
+/** Has to have run once before a Worker can start. It asks for the key. */
+export const CONNECT_COMMAND = `${WORKER_COMMAND} connect --provider openai`;
+export const MODEL_BLANK = '<model-id>';
+/**
+ * Fixed text, with a blank for the model. The models a Worker announced are its own words, and they
+ * never go into a command a person pastes into a terminal.
+ */
+export const START_COMMAND = `${WORKER_COMMAND} run --provider openai --model ${MODEL_BLANK}`;
+
+/** The deployment every paired Worker registers, as `corvidae-worker run` names it. */
+export const PAIRED_WORKER_DEPLOYMENT = 'corvidae-personal-worker';
 
 /**
  * What the "Paired Workers" section says (COR-3264). The words are the outcome tables' of that
@@ -211,9 +225,8 @@ export const PAIRED_WORKER_COPY = {
   title: 'Paired Workers',
   description:
     "Programs you paired on Interborough's computer. Interborough doesn't send them work yet.",
-  /** While the state that says how to connect a worker is above it. */
-  descriptionUnderEmpty:
-    "Programs you paired on Interborough's computer. Interborough doesn't send them work yet; to run work elsewhere, connect a worker above.",
+  /** Under the heading of the deployment every one of them registers. */
+  deployment: 'Paired Workers run this program. See each one in Paired Workers, above.',
   pair: 'Pair a Worker',
   removeAccess: 'Remove access',
   tryAgain: 'Try again',

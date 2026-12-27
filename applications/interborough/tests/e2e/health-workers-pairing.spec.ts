@@ -322,8 +322,17 @@ test.describe('personal worker enrollment', () => {
       await expect(summary).toHaveText(before.summary ?? '');
       await expect(rows).toHaveCount(before.rows);
 
+      // Its build counts it, because a build in use must not look like one that can be removed.
+      await page.goto('/health/workers?tab=deployments');
+      const build = page
+        .getByRole('region', { name: 'corvidae-personal-worker', exact: true })
+        .getByRole('row')
+        .last();
+      // Another journey's Worker may be on the same build.
+      await expect(build).toContainText(/[1-9]\d* workers?, \d+\/\d+ in flight/);
+
       await running.stop();
-      await page.reload();
+      await page.goto('/health/workers');
       await expect(row).toContainText('Offline');
       await expect(row).toContainText('Last seen');
       await expect(rows).toHaveCount(before.rows);

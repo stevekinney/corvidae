@@ -28,6 +28,7 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import PairWorkerDialog from './pair-worker-dialog.svelte';
   import {
+    anyOffline,
     browserClock,
     confirmationText,
     isForbidden,
@@ -43,7 +44,13 @@
     type PairingClock,
   } from './paired-workers-data.ts';
   import ShownCommand from './shown-command.svelte';
-  import { PAIRED_WORKER_COPY, UNPAIR_COMMAND } from './worker-copy.ts';
+  import {
+    CONNECT_COMMAND,
+    MODEL_BLANK,
+    PAIRED_WORKER_COPY,
+    START_COMMAND,
+    UNPAIR_COMMAND,
+  } from './worker-copy.ts';
   import WorkersEmpty from './workers-empty.svelte';
 
   interface Props {
@@ -303,7 +310,7 @@
   <section bind:this={section} class="ib-paired-workers" aria-label={copy.title}>
     <SectionHeading
       title={copy.title}
-      description={above === 'empty' ? copy.descriptionUnderEmpty : copy.description}
+      description={copy.description}
       {...canWrite && workers !== undefined && workers.length > 0 ? { actions: pairButton } : {}}
     />
 
@@ -349,6 +356,15 @@
         />
       {:else if trouble === undefined}
         <Skeleton variant="grouped" rows={2} delay={300} label={copy.loading} />
+      {/if}
+      {#if anyOffline(workers ?? [])}
+        <Text class="ib-paired-workers__note">
+          To start an offline Worker, open a terminal on Interborough's computer. The first time,
+          from your Corvidae folder, run <ShownCommand command={CONNECT_COMMAND} /> to add your OpenAI
+          API key. Then run <ShownCommand command={START_COMMAND} /> with a model's name in place of
+          <Text variant="code">{MODEL_BLANK}</Text>. For a ChatGPT plan, change
+          <Text variant="code">openai</Text> to <Text variant="code">chatgpt</Text> in both.
+        </Text>
       {/if}
       {#if !canWrite}<Text class="ib-paired-workers__note">{copy.readOnly}</Text>{/if}
     {/if}
