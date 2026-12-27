@@ -283,6 +283,7 @@ async function runForeground(
       installation,
       settings,
       stops,
+      holder: guard.token,
       pairing: pairingPorts(dependencies),
       connections: dependencies.connections,
       ...(dependencies.foreground?.timers === undefined

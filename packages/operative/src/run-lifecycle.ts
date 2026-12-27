@@ -171,6 +171,7 @@ export function makeAbortResult(
       runState.totalUsage,
       costEstimate,
       explicitReason,
+      accounting,
     ),
   );
   // `runHookSilently` must run unconditionally — `hookTracker?.(runHookSilently(...))`

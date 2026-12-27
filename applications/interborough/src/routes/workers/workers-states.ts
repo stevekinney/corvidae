@@ -8,8 +8,8 @@ import { HttpClientError } from '@lostgradient/weft/client';
 import { classifyFault, isNetworkFailure } from '~/src/lib/faults.ts';
 import { WORKER_COPY } from './worker-copy.ts';
 
-/** The states of the page with no worker list: being read, empty, failed, or stopped by the person. */
-export type WorkersStateKind = 'loading' | 'empty' | 'failed' | 'cancelled';
+/** The states of the page with no answer to list: being read, failed, or stopped by the person. */
+export type WorkersStateKind = 'loading' | 'failed' | 'cancelled';
 
 /** The title and sentence of a read that did not give the page its workers. */
 export interface WorkersLoadFailure {

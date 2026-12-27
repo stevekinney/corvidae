@@ -17,7 +17,7 @@ import type { ProviderName } from './connection-records.ts';
 
 export const openaiApiKeyCapability: ProviderCapability = {
   provider: 'openai',
-  provenance: 'The personal Worker connects a person’s own OpenAI API key (COR-3267)',
+  provenance: 'The personal Worker connects a person’s own OpenAI API key',
   deployments: ['user-installation'],
   workloads: ['interactive', 'unattended'],
   grants: [],

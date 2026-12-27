@@ -16,6 +16,7 @@ import { defineOperation } from '@lostgradient/backchannel';
 import { z } from 'zod';
 
 import type { BureauTasks } from '../../bureau-types/tasks.ts';
+import { servedTaskView } from '../served-task-usage.ts';
 import { mayAccessTask, type BureauTasksOperationHost } from './tasks-operations.ts';
 import {
   resourceNotFound,
@@ -263,12 +264,11 @@ export const tasksInspectOperation = defineOperation<
       input.step === undefined ? undefined : { step: input.step },
     );
     if (inspection === undefined) throw resourceNotFound('task', input.taskId);
-    const { task } = inspection;
     return {
       schemaVersion: TASK_INSPECTION_SCHEMA_VERSION,
       taskId: input.taskId,
       canCancel: await mayAccessTask(host, principal, input.taskId, 'bureau.tasks:write'),
-      task: { ...task, openWaits: [...task.openWaits], attention: [...task.attention] },
+      task: await servedTaskView(host, principal, inspection.task),
       liveness: projectLiveness(inspection.liveness),
       children: inspection.children.map((child) => ({
         runId: child.childRunId,

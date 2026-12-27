@@ -53,6 +53,7 @@
     getPrincipalStore,
     isForbidden,
     scopeGate,
+    principalQueryScope,
     scopeReason,
   } from '~/src/lib/scopes.svelte.ts';
   import QueryFaultBanner from '~/src/routes/system/query-fault-banner.svelte';
@@ -94,6 +95,9 @@
   import ManifestDiagnosticsView from './manifest-diagnostics-view.svelte';
   import type { WorkerManifestDiagnostics } from './worker-manifest-diagnostics.ts';
   import WorkerDiagnosticsSection from './worker-diagnostics-section.svelte';
+  import WorkersEmpty from './workers-empty.svelte';
+  import type { PairedStanding } from './paired-workers-data.ts';
+  import PairedWorkersSection from './paired-workers-section.svelte';
   import WorkersLiveStatus from './workers-live-status.svelte';
   import {
     hasProvenanceFilters,
@@ -150,6 +154,7 @@
   const principalStore = getPrincipalStore();
   const queryClient = useQueryClient();
 
+  const principalKey = $derived(JSON.stringify(principalQueryScope(principalStore.principal)));
   const locked = $derived(!principalStore.hasScope('system:read'));
   const adminGate = $derived(scopeGate(principalStore, ['system:admin']));
 
@@ -654,6 +659,13 @@
     void queuesQuery.refetch();
     void diagnosticsQuery.refetch();
   }
+  /** What the paired Workers' section has to show, which it says itself. */
+  let paired = $state<PairedStanding>('reading');
+  // A page that may turn out to have no Workers of either kind stays a skeleton until both lists
+  // have answered, so it never draws one layout and then the other. "Cancel" ends the wait.
+  const settling = $derived(
+    !locked && !loadStopped && (fleetSettling || (inProcessOnly && paired === 'reading')),
+  );
   const fleetError = $derived(workersQuery.error ?? null);
   const queuesError = $derived(queuesQuery.error ?? null);
   const diagnosticsLoading = $derived(diagnosticsTabQuery.isPending);
@@ -682,14 +694,15 @@
 
     {#if locked}
       <Alert variant="warning">{scopeReason('system:read')} to read the workers.</Alert>
-    {:else if fleetSettling}
+    {:else if fleetSettling || settling}
       <WorkersStates
-        kind={loadStopped ? 'cancelled' : 'loading'}
+        kind={settling ? 'loading' : 'cancelled'}
         onCancel={stopLoading}
         onRetry={readFleetAgain}
       />
     {:else if inProcessOnly}
-      <WorkersStates kind="empty" onCancel={stopLoading} onRetry={readFleetAgain} />
+      <!-- With nobody paired either, the section below draws the one state that says both. -->
+      {#if paired !== 'none'}<WorkersEmpty />{/if}
     {:else}
       {#if fleetError}
         <WorkersStates
@@ -746,7 +759,19 @@
           {/snippet}
         </WorkersListDetail>
       {/if}
+    {/if}
 
+    <!-- Whatever the reads above are doing: these are the host's own records, not the server's
+         worker sessions. A new person or workspace starts it over, so nothing of the last one's
+         rows, dialogs or code is left. -->
+    {#key principalKey}
+      <PairedWorkersSection
+        above={settling ? 'loading' : inProcessOnly && !locked ? 'empty' : 'other'}
+        bind:standing={paired}
+      />
+    {/key}
+
+    {#if !locked && !fleetSettling && !inProcessOnly}
       <Collapsible
         lazy
         open={advancedOpen}

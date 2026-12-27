@@ -6,7 +6,7 @@
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
-import type { TaskUsage } from './task-registry.ts';
+import type { TaskUsage } from './task-usage.ts';
 import { agentFileText, KNOWN_MODEL } from './testing/agent-file-fixtures.test-support.ts';
 import {
   type FileBureauHarness,
@@ -212,6 +212,10 @@ describe.each(['non-durable', 'durable'] as const)('a task’s cost, %s dispatch
       completionTokens: STEP.completion,
       totalTokens: STEP.total,
       costUsd: null,
+      // COR-3643: the call was made, and its cost is not known.
+      costIncomplete: true,
+      billing: ['unknown'],
+      runtime: 'local',
     });
   });
 

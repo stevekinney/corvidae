@@ -1,0 +1,54 @@
+#!/bin/sh
+# The installed command: checks for Bun, then replaces itself with it, so signals reach the Worker.
+# The build writes the version needed from the repository's `engines.bun`.
+required='@REQUIRED_BUN_VERSION@'
+
+refuse() {
+  printf 'corvidae-worker: Bun %s or later is required; found %s.\n' "$required" "$1" >&2
+  exit 3
+}
+
+# Whether the version in $1 is at least the one in $2. A pre-release counts as its release.
+at_least() {
+  set -f
+  IFS=.
+  # Split on the full stops, on purpose.
+  # shellcheck disable=SC2086
+  set -- ${1%%[-+]*} $2
+  unset IFS
+  set +f
+  [ "$#" -eq 6 ] || return 1
+  [ "$1" -gt "$4" ] && return 0
+  [ "$1" -eq "$4" ] || return 1
+  [ "$2" -gt "$5" ] && return 0
+  [ "$2" -eq "$5" ] && [ "$3" -ge "$6" ]
+}
+
+command -v bun >/dev/null 2>&1 || refuse 'no bun on PATH'
+# No flags: Bun 1.0.0 to 1.0.7 answers a flagged query with its help text.
+found=$(bun --version 2>/dev/null) || refuse 'a bun that does not run'
+case $found in
+  '' | *[!0-9A-Za-z.+-]*) refuse 'an unreadable version' ;;
+esac
+at_least "$found" "$required" 2>/dev/null || refuse "$found"
+
+# A global install links the command, so the links are followed to where `dist` is.
+self=$0
+while [ -h "$self" ]; do
+  target=$(readlink "$self")
+  case $target in
+    /*) self=$target ;;
+    *) self=$(dirname "$self")/$target ;;
+  esac
+done
+# `-P`, so that `..` after a linked folder means the folder's real parent.
+directory=$(CDPATH='' cd -P -- "$(dirname "$self")" && pwd -P) || {
+  printf 'corvidae-worker: cannot find the folder it is installed in.\n' >&2
+  exit 3
+}
+
+# As the first line of `src/main.ts` does: Bun caches nothing under HOME, reads no `.env` or
+# `bunfig.toml` from the working directory, and no `tsconfig.json` or `jsconfig.json` from it or a
+# folder above it, any of which could run other code in this program's place.
+BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 exec bun --no-env-file --config=/dev/null \
+  --tsconfig-override=/dev/null "$directory/../dist/corvidae-worker.js" "$@"

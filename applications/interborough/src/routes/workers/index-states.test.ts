@@ -85,13 +85,13 @@ describe('Workers route with no connected worker (rows 78c to 78e)', () => {
     // 2026-11-19).
     expect(view.queryByRole('heading', { level: 2, name: 'Workers' })).toBeNull();
     expect(view.queryByTestId('workers-summary')).toBeNull();
-    expect(view.getByText(copy.empty.description)).not.toBeNull();
+    expect(view.getByText(copy.empty.wholeDescription)).not.toBeNull();
     expect(workersTabs(view).length).toBe(0);
     expect(view.queryByText('Total workers')).toBeNull();
     expect(view.queryByLabelText('Live')).toBeNull();
   });
 
-  test('is Cinder’s one unboxed empty state whose one button opens the guide in a new tab', async () => {
+  test('is Cinder’s one unboxed empty state whose first button opens the guide in a new tab', async () => {
     scripted = emptyFleet();
 
     const view = renderRoute();
@@ -108,8 +108,9 @@ describe('Workers route with no connected worker (rows 78c to 78e)', () => {
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toContain('noopener');
     expect(link.classList.contains('cinder-button')).toBe(true);
-    // The page's only action: nothing else to press.
-    expect(region.querySelectorAll('a, button')).toHaveLength(1);
+    // The other way to get a Worker is to pair one (COR-3264), and there is nothing else to press.
+    expect(within(region).getByRole('button', { name: 'Pair a Worker' })).not.toBeNull();
+    expect(region.querySelectorAll('a, button')).toHaveLength(2);
   });
 
   test('draws no worker row, no status word, no alert, and no Advanced disclosure (row 78e)', async () => {

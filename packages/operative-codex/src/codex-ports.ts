@@ -5,6 +5,7 @@ import type {
   CodexTurnResult,
   ThreadStartParams,
 } from '@lostgradient/codex-app-server';
+import type { BillingSource } from '@lostgradient/operative';
 
 /** The turn a client runs: its events, its final result, and the way to ask it to stop. */
 export interface CodexTurnPort extends AsyncIterable<CodexTurnEvent> {
@@ -29,6 +30,15 @@ export interface CodexClientPort {
    * `deadline`, so a caller that has already started a bounded stop keeps one bound.
    */
   close(options?: { readonly deadline?: Promise<unknown> }): Promise<void>;
+}
+
+/**
+ * COR-3643 — who a turn of a client bills, as a run records it. A client whose host did not say is
+ * `unknown`, never a guess.
+ */
+export function codexBillingSource(billing: CodexClientPort['billing']): BillingSource {
+  if (billing === 'plan-token') return 'plan';
+  return billing === 'api-key' ? 'api-key' : 'unknown';
 }
 
 /** Starts a client. The default is `CodexAppServerClient.start`. */

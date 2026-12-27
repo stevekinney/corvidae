@@ -6,6 +6,7 @@
  * - `interborough.workers.list` answers every enrollment from the stored records alone.
  * - `.pairing.create` answers a one-use code with the `scopeId` and this host's own loopback origin,
  *   which a Worker on this machine pairs with. Hosted mode offers no pairing.
+ * - `.pairing.get` answers whether a code is unused, used (and by which installation) or expired.
  * - `.pairing.cancel` removes an unused code. `.revoke` revokes an enrollment, whoever made it.
  *
  * The caller is confirmed again immediately before each write, and a read is withheld when their
@@ -166,6 +167,27 @@ export function workerEnrollmentOperations(host: () => WorkerEnrollmentOperation
             confirmation(actor),
           );
           return { ...issued, origin };
+        });
+      },
+    }),
+    defineOperation({
+      ...served,
+      name: 'interborough.workers.pairing.get',
+      summary: 'Read whether a Worker pairing code was used, and by which installation.',
+      behavior: behavior.read,
+      destructive: false,
+      inputSchema: z.strictObject({ codeId: z.uuid() }),
+      outputSchema: z.discriminatedUnion('state', [
+        z.strictObject({ state: z.literal('unused') }),
+        z.strictObject({ state: z.literal('used'), installationId: z.string().optional() }),
+        z.strictObject({ state: z.literal('expired') }),
+      ]),
+      invoke: async ({ input, principal }) => {
+        const actor = administratorOf(principal);
+        return answering(async () => {
+          const standing = await host().enrollment.codeStanding(input.codeId);
+          await confirmation(actor)();
+          return standing;
         });
       },
     }),

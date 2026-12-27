@@ -9,7 +9,24 @@ From the corvidae root, after `bun install --frozen-lockfile`:
 ./applications/personal-worker/src/main.ts status --json
 ```
 
-Run the file itself, as above, rather than through `bun <path>`: its first line stops Bun caching the sources under `HOME`, which `bun <path>` would otherwise do, even for `help`. That line also stops Bun reading `.env` and `bunfig.toml` from the directory the command is run in; `bun <path>` reads both, so a directory you did not write could redirect the command or run code in it. Connections to an HTTPS controller and a `wss` engine verify the certificate even when `NODE_TLS_REJECT_UNAUTHORIZED=0` is set.
+Run the file itself, as above, rather than through `bun <path>`: its first line stops Bun caching the sources under `HOME`, which `bun <path>` would otherwise do, even for `help`. That line also stops Bun reading `.env` and `bunfig.toml` from the directory the command is run in, and `tsconfig.json` and `jsconfig.json` from it and the directories above it; `bun <path>` reads them, so a directory you did not write could redirect the command or run other code in its place. An installed candidate's command does the same. Connections to an HTTPS controller and a `wss` engine verify the certificate even when `NODE_TLS_REJECT_UNAUTHORIZED=0` is set.
+
+## Installing a candidate
+
+A candidate is an installable npm package of this Worker, built from a checkout into one file and not published anywhere. From `applications/personal-worker`:
+
+```sh
+bun run package:candidate --version 0.1.0-candidate.1 --out <empty-folder>
+```
+
+The folder then holds the package and `candidate.json`, which records the source commit, whether the checkout was clean, each packed file's SHA-256 and the packages bundled into it. Install the file on the machine that will run it:
+
+```sh
+npm install --global --offline --ignore-scripts ./lostgradient-personal-worker-0.1.0-candidate.1.tgz
+corvidae-worker version
+```
+
+It needs [Bun](https://bun.sh) on `PATH`, at least the version its `engines.bun` names, and macOS or Linux. Without that Bun the command exits 3, says which version it needs and creates nothing. Nothing else from this repository is needed. A model account is not permitted in a container, so `connect` and `run` are refused there. Windows is not supported.
 
 ## Commands
 
@@ -35,13 +52,21 @@ Run the file itself, as above, rather than through `bun <path>`: its first line 
 
 ## Diagnosing
 
-`doctor [--json] [--check-controller] [--home <path>]` reports what is known about this installation from this computer, and one repair sentence for each problem found. `doctor --json` is the redacted report to share: every value in it is a fixed word, a version or an installation identifier, so it carries no path, origin, scope, owner, account, key or token. The text form is built from the same report.
+`doctor [--json] [--check-controller] [--home <path>]` reports what is known about this installation from this computer, and one repair sentence for each problem found. `doctor --json` is the redacted report to share: every value in it is a fixed word, a version, an installation identifier, `true`, `false` or a registration time, so it carries no path, origin, scope, owner, account, key or token. The text form is built from the same report.
 
-`doctor` takes no guard and changes no record. Reading the pairing database marks its `-shm` file and can create an empty `-wal`; after a `pair` that was killed, the read also moves the `-wal` into the database, which changes the files and not the record. SQLite also gives an empty `-wal` the database's mode and deletes a stray `-journal` file. It opens no credential: a machine secret and a saved connection are judged by whether their files exist, so `present` can still be refused, expired or signed out (`connections` judges a connection). To list saved connections it unseals the connection state, which holds account identifiers, never printed, and no token or key.
+`doctor` takes no guard and changes no record. Reading the pairing database marks its `-shm` file and can create an empty `-wal`; after a `pair` that was killed, the read also moves the `-wal` into the database, which changes the files and not the record. SQLite also gives an empty `-wal` the database's mode and deletes a stray `-journal` file. It opens no credential: a machine secret and a saved connection are judged by whether their files exist, so `present` can still be refused, expired or signed out (`connections` judges a connection). To list saved connections it unseals the connection state, and to recognize a newer version it unseals the eligibility record and the connection list. The first two hold account identifiers, which are never printed, and none of the three holds a token or a key. A newer API key or ChatGPT record inside a current envelope is therefore not reported here; `connections` reports it.
 
 It contacts nobody unless `--check-controller` is given. Then, for a paired installation whose secret can be read, it asks the recorded controller once, read-only, whether the pairing still stands, authenticating with the machine key. In any other case `controller` is `not_checked` and a finding says why. `revoked` comes only from the controller's own answer about this generation; a controller that cannot be reached or gives no usable answer says nothing about revocation.
 
-`unknown` means a value applies and cannot be learned from here; `not_applicable` means it does not apply. Everything under `live` (whether a Worker is online, healthy or ready, its capabilities, last registration, provider session and quota) is `unknown`, because nothing stores it.
+`unknown` means a value applies and cannot be learned from here; `not_applicable` means it does not apply. `live` comes from the record a serving `run` keeps in [`live.json`](#livejson):
+
+| `live` value | When it is known |
+| --- | --- |
+| `state`, `healthy`, `ready`, `capabilities` | While a process holds the instance guard: it is alive, the record names it, and the record was written between 0 and 30 seconds ago. With the guard free: only when the record's `state` is `stopped`, and then `healthy` and `ready` are `false`, however old it is. |
+| `lastRegistration` | Whenever the record can be read and holds one, however old it is and whoever wrote it. It is when `run` last saw the engine accept a registration. |
+| `providerSession`, `quota` | Never. |
+
+Otherwise each is `unknown`. So a Worker that was killed, or whose record is missing, damaged or newer, is never reported healthy. The record adds no finding and changes no exit code. `ready` is what the Worker knew at its last look, not an answer from the controller or the engine.
 
 `pairing.installationId` is the identifier the controller knows, and the one to revoke there. `installation.installationId` is local to this computer.
 
@@ -170,6 +195,7 @@ A stop can also cut off a ChatGPT renewal. The task then fails as `unknown_outco
 | `Cannot register with the engine; retrying.` | The engine is unreachable or refused the key. Tasks stay queued. Check the address and the key; a new key needs a new start. |
 | `Connection blocked. Stop, run connect, then run again.` | The provider rejected the sign-in or the key. Later tasks are refused until you do as it says. |
 | `Cannot write receipts.jsonl; the next run writes the missing receipts.` | The file cannot be written, for example because the disk is full. Calls go on. Said once until a receipt is written again. |
+| `Cannot write live.json; doctor cannot report this Worker.` | The record cannot be written. The Worker goes on. Said once until the record is written again. |
 | A line that starts with `[weft]` | A warning from the engine's client. Characters a terminal would act on are written as `\u{…}`. |
 
 Used-up quota, a model refusal, a filter, an output limit or a provider error ends that task only, and the next one is sent. A failed call is never repeated.
@@ -195,6 +221,19 @@ cd applications/personal-worker
 bun ../../scripts/bun-test.ts ./src/worker-start.integration.test.ts
 ```
 
+## Moving between versions
+
+A home belongs to no one version, so a newer or an older `corvidae-worker` can take it over where it is:
+
+- **To upgrade:** stop the Worker, then start the new version on the same home.
+- **To go back:** stop the Worker, then start the old version on the same home.
+
+Neither needs a new pairing or a new `connect`, and queued tasks wait for whichever version starts next. A call that was cut off ends `ambiguous` and is never sent again, by either version, as after any other restart. While one version runs, the other exits 3 and names the process that holds the home.
+
+An older version refuses a record it is too old to read: the command exits 3, says that a newer version wrote it and leaves it as it is, so use the newer version again. A newer API key or ChatGPT record stops its own provider and every `disconnect`. A newer sealing key, connection state, eligibility record or connection list stops both providers, and `run` with them. A newer [`live.json`](#livejson) stops nothing: it describes a process that has ended, so `run` replaces it.
+
+Restoring an old copy of a home isn't supported yet. The copy has forgotten every call made since it was taken, so a task that is delivered again can be paid for twice. This program never makes a copy. One you make yourself holds the pairing secret and the provider keys in readable form: the pairing secret is plain text, and the key that opens the sealed records lies beside them.
+
 ## Model connections
 
 Two providers can be connected, one account each. No pairing is needed.
@@ -218,7 +257,7 @@ corvidae-worker disconnect --provider chatgpt
 | `connected` | A credential is stored, and the provider has not refused it. |  |
 | `reauthorize_required` | It expired, was revoked or refused, or a command died half way. | `connect` or `disconnect`; `refresh` also renews a refused ChatGPT credential |
 | `unreadable` | Its record is damaged. | `disconnect` removes it, then `connect` |
-| `newer_version` | A newer version wrote it. Nothing here replaces or removes it. | Use that version |
+| `newer_version` | A newer version wrote it, or a record both providers use. Nothing here replaces or removes it. | Use that version |
 
 A damaged sealing key or connection state makes both providers `unreadable`. `disconnect` then removes the whole connection home, both providers with it, and says so. It renames `model-connections/` to `model-connections.removing/` in one step, deletes what is inside, reports, and only then removes the empty directory. That directory left behind means a removal whose report has not been delivered: every connection command finishes deleting it first, holding the instance guard, and the next `disconnect` exits 4 and says so. If the files cannot be deleted, the command exits 3 and names where they are; with `--json`, `disconnect` also prints its object with `"local": "failed"`.
 
@@ -325,6 +364,25 @@ The file is written once, with mode `0600`, and never rewritten:
 ```
 
 It holds no secret. A secret, or a reference to one, belongs in a file of its own. Unknown fields, malformed values and newer versions are refused, and the file is left as it is.
+
+## `live.json`
+
+`run` writes what it knows of itself, with mode `0600`, while it serves:
+
+```json
+{
+  "version": 1,
+  "holder": "9c1e4f7a-2b63-4d18-a5c0-8e7f31d9b246",
+  "state": "admitting",
+  "healthy": true,
+  "ready": true,
+  "capabilities": [],
+  "lastRegistration": "2026-12-27T18:30:00.000Z",
+  "writtenAt": "2026-12-27T18:45:10.000Z"
+}
+```
+
+`holder` is the token of the instance guard that `run` holds. The file is replaced whole when `state`, `healthy`, `ready` or `capabilities` changes, and otherwise every ten seconds; a last one says `stopped`. It holds no secret, prompt or answer. It describes one process, so `run` replaces whatever is there, a newer version's record included, while `doctor` reads nothing from a record with unknown fields, malformed values or a newer version. A process killed while writing can leave `live.json.tmp`, which the next write reuses.
 
 ## `status --json`
 
