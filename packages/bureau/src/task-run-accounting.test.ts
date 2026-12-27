@@ -370,6 +370,10 @@ it.each([
   ['an unknown one', { ...STEP, billing: undefined }, false, ['unknown'], ['plan', 'unknown']],
   // A run recorded before sources were made calls nobody can name.
   ['the four fields of an older record', STEP, true, ['unknown'], ['plan', 'unknown']],
+  // An older record holds zeros for a call that stated no usage.
+  ['the zeros of an older record', undefined, true, ['unknown'], ['plan', 'unknown']],
+  // A child whose call was refused made none, so the record goes back to what it was.
+  ['a known source, but makes no call,', STEP, false, ['api-key', 'unknown'], undefined],
 ] as const)(
   'a child that an approved call dispatches after its run settled on %s joins the record',
   async (_name, usage, older, whileRunning, billing) => {
@@ -380,6 +384,7 @@ it.each([
       generate: async () => {
         reached.resolve();
         await gate.promise;
+        if (billing === undefined) throw new Error('The call was refused.');
         return { content: 'Child.', toolCalls: [], usage: { ...STEP, billing: 'plan' } };
       },
     });
@@ -411,9 +416,10 @@ it.each([
       ),
       generate: async () => ({
         content: '',
-        usage,
+        ...(usage === undefined ? {} : { usage }),
         toolCalls: [{ id: 'call-1', name: 'delegate', arguments: {} }],
       }),
+      costEstimation: { model: KNOWN_MODEL },
       stopWhen: stopWhen.toolOutcome('action_required'),
     });
     const storage = new MemoryStorage();
@@ -423,9 +429,12 @@ it.each([
     const task = await bureau.tasks.start('parent', 'Go.');
     await task.result();
     let before = await recorded(bureau, task.id);
-    expect(before?.billing).toEqual(usage.billing === undefined ? ['unknown'] : [usage.billing]);
+    expect(before?.billing).toEqual([usage?.billing ?? 'unknown']);
+    if (usage !== undefined) expect(before).toMatchObject({ costUsd: 0.25 });
     if (older) {
       const { promptTokens, completionTokens, totalTokens, costUsd } = before!;
+      if (usage === undefined)
+        expect([promptTokens, completionTokens, totalTokens]).toEqual([0, 0, 0]);
       before = { promptTokens, completionTokens, totalTokens, costUsd };
       await storeUsage(storage, task.id, before);
     }
@@ -440,11 +449,41 @@ it.each([
     const meanwhile = await recorded(bureau, task.id);
     gate.resolve();
     await approved;
-    expect(meanwhile?.billing).toEqual([...whileRunning]);
+    expect(meanwhile).toMatchObject({ costIncomplete: true, billing: [...whileRunning] });
 
     expect(await recorded(bureau, task.id)).toEqual({
       ...before!,
+      ...(billing === undefined ? {} : { costIncomplete: true, billing: [...billing] }),
+    });
+  },
+);
+
+it.each([
+  ['neither made a call', [], ['api-key'], undefined],
+  ['only the first to finish made one', ['plan'], ['api-key', 'plan'], true],
+] as const)(
+  'a settled record two late children join, when %s',
+  async (_name, first, billing, costIncomplete) => {
+    const { bureau } = await start('non-durable', {
+      parent: () => ({ content: 'Done.', usage: STEP }),
+    });
+    const task = await bureau.tasks.start('parent', 'Go.');
+    await task.result();
+    expect(await recorded(bureau, task.id)).toEqual(STEP_FIELDS);
+    const registry = bureau.internals.taskRegistry;
+
+    await registry.recordLateChildBilling(task.id, 'first');
+    await registry.recordLateChildBilling(task.id, 'second');
+    await registry.recordLateChildBilling(task.id, 'first', first);
+    expect(await usageIn(bureau.tasks, task.id)).toMatchObject({
       costIncomplete: true,
+      billing: [...billing, 'unknown'],
+    });
+    await registry.recordLateChildBilling(task.id, 'second', []);
+
+    expect(await usageIn(bureau.tasks, task.id)).toEqual({
+      ...STEP_FIELDS,
+      ...(costIncomplete === undefined ? {} : { costIncomplete }),
       billing: [...billing],
     });
   },

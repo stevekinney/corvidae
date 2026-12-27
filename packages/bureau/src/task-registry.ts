@@ -1503,9 +1503,13 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
 
   /**
    * The children of settled tasks that are running ({@link TaskRegistry.recordLateChildBilling}),
-   * and whether the `unknown` on the record stands only for them. Dropped as the last one finishes.
+   * and whether the `unknown` and the `costIncomplete` on the record stand only for them. Dropped as
+   * the last one finishes.
    */
-  const lateChildren = new Map<string, { running: Set<string>; addedUnknown: boolean }>();
+  const lateChildren = new Map<
+    string,
+    { running: Set<string>; addedUnknown: boolean; addedIncomplete: boolean }
+  >();
 
   /** The record's usage, or `undefined` when it has none or holds one this build cannot read. */
   function usageOf(record: TaskRecord): TaskUsage | undefined {
@@ -2581,11 +2585,17 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       return queueLiveWrite(taskId, async () => {
         // The settlement of the run the approval belongs to may still be landing.
         await settlementWrites.get(taskId)?.catch(() => undefined);
-        const late = lateChildren.get(taskId) ?? { running: new Set(), addedUnknown: false };
+        const late = lateChildren.get(taskId) ?? {
+          running: new Set(),
+          addedUnknown: false,
+          addedIncomplete: false,
+        };
         if (billed === undefined) late.running.add(childRunId);
         else late.running.delete(childRunId);
         const done = late.running.size === 0;
-        let { addedUnknown } = late;
+        // A child that made no call cost nothing.
+        const called = billed !== undefined && billed.length > 0;
+        let { addedUnknown, addedIncomplete } = late;
         let settled = false;
         await update(
           taskId,
@@ -2594,28 +2604,36 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
             settled = record.settled !== undefined && usage !== undefined;
             // A live run's own next figure counts the child.
             if (record.settled === undefined || usage === undefined) return undefined;
-            // An older record names no source, and its counts show calls whose source is not known.
-            const called = usage.promptTokens + usage.completionTokens + usage.totalTokens > 0;
-            const kept = new Set<BillingSource>(usage.billing ?? (called ? ['unknown'] : []));
+            // An older record names no source, and holds zeros for a call that stated no usage. A run
+            // that made no call reads the same, so it is not known here either.
+            const kept = new Set<BillingSource>(usage.billing ?? ['unknown']);
             // `unknown` stood for the children still running, unless something else said it.
             if (done && late.addedUnknown) kept.delete('unknown');
             addedUnknown = late.addedUnknown || (billed === undefined && !kept.has('unknown'));
             for (const source of billed ?? ['unknown' as const]) kept.add(source);
+            const { costIncomplete, ...figures } = usage;
+            // So does `costIncomplete`. A record with no cost at all is incomplete by itself.
+            addedIncomplete =
+              late.addedIncomplete ||
+              (billed === undefined && costIncomplete === undefined && usage.costUsd !== null);
+            const incomplete = !done || called || (costIncomplete && !late.addedIncomplete);
             const next: TaskUsage = {
-              ...usage,
-              costIncomplete: true,
-              ...(kept.size === 0 ? {} : { billing: [...kept].toSorted() }),
+              ...figures,
+              ...(incomplete ? { costIncomplete: true } : {}),
+              billing: [...kept].toSorted(),
             };
             return sameTaskUsage(usage, next) ? undefined : { ...record, usage: next };
           },
           false,
         );
         if (done || !settled) lateChildren.delete(taskId);
-        // A child that itself billed someone unknown keeps `unknown` on the record for good.
+        // A child that itself billed someone unknown keeps `unknown` on the record for good, and one
+        // that made any call keeps `costIncomplete`.
         else
           lateChildren.set(taskId, {
             ...late,
             addedUnknown: addedUnknown && !(billed?.includes('unknown') ?? false),
+            addedIncomplete: addedIncomplete && !called,
           });
         return settled;
       });
