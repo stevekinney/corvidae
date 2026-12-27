@@ -16,8 +16,8 @@ import {
 } from '@lostgradient/backchannel/worker-contracts';
 import { z } from 'zod';
 
+import { installationOfQueue, personalQueue } from '~/src/lib/personal-queue.ts';
 import { workerSocketRelayData, type WebSocketRelayData } from './engine-proxy.ts';
-import { installationOfQueue, personalQueue } from './personal-queue.ts';
 import type { Destination, MachineKey, WorkerEnrollment } from './worker-enrollment.ts';
 import type { WorkerPresence } from './worker-presence.ts';
 

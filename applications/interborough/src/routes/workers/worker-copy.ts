@@ -225,10 +225,19 @@ export const PAIRED_WORKER_COPY = {
   forbidden: 'Only a workspace administrator can see or pair Workers.',
   readOnly: "You can see paired Workers but you can't change them.",
   row: {
-    active: { label: 'Paired' },
+    /** A Worker that isn't connected (COR-3273). The shared list calls that "Disconnected". */
+    active: { label: 'Offline', reason: 'Start it on its computer to use it' },
     confirmed: { label: 'Finishing setup', reason: 'Waiting for the pair command to finish' },
     expired: { label: "Setup didn't finish", reason: 'Pair it again with a new code' },
     revoked: { label: 'Access removed' },
+  },
+  draining: 'It takes no new work until an operator resumes it.',
+  neverConnected: 'Never connected',
+  /** What a connected Worker may call and who pays for it; only the models when that isn't known. */
+  models: (models: string, provider: string, billing: string): string => {
+    if (provider === 'openai' && billing === 'api-key') return `${models} on your OpenAI API key`;
+    if (provider === 'chatgpt' && billing === 'plan') return `${models} on your ChatGPT plan`;
+    return models;
   },
   pairing: {
     title: 'Pair a Worker',

@@ -23,8 +23,8 @@ import type { TaskQueueAuthorizer, WeftServer, WorkerAdmissionPolicy } from '@lo
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 
+import { installationOfQueue, personalQueue } from '~/src/lib/personal-queue.ts';
 import type { WorkerStreamWatch } from './engine-proxy.ts';
-import { installationOfQueue, personalQueue } from './personal-queue.ts';
 
 /** The most of a Worker's own words this host keeps. */
 const text = z.string().min(1).max(256);
@@ -105,18 +105,19 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
   let writes = Promise.resolve();
   let closed = false;
 
+  async function write(installationId: string, seen: Seen): Promise<void> {
+    try {
+      const value = new TextEncoder().encode(JSON.stringify({ version: 1, ...seen }));
+      const key = `${rowPrefix}${installationId}`;
+      await storageConditionalBatch(storage, [], [{ type: 'put', key, value }]);
+    } catch {
+      console.warn(`Worker presence could not record when ${installationId} was last seen.`);
+    }
+  }
+
   function remember(installationId: string, seen: Seen): void {
     lastSeen.set(installationId, seen);
-    const row = { version: 1, ...seen };
-    writes = writes.then(async () => {
-      try {
-        const value = new TextEncoder().encode(JSON.stringify(row));
-        const key = `${rowPrefix}${installationId}`;
-        await storageConditionalBatch(storage, [], [{ type: 'put', key, value }]);
-      } catch {
-        console.warn(`Worker presence could not record when ${installationId} was last seen.`);
-      }
-    });
+    writes = writes.then(() => write(installationId, seen));
   }
 
   /** What the Worker announced as it registered, or nothing when any part of it is not as agreed. */

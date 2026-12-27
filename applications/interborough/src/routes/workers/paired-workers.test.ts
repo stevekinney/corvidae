@@ -8,7 +8,7 @@ import { Window } from 'happy-dom';
 
 import { router } from '~/src/lib/router.svelte.ts';
 import { ScriptedFetch } from '~/src/lib/workers-route.test-support.ts';
-import { routeHappyPaths, worker } from './index-actions.test-support.ts';
+import { deployment, queue, routeHappyPaths, worker } from './index-actions.test-support.ts';
 import WorkersRoute from './index.svelte';
 import type { EnrolledWorker } from './paired-workers-data.ts';
 import {
@@ -20,6 +20,7 @@ import {
   TestClock,
   TestHost,
 } from './paired-workers.test-support.ts';
+import { withoutIdlePersonalQueues, withoutPairedWorkers } from './workers-data.ts';
 
 const FIRST = 'aaaaaaaa-1111-4111-8111-111111111111';
 const SECOND = 'bbbbbbbb-2222-4222-8222-222222222222';
@@ -212,7 +213,7 @@ describe('AC2: the rows', () => {
   });
 
   test.each([
-    [SECOND, 'Paired', 'neutral', 1],
+    [SECOND, 'Offline Start it on its computer to use it Never connected', 'neutral', 1],
     ['b', 'Finishing setup Waiting for the pair command to finish', 'pending', 1],
     ['c', "Setup didn't finish Pair it again with a new code", 'warning', 1],
     ['d', 'Access removed', 'neutral', 0],
@@ -230,6 +231,149 @@ describe('AC2: the rows', () => {
       expect(button.querySelector('svg')).not.toBeNull();
     }
     expect(page.text(page.section)).not.toMatch(/Connected|Disconnected|Draining/);
+  });
+});
+
+/** What the row of `id` says under its name, and the tone of its dot. */
+function said(page: Page, id: string) {
+  const row = page.section.querySelector<HTMLElement>(`[data-worker="${id}"]`)!;
+  return {
+    words: page.text(row.querySelector<HTMLElement>('.cinder-grouped-list-item__subtitle')),
+    tone: row.querySelector('.cinder-status-dot')?.getAttribute('data-cinder-status'),
+  };
+}
+
+/** COR-3273, AC11, by its table "What the row says". */
+describe('whether a paired Worker is connected', () => {
+  const key = { id: 'openai', provider: 'openai', billing: 'api-key', models: ['gpt-5'] };
+  const plan = { id: 'chatgpt', provider: 'chatgpt', billing: 'plan', models: ['gpt-5', 'o3'] };
+  const connected = (connections: (typeof key)[] = [key]) =>
+    ({ state: 'connected', lastSeenAt: 1_700_000_000_000, connections }) as const;
+
+  test.each([
+    ['its models and who pays', connected(), 'Connected gpt-5 on your OpenAI API key', 'success'],
+    ['a plan', connected([plan]), 'Connected gpt-5 and o3 on your ChatGPT plan', 'success'],
+    [
+      'a provider this page has no words for',
+      connected([{ ...key, provider: 'elsewhere' }]),
+      'Connected gpt-5',
+      'success',
+    ],
+    ['a Worker that said nothing readable', connected([]), 'Connected', 'success'],
+    [
+      'an operator drained it',
+      { ...connected(), state: 'draining' },
+      'Draining It takes no new work until an operator resumes it.',
+      'neutral',
+    ],
+    [
+      'never seen',
+      { state: 'offline', connections: [] },
+      'Offline Start it on its computer to use it Never connected',
+      'neutral',
+    ],
+  ] as const)('%s', async (_name, presence, words, tone) => {
+    const page = await open([
+      enrolled({ presence: { ...presence, connections: [...presence.connections] } }),
+    ]);
+    expect(said(page, FIRST)).toEqual({ words, tone });
+    expect(page.text(page.section)).toContain("Interborough doesn't send them work yet.");
+  });
+
+  test('seen before: when that was', async () => {
+    const lastSeenAt = Date.now() - 3 * 60 * 60_000;
+    const page = await open([
+      enrolled({ presence: { state: 'offline', lastSeenAt, connections: [key] } }),
+    ]);
+    expect(said(page, FIRST)).toEqual({
+      words: 'Offline Start it on its computer to use it Last seen 3 h ago',
+      tone: 'neutral',
+    });
+  });
+
+  test('a Worker whose access is gone says that alone', async () => {
+    const page = await open([enrolled({ state: 'revoked', presence: connected() })]);
+    expect(said(page, FIRST).words).toBe('Access removed');
+  });
+
+  test('a start and a stop show at the next read, each Worker of one name its own', async () => {
+    const offline = { state: 'offline', connections: [] } as { state: 'offline'; connections: [] };
+    const two = (first: EnrolledWorker['presence']) => [
+      enrolled({ presence: first }),
+      enrolled({ installationId: SECOND, presence: offline }),
+    ];
+    const page = await open(two(offline));
+    expect(said(page, FIRST).words).toStartWith('Offline');
+    host.workers = two(connected());
+    await clock.pass(30_000);
+    expect(said(page, FIRST).words).toBe('Connected gpt-5 on your OpenAI API key');
+    expect(said(page, SECOND).words).toStartWith('Offline');
+    host.workers = two({ ...offline, lastSeenAt: Date.now() });
+    await clock.pass(30_000);
+    expect(said(page, FIRST).words).toStartWith('Offline');
+    expect(said(page, FIRST).words).toContain('Last seen');
+  });
+});
+
+/** COR-3273, AC12. */
+describe('a paired Worker that is running', () => {
+  const session = worker({
+    id: FIRST,
+    queue: `worker-${FIRST}`,
+    deploymentName: 'corvidae-personal-worker',
+  });
+  const reported = deployment({ deploymentName: 'corvidae-personal-worker' });
+  const itsQueue = queue({ queue: `worker-${FIRST}` });
+  const presence = { state: 'connected', connections: [] } as {
+    state: 'connected';
+    connections: [];
+  };
+
+  test('is in its own section and nowhere among the connected workers', async () => {
+    host.workers = [enrolled({ presence })];
+    routeHappyPaths(fleet, { workers: [worker()], queues: [queue()] });
+    const alone = new Page(clock, WorkersRoute);
+    await settle();
+    const before = alone.text(alone.view.getByTestId('workers-summary'));
+    cleanup();
+
+    routeHappyPaths(fleet, {
+      workers: [worker(), session],
+      deployments: [deployment(), reported],
+      queues: [queue(), itsQueue],
+    });
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    expect(page.text(page.view.getByTestId('workers-summary'))).toBe(before);
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-worker-row]')];
+    expect(rows.map((row) => row.dataset['workerRow'])).toEqual(['wkr_1']);
+    expect(page.section.querySelectorAll('[data-worker]')).toHaveLength(1);
+    expect(said(page, FIRST).words).toBe('Connected');
+    expect(page.text(document.body)).not.toContain(`worker-${FIRST}`);
+  });
+
+  test('leaves the page as empty of connected workers as it was', async () => {
+    host.workers = [enrolled({ presence })];
+    routeHappyPaths(fleet, { workers: [session], deployments: [reported], queues: [itsQueue] });
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    expect(emptyState(page).dataset['state']).toBe('empty');
+    expect(page.section.querySelectorAll('[data-worker]')).toHaveLength(1);
+  });
+
+  test('keeps in the lists what is not only its own', () => {
+    const { items, deployments } = withoutPairedWorkers({
+      items: [session, worker({ id: 'other', deploymentName: 'corvidae-personal-worker' })],
+      deployments: [reported, deployment()],
+      routingPolicy: 'least-loaded',
+    });
+    expect(items.map(({ id }) => id)).toEqual(['other']);
+    expect(deployments).toEqual([reported, deployment()]);
+    const waiting = { ...itsQueue, backlog: 1 };
+    expect(withoutIdlePersonalQueues({ items: [itsQueue, waiting, queue()] }).items).toEqual([
+      waiting,
+      queue(),
+    ]);
   });
 });
 

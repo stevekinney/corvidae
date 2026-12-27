@@ -122,7 +122,9 @@ for (const provider of providers)
         ),
       );
       const claim = world.claimOf(header);
-      expect(world.engine.workers()).toHaveLength(1);
+      // An engine named by hand is told nothing of the connection it serves (COR-3273).
+      expect(world.engine.workers()).toMatchObject([{ manifest: { capabilities: {} } }]);
+      expect(world.engine.workers()[0]!.manifest.capabilities).toEqual({});
       expect(await stop(idle)).toMatchObject({ code: 0, errors: '' });
       expect(world.locked()).toBe(false);
       await waitUntil(() => world.engine.workers().length === 0, { message: 'the disconnect' });

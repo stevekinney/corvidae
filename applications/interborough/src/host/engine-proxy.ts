@@ -268,7 +268,8 @@ function openUpstreamSocket(data: WebSocketRelayData): WebSocket {
 /** The Worker a frame from Weft says it registered. No other frame is parsed. */
 function registeredWorker(frame: unknown): string | undefined {
   if (typeof frame !== 'string' || !frame.startsWith('{"type":"registerAck"')) return undefined;
-  const { workerId } = JSON.parse(frame) as { workerId?: unknown };
+  const message: unknown = JSON.parse(frame);
+  const workerId: unknown = Reflect.get(Object(message), 'workerId');
   return typeof workerId === 'string' ? workerId : undefined;
 }
 

@@ -164,7 +164,7 @@ describe.each(INSTALLS)('who can reach a Worker’s queue, on $install', ({ opti
 
     test('a revoked key, on a new connection: refused', async () => {
       const own = await pairedPeer(world, actor);
-      expect((await world.revoke(own.installationId, actor)).fault).toBeUndefined();
+      expect(await pluck(world.revoke(own.installationId, actor), 'fault')).toBeUndefined();
       await refused(world, { ...itself(own), api });
       await refused(world, { queue: 'default', workerId: own.installationId, api });
     });
@@ -173,7 +173,7 @@ describe.each(INSTALLS)('who can reach a Worker’s queue, on $install', ({ opti
       const own = await pairedPeer(world, actor);
       using worker = program(world, { ...itself(own), api });
       await worker.connect();
-      expect((await world.revoke(own.installationId, actor)).fault).toBeUndefined();
+      expect(await pluck(world.revoke(own.installationId, actor), 'fault')).toBeUndefined();
       await waitUntil(() => !worker.connected, { message: 'the socket to close' });
       await refused(world, { ...itself(own), api });
     });
@@ -365,7 +365,7 @@ describe('a change to a pairing closes its socket before the answer', () => {
     await worker.connect();
     world.seams.failWrites = true;
     try {
-      expect((await world.revoke(own.installationId, 'local')).fault).toBeDefined();
+      expect(await pluck(world.revoke(own.installationId, 'local'), 'fault')).toBeDefined();
     } finally {
       world.seams.failWrites = false;
     }
@@ -404,11 +404,14 @@ describe('what the list says of a Worker', () => {
       capabilities: announcement(own.destination().scopeId),
     });
     await worker.connect();
-    const connections = [
-      { id: 'openai', provider: 'openai', billing: 'api-key', models: ['test-model'] },
-    ] as const;
-    const began = await presenceOf(world, own);
-    expect(began).toEqual({ state: 'connected', lastSeenAt: expect.any(Number), connections });
+    const began = (await presenceOf(world, own))!;
+    expect(began).toEqual({
+      state: 'connected',
+      lastSeenAt: expect.any(Number),
+      connections: [
+        { id: 'openai', provider: 'openai', billing: 'api-key', models: ['test-model'] },
+      ],
+    });
 
     await weft('weft.workers.drain', { workerId: own.installationId });
     expect(await presenceOf(world, own)).toEqual({ ...began, state: 'draining' });
@@ -417,15 +420,15 @@ describe('what the list says of a Worker', () => {
 
     world.clock.advance(1000);
     await worker.disconnect();
-    await waitUntil(async () => (await presenceOf(world, own))?.state === 'offline', {
+    await waitUntil(async () => (await pluck(presenceOf(world, own), 'state')) === 'offline', {
       message: 'the Worker to read offline',
     });
     // Weft still holds the session for its reconnect grace, and calls it active.
     const summaries = world.host().server.registry.getWorkerSummaries(world.clock.now());
     expect(summaries.find(({ id }) => id === own.installationId)?.health).toBe('active');
     const ended = await presenceOf(world, own);
-    expect(ended).toMatchObject({ state: 'offline', connections });
-    expect(ended!.lastSeenAt! - began!.lastSeenAt!).toBeGreaterThanOrEqual(1000);
+    expect(ended).toMatchObject({ state: 'offline', connections: began.connections });
+    expect(ended!.lastSeenAt! - began.lastSeenAt!).toBeGreaterThanOrEqual(1000);
   });
 
   test('a Weft Worker with the same name, build and Activities changes nothing', async () => {
@@ -441,7 +444,8 @@ describe('what the list says of a Worker', () => {
     await confirmed.start(issued.code);
     const revoked = await pairedPeer(world, 'local');
     await world.revoke(revoked.installationId, 'local');
-    const others = (await world.list('local')).filter(({ state }) => state !== 'active');
+    const every = await world.list('local');
+    const others = every.filter(({ state }) => state !== 'active');
     expect(others.length).toBeGreaterThanOrEqual(2);
     expect(others.filter((entry) => 'presence' in entry)).toEqual([]);
   });
@@ -463,7 +467,7 @@ describe('what the list says of a Worker', () => {
       await worker.connect();
       expect(await presenceOf(world, own)).toMatchObject({ state: 'connected', connections: [] });
       await worker.disconnect();
-      await waitUntil(async () => (await presenceOf(world, own))?.state === 'offline');
+      await waitUntil(async () => (await pluck(presenceOf(world, own), 'state')) === 'offline');
     }
   });
 });
@@ -498,7 +502,7 @@ describe('what a restart keeps', () => {
     expect(ended!.lastSeenAt).toBeGreaterThan(JSON.parse(began).lastSeenAt);
 
     await world.restart();
-    expect(await presenceOf(world, own)).toEqual(ended!);
+    expect(await presenceOf(world, own)).toEqual(ended);
     expect(world.seams.writes).toBe(before + 2);
   });
 

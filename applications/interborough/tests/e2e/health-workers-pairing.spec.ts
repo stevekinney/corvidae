@@ -10,6 +10,8 @@
 import type { Page } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,39 +31,81 @@ import { readBoxes } from './read-boxes.ts';
 test.use({ trace: 'off', video: 'off', screenshot: 'off' });
 
 const command = fileURLToPath(new URL('../../../personal-worker/src/main.ts', import.meta.url));
+const commandWithoutProvider = fileURLToPath(
+  new URL('../../../personal-worker/src/run-entry.test-support.ts', import.meta.url),
+);
 
 /** A Worker of its own: a home and a user directory that hold nothing of this machine's. */
 async function installWorker() {
   const directory = await mkdtemp(join(tmpdir(), 'interborough-e2e-worker-'));
   await mkdir(join(directory, 'user'));
 
-  /** Runs the shipped command. `input` goes to standard input and is never on a command line. */
-  function run(argumentList: readonly string[], input?: string) {
-    return new Promise<{ exit: number | null; output: string; errors: string }>(
+  /** Starts the command. `input` goes to standard input and is never on a command line. */
+  function begin(program: readonly string[], input?: string) {
+    const child = spawn('bun', [...program, '--home', join(directory, 'home')], {
+      cwd: directory,
+      env: {
+        PATH: inheritedEnvironment()['PATH'],
+        HOME: join(directory, 'user'),
+        TMPDIR: directory,
+      },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let output = '';
+    let errors = '';
+    child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
+    child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()));
+    const ended = new Promise<{ exit: number | null; output: string; errors: string }>(
       (resolve, reject) => {
-        const child = spawn('bun', [command, ...argumentList, '--home', join(directory, 'home')], {
-          cwd: directory,
-          env: {
-            PATH: inheritedEnvironment()['PATH'],
-            HOME: join(directory, 'user'),
-            TMPDIR: directory,
-          },
-          stdio: ['pipe', 'pipe', 'pipe'],
-        });
-        let output = '';
-        let errors = '';
-        child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
-        child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()));
         child.on('error', reject);
         child.on('close', (exit) => resolve({ exit, output, errors }));
-        child.stdin.end(input ?? '');
       },
     );
+    child.stdin.end(input ?? '');
+    return { child, ended, output: () => output };
+  }
+
+  const run = (argumentList: readonly string[], input?: string) =>
+    begin([command, ...argumentList], input).ended;
+
+  /**
+   * Connects a provider key and serves with it until `stop`, asking no real provider: the command is
+   * the shipped one but for the provider, which is a stand-in on loopback.
+   */
+  async function start() {
+    const provider = createServer((_request, response) => {
+      response.setHeader('content-type', 'application/json');
+      response.end(
+        JSON.stringify({
+          object: 'list',
+          data: [{ id: 'key-model', object: 'model', created: 1, owned_by: 'test' }],
+        }),
+      );
+    });
+    await new Promise<void>((resolve) => provider.listen(0, '127.0.0.1', resolve));
+    const { port } = provider.address() as AddressInfo;
+    const program = [commandWithoutProvider, `http://127.0.0.1:${String(port)}`];
+    const named = ['--provider', 'openai'];
+    const connected = await begin(
+      [...program, 'connect', ...named, '--key-stdin'],
+      'sk-synthetic-KEY-JOURNEY-000000000000\n',
+    ).ended;
+    expect(connected).toMatchObject({ exit: 0 });
+    const serving = begin([...program, 'run', ...named, '--model', 'key-model']);
+    await expect.poll(serving.output).toContain('\nReady.\n');
+    return {
+      async stop() {
+        serving.child.kill('SIGTERM');
+        expect(await serving.ended).toMatchObject({ exit: 0 });
+        provider.close();
+      },
+    };
   }
 
   expect(await run(['init'])).toMatchObject({ exit: 0 });
   return {
     run,
+    start,
     /** Pairs with what the page shows. Answers the exit code and what was printed, never the code. */
     async pair({ origin, scope, code }: Awaited<ReturnType<typeof takePairing>>) {
       const { exit, output, errors } = await run(
@@ -172,7 +216,8 @@ test.describe('personal worker enrollment', () => {
       const rows = pairedSection(page).locator('[data-worker]', { hasText: 'Pairing journey' });
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText(installationId);
-      await expect(rows).toContainText('Paired');
+      await expect(rows).toContainText('Offline');
+      await expect(rows).toContainText('Never connected');
 
       await rows.getByRole('button', { name: /^Remove access/ }).click();
       const confirm = dialog(page).getByRole('button', { name: 'Remove access' });
@@ -259,18 +304,31 @@ test.describe('personal worker enrollment', () => {
     const before = { summary: await summary.textContent(), rows: await rows.count() };
 
     const worker = await installWorker();
+    let running: Awaited<ReturnType<typeof worker.start>> | undefined;
     try {
       const paired = await worker.pair(await showCode(page, E2E_FLEET_WORKER_ID));
       expect(paired.exit).toBe(0);
       await expect(dialog(page).getByText('Worker paired')).toBeVisible();
       await dialog(page).getByRole('button', { name: 'Done' }).click();
+      const row = pairedSection(page).locator('[data-worker]', { hasText: E2E_FLEET_WORKER_ID });
+      await expect(row).toHaveCount(1);
+
+      // It runs, and shows once: in its own section, and not among the connected ones (COR-3273).
+      running = await worker.start();
       await page.reload();
-      await expect(
-        pairedSection(page).locator('[data-worker]', { hasText: E2E_FLEET_WORKER_ID }),
-      ).toHaveCount(1);
+      await expect(row).toContainText('Connected');
+      await expect(row).toContainText('key-model on your OpenAI API key');
+      await expect(row).toHaveCount(1);
       await expect(summary).toHaveText(before.summary ?? '');
       await expect(rows).toHaveCount(before.rows);
+
+      await running.stop();
+      await page.reload();
+      await expect(row).toContainText('Offline');
+      await expect(row).toContainText('Last seen');
+      await expect(rows).toHaveCount(before.rows);
     } finally {
+      await running?.stop();
       await worker.remove();
     }
   });

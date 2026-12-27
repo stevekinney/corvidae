@@ -33,6 +33,7 @@ import {
 } from '@tanstack/svelte-query';
 
 import { useFleetEventsLive } from '~/src/application/live-polling.svelte.ts';
+import { installationOfQueue } from '~/src/lib/personal-queue.ts';
 import { queryKeys } from '~/src/lib/query.ts';
 import type { RegistrySnapshotSource } from '~/src/routes/system/registry-view.ts';
 import {
@@ -48,6 +49,7 @@ import {
   type TaskDiagnosticsOutput,
   type TaskLedgerDetail,
   type TaskProvenanceFilters,
+  type TaskQueuesListOutput,
   type WorkersListOutput,
 } from './worker-catalog-types.ts';
 import {
@@ -179,6 +181,38 @@ export function runConformanceMutation(
   }));
 }
 
+const onPersonalQueue = ({ queue }: { readonly queue: string }) =>
+  installationOfQueue(queue) !== undefined;
+
+/**
+ * The fleet without the sessions of paired Workers, which "Paired Workers" draws from their
+ * pairings (COR-3273), and without a deployment that only such sessions reported.
+ */
+export function withoutPairedWorkers(fleet: WorkersListOutput): WorkersListOutput {
+  const items = fleet.items.filter((worker) => !onPersonalQueue(worker));
+  if (items.length === fleet.items.length) return fleet;
+  const named = (workers: WorkersListOutput['items']) =>
+    new Set(workers.map((worker) => worker.deploymentName ?? null));
+  const [paired, others] = [named(fleet.items.filter(onPersonalQueue)), named(items)];
+  return {
+    ...fleet,
+    items,
+    deployments: fleet.deployments.filter(
+      ({ deploymentName }) => !paired.has(deploymentName) || others.has(deploymentName),
+    ),
+  };
+}
+
+/** The queues without a paired Worker's own, unless one has a task on it to show. */
+export function withoutIdlePersonalQueues(queues: TaskQueuesListOutput): TaskQueuesListOutput {
+  return {
+    ...queues,
+    items: queues.items.filter(
+      (queue) => !onPersonalQueue(queue) || queue.backlog > 0 || queue.inFlight > 0,
+    ),
+  };
+}
+
 /** `GET /v1/workers` (`system:read`) — fleet + deployment rollup + routing policy. */
 export function workersListQuery(client: WorkersOperations): CreateQueryResult<WorkersListOutput> {
   // `worker:connected`, `worker:disconnected` and `worker:deployment-changed` ask for the list
@@ -189,6 +223,7 @@ export function workersListQuery(client: WorkersOperations): CreateQueryResult<W
     return {
       queryKey: queryKeys.workers.list(),
       queryFn: () => client.operations['weft.workers.list']({}),
+      select: withoutPairedWorkers,
       // poll-reason: fallback
       refetchInterval: polling ? REFETCH_INTERVAL_MS : false,
     };
@@ -206,6 +241,7 @@ export function taskQueuesListQuery(client: WorkersOperations) {
     return {
       queryKey: queryKeys.queues.list(),
       queryFn: () => client.operations['weft.task.queues.list']({}),
+      select: withoutIdlePersonalQueues,
       // poll-reason: fallback
       refetchInterval: polling ? REFETCH_INTERVAL_MS : false,
     };

@@ -166,15 +166,17 @@ The only module that reads the environment is `src/host/environment-configuratio
 
 ## Pairing a Worker
 
-A person's own Worker (`corvidae-worker`, in `applications/personal-worker`) pairs with this host. A current administrator manages that in "Paired Workers" on Health, Workers, or over the operation catalog at `/bureau/jsonrpc`. A paired Worker can't run Interborough's work yet.
+A person's own Worker (`corvidae-worker`, in `applications/personal-worker`) pairs with this host. A current administrator manages that in "Paired Workers" on Health, Workers, or over the operation catalog at `/bureau/jsonrpc`. A paired Worker connects as itself with `./applications/personal-worker/src/main.ts run --provider <provider> --model <model-id>`, and "Paired Workers" shows whether it is connected. It can't run Interborough's work yet.
 
 - `interborough.workers.pairing.create` takes a `label` and answers a one-use `code`, its `codeId` and `expiresAt` (five minutes), the `scopeId` and the `origin` to pair with, from a Corvidae folder because the command isn't published: `./applications/personal-worker/src/main.ts pair --origin <origin> --scope <scopeId>`. `.pairing.get` answers whether a code, by its `codeId`, is `unused`, `used` (with the `installationId` that used it) or `expired`, and never the code. `.pairing.cancel` removes an unused code.
-- `interborough.workers.list` answers every enrollment as `confirmed`, `active`, `expired` or `revoked`, from the stored records alone. `.revoke` revokes one by `installationId`, whoever issued its code. A record is never deleted.
+- `interborough.workers.list` answers every enrollment as `confirmed`, `active`, `expired` or `revoked`, from the stored records. An `active` one has `presence`: a `state` of `connected`, `draining` or `offline`, when it was last seen, and the connections and models it announced. `.revoke` revokes one by `installationId`, whoever issued its code. A record is never deleted.
 - The code is the approval: whoever pairs with it is the issuing administrator's Worker. That Worker keeps its grant only while the administrator does.
 
 The `origin` is always this host's loopback address, `http://127.0.0.1:<port>`, so only a Worker on the same machine can pair. The three paths a Worker calls, `/worker-pairing/v1/{generation,observe,command}`, admit loopback alone, and hosted mode offers no pairing. A host restarted on another port is another origin; restart it on the old port.
 
-Revocation does not close an anonymous socket. It ends the pairing: the revoked key is refused and a paired Worker host stops. A modified Worker on the same machine can still connect to the engine anonymously, as any local process can.
+Each paired Worker has a task queue of its own, `worker-<installationId>`, and every queue of that shape is reserved. Only the WebSocket `/v1/tasks/worker-<installationId>/stream` reaches one, on loopback, with the pairing key in `Authorization` and its identifier in `X-Corvidae-Key-Id`. The host checks the key itself and Weft never sees it. Nobody else can poll, heartbeat, submit a result or register there, the operator included, and nobody can register under a paired installation's identifier on another queue.
+
+Removing access closes that Worker's socket before the operation answers. A modified Worker on the same machine can still connect to the other queues anonymously, as any local process can.
 
 ## Hosted behind Cloudflare Access
 

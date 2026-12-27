@@ -2,8 +2,8 @@
   /**
    * The "Paired Workers" section of the Workers page (COR-3264): the Workers a person paired with
    * Interborough on its own computer, the dialog that pairs one, and the confirmation that ends
-   * one's access. It draws the host's enrollment records and says nothing of presence, because no
-   * record of one says anything about it.
+   * one's access. It draws the host's enrollment records, and whether each Worker that has access is
+   * connected, as the host said when the list was last read (COR-3273).
    *
    * It keeps its own reads rather than the page's queries. Each `list` is numbered as it is asked
    * for and an answer is drawn only when no newer one has been, and none asked for before an access
