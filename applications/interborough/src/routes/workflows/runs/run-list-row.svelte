@@ -97,8 +97,8 @@
       ...(scheduleHolds === undefined ? {} : { scheduleHolds }),
     }),
   );
-  // The Cost column (COR-2525): what the run cost, or nothing at all for a run with no cost, so a
-  // run the Bureau priced no request of never shows "$0.00" or a dash. An instance of a workflow
+  // The Cost column (COR-2525): the run's cost text (COR-3266), or nothing at all for a run with no
+  // cost and none known to be missing, so it never shows "$0.00" or a dash. An instance of a workflow
   // file says the sum of its steps that have a cost, as "At least" when a step has none.
   const cost = $derived(formatAttemptsCost(row.cost ?? null));
   // A phone's row has no room for a column beside its time at large text, so the cost ends line
@@ -126,7 +126,9 @@
     class="ib-run-list-cost"
     class:ib-run-list-cost--line={phone}
     data-testid="run-cost"
-    title={row.cost?.partial === true ? COST_COPY.partialNote : COST_COPY.column}
+    title={row.cost?.partial === true && row.cost.costUsd !== null
+      ? COST_COPY.partialNote
+      : COST_COPY.column}
     aria-label={cost === undefined ? undefined : COST_COPY.rowLabel(cost)}>{cost}</span
   >
 {/snippet}

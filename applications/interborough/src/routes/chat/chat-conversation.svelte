@@ -194,7 +194,7 @@
   import { examplePrompts } from './new-chat.ts';
   import { takeFirstMessage } from './new-chat-handoff.ts';
   import AgentSelect from './agent-select.svelte';
-  import { CONTEXT_METER_LABELS, contextReportOf, contextTotalOf } from './context-report.ts';
+  import { contextMeterLabels, contextReportOf, contextTotalOf } from './context-report.ts';
   import SettingSelect from './setting-select.svelte';
   import RestartDialog from '~/src/application/restart/restart-dialog.svelte';
   import { RestartFlow } from '~/src/application/restart/restart-flow.svelte.ts';
@@ -504,6 +504,9 @@
       retry: false,
     }),
     undefined,
+  );
+  const contextTotal = $derived(
+    contextRuns.data === undefined ? undefined : contextTotalOf(contextRuns.data),
   );
   $effect(() => {
     // Only the end of a run asks again. Reading the queries here would make each answer ask again.
@@ -3522,12 +3525,9 @@
               <ChatContextMeter
                 report={contextWindow.data === undefined
                   ? undefined
-                  : contextReportOf(
-                      contextWindow.data,
-                      contextRuns.data === undefined ? undefined : contextTotalOf(contextRuns.data),
-                    )}
+                  : contextReportOf(contextWindow.data, contextTotal)}
                 failed={contextWindow.isError}
-                labels={CONTEXT_METER_LABELS}
+                labels={contextMeterLabels(contextTotal)}
               />
             {/if}
           {/snippet}

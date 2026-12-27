@@ -4,9 +4,9 @@
    * and the tokens and cost its run used. This reads them: the first two from `bureau.tasks.inspect`
    * for the reply's step, read when the popover opens; the third from the run's terminal event,
    * which the page holds only for a run it watched end. Chat's `ChatReplyDetails` draws them (COR-2726).
-   * The model's name comes from the reply's row. A part with no source is left out, never
-   * estimated: the effort and the time are not carried by any, and a run that was not priced has no
-   * cost line, never "$0.00".
+   * The model's name comes from the reply's row. A part with no source is left out, never worked
+   * out: the effort and the time are not carried by any. The run's cost and who it billed are said
+   * as `lib/format/cost.ts` says them everywhere (COR-3266), never "$0.00" for a missing figure.
    */
   import { ChatReplyDetails } from '@lostgradient/chat';
   import { createQuery } from '@tanstack/svelte-query';
