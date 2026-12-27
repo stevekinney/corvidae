@@ -124,12 +124,15 @@ async function recorded(bureau: FileBureauHarness['bureau'], taskId: string) {
   return usageIn(bureau.tasks, taskId);
 }
 
-/** Puts `usage` in the stored record of a task, as another version would have written it. */
-async function storeUsage(storage: MemoryStorage, taskId: string, usage: object) {
+/** Puts `fields` in the stored record of a task, as another version would have written them. */
+async function storeField(storage: MemoryStorage, taskId: string, fields: object) {
   const kv = textValueStore(storage);
   const key = `${TASK_RECORD_KEY_PREFIX}${taskId}`;
-  await kv.set(key, JSON.stringify({ ...JSON.parse((await kv.get(key))!), usage }));
+  await kv.set(key, JSON.stringify({ ...JSON.parse((await kv.get(key))!), ...fields }));
 }
+
+const storeUsage = (storage: MemoryStorage, taskId: string, usage: object) =>
+  storeField(storage, taskId, { usage });
 
 describe.each(['non-durable', 'durable'] as const)(
   'the record of a run, %s dispatch',
@@ -791,6 +794,28 @@ describe('a stored usage', () => {
     for (const view of [wrongCount, wrongField]) {
       expect(view).toMatchObject({ status: 'completed', usage: null });
     }
+  });
+
+  it.each([
+    ['names none', [], false],
+    ['names one', ['child'], true],
+    // Nobody can say that the children it named have finished.
+    ['is damaged', 'child', true],
+    ['is damaged inside', ['child', 3], true],
+  ] as const)('whose list of late children %s is readable', async (_name, stored, running) => {
+    const { storage, harness, taskId } = await runWithEveryField();
+    await recorded(harness.bureau, taskId);
+    await storeField(storage, taskId, { usage: STEP_FIELDS, lateChildren: stored });
+
+    const unknown = { ...STEP_FIELDS, costIncomplete: true, billing: ['api-key', 'unknown'] };
+    const reads = running ? unknown : STEP_FIELDS;
+    expect(await harness.bureau.tasks.get(taskId)).toMatchObject({ status: 'completed' });
+    expect(await usageIn(harness.bureau.tasks, taskId)).toEqual(reads as TaskUsage);
+    // Another child that comes and goes changes nothing of that.
+    const registry = harness.bureau.internals.taskRegistry;
+    await registry.recordLateChildBilling(taskId, 'other');
+    await registry.recordLateChildBilling(taskId, 'other', []);
+    expect(await usageIn(harness.bureau.tasks, taskId)).toEqual(reads as TaskUsage);
   });
 
   it('serves no field a newer version added', async () => {

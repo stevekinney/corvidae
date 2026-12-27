@@ -378,9 +378,10 @@ export interface TaskRecord {
    * COR-3643 — the child runs an approved call started after the task settled that have not
    * finished. Who they bill is not known yet, so the view adds `unknown` while one is here, and
    * `usage` holds only what was billed. A child whose process dies stays here, and so stays
-   * unknown. Never empty: absent when none is running, and in a record written before it was kept.
+   * unknown. Absent when none is running, and in a record written before it was kept. Stored, not
+   * judged, as `usage` is: read it through {@link lateChildrenOf}.
    */
-  readonly lateChildren?: readonly string[] | undefined;
+  readonly lateChildren?: unknown;
   /**
    * COR-2526 — whether the task is stalled or looping, kept on the record so a process that does not
    * hold the run reads it. Absent when neither holds, and in a record written before it was kept.
@@ -1376,9 +1377,6 @@ function isTaskRecord(value: unknown): value is TaskRecord {
     (value['external'] === undefined || value['external'] === true) &&
     (value['ownerProcess'] === undefined || typeof value['ownerProcess'] === 'string') &&
     (value['pendingWakeup'] === undefined || isPendingWakeup(value['pendingWakeup'])) &&
-    (value['lateChildren'] === undefined ||
-      (Array.isArray(value['lateChildren']) &&
-        value['lateChildren'].every((child) => typeof child === 'string'))) &&
     (value['attention'] === undefined || isStoredTaskAttention(value['attention'])) &&
     (value['overspending'] === undefined || isTaskOverspending(value['overspending'])) &&
     (value['failure'] === undefined || isTaskFailure(value['failure'])) &&
@@ -1395,6 +1393,18 @@ function isTaskRecord(value: unknown): value is TaskRecord {
     (value['cleanupAcknowledgement'] === undefined ||
       isCleanupAcknowledgement(value['cleanupAcknowledgement']))
   );
+}
+
+/**
+ * The late children a record says are running. A damaged list does not hide the run: it reads as one
+ * child nobody can name, which never finishes, because nothing says that those it held have.
+ */
+function lateChildrenOf(record: TaskRecord): readonly string[] {
+  const stored = record.lateChildren;
+  if (stored === undefined) return [];
+  const readable =
+    Array.isArray(stored) && stored.every((child): child is string => typeof child === 'string');
+  return readable ? stored : ['unreadable'];
 }
 
 function parseRecord(key: string, raw: string): TaskRecord {
@@ -1707,7 +1717,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         usage === undefined
           ? null
           : taskUsageView(
-              record.lateChildren === undefined ? usage : withChildSources(usage, ['unknown']),
+              withChildSources(usage, lateChildrenOf(record).length === 0 ? [] : ['unknown']),
             ),
       attention,
       stalledSince,
@@ -2603,8 +2613,8 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
             if (record.settled === undefined || usage === undefined) return undefined;
             // Each write changes only what it knows, from the stored record: another process may be
             // recording another child of the same run.
-            const { lateChildren = [], ...rest } = record;
-            const running = lateChildren.filter((child) => child !== childRunId);
+            const { lateChildren: _stored, ...rest } = record;
+            const running = lateChildrenOf(record).filter((child) => child !== childRunId);
             if (billed === undefined) running.push(childRunId);
             return {
               ...rest,
