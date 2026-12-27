@@ -233,7 +233,7 @@
 {:else if context.choiceName !== undefined}
   <!-- Until mount the native input is the control. After it the label takes the role and states,
        and the input is inert. Its selected looks are drawn from the input until then. -->
-  <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role, a11y_no_noninteractive_tabindex (the mounted label is the control, with the role and tab stop its button had) -->
   <label
     {...elementAttributes}
     role={context.mounted ? (multiple ? 'button' : 'radio') : undefined}
