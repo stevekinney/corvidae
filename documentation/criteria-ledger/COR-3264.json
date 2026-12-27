@@ -1,0 +1,79 @@
+{
+  "issue": "COR-3264",
+  "branch": "steve/cor-3264-worker-pairing",
+  "checkedAt": "c1e563a68a6cb540aacfcb48bec7262dc329dc44",
+  "briefVersion": "ee0a1f060f3a",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC1: the section'"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC2: the rows', as amended: no location or last-seen on a row; worker-list-unreported.test.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.test.ts, host-route-policy.test.ts and catalog-consumer-inventory.slow.test.ts"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC4: the pairing dialog'"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC5': an earlier list that arrives in time does not count"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC6': the reads, the reconnect read, and answers that arrive after a cancel, a close or pagehide"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC7'"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC8'; health-workers-pairing.spec.ts, whereKept in its three journeys"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC9'"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC10': a list asked for before the removal, one asked for during the revoke, a page left mid-removal, and another person"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "health-workers-pairing.spec.ts: 'pairs with the shipped command, refuses a second use of the code, and removes access' and 'a cancelled code and an expired one pair nothing'"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "health-workers-pairing.spec.ts: 'a paired Worker with the name of a connected one changes nothing about the connected ones'; health-workers* specs passing; one line of health-workers-states.spec.ts changed for amendment 2"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts: describe 'a page with no Workers at all' and 'with none but one paired, the empty state offers one secondary button'; 15-view-states.spec.ts unchanged and passing; index-states.test.ts and health-workers-states.spec.ts now expect the second button, as amendment 2 says"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "health-workers-pairing.spec.ts: every state 'fits a phone, a tablet and a desktop', the short-phone copy case and the keyboard case"
+    }
+  ]
+}

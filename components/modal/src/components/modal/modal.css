@@ -260,6 +260,8 @@
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-snug);
     color: var(--cinder-text-default);
+    /* A title often holds a name someone typed, which may be one long word. */
+    overflow-wrap: anywhere;
   }
 
   /* ----------------------------------------

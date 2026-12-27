@@ -71,6 +71,8 @@ export class ScriptedFetch {
   readonly #restoreFetch: () => void;
 
   constructor() {
+    // The Workers page reads its paired Workers in every state, beside whatever a test is about.
+    this.routeJsonRpcMethod('interborough.workers.list', { workers: [] });
     this.#restoreFetch = installFetchImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       const call: FetchCall = { url, init };

@@ -250,6 +250,7 @@ const contributedOperationClasses: ReadonlyMap<
   ...[
     'interborough.workers.list',
     'interborough.workers.pairing.create',
+    'interborough.workers.pairing.get',
     'interborough.workers.pairing.cancel',
     'interborough.workers.revoke',
   ].map((name) => [name, 'administrator-shared'] as const),
