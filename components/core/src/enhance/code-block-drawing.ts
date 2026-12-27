@@ -140,8 +140,9 @@ function headerShift(element: Element, box: DOMRect, scrolled: number): number {
     if (!afterName && !meta.closest('.cinder-code-block--floating-meta')) {
       return style.direction === 'rtl' ? scrolled : 0;
     }
-    // The bar's padding is physical: its left is the code's padding in either direction.
-    const padding = pixels(style.paddingLeft);
+    // The bar's padding is physical: the code's padding is at its start, on the right when the
+    // header is right to left.
+    const padding = pixels(style.direction === 'rtl' ? style.paddingRight : style.paddingLeft);
     if (style.direction === 'rtl') return bar.left + padding - box.left;
     return bar.right - padding - box.right + scrolled;
   }

@@ -76,6 +76,22 @@ for (const direction of ['ltr', 'rtl'] as const) {
       expect.soft(gutter.left, 'line number').not.toBe('auto');
       expect.soft(Number.parseFloat(gutter.left), 'line number').toBeLessThan(gutter.padding);
 
+      // The filename starts the header, in as far from that edge as the code is padded.
+      const inset = await page.getByTestId('code-long').evaluate((host) => {
+        const name = host.querySelector('.cinder-code-block__filename')!.getBoundingClientRect();
+        const meta = host.querySelector('.cinder-code-block__meta')!;
+        const header = meta.getBoundingClientRect();
+        const code = host.querySelector('.cinder-code-block__pre, pre.shiki')!;
+        return {
+          name:
+            getComputedStyle(meta).direction === 'rtl'
+              ? header.right - name.right
+              : name.left - header.left,
+          code: Number.parseFloat(getComputedStyle(code).paddingLeft),
+        };
+      });
+      expect.soft(inset.name, 'filename inset').toBeCloseTo(inset.code, 0);
+
       for (const id of ['code', 'code-long', 'code-floating', 'code-wrapped']) {
         const block = page.getByTestId(id).locator('.cinder-code-block');
         const frame = (await block.boundingBox())!;

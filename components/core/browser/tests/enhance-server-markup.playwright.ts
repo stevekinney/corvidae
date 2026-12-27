@@ -496,11 +496,11 @@ test.describe('the picture of a right-to-left block', () => {
         const meta = element.querySelector('.cinder-code-block__meta')!;
         const line = element.querySelector('.cinder-code-block__line')!;
         const row = line.getBoundingClientRect();
+        // The code's padding is at the header's start.
+        const header = getComputedStyle(meta);
+        const start = header.direction === 'rtl' ? header.paddingRight : header.paddingLeft;
         return {
-          padding:
-            meta.getBoundingClientRect().left -
-            around.left +
-            Number.parseFloat(getComputedStyle(meta).paddingLeft),
+          padding: meta.getBoundingClientRect().left - around.left + Number.parseFloat(start),
           row: row.top - around.top + row.height / 2,
           bar: getComputedStyle(line, '::after').backgroundColor,
         };
