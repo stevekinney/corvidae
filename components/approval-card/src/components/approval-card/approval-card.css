@@ -2136,6 +2136,11 @@
       color: CanvasText;
     }
 
+    /* A `<summary>` is painted as a link here; these read as the buttons they were. */
+    .cinder-approval-card__disclosure > summary {
+      color: ButtonText;
+    }
+
     .cinder-approval-card__risk-icon:focus-visible,
     .cinder-approval-card__input-toggle:focus-visible,
     .cinder-approval-card__show-all:focus-visible {

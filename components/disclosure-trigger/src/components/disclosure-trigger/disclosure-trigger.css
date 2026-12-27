@@ -94,6 +94,12 @@
   summary.cinder-disclosure-trigger::-webkit-details-marker {
     display: none;
   }
+  /* A `<summary>` is painted as a link in forced colors; this one reads as the button it was. */
+  @media (forced-colors: active) {
+    summary.cinder-disclosure-trigger {
+      color: ButtonText;
+    }
+  }
   @supports selector(::details-content) {
     .cinder-disclosure-trigger__details {
       display: contents;

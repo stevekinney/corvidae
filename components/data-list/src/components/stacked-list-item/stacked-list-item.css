@@ -1216,6 +1216,11 @@
       border: 1px solid CanvasText;
     }
 
+    /* A `<summary>` is painted as a link here; these read as the buttons they were. */
+    .cinder-stacked-list-item__disclosure-details > summary {
+      color: ButtonText;
+    }
+
     .cinder-stacked-list-item__band-surface:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: 2px;
