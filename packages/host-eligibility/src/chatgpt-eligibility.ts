@@ -6,7 +6,11 @@
  * @module chatgpt-eligibility
  */
 
-import type { ExecutionEnvironment, ProviderCapability } from '@lostgradient/model-connections';
+import type {
+  ExecutionEnvironment,
+  ProviderCapability,
+  ProviderFailureCode,
+} from '@lostgradient/model-connections';
 
 import {
   createHostEligibility,
@@ -42,8 +46,11 @@ export type ChatgptEligibilityFacts = {
   readonly deployment: string;
   /** The authoritative store of the eligibility record. */
   readonly state: EligibilityStateStore;
-  /** How failures are recorded, as {@link createHostEligibility} takes it. */
+  /** The failures that spend a selection, as {@link createHostEligibility} takes them. */
+  readonly spendingFailures?: readonly ProviderFailureCode[];
+  /** Whether a failure of a replaced selection spends nothing. */
   readonly ignoreReplaced?: boolean;
+  /** The second record that only a rejected credential reaches. */
   readonly rejections?: { readonly scope: string; readonly judged?: boolean };
 };
 
@@ -68,6 +75,7 @@ export function chatgptEligibility(
     workspace,
     deployment,
     state: facts.state,
+    ...(facts.spendingFailures === undefined ? {} : { spendingFailures: facts.spendingFailures }),
     ...(facts.ignoreReplaced === undefined ? {} : { ignoreReplaced: facts.ignoreReplaced }),
     ...(facts.rejections === undefined ? {} : { rejections: facts.rejections }),
     connection: async (id) =>

@@ -850,7 +850,7 @@
         "src/private-routes/**/+page.svelte!",
         "src/private-routes/**/+page.server.ts!",
         "src/host/{cli,dev,serve,refund-operations}.ts!",
-        "src/host/supervisor-owned.test-support.ts",
+        "src/host/{supervisor-owned,codex-one-person-crash}.test-support.ts",
         "src/lib/host-chatgpt.test-d.ts"
       ],
       "project": [
@@ -872,6 +872,7 @@
         "**/*.integration.test.ts",
         "src/guard-holder.test-support.ts",
         "src/connect-entry.test-support.ts",
+        "src/run-entry.test-support.ts",
         "src/main.ts!"
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "!src/**/*.test-support.ts!"]

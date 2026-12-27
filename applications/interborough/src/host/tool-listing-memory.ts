@@ -248,6 +248,18 @@ export async function rememberPluginListings(
   }
 }
 
+/**
+ * `memory`, answering nothing for `owner`: the tools of a plugin this kind of host never runs are not
+ * ones it could offer again (COR-3660). The record stays, for the host that does run it.
+ */
+export function withoutListingOf(memory: ToolListingMemory, owner: string): ToolListingMemory {
+  return {
+    ...memory,
+    read: async (asked, revision) =>
+      asked === owner ? undefined : await memory.read(asked, revision),
+  };
+}
+
 /** The memory over `storage`. `now` stamps a listing. */
 export function createToolListingMemory(
   storage: Pick<Storage, 'get' | 'put' | 'delete'>,

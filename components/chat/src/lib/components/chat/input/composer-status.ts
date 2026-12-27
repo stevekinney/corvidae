@@ -72,6 +72,8 @@ export type ChatComposerStatus =
       kind: 'blocked';
       /** Why the composer is replaced, in a sentence: `Connect a model provider to chat`. */
       reason: string;
+      /** `info` draws the info icon, for a state in which nothing went wrong. The default warns. */
+      tone?: 'warning' | 'info' | undefined;
       /** The one thing to do about it, drawn as a secondary button (or a link with `href`). */
       action?: ChatComposerBlockedAction | undefined;
       /** A second, quieter way out drawn as a link beside the action, such as `Use Assistant`. */

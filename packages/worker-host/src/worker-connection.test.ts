@@ -762,6 +762,147 @@ describe('a sent request that fails', () => {
   });
 });
 
+describe('a workflow retry, which is a new operation of the same step', () => {
+  const attempt = (number: number, step = 0) => ({
+    operationId: `async-act:v1:workflow-1:${step}:${number}`,
+  });
+  const ambiguous = { status: 'ambiguous', dispatched: true } as const;
+
+  /** An attempt aborted after its request went out: nobody knows how it ended. */
+  async function uncertain(alpha: Installation, number = 1) {
+    const held = alpha.gate.at('provider', 1);
+    const abort = new AbortController();
+    const result = alpha.module.run(
+      alpha.request(attempt(number)),
+      {},
+      { ...alpha.context, signal: abort.signal },
+    );
+    await reached(held, result);
+    abort.abort();
+    alpha.state.respond = async () => {
+      throw new Error('aborted');
+    };
+    held.release();
+    expect(await result).toEqual(ambiguous);
+    alpha.state.respond = async () => ({ text: 'a second answer' });
+  }
+
+  test('after an uncertain attempt, later attempts are ambiguous and send nothing', async () => {
+    const alpha = await installation('alpha');
+    await uncertain(alpha);
+
+    expect([await alpha.run(attempt(2)), await alpha.run(attempt(3))]).toEqual([
+      ambiguous,
+      ambiguous,
+    ]);
+    expect(alpha.calls).toHaveLength(1);
+  });
+
+  test('after a completed attempt, a later attempt is ambiguous and sends nothing', async () => {
+    const alpha = await installation('alpha');
+    expect(await alpha.run(attempt(1))).toMatchObject({ status: 'completed' });
+    expect(await alpha.run(attempt(2))).toEqual(ambiguous);
+    expect(alpha.calls).toHaveLength(1);
+  });
+
+  test('two attempts that arrive together make one request', async () => {
+    const alpha = await installation('alpha');
+    const results = await Promise.all([alpha.run(attempt(1)), alpha.run(attempt(2))]);
+    expect(results.map((result) => result.status).toSorted()).toEqual(['ambiguous', 'completed']);
+    expect(alpha.calls).toHaveLength(1);
+  });
+
+  test('two deliveries of one attempt that arrive together share its answer', async () => {
+    const alpha = await installation('alpha');
+    const results = await Promise.all([alpha.run(attempt(1)), alpha.run(attempt(1))]);
+    expect(results.map((result) => result.status)).toEqual(['completed', 'completed']);
+    expect(alpha.calls).toHaveLength(1);
+  });
+
+  test('a retry of an attempt refused before any request runs', async () => {
+    const alpha = await installation('alpha');
+    const { grants } = alpha.state;
+    alpha.state.grants = [];
+    expect(await alpha.run(attempt(1))).toEqual({ status: 'denied', dispatched: false });
+    alpha.state.grants = grants;
+    // Refused again, this time after its record was written: the last check comes after it.
+    const held = alpha.gate.at('credential', 2);
+    const second = alpha.run(attempt(2));
+    await reached(held, second);
+    alpha.state.grants = [];
+    held.release();
+    expect(await second).toEqual({ status: 'denied', dispatched: false });
+    alpha.state.grants = grants;
+
+    expect(await alpha.run(attempt(3))).toMatchObject({ status: 'completed' });
+    expect(alpha.calls).toHaveLength(1);
+  });
+
+  test('a different step runs', async () => {
+    const alpha = await installation('alpha');
+    await uncertain(alpha);
+    expect(await alpha.run(attempt(1, 1))).toMatchObject({ status: 'completed' });
+    expect(alpha.calls).toHaveLength(2);
+  });
+
+  test('a retry this machine would refuse is told what it knows of the step', async () => {
+    const alpha = await installation('alpha');
+    await uncertain(alpha);
+    alpha.state.grants = [];
+    // A refusal says nothing was sent, which is not what this machine knows.
+    expect(await alpha.run(attempt(2))).toEqual(ambiguous);
+    expect(await alpha.module.recorded(alpha.request(attempt(2)))).toEqual(ambiguous);
+    expect(await alpha.module.recorded(alpha.request(attempt(1, 1)))).toBeUndefined();
+  });
+});
+
+test('settled waits for the run, its event and the mark that it was published', async () => {
+  const alpha = await installation('alpha');
+  const sink = barrier();
+  const calls = { ...modelCalls(), publish: sink.pause };
+  const module = createWorkerConnectionActivities({
+    activities: [alpha.activity],
+    enrollment: () => alpha.state.enrollment,
+    grants: () => alpha.state.grants,
+    connections: async () => [],
+    eligibility: () => alpha.policy,
+    calls,
+  });
+  await module.settled();
+  const request = alpha.request();
+  const run = module.run(request, {}, alpha.context);
+  let settled = false;
+  const waiting = module.settled().then(() => (settled = true));
+  await reached(sink, run);
+  expect(await run).toMatchObject({ status: 'completed' });
+  expect(settled).toBe(false);
+  sink.release();
+  await waiting;
+  const record = await calls.storage.get(`worker-host:model-call:${request.operationId}`);
+  expect(JSON.parse(new TextDecoder().decode(record!))).toMatchObject({ published: true });
+});
+
+describe('what an Activity is given to dispatch a request of its own', () => {
+  test('the admission and the request that admitted this call', async () => {
+    const alpha = await installation('alpha');
+    alpha.state.respond = async (call) => {
+      const { admission, connection, request } = call as unknown as {
+        admission: { admit(connection: unknown, request: unknown): Promise<{ ok: boolean }> };
+        connection: unknown;
+        request: { principal: string };
+      };
+      expect(request.principal).toBe(alpha.planGrant.principal);
+      const admitted = await admission.admit(connection, request);
+      return { text: String(admitted.ok) };
+    };
+    expect(await alpha.run()).toEqual({
+      status: 'completed',
+      dispatched: true,
+      output: { text: 'true' },
+    });
+  });
+});
+
 describe('the scope an approval was made in', () => {
   test('admits nothing and lists nothing under another scope, and counts again on return', async () => {
     const alpha = await installation('alpha');

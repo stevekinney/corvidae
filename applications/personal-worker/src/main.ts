@@ -6,7 +6,7 @@
 import { homedir } from 'node:os';
 
 import { openPage } from './browser.ts';
-import { runCommandLine } from './command-line.ts';
+import { endProcess, runCommandLine } from './command-line.ts';
 import { createCredentialInput, startDeadline } from './credential-input.ts';
 import {
   bypassProxyForLoopback,
@@ -22,8 +22,7 @@ bypassProxyForLoopback();
 process.stdout.on('error', () => undefined);
 process.stderr.on('error', () => undefined);
 
-// `exitCode` rather than `exit`, so piped output is not cut off.
-process.exitCode = await runCommandLine(Bun.argv.slice(2), {
+const exitCode = await runCommandLine(Bun.argv.slice(2), {
   environment: readHomeEnvironment(),
   currentDirectory: process.cwd(),
   userHomeDirectory: homedir,
@@ -62,3 +61,4 @@ process.exitCode = await runCommandLine(Bun.argv.slice(2), {
   },
   writeError: (text) => process.stderr.write(text),
 });
+await endProcess(exitCode);

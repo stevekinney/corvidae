@@ -286,7 +286,8 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
     // The sign-in is shared with the chats, whose other failures are not Codex's.
     chatgptFailureRecords('lent'),
   );
-  // A key is a secret of the home, not a sign-in kept on this machine, so a hosted home may use it.
+  // A key is a secret of the home, not a sign-in kept on this machine, so a home that confirms no
+  // single person may still use it. A host with members never gets here: it does not run Codex.
   const keyPolicy = policy(
     facts.environment ?? 'saas',
     keyWorkspace,

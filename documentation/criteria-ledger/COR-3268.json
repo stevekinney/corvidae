@@ -1,0 +1,94 @@
+{
+  "issue": "COR-3268",
+  "branch": "steve/cor-3268-worker-start",
+  "checkedAt": "90c52610735c04ccb1f09fa6a000a018b48d3a73",
+  "briefVersion": "99f838c4bbae",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-start.integration.test.ts: '<provider>: serves queued and later tasks' (--key-stdin, --key-fd) and 'a stop exits 0 wherever it comes' (no-echo prompt)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "worker-start.integration.test.ts: '<provider>: serves queued and later tasks', both providers"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-start.integration.test.ts: '<provider>: serves queued and later tasks'"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "worker-start.integration.test.ts: '<provider>: serves queued and later tasks'"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "worker-start.integration.test.ts: 'exits before the engine when the installation is not ready', '<provider> 401', '<provider> 403', 'a rejected renewal'; command-line.test.ts: 'the arguments of run'"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "worker-start.integration.test.ts: 'a wrong key and an unreadable controller register nothing, and a revocation exits 3'"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "worker-start.integration.test.ts: '<provider>: serves queued and later tasks'"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "worker-start.integration.test.ts: '<provider>: serves queued and later tasks'; worker-connection.test.ts: attempts of one step; operation-step.test.ts: a real Weft retry"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "worker-start.integration.test.ts: '<provider> 401' and '<provider> 403: blocks both providers until connect', 'a rejected renewal answers reauthentication and is said once'"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "worker-start.integration.test.ts: '<provider>: serves queued and later tasks', 'whichever of a stop and a revocation came first decides the exit code'"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "worker-start.integration.test.ts: '<provider>: a second stop and a kill repeat no call after a restart', 'a link to the engine that went silent holds up no second stop and no drain deadline', 'an answer that never ends, from a provider or the controller, holds up no second stop'"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "worker-start.integration.test.ts: '<provider>: a second stop and a kill repeat no call after a restart'"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "worker-start.integration.test.ts: 'a stop exits 0 wherever it comes', 'a stop during startup, the drain deadline and a torn receipt', 'whichever of a stop and a revocation came first', 'a link to the engine that went silent holds up no second stop and no drain deadline', 'a renewal that is never answered holds up no second stop, and the note of it stays'"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "command-line.test.ts: 'the arguments of run'; worker-start.integration.test.ts: 'a certificate nobody vouches for is refused whatever the environment says'"
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-branch",
+      "evidence": "worker-connection.test.ts: 'the admission and the request that admitted this call'; host-eligibility.test.ts: 'chatgptEligibility passes spendingFailures on'"
+    },
+    {
+      "id": "AC16",
+      "status": "met-on-branch",
+      "evidence": "worker-start.integration.test.ts: leaked() in the serving, blocked, unregistered and interrupted scenarios, with a positive control on the operation identifier"
+    },
+    {
+      "id": "AC17",
+      "status": "met-on-branch",
+      "evidence": "applications/personal-worker/README.md: Running the Worker, Exit codes"
+    }
+  ]
+}

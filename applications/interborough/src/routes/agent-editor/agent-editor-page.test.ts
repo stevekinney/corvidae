@@ -1130,6 +1130,39 @@ describe('a file the Bureau cannot use', () => {
     expect(getByRole('button', { name: AGENT_EDITOR_COPY.invalid.action })).not.toBeNull();
   });
 
+  test.each([
+    { agentUses: 'Codex', issues: null, says: 'Never on this host.' },
+    {
+      agentUses: 'its tool',
+      issues: [{ path: 'tools', message: 'Remove the tool.' }],
+      says: 'Never on this host. Remove the tool.',
+    },
+  ])('says only why this host never runs it (COR-3660): $agentUses', async ({ issues, says }) => {
+    bureau({
+      agent: readyAgent({
+        state: 'invalid',
+        hash: 'hash-1',
+        definition: null,
+        problem: {
+          code: 'unavailable-on-host',
+          message: 'Never on this host.',
+          issues: issues && [...issues],
+        },
+      }),
+    });
+    const { container, findByTestId, getByRole, queryByRole, queryByTestId } =
+      mountEditor('researcher');
+
+    const notice = await findByTestId('agent-unavailable-here');
+    expect(notice.textContent).toContain(says);
+    // There is no form, so nothing says what saving it makes.
+    expect(queryByTestId('agent-edit-subtitle')).toBeNull();
+    expect(queryByTestId('agent-problem')).toBeNull();
+    expect(queryByRole('button', { name: AGENT_EDITOR_COPY.invalid.action })).toBeNull();
+    expect(container.textContent).not.toMatch(/invalid|fix|reload|Connect|API key|plugin/i);
+    expect(getByRole('button', { name: AGENT_EDITOR_COPY.deleteAction })).not.toBeNull();
+  });
+
   test('can still be deleted, with the hash it has, and a reload that finds it fixed shows the form', async () => {
     const calls = bureau({ agent: invalid });
     const { findByRole, getByRole } = mountEditor('researcher');

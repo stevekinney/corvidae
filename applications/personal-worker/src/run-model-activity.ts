@@ -1,0 +1,101 @@
+/**
+ * The one Activity this Worker hosts: one text prompt to the approved model, over this machine's
+ * own connection. It makes one provider request, offers no tool and never retries.
+ */
+import { ProviderFailure } from '@lostgradient/model-connections';
+import {
+  createOpenAIResponsesConnection,
+  OpenAIConnectionError,
+  type OpenAIConnectionFailureDetail,
+} from '@lostgradient/operative-openai/connection';
+import type { WorkerConnectionActivities, WorkerModelActivity } from '@lostgradient/worker-host';
+import { createToolbox } from 'armorer';
+import { Conversation } from 'conversationalist';
+import { z } from 'zod';
+
+import type { ConnectionPorts } from './connection-session.ts';
+
+export const modelActivityName = 'model.generate';
+
+const inputSchema = z.strictObject({ prompt: z.string() });
+
+type Usage = NonNullable<OpenAIConnectionFailureDetail['usage']>;
+
+/** The counts as the provider reported them: its input count includes the cached tokens. */
+function reportedCounts(usage: Usage) {
+  const stated = (count: 'prompt' | 'completion') => usage.unstated?.includes(count) !== true;
+  return {
+    ...(stated('prompt') ? { inputTokens: usage.prompt + (usage.cacheReadTokens ?? 0) } : {}),
+    ...(stated('completion') ? { outputTokens: usage.completion } : {}),
+    ...(usage.cacheReadTokens === undefined ? {} : { cachedInputTokens: usage.cacheReadTokens }),
+  };
+}
+
+/** The usage a failure follows, which a refusal or a limit was billed for. */
+function usageOfFailure(error: unknown): Usage | undefined {
+  if (!(error instanceof Error)) return undefined;
+  return Object.getOwnPropertyDescriptor(error, 'usage')?.value as Usage | undefined;
+}
+
+export type ModelActivityOptions = {
+  readonly fetch: ConnectionPorts['fetch'];
+  /** Told that the provider refused the credential itself. */
+  readonly onRejected: () => void;
+};
+
+export function modelActivity({ fetch, onRejected }: ModelActivityOptions): WorkerModelActivity {
+  return {
+    name: modelActivityName,
+    purpose: 'model-inference',
+    output: z.object({ text: z.string() }),
+    available: () => true,
+    async send(call) {
+      const { prompt } = inputSchema.parse(call.input);
+      const conversation = new Conversation();
+      conversation.appendUserMessage(prompt);
+      const connection = createOpenAIResponsesConnection({
+        admission: call.admission,
+        connection: call.connection,
+        request: call.request,
+        fetch,
+      });
+      const report = (usage: Usage | undefined) => {
+        if (usage !== undefined) call.report({ usage: reportedCounts(usage) });
+      };
+      try {
+        const response = await connection.generate({ model: call.model })({
+          conversation,
+          step: 0,
+          toolbox: createToolbox([]),
+          signal: call.signal,
+        });
+        report(response.usage);
+        return { text: response.content };
+      } catch (error) {
+        report(usageOfFailure(error));
+        if (!(error instanceof OpenAIConnectionError) || error.failure === undefined) throw error;
+        if (error.failure === 'reauthorize' || error.failure === 'account-changed') onRejected();
+        throw new ProviderFailure(error.failure);
+      }
+    },
+  };
+}
+
+/**
+ * The connection Activities, with input this Activity does not take refused before anything is
+ * recorded or read. `onEnd` is told how every other delivery ended.
+ */
+export function withPromptInput(
+  activities: WorkerConnectionActivities,
+  onEnd: (completed: boolean) => void,
+): WorkerConnectionActivities {
+  return {
+    ...activities,
+    async run(request, input, context) {
+      if (!inputSchema.safeParse(input).success) return { status: 'denied', dispatched: false };
+      const result = await activities.run(request, input, context);
+      onEnd(result.status === 'completed');
+      return result;
+    },
+  };
+}

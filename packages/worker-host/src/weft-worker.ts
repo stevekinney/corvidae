@@ -356,7 +356,9 @@ function clientOf(
       connect: () => worker.connect(),
       registered: () => worker.ready,
       unacknowledged: () => worker.unacknowledgedResultCount,
-      close: () => worker.disconnect(),
+      // Not `disconnect`, which waits for held tasks that only the server can end. The server
+      // requeues them once the connection closes.
+      close: async () => worker[Symbol.dispose](),
     };
   }
   const worker = new LongPollWorker({ ...options.client, ...shared });
@@ -615,17 +617,18 @@ export function createWeftWorker(options: WeftWorkerOptions) {
   /**
    * Waits for running results and their acknowledgements, then closes the client. A draining host
    * does not reconnect, so this does, with the same client, which keeps what it has not sent. Once
-   * the host has stopped, results a lost connection cannot carry are not waited for.
+   * the host has stopped, nothing waits for the server: a connection that went silent looks the same
+   * as a good one. A result it did not get is lost, and the operation is delivered again.
    */
   async function close(context: WorkerAdapterContext): Promise<void> {
-    const stranded = () => context.signal.aborted && !client.registered();
-    const busy = () => invoked > 0 || (client.unacknowledged() > 0 && !stranded());
+    const { signal } = context;
+    const busy = () => invoked > 0 || (client.unacknowledged() > 0 && !signal.aborted);
     let reconnecting = false;
     // Checks to let pass before the next try, doubled by each refusal.
     let skipped = 0;
     let wait = 1;
     function reconnect(): void {
-      if (reconnecting || context.signal.aborted || client.registered()) return;
+      if (reconnecting || signal.aborted || client.registered()) return;
       if (skipped > 0) {
         skipped -= 1;
         return;
@@ -643,13 +646,17 @@ export function createWeftWorker(options: WeftWorkerOptions) {
         )
         .finally(() => (reconnecting = false));
     }
-    // The client buffers a result a few turns after the delivery returns it.
-    await pause();
-    while (busy()) {
-      reconnect();
+    // Idle twice running: the client buffers and sends a result a few turns after the delivery
+    // returns it.
+    for (let idle = 0; idle < 2; idle = busy() ? 0 : idle + 1) {
+      if (busy()) reconnect();
       await pause();
     }
-    await client.close();
+    const closed = client.close();
+    if (signal.aborted) return;
+    const stopped = Promise.withResolvers<void>();
+    signal.addEventListener('abort', () => stopped.resolve(), { once: true });
+    await Promise.race([closed, stopped.promise]);
   }
 
   const adapter: WorkerEngineAdapter = {

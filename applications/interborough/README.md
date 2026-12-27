@@ -345,6 +345,16 @@ To someone who may not use the plan, an agent file on a plan model (its own, or 
 
 A member shares the plan with `interborough.connections.grants.create`. A new grant names, as `expectedRevision`, the `revision` that `grants.list` answered, so a request repeated after the grant was removed gives nothing back. A sign-in belongs to the plan as it stood when the sign-in started: one that finishes after someone else signed in or out is refused, and the holder signs in again.
 
+### Where Codex runs
+
+Codex runs only on a one-person install of Interborough. Codex is a tool for one person's own computer, used with that person's sign-in, so a home that other people use does not offer it. A host with a workspace directory (`workspaceAuthentication`) counts as a host with members, also while one person is in it, and never runs Codex, with or without `--hosted`, on the plan or on an API key. No setting turns it back on.
+
+When a home that used Codex becomes a host with members:
+
+- Its Codex agents stay on disk as they were. The Agents page lists them as unavailable and says why, and they work again when the home is started for one person.
+- An agent that lists the `codex:delegate` tool is unavailable too. An administrator can remove the Codex tool from its file, and the agent works again on the host with members.
+- At each start the host stops the Codex server the home left running. If it cannot, it logs that a server may still be running, with the command that ends it.
+
 ### Changing providers without a restart
 
 A local host writes the configuration and a provider's key itself, and applies them at once. Editing the files by hand and asking the host to read them again works the same way.
