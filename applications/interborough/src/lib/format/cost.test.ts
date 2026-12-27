@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   attemptsCost,
   billingSourceWords,
+  costPartOf,
   formatAttemptsCost,
   formatCost,
   reportedLocation,
@@ -10,6 +11,7 @@ import {
   tokenCountWords,
   type CostPart,
 } from './cost.ts';
+import { NO_KEY_CASES } from './no-key-cases.test-support.ts';
 
 const attempt = (costUsd: number | null) => ({ usage: { costUsd } });
 
@@ -167,8 +169,42 @@ describe('a total over several runs', () => {
     const floor = { costUsd: 0.31, partial: true, estimated: true } as const;
     expect(formatAttemptsCost(floor, 'sentence')).toBe('at least $0.31 (estimated)');
     expect(formatAttemptsCost({ costUsd: 0.004, partial: true }, 'sentence')).toBe(
-      'Known costs total less than $0.01',
+      'known costs total less than $0.01',
     );
+  });
+});
+
+describe('a run that used no API key', () => {
+  const local = { usage: { costUsd: null, costIncomplete: true, billing: ['none' as const] } };
+  const plan = { usage: { costUsd: null, costIncomplete: true, billing: ['plan' as const] } };
+  const priced = {
+    usage: { costUsd: 0.12, costBasis: 'reported' as const, billing: ['api-key' as const] },
+  };
+  const said = (parts: Parameters<typeof attemptsCost>[0]) =>
+    formatAttemptsCost(attemptsCost(parts));
+
+  it.each(NO_KEY_CASES)('$record', ({ usage, cost, sources }) => {
+    expect(runCostText(usage)).toBe(cost);
+    expect(billingSourceWords(usage.billing)).toEqual([...sources]);
+  });
+
+  it('adds nothing to a total: no amount, no floor, no estimate', () => {
+    expect(said([local, priced])).toBe('$0.12');
+    expect(
+      said([{ usage: { costUsd: 5, costBasis: 'estimated', billing: ['none'] } }, priced]),
+    ).toBe('$0.12');
+  });
+
+  it('leaves a total with other runs to read as they would alone', () => {
+    expect(said([local, plan])).toBe('Price unknown');
+    expect(said([local, { usage: { costUsd: null } }])).toBeUndefined();
+  });
+
+  it('makes a total read `Nothing billed` only when every part is such a run', () => {
+    expect(said([local, local])).toBe('Nothing billed');
+    const sum = attemptsCost([local]);
+    expect(said([{ usage: costPartOf(sum) }])).toBe('Nothing billed');
+    expect(said([{ usage: costPartOf(sum) }, priced])).toBe('$0.12');
   });
 });
 
@@ -191,7 +227,7 @@ describe('who a run billed, and where it ran', () => {
       'Your API key',
       'Subscription plan',
       'Platform billing',
-      'Local model, nothing billed',
+      'No key needed',
       'Unknown',
     ]);
   });

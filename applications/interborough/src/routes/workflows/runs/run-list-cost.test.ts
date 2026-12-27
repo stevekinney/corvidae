@@ -13,6 +13,7 @@ import {
   taskFixture,
 } from '~/src/lib/bureau-fixtures.test-support.ts';
 import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+import { NO_KEY_CASES } from '~/src/lib/format/no-key-cases.test-support.ts';
 import RunListRow from './run-list-row.svelte';
 import { buildRunRows, runListRows, type RunRow } from './run-rows.ts';
 
@@ -203,6 +204,33 @@ describe('the cost text in the Cost column (COR-3266)', () => {
     expect(textOf(rowsOf(step('s1', recorded(null, { costIncomplete: true }))))).toEqual([
       'Price unknown',
     ]);
+  });
+});
+
+describe('a run that used no API key, on its row (COR-3266)', () => {
+  test.each(NO_KEY_CASES)('says $record', ({ usage: recorded, cost }) => {
+    const [row] = rowsOf(taskFixture({ id: 'run-a', status: 'completed', usage: recorded }));
+    if (row === undefined) throw new Error('No row was made.');
+
+    expect(cellOf(row)).toBe(cost);
+  });
+
+  test('says no sum is partial when no part of it is known', () => {
+    const [row] = rowsOf(
+      taskFixture({
+        id: 'run-a',
+        status: 'completed',
+        usage: { ...usage(null), costIncomplete: true },
+      }),
+    );
+    if (row === undefined) throw new Error('No row was made.');
+    const { container } = render(RunListRow, {
+      props: { row, now: NOW, zone: 'America/Chicago', agentLabel: (name: string) => name },
+    });
+    const cell = container.querySelector('[data-testid="run-cost"]');
+
+    expect(cell?.textContent).toBe(COST_COPY.unpriced);
+    expect(cell?.getAttribute('title')).toBe(COST_COPY.column);
   });
 });
 

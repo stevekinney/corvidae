@@ -120,6 +120,8 @@ function attemptCostPart(
   recorded: CostPart | undefined,
 ): CostPart {
   if (recorded === undefined) return attempt.usage;
+  // A record of a run that used no key stands alone: an amount the goal holds for it was no charge.
+  if (recorded.billing?.length === 1 && recorded.billing[0] === 'none') return recorded;
   return { ...recorded, costUsd: recorded.costUsd ?? attempt.usage.costUsd };
 }
 

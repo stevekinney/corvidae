@@ -3,7 +3,8 @@
  * page, the Runs list, a goal's row, and the command line. One amount is written one way in all of
  * them. A run with no cost, and none known to be missing, says nothing: there is no "$0.00" and no
  * dash for it. The words for who a run billed and where it ran are those of `UsageBreakdown`
- * (`@lostgradient/execution-controls/usage`), so both read alike (COR-3266).
+ * (`@lostgradient/execution-controls/usage`), so both read alike, except for `none`, where a
+ * provider with no key may not be a local model, so these claim less (COR-3266).
  */
 export const COST_COPY = {
   /** The label beside a cost: a reply's usage, the Run page's facts, and the command line. */
@@ -14,6 +15,12 @@ export const COST_COPY = {
   underOneCent: '< $0.01',
   /** What a floor says when the known amount is under one cent. */
   partialUnderOneCent: 'Known costs total less than $0.01',
+  /** {@link partialUnderOneCent} in the middle of a sentence. */
+  partialUnderOneCentInSentence: 'known costs total less than $0.01',
+  /** What a run that used no API key costs when no provider charged: an answer, not a price. */
+  nothingBilled: 'Nothing billed',
+  /** {@link nothingBilled} in the middle of a sentence. */
+  nothingBilledInSentence: 'nothing billed',
   /**
    * A cost known to be missing part of the whole: the sum of what is known, said as a floor, so it
    * is never read as everything the run or goal cost.
@@ -47,7 +54,8 @@ export const USAGE_COPY = {
     'api-key': 'Your API key',
     plan: 'Subscription plan',
     platform: 'Platform billing',
-    none: 'Local model, nothing billed',
+    // Usually a model on this computer, but any provider without a key records it: claim no more.
+    none: 'No key needed',
     unknown: 'Unknown',
   },
   reportedLocation: 'Reported location',

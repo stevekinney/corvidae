@@ -16,6 +16,7 @@ import {
   installBureauWorld,
   type BureauWorldStub,
 } from '~/src/lib/bureau-world.test-support.ts';
+import { NO_KEY_CASES } from '~/src/lib/format/no-key-cases.test-support.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient } from '~/src/lib/query.ts';
 import { landAt } from '~/src/lib/route-component.test-support.ts';
@@ -182,6 +183,23 @@ describe('the rail’s cost and billing source in each state of a run', () => {
     await waitFor(() => expect(fact(second, COST_COPY.label)).toBeDefined());
     expect(fact(second, USAGE_COPY.billingSource)).toBeUndefined();
   });
+
+  test.each(NO_KEY_CASES)(
+    'says $record in the rail',
+    async ({ usage: recorded, cost, sources }) => {
+      const view = open(run({ usage: recorded }));
+
+      const rail = await view.findByRole('complementary');
+      await waitFor(() => expect(fact(rail, COST_COPY.label)).toBe(cost));
+      const value = [...rail.querySelectorAll('dt')].find(
+        (term) => term.textContent.trim() === USAGE_COPY.billingSource,
+      )?.nextElementSibling;
+      const spans = [...(value?.querySelectorAll('span.ib-run-value') ?? [])];
+      expect(
+        (spans.length === 0 ? [value] : spans).map((line) => line?.textContent?.trim()),
+      ).toEqual([...sources]);
+    },
+  );
 
   test('AC15: says a count that was not stated as unknown', async () => {
     const view = open(

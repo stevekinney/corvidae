@@ -30,6 +30,7 @@
   import { agentLabel } from '~/src/lib/agent-label.ts';
   import {
     billingSourceWords,
+    formatAttemptsCost,
     reportedLocation,
     runCostText,
     tokenCountWords,
@@ -50,7 +51,7 @@
   import RunLogs from './run-logs.svelte';
   import RunRelated from './run-related.svelte';
   import { elapsedWords } from './run-durations.ts';
-  import { goalName } from './run-rows.ts';
+  import { goalName, type InstanceUsage } from './run-rows.ts';
   import RunTags from './run-tags.svelte';
   import { runTagsFact } from './run-tags.ts';
   import type { RunEngine } from './run-engine.svelte.ts';
@@ -90,6 +91,8 @@
      * not link (rows 55f, 55j): the rail's Session fact opens it.
      */
     session?: string | undefined;
+    /** For a workflow run, what its steps used, cost and billed (COR-3266). */
+    stepFigures?: InstanceUsage | undefined;
   }
 
   let {
@@ -110,6 +113,7 @@
     recordOrigin = undefined,
     viewer = undefined,
     session = undefined,
+    stepFigures = undefined,
   }: RunDetailsProps = $props();
 
   const principal = getPrincipalStore();
@@ -207,15 +211,21 @@
   );
 
   // What the run used, cost and billed, and where it ran, in the words every surface uses (COR-3266).
+  // A workflow run has no usage of its own: its figures are its steps', made as its row's are.
   const tokens = $derived.by(() => {
-    const usage = task?.usage;
-    const unstated = usage?.tokensUnstated === true;
-    return usage != null && (usage.totalTokens > 0 || unstated)
-      ? tokenCountWords(usage.totalTokens, unstated, formatTokens(usage.totalTokens))
+    const count = stepFigures === undefined ? task?.usage?.totalTokens : stepFigures.tokens;
+    const unstated =
+      stepFigures === undefined ? task?.usage?.tokensUnstated === true : stepFigures.tokensUnstated;
+    return count !== undefined && (count > 0 || unstated)
+      ? tokenCountWords(count, unstated, formatTokens(count))
       : undefined;
   });
-  const cost = $derived(runCostText(task?.usage));
-  const billingSources = $derived(billingSourceWords(task?.usage?.billing));
+  const cost = $derived(
+    stepFigures === undefined ? runCostText(task?.usage) : formatAttemptsCost(stepFigures.cost),
+  );
+  const billingSources = $derived(
+    billingSourceWords(stepFigures === undefined ? task?.usage?.billing : stepFigures.billing),
+  );
   const location = $derived(reportedLocation(task?.usage?.runtime));
 
   const items = $derived.by((): DescriptionListItem[] => {

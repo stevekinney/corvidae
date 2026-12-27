@@ -3,6 +3,7 @@ import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, test } from 'bun:test';
 import { executeCliWithDispatchAssertions as executeCli } from './cli-dispatch.test-support.ts';
 
+import { NO_KEY_CASES } from '../lib/format/no-key-cases.test-support.ts';
 import { parseCliArguments } from './cli-client.ts';
 import { executeRuns } from './cli-runs.ts';
 
@@ -301,6 +302,16 @@ describe('CLI run control', () => {
     );
     expect(unknown.stdout).toContain('Cost: $0.12');
     expect(unknown.stdout).not.toContain('Billing source');
+  });
+
+  // spawn-free: injected fetch replaces the management process for the task's usage.
+  test.each(NO_KEY_CASES)('says $record', async ({ usage, cost, sources }) => {
+    const text = await executeCli(...runsGet(usage));
+
+    expect(text.stdout.split('\n').filter((line) => /^(Cost|Billing)/.test(line))).toEqual([
+      `Cost: ${cost}`,
+      ...sources.map((source) => `Billing source: ${source}`),
+    ]);
   });
 
   // spawn-free: injected fetch replaces the management process for the task's usage.

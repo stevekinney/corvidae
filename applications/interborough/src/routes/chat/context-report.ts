@@ -22,7 +22,7 @@ const WINDOW = CHAT_COPY.contextWindow;
 const SHORT = CHAT_COPY.contextMeter;
 
 /** The words the meter prints, from the page's copy. */
-export const CONTEXT_METER_LABELS: ChatContextMeterLabels = {
+const CONTEXT_METER_LABELS: ChatContextMeterLabels = {
   window: WINDOW.label,
   trigger: WINDOW.trigger,
   summary: WINDOW.summary,

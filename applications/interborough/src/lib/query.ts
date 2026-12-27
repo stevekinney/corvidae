@@ -306,6 +306,8 @@ export const queryKeys = {
     explanation: (runId: string) => ['bureau-tasks', 'explanation', runId] as const,
     /** What a model wrote about why one failed agent run failed, when asked (COR-2534). */
     modelExplanation: (runId: string) => ['bureau-tasks', 'model-explanation', runId] as const,
+    /** The steps of one workflow run, read by its page for what they used and cost (COR-3266). */
+    stepsOf: (runId: string) => ['bureau-tasks', 'steps-of', runId] as const,
     /** Every task, read by the Goals list for what each attempt's run cost (COR-3266). */
     goalCosts: () => ['bureau-tasks', 'goal-costs'] as const,
     /** How many runs are running now: working or not yet started, never waiting on a person. */

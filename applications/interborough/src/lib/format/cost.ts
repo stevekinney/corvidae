@@ -35,9 +35,14 @@ export function formatCost(costUsd: number | null | undefined): string | undefin
 
 /** What one record says of a cost: a task's usage, a reply's, or a goal attempt's. */
 export type CostPart = {
+  /** The amount in US dollars, or `null` or absent when the record has none. */
   readonly costUsd?: number | null | undefined;
+  /** How exact the amount is: reported by the provider, estimated from a list price, or both. */
   readonly costBasis?: Usage['costBasis'] | undefined;
+  /** `true` when some of what was spent is known to be missing from the amount. */
   readonly costIncomplete?: boolean | undefined;
+  /** Who the calls billed, each source once. */
+  readonly billing?: Usage['billing'] | undefined;
 };
 
 /** What one run, or several together, cost. */
@@ -48,21 +53,38 @@ export type AttemptsCost = {
   readonly partial: boolean;
   /** `true` when a priced part was estimated, at least in part. */
   readonly estimated?: true;
+  /** `true` when every part billed nothing: a state of its own, never an amount of zero. */
+  readonly nothingBilled?: true;
 };
 
 /**
- * The cost of a goal, a chat or a workflow instance from its runs, or of one run from itself. A sum
- * is partial when a part is incomplete or has no cost. With no priced part it is unknown when a part
- * is incomplete, and `null`, nothing to say, otherwise.
+ * Whether a record says nothing was billed: every call used no API key, and the record holds no
+ * charge a provider reported. A reader refused a source gets `unknown` beside `none`, which is not
+ * this.
+ */
+function billedNothing(usage: CostPart): boolean {
+  if (usage.billing?.length !== 1 || usage.billing[0] !== 'none') return false;
+  return typeof usage.costUsd !== 'number' || usage.costBasis === 'estimated';
+}
+
+/**
+ * The cost of a goal, a chat or a workflow instance from its runs, or of one run from itself. A part
+ * that billed nothing adds nothing and marks nothing; when every part did, the sum says so. Of the
+ * others, a sum is partial when a part is incomplete or has no cost. With no priced part it is
+ * unknown when a part is incomplete, and `null`, nothing to say, otherwise.
  */
 export function attemptsCost(
   attempts: readonly { readonly usage: CostPart }[],
 ): AttemptsCost | null {
+  const billed = attempts.filter(({ usage }) => !billedNothing(usage));
+  if (billed.length === 0 && attempts.length > 0) {
+    return { costUsd: 0, partial: false, nothingBilled: true };
+  }
   let total = 0;
   let priced = 0;
   let incomplete = false;
   let estimated = false;
-  for (const { usage } of attempts) {
+  for (const { usage } of billed) {
     incomplete ||= usage.costIncomplete === true;
     const cost = usage.costUsd;
     if (typeof cost !== 'number' || !Number.isFinite(cost) || cost < 0) continue;
@@ -73,13 +95,14 @@ export function attemptsCost(
   if (priced === 0) return incomplete ? { costUsd: null, partial: true } : null;
   return {
     costUsd: total,
-    partial: incomplete || priced < attempts.length,
+    partial: incomplete || priced < billed.length,
     ...(estimated ? { estimated } : {}),
   };
 }
 
 /** A sum as one part of a larger sum: what {@link attemptsCost} reads back from it. */
 export function costPartOf(cost: AttemptsCost | null | undefined): CostPart {
+  if (cost?.nothingBilled === true) return { costUsd: null, billing: ['none'] };
   return {
     costUsd: cost?.costUsd ?? null,
     costIncomplete: cost?.partial === true,
@@ -98,14 +121,17 @@ export function formatAttemptsCost(
 ): string | undefined {
   if (cost === null) return undefined;
   if (cost.costUsd === null) return COST_COPY.unpriced;
+  const alone = place === 'alone';
+  if (cost.nothingBilled === true) {
+    return alone ? COST_COPY.nothingBilled : COST_COPY.nothingBilledInSentence;
+  }
   const amount = formatCost(cost.costUsd);
   if (amount === undefined) return undefined;
-  const floor = place === 'alone' ? COST_COPY.atLeast : COST_COPY.atLeastInSentence;
-  const words = !cost.partial
-    ? amount
-    : cost.costUsd < ONE_CENT
-      ? COST_COPY.partialUnderOneCent
-      : floor(amount);
+  const floor = alone ? COST_COPY.atLeast : COST_COPY.atLeastInSentence;
+  const underOneCent = alone
+    ? COST_COPY.partialUnderOneCent
+    : COST_COPY.partialUnderOneCentInSentence;
+  const words = !cost.partial ? amount : cost.costUsd < ONE_CENT ? underOneCent : floor(amount);
   return cost.estimated === true ? COST_COPY.estimated(words) : words;
 }
 
@@ -166,7 +192,10 @@ export function accountingOf(entry: Readonly<Record<string, unknown>>): {
 /** One word for each source a run billed; none when it is not recorded, or recorded as unknown only. */
 export function billingSourceWords(billing: Usage['billing'] | undefined): string[] {
   if (billing === undefined || billing.every((source) => source === 'unknown')) return [];
-  return billing.map((source) => USAGE_COPY.billing[source]);
+  // In the order the words are listed: who was billed first, then no key, then unknown.
+  return Object.entries(USAGE_COPY.billing)
+    .filter(([source]) => (billing as readonly string[]).includes(source))
+    .map(([, words]) => words);
 }
 
 /** Where a run was reported to run, when that is somewhere other than this host. */

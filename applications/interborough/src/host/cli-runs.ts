@@ -468,6 +468,7 @@ function taskText(task: RecordValue): string {
     costUsd: typeof costUsd === 'number' ? costUsd : null,
     costBasis,
     costIncomplete,
+    billing,
   });
   const location = reportedLocation(runtime);
   const lines = [

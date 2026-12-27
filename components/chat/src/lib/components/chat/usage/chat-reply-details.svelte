@@ -134,7 +134,7 @@
               <dd data-testid="reply-cost">{content.cost}</dd>
             {/if}
             {#if billingSources.length > 0}
-              <dt>{labels.billingSource}</dt>
+              <dt>{labels.billingSource ?? DEFAULT_REPLY_DETAILS_LABELS.billingSource}</dt>
               {#each billingSources as source (source)}
                 <dd>{source}</dd>
               {/each}

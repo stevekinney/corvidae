@@ -70,7 +70,7 @@ export type ChatReplyDetailsLabels = {
   /** The label beside the amount a run cost. */
   readonly cost: string;
   /** The label beside who the run billed. */
-  readonly billingSource: string;
+  readonly billingSource?: string | undefined;
 };
 
 /** The English words of the reply details. */

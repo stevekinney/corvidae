@@ -11,7 +11,10 @@ import { setupHappyDom } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { DEFAULT_CONTEXT_METER_LABELS, type ChatContextReport } from './context-meter.types.ts';
 import { formatCompactTokens, formatTokens, windowUse } from './context-window.ts';
-import type { ChatReplyDetailsContent } from './reply-details.types.ts';
+import {
+  DEFAULT_REPLY_DETAILS_LABELS,
+  type ChatReplyDetailsContent,
+} from './reply-details.types.ts';
 
 setupHappyDom();
 
@@ -350,6 +353,30 @@ describe('ChatReplyDetails', () => {
 
     expect(panel.querySelector('[data-part="usage"]')?.textContent).toContain('Your API key');
     expect(panel.textContent).not.toContain('Cost');
+  });
+
+  test('is not empty when a billing source is all there is (COR-3266)', async () => {
+    const { panel } = await openReplyDetails({
+      model: undefined,
+      why: undefined,
+      saw: undefined,
+      usage: [],
+      cost: undefined,
+      billingSources: ['Your API key'],
+    });
+
+    expect(panel.querySelector('[data-part="usage"]')?.textContent).toContain('Your API key');
+    expect(panel.textContent).not.toContain(DEFAULT_REPLY_DETAILS_LABELS.emptyTitle);
+  });
+
+  test('prints the default word for billing source when a host’s labels name none', async () => {
+    const { billingSource: _unnamed, ...labels } = DEFAULT_REPLY_DETAILS_LABELS;
+    const { panel } = await openReplyDetails(
+      { ...FULL, billingSources: ['Your API key'] },
+      { labels },
+    );
+
+    expect(panel.textContent).toContain('Billing source');
   });
 
   test('prints no cost line for a run with none, and never $0.00 (the cost is unknown, not free)', async () => {

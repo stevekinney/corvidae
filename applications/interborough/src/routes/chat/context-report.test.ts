@@ -10,9 +10,9 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import type { ContextWindow } from '~/src/lib/bureau-client.ts';
+import { NO_KEY_CASES } from '~/src/lib/format/no-key-cases.test-support.ts';
 
 import {
-  CONTEXT_METER_LABELS,
   contextMeterLabels,
   contextReportOf,
   contextTotalOf,
@@ -41,7 +41,7 @@ function mount(report: ContextWindow | undefined, failed = false) {
     props: {
       report: report === undefined ? undefined : contextReportOf(report),
       failed,
-      labels: CONTEXT_METER_LABELS,
+      labels: contextMeterLabels(undefined),
     },
   });
 }
@@ -112,7 +112,11 @@ describe('the context report', () => {
     ],
     [
       { totalTokens: 50, costUsd: 0.001, costIncomplete: true },
-      'Used in total: 50 tokens, Known costs total less than $0.01',
+      'Used in total: 50 tokens, known costs total less than $0.01',
+    ],
+    [
+      { totalTokens: 10_000, costUsd: null, costIncomplete: true, billing: ['none'] },
+      'Used in total: 10,000 tokens, nothing billed',
     ],
     [
       { totalTokens: 50, costUsd: null, costIncomplete: true },
@@ -125,6 +129,12 @@ describe('the context report', () => {
     ],
   ] as const)('AC3 and AC15: says %j as `%s`', (usage, words) => {
     expect(footer(usage)).toBe(words);
+  });
+
+  test.each(NO_KEY_CASES)('says $record in the footer', ({ usage, inSentence }) => {
+    const said = inSentence ?? 'cost unknown because no price is known for this model';
+
+    expect(footer(usage)).toBe(`Used in total: 1,500 tokens, ${said}`);
   });
 
   test('AC16: marks a total that holds an estimate and a run whose cost is missing', () => {
@@ -204,7 +214,7 @@ describe('the context meter in the page’s words', () => {
           REPORT,
           contextTotalOf([{ usage: { totalTokens: 118_400, costUsd: 0.31 } }]),
         ),
-        labels: CONTEXT_METER_LABELS,
+        labels: contextMeterLabels(undefined),
       },
     });
 

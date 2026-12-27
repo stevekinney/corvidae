@@ -9,6 +9,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { COST_COPY } from '~/src/application/copy/cost.ts';
 import { goalAttemptFixture, goalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import { formatAttemptsCost } from '~/src/lib/format/cost.ts';
+import { NO_KEY_CASES } from '~/src/lib/format/no-key-cases.test-support.ts';
 import GoalListRow from './goal-list-row.svelte';
 import { goalRow } from './goal-rows.ts';
 
@@ -141,6 +142,41 @@ describe('a goal’s cost on its row (COR-2525)', () => {
     );
 
     expect(formatAttemptsCost(row.cost)).toBe('At least $0.50');
+  });
+
+  test('takes the task’s amount over the goal’s when they differ (COR-3266)', () => {
+    const row = goalRow(
+      goalFixture('goal-1', { attempts: [attempt(0, 0.5)] }),
+      new Map([['goal-1-a0', { costUsd: 0.75 }]]),
+    );
+
+    expect(formatAttemptsCost(row.cost)).toBe('$0.75');
+  });
+
+  test('says no sum is partial when no part of it is known (COR-3266)', () => {
+    const row = goalRow(
+      goalFixture('goal-1', { attempts: [attempt(0, null)] }),
+      new Map([['goal-1-a0', { costUsd: null, costIncomplete: true }]]),
+    );
+    const { container } = render(GoalListRow, {
+      props: { row, agent: 'Tool runner', zone: 'America/Chicago', phone: false },
+    } as never);
+    const cell = container.querySelector('[data-testid="goal-cost"]');
+
+    expect(cell?.textContent).toBe(COST_COPY.unpriced);
+    expect(cell?.getAttribute('title')).toBe(COST_COPY.label);
+  });
+
+  test.each(NO_KEY_CASES)('says $record as every surface does (COR-3266)', ({ usage, cost }) => {
+    const row = goalRow(
+      goalFixture('goal-1', { attempts: [attempt(0, usage.costUsd)] }),
+      new Map([['goal-1-a0', usage]]),
+    );
+    const { container } = render(GoalListRow, {
+      props: { row, agent: 'Tool runner', zone: 'America/Chicago', phone: false },
+    } as never);
+
+    expect(container.querySelector('[data-testid="goal-cost"]')?.textContent).toBe(cost);
   });
 
   test('AC4: says nothing when no attempt has a cost, never `$0.00`', () => {

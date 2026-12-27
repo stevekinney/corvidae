@@ -8,6 +8,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { COST_COPY } from '~/src/application/copy/cost.ts';
+import { NO_KEY_CASES } from '~/src/lib/format/no-key-cases.test-support.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient } from '~/src/lib/query.ts';
 import { bureau } from '~/src/lib/route-component.test-support.ts';
@@ -117,6 +118,18 @@ describe('who a reply’s run billed, and how exact its figures are (row 16l, CO
       'Billing source',
       'Subscription plan',
     ]);
+  });
+
+  test.each(NO_KEY_CASES)('says $record', async ({ usage, cost, sources }) => {
+    const { costUsd, costBasis, costIncomplete, billing } = usage;
+    const panel = await openDetails({
+      ...(costUsd === null ? {} : { costUsd }),
+      ...(costBasis === undefined ? {} : { costBasis }),
+      ...(costIncomplete === undefined ? {} : { costIncomplete }),
+      ...(billing === undefined ? {} : { billing }),
+    });
+
+    expect(usageLines(panel)).toEqual([COST_COPY.label, cost, 'Billing source', ...sources]);
   });
 
   test('AC2: names no billing source when it is not recorded, or only unknown', async () => {
