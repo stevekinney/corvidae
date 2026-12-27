@@ -233,7 +233,10 @@ describe('ErrorState variant', () => {
     // The row has no padding, so its content box is its width: 28rem keeps the retry at the inline
     // end whenever it has room, and a full-width row on a phone still drops it.
     expect(row.get('padding')).toBe('0');
-    expect(css).not.toMatch(/@media[^{]*width/);
+    // The one width query is the page's phone padding, which no row rule is in.
+    expect(css.match(/@media[^{]*width[^{]*/g)?.map((query) => query.trim())).toEqual([
+      '@media (width < 640px)',
+    ]);
     const action = atRuleDeclarationsFor(
       css,
       'container',
@@ -740,7 +743,9 @@ describe('family with the empty state', () => {
       'var(--cinder-space-8) var(--cinder-space-20)',
     );
     expect(
-      declarationsFor(css, '.cinder-error-state[data-cinder-phone]').get('padding-block'),
+      atRuleDeclarationsFor(css, 'media', '(width < 640px)', '.cinder-error-state').get(
+        'padding-block',
+      ),
     ).toBe('var(--cinder-space-6) var(--cinder-space-12)');
   });
 

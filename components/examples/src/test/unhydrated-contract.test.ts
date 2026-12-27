@@ -210,6 +210,69 @@ describe('what the styles hide', () => {
   });
 });
 
+describe("words in a closed <details>'s own summary", () => {
+  // The DOM here lays nothing out, so every box says it clips nothing, or it would be the hider.
+  const SWAP = `<style>
+    * { overflow-x: visible; overflow-y: visible }
+    .open { display: none }
+    details[open] > summary .open { display: inline }
+    details[open] > summary .closed { display: none }
+    .never { display: none }
+  </style>`;
+  const page = (content: string) =>
+    new DOMParser().parseFromString(
+      `<!doctype html><head>${SWAP}</head><body>${content}</body>`,
+      'text/html',
+    );
+  const hidden = (document: Document) =>
+    judgeDocument(
+      {
+        texts: [],
+        fields: [],
+        records: [],
+        ids: ['accordion'],
+        others: [],
+        owners: {},
+        fallback: 'accordion',
+        callerForm: 'data-caller-form',
+        source: '<Accordion show="Show" hide="Hide" />',
+        visibility: true,
+      },
+      document,
+    ).map(({ detail }) => detail);
+  const swapped = '<span class="closed">Show</span><span class="open">Hide</span>';
+
+  test('pass when opening it shows them', () => {
+    expect(hidden(page(`<details><summary>${swapped}</summary><p>Body</p></details>`))).toEqual([]);
+  });
+
+  test('are reported when they stay hidden in both states, inside another <details> too', () => {
+    const never = '<details><summary><span class="never">Hide</span></summary></details>';
+    const report = [expect.stringContaining('the text "Hide" is hidden by')];
+    expect(hidden(page(never))).toEqual(report);
+    expect(hidden(page(`<details><summary>Show</summary>${never}</details>`))).toEqual(report);
+  });
+
+  test('pass in a <details> nested in a closed one', () => {
+    const inner = `<details><summary>${swapped}</summary></details>`;
+    expect(hidden(page(`<details><summary>Show</summary>${inner}</details>`))).toEqual([]);
+  });
+
+  test('leave the page as it was, the group of a named <details> included', () => {
+    const document = page(
+      `<details name="group" open><summary>Show</summary></details>
+       <details name="group"><summary>${swapped}</summary></details>`,
+    );
+    const before = document.body.innerHTML;
+    expect(hidden(document)).toEqual([]);
+    expect(document.body.innerHTML).toBe(before);
+    expect([...document.querySelectorAll('details')].map((details) => details.open)).toEqual([
+      true,
+      false,
+    ]);
+  });
+});
+
 describe('which component is blamed', () => {
   const blamed = (content: string, fallback = 'chat') =>
     judgeDocument(

@@ -751,11 +751,37 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
     }
     return hider;
   };
+  /**
+   * Whether words in a closed `<details>`'s own summary can be seen once it is opened, along with
+   * any closed `<details>` around it. The page is put back as it was before this returns.
+   */
+  const shownOnOpening = (element: Element) => {
+    const closed: { details: Element; name: string | null }[] = [];
+    for (let at = element.parentElement; at !== null && at !== scope; at = at.parentElement) {
+      if (at.localName !== 'details' || at.hasAttribute('open')) continue;
+      const name = at.getAttribute('name');
+      // Opening a named one would close another of its group.
+      at.removeAttribute('name');
+      at.setAttribute('open', '');
+      closed.push({ details: at, name });
+    }
+    const shown = hiderOf(element) === undefined;
+    for (const { details, name } of closed) {
+      details.removeAttribute('open');
+      if (name !== null) details.setAttribute('name', name);
+    }
+    return shown;
+  };
   /** Hidden in a way the person can undo with no script. */
   const reachable = (element: Element) => {
+    // A summary's words that stay hidden when it opens are not revealed by any `<details>`.
+    let inSummary = false;
     for (let at: Element | null = element; at !== null && at !== scope; at = at.parentElement) {
       if (at.localName === 'details' && !at.hasAttribute('open')) {
-        if (element.closest('summary')?.parentElement !== at) return true;
+        if (element.closest('summary')?.parentElement !== at) {
+          if (!inSummary) return true;
+        } else if (shownOnOpening(element)) return true;
+        else inSummary = true;
       }
       if (at.getAttribute('hidden') === 'until-found') return true;
       if (at.hasAttribute('popover') && at.id !== '' && !at.matches(':popover-open')) {

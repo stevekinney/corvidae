@@ -203,8 +203,8 @@ test.beforeAll(async () => {
 });
 
 /** The served page in a context that can run the script that hydrates it, which `hydrate` adds. */
-async function openHydratable(browser: Browser) {
-  const context = await browser.newContext({ javaScriptEnabled: true, viewport: VIEWPORT });
+async function openHydratable(browser: Browser, viewport = VIEWPORT) {
+  const context = await browser.newContext({ javaScriptEnabled: true, viewport });
   const page = await context.newPage();
   const warnings: string[] = [];
   page.on('console', (message) => {
@@ -344,25 +344,28 @@ for (const javaScriptEnabled of [false, true]) {
 }
 
 test.describe('through hydration', () => {
-  test('moves no closed or open disclosure', async ({ browser }) => {
-    for (const open of [false, true]) {
-      const server = await openHydratable(browser);
-      try {
-        if (open) {
-          for (const disclosure of DISCLOSURES)
-            await parts(server.page, disclosure).trigger.click();
-          // Focus and hover do not move a box, but a pressed control paints over one.
-          await server.page.mouse.move(0, 0);
+  // A phone too: `ErrorState`'s phone padding once arrived with hydration.
+  for (const width of [VIEWPORT.width, 390, 320]) {
+    test(`moves no closed or open disclosure at ${width}px`, async ({ browser }) => {
+      for (const open of [false, true]) {
+        const server = await openHydratable(browser, { ...VIEWPORT, width });
+        try {
+          if (open) {
+            for (const disclosure of DISCLOSURES)
+              await parts(server.page, disclosure).trigger.click();
+            // Focus and hover do not move a box, but a pressed control paints over one.
+            await server.page.mouse.move(0, 0);
+          }
+          const before = await boxes(server.page);
+          await server.hydrate();
+          // Hydrated, the input's rows stay unfolded until it closes, so nothing moves.
+          expect(await boxes(server.page)).toEqual(before);
+        } finally {
+          await server.context.close();
         }
-        const before = await boxes(server.page);
-        await server.hydrate();
-        // Hydrated, the input's rows stay unfolded until it closes, so nothing moves.
-        expect(await boxes(server.page)).toEqual(before);
-      } finally {
-        await server.context.close();
       }
-    }
-  });
+    });
+  }
 
   test('keeps one opened before hydration open, and reports it once', async ({ browser }) => {
     const server = await openHydratable(browser);

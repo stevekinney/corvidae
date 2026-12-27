@@ -15,7 +15,6 @@
 
   import Button from '@lostgradient/button/components/button/button.svelte';
   import DisclosureTrigger from '@lostgradient/disclosure-trigger/components/disclosure-trigger/disclosure-trigger.svelte';
-  import { phoneViewport } from '@lostgradient/foundation/_internal/phone-viewport.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { ErrorStateProps } from './error-state.types.ts';
   import './error-state.css';
@@ -89,7 +88,6 @@
   data-cinder-size={compact ? 'compact' : undefined}
   data-cinder-bordered={bordered && !flat ? '' : undefined}
   data-cinder-measure={measure ? '' : undefined}
-  data-cinder-phone={phoneViewport.current ? '' : undefined}
   data-cinder-tone={safeTone}
 >
   <!-- A failure is announced as an alert; a neutral state (nothing failed) is a plain group. -->
