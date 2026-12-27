@@ -43,6 +43,7 @@ import {
 import { decodeGeneration, encodeGeneration } from './generation-codec.ts';
 import { Engine } from './index.ts';
 import { encodeEpoch } from './lease-codec.ts';
+import { addTaskRecordDeleteKeys } from './purge-task-records.ts';
 import { EngineOwnedRemoteActivityBroker } from './remote-activity-broker.ts';
 import { createTerminalCleanupTimerId } from './state-utilities.ts';
 import { decodeEpoch, encodeWorkflowClaimHolder } from './workflow-claim-codec.ts';
@@ -668,6 +669,20 @@ describe("a purged workflow's tasks", () => {
     expect(await contents(storage)).toEqual(before);
   });
 
+  it('are held to the purge only while a Worker could still claim them', async () => {
+    const storage = new MemoryStorage();
+    const engine = open(storage);
+    for (const [id, ending, held] of [
+      ['done', 'completed', false],
+      ['held', 'leased', true],
+    ] as const) {
+      await run(engine, id, ending);
+      const key = taskLedgerKey(taskOf(id));
+      const expected = held ? [{ key, expectedValue: (await storage.get(key))! }] : [];
+      expect(await addTaskRecordDeleteKeys(storage, new Set(), id)).toEqual(expected);
+    }
+  });
+
   it('take with them an attempt claimed while the purge was collecting', async () => {
     const storage = new MemoryStorage();
     const engine = open(storage);
@@ -977,6 +992,13 @@ describe("a purged workflow's tasks", () => {
     [
       'an input that cannot be encoded',
       (engine) => engine.start('asking', { [Symbol.toPrimitive]: 1, call: () => {} }, restart),
+    ],
+    [
+      'a search attribute that is too long',
+      (engine) => {
+        const searchAttributes = { note: 'x'.repeat(100_000) };
+        return engine.start('asking', 'fresh', { ...restart, searchAttributes });
+      },
     ],
     [
       'a lost race',

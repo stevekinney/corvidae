@@ -103,7 +103,7 @@ async function waitForTasks(storage: MemoryStorage, count: number): Promise<Remo
       if (records.length > count || (records.length < count && !isLive)) {
         throw new Error(
           `Expected ${count} task(s) for a Worker and found ${records.length}: ` +
-            (isLive
+            (records.length > count
               ? 'an Activity was enqueued that should not be'
               : 'the Activity ran on the host'),
         );
