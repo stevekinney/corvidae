@@ -114,6 +114,8 @@ export const CHATGPT_CONNECTION_ID = 'chatgpt-plan';
 
 /** The store key of the list of models: the host's own record, beside the account's. */
 const CATALOG_KEY = 'chatgpt-plan-catalog';
+/** The store key of the label a runtime the account is lent to keys its own records by. */
+const REVISION_LABEL_KEY = 'chatgpt-plan-revision';
 /** The account workflow's pointer record, where an older host also kept the list. */
 const ACCOUNT_POINTER_KEY = 'chatgpt-account';
 
@@ -166,6 +168,26 @@ export class ChatgptUnavailableError extends Error {
 
 /** What a run says when the plan could not be checked for a reason that passes. */
 const CHATGPT_RETRY_MESSAGE = CHATGPT_RUN_FAILURE['try-again'];
+
+/**
+ * Who a policy of the plan judges for: its own chats, which any failure stops, or a runtime the
+ * plan's token is lent to, which only a rejected sign-in stops.
+ */
+type ChatgptPlanUse = 'chats' | 'lent';
+
+/** The record of rejected sign-ins within the plan's eligibility state. */
+const CHATGPT_REJECTIONS = 'chatgpt-sign-in';
+
+/**
+ * How the plan's policy records a failure: every one spends the chats' selection, unless that
+ * selection was replaced since the call began, and a rejected sign-in is recorded apart too.
+ */
+export function chatgptFailureRecords(use: ChatgptPlanUse) {
+  return {
+    ignoreReplaced: true,
+    rejections: { scope: CHATGPT_REJECTIONS, judged: use === 'lent' },
+  } as const;
+}
 
 /**
  * A call the host's eligibility policy refused (COR-3221). The message says what to do and holds
@@ -260,9 +282,12 @@ export type ChatgptPlanOptions = {
    * The host's eligibility policy (COR-3221), built over the plan's own account, revision and
    * credential read. Without it the plan applies only `available`. With it a sign-in is offered,
    * the plan is listed and a call runs only where the policy admits it, and a failed call is
-   * recorded durably.
+   * recorded durably. It is built once for the chats and once for what the token is lent to.
    */
-  readonly eligibility: (binding: ChatgptEligibilityBinding) => HostEligibility;
+  readonly eligibility: (
+    binding: ChatgptEligibilityBinding,
+    use: ChatgptPlanUse,
+  ) => HostEligibility;
   /**
    * Who started a call, read from the host's own record of the run (`runId` is the generate
    * context's, never a caller's claim). Defaults to a direct call.
@@ -316,6 +341,19 @@ export type ChatgptPlan = {
   attemptStatus(): Promise<ChatgptStatus>;
   /** Supplies a renewed bearer credential to another local host-owned runtime. */
   accessToken(): Promise<string>;
+  /**
+   * A counter of this process that advances on every sign-in, sign-out and reauthorization, and
+   * not on a token renewal.
+   */
+  revision(): number;
+  /**
+   * The signed-in account another local host-owned runtime runs as, or `undefined` when there is
+   * none or it cannot be read. `label` is a saved, non-secret value that changes on every sign-in,
+   * sign-out and reauthorization; it is `undefined` when the saved record cannot be read.
+   */
+  lentIdentity(): Promise<
+    { readonly accountId: string; readonly label: string | undefined } | undefined
+  >;
   /**
    * Starts a sign-in: a listener on 127.0.0.1 and the URL to open. A start while another waits
    * closes the first listener. The URL can carry `id_token_hint`: never write it to a log.
@@ -553,11 +591,13 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
 
   // The host's eligibility policy over this plan (COR-3221). What it last decided is held for the
   // synchronous catalog; every call is judged again when it runs.
-  const policy = options.eligibility({
+  const binding: ChatgptEligibilityBinding = {
     account: () => view?.accountId,
     revision: () => connectionRevision,
     readCredential: () => accessToken(),
-  });
+  };
+  const policy = options.eligibility(binding, 'chats');
+  const lending = options.eligibility(binding, 'lent');
   const workload = options.workload ?? (() => Promise.resolve('direct' as const));
   let eligible = false;
   let denied: SafeExplanation | undefined;
@@ -623,6 +663,44 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     return running;
   }
 
+  /** Set when a new label could not be saved: the saved one names an earlier credential. */
+  let labelStale = false;
+
+  /** Saves a new label. It runs before a change this host starts, so a crash leaves no old one. */
+  async function rotateLabel(): Promise<void> {
+    try {
+      const stored = await store.read(REVISION_LABEL_KEY);
+      const written = await store.write(
+        REVISION_LABEL_KEY,
+        { version: 1, label: crypto.randomUUID() },
+        stored?.revision,
+      );
+      labelStale = !written.ok;
+    } catch {
+      labelStale = true;
+    }
+  }
+
+  /** The saved label, saving the first one. A record of any other shape is `undefined`. */
+  async function revisionLabel(): Promise<string | undefined> {
+    if (labelStale) await rotateLabel();
+    if (labelStale) return undefined;
+    try {
+      let stored = await store.read(REVISION_LABEL_KEY);
+      if (stored === undefined) {
+        await rotateLabel();
+        stored = await store.read(REVISION_LABEL_KEY);
+      }
+      const value = stored?.value;
+      if (!hasExactly(value, ['version', 'label']) || Reflect.get(value, 'version') !== 1)
+        return undefined;
+      const label: unknown = Reflect.get(value, 'label');
+      return typeof label === 'string' && label !== '' ? label : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   function onTransition(transition: AccountTransition): void {
     if (
       transition.kind === 'signed-in' ||
@@ -631,6 +709,9 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     ) {
       // Synchronous, before any listener of the host can read the credential again.
       connectionRevision += 1;
+      const rotated = rotateLabel();
+      changes.add(rotated);
+      void rotated.finally(() => changes.delete(rotated));
     }
   }
 
@@ -1149,6 +1230,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
 
   async function startSignIn() {
     if (closed) throw new ChatgptSignInError('listener_closed', 'The host is closing.');
+    await rotateLabel();
     let begun: Awaited<ReturnType<typeof account.begin>>;
     try {
       begun = await account.begin();
@@ -1189,8 +1271,8 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   return {
     async accessToken() {
       if (!(await mayConnect())) throw new ChatgptUnavailableError();
-      // Another local host-owned runtime asks: it is a harness, and the policy judges it too.
-      const granted = await policy.admit(connectionId, 'harness');
+      // Another local host-owned runtime asks: it is a harness, and only a rejected sign-in stops it.
+      const granted = await lending.admit(connectionId, 'harness');
       if (granted.ok) return granted.handle.reveal() ?? '';
       if (granted.credentialError !== undefined) throw granted.credentialError;
       throw eligibilityError(granted.explanation);
@@ -1213,6 +1295,13 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
         ...(attempt === undefined ? {} : { attempt }),
         models: [],
       };
+    },
+    revision: () => connectionRevision,
+    async lentIdentity() {
+      if (!(await mayConnect())) return undefined;
+      const current = await loadSession();
+      if (current?.state !== 'signed-in' || current.accountId === undefined) return undefined;
+      return { accountId: current.accountId, label: await revisionLabel() };
     },
     async status() {
       if (!(await mayConnect()))
@@ -1265,6 +1354,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     },
     async signOut() {
       if (!(await mayConnect())) throw new ChatgptUnavailableError();
+      await rotateLabel();
       const result = await account.signOut();
       if (result.clearedLocally) {
         issue = undefined;

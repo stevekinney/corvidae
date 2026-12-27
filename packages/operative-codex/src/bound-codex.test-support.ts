@@ -23,7 +23,7 @@ import {
   type CodexConnectionBindingOptions,
 } from './codex-connection-binding.ts';
 import { createCodexBoundStarts } from './create-codex-bound-starts.ts';
-import { createCodexDelegationTool } from './create-codex-delegation-tool.ts';
+import { createCodexDelegationTool, type InterruptTimer } from './create-codex-delegation-tool.ts';
 import {
   createCodexSessionRunner,
   type CodexSessionRunnerOptions,
@@ -128,14 +128,18 @@ export function hostFixture() {
     ...overrides,
   });
   /** The functions that hold a runner to one binding: one binding for as long as they are used. */
-  const starts = (overrides: Partial<CodexConnectionBindingOptions> = {}) =>
+  const byHand: InterruptTimer = (milliseconds, signal) =>
+    new Promise<void>((resolve) => {
+      interruptWaits.push({ milliseconds, fire: resolve });
+      signal.addEventListener('abort', () => resolve(), { once: true });
+    });
+  const starts = (
+    overrides: Partial<CodexConnectionBindingOptions> = {},
+    interruptTimer: InterruptTimer = byHand,
+  ) =>
     createCodexBoundStarts({
       binding: createCodexConnectionBinding(bindingOptions(overrides)),
-      interruptTimer: (milliseconds, signal) =>
-        new Promise<void>((resolve) => {
-          interruptWaits.push({ milliseconds, fire: resolve });
-          signal.addEventListener('abort', () => resolve(), { once: true });
-        }),
+      interruptTimer,
     });
 
   /** What the host's review surface saw, and the answer it gives. */
@@ -175,7 +179,10 @@ export function hostFixture() {
     });
 
   /** The delegation tool for a child, held to one binding, and the way to call it as a step does. */
-  const delegation = (bound: ReturnType<typeof starts> = starts()) => {
+  const delegation = (
+    bound: ReturnType<typeof starts> = starts(),
+    interruptTimer?: InterruptTimer,
+  ) => {
     const approvals = createFakeApprovals();
     const journal = memoryJournal();
     const registry = createChildRunRegistry();
@@ -185,6 +192,7 @@ export function hostFixture() {
       approvals,
       journal,
       start: bound.start,
+      ...(interruptTimer === undefined ? {} : { interruptTimer }),
     });
     const call = (
       params: { task: string; directory: string },

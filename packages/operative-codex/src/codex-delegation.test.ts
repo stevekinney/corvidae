@@ -616,6 +616,41 @@ describe('createCodexDelegationTool: the outcome matrix', () => {
     expect(child(h).status).toBe('aborted');
   });
 
+  it('parent cancelled while the turn start is still on its way: interrupts it, then closes', async () => {
+    // A host that reads its authorization again returns the turn late, after Codex has it and can
+    // already be asking a person about it.
+    const returning = Promise.withResolvers<void>();
+    const h = harness({}, (fakeStart) => async (clientOptions) => {
+      const client = await fakeStart(clientOptions);
+      return {
+        ...client,
+        async startThread(...parameters) {
+          const thread = await client.startThread(...parameters);
+          return {
+            id: thread.id,
+            async startTurn(input, parameters) {
+              const turn = await thread.startTurn(input, parameters);
+              await returning.promise;
+              return turn;
+            },
+          };
+        },
+      };
+    });
+    const controller = new AbortController();
+    const result = h.call({ task: 'x', directory: 'app' }, { signal: controller.signal });
+    const client = await h.fake.clientAt(0);
+    await client.turnStarted;
+
+    controller.abort();
+    returning.resolve();
+    const error = await rejectionOf(result);
+
+    expect(error).toMatchObject({ name: 'AbortError' });
+    expect(client.calls).toEqual(['thread/start', 'turn/start', 'turn/interrupt', 'close']);
+    expect(child(h).status).toBe('aborted');
+  });
+
   it('parent cancelled while the process starts: the client that arrives is closed once', async () => {
     let release: (() => void) | undefined;
     const held = new Promise<void>((resolve) => {

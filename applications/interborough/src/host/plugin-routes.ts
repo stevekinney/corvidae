@@ -8,10 +8,11 @@ import { HostMutationError } from './host-mutation-context.ts';
  *   the owner's persisted `enabled` and `configuration`, the configuration's JSON Schema
  *   (`configurationSchema`, or `null` for a plugin that takes none), what the running host loaded
  *   (`running`, which Revert writes back), whether a restart applies a change, and each declared
- *   secret with whether it is set and where it lives. It never carries a value.
+ *   secret with whether it is set and where it lives. It never carries a value. For a caller
+ *   without `deployment:operate` it also carries `configurationLockReason: "operator"`.
  * - `PUT /host/plugins/<name>` with `{ "enabled": true, "configuration": { ... } }` stores the
  *   owner's choices. Either field may be left out to keep what is stored, and `configuration:
- *   null` removes it.
+ *   null` removes it. It needs `deployment:operate`, and answers 403 `forbidden` without it.
  * - `PUT /host/plugins/<name>/secrets/<key>` with `{ "value": "..." }` stores a secret the plugin
  *   declared. The value travels in the body, never the path.
  * - `DELETE /host/plugins/<name>/secrets/<key>` removes a secret the plugin declared and answers
@@ -124,13 +125,22 @@ async function respond(
 export function pluginRoutes(
   manager: PluginManager,
   refuse: Refuse,
-  authority: Pick<HostAuthority, 'mutation'>,
+  authority: Pick<HostAuthority, 'authenticate' | 'mutation'>,
   log?: (message: string) => void,
 ) {
+  /** The plugins, and whether this caller may change their configuration. */
+  const report = async (request: Request) => {
+    const snapshot = await manager.snapshot();
+    const context = await authority.authenticate(request);
+    const operates =
+      !(context instanceof Response) &&
+      context.principal?.workspace?.capabilities.includes('deployment:operate') === true;
+    return operates ? snapshot : { ...snapshot, configurationLockReason: 'operator' as const };
+  };
   return {
     [HOST_PLUGINS_ROUTE]: {
       GET: (request: Request) =>
-        refuse(request) ?? respond(() => manager.snapshot(), 'GET', HOST_PLUGINS_ROUTE, log),
+        refuse(request) ?? respond(() => report(request), 'GET', HOST_PLUGINS_ROUTE, log),
     },
     [HOST_PLUGIN_ROUTE]: {
       PUT: (request: Bun.BunRequest<typeof HOST_PLUGIN_ROUTE>) =>

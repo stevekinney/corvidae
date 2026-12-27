@@ -4,10 +4,11 @@
  * once. Every case runs one of the two existing runners over the fake daemon, parks it at a barrier
  * the test opens, and counts what the daemon saw.
  */
+import { CodexStartError } from '@lostgradient/codex-app-server';
 import { exampleAdmissionSnapshot } from '@lostgradient/model-connections/testing';
 import type { ExternalTurnInput } from '@lostgradient/operative';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
-import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
+import { awakeTurns, quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import {
@@ -388,6 +389,23 @@ describe('AC2: one terminal outcome and one release', () => {
     expectReleased();
   });
 
+  it('hands the caller why Codex could not start, and records no provider failure', async () => {
+    fresh();
+    const refused = new CodexStartError('Codex has to restart before it can continue.');
+    const bound = host.starts({
+      runtime: {
+        ...host.daemon.runtime,
+        lifecycle: {
+          ...host.daemon.runtime.lifecycle,
+          connect: () => Promise.reject(refused),
+        },
+      },
+    });
+
+    expect(await rejectionOf(bound.start({}))).toBe(refused);
+    expect(host.failures.reports).toEqual([]);
+  });
+
   it('closes a client that connected after its call was cancelled, once, and starts no thread', async () => {
     fresh();
     host.daemon.gates.connect = gate();
@@ -412,8 +430,9 @@ describe('AC2: one terminal outcome and one release', () => {
     fresh();
     host.daemon.gates.startTurn = gate();
     const controller = new AbortController();
+    const clock = controlledClock();
     const rejected = host
-      .delegation()
+      .delegation(host.starts({}, clock.timer), clock.timer)
       .call({ task: 'x', directory: 'app' }, { signal: controller.signal })
       .then(
         () => undefined,
@@ -421,7 +440,7 @@ describe('AC2: one terminal outcome and one release', () => {
       );
     await waitUntil(() => host.daemon.counters.startTurnCalls === 1, { message: 'turn requested' });
     controller.abort();
-    await waitUntil(() => host.interruptWaits.length === 1, { message: 'the release to wait' });
+    await waitUntil(() => clock.pending() === 1, { message: 'the cancel to wait' });
     host.daemon.gates.startTurn.resolve();
     expect(((await rejected) as Error).name).toBe('AbortError');
     // A plain cancel is not a provider failure: nothing spends the host's selection.
@@ -604,6 +623,132 @@ describe('AC2: a cancelled child leaves nothing open for the host to refuse the 
     // The host's own `turns-active` refusal would end the second call before it connected.
     expect(await next).toMatchObject({ message: 'done' });
     expect(host.daemon.connects.length).toBe(2);
+    expectReleased();
+  });
+});
+
+describe('AC11: a bound client closed while a turn is created', () => {
+  it('stops the turn that arrives during its own wait', async () => {
+    fresh();
+    host.daemon.gates.startTurn = gate();
+    const client = await host.starts().start({});
+    const thread = await client.startThread({ cwd: '/work/app' });
+    const refused = rejectionOf(thread.startTurn('x'));
+    await waitUntil(() => host.daemon.counters.startTurnCalls === 1, { message: 'turn requested' });
+    const closing = client.close();
+    await waitUntil(() => host.interruptWaits.length === 1, { message: 'the close to wait' });
+    host.daemon.gates.startTurn.resolve();
+    await closing;
+    expect(await refused).toBeInstanceOf(Error);
+    expect(host.failures.reports).toEqual([]);
+    expect(host.daemon.counters.interrupts).toBe(1);
+    expect(host.daemon.latest?.finished).toBe('interrupted');
+    expectReleased();
+  });
+});
+
+/** A clock the test moves: every bounded wait of the tool and the bound client runs on it. */
+function controlledClock() {
+  let now = 0;
+  const waits = new Set<{ readonly due: number; readonly end: () => void }>();
+  const timer = (milliseconds: number, signal: AbortSignal): Promise<void> =>
+    new Promise((resolve) => {
+      if (signal.aborted) return resolve();
+      const wait = { due: now + milliseconds, end: resolve };
+      waits.add(wait);
+      signal.addEventListener(
+        'abort',
+        () => {
+          waits.delete(wait);
+          resolve();
+        },
+        { once: true },
+      );
+    });
+  /** Moves to the earliest wait still running and ends those due then. */
+  const next = (): void => {
+    const due = Math.min(...[...waits].map((wait) => wait.due));
+    if (!Number.isFinite(due)) return;
+    now = due;
+    for (const wait of waits) {
+      if (wait.due > now) continue;
+      waits.delete(wait);
+      wait.end();
+    }
+  };
+  return {
+    timer,
+    next,
+    pass: (milliseconds: number): void => void (now += milliseconds),
+    now: (): number => now,
+    pending: (): number => waits.size,
+  };
+}
+
+/** Runs the clock out until the call ends, and says how long that took on it. */
+async function timeToEnd(
+  clock: ReturnType<typeof controlledClock>,
+  call: Promise<unknown>,
+): Promise<{ milliseconds: number; error: unknown }> {
+  let ended: { milliseconds: number; error: unknown } | undefined;
+  void call.then(
+    () => (ended = { milliseconds: clock.now(), error: undefined }),
+    (error: unknown) => (ended = { milliseconds: clock.now(), error }),
+  );
+  for await (const _ of awakeTurns()) {
+    if (ended !== undefined) break;
+    clock.next();
+  }
+  return ended!;
+}
+
+describe('AC11: a cancel waits five seconds in all', () => {
+  const cancelWhileStarting = async (kind: 'child' | 'session') => {
+    fresh();
+    host.daemon.gates.startTurn = gate();
+    host.daemon.interruptBehavior = 'hang';
+    const clock = controlledClock();
+    const bound = host.starts({}, clock.timer);
+    const controller = new AbortController();
+    const call =
+      kind === 'child'
+        ? host
+            .delegation(bound, clock.timer)
+            .call({ task: 'x', directory: 'app' }, { signal: controller.signal })
+        : turn(host.session(bound), { signal: controller.signal }).then(({ error }) => {
+            if (error !== undefined) throw error;
+          });
+    await waitUntil(() => host.daemon.counters.startTurnCalls === 1, { message: 'turn requested' });
+    controller.abort();
+    return { clock, call };
+  };
+
+  it('for a child whose turn start is never answered', async () => {
+    const { clock, call } = await cancelWhileStarting('child');
+    const ended = await timeToEnd(clock, call);
+    expect(ended.milliseconds).toBe(5000);
+    expect((ended.error as Error).name).toBe('AbortError');
+    expect(host.failures.reports).toEqual([]);
+    expectReleased();
+  });
+
+  it('and still interrupts a turn that starts late in them', async () => {
+    const { clock, call } = await cancelWhileStarting('child');
+    await waitUntil(() => clock.pending() > 0, { message: 'the cancel to wait' });
+    clock.pass(4999);
+    host.daemon.gates.startTurn!.resolve();
+    await waitUntil(() => host.daemon.counters.interrupts === 1, { message: 'the interrupt' });
+    const ended = await timeToEnd(clock, call);
+    expect(ended.milliseconds).toBe(5000);
+    expectReleased();
+  });
+
+  it('and not at all for a chat, whose cancel ends the request and spends nothing', async () => {
+    const { clock, call } = await cancelWhileStarting('session');
+    const ended = await timeToEnd(clock, call);
+    expect(ended.milliseconds).toBe(0);
+    expect((ended.error as Error).name).toBe('AbortError');
+    expect(host.failures.reports).toEqual([]);
     expectReleased();
   });
 });

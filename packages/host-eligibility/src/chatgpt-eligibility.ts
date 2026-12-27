@@ -42,6 +42,9 @@ export type ChatgptEligibilityFacts = {
   readonly deployment: string;
   /** The authoritative store of the eligibility record. */
   readonly state: EligibilityStateStore;
+  /** How failures are recorded, as {@link createHostEligibility} takes it. */
+  readonly ignoreReplaced?: boolean;
+  readonly rejections?: { readonly scope: string; readonly judged?: boolean };
 };
 
 /**
@@ -65,6 +68,8 @@ export function chatgptEligibility(
     workspace,
     deployment,
     state: facts.state,
+    ...(facts.ignoreReplaced === undefined ? {} : { ignoreReplaced: facts.ignoreReplaced }),
+    ...(facts.rejections === undefined ? {} : { rejections: facts.rejections }),
     connection: async (id) =>
       id === connectionId
         ? {

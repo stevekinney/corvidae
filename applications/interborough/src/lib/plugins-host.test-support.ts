@@ -66,6 +66,8 @@ export type FakePluginHost = {
   /** Makes the next write to a plugin answer with this response instead of making the change. */
   refuseNext?: Response;
   lockReason?: 'deployment';
+  /** What the host reports to a caller who may not change plugin configuration. */
+  configurationLockReason?: 'operator';
   /** Makes the next reads fail with a status. */
   failReads: number;
   /** Holds every read of the plugins until this settles, so a test can look at the page while it loads. */
@@ -143,6 +145,9 @@ export function snapshotOf(host: FakePluginHost): PluginsSnapshot {
     plugins: host.plugins.map((plugin) => standingOf(host, plugin)),
     unloaded: host.unloaded,
     ...(host.lockReason === undefined ? {} : { lockReason: host.lockReason }),
+    ...(host.configurationLockReason === undefined
+      ? {}
+      : { configurationLockReason: host.configurationLockReason }),
   };
 }
 
@@ -172,6 +177,7 @@ export function installFakePluginHost(
   plugins: PluginFixture[],
   options: {
     lockReason?: 'deployment';
+    configurationLockReason?: 'operator';
     /** Holds every read of the plugins until this settles. */
     holdReads?: Promise<void>;
     restartApplies?: boolean;
@@ -193,6 +199,9 @@ export function installFakePluginHost(
     launch: 'bun run start',
     unloaded: [],
     ...(options.lockReason === undefined ? {} : { lockReason: options.lockReason }),
+    ...(options.configurationLockReason === undefined
+      ? {}
+      : { configurationLockReason: options.configurationLockReason }),
     ...(options.holdReads === undefined ? {} : { holdReads: options.holdReads }),
     requests: [],
     restore: () => undefined,

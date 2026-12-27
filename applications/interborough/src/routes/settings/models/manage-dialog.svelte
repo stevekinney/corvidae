@@ -49,7 +49,7 @@
 
   const configuration = new ProviderConfigurationDraft({
     source: () => (provider === null ? undefined : configurations.get(provider)),
-    onSaved: () => refreshAfterConfigurationSave(queryClient),
+    reload: () => refreshAfterConfigurationSave(queryClient),
   });
 
   const displayName = $derived(provider === null ? '' : providerTitle(provider, configurations));

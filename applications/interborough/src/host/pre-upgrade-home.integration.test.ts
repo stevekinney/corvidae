@@ -629,9 +629,16 @@ describe('a home with a granted plan and an API key', () => {
         );
     }
 
-    // A home whose plan was already chosen writes the registry and the model list on its first
-    // open: no credential record, so every older record is as the older host left it.
-    expect(sealed[0]).toEqual([REGISTRY_NAME, sealedName('chatgpt-plan-catalog')].toSorted());
+    // A home whose plan was already chosen writes the registry, the model list and the list's
+    // non-secret revision label (COR-3257) on its first open: no credential record, so every older
+    // record is as the older host left it.
+    expect(sealed[0]).toEqual(
+      [
+        REGISTRY_NAME,
+        sealedName('chatgpt-plan-catalog'),
+        sealedName('chatgpt-plan-revision'),
+      ].toSorted(),
+    );
     expect(sealed).toHaveLength(3);
     expect(new Set(sealed.map((names) => names.join())).size).toBe(1);
     expect(emptied).toEqual(Array.from({ length: 9 }, () => false));
@@ -692,6 +699,7 @@ describe('a home with a granted plan and an API key', () => {
         sealedName(ACCOUNT.clientId),
         sealedName('eligibility-state'),
         sealedName('chatgpt-plan-catalog'),
+        sealedName('chatgpt-plan-revision'),
       ].toSorted(),
     );
     expect(world.issuer.requestsTo('/api/accounts/oauth/token')).toHaveLength(1);
@@ -874,11 +882,13 @@ describe('a home with an API key alone', () => {
     );
     expect(world.plan.requests).toEqual([]);
     expect(await recordNames(world.directory)).toEqual([]);
-    // The key keeps its own secret. The only record the host adds is the registry, whose bytes a
-    // restart leaves alone: the same connections, none twice.
+    // The key keeps its own secret. The host adds the registry, whose bytes a restart leaves
+    // alone (the same connections, none twice), and Codex's one selection of the key (COR-3257).
     expect(registries).toHaveLength(3);
     expect(new Set(registries).size).toBe(1);
-    expect(await sealedNames(world.directory)).toEqual([REGISTRY_NAME]);
+    expect(await sealedNames(world.directory)).toEqual(
+      [REGISTRY_NAME, sealedName('eligibility-state')].toSorted(),
+    );
     const connections = await registeredConnections(world.directory);
     // A home that never signed in holds no plan connection.
     expect(connections).toHaveLength(1);
