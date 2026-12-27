@@ -5,25 +5,14 @@
   const showCurrent = query.has('current');
   const showHeights = query.has('heights');
   const sizes = ['xs', 'sm', 'md', 'lg'] as const;
-  const step = (name: string, value: string) =>
-    sizes.map((size) => `--cinder-${name}-height-${size}: ${value}`).join('; ');
-  // The heights a page can ask for, and the two that must change nothing on a touch screen.
+  // The heights a page can ask for, and the two that must change nothing on a touch screen. Each
+  // row's class of the same name sets what its label says.
   const heightRows = [
-    { id: 'default', label: 'No height set', style: '', density: undefined },
-    { id: 'tall', label: 'Page sets 3rem', style: step('button', '3rem'), density: undefined },
-    {
-      id: 'target',
-      label: 'Page sets 2.75rem',
-      style: step('button', '2.75rem'),
-      density: undefined,
-    },
-    {
-      id: 'raised',
-      label: 'Control step 4rem',
-      style: step('control', '4rem'),
-      density: undefined,
-    },
-    { id: 'comfortable', label: 'Comfortable', style: '', density: 'comfortable' },
+    { id: 'default', label: 'No height set', density: undefined },
+    { id: 'tall', label: 'Page sets 3rem', density: undefined },
+    { id: 'target', label: 'Page sets the 44px touch target', density: undefined },
+    { id: 'raised', label: 'Control step 4rem', density: undefined },
+    { id: 'comfortable', label: 'Comfortable', density: 'comfortable' },
   ];
   const touchFaceSetting = query.get('touchFace');
   const touchFace = touchFaceSetting === 'always' ? 'always' : touchFaceSetting === '1';
@@ -41,7 +30,7 @@
   <div class="height-preview" data-testid="button-heights">
     {#each heightRows as row (row.id)}
       <p>{row.label}</p>
-      <div class="height-row" data-testid={row.id} style={row.style} data-density={row.density}>
+      <div class="height-row height-row--{row.id}" data-testid={row.id} data-density={row.density}>
         {#each sizes as size (size)}
           <Button {size} variant="secondary" label={size} data-probe={size} />
         {/each}
@@ -222,6 +211,27 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-3);
+  }
+
+  .height-row--tall {
+    --cinder-button-height-xs: var(--cinder-space-12);
+    --cinder-button-height-sm: var(--cinder-space-12);
+    --cinder-button-height-md: var(--cinder-space-12);
+    --cinder-button-height-lg: var(--cinder-space-12);
+  }
+
+  .height-row--target {
+    --cinder-button-height-xs: var(--cinder-touch-target-min);
+    --cinder-button-height-sm: var(--cinder-touch-target-min);
+    --cinder-button-height-md: var(--cinder-touch-target-min);
+    --cinder-button-height-lg: var(--cinder-touch-target-min);
+  }
+
+  .height-row--raised {
+    --cinder-control-height-xs: var(--cinder-space-16);
+    --cinder-control-height-sm: var(--cinder-space-16);
+    --cinder-control-height-md: var(--cinder-space-16);
+    --cinder-control-height-lg: var(--cinder-space-16);
   }
 
   .touch-face-preview {
