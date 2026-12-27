@@ -3,6 +3,7 @@ import {
   storageHas,
   storageKeys,
   type BatchOperation,
+  type ConditionalBatchCondition,
   type Storage as WeftStorage,
 } from '@lostgradient/storage';
 import { KEYS } from '../../storage/keys.ts';
@@ -15,14 +16,18 @@ import { releaseLaunchCheckpoint } from './checkpoint-commit-snapshots.ts';
 import { EngineDisposedError } from './errors.ts';
 import type { EngineInternals } from './internals.ts';
 import { streamWorkflowStates } from './listing.ts';
+import {
+  addScheduleRunHistoryDeleteKeys,
+  addWorkflowLinkedFleetEventDeleteKeys,
+} from './purge-linked-keys.ts';
 import { commitPurgeOrExplainLoss, isScannedRun } from './purge-supersession.ts';
+import { addTaskRecordDeleteKeys } from './purge-task-records.ts';
 import { drainUpdateHistory } from './purge-update-history.ts';
 import { addUpdateDeleteKeys } from './purge-update-keys.ts';
 import { markPurgeWriteFailures } from './purge-write-tracking.ts';
 import { recordResultCommitter } from './result-committer.ts';
 import { pendingTerminalSettlementFor, waiterBelongsToRun } from './result-waiter-run.ts';
 import { streamExpiredRetentionWorkflowStates } from './retention-scan.ts';
-import { decodeScheduleRunMetadata } from './schedule-run-metadata.ts';
 import { createTerminalCleanupTimerId } from './state-utilities.ts';
 import {
   buildExternalTerminalRotationFragment,
@@ -160,10 +165,28 @@ export async function purgeWorkflow(
   state: WorkflowState,
   cleanupWaiters: CleanupWaiters,
 ): Promise<boolean> {
+  // Each round that loses to a task means a Worker or the server moved that task on, and a finished
+  // run enqueues no more of them, so the rounds end when its tasks do.
+  let outcome = await purgeWorkflowOnce(internals, state);
+  while (outcome === 'task-moved') outcome = await purgeWorkflowOnce(internals, state);
+  if (outcome === 'superseded') return false;
+  clearPurgedWorkflowInMemoryState(internals, state, cleanupWaiters);
+  return true;
+}
+
+async function purgeWorkflowOnce(
+  internals: EngineInternals,
+  state: WorkflowState,
+): Promise<'purged' | 'superseded' | 'task-moved'> {
   const workflowKey = KEYS.workflow(state.id);
   const observedWorkflowBytes = await internals.storage.get(workflowKey);
-  if (!isScannedRun(observedWorkflowBytes, state)) return false;
-  const deleteOperations = await collectWorkflowPurgeDeleteOperations(internals, state);
+  if (!isScannedRun(observedWorkflowBytes, state)) return 'superseded';
+  const taskConditions: ConditionalBatchCondition[] = [];
+  const deleteOperations = await collectWorkflowPurgeDeleteOperations(
+    internals,
+    state,
+    taskConditions,
+  );
   // Rotates wf-owner-epoch (workflow-lease); folds in the wf-gen:<id> bump (WFT-153) too.
   const rotation = await buildExternalTerminalRotationFragment(internals, state.id);
   const fenced = await foldWorkflowGenerationBumpForPurge(internals, state.id, rotation);
@@ -171,7 +194,8 @@ export async function purgeWorkflow(
   // Fence on the exact record read above, not on the generation read at purge
   // time: a same-id `start-new` replacement changes these bytes even though the
   // generation read afterwards would match it.
-  const conditions = internals.storage.capabilities().conditionalBatch
+  const conditional = internals.storage.capabilities().conditionalBatch;
+  const conditions = conditional
     ? [...fenced.conditions, { key: workflowKey, expectedValue: observedWorkflowBytes }]
     : fenced.conditions;
   // Collecting the delete set awaits storage, so disposal can land after the
@@ -181,12 +205,16 @@ export async function purgeWorkflow(
   // only the raw storage write, so async disposal never waits on the epoch
   // re-read after a lost CAS; `markPurgeWriteFailures` gets the whole commit,
   // so a lost race or deposition still counts as a reportable write failure.
-  const committed = await markPurgeWriteFailures(
-    commitPurgeOrExplainLoss(internals, state.id, operations, conditions, observedWorkflowBytes),
+  return markPurgeWriteFailures(
+    commitPurgeOrExplainLoss(
+      internals,
+      state.id,
+      operations,
+      conditions,
+      conditional ? taskConditions : [],
+      observedWorkflowBytes,
+    ),
   );
-  if (!committed) return false;
-  clearPurgedWorkflowInMemoryState(internals, state, cleanupWaiters);
-  return true;
 }
 
 /**
@@ -202,10 +230,13 @@ export async function purgeWorkflow(
  * so purge-and-recreate land as one atomic unit (no window where the prior run is
  * gone but the new one has not committed). Keep this the single source of truth
  * for "what a purge deletes" — do not fork the delete-set. (`wf-gen:<id>` is deliberately excluded; WFT-153, see {@link buildBaseWorkflowDeleteKeys}.)
+ *
+ * `taskConditions` receives what {@link addTaskRecordDeleteKeys} needs to still hold at commit.
  */
 export async function collectWorkflowPurgeDeleteOperations(
   internals: EngineInternals,
   state: WorkflowState,
+  taskConditions: ConditionalBatchCondition[] = [],
 ): Promise<BatchOperation[]> {
   const workflowId = state.id;
   // A line still buffered would otherwise be written after the sweep below listed the run's lines,
@@ -217,6 +248,9 @@ export async function collectWorkflowPurgeDeleteOperations(
   const attributeBytes = await internals.storage.get(KEYS.attribute(workflowId));
   const deleteOperations = buildWorkflowIndexDeleteOperations(state, attributeBytes);
   const deleteKeys = await collectWorkflowPurgeDeleteKeys(internals, state);
+  taskConditions.push(
+    ...(await addTaskRecordDeleteKeys(internals.storage, deleteKeys, workflowId)),
+  );
   appendKeyDeleteOperations(deleteOperations, deleteKeys);
   const visibilityMaintenance = refreshWorkflowVisibilityMaintenance(internals);
   if (visibilityMaintenance !== undefined) await visibilityMaintenance;
@@ -344,22 +378,6 @@ async function collectWorkflowPurgeDeleteKeys(
   return deleteKeys;
 }
 
-async function addScheduleRunHistoryDeleteKeys(
-  storage: WeftStorage,
-  deleteKeys: Set<string>,
-  workflowId: string,
-): Promise<void> {
-  const linkKey = KEYS.scheduleRunLink(workflowId);
-  const linkBytes = await storage.get(linkKey);
-  deleteKeys.add(linkKey);
-  if (linkBytes === null) return;
-
-  const metadata = decodeScheduleRunMetadata(linkBytes);
-  if (metadata !== null) {
-    deleteKeys.add(KEYS.scheduleRunBySchedule(metadata.id, workflowId));
-  }
-}
-
 function buildBaseWorkflowDeleteKeys(state: WorkflowState): Set<string> {
   const keys = new Set([
     KEYS.workflow(state.id),
@@ -436,27 +454,6 @@ async function addWorkflowPrefixDeleteKeys(
   // The counter record of the run's persisted `ctx.log` lines (COR-1811) sits under its own prefix.
   deleteKeys.add(KEYS.workflowLogCounter(workflowId));
   await addWorkflowLinkedFleetEventDeleteKeys(storage, deleteKeys, workflowId);
-}
-
-async function addWorkflowLinkedFleetEventDeleteKeys(
-  storage: WeftStorage,
-  deleteKeys: Set<string>,
-  workflowId: string,
-): Promise<void> {
-  const prefix = KEYS.fleetEventByWorkflowPrefix(workflowId);
-  for await (const [key] of storage.scan(prefix)) {
-    deleteKeys.add(key);
-    const sequence = parseFleetEventSequenceFromWorkflowIndexKey(prefix, key);
-    if (sequence !== null) deleteKeys.add(KEYS.fleetEvent(sequence));
-  }
-}
-
-function parseFleetEventSequenceFromWorkflowIndexKey(prefix: string, key: string): number | null {
-  if (!key.startsWith(prefix)) return null;
-  const rawSequence = key.slice(prefix.length);
-  if (!/^\d+$/.test(rawSequence)) return null;
-  const sequence = Number(rawSequence);
-  return Number.isSafeInteger(sequence) ? sequence : null;
 }
 
 function workflowPurgePrefixes(workflowId: string): string[] {

@@ -21,6 +21,7 @@ import { KEYS } from '../../storage/keys.ts';
 import { decode, encode } from '../codec.ts';
 import { ActivityAsyncPendingEvent } from '../events.ts';
 import { tagWorkflowEventGeneration } from '../events/workflow-event-generation.ts';
+import { asyncActivityTokenPrefix } from '../task-ledger/awaited-task.ts';
 import type {
   OperationOutcome,
   PendingAsyncActivityInfo,
@@ -32,7 +33,6 @@ import { recordedCancellationReason } from './async-activity-cancellation.ts';
 import { commitFencedEngineWrite } from './fenced-write.ts';
 import type { EngineInternals } from './internals.ts';
 
-const ASYNC_ACTIVITY_TOKEN_PREFIX = 'async-act:v1';
 const PENDING_ASYNC_ACTIVITY_CURSOR_PREFIX = 'pending-async:v1:';
 
 export const DEFAULT_PENDING_ASYNC_ACTIVITY_LIMIT = 50;
@@ -330,7 +330,7 @@ export function deriveAsyncActivityToken(
   step: number | string,
   attempt: number,
 ): string {
-  return `${ASYNC_ACTIVITY_TOKEN_PREFIX}:${workflowId}:${step}:${attempt}`;
+  return `${asyncActivityTokenPrefix(workflowId)}${step}:${attempt}`;
 }
 
 function buildPersistPendingAsyncActivityOperation(pending: PendingAsyncActivity): BatchOperation {

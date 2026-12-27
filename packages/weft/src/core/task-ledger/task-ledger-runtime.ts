@@ -28,6 +28,7 @@ import {
   workerBuildBinding,
   type WorkerBuildIdentity,
 } from '../../worker/deployment-records.ts';
+import { awaitedTaskConditions } from './awaited-task.ts';
 import type {
   TaskLedgerPreconditionResult,
   TaskLedgerTransitionResult,
@@ -46,6 +47,8 @@ export type TaskLedgerCommitResult<T extends RemoteTaskRecord> =
       reason: string;
       /** Set when the create lost because the build its requirement names has been removed. */
       removedBuild?: WorkerBuildIdentity;
+      /** Set when a create was refused because no workflow waits for the task any more. */
+      unawaited?: true;
     }>;
 
 export type TaskLedgerDeleteResult =
@@ -167,6 +170,15 @@ export async function commitTaskLedgerTransition<T extends RemoteTaskRecord>(
     const result = transitionFn(current, now);
     if (!result.ok) return result;
 
+    const awaited = await awaitedTaskConditions(storage, current, result.nextRecord);
+    if (awaited === undefined) {
+      return {
+        ok: false,
+        reason: `no workflow waits for operation "${operationId}" any more`,
+        unawaited: true,
+      };
+    }
+
     const additionalWrites =
       buildAdditionalWrites === undefined
         ? []
@@ -175,7 +187,12 @@ export async function commitTaskLedgerTransition<T extends RemoteTaskRecord>(
     const binding = createdEntryBinding(current, result.nextRecord);
     const committed = await storageConditionalBatch(
       storage,
-      [{ key, expectedValue: rawExisting }, ...additionalConditions, ...binding.conditions],
+      [
+        { key, expectedValue: rawExisting },
+        ...awaited,
+        ...additionalConditions,
+        ...binding.conditions,
+      ],
       [
         { type: 'put', key, value: encodeRemoteTaskRecord(result.nextRecord) },
         ...additionalWrites,

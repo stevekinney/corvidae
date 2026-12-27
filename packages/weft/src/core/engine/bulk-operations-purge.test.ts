@@ -1,10 +1,34 @@
-import { describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it } from 'bun:test';
 
-import { type StorageCapabilities, MemoryStorage } from '@lostgradient/storage';
-import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
+import { MemoryStorage, type StorageCapabilities } from '@lostgradient/storage';
+import { rejectionOf, throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import type { ServeOptions } from '../../server/index.ts';
+import { minimalServerContext } from '../../server/runtime/server-context.test-support.ts';
+import { cancelTask, dispatchTaskImpl } from '../../server/runtime/task-dispatch.ts';
+import { handleTaskHeartbeatRequest } from '../../server/runtime/task-polling.ts';
+import { taskDispatchFromLedgerRecord } from '../../server/runtime/task-reconciliation.ts';
+import { applyWorkerTaskResult } from '../../server/runtime/task-result-application.ts';
+import { recordTaskResultDelivery } from '../../server/runtime/task-result-delivery-recorder.ts';
 import { KEYS } from '../../storage/keys.ts';
 import { encode } from '../codec.ts';
-import type { WorkflowState } from '../types.ts';
+import type { RemoteActivityBroker } from '../remote-activity-broker.ts';
+import {
+  buildClaimAttemptRecordWrite,
+  digestAttemptToken,
+} from '../task-ledger/task-attempt-runtime.ts';
+import { commitTaskLedgerTransition } from '../task-ledger/task-ledger-runtime.ts';
+import {
+  beginCompletion,
+  claimQueued,
+  commitDeadLetter,
+} from '../task-ledger/task-ledger-transitions.ts';
+import {
+  decodeRemoteTaskRecord,
+  taskLedgerKey,
+  type RemoteTaskRecord,
+} from '../task-ledger/task-ledger.ts';
+import { activity, workflow, type WorkflowState } from '../types.ts';
 import {
   clearPurgedWorkflowInMemoryState,
   collectWorkflowPurgeDeleteOperations,
@@ -12,7 +36,9 @@ import {
   purgeWorkflow,
 } from './bulk-operations-purge.ts';
 import { decodeGeneration, encodeGeneration } from './generation-codec.ts';
+import { Engine } from './index.ts';
 import { encodeEpoch } from './lease-codec.ts';
+import { EngineOwnedRemoteActivityBroker } from './remote-activity-broker.ts';
 import { createTerminalCleanupTimerId } from './state-utilities.ts';
 import { decodeEpoch, encodeWorkflowClaimHolder } from './workflow-claim-codec.ts';
 
@@ -345,6 +371,382 @@ describe('bulk purge helpers', () => {
     );
     // The concurrent purge's generation 2 must survive untouched.
     expect(decodeGeneration((await storage.get(generationKey))!)).toBe(2);
+  });
+});
+
+/**
+ * COR-3668. Each workflow asks one remote Activity and then ends, leaving its task in the state the
+ * name says, with a claimed attempt and a recorded delivery. Every input and answer is its own text.
+ */
+describe("a purged workflow's tasks", () => {
+  const engines: Engine[] = [];
+  afterEach(() => {
+    for (const engine of engines.splice(0)) engine[Symbol.dispose]();
+  });
+
+  type Ending = 'queued' | 'leased' | 'dead-lettered' | 'completed';
+  const taskOf = (workflowId: string): string => `async-act:v1:${workflowId}:0:1`;
+  const inputOf = (workflowId: string): string => `planted-input<${workflowId}>`;
+  const outputOf = (workflowId: string): string => `planted-output<${workflowId}>`;
+  const serve = (engine: Engine): ServeOptions => ({ engine }) as unknown as ServeOptions;
+
+  function open(storage: MemoryStorage, broker?: RemoteActivityBroker): Engine {
+    const engine = new Engine({
+      storage,
+      activityExecution: { mode: 'remote', ...(broker === undefined ? {} : { broker }) },
+    });
+    engines.push(engine);
+    const ask = activity({ name: 'ask', execute: async (input: string) => input });
+    engine.register(
+      workflow({ name: 'asking' })
+        .activities({ ask })
+        .execute(async function* (context, input: string) {
+          yield* context.run(ask, input);
+          return 'done';
+        }),
+    );
+    return engine;
+  }
+
+  async function claim(storage: MemoryStorage, operationId: string): Promise<string> {
+    const attemptToken = crypto.randomUUID();
+    const claimed = await commitTaskLedgerTransition(
+      storage,
+      operationId,
+      (current, now) =>
+        claimQueued(
+          current,
+          {
+            expectedGeneration: current?.generation ?? 0,
+            attemptToken,
+            workerSessionId: 'worker-1',
+            leaseDurationMilliseconds: 30_000,
+          },
+          now,
+        ),
+      1,
+      [],
+      async (_current, next, now) => [
+        buildClaimAttemptRecordWrite({
+          operationId,
+          attempt: next.attempt,
+          attemptTokenDigest: digestAttemptToken(attemptToken),
+          workerSessionId: next.workerSessionId,
+          claimedAt: now,
+        }),
+      ],
+    );
+    if (!claimed.ok) throw new Error(claimed.reason);
+    return attemptToken;
+  }
+
+  /** Runs one workflow to its end and returns the token of its one attempt, if it had one. */
+  async function run(engine: Engine, workflowId: string, ending: Ending): Promise<string> {
+    const storage = engine.storage as MemoryStorage;
+    const operationId = taskOf(workflowId);
+    const handle = await engine.start('asking', inputOf(workflowId), { id: workflowId });
+    await waitUntil(async () => (await storage.get(taskLedgerKey(operationId))) !== null, {
+      message: `the task of ${workflowId}`,
+    });
+    let attemptToken = '';
+    if (ending !== 'queued') attemptToken = await claim(storage, operationId);
+    if (ending === 'completed') {
+      const applied = await applyWorkerTaskResult(
+        serve(engine),
+        undefined,
+        { operationId, attemptToken, status: 'completed', value: outputOf(workflowId) },
+        'worker-1',
+      );
+      if (!applied.ok) throw new Error(applied.reason);
+      await handle.result();
+    }
+    if (ending === 'dead-lettered') {
+      const digest = { attemptToken, resultDigest: 'digest' };
+      const steps = [
+        (current: RemoteTaskRecord | null) =>
+          beginCompletion(current, {
+            attemptToken,
+            pendingStatus: 'completed',
+            pendingResultDigest: 'digest',
+          }),
+        (current: RemoteTaskRecord | null, now: number) =>
+          commitDeadLetter(
+            current,
+            { ...digest, value: outputOf(workflowId), persistenceFailureReason: 'disk full' },
+            now,
+          ),
+      ];
+      for (const step of steps) {
+        const moved = await commitTaskLedgerTransition<RemoteTaskRecord>(
+          storage,
+          operationId,
+          step,
+        );
+        if (!moved.ok) throw new Error(moved.reason);
+      }
+    }
+    if (ending !== 'queued') {
+      await recordTaskResultDelivery(
+        serve(engine),
+        {
+          operationId,
+          attemptToken,
+          transport: 'webSocket',
+          workerId: 'worker-1',
+          submittedStatus: 'completed',
+        },
+        { outcome: 'acknowledged', disposition: 'applied' },
+      );
+    }
+    if (ending !== 'completed') {
+      const ended = rejectionOf(handle.result());
+      await engine.cancel(workflowId);
+      await ended;
+    }
+    return attemptToken;
+  }
+
+  async function contents(storage: MemoryStorage): Promise<[string, string][]> {
+    const entries: [string, string][] = [];
+    for await (const [key, value] of storage.scan('')) {
+      entries.push([key, Buffer.from(value).toString('latin1')]);
+    }
+    return entries;
+  }
+
+  /** Every key in the whole store that names the workflow's task or holds text it was given. */
+  async function traces(storage: MemoryStorage, workflowId: string): Promise<string[]> {
+    const operationId = taskOf(workflowId);
+    const planted = [inputOf(workflowId), outputOf(workflowId)];
+    return (await contents(storage))
+      .filter(
+        ([key, value]) =>
+          key.includes(operationId) ||
+          key.includes(encodeURIComponent(operationId)) ||
+          planted.some((text) => value.includes(text)),
+      )
+      .map(([key]) => key);
+  }
+
+  async function taskRows(storage: MemoryStorage, workflowId: string): Promise<string[]> {
+    const id = encodeURIComponent(taskOf(workflowId));
+    return (await contents(storage))
+      .map(([key]) => key)
+      .filter(
+        (key) =>
+          key === `task-ledger:${id}` ||
+          key === `task-result-delivery:${id}` ||
+          key.startsWith(`task-attempt:${id}:`),
+      )
+      .map((key) => key.slice(0, key.indexOf(':')))
+      .toSorted();
+  }
+  const ALL_THREE = ['task-attempt', 'task-ledger', 'task-result-delivery'];
+
+  for (const ending of ['queued', 'leased', 'dead-lettered', 'completed'] as const) {
+    it(`leave nothing in the store after purgeById, when the task was ${ending}`, async () => {
+      const storage = new MemoryStorage();
+      const engine = open(storage);
+      await run(engine, 'asked', ending);
+      expect(await taskRows(storage, 'asked')).toEqual(
+        ending === 'queued' ? ['task-ledger'] : ALL_THREE,
+      );
+
+      expect(await engine.purgeById('asked')).toBe(true);
+      expect(await traces(storage, 'asked')).toEqual([]);
+    });
+  }
+
+  it('leave nothing in the store after a bulk purge', async () => {
+    const storage = new MemoryStorage();
+    const engine = open(storage);
+    await run(engine, 'one', 'completed');
+    await run(engine, 'two', 'leased');
+
+    expect((await engine.purge()).deleted).toBe(2);
+    expect(await traces(storage, 'one')).toEqual([]);
+    expect(await traces(storage, 'two')).toEqual([]);
+  });
+
+  it('are told apart from those of a workflow whose ID starts the same', async () => {
+    const storage = new MemoryStorage();
+    const engine = open(storage);
+    for (const id of ['a:1', 'a:1:2', 'a:10']) await run(engine, id, 'completed');
+    const others = async () =>
+      (await contents(storage)).filter(
+        ([key]) =>
+          key.includes(encodeURIComponent(taskOf('a:1:2'))) ||
+          key.includes(encodeURIComponent(taskOf('a:10'))),
+      );
+    const before = await others();
+
+    await engine.purgeById('a:1');
+    expect(await traces(storage, 'a:1')).toEqual([]);
+    expect(await taskRows(storage, 'a:1:2')).toEqual(ALL_THREE);
+    expect(await taskRows(storage, 'a:10')).toEqual(ALL_THREE);
+    expect(await others()).toEqual(before);
+  });
+
+  it('are neither counted nor deleted by a dry run', async () => {
+    const storage = new MemoryStorage();
+    const engine = open(storage);
+    await run(engine, 'one', 'completed');
+    await run(engine, 'two', 'leased');
+    const before = await contents(storage);
+
+    expect((await engine.purge(undefined, { dryRun: true })).matched).toBe(2);
+    expect(await contents(storage)).toEqual(before);
+  });
+
+  it('stay with a workflow that cannot be purged', async () => {
+    const storage = new MemoryStorage();
+    const engine = open(storage);
+    await engine.start('asking', inputOf('running'), { id: 'running' });
+    await waitUntil(async () => (await taskRows(storage, 'running')).length === 1, {
+      message: 'the task',
+    });
+    expect(await engine.purgeById('running')).toBe(false);
+    expect(await taskRows(storage, 'running')).toEqual(['task-ledger']);
+  });
+
+  it('answer a late result, heartbeat and cancel as a task that never existed does', async () => {
+    const storage = new MemoryStorage();
+    const engine = open(storage);
+    const attemptToken = await run(engine, 'asked', 'leased');
+    await engine.purgeById('asked');
+    const before = await contents(storage);
+
+    const answers = async (operationId: string) => {
+      const context = minimalServerContext();
+      const options = serve(engine);
+      const url = new URL('http://localhost/v1/tasks/default/heartbeat');
+      const heartbeat = await handleTaskHeartbeatRequest(
+        context,
+        options,
+        new Request(url, {
+          method: 'POST',
+          body: JSON.stringify({ operationId, workerId: 'worker-1', attemptToken }),
+        }),
+        url,
+      );
+      const body = JSON.stringify(await heartbeat?.json());
+      const result = await applyWorkerTaskResult(
+        options,
+        undefined,
+        { operationId, attemptToken, status: 'completed', value: 'late' },
+        'worker-1',
+      );
+      const text = JSON.stringify({
+        result,
+        heartbeat: [heartbeat?.status, body],
+        cancelled: await cancelTask(context, options, operationId),
+      });
+      return text.replaceAll(operationId, '<task>');
+    };
+    const purged = await answers(taskOf('asked'));
+    expect(purged).toBe(await answers(taskOf('never')));
+    expect(JSON.parse(purged)).toMatchObject({
+      result: { ok: false },
+      heartbeat: [403, expect.any(String)],
+      cancelled: false,
+    });
+    expect(await contents(storage)).toEqual(before);
+  });
+
+  it('take with them an attempt claimed while the purge was collecting', async () => {
+    const storage = new MemoryStorage();
+    const engine = open(storage);
+    await run(engine, 'asked', 'queued');
+    // A Worker claims the task after the purge listed its rows and before it commits.
+    const commit = storage.conditionalBatch.bind(storage);
+    let claimedBetween = false;
+    storage.conditionalBatch = async (conditions, operations) => {
+      const purging = operations.some(
+        ({ type, key }) => type === 'delete' && key === KEYS.workflow('asked'),
+      );
+      if (purging && !claimedBetween) {
+        claimedBetween = true;
+        await claim(storage, taskOf('asked'));
+      }
+      return commit(conditions, operations);
+    };
+
+    expect(await engine.purgeById('asked')).toBe(true);
+    expect(claimedBetween).toBe(true);
+    expect(await traces(storage, 'asked')).toEqual([]);
+  });
+
+  it('are not written back by a delayed redispatch that a server still holds', async () => {
+    const storage = new MemoryStorage();
+    const engine = open(storage);
+    await run(engine, 'asked', 'queued');
+    const record = decodeRemoteTaskRecord(await storage.get(taskLedgerKey(taskOf('asked'))));
+    await engine.purgeById('asked');
+
+    const dispatched = await dispatchTaskImpl(
+      minimalServerContext(),
+      serve(engine),
+      taskDispatchFromLedgerRecord(record!),
+      { redispatch: true },
+    );
+    expect(dispatched).toBe(false);
+    expect(await traces(storage, 'asked')).toEqual([]);
+  });
+
+  it('are not written by an enqueue that was under way when the workflow was purged', async () => {
+    const storage = new MemoryStorage();
+    const real = new EngineOwnedRemoteActivityBroker(storage, {}, () => {});
+    const { promise: purged, resolve: afterPurge } = Promise.withResolvers<void>();
+    let enqueue: Promise<void> | undefined;
+    const engine = open(storage, {
+      enqueue: (request) => {
+        enqueue = purged.then(() => real.enqueue(request));
+        return enqueue;
+      },
+    });
+    const handle = await engine.start('asking', inputOf('asked'), { id: 'asked' });
+    await waitUntil(() => enqueue !== undefined, { message: 'the enqueue' });
+    const ended = rejectionOf(handle.result());
+    await engine.cancel('asked');
+    await ended;
+    expect(await engine.purgeById('asked')).toBe(true);
+
+    afterPurge();
+    await enqueue;
+    expect(await traces(storage, 'asked')).toEqual([]);
+  });
+
+  it('go once when two engines on one store purge the same workflow', async () => {
+    const storage = new MemoryStorage();
+    const engine = open(storage);
+    await run(engine, 'asked', 'leased');
+    const second = open(storage);
+
+    const purged = await Promise.all([engine.purgeById('asked'), second.purgeById('asked')]);
+    expect(purged.filter(Boolean)).toHaveLength(1);
+    expect(await traces(storage, 'asked')).toEqual([]);
+  });
+
+  it('do not answer for a new run started under the same ID', async () => {
+    const storage = new MemoryStorage();
+    const engine = open(storage);
+    await run(engine, 'asked', 'completed');
+    await engine.start('asking', 'second input', {
+      id: 'asked',
+      onTerminalConflict: 'start-new',
+    });
+    await waitUntil(
+      async () =>
+        decodeRemoteTaskRecord(await storage.get(taskLedgerKey(taskOf('asked'))))?.input ===
+        'second input',
+      { message: "the new run's own task" },
+    );
+    expect(await traces(storage, 'asked')).toEqual(
+      [
+        `task-ledger:${encodeURIComponent(taskOf('asked'))}`,
+        KEYS.asyncActivity('asked', taskOf('asked')),
+      ].toSorted(),
+    );
   });
 });
 
