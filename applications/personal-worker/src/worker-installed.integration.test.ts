@@ -124,6 +124,7 @@ async function secondCheckout(): Promise<string> {
     cwd: repositoryRoot,
     env: process.env as Record<string, string>,
   });
+  expect(cache).toMatchObject({ code: 0 });
   await succeed(
     [
       process.execPath,
@@ -135,7 +136,11 @@ async function secondCheckout(): Promise<string> {
     ],
     {
       cwd: directory,
-      env: { PATH: toolPath, HOME: folder('install-user'), BUN_INSTALL_CACHE_DIR: cache.output },
+      env: {
+        PATH: toolPath,
+        HOME: folder('install-user'),
+        BUN_INSTALL_CACHE_DIR: cache.output.trim(),
+      },
     },
   );
   return directory;
@@ -171,7 +176,7 @@ async function build(checkout: string, name: string, environment: Record<string,
   ];
   const options = {
     cwd: join(checkout, 'applications', 'personal-worker'),
-    env: { PATH: toolPath, ...environment },
+    env: { PATH: toolPath, TMPDIR: work, ...environment },
   };
   await succeed(command, options);
   const record = JSON.parse(readFileSync(join(out, 'candidate.json'), 'utf8')) as CandidateRecord;
@@ -194,11 +199,16 @@ const marker = {
   dotenv: 'MARKER-build-dotenv-5e19',
 };
 
+/** The checkout as git reported it when the first candidate was built from it. */
+const source = { commit: '', clean: false };
 const second = { checkout: join(work, 'second checkout'), clean: false };
 let first: Awaited<ReturnType<typeof build>>;
 let again: Awaited<ReturnType<typeof build>>;
 
 const built = await scenario(async () => {
+  const commit = await git(repositoryRoot, 'rev-parse', 'HEAD');
+  source.commit = commit.trim();
+  source.clean = (await git(repositoryRoot, 'status', '--porcelain')) === '';
   first = await build(repositoryRoot, 'first', { HOME: folder('builder-user') });
   await secondCheckout();
   second.clean = (await git(second.checkout, 'status', '--porcelain')) === '';
@@ -481,15 +491,13 @@ describe('the candidate', () => {
     rethrow(built);
     const { record, tarball, contents, out } = first;
     const bytes = readFileSync(tarball);
-    const commit = await git(repositoryRoot, 'rev-parse', 'HEAD');
-    const changes = await git(repositoryRoot, 'status', '--porcelain');
     expect(readdirSync(out).toSorted()).toEqual(['candidate.json', record.file]);
     expect(record).toMatchObject({
       version,
       sha256: hash('sha256', bytes, 'hex'),
       integrity: `sha512-${hash('sha512', bytes, 'base64')}`,
-      sourceCommit: commit.trim(),
-      cleanCheckout: changes === '',
+      sourceCommit: source.commit,
+      cleanCheckout: source.clean,
       bunVersion: Bun.version,
     });
     expect(again.record.cleanCheckout).toBe(second.clean);
