@@ -364,19 +364,20 @@ it('a child agent called as a tool joins who the parent billed', async () => {
   });
 });
 
-it.each([
-  ['a known source', STEP, false, ['api-key', 'unknown'], ['api-key', 'plan']],
-  // The unknown the run settled with is its own, so the child's answer does not take it away.
-  ['an unknown one', { ...STEP, billing: undefined }, false, ['unknown'], ['plan', 'unknown']],
-  // A run recorded before sources were made calls nobody can name.
-  ['the four fields of an older record', STEP, true, ['unknown'], ['plan', 'unknown']],
-  // An older record holds zeros for a call that stated no usage.
-  ['the zeros of an older record', undefined, true, ['unknown'], ['plan', 'unknown']],
+describe.each([
+  ['a call joins', true],
   // A child whose call was refused made none, so the record goes back to what it was.
-  ['a known source, but makes no call,', STEP, false, ['api-key', 'unknown'], undefined],
-] as const)(
-  'a child that an approved call dispatches after its run settled on %s joins the record',
-  async (_name, usage, older, whileRunning, billing) => {
+  ['no call leaves', false],
+] as const)('a child of an approved call that makes %s a record settled with', (_child, calls) => {
+  it.each([
+    ['a known source', STEP, false, ['api-key', 'unknown'], ['api-key', 'plan']],
+    // The unknown the run settled with is its own, so the child's answer does not take it away.
+    ['an unknown one', { ...STEP, billing: undefined }, false, ['unknown'], ['plan', 'unknown']],
+    // A run recorded before sources were made calls nobody can name.
+    ['the four fields of an older run', STEP, true, ['unknown'], ['plan', 'unknown']],
+    // An older run's call that stated no usage reads as a new run that made no call does.
+    ['four fields and no counts', undefined, true, ['unknown'], ['plan', 'unknown']],
+  ] as const)('%s', async (_parent, usage, older, whileRunning, billing) => {
     const reached = Promise.withResolvers<void>();
     const gate = Promise.withResolvers<void>();
     const child = createAgent({
@@ -384,7 +385,7 @@ it.each([
       generate: async () => {
         reached.resolve();
         await gate.promise;
-        if (billing === undefined) throw new Error('The call was refused.');
+        if (!calls) throw new Error('The call was refused.');
         return { content: 'Child.', toolCalls: [], usage: { ...STEP, billing: 'plan' } };
       },
     });
@@ -453,10 +454,10 @@ it.each([
 
     expect(await recorded(bureau, task.id)).toEqual({
       ...before!,
-      ...(billing === undefined ? {} : { costIncomplete: true, billing: [...billing] }),
+      ...(calls ? { costIncomplete: true, billing: [...billing] } : {}),
     });
-  },
-);
+  });
+});
 
 it.each([
   ['neither made a call', [], ['api-key'], undefined],
