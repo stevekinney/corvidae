@@ -20,8 +20,12 @@
     { name: 'automatic', slidesPerView: 'auto' },
   ] as const;
 
-  let indexes = $state<Record<string, number>>({ single: 0, multiple: 0, automatic: 0 });
-  let changes = $state<Record<string, number[]>>({ single: [], multiple: [], automatic: [] });
+  let indexes = $state({ single: 0, multiple: 0, automatic: 0 });
+  let changes = $state<{ single: number[]; multiple: number[]; automatic: number[] }>({
+    single: [],
+    multiple: [],
+    automatic: [],
+  });
 
   const views = [
     { value: 'editor', label: 'Editor', body: 'Editor panel.' },
