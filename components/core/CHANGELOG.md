@@ -2,7 +2,7 @@
 
 ## 0.44.0
 
-- A `GroupedListItem` action accepts `variant: 'ghost-danger'` and an `icon`, drawn before its label and hidden from assistive technology. On a narrow row, a `ghost-danger` action that starts a line has its icon on the text edge.
+- A `GroupedListItem` action accepts `variant: 'ghost-danger'` and an `icon`, drawn before its label and hidden from assistive technology. On a narrow row, a `ghost-danger` action that starts a line has its icon on the text edge; in forced colors, where it draws a border, the border is on the text edge.
 - A `WorkerList` action accepts `destructive`, which draws it as ghost-danger, and `icon`. A Worker accepts `standing: { label, tone }`, the host's words and dot tone in place of the status's. It is display only.
 - `Skeleton`'s `grouped` rows draw the leading slot with `timed` too, so the bars start where the loaded text does. It accepts `leadingKind`, as `GroupedListItem` does.
 - In a time-led `GroupedList`, an `action` button with words shares the name's first baseline.

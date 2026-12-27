@@ -29,7 +29,7 @@ function paint(control: Locator) {
 
 /**
  * Where a row's action sits against its title, along the start edge of the writing direction: how
- * far the icon is from the text edge, whether the button starts a line, the gap to the button
+ * far the icon and the border are from the text edge, whether the button starts a line, the gap to the button
  * before it, and how much room is left for the focus ring inside the group.
  */
 function placement(control: Locator) {
@@ -61,6 +61,7 @@ function placement(control: Locator) {
     const group = row.closest('.cinder-grouped-list__group')!;
     return {
       icon: start(button.querySelector('svg')!) - start(row.querySelector('[class*="__title"]')!),
+      border: start(button) - start(row.querySelector('[class*="__title"]')!),
       startsLine: before === undefined,
       gap: before === undefined ? undefined : start(button) - end(before),
       room: start(button) - start(group),
@@ -158,6 +159,26 @@ test('at 240px a wrapped action is measured as starting its own line', async ({ 
   const placed = await placement(danger(page, 'pair'));
   expect(placed.startsLine).toBe(true);
 });
+
+// Forced colors draws the border, which is then what the eye reads as the start of the action.
+for (const direction of ['ltr', 'rtl'] as const) {
+  for (const width of [320, 390]) {
+    test(`under forced colors at ${width}px, ${direction}, the border starts on the text edge`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await open(page, width);
+      await page.evaluate((dir) => {
+        document.documentElement.dir = dir;
+      }, direction);
+      const control = danger(page, 'alone');
+      await expect(control).not.toHaveCSS('border-top-width', '0px');
+      const placed = await placement(control);
+      expect(placed.startsLine).toBe(true);
+      expect(Math.abs(placed.border)).toBeLessThanOrEqual(0.5);
+    });
+  }
+}
 
 test('under forced colors the icon and the words still carry the action', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });

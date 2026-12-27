@@ -1920,6 +1920,12 @@
   }
 
   @media (forced-colors: active) {
+    /* Forced colors draws an action's border, so a narrow row's `ghost-danger` action is not pulled
+       back: the border sits on the text edge, not the icon (COR-3649). */
+    .cinder-grouped-list-item__actions {
+      --_cinder-grouped-list-item-action-pull: 0px;
+    }
+
     .cinder-grouped-list-item__link:focus-visible::after,
     .cinder-grouped-list-item:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
