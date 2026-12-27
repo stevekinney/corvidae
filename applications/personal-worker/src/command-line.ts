@@ -12,6 +12,7 @@ import type { ConnectionCommandName } from './connection-commands.ts';
 import type { ConnectionPorts } from './connection-session.ts';
 import type { WorkerTransport } from './controller-client.ts';
 import type { CredentialInput, StartDeadline } from './credential-input.ts';
+import { requireVerifiedCertificates } from './environment-configuration.ts';
 import { CommandFailure, errorCode, exitCodes } from './failure.ts';
 import {
   findDefaultHome,
@@ -29,8 +30,7 @@ import type { PairingPorts } from './pairing-commands.ts';
 import type { SignalSource } from './run.ts';
 
 /**
- * A command added to the foundation, such as foreground start or
- * diagnostics. It runs against an existing installation and takes no arguments beyond `--home`.
+ * A command added to the foundation. It runs against an existing installation and takes no arguments beyond `--home`.
  *
  * @internal No shipped command uses it yet; the tests do.
  */
@@ -274,6 +274,7 @@ async function runForeground(
   const { listenForStops, startWorker, workerSettings } = await import('./run.ts');
   const settings = workerSettings(parsed, dependencies.input);
   const { home, installation } = installedAt(selection);
+  requireVerifiedCertificates();
   const stops = listenForStops(dependencies.foreground?.signalSource ?? process);
   const guard = await acquireGuard(join(home, instanceGuardFileName), dependencies.guard);
   try {

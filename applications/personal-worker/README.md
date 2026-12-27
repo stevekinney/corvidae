@@ -204,7 +204,7 @@ corvidae-worker disconnect --provider chatgpt
 
 `connect --provider openai` takes an API key from a prompt without echo, from `--key-stdin` or from `--key-fd <n>`, never from an argument. It does not call the provider; `models` is what proves the key.
 
-`connections` reports each provider on its own, from what is stored here; it does not ask the provider. `models` is the only command that calls the provider, once, on the connection named. A failure is never answered by trying the other one.
+`connections` reports each provider on its own, from what is stored here; it does not ask the provider. `models` calls the provider once, on the connection named; the only other command that calls a model provider is `run`. A failure is never answered by trying the other one.
 
 | State | Meaning | What to do |
 | --- | --- | --- |

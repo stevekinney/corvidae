@@ -12,12 +12,10 @@ import {
   bypassProxyForLoopback,
   readContainerEnvironment,
   readHomeEnvironment,
-  requireVerifiedCertificates,
 } from './environment-configuration.ts';
 import { inspectPath } from './host-profile.ts';
 
 bypassProxyForLoopback();
-requireVerifiedCertificates();
 
 // A reader that has gone is not a crash. On standard output whoever waits for the write is told; on
 // standard error nobody is left to tell, and the command's exit code stands.

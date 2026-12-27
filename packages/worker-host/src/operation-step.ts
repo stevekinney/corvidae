@@ -20,6 +20,8 @@ const MODEL_STEP_KEY_PREFIX = 'worker-host:model-step:';
 /**
  * The step of `operationId`: the name without its attempt. A workflow ID or a step may hold colons,
  * so only the last field is read. An operation of any other form is a step of its own.
+ *
+ * @internal Exported for its test, which holds it to the identifiers a real Weft retry makes.
  */
 export function stepOf(operationId: string): string {
   const attempt = operationId.startsWith(ATTEMPT_PREFIX) ? /^(.+):\d+$/s.exec(operationId) : null;

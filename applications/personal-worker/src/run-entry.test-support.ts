@@ -10,16 +10,12 @@ import { homedir } from 'node:os';
 
 import { runCommandLine } from './command-line.ts';
 import { createCredentialInput, startDeadline } from './credential-input.ts';
-import {
-  bypassProxyForLoopback,
-  requireVerifiedCertificates,
-} from './environment-configuration.ts';
+import { bypassProxyForLoopback } from './environment-configuration.ts';
 import { personalMachine } from './worker.test-support.ts';
 
 const [server, ...argumentList] = Bun.argv.slice(2);
 
 bypassProxyForLoopback();
-requireVerifiedCertificates();
 
 process.exitCode = await runCommandLine(argumentList, {
   environment: {},

@@ -384,7 +384,8 @@ async function createWorld() {
       .map((line) => SemanticEventV2Schema.parse(JSON.parse(line)));
   }
 
-  function leaked(): string[] {
+  /** Where each of these texts can be read, outside the credential stores. */
+  function placesOf(texts: readonly string[]): string[] {
     const files = ['receipts.jsonl', 'enrollment.sqlite', 'enrollment.sqlite-wal']
       .map((name) => join(home, name))
       .filter((path) => existsSync(path));
@@ -392,11 +393,12 @@ async function createWorld() {
       ['printed', printed.join('\n')],
       ...files.map((path): [string, string] => [path, readFileSync(path, 'latin1')]),
     ];
-    const secrets = [ENGINE_KEY, API_KEY, PROMPT, ANSWER, ...world.issuer.issuedTokens];
-    return places.flatMap(([where, text]) =>
-      secrets.filter((secret) => text.includes(secret)).map(() => where),
+    return places.flatMap(([where, content]) =>
+      texts.filter((text) => content.includes(text)).map(() => where),
     );
   }
+  const leaked = () =>
+    placesOf([ENGINE_KEY, API_KEY, PROMPT, ANSWER, ...world.issuer.issuedTokens]);
 
   expect(await command(['init'])).toMatchObject({ code: 0 });
   return {
@@ -420,6 +422,7 @@ async function createWorld() {
     claimOf,
     receiptsPath,
     receipts,
+    placesOf,
     leaked,
     locked: () => existsSync(join(home, 'instance.lock')),
     ask(provider: Provider, claim: unknown, changes: Partial<ModelInput> = {}) {
@@ -588,6 +591,10 @@ for (const provider of providers)
       expect(await worker.finished).toMatchObject({ code: 0, errors: '' });
       expect(world.locked()).toBe(false);
       expect(world.receipts().at(-1)).toMatchObject({ observationId: last.operationId });
+      // The scan reads every one of these places: what is meant to be there is found.
+      const places = world.placesOf([last.operationId]).join('\n');
+      for (const place of ['printed', 'receipts.jsonl', 'enrollment.sqlite'])
+        expect(places).toContain(place);
       expect(world.leaked()).toEqual([]);
     }),
   );
@@ -638,6 +645,7 @@ const renewal = await scenario(async () => {
     earliest_refresh_at: undefined,
   });
   expect(await world.connect('chatgpt')).toMatchObject({ code: 0 });
+  expect(await world.connect('openai')).toMatchObject({ code: 0 });
   const worker = await world.ready('chatgpt');
   const claim = world.claimOf(worker.seen.output);
   world.world.issuer.state.onToken = () =>
@@ -651,6 +659,8 @@ const renewal = await scenario(async () => {
   expect(world.receipts()).toEqual([]);
   // The rejection is recorded with the sign-in, so the next start says so at once.
   expect(await world.run('chatgpt').finished).toMatchObject({ code: 6, output: '' });
+  // It is no block, which would hold for both.
+  expect(await stop(await world.ready('openai'))).toMatchObject({ code: 0, errors: '' });
 });
 
 // AC5. Nothing here may reach the engine.
@@ -686,6 +696,8 @@ const unready = await scenario(async () => {
   const container = await invoke(
     [...world.runArguments('openai', engine), '--key-stdin', '--home', world.home],
     {
+      // Never this process's own signals, which would then no longer end it.
+      foreground: { signalSource: { on: () => undefined } },
       connections: {
         fetch: () => Promise.reject(new Error('No request should be made.')),
         openPage: () => Promise.reject(new Error('No browser should open.')),
