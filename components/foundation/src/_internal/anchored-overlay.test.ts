@@ -90,6 +90,7 @@ mock.module('@floating-ui/dom', () => ({
 }));
 
 const { cleanup, render, screen, waitFor } = await import('@testing-library/svelte');
+const { settled } = await import('svelte');
 const { default: AnchoredOverlayBoundaryFixture } =
   await import('../test/fixtures/anchored-overlay-boundary-fixture.svelte');
 
@@ -347,6 +348,27 @@ describe('anchored overlay coordinate mode', () => {
     await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
     await waitFor(() => expect(panel.getAttribute('style')).toBe(found));
     expect(measured).not.toBe(found);
+  });
+
+  test('leaves no measuring style behind on a size overlay closed while it measures', async () => {
+    let release = () => {};
+    computePositionSpy.mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return { x: 21, y: 777, placement: 'bottom-start', middlewareData: {} };
+    });
+    const view = render(AnchoredOverlayBoundaryFixture);
+    const panel = screen.getByTestId('panel');
+    const styles = () => [panel.style.position, panel.style.left, panel.style.top];
+    await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
+    expect(styles()).toEqual(['fixed', '0px', '0px']);
+
+    await view.rerender({ open: false });
+    expect(styles()).toEqual(['', '', '']);
+    release();
+    await settled();
+    expect(styles()).toEqual(['', '', '']);
   });
 
   test('writes a first position in the mode the panel is in, inside a dialog', async () => {

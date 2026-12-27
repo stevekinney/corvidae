@@ -37,6 +37,52 @@ const record = (page: Page) =>
     requestAnimationFrame(tick);
   });
 
+// A policy without `'unsafe-inline'` styles refuses a `style` attribute that script sets, so a
+// position put back that way is lost.
+const POLICY = "script-src 'self' 'unsafe-inline'; style-src 'self'";
+
+test('a popover is placed under a style-src policy, which it never breaks', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await resizeAndSettle(page, { width: 1280, height: 720 });
+  await page.route(
+    (url) => url.pathname === new URL(fixtureRoute('popover-in-modal'), url).pathname,
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        headers: { ...response.headers(), 'content-security-policy': POLICY },
+      });
+    },
+  );
+  await page.goto(fixtureRoute('popover-in-modal'), { waitUntil: 'load' });
+  await page.getByRole('button', { name: 'Open center bottom', exact: true }).click();
+  const trigger = page.getByRole('button', { name: 'Show hours', exact: true });
+  await expect(trigger).toBeVisible();
+  // Only what opening the popover breaks.
+  await page.evaluate(() => {
+    const violations: string[] = [];
+    Object.assign(window, { violations });
+    document.addEventListener('securitypolicyviolation', (event) =>
+      violations.push(event.violatedDirective),
+    );
+  });
+  await record(page);
+  await trigger.click();
+  await page.waitForFunction(
+    (frames) => (window as unknown as { painted: Box[] }).painted.length >= frames,
+    FRAMES,
+  );
+  const [x, y, width] = await page.evaluate(() =>
+    (window as unknown as { painted: Box[] }).painted.at(-1)!,
+  );
+  const button = (await trigger.boundingBox())!;
+  expect(Math.abs(x + width / 2 - (button.x + button.width / 2)), 'centred').toBeLessThanOrEqual(1);
+  expect(Math.abs(y - (button.y + button.height + 8)), 'below its trigger').toBeLessThanOrEqual(1);
+  expect(
+    await page.evaluate(() => (window as unknown as { violations: string[] }).violations),
+  ).toEqual([]);
+});
+
 for (const align of ['center', 'end'] as const) {
   for (const placement of ['bottom', 'top'] as const) {
     test(`a popover ${placement} of a ${align} trigger in a Modal is painted only where it settles`, async ({

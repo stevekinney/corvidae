@@ -185,6 +185,27 @@ function writeWhileMeasuring(panel: HTMLElement, change: () => void): void {
   state.left = panel.getAttribute('style');
 }
 
+/**
+ * Puts a panel's own style back, unless something else has written there since the last measuring
+ * change. It goes back through the CSS object model: a `style-src` policy without
+ * `'unsafe-inline'` refuses a `style` attribute that script sets.
+ */
+function putBack(panel: HTMLElement, state: Measuring): void {
+  if (panel.getAttribute('style') === state.left) {
+    if (state.found === null) panel.removeAttribute('style');
+    else panel.style.cssText = state.found;
+  }
+  state.left = undefined;
+}
+
+/** Ends a panel's measurements where they stand, for an overlay that closes in the middle of one. */
+function stopMeasuring(panel: HTMLElement): void {
+  const state = measuring.get(panel);
+  if (!state) return;
+  putBack(panel, state);
+  measuring.delete(panel);
+}
+
 /** How many times a panel may change size under its new coordinates before `autoUpdate` takes over. */
 const SETTLING_ROUNDS = 12;
 
@@ -229,14 +250,7 @@ async function measureAsWritten<T extends { x: number; y: number }>(
     return result;
   } finally {
     state.count -= 1;
-    if (state.count === 0) {
-      // Anything written since the last measuring change stays.
-      if (panel.getAttribute('style') === state.left) {
-        if (state.found === null) panel.removeAttribute('style');
-        else panel.setAttribute('style', state.found);
-      }
-      state.left = undefined;
-    }
+    if (state.count === 0) putBack(panel, state);
   }
 }
 
@@ -430,6 +444,9 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
       cancelled = true;
       stopAutoUpdate?.();
       boundaryResizeObserver?.disconnect();
+      // Before anything else changes the style, so the measuring one is still recognised.
+      // Before anything else changes the style, so the measuring one is still recognised.
+      stopMeasuring(panel);
       panel.style.removeProperty('max-block-size');
       positionReady = false;
       positionStyle = '';
