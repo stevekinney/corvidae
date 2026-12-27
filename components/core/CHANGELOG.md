@@ -37,6 +37,7 @@
 - `PasskeyList` lists passkeys, adds one through `onAdd` and removes one through a form, after a confirmation that names the ways to sign in that would remain. It refuses the last one.
 - `SessionList` lists where a person is signed in, marks the current session, and ends one session or all the others through forms.
 - A popover, tooltip or other anchored panel in a `Modal` or `Drawer` is placed right the first time. Its first position was off by the dialog's own offset until a second pass moved it.
+- A popover no longer jumps between two places for as long as it is open. It is now as wide as its content, up to its cap, wherever it lands, so one near an edge is no longer squeezed narrow.
 
 ## 0.43.0
 
