@@ -393,10 +393,14 @@ export function createExternalActiveRun(
         throw new Error('This external runner cannot recover an active turn.');
       for await (const event of turn) {
         if (event.type === 'tool-start') {
+          assumeCall();
           announceTool(event.call);
           continue;
         }
-        if (event.type === 'text-delta') continue;
+        if (event.type === 'text-delta') {
+          assumeCall();
+          continue;
+        }
         if (event.type === 'call') {
           recordCall(event.billing);
           continue;
@@ -477,7 +481,7 @@ export function createExternalActiveRun(
     );
   }
 
-  /** An answer or a tool use came from some model call, even when the runner stated none. */
+  /** An answer or a tool use, begun or whole, came from some model call, even one never stated. */
   function assumeCall(): void {
     if (runState.billing === undefined || runState.billing.length === 0) recordCall('unknown');
   }

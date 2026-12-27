@@ -171,6 +171,52 @@ describe('createExternalActiveRun', () => {
       } as never);
     });
 
+    // A runner that states no call and only streams, as Copilot's does while a reply is written.
+    describe.each([
+      ['partial text', { type: 'text-delta', delta: 'hel' }],
+      ['a tool that started', { type: 'tool-start', call }],
+    ] as Array<[string, ExternalTurnEvent]>)('%s before the turn ends', (_name, partial) => {
+      it.each(['fails', 'is canceled'])('records one unknown call when it %s', async (ending) => {
+        const streamed = Promise.withResolvers<void>();
+        const usages: unknown[] = [];
+        const run = createExternalActiveRun(
+          {
+            name: 'partial',
+            async *runTurn({ signal }) {
+              yield partial;
+              yield partial;
+              if (ending === 'fails') throw new Error('The runtime went away.');
+              streamed.resolve();
+              await new Promise((resolve) => signal.addEventListener('abort', resolve));
+            },
+          },
+          { runId: 'run-partial', message: 'go', conversation: conversationWithUserTurn('go') },
+        );
+        run.addEventListener('usage.accumulated', (event) => usages.push(event));
+        if (ending === 'is canceled') {
+          await streamed.promise;
+          run.abort('stop');
+        }
+        const result = await run.result;
+        expect(result.finishReason).toBe(ending === 'fails' ? 'error' : 'aborted');
+        expect(result.accounting).toStrictEqual({
+          costIncomplete: true,
+          billing: ['unknown'],
+          tokensUnstated: true,
+        });
+        expect(usages).toHaveLength(1);
+      });
+    });
+
+    it('a call stated before its partial text is the only one recorded', async () => {
+      const accounting = await accountingOf([
+        { type: 'call', billing: 'plan' },
+        { type: 'text-delta', delta: 'hel' },
+        { type: 'tool-start', call },
+      ]);
+      expect(accounting?.billing).toEqual(['plan']);
+    });
+
     it('a turn that sent nothing records no accounting', async () => {
       expect(await accountingOf([{ type: 'state', state: { threadId: 't' } }])).toBeUndefined();
     });
