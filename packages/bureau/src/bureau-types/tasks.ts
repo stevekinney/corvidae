@@ -1,3 +1,4 @@
+import type { Principal } from '@lostgradient/backchannel';
 import type { Subscription } from '@lostgradient/lifecycle';
 import type {
   DurableEventEnvelope,
@@ -302,6 +303,11 @@ export interface TaskRespondRequest {
    * recorded as resolved by, and the caller the receipt belongs to.
    */
   readonly principal: string;
+  /**
+   * The verified principal behind `principal`, which `BureauOptions.approvalAuthority` decides an
+   * approval from. A host takes it from the caller's credential, never from a request payload.
+   */
+  readonly reviewer?: Principal | undefined;
   /**
    * Answer as an operator: another owner's human-input waits may be answered, and an approval of
    * a task `principal` does not own is answered as a missing task. Omitted, only the task's owner

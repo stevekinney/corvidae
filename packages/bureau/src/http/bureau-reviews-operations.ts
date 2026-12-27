@@ -55,7 +55,10 @@ import {
   ReviewAnswerInvalidError,
   ReviewRoundChangedError,
 } from '../bureau-errors.ts';
-import type { Bureau } from '../bureau-types/facade.ts';
+import { type ApprovalAccess, isApproval } from '../approval-authority.ts';
+import { ANONYMOUS_LOCAL_OWNER } from '../owner-of-record.ts';
+import { recordedStarter, type RunStarter, startedByField } from '../run-starter.ts';
+import type { Bureau, BureauInternals } from '../bureau-types/facade.ts';
 import type {
   PendingReview,
   PendingToolApprovalReview,
@@ -106,6 +109,10 @@ export type BureauReviewsOperationHost = {
    * reviews on it, so the engine's pending ones, listed among them by time, are put on it too.
    */
   readonly displayClock?: Bureau['displayClock'];
+  /** Who reads and answers approvals, for a Bureau with `BureauOptions.approvalAuthority`. */
+  readonly approvals?: BureauInternals['approvals'];
+  /** How a run began, which a review of one a person did not begin carries as `caller`. */
+  readonly runStarter?: BureauInternals['runStarter'];
 } & BureauOwnershipHost;
 
 /** How many running agent runs one `engine.list` page reads. */
@@ -227,6 +234,11 @@ const reviewCommonFields = {
   resolvedAt: z.number().optional(),
   /** Present once the review has left the queue. */
   resolution: bureauResolutionSchema.optional(),
+  /**
+   * Present when an API key or an A2A caller began the review's run, itself or through a goal, a
+   * schedule or a workflow it made; absent for a run a person began. It names no one.
+   */
+  caller: z.object({}).optional(),
 };
 
 const operationSchema = z.discriminatedUnion('kind', [
@@ -766,6 +778,71 @@ async function mayAccessReview(
   return host.ownership.mayAccess({ principal, resourceOwner, operatorScope });
 }
 
+/**
+ * What `BureauOptions.approvalAuthority` lets `principal` do with a review: `owner` when the
+ * review's owner and the operator scopes decide, which is every question, and every approval of a
+ * Bureau without the option.
+ */
+async function approvalAccessOf(
+  host: BureauReviewsOperationHost,
+  principal: Principal,
+  review: PendingReview & ReviewResolutionFields,
+  /** The owner a decided review's record names, which outlives the run's own record. */
+  recordedOwner?: string,
+): Promise<ApprovalAccess> {
+  if (host.approvals === undefined || !isApproval(review)) return 'owner';
+  if (review.status === 'pending') return host.approvals.access(review.runId, principal);
+  return host.approvals.access(review.runId, principal, {
+    owner: recordedOwner ?? (await host.ownership.runOwner(review.runId)) ?? ANONYMOUS_LOCAL_OWNER,
+    agentName: review.agentName,
+    startedBy: review.startedBy ?? (await host.runStarter?.(review.runId)),
+  });
+}
+
+/**
+ * Whether `principal` reads `review`. An approval nobody may answer is read once it is decided, by
+ * the person who decided it.
+ */
+async function mayReadReview(
+  host: BureauReviewsOperationHost,
+  principal: Principal,
+  review: PendingReview & ReviewResolutionFields,
+  recordedOwner?: string,
+): Promise<boolean> {
+  const access = await approvalAccessOf(host, principal, review, recordedOwner);
+  if (access === 'accepted') return true;
+  if (access === 'refused') return false;
+  if (access === 'closed') {
+    return (
+      review.status !== 'pending' &&
+      principal.method !== 'api-key' &&
+      review.resolvedBy !== undefined &&
+      review.resolvedBy === ownerOfPrincipal(principal)
+    );
+  }
+  const owned =
+    recordedOwner === undefined
+      ? await mayAccessReview(host, principal, review.runId, 'bureau.reviews:read')
+      : host.ownership.mayAccess({
+          principal,
+          resourceOwner: recordedOwner,
+          operatorScope: 'bureau.reviews:read',
+        });
+  return owned || (await mayAccessReviewedOtherOwner(host, review));
+}
+
+/** How the run of a pending review began; `undefined` when a person began it, or it cannot be read. */
+async function starterOfPending(
+  host: BureauReviewsOperationHost,
+  review: PendingReview,
+): Promise<RunStarter | undefined> {
+  try {
+    return await host.runStarter?.(review.runId);
+  } catch {
+    return undefined;
+  }
+}
+
 async function mayReadPolicy(
   host: BureauReviewsOperationHost,
   principal: Principal,
@@ -798,8 +875,18 @@ async function mayAccessReviewedOtherOwner(
 async function projectAuthorizedReview(
   host: BureauReviewsOperationHost,
   review: PendingReview & ReviewResolutionFields,
+  startedBy: RunStarter | undefined,
 ): Promise<z.input<typeof bureauReviewSchema>> {
   const projected = projectReview(review);
+  if (startedBy !== undefined) projected.caller = {};
+  // A run an API key began keeps no permission past the call it asks about.
+  if (
+    projected.kind === 'human-wait' &&
+    projected.child?.rememberScope !== undefined &&
+    (await host.approvals?.isKeyRun(review.runId)) === true
+  ) {
+    delete projected.child.rememberScope;
+  }
   const policy = host.reviewPolicy;
   if (review.kind === 'tool-approval' && projected.kind === 'tool-approval') {
     const protectedReview = policy?.matches(review) ?? false;
@@ -1027,6 +1114,7 @@ function reviewOfResolved(resolved: ResolvedReview): PendingReview & ReviewResol
     ...(resolved.decisionSurface === undefined
       ? {}
       : { decisionSurface: resolved.decisionSurface }),
+    ...startedByField(resolved.startedBy),
   };
 }
 
@@ -1079,8 +1167,7 @@ export const reviewsListOperation = defineOperation<
       const pending = await pendingReviewsOfEveryProcess(host.reviews);
       const visible = await Promise.all(
         pending.map(async (review) =>
-          ((await mayAccessReview(host, principal, review.runId, 'bureau.reviews:read')) ||
-            (await mayAccessReviewedOtherOwner(host, review))) &&
+          (await mayReadReview(host, principal, review)) &&
           (await mayReadPolicy(host, principal, review))
             ? review
             : undefined,
@@ -1092,7 +1179,7 @@ export const reviewsListOperation = defineOperation<
           at: review.requestedAt,
           source: 'bureau',
           id: review.id,
-          item: await projectAuthorizedReview(host, review),
+          item: await projectAuthorizedReview(host, review, await starterOfPending(host, review)),
         });
       }
     } else {
@@ -1102,19 +1189,20 @@ export const reviewsListOperation = defineOperation<
         )) ?? [];
       for (const record of resolved) {
         // The owner of record, kept with the record, decides: the run may be gone by now.
-        const allowed = host.ownership.mayAccess({
-          principal,
-          resourceOwner: record.owner,
-          operatorScope: 'bureau.reviews:read',
-        });
         const authorized = await authorizedResolvedReview(host, principal, record);
-        if (!authorized || (!allowed && !(await mayAccessReviewedOtherOwner(host, authorized))))
+        if (!authorized || !(await mayReadReview(host, principal, authorized, record.owner)))
           continue;
         include({
           at: record.decidedAt,
           source: 'bureau',
           id: record.review.id,
-          item: await projectAuthorizedReview(host, authorized),
+          item: await projectAuthorizedReview(
+            host,
+            authorized,
+            host.approvals === undefined
+              ? record.startedBy
+              : recordedStarter(record.startedBy, record.owner),
+          ),
         });
       }
     }
@@ -1214,13 +1302,16 @@ export const reviewsGetOperation = defineOperation<
     const review = await host.reviews.get(input.id);
     if (
       review === undefined ||
-      (!(await mayAccessReview(host, principal, review.runId, 'bureau.reviews:read')) &&
-        !(await mayAccessReviewedOtherOwner(host, review))) ||
+      !(await mayReadReview(host, principal, review)) ||
       !(await mayReadPolicy(host, principal, review))
     ) {
       throw reviewNotFound(input.id);
     }
-    return projectAuthorizedReview(host, review);
+    return projectAuthorizedReview(
+      host,
+      review,
+      review.startedBy ?? (await starterOfPending(host, review)),
+    );
   },
 });
 
@@ -1339,13 +1430,22 @@ export const reviewsResolveOperation = defineOperation<
     // not resolve this review is told exactly what a caller naming a missing id
     // is told. Resolving writes the audit entry, so a denial writes none.
     const review = await host.reviews.get(input.id);
-    if (
-      review === undefined ||
-      (!(await mayAccessReview(host, principal, review.runId, 'bureau.reviews:resolve')) &&
-        !(await mayAccessReviewedOtherOwner(host, review)))
-    ) {
-      throw reviewNotFound(input.id);
+    if (review === undefined) throw reviewNotFound(input.id);
+    const access = await approvalAccessOf(host, principal, review);
+    if (access === 'closed' && review.status === 'pending') {
+      // Nobody may answer it, so trying to closes the call: the Bureau does that, and refuses.
+      try {
+        await host.approvals?.assertMayDecide({ id: review.id, reviewer: principal }, review);
+      } catch {
+        // The refusal below is the one a missing review gets.
+      }
     }
+    const allowed =
+      access === 'accepted' ||
+      (access === 'owner' &&
+        ((await mayAccessReview(host, principal, review.runId, 'bureau.reviews:resolve')) ||
+          (await mayAccessReviewedOtherOwner(host, review))));
+    if (!allowed) throw reviewNotFound(input.id);
     if (
       host.reviewPolicy?.matches(review) &&
       !(await host.reviewPolicy.mayDecide(review, principal))
@@ -1354,8 +1454,8 @@ export const reviewsResolveOperation = defineOperation<
     }
     if (
       input.remember === true &&
-      review.kind !== 'tool-approval' &&
-      !(review.kind === 'human-wait' && review.child?.rememberScope !== undefined)
+      ((review.kind !== 'tool-approval' && review.child?.rememberScope === undefined) ||
+        (await host.approvals?.isKeyRun(review.runId)) === true)
     ) {
       const fault: OperationFault = {
         code: 'Unprocessable',
@@ -1403,19 +1503,17 @@ export const reviewsResolveOperation = defineOperation<
         id: input.id,
         decision: input.decision,
         principal: actor,
-        ...(host.reviewPolicy?.matches(review)
+        reviewer: principal,
+        ...(host.reviewPolicy?.matches(review) === true &&
+        principal.method !== 'unauthenticated' &&
+        principal.workspace !== undefined
           ? {
-              reviewer: principal,
-              ...(principal.method !== 'unauthenticated' && principal.workspace !== undefined
-                ? {
-                    reviewerProvenance: {
-                      actorId: principal.workspace.actorId,
-                      workspaceId: principal.workspace.workspaceId,
-                      transport,
-                      ...(panelUri === undefined ? {} : { panelUri }),
-                    },
-                  }
-                : {}),
+              reviewerProvenance: {
+                actorId: principal.workspace.actorId,
+                workspaceId: principal.workspace.workspaceId,
+                transport,
+                ...(panelUri === undefined ? {} : { panelUri }),
+              },
             }
           : {}),
         ...(input.reason === undefined ? {} : { reason: input.reason }),

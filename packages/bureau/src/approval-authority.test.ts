@@ -23,6 +23,7 @@ import {
   KEY_OWNER,
   memberOf,
   person,
+  serveCallers,
   startAsKey,
 } from './testing/approval-authority.test-support.ts';
 
@@ -230,8 +231,213 @@ describe('who answers an approval', () => {
   });
 });
 
+describe('every path that carries a decision', () => {
+  // A key's run is owned by whoever the key stands for, so these keys own the run they answer for.
+  const owner = 'owner:admin';
+  const callers = {
+    key: memberOf('service', { method: 'api-key', owner, actorKind: 'service' }),
+    'administrator-key': memberOf('admin', { method: 'api-key', owner, manages: true }),
+    member: memberOf('member'),
+    administrator: memberOf('admin', { manages: true }),
+  };
+  const administrators: ApprovalAuthority = async (run) =>
+    run.startedBy === 'api-key'
+      ? {
+          mayAnswer: (principal) =>
+            principal.method !== 'unauthenticated' &&
+            principal.workspace?.capabilities.includes('workspace:manage') === true,
+          lifetimeMilliseconds: 24 * HOUR,
+        }
+      : undefined;
+
+  async function scene(startedBy: 'api-key' | undefined) {
+    const { charges, open } = await world({ authority: administrators });
+    const bureau = await open();
+    const run = await bureau.tasks.start('payer', 'Charge it', { principal: owner, startedBy });
+    const review = await approvalOf(bureau, run.id);
+    const child = await askForChild(bureau, run.id);
+    const session = await bureau.contexts.get(run.contextId);
+    const served = serveCallers(bureau, callers);
+    const resumeAsAgUi = async (who: string, interruptId: string) =>
+      (
+        await served.post(
+          who,
+          '/ag-ui/agents/payer/run',
+          {
+            threadId: session!.id,
+            runId: 'resume-1',
+            messages: [],
+            tools: [],
+            context: [],
+            state: {},
+            forwardedProps: {},
+            resume: [{ interruptId, status: 'resolved', payload: { decision: 'approve' } }],
+          },
+          { accept: 'text/event-stream' },
+        )
+      ).text();
+    return { bureau, charges, run, review, child, served, resumeAsAgUi };
+  }
+
+  for (const startedBy of ['api-key', undefined] as const) {
+    const whose = startedBy === undefined ? 'a person’s own run' : 'a run a key began';
+    for (const who of ['key', 'administrator-key', 'member'] as const) {
+      it(`refuses ${who} for ${whose}`, async () => {
+        const { bureau, charges, run, review, child, served, resumeAsAgUi } =
+          await scene(startedBy);
+
+        for (const { id } of [review, child]) {
+          const input = { id, decision: 'approve' };
+          const answered = await served.rpc(who, 'bureau.reviews.resolve', input);
+          expect(answered.error?.data?.httpStatus).toBe(404);
+          expect(await served.mcp(who, 'bureau.reviews.resolve', input)).toContain(
+            `No review with id`,
+          );
+          expect(await resumeAsAgUi(who, id)).not.toContain('"applied"');
+        }
+        for (const wait of [{ callId: 'charge-1' }, { signalName: 'child-approval' }]) {
+          const input = { taskId: run.id, messageId: `m-${who}`, decision: 'approve', ...wait };
+          const answered = await served.rpc(who, 'bureau.tasks.respond', input);
+          expect(answered.result).toBeUndefined();
+          expect(await served.mcp(who, 'bureau.tasks.respond', input)).toContain('isError');
+        }
+
+        expect(charges).toEqual([]);
+        expect(child.answers).toEqual([]);
+        for (const { id } of [review, child]) {
+          expect((await bureau.reviews.get(id))?.status).toBe('pending');
+        }
+        expect(await auditedDecisions(bureau, run.id)).toEqual([]);
+      });
+    }
+  }
+
+  it('takes an administrator’s through Reviews', async () => {
+    const { charges, review, child, served } = await scene('api-key');
+
+    for (const { id } of [child, review]) {
+      const answered = await served.rpc('administrator', 'bureau.reviews.resolve', {
+        id,
+        decision: 'approve',
+      });
+      expect(answered.error).toBeUndefined();
+    }
+
+    expect(charges).toEqual([4242]);
+    await waitUntil(() => child.answers.length === 1);
+    expect(child.answers).toEqual(['approve']);
+  });
+
+  it('takes an administrator’s through MCP', async () => {
+    const { charges, review, served } = await scene('api-key');
+    await served.mcp('administrator', 'bureau.reviews.resolve', {
+      id: review.id,
+      decision: 'approve',
+    });
+    expect(charges).toEqual([4242]);
+  });
+
+  it('takes the owner’s for their own run through the task', async () => {
+    const { charges, run, served } = await scene(undefined);
+    const answered = await served.rpc('administrator', 'bureau.tasks.respond', {
+      taskId: run.id,
+      messageId: 'm-1',
+      decision: 'approve',
+      callId: 'charge-1',
+    });
+    expect(answered.result).toMatchObject({ receipt: 'applied' });
+    expect(charges).toEqual([4242]);
+  });
+
+  it('cancels a run nobody may answer, whichever path tried', async () => {
+    for (const path of ['reviews', 'task', 'mcp', 'ag-ui'] as const) {
+      let closed = false;
+      const { charges, open } = await world({
+        authority: async (run) => (closed ? 'closed' : administrators(run)),
+      });
+      const bureau = await open();
+      const run = await bureau.tasks.start('payer', 'Charge it', {
+        principal: owner,
+        startedBy: 'api-key',
+      });
+      const { id } = await approvalOf(bureau, run.id);
+      const served = serveCallers(bureau, callers);
+      closed = true;
+
+      if (path === 'reviews') {
+        const answered = await served.rpc('administrator', 'bureau.reviews.resolve', {
+          id,
+          decision: 'approve',
+        });
+        expect(answered.error?.data?.httpStatus).toBe(404);
+      } else if (path === 'task') {
+        const answered = await served.rpc('administrator', 'bureau.tasks.respond', {
+          taskId: run.id,
+          messageId: 'm-1',
+          decision: 'approve',
+        });
+        expect(answered.error?.data?.httpStatus).toBe(404);
+      } else if (path === 'mcp') {
+        await served.mcp('administrator', 'bureau.reviews.resolve', { id, decision: 'approve' });
+      } else {
+        await served.post(
+          'administrator',
+          '/ag-ui/agents/payer/run',
+          {
+            threadId: run.contextId,
+            runId: 'resume-1',
+            messages: [],
+            tools: [],
+            context: [],
+            state: {},
+            forwardedProps: {},
+            resume: [{ interruptId: id, status: 'resolved', payload: { decision: 'approve' } }],
+          },
+          { accept: 'text/event-stream' },
+        );
+      }
+
+      expect((await bureau.tasks.get(run.id))?.status, path).toBe('canceled');
+      expect(bureau.reviews.list(), path).toEqual([]);
+      expect(charges, path).toEqual([]);
+    }
+  });
+});
+
 describe('a mode and a grant in a run a key began', () => {
   const owner = 'owner:admin';
+
+  it('are not made by a key that sets the mode of a chat it owns or shares', async () => {
+    const { open } = await world({ kind: 'file' });
+    const bureau = await open();
+    const served = serveCallers(bureau, {
+      key: memberOf('service', { method: 'api-key', owner }),
+      administrator: memberOf('admin', { owner }),
+    });
+    const { contextId } = await bureau.tasks.start('payer', 'Charge it', { principal: owner });
+    const steer = (who: string, commandId: string, permissionMode: string) =>
+      served.rpc(who, 'bureau.contexts.steer', { contextId, commandId, permissionMode });
+
+    expect((await steer('key', 'c-1', 'allow-all')).result).toMatchObject({
+      outcome: 'rejected',
+      failure: { reason: 'policy-denied' },
+    });
+    expect((await bureau.contexts.steering(contextId))?.permissionMode ?? null).toBeNull();
+    expect((await steer('key', 'c-2', 'read-only')).result?.outcome).toBe('accepted');
+    expect((await steer('administrator', 'c-3', 'allow-all')).result?.outcome).toBe('accepted');
+
+    // A branch a key makes of that chat asks as `on-changes`; one the person makes keeps the mode.
+    const branch = async (who: string) => {
+      const { result } = await served.rpc(who, 'bureau.contexts.fork', {
+        contextId,
+        commandId: `fork-${who}`,
+        throughMessageId: null,
+      });
+      return (await bureau.contexts.steering(result.contextId))?.permissionMode ?? null;
+    };
+    expect(await branch('key')).toBeNull();
+    expect(await branch('administrator')).toBe('allow-all');
+  });
 
   for (const loosened of ['is set to allow everything', 'remembers the tool'] as const) {
     it(`do not skip its approval in a chat that ${loosened}`, async () => {

@@ -61,6 +61,7 @@ import { recoveredRequestContextFromMetadata } from '../session-request-context'
 import type { SessionAgentRun } from '../runtime-composition-types';
 import { AGENT_SCHEDULE_WORKFLOW_TYPE } from '../workflow-schedule';
 import { CHILD_APPROVAL_ID_PREFIX } from '../child-approvals';
+import { startedByField, type RunStarter } from '../run-starter';
 
 /** The callables review records reads from elsewhere in `constructBureau`. */
 export interface ReviewRecordsPeers {
@@ -118,6 +119,8 @@ export interface ReviewRecordsPeers {
   ) => Promise<void>;
   /** Whether a run's approvals are answered by someone other than its caller. */
   readonly isKeyRun: (runId: string) => Promise<boolean>;
+  /** How a run began, when a person did not begin it. */
+  readonly runStarter: (runId: string) => Promise<RunStarter | undefined>;
   /** Returns the owner of a run. */
   readonly runOwner: (runId: string) => Promise<string | undefined>;
   /** Returns the steering state of a session. */
@@ -476,8 +479,10 @@ export function createReviewRecords<D extends AgentDefinitions>(
     decidedAt: number,
   ): Promise<void> {
     if (!payload.type.startsWith('review.')) return;
-    const resolved = resolvedReviewOfAudit(payload, decidedAt);
-    if (resolved === undefined) return;
+    const decided = resolvedReviewOfAudit(payload, decidedAt);
+    if (decided === undefined) return;
+    // Kept with the decision, so it is still known once the run's own record is gone.
+    const resolved = { ...decided, ...startedByField(await peers.runStarter(payload.runId)) };
     if (await core.resolvedReviewStore.record(resolved)) return;
     // A record already held is the same decision replayed, unless another decision won the review.
     const held = await core.resolvedReviewStore.get(resolved.review.id);
@@ -1180,6 +1185,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
         ...(found.answerDigest === undefined ? {} : { answerDigest: found.answerDigest }),
         ...(found.secretRefs === undefined ? {} : { secretRefs: found.secretRefs }),
         ...(found.decisionSurface === undefined ? {} : { decisionSurface: found.decisionSurface }),
+        ...startedByField(found.startedBy),
       };
     };
     if (!core.auditTrailInstance) return recorded();
@@ -1225,6 +1231,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
       ...(decision?.decisionSurface === undefined
         ? {}
         : { decisionSurface: decision.decisionSurface }),
+      ...startedByField((await core.resolvedReviewStore.get(id))?.startedBy),
     };
   }
 

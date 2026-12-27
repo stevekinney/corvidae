@@ -54,6 +54,7 @@ import {
   secretFieldsOfReview,
   secretReferenceFormOfInput,
 } from '../secret-answers.ts';
+import { isApprovalId } from '../approval-authority.ts';
 import type { TaskRegistry, TaskView } from '../task-registry.ts';
 import type {
   BureauReviews,
@@ -293,12 +294,12 @@ export function createTaskResponder(dependencies: TaskResponderDependencies): Ta
 
   /**
    * The wait this command addresses, or the refusal that says why none is. A caller that is not
-   * the owner is offered the human-input waits only.
+   * the owner is offered the questions only, never an approval, a child run's included.
    */
   function selectWait(task: TaskView, input: TasksRespondInput, isOwner: boolean): OpenWait {
     const offered = isOwner
       ? task.openWaits
-      : task.openWaits.filter((wait) => wait.kind === 'human-wait');
+      : task.openWaits.filter((wait) => !isApprovalId(wait.reviewId));
     // An answer that names the question it answers (`signalName`) was sent while that question was
     // open: when no such question is open now, it was answered or stopped waiting first, and the
     // refusal carries the token `bureau.reviews.resolve` gives a review already resolved (COR-2426).
@@ -439,12 +440,13 @@ export function createTaskResponder(dependencies: TaskResponderDependencies): Ta
   function parseRequest(request: TaskRespondRequest): {
     readonly input: TasksRespondInput;
     readonly principal: string;
+    readonly reviewer: TaskRespondRequest['reviewer'];
     readonly operator: boolean;
   } {
     if (request === null || typeof request !== 'object' || Array.isArray(request)) {
       throw invalid('request', '"request" must be an object');
     }
-    const { principal, operator, ...rest } = request;
+    const { principal, reviewer, operator, ...rest } = request;
     if (typeof principal !== 'string' || principal.trim() === '') {
       throw invalid('principal', '"principal" must be a non-empty string');
     }
@@ -456,11 +458,11 @@ export function createTaskResponder(dependencies: TaskResponderDependencies): Ta
       const [issue] = parsed.error.issues;
       throw invalid(issue?.path.join('.') ?? 'request', issue?.message ?? 'Invalid request');
     }
-    return { input: parsed.data, principal, operator: operator === true };
+    return { input: parsed.data, principal, reviewer, operator: operator === true };
   }
 
   async function respond(request: TaskRespondRequest): Promise<TaskRespondResult> {
-    const { input, principal: actor, operator } = parseRequest(request);
+    const { input, principal: actor, reviewer, operator } = parseRequest(request);
     const answerText =
       input.answer === undefined
         ? undefined
@@ -546,7 +548,8 @@ export function createTaskResponder(dependencies: TaskResponderDependencies): Ta
     const secretFields = addressed.kind === 'human-wait' ? secretFieldsOfReview(addressed) : [];
     const digest = digestOf(input, answerText, addressedReviewId, secretFields);
 
-    const flightKey = `${actor}\u0000${input.taskId}\u0000${input.messageId}\u0000${digest}`;
+    // One owner may stand for a key and a person, whose commands are decided apart.
+    const flightKey = `${actor}\u0000${reviewer?.method ?? ''}\u0000${input.taskId}\u0000${input.messageId}\u0000${digest}`;
     const running = inFlight.get(flightKey);
     if (running !== undefined) return running;
 
@@ -679,6 +682,7 @@ export function createTaskResponder(dependencies: TaskResponderDependencies): Ta
             id: reviewId,
             decision,
             principal: actor,
+            ...(reviewer === undefined ? {} : { reviewer }),
             ...(delivered !== undefined
               ? { payload: delivered.value }
               : answerText === undefined

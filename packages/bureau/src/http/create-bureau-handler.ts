@@ -432,6 +432,8 @@ export type BureauHandlerSource = Pick<
   readonly internals: Pick<
     BureauInternals,
     | 'hasExplicitId'
+    | 'approvals'
+    | 'runStarter'
     | 'reviewPolicy'
     | 'reviewedProvenance'
     | 'reviewedRunState'
@@ -1484,6 +1486,8 @@ export function buildBureauHandlerHost(
     ...(bureau.internals.reviewPolicy === undefined
       ? {}
       : { reviewPolicy: bureau.internals.reviewPolicy }),
+    ...(bureau.internals.approvals === undefined ? {} : { approvals: bureau.internals.approvals }),
+    runStarter: (runId) => bureau.internals.runStarter(runId),
     reviewedProvenance: bureau.internals.reviewedProvenance,
     reviewedRunState: bureau.internals.reviewedRunState,
     displayClock: bureau.displayClock,

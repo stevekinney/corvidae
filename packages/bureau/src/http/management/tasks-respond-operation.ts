@@ -142,6 +142,7 @@ export async function respondToTask(
     return await host.respond({
       ...input,
       principal: caller,
+      reviewer: principal,
       // The responder checks caller-owned receipts before task retention, then task ownership.
       operator: mayUseCrossOwnerScope(principal, 'bureau.tasks:write'),
     });

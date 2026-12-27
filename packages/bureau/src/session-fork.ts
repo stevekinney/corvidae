@@ -39,6 +39,7 @@ import {
 } from '@lostgradient/storage';
 
 import { type CommandLedger, createCommandLedger } from './command-ledger';
+import type { RunStarter } from './run-starter';
 import type { SteeringCommandAdmissionOutcome } from './steering';
 import { belongsToIncarnation, type TaskRecord } from './task-registry';
 import { getOwn } from 'conversationalist';
@@ -84,6 +85,11 @@ export interface ForkSessionRequest {
    * `null` to branch before the first message (the fork starts empty and records only its parent).
    */
   readonly throughMessageId: string | null;
+  /**
+   * How the branch is made, when a person does not make it ({@link RunStarter}). With
+   * `BureauOptions.approvalAuthority`, one an API key makes does not carry the `allow-all` mode.
+   */
+  readonly startedBy?: RunStarter | undefined;
 }
 
 /** What {@link BureauContexts.fork} answers, and what the ledger keeps for a retry. */

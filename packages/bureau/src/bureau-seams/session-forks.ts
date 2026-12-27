@@ -334,7 +334,13 @@ export function createSessionForks<D extends AgentDefinitions>(
         contextId: runtimeServices.identifiers.next('session'),
         override: parentRequest ?? parentSteering?.model ?? null,
         effort: parentSteering?.effort ?? null,
-        permissionMode: parentSteering?.permissionMode ?? null,
+        // No API key sets the mode that skips approvals, by a branch either.
+        permissionMode:
+          options.approvalAuthority !== undefined &&
+          request.startedBy === 'api-key' &&
+          parentSteering?.permissionMode === 'allow-all'
+            ? null
+            : (parentSteering?.permissionMode ?? null),
       });
     } catch (error) {
       if (error instanceof BureauLedgerConflictError) throw forkConflict(request);

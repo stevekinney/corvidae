@@ -2,7 +2,9 @@ import type { WorkspaceMembershipOptions } from '../http/workspace-principal.ts'
 import type { BureauWorkflows } from '../workflow-runtime';
 import type { DefinitionEditor, DefinitionReference } from '../definition-editor';
 import type { RunContributors } from '../run-contributors';
+import type { BureauApprovals } from '../approval-authority';
 import type { RunRefusal } from '../run-refusal';
+import type { RunStarter } from '../run-starter';
 import type { AgentExecutionDriver } from '../weft-execution-driver';
 import type { BureauWorkerDeployments } from '../worker-deployments';
 import type {
@@ -405,6 +407,15 @@ export interface BureauInternals {
    * `task-registry.ts`.
    */
   readonly taskRegistry: TaskRegistry;
+
+  /** Who reads and answers approvals, for a Bureau with {@link BureauOptions.approvalAuthority}. */
+  readonly approvals: BureauApprovals | undefined;
+
+  /**
+   * How a run began, as its record says; `undefined` for one a person began. With
+   * {@link BureauOptions.approvalAuthority}, an unmarked run owned by an API key reads `api-key`.
+   */
+  runStarter(runId: string): Promise<RunStarter | undefined>;
 
   /**
    * COR-1731 — what this Bureau is holding right now: the recovery outcome, the lifecycle, the

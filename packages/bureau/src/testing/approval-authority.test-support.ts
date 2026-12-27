@@ -24,6 +24,7 @@ import {
 } from '@lostgradient/operative';
 import { MemoryStorage, type Storage } from '@lostgradient/storage';
 import { waitUntil } from '@lostgradient/testing/wait-until';
+import { MCP_LEGACY_PROTOCOL_VERSION } from '@lostgradient/weft';
 import { createTool, createToolbox } from 'armorer';
 import { z } from 'zod';
 
@@ -34,6 +35,7 @@ import type { Bureau } from '../bureau-types/facade.ts';
 import type { BureauOptions } from '../bureau-types/options.ts';
 import type { PendingReview, ResolveReviewInput } from '../bureau-types/reviews.ts';
 import { createBureau } from '../create-bureau.ts';
+import { type BureauHandlerOptions, createBureauHandler } from '../http/create-bureau-handler.ts';
 import { ownerOfPrincipal } from '../http/owner-predicate.ts';
 import { agentFileDirectory } from '../sources/agent-file-directory.ts';
 import { agentFileText, KNOWN_MODEL } from './agent-file-fixtures.test-support.ts';
@@ -67,7 +69,7 @@ export function memberOf(
     readonly manages?: boolean;
     readonly actorKind?: 'user' | 'service';
   } = {},
-): Principal {
+): AuthenticatedPrincipal {
   return {
     ...(principalFromApiKey({ subject: actorId, scopes: [] }) as AuthenticatedPrincipal),
     method: options.method ?? 'browser-session',
@@ -252,6 +254,62 @@ export async function createApprovalWorld(options: ApprovalWorldOptions): Promis
       await open?.dispose();
       await rm(directory, { recursive: true, force: true });
     },
+  };
+}
+
+/** What a served operation answered: its result, or the fault's HTTP status and reason. */
+export type Answer = {
+  // Read back from the wire: each test asserts the shape it needs.
+  readonly result?: any;
+  readonly error?: {
+    readonly message: string;
+    readonly data?: { readonly httpStatus?: number; readonly reason?: string };
+  };
+};
+
+/** The Bureau's own handler, called as one of `callers` by name, over JSON-RPC, MCP or a raw request. */
+export function serveCallers(
+  bureau: Bureau<AgentDefinitions>,
+  callers: Readonly<Record<string, AuthenticatedPrincipal>>,
+  options: Partial<BureauHandlerOptions> = {},
+) {
+  const handler = createBureauHandler(bureau, {
+    agUi: {},
+    mcp: {},
+    ...options,
+    authenticateRequest: async (request) => {
+      const principal = callers[request.headers.get('x-caller') ?? ''];
+      return principal === undefined || principal.method === 'stdio-local'
+        ? new Response(null, { status: 401 })
+        : { method: principal.method, principal };
+    },
+  });
+  const post = (who: string, path: string, body: unknown, headers: Record<string, string> = {}) =>
+    handler(
+      new Request(`http://localhost${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-caller': who, ...headers },
+        body: JSON.stringify(body),
+      }),
+    );
+  return {
+    handler,
+    post,
+    rpc: async (who: string, method: string, params: unknown = {}): Promise<Answer> =>
+      (await post(who, '/jsonrpc', { jsonrpc: '2.0', id: 1, method, params })).json() as never,
+    /** The text of what an MCP client reads of a `tools/call`. */
+    mcp: async (who: string, name: string, input: unknown): Promise<string> =>
+      (
+        await post(
+          who,
+          '/mcp',
+          { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } },
+          {
+            accept: 'application/json, text/event-stream',
+            'mcp-protocol-version': MCP_LEGACY_PROTOCOL_VERSION,
+          },
+        )
+      ).text(),
   };
 }
 

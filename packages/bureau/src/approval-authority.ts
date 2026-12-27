@@ -21,7 +21,7 @@ import type {
   ReviewStatus,
 } from './bureau-types/reviews';
 import { CHILD_APPROVAL_ID_PREFIX } from './child-approvals';
-import type { RunStarter } from './run-starter';
+import { recordedStarter, type RunStarter } from './run-starter';
 import { withToolboxLayer } from './toolbox-additions';
 
 /** The run {@link ApprovalAuthority} is asked about. */
@@ -119,8 +119,13 @@ export interface ApprovalGate {
   /**
    * What `principal` may do with an approval of `runId`: `accepted` by the authority, `owner` when
    * the run's own owner decides, `refused`, or `closed` when nobody may answer it. It changes nothing.
+   * `recorded` is what a decided approval's own record says of the run, which outlives the run's.
    */
-  access(runId: string, principal: Principal | undefined): Promise<ApprovalAccess>;
+  access(
+    runId: string,
+    principal: Principal | undefined,
+    recorded?: Omit<ApprovalRun, 'runId'>,
+  ): Promise<ApprovalAccess>;
   /** Refuses a decision its principal may not make, before anything of it is claimed or written. */
   assertMayDecide(
     input: Pick<ResolveReviewInput, 'id' | 'reviewer'>,
@@ -128,6 +133,59 @@ export interface ApprovalGate {
   ): Promise<void>;
   /** How long an approval `runId` asks for now waits, or `undefined` for the toolbox's own time. */
   lifetimeOf(runId: string): Promise<number | undefined>;
+}
+
+/** What a host over a Bureau with an {@link ApprovalAuthority} asks of it. */
+export interface BureauApprovals extends ApprovalGate {
+  /** Whether an API key began the run. */
+  isKeyRun(runId: string): Promise<boolean>;
+  /**
+   * Closes every waiting approval nobody may answer and cancels its task: those the authority says
+   * are `'closed'`, and those of a run an API key began whose task is already canceled. A host calls
+   * it when it starts, and when what its authority reads has changed. Rejects, once every run has
+   * been tried, when one could not be closed.
+   */
+  closeUnanswerable(): Promise<void>;
+}
+
+/** What {@link createBureauApprovals} reads and does through the Bureau around it. */
+export interface BureauApprovalsDependencies extends Pick<ApprovalGateDependencies, 'closeRun'> {
+  /** Every review waiting now, of every run. */
+  readonly pending: () => Promise<readonly PendingReview[]>;
+  readonly isKeyRun: (runId: string) => Promise<boolean>;
+  /** Whether the run's task ended as canceled. */
+  readonly isCanceled: (runId: string) => Promise<boolean>;
+}
+
+/** Builds what a host asks of `gate`. */
+export function createBureauApprovals(
+  gate: ApprovalGate,
+  dependencies: BureauApprovalsDependencies,
+): BureauApprovals {
+  const { pending, closeRun, isKeyRun, isCanceled } = dependencies;
+  return {
+    ...gate,
+    isKeyRun,
+    async closeUnanswerable() {
+      const waiting = new Set((await pending()).filter(isApproval).map(({ runId }) => runId));
+      const failures: unknown[] = [];
+      for (const runId of waiting) {
+        try {
+          if (
+            (await gate.access(runId, undefined)) === 'closed' ||
+            ((await isKeyRun(runId)) && (await isCanceled(runId)))
+          ) {
+            await closeRun(runId);
+          }
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+      if (failures.length > 0) {
+        throw new AggregateError(failures, 'Some waiting approvals could not be closed');
+      }
+    },
+  };
 }
 
 /** The run an approval's id names, for one whose review is gone. */
@@ -143,17 +201,30 @@ export function createApprovalGate(dependencies: ApprovalGateDependencies): Appr
   /** What the authority says of `runId` now; `refused` when it cannot be asked. */
   async function answerFor(
     runId: string,
+    recorded?: Omit<ApprovalRun, 'runId'>,
   ): Promise<ApprovalAnswerers | 'closed' | 'refused' | undefined> {
     try {
-      return await authority(await runOf(runId));
+      return await authority(
+        recorded === undefined
+          ? await runOf(runId)
+          : {
+              ...recorded,
+              runId,
+              startedBy: recordedStarter(recorded.startedBy, recorded.owner),
+            },
+      );
     } catch (error) {
       report(`Who answers the approvals of run "${runId}" could not be read`, error);
       return 'refused';
     }
   }
 
-  async function access(runId: string, principal: Principal | undefined): Promise<ApprovalAccess> {
-    const answer = await answerFor(runId);
+  async function access(
+    runId: string,
+    principal: Principal | undefined,
+    recorded?: Omit<ApprovalRun, 'runId'>,
+  ): Promise<ApprovalAccess> {
+    const answer = await answerFor(runId, recorded);
     if (answer === 'closed' || answer === 'refused') return answer;
     if (
       principal === undefined ||

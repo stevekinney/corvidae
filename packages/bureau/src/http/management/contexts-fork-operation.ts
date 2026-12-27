@@ -40,6 +40,7 @@ import { z } from 'zod';
 
 import { BureauShuttingDownError } from '../../bureau-errors.ts';
 import { bureauFaultOf } from '../bureau-fault-policy.ts';
+import { starterOf, startedByField } from '../../run-starter.ts';
 import { SessionForkRefusedError } from '../../session-fork.ts';
 import type { BureauContexts } from '../../bureau-types/contexts.ts';
 import type { BureauInternals } from '../../bureau-types/facade.ts';
@@ -170,6 +171,7 @@ export const contextsForkOperation = defineOperation<
         owner,
         commandId: input.commandId,
         throughMessageId: input.throughMessageId,
+        ...startedByField(starterOf(principal)),
       });
       const carried = result.carriedOverride;
       if (carried !== null && carried.outcome === 'not-found') {

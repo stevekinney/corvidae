@@ -256,7 +256,7 @@ import {
 import { createTaskResync, type TaskResync } from './task-resync';
 import { createEngineRunTasksOf } from './engine-run-tasks';
 import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of-record';
-import { createApprovalGate, gateReviews } from './approval-authority';
+import { createApprovalGate, createBureauApprovals, gateReviews } from './approval-authority';
 import { type RunStarter, startedByField } from './run-starter';
 import { createBureauDefinitionEditors, editorOfActor, UNKNOWN_EDITOR } from './definition-editor';
 import type { CodeAgentOverrides } from './code-agent-overrides';
@@ -5329,6 +5329,15 @@ async function constructBureau<const D extends AgentDefinitions>(
     approvalGate === undefined
       ? displayedReviews
       : gateReviews(displayedReviews, approvalGate, isKeyRun);
+  const approvals =
+    approvalGate === undefined
+      ? undefined
+      : createBureauApprovals(approvalGate, {
+          pending: () => reviews.listPending(),
+          closeRun: async (runId) => void (await closeRunApprovals(runId)),
+          isKeyRun,
+          isCanceled: async (runId) => (await tasks.record(runId))?.settled?.status === 'canceled',
+        });
 
   // COR-1704: the schedule operations stay private implementations that share the durable engine,
   // the emitter, and the transition outbox; `events` reads the `schedule` owner of the history the
@@ -5772,6 +5781,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     audit,
     notifications: notificationsComposition.notifications,
     internals: {
+      approvals,
+      runStarter: async (runId) =>
+        approvals === undefined ? await runStarter(runId) : (await approvalRunOf(runId)).startedBy,
       reviewPolicy: options.reviewPolicy,
       // COR-3184: a review the execution engine holds carries no reviewed provenance of Weft's, so
       // it reads as an ordinary one, which the review policy alone governs.
