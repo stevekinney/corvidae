@@ -557,7 +557,7 @@ export interface EngineOptions<TServices = unknown>
  * enqueue time (acceptance criterion 7), and NEVER falls back to local
  * execution if no remote worker is available (acceptance criterion 9) — an
  * unavailable remote worker leaves the task durably queued, not silently
- * executed inline.
+ * executed inline. `workflowTypes` limits this to the workflow types it names.
  *
  * The two modes are mutually exclusive by construction, not two independent
  * flags that could both be set — replacing the pre-COR-152
@@ -601,7 +601,16 @@ export type ActivityExecutionOptions =
     }>
   | Readonly<{
       mode: 'remote';
-      /** Task-ledger queue name for every task this engine enqueues. Defaults to `'default'`. */
+      /**
+       * The workflow types whose Activities are enqueued. Absent, every type's are. Every other
+       * type runs its Activities on the engine's host, as an engine without `activityExecution`
+       * does. An empty list, or an empty name in it, is refused when the engine is created.
+       */
+      workflowTypes?: readonly string[];
+      /**
+       * Task-ledger queue for a task whose call names none
+       * (`ctx.run(activity, input, { queue })`). Defaults to `'default'`.
+       */
       queue?: string;
       /**
        * Visibility timeout (ms) for a remote task when the per-call activity
