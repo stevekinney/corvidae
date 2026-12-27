@@ -13,6 +13,8 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
+import { readSearchPath } from '../src/environment-configuration.ts';
+
 const applicationDirectory = resolve(import.meta.dir, '..');
 const repositoryRoot = resolve(applicationDirectory, '..', '..');
 const manifestPath = join(applicationDirectory, 'package.json');
@@ -239,7 +241,7 @@ async function packageCandidate({ version, out }: CandidateArguments): Promise<v
         sourcesFile,
       ],
       repositoryRoot,
-      { PATH: process.env['PATH'], HOME: home },
+      { PATH: readSearchPath(), HOME: home },
     );
     const sources = JSON.parse(await readFile(sourcesFile, 'utf8')) as string[];
     const directories = [...new Set(sources.map((path) => packageDirectoryOf(path)))];
@@ -291,7 +293,7 @@ async function packageCandidate({ version, out }: CandidateArguments): Promise<v
         ['npm', 'pack', '--ignore-scripts', '--json', '--pack-destination', working],
         staging,
         {
-          PATH: process.env['PATH'],
+          PATH: readSearchPath(),
           HOME: home,
           npm_config_userconfig: join(home, 'npmrc'),
           npm_config_globalconfig: join(home, 'global-npmrc'),

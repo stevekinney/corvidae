@@ -28,6 +28,7 @@ import {
 } from '@lostgradient/testing/temporary-path';
 import { afterAll, describe, expect, test } from 'bun:test';
 
+import { readSearchPath } from './environment-configuration.ts';
 import { detectHostProfile, inspectPath } from './host-profile.ts';
 import {
   ANSWER,
@@ -51,7 +52,7 @@ const systemPath = '/usr/bin:/bin';
 /** What the installed command is given: Bun's folder and the system's. */
 const installedPath = `${dirname(process.execPath)}:${systemPath}`;
 /** What the build's own tools are found on. */
-const toolPath = process.env['PATH']!;
+const toolPath = readSearchPath();
 
 // A container is refused a model account, so there only the refusal can be shown.
 const contained =
@@ -69,11 +70,11 @@ const folder = (...parts: string[]) => {
 
 async function execute(
   command: string[],
-  options: { cwd?: string; env: Record<string, string> },
+  options: { cwd?: string; env?: Record<string, string> },
 ): Promise<Finished> {
   const child = spawnWithHangGuard(command, {
     cwd: options.cwd ?? work,
-    env: options.env,
+    ...(options.env === undefined ? {} : { env: options.env }),
     stdin: 'ignore',
     stdout: 'pipe',
     stderr: 'pipe',
@@ -120,10 +121,8 @@ async function secondCheckout(): Promise<string> {
     copyFileSync(source, target);
     chmodSync(target, statSync(source).mode);
   }
-  const cache = await execute([process.execPath, 'pm', 'cache'], {
-    cwd: repositoryRoot,
-    env: process.env as Record<string, string>,
-  });
+  // With this process's own environment, which says where its cache is.
+  const cache = await execute([process.execPath, 'pm', 'cache'], { cwd: repositoryRoot });
   expect(cache).toMatchObject({ code: 0 });
   await succeed(
     [
