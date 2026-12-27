@@ -1,7 +1,7 @@
 {
   "issue": "COR-3480",
   "branch": "steve/cor-3480-unhydrated-contract",
-  "checkedAt": "37366cf7a59b6b21c53e51e250d2b8d2a2d08eac",
+  "checkedAt": "e6c0bd82125a3938dd21ce84286bc867686afe92",
   "briefVersion": "5b46c62dfb02",
   "status": "READY",
   "criteria": [
@@ -18,12 +18,12 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "unhydrated-contract.integration.test.ts passed at 37366cf7a5; literal default-children text, named fields and own forms"
+      "evidence": "unhydrated-contract.integration.test.ts passed at e6c0bd8212;literal default-children text, named fields and own forms"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "unhydrated-contract.playwright.ts passed at 37366cf7a5; text is judged where the caller passed it, so a component's own wording is not"
+      "evidence": "unhydrated-contract.playwright.ts passed at e6c0bd8212;text is judged where the caller passed it, so a component's own wording is not"
     },
     {
       "id": "AC5",
