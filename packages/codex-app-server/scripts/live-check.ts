@@ -52,7 +52,9 @@ function isAlive(pid: number): boolean {
 
 /** Runs one turn, prints what it did, and returns how it ended. */
 async function runTurn(thread: CodexThread, declined: string[]): Promise<CodexTurnResult> {
-  const turn = await thread.startTurn('Reply with the word ready.');
+  const turn = await thread.startTurn('Reply with the word ready.', {
+    sandboxPolicy: { type: 'readOnly', networkAccess: false },
+  });
   const itemTypes: string[] = [];
   let reply = '';
   for await (const event of turn) {
@@ -101,7 +103,6 @@ async function realTurn(mode: Mode, credential?: CodexCredential): Promise<void>
     console.log(`server: ${client.server.userAgent} (release ${client.server.version})`);
     const thread = await client.startThread({
       cwd: directory,
-      sandbox: 'read-only',
       approvalPolicy: 'on-request',
     });
     console.log(`thread: ${thread.id}`);
