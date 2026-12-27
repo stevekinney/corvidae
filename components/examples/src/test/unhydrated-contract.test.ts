@@ -150,9 +150,7 @@ describe('what an example passes through an expression', () => {
   test('is reported when the component drops it, and not over an empty list', () => {
     expect(missing('', 0)).toEqual(['"{answer}" is not in the server HTML']);
     expect(missing(`${written.texts[0]!.marker}An answer.`, 0)).toEqual([]);
-    expect(missing(`${written.texts[0]!.marker}`, 1)).toEqual([
-      '"{entry}" is not in the server HTML',
-    ]);
+    expect(missing(written.texts[0]!.marker, 1)).toEqual(['"{entry}" is not in the server HTML']);
   });
 });
 

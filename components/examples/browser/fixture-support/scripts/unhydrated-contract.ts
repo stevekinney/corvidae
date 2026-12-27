@@ -678,6 +678,15 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
     // A component that draws the same words twice, and lets CSS show one, hides nothing.
     const whole = element.closest(`.cinder-${component}`);
     if (seen.some((other) => other.key === key && whole?.contains(other.element))) continue;
+    // Nor does a closed region whose own button already says the words, as a folded run of tool
+    // calls names the one in progress.
+    const openers = [...document.querySelectorAll('[aria-controls]')].filter(
+      (opener) => hider.id !== '' && opener.getAttribute('aria-controls') === hider.id,
+    );
+    if (
+      seen.some((other) => other.key === key && openers.some((one) => one.contains(other.element)))
+    )
+      continue;
     // Nor does a copy kept out of use until it is wanted: the title a sticky bar repeats is
     // `aria-hidden`, and its actions are `inert`, while the reader has the originals.
     const copy = element.closest('[aria-hidden="true"], [inert]') !== null;
