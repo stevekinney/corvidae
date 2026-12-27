@@ -166,9 +166,9 @@ The only module that reads the environment is `src/host/environment-configuratio
 
 ## Pairing a Worker
 
-A person's own Worker (`corvidae-worker`, in `applications/personal-worker`) pairs with this host. A current administrator manages that over the operation catalog at `/bureau/jsonrpc`; there is no screen.
+A person's own Worker (`corvidae-worker`, in `applications/personal-worker`) pairs with this host. A current administrator manages that in "Paired Workers" on Health, Workers, or over the operation catalog at `/bureau/jsonrpc`. A paired Worker can't run Interborough's work yet.
 
-- `interborough.workers.pairing.create` takes a `label` and answers a one-use `code`, its `codeId` and `expiresAt` (five minutes), the `scopeId` and the `origin` to pair with: `corvidae-worker pair --origin <origin> --scope <scopeId>`. `.pairing.cancel` removes an unused code.
+- `interborough.workers.pairing.create` takes a `label` and answers a one-use `code`, its `codeId` and `expiresAt` (five minutes), the `scopeId` and the `origin` to pair with: `corvidae-worker pair --origin <origin> --scope <scopeId>`. `.pairing.get` answers whether a code, by its `codeId`, is `unused`, `used` (with the `installationId` that used it) or `expired`, and never the code. `.pairing.cancel` removes an unused code.
 - `interborough.workers.list` answers every enrollment as `confirmed`, `active`, `expired` or `revoked`, from the stored records alone. `.revoke` revokes one by `installationId`, whoever issued its code. A record is never deleted.
 - The code is the approval: whoever pairs with it is the issuing administrator's Worker. That Worker keeps its grant only while the administrator does.
 

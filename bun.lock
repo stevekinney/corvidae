@@ -58,6 +58,7 @@
         "@lostgradient/cryptography": "workspace:*",
         "@lostgradient/editor": "workspace:*",
         "@lostgradient/environmentalist": "catalog:",
+        "@lostgradient/execution-controls": "workspace:*",
         "@lostgradient/hoard": "workspace:*",
         "@lostgradient/host-eligibility": "workspace:*",
         "@lostgradient/interborough-plugin": "workspace:*",
