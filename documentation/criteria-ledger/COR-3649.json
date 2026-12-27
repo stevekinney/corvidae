@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3649",
+  "branch": "steve/cor-3649-worker-row-actions",
+  "checkedAt": "bb50c81108c7ad4f7635964287ace42c324c5e10",
+  "briefVersion": "a2c93cf1cefb",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "grouped-list-item-danger-action.test.ts; grouped-list-danger-action.playwright.ts light, dark, forced colors"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "grouped-list-item-danger-action.test.ts: icon first, aria-hidden, name unchanged; failed on main"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-list-removal.test.ts; destructive wins over primary; failed on main"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "worker-list-removal.test.ts compares the other markup for all six statuses; choosing and order checked"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "existing worker-list and grouped-list-item tests unchanged and passing"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "worker-list-removal.playwright.ts ltr and rtl at 320px; both fail against main"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "both READMEs, grouped-list-item.meta.json, CHANGELOG 0.44.0"
+    }
+  ]
+}
