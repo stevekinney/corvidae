@@ -10,7 +10,9 @@
 
 import type { ConditionalBatchCondition, Storage } from '@lostgradient/storage';
 import { KEYS } from '../../storage/keys.ts';
+import { bytesEqual } from '../application-primitive-commit.ts';
 import { decode } from '../codec.ts';
+import { decodeWorkflowState, isTerminalWorkflowStatus } from '../engine/validation.ts';
 import type { RemoteTaskRecord } from './task-ledger.ts';
 
 /**
@@ -38,12 +40,47 @@ export async function awaitedTaskConditions(
   const key = KEYS.asyncActivity(workflowId, operationId);
   const token = await storage.get(key);
   if (token === null || !belongsToRun(token, next.workflowExecutionToken)) return undefined;
-  return [{ key, expectedValue: token }];
+  // The token outlives the run for a moment: a cancel stores the run's end first and removes the
+  // token later. A purge in between has already looked for tasks, so an ended run gets no new one.
+  const live = await liveRunCondition(storage, workflowId, next.workflowExecutionToken);
+  return live === undefined ? undefined : [{ key, expectedValue: token }, live];
+}
+
+/**
+ * The condition that `workflowId`'s run has not changed since it was read here, or `undefined`
+ * when that run has ended, is gone, or is another run under the same ID. A purge only takes a run
+ * that has ended, so a write that carries this commits before the run's end, where the purge's
+ * scan finds it, or not at all.
+ */
+export async function liveRunCondition(
+  storage: Pick<Storage, 'get'>,
+  workflowId: string,
+  workflowExecutionToken: string | undefined,
+): Promise<{ key: string; expectedValue: Uint8Array } | undefined> {
+  const key = KEYS.workflow(workflowId);
+  const bytes = await storage.get(key);
+  if (bytes === null) return undefined;
+  if (isTerminalWorkflowStatus(decodeWorkflowState(bytes).status)) return undefined;
+  return belongsToRun(bytes, workflowExecutionToken) ? { key, expectedValue: bytes } : undefined;
+}
+
+/** Whether any of `conditions` no longer holds. */
+export async function conditionsMoved(
+  storage: Pick<Storage, 'get'>,
+  conditions: readonly ConditionalBatchCondition[],
+): Promise<boolean> {
+  for (const { key, expectedValue } of conditions) {
+    const current = await storage.get(key);
+    if (current === null || expectedValue === null) {
+      if (current !== expectedValue) return true;
+    } else if (!bytesEqual(current, expectedValue)) return true;
+  }
+  return false;
 }
 
 /** A run started again under the same ID mints the same tokens; the execution token tells them apart. */
-function belongsToRun(token: Uint8Array, workflowExecutionToken: string | undefined): boolean {
-  const stored = decode(token) as { workflowExecutionToken?: unknown } | null;
+function belongsToRun(record: Uint8Array, workflowExecutionToken: string | undefined): boolean {
+  const stored = decode(record) as { workflowExecutionToken?: unknown } | null;
   return (
     stored?.workflowExecutionToken === undefined ||
     workflowExecutionToken === undefined ||

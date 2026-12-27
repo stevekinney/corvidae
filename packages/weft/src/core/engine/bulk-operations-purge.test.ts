@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 
-import { MemoryStorage, type StorageCapabilities } from '@lostgradient/storage';
+import {
+  MemoryStorage,
+  type BatchOperation,
+  type StorageCapabilities,
+} from '@lostgradient/storage';
 import { rejectionOf, throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import type { ServeOptions } from '../../server/index.ts';
@@ -722,6 +726,131 @@ describe("a purged workflow's tasks", () => {
     afterPurge();
     await enqueue;
     expect(await traces(storage, 'asked')).toEqual([]);
+  });
+
+  /** Runs `during` once, just before the first batch that `matches`, and says when both are done. */
+  function interrupt(
+    storage: MemoryStorage,
+    matches: (operations: readonly BatchOperation[]) => boolean,
+    during: () => Promise<unknown>,
+  ): { readonly ran: () => boolean; readonly settled: () => boolean } {
+    const write = storage.batch.bind(storage);
+    const commit = storage.conditionalBatch.bind(storage);
+    let ran = false;
+    let settled = false;
+    async function around<T>(operations: readonly BatchOperation[], next: () => Promise<T>) {
+      if (ran || !matches(operations)) return next();
+      ran = true;
+      await during();
+      const result = await next();
+      settled = true;
+      return result;
+    }
+    storage.batch = (operations) => around(operations, () => write(operations));
+    storage.conditionalBatch = (conditions, operations) =>
+      around(operations, () => commit(conditions, operations));
+    return { ran: () => ran, settled: () => settled };
+  }
+  /** An engine whose latest enqueue, through the engine's own broker, a test can wait for. */
+  function openHeld(storage: MemoryStorage) {
+    const broker = new EngineOwnedRemoteActivityBroker(storage, {}, () => {});
+    let enqueue: Promise<void> | undefined;
+    const engine = open(storage, {
+      enqueue: (request) => {
+        enqueue = broker.enqueue(request);
+        return enqueue;
+      },
+    });
+    return { engine, enqueued: () => enqueue };
+  }
+  const puts = (written: string) => (operations: readonly BatchOperation[]) =>
+    operations.some(({ type, key }) => type === 'put' && key === written);
+  const creates = (workflowId: string) => puts(taskLedgerKey(taskOf(workflowId)));
+  const purges = (workflowId: string) => (operations: readonly BatchOperation[]) =>
+    operations.some(({ type, key }) => type === 'delete' && key === KEYS.workflow(workflowId));
+
+  it('are not written by an enqueue that commits between the scan and the delete of a purge', async () => {
+    const storage = new MemoryStorage();
+    const { promise: scanned, resolve: afterScan } = Promise.withResolvers<void>();
+    const creating = interrupt(storage, creates('asked'), () => scanned);
+    const asking = openHeld(storage);
+    const purging = open(storage);
+    await asking.engine.start('asking', inputOf('asked'), { id: 'asked' });
+    await waitUntil(() => creating.ran(), { message: 'the enqueue to reach its commit' });
+
+    // A cancel stores the run's end first and removes its pending token later. Purge in between.
+    const { promise: purged, resolve: afterPurge } = Promise.withResolvers<void>();
+    const token = KEYS.asyncActivity('asked', taskOf('asked'));
+    const sweeping = interrupt(
+      storage,
+      (operations) =>
+        !purges('asked')(operations) &&
+        operations.some(({ type, key }) => type === 'delete' && key === token),
+      () => purged,
+    );
+    const cancelled = asking.engine.cancel('asked');
+    await waitUntil(() => sweeping.ran(), { message: 'the run to end' });
+    expect(await storage.get(token)).not.toBeNull();
+    const deleting = interrupt(storage, purges('asked'), async () => {
+      afterScan();
+      await asking.enqueued();
+    });
+    expect(await purging.purgeById('asked')).toBe(true);
+    afterPurge();
+    await cancelled;
+    expect(deleting.ran()).toBe(true);
+    expect(await traces(storage, 'asked')).toEqual([]);
+  });
+
+  it('are not named by a pending token that is stored after the purge', async () => {
+    const storage = new MemoryStorage();
+    const purging = open(storage);
+    const registering = interrupt(
+      storage,
+      puts(KEYS.asyncActivity('asked', taskOf('asked'))),
+      async () => {
+        await purging.cancel('asked');
+        await purging.purgeById('asked');
+      },
+    );
+    await open(storage).start('asking', inputOf('asked'), { id: 'asked' });
+    await waitUntil(() => registering.settled(), { message: 'the token write to settle' });
+    expect(await traces(storage, 'asked')).toEqual([]);
+  });
+
+  it("are not followed by an answer that the run's engine stores after the purge", async () => {
+    const storage = new MemoryStorage();
+    const asking = open(storage);
+    const purging = open(storage);
+    await asking.start('asking', inputOf('asked'), { id: 'asked' });
+    await waitUntil(async () => (await storage.get(taskLedgerKey(taskOf('asked')))) !== null, {
+      message: 'the task',
+    });
+    const answering = interrupt(
+      storage,
+      puts(KEYS.asyncActivityResolution('asked', taskOf('asked'))),
+      async () => {
+        await purging.cancel('asked');
+        await purging.purgeById('asked');
+      },
+    );
+    const refused = await throwingRejectionOf(
+      asking.completeAsyncActivity(taskOf('asked'), outputOf('asked')),
+    );
+    expect(refused).toThrow('No pending async activity found');
+    expect(answering.settled()).toBe(true);
+    expect(await traces(storage, 'asked')).toEqual([]);
+  });
+
+  it('are still written when the running workflow is changed during the enqueue', async () => {
+    const storage = new MemoryStorage();
+    const tagging = open(storage);
+    const creating = interrupt(storage, creates('asked'), () => tagging.addTags('asked', 'urgent'));
+    await openHeld(storage).engine.start('asking', inputOf('asked'), { id: 'asked' });
+    await waitUntil(async () => (await storage.get(taskLedgerKey(taskOf('asked')))) !== null, {
+      message: 'the task',
+    });
+    expect(creating.ran()).toBe(true);
   });
 
   it('go once when two engines on one store purge the same workflow', async () => {

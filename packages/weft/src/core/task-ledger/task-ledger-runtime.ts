@@ -28,7 +28,7 @@ import {
   workerBuildBinding,
   type WorkerBuildIdentity,
 } from '../../worker/deployment-records.ts';
-import { awaitedTaskConditions } from './awaited-task.ts';
+import { awaitedTaskConditions, conditionsMoved } from './awaited-task.ts';
 import type {
   TaskLedgerPreconditionResult,
   TaskLedgerTransitionResult,
@@ -202,6 +202,9 @@ export async function commitTaskLedgerTransition<T extends RemoteTaskRecord>(
     if (committed) return { ok: true, record: result.nextRecord };
     const removed = await removedBuildAfterLoss(storage, binding.build);
     if (removed !== undefined) return removed;
+    // A running workflow's own record changes often. That is no contest for this task, so it
+    // takes none of the caller's attempts.
+    if (await conditionsMoved(storage, awaited)) attempt -= 1;
     // Lost the CAS — another writer changed the record (the ledger key
     // itself, or one of `additionalConditions`, such as the fenced workflow
     // revision moving). Retry against fresh state either way; a caller
