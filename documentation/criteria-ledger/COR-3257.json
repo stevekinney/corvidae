@@ -1,7 +1,7 @@
 {
   "issue": "COR-3257",
   "branch": "steve/cor-3257-codex-lifecycle",
-  "checkedAt": "ccde6955481104b901684831df20d571f5d124c5",
+  "checkedAt": "6cc1788ec2c3eef11cf1bfd597fbdc5edee6dde9",
   "briefVersion": "1377886df3c7",
   "status": "READY",
   "criteria": [
@@ -58,7 +58,7 @@
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "codex-delegated.integration cancelled child and cancel before the turn start answered (0 interrupts with the fix disabled, 1 with it); codex-delegation.test.ts late start case"
+      "evidence": "bound-codex-lifecycle.test.ts: a cancel with turn/start never answered takes 5000 ms on a controlled clock (10000 before), a late turn is still interrupted, a chat takes 0 and spends nothing; codex-delegated.integration cancel cases"
     },
     {
       "id": "AC12",
