@@ -1,7 +1,7 @@
 {
   "issue": "COR-3656",
   "branch": "steve/cor-3656-native-disclosure",
-  "checkedAt": "d3e8c9d42b",
+  "checkedAt": "138030909d",
   "briefVersion": "a7b05bc9adb1",
   "status": "BLOCKED",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "New spec: shows every input row once the input is open, with no Show all."
+      "evidence": "New spec: every input row shows once the input is open, with no Show all."
     },
     {
       "id": "AC3",
@@ -22,18 +22,18 @@
     },
     {
       "id": "AC4",
-      "status": "needs-decision",
-      "evidence": "Committed no-movement case passes at its one width. At 320 and 390 the ErrorState default block is 40px shorter after hydration, identically on main."
+      "status": "met-on-branch",
+      "evidence": "No trigger or region box moves at 1280, 390, 320 or 320 with 200% text. The ApprovalCard article still shrinks 80px at 320/200% on main and head, from fitNoteLabel compacting Add note."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "Sprite probe, not a committed case: 1043 boxes, 16 differ, all in the band at 320px with 200% text (AC10)."
+      "evidence": "Sprite probe: hydrated boxes equal main at 320, 390, 1280 LTR and RTL; only band-row differs at 320/200% (AC10)."
     },
     {
       "id": "AC6",
-      "status": "met-on-branch",
-      "evidence": "New spec: opens and closes with focus kept, and loses no draft or re-announces."
+      "status": "needs-decision",
+      "evidence": "Behavior cases pass. An open StackedListItem row Tabs trigger, details, line two while it draws trigger, line two, details; main agrees."
     },
     {
       "id": "AC7",
@@ -42,13 +42,13 @@
     },
     {
       "id": "AC8",
-      "status": "needs-decision",
-      "evidence": "Exemptions removed, but the contract reports the hidden Hide label for group-row and timeline: reachable() never counts a closed details' own summary."
+      "status": "met-on-branch",
+      "evidence": "Exemptions removed; reachable() measures a closed summary by opening it; contract 522 passed."
     },
     {
       "id": "AC9",
       "status": "needs-decision",
-      "evidence": "Some test edits exceed the allowed kinds: aria-controls, data-cinder-open, closed-state textContent and parent-depth assertions."
+      "evidence": "Existing tests pass. The ErrorState phone-padding and width-query assertions are outside the accepted edit kinds; listed in the pull request."
     },
     {
       "id": "AC10",
