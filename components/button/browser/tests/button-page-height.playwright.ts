@@ -60,10 +60,11 @@ test.describe('a page-set Button height on a coarse pointer', () => {
     page,
   }) => {
     await page.evaluate(() => {
-      document.documentElement.style.setProperty('--cinder-button-height-lg', '2rem');
+      // 38px: under the 40px painted height, over the 37px the large label and padding need.
+      document.documentElement.style.setProperty('--cinder-button-height-lg', '2.375rem');
     });
     const fromRoot = await measure(page, 'default');
-    expect(fromRoot['lg']![1]).toBe(32);
+    expect(fromRoot['lg']![1]).toBe(38);
     await page
       .getByTestId('default')
       .locator('[data-probe="sm"]')
