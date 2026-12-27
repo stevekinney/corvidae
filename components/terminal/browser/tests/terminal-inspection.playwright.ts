@@ -200,6 +200,21 @@ test.describe('the output tools', () => {
     expect(await sentBytes(page)).toEqual([]);
   });
 
+  test('the search excerpt reads left to right on a right-to-left page', async ({
+    terminalPage,
+  }) => {
+    const page = await terminalPage.open({ query: { quiet: true } });
+    await page.evaluate(() => {
+      document.documentElement.dir = 'rtl';
+    });
+    await write(page, '$ ls -l;\r\n');
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Search terminal output' }).fill('ls -l');
+    await page.getByRole('button', { name: 'Next match' }).click();
+    // The semicolon stays at the line's end: right of the match, not carried to its start.
+    await expect(page.locator('.cinder-terminal__search-excerpt')).toHaveCSS('direction', 'ltr');
+  });
+
   test('the three clears are local: nothing is sent and the right content goes', async ({
     terminalPage,
   }) => {
