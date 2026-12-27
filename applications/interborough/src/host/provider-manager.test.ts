@@ -898,10 +898,14 @@ describe('workspace provider mutation authority', () => {
     const first = await managerFor(home);
     const second = await managerFor(home);
     const snapshot = await home.readConfiguration();
+    const operator: WorkspaceIdentity = {
+      ...administrator,
+      capabilities: [...administrator.capabilities, 'deployment:operate'],
+    };
     const mutation = createHostMutationContext(
-      administrator,
+      operator,
       { operationId: 'same-request', expectedRevision: snapshot.revision },
-      async () => administrator,
+      async () => operator,
     );
     const results = await Promise.allSettled([
       first.manager.connect({ provider: 'anthropic', apiKey: KEY, models: ['sonnet'] }, mutation),
@@ -964,6 +968,34 @@ describe('workspace provider mutation authority', () => {
     expect(await result).toMatchObject({ code: 'forbidden' });
     expect(home.writes).toEqual([]);
     expect(manager.current().apiKeys.get('anthropic')).toBe('fixture-existing-key');
+  });
+
+  test('a permission removed between the two checks refuses a connect that carries models', async () => {
+    const operator: WorkspaceIdentity = {
+      ...administrator,
+      capabilities: [...administrator.capabilities, 'deployment:operate'],
+    };
+    for (const models of [['sonnet'], null]) {
+      const home = fakeHome('local');
+      const { manager } = await managerFor(home);
+      let checks = 0;
+      const snapshot = await home.readConfiguration();
+      const mutation = createHostMutationContext(
+        operator,
+        { operationId: 'removed-operator', expectedRevision: snapshot.revision },
+        async () => {
+          checks += 1;
+          return checks === 1 ? operator : administrator;
+        },
+      );
+      const failure = await failureOf(
+        manager.connect({ provider: 'anthropic', apiKey: KEY, models }, mutation),
+      );
+      expect(failure).toMatchObject({ code: 'forbidden' });
+      expect(checks).toBe(2);
+      expect(home.writes).toEqual([]);
+      expect(home.secrets.get('anthropic-api-key')).toBe('fixture-existing-key');
+    }
   });
 });
 

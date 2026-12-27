@@ -51,6 +51,8 @@
     drafts: PluginDrafts;
     /** Whether the host keeps its plugin choices and secrets in its deployment. */
     locked: boolean;
+    /** Whether the caller may not change plugin configuration; secrets are not affected. */
+    configurationLocked: boolean;
     /** Asked when a person turns the plugin off, which needs their say-so first. */
     onDisable: (plugin: PluginStanding) => void;
     /** Whether the runs of the plugin's agents are being read for that question: the switch waits. */
@@ -71,6 +73,8 @@
      * (the host's own options can hold a name too).
      */
     showBoth: (plugin: PluginStanding, problem: PluginProblem) => (() => void) | undefined;
+    /** Told when the configuration section says who may change plugin settings. */
+    onNotice: (shown: boolean) => void;
   }
 
   let {
@@ -81,6 +85,7 @@
     codexInstallFailed,
     drafts,
     locked,
+    configurationLocked,
     onDisable,
     checking = false,
     onEnable,
@@ -88,6 +93,7 @@
     onSecret,
     onConnect,
     showBoth,
+    onNotice,
   }: Props = $props();
 
   const copy = PLUGINS_COPY;
@@ -214,7 +220,7 @@
           // hidden-label-allowed: the list badge and the switch's position already say whether it is on
           labelVisible={false}
           checked={enabled}
-          disabled={locked || codexSetup?.available === false}
+          disabled={locked || configurationLocked || codexSetup?.available === false}
           pending={checking}
           onCheckedChangeRequest={request}
         />
@@ -238,7 +244,7 @@
       {plugin}
       {locked}
       onSecret={(key) => onSecret(plugin, key)}
-      onFixSetting={() => focusConfiguration(name)}
+      {...configurationLocked ? {} : { onFixSetting: () => focusConfiguration(name) }}
       onShowBoth={showBoth(plugin, problem)}
     />
   {/each}
@@ -285,7 +291,12 @@
   {/if}
 
   {#key `${name}:${JSON.stringify(plugin.configuration)}`}
-    <PluginConfiguration {plugin} {locked} />
+    <PluginConfiguration
+      {plugin}
+      locked={locked || configurationLocked}
+      operatorOnly={configurationLocked}
+      {onNotice}
+    />
   {/key}
 
   {#if secrets.length > 0}

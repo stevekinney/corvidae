@@ -61,6 +61,8 @@ export class RestartFlow extends HostRestartFlow<RestartSnapshot> {
   rejection = $state<WriteRejection | undefined>(undefined);
   /** Whether the last run saved its changes and the host applied them without a restart. */
   saved = $state(false);
+  /** Whether the host refused the last run's write because the caller may not make it. */
+  forbidden = $state(false);
 
   #stopped = false;
 
@@ -84,6 +86,7 @@ export class RestartFlow extends HostRestartFlow<RestartSnapshot> {
     this.refusal = undefined;
     this.rejection = undefined;
     this.saved = false;
+    this.forbidden = false;
     this.result = undefined;
     this.setPhase('saving');
     // The caller owns the array and may change it while the writes wait; the flow keeps its own.
@@ -105,6 +108,7 @@ export class RestartFlow extends HostRestartFlow<RestartSnapshot> {
           message: error.message,
         };
       }
+      this.forbidden = error instanceof HostPluginError && error.kind === 'forbidden';
       this.refuse(
         error instanceof HostPluginError && error.kind === 'locked' ? 'locked' : 'save-failed',
       );

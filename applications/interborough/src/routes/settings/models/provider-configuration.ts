@@ -24,6 +24,8 @@ export type ProviderConfigurationSource = {
   readonly schema: Readonly<Record<string, unknown>> | null;
   /** The configuration the host stores. */
   readonly stored: unknown;
+  /** Whether the caller may not change it, so it is shown and never sent. */
+  readonly operatorOnly: boolean;
 };
 
 /**
@@ -33,6 +35,7 @@ export type ProviderConfigurationSource = {
 export function providerConfigurationSources(
   providers: readonly ContributedProvider[],
   plugins: readonly PluginStanding[],
+  operatorOnly = false,
 ): ReadonlyMap<string, ProviderConfigurationSource> {
   const sources = new Map<string, ProviderConfigurationSource>();
   for (const provider of providers) {
@@ -44,6 +47,7 @@ export function providerConfigurationSources(
       title: plugin.descriptor.title,
       schema: provider.configuration,
       stored: plugin.configuration,
+      operatorOnly,
     });
   }
   return sources;

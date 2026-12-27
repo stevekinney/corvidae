@@ -8,7 +8,8 @@ import { HOST_SKILLS_REFRESH_ROUTE, skillRoutes } from './skill-routes.ts';
 import { HOST_TOOL_SOURCES_ROUTE, toolSourceRoutes } from './tool-source-routes.ts';
 
 const refuse = () => undefined;
-const authority: Pick<HostAuthority, 'mutation'> = {
+const authority: Pick<HostAuthority, 'authenticate' | 'mutation'> = {
+  authenticate: async () => new Response('Authentication required', { status: 401 }),
   mutation: async () => ({}) as HostMutationContext,
 };
 

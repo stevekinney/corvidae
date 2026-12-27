@@ -690,10 +690,12 @@
       /^Plugin (.+) is disabled$/.exec(definition.data?.unavailable?.message ?? '')?.[1] ??
       pluginName,
   );
-  // A locked host cannot apply the footer’s action. Keep the unavailable rows readable, but do
-  // not offer an action which the existing restart flow cannot perform.
+  // A locked host cannot apply the footer’s action, and neither can a caller who may not change
+  // plugin settings. Keep the unavailable rows readable, but do not offer the action.
   const mayEnableUnavailablePlugin = $derived(
-    plugins.data !== undefined && plugins.data.lockReason === undefined,
+    plugins.data !== undefined &&
+      plugins.data.lockReason === undefined &&
+      plugins.data.configurationLockReason === undefined,
   );
   const restart = new RestartFlow();
   let confirmingEnable = $state(false);
@@ -806,7 +808,10 @@
         ? {
             agent: unavailableName,
             plugin: pluginTitle,
-            enable: openCurrentPluginEnable,
+            enable:
+              plugins.data?.configurationLockReason === undefined
+                ? openCurrentPluginEnable
+                : undefined,
           }
         : undefined,
       disabledAgent: agentDisabled
