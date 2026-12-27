@@ -51,7 +51,8 @@
     "unhydrated-side-navigation.playwright.ts": "@lostgradient/cinder",
     "unhydrated-table-of-contents.playwright.ts": "@lostgradient/cinder",
     "unhydrated-tabs.playwright.ts": "@lostgradient/cinder",
-    "unhydrated-carousel-and-segments.playwright.ts": "@lostgradient/cinder"
+    "unhydrated-carousel-and-segments.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-segmented-control.playwright.ts": "@lostgradient/cinder"
   },
   "engines": {
     "keyboard-scroll.playwright.ts": [
