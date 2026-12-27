@@ -305,11 +305,11 @@ describe('attach and stream on a peer', () => {
         await step;
         await settlement.reached;
         const rest = await attached.rest();
-        const stepUsage = (await peer.bureau.tasks.get(started.nativeRunId))?.usage;
+        const unsettled = await peer.bureau.tasks.get(started.nativeRunId);
         settlement.release();
         await started.reader.rest();
 
-        expect(stepUsage).toMatchObject({ billing: ['unknown'] });
+        expect(unsettled?.usage).toMatchObject({ billing: ['unknown'] });
         const finished = rest.at(-1)!.event as { type: string; usage?: unknown };
         expect(finished.type).toBe(EventType.RUN_FINISHED);
         expect(finished.usage).toEqual([

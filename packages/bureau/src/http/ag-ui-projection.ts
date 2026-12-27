@@ -752,10 +752,10 @@ export async function recordedRunUsage(
   const { taskRegistry } = bureau.internals;
   try {
     await taskRegistry.settlementWritten(runId);
-    const record = heldElsewhere ? await taskRegistry.record(runId) : undefined;
+    const stored = heldElsewhere ? await taskRegistry.record(runId) : undefined;
     const task = await bureau.tasks.get(runId);
     if (!task?.usage) return null;
-    if (record !== undefined && record.settled === undefined) {
+    if (stored !== undefined && stored.settled === undefined) {
       const { promptTokens, completionTokens, totalTokens, costUsd } = task.usage;
       return { promptTokens, completionTokens, totalTokens, costUsd };
     }

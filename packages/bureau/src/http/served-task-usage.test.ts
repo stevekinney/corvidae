@@ -8,6 +8,8 @@ import { EventType } from '@ag-ui/core';
 import { MCP_LEGACY_PROTOCOL_VERSION } from '@lostgradient/weft';
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 
+import { TASK_RECORD_KEY_PREFIX } from '../task-registry.ts';
+import { savesSessionAs, textOf } from '../test/session-input-fixtures.ts';
 import { call, message, sendForTask, withA2A } from './a2a-mount.test-support.ts';
 import {
   AGENT,
@@ -51,6 +53,7 @@ async function open(script: HarnessOptions['script'], refused = new Set([OTHER_O
   const holder = await openHarness({
     script,
     storage: 'sqlite',
+    seamStorage: true,
     authentication,
     durableOwnership: {
       ownership: 'workflow-lease',
@@ -61,6 +64,18 @@ async function open(script: HarnessOptions['script'], refused = new Set([OTHER_O
       refused.has(ownerOfPrincipal(principal) ?? '') ? () => true : undefined,
   });
   closing.push(() => holder.dispose());
+  // A peer ends its stream on the saved session, and says nothing of a settlement not yet written,
+  // so the save waits for the settlement here.
+  const save = holder.seam!.holdWrite(savesSessionAs('completed'));
+  void holder
+    .seam!.awaitWriteCommitted((written) =>
+      written.some(
+        (operation) =>
+          operation.key.startsWith(TASK_RECORD_KEY_PREFIX) &&
+          textOf(operation).includes('"settled"'),
+      ),
+    )
+    .then(save.release);
   const peer = await holder.peer([]);
   closing.push(() => peer.dispose());
   return { holder, peer, refused };
