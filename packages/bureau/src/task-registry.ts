@@ -31,6 +31,7 @@
 import type { RuntimeIdentifiers } from '@lostgradient/lifecycle';
 import {
   type AgentInput,
+  type BillingSource,
   type JSONValue,
   type CleanupAcknowledgement,
   type CleanupAcknowledgementReason,
@@ -847,6 +848,16 @@ export interface TaskRegistry {
    */
   recordUsage(taskId: string, usage: TaskUsage): Promise<void>;
   /**
+   * COR-3643 — adds a child run that started after its task settled, which only an approved call
+   * dispatches, to who the task billed: `unknown` while the child runs, then who it `billed`. It
+   * writes only a settled record that holds a usage, and does not count as a change of the record.
+   */
+  recordLateChildBilling(
+    taskId: string,
+    childRunId: string,
+    billed?: readonly BillingSource[],
+  ): Promise<void>;
+  /**
    * COR-2534 — stores the text a model wrote about why a task failed, replacing the one it held. It
    * writes only a task that has failed, and does not count as a change of the record: it moves no
    * `revision` and leaves the run's `usage` as it was. The write is fenced on `fence`, the identity
@@ -1488,6 +1499,12 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
    * step was written) is not carried from this process's own writes.
    */
   const inheritedUsage = new Map<string, TaskUsage | undefined>();
+
+  /**
+   * The children of settled tasks that are running ({@link TaskRegistry.recordLateChildBilling}),
+   * and whether the `unknown` on the record stands only for them. Dropped as the last one finishes.
+   */
+  const lateChildren = new Map<string, { running: Set<string>; addedUnknown: boolean }>();
 
   /** The record's usage, or `undefined` when it has none or holds one this build cannot read. */
   function usageOf(record: TaskRecord): TaskUsage | undefined {
@@ -2556,6 +2573,47 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
           true,
         );
         if (recorded && live) write.committed();
+      });
+    },
+
+    recordLateChildBilling(taskId, childRunId, billed) {
+      return queueLiveWrite(taskId, async () => {
+        // The settlement of the run the approval belongs to may still be landing.
+        await settlementWrites.get(taskId)?.catch(() => undefined);
+        const late = lateChildren.get(taskId) ?? { running: new Set(), addedUnknown: false };
+        if (billed === undefined) late.running.add(childRunId);
+        else late.running.delete(childRunId);
+        const done = late.running.size === 0;
+        let { addedUnknown } = late;
+        let settled = false;
+        await update(
+          taskId,
+          (record) => {
+            const usage = usageOf(record);
+            settled = record.settled !== undefined && usage !== undefined;
+            // A live run's own next figure counts the child.
+            if (record.settled === undefined || usage === undefined) return undefined;
+            const kept = new Set<BillingSource>(usage.billing);
+            // `unknown` stood for the children still running, unless something else said it.
+            if (done && late.addedUnknown) kept.delete('unknown');
+            addedUnknown = late.addedUnknown || (billed === undefined && !kept.has('unknown'));
+            for (const source of billed ?? ['unknown' as const]) kept.add(source);
+            const next: TaskUsage = {
+              ...usage,
+              costIncomplete: true,
+              ...(kept.size === 0 ? {} : { billing: [...kept].toSorted() }),
+            };
+            return sameTaskUsage(usage, next) ? undefined : { ...record, usage: next };
+          },
+          false,
+        );
+        if (done || !settled) lateChildren.delete(taskId);
+        // A child that itself billed someone unknown keeps `unknown` on the record for good.
+        else
+          lateChildren.set(taskId, {
+            ...late,
+            addedUnknown: addedUnknown && !(billed?.includes('unknown') ?? false),
+          });
       });
     },
 

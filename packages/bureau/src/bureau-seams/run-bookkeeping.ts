@@ -12,7 +12,7 @@ import { detachBestEffortPromise } from '../bureau-construction-support';
 import { peekTaskFailure } from '../run-outcome-details';
 import { serializeUnknownError } from '../serialization';
 import { RunLoopingEvent, RunOverspendingEvent, RunStalledEvent } from '../events';
-import type { ChildBillingLedger } from '../child-billing-ledger';
+import type { ChildBillingLedger, ChildBillingListener } from '../child-billing-ledger';
 import { settledTaskState } from '../task-registry';
 import { type RunFigures, type TaskUsage, taskUsageOf } from '../task-usage';
 
@@ -137,10 +137,23 @@ export function createRunBookkeeping<D extends AgentDefinitions>(
 
   /** COR-3643 — each live run's figures so far, so a child that starts or ends is recorded at once. */
   const latestFigures = new Map<string, RunFigures>();
-  function recordChildBilling(parentRunId: string): void {
+  const recordChildBilling: ChildBillingListener = (parentRunId, childRunId, billed) => {
     const figures = latestFigures.get(parentRunId);
-    if (figures !== undefined) writeTaskUsage(parentRunId, figures);
-  }
+    if (figures !== undefined) {
+      writeTaskUsage(parentRunId, figures);
+      return;
+    }
+    // A run that waited for an approval has ended by the time the approved call runs, so a child
+    // that call dispatches is added to the record its run settled with.
+    core.tasks.recordLateChildBilling(parentRunId, childRunId, billed).catch((error: unknown) => {
+      diagnose({
+        level: 'error',
+        scope: 'task-registry',
+        message: `[bureau] Could not record who a child of task "${parentRunId}" bills: ${serializeUnknownError(error)}`,
+        cause: error,
+      });
+    });
+  };
 
   function writeTaskUsage(runId: string, figures: RunFigures): TaskUsage | undefined {
     const usage = taskUsageOf(figures, peers.childBilling.billingOf(runId));
@@ -332,7 +345,8 @@ export function createRunBookkeeping<D extends AgentDefinitions>(
       },
       peers.childBilling.billingOf(action.runId),
     );
-    latestFigures.delete(action.runId);
+    // The settlement has the last word on the children it counted, one still running included.
+    forgetRunFigures(action.runId);
     // COR-2531 — why the run failed, from what its own events said, kept on the task with the
     // settlement. Read, not taken: the announcement of the settlement takes it for `run.error`.
     const failedBecause =

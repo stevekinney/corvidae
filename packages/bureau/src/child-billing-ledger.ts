@@ -11,11 +11,18 @@ import {
   createChildBilling,
 } from '@lostgradient/operative';
 
+/** Told that a child of `parentRunId` started, or, with who it `billed`, that it finished. */
+export type ChildBillingListener = (
+  parentRunId: string,
+  childRunId: string,
+  billed?: readonly BillingSource[],
+) => void;
+
 export interface ChildBillingLedger extends ChildBillingObserver {
   /** Who a run's children bill, a child still running counting as `unknown`; empty with none. */
   billingOf(runId: string): readonly BillingSource[];
   /** Sets the one listener told which run's children changed. */
-  onChange(listener: (parentRunId: string) => void): void;
+  onChange(listener: ChildBillingListener): void;
   /** Drops an ended run. A child that finishes later changes nothing. */
   forget(runId: string): void;
 }
@@ -24,7 +31,7 @@ export function createChildBillingLedger(): ChildBillingLedger {
   const runs = new Map<string, ChildBilling>();
   /** Children that have not reported back; theirs are read by that report, so are not forgotten. */
   const pending = new Set<string>();
-  let changed: (parentRunId: string) => void = () => undefined;
+  let changed: ChildBillingListener = () => undefined;
   const billingOf = (runId: string): readonly BillingSource[] => runs.get(runId)?.billing() ?? [];
   return {
     billingOf,
@@ -36,7 +43,7 @@ export function createChildBillingLedger(): ChildBillingLedger {
       runs.set(parentRunId, children);
       pending.add(childRunId);
       children.started(parentRunId, childRunId);
-      changed(parentRunId);
+      changed(parentRunId, childRunId);
     },
     settled(parentRunId, childRunId, billing) {
       // A child that is itself a parent bills for its own children too.
@@ -46,7 +53,7 @@ export function createChildBillingLedger(): ChildBillingLedger {
       const children = runs.get(parentRunId);
       if (children === undefined) return;
       children.settled(parentRunId, childRunId, whole);
-      changed(parentRunId);
+      changed(parentRunId, childRunId, whole);
     },
     forget(runId) {
       if (!pending.has(runId)) runs.delete(runId);

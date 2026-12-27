@@ -5,7 +5,12 @@
 import { EventType } from '@ag-ui/core';
 import { MemoryStorage, textValueStore } from '@lostgradient/storage';
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { createAgent, createSubagentTool, type TokenUsage } from '@lostgradient/operative';
+import {
+  createAgent,
+  createSubagentTool,
+  stopWhen,
+  type TokenUsage,
+} from '@lostgradient/operative';
 import { createToolbox } from 'armorer';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { z } from 'zod';
@@ -351,6 +356,83 @@ it('a child agent called as a tool joins who the parent billed', async () => {
     billing: ['api-key', 'plan'],
   });
 });
+
+it.each([
+  ['a known source', STEP, ['api-key', 'unknown'], ['api-key', 'plan']],
+  // The unknown the run settled with is its own, so the child's answer does not take it away.
+  ['an unknown one', { ...STEP, billing: undefined }, ['unknown'], ['plan', 'unknown']],
+] as const)(
+  'a child that an approved call dispatches after its run settled on %s joins the record',
+  async (_name, usage, whileRunning, billing) => {
+    const reached = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    const child = createAgent({
+      name: 'child',
+      generate: async () => {
+        reached.resolve();
+        await gate.promise;
+        return { content: 'Child.', toolCalls: [], usage: { ...STEP, billing: 'plan' } };
+      },
+    });
+    const parent = createAgent({
+      name: 'parent',
+      toolbox: createToolbox(
+        [
+          createSubagentTool({
+            name: 'delegate',
+            version: '1.0.0',
+            description: 'Delegate',
+            agent: child,
+            agentName: 'child',
+            input: z.object({}),
+            toAgentInput: () => 'Help.',
+          }),
+        ],
+        {
+          approvalSecret: 'late-child-secret',
+          policy: {
+            beforeExecute: () => ({
+              allow: false as const,
+              status: 'needs_approval' as const,
+              reason: 'Approval required',
+              action: { message: 'Approve the delegation' },
+            }),
+          },
+        },
+      ),
+      generate: async () => ({
+        content: '',
+        usage,
+        toolCalls: [{ id: 'call-1', name: 'delegate', arguments: {} }],
+      }),
+      stopWhen: stopWhen.toolOutcome('action_required'),
+    });
+    const harness = await startFileBureau({ agents: { parent } });
+    harnesses.push(harness);
+    const { bureau } = harness;
+    const task = await bureau.tasks.start('parent', 'Go.');
+    await task.result();
+    const before = await recorded(bureau, task.id);
+    expect(before?.billing).toEqual(usage.billing === undefined ? ['unknown'] : [usage.billing]);
+
+    const [review] = bureau.reviews.list();
+    const approved = bureau.reviews.resolve({
+      id: review!.id,
+      decision: 'approve',
+      principal: 'operator',
+    });
+    await reached.promise;
+    expect((await recorded(bureau, task.id))?.billing).toEqual([...whileRunning]);
+    gate.resolve();
+    await approved;
+
+    expect(await recorded(bureau, task.id)).toEqual({
+      ...before!,
+      costIncomplete: true,
+      billing: [...billing],
+    });
+  },
+);
 
 it('a Temporal run states no runtime', async () => {
   const temporal = createFakeTemporal();
