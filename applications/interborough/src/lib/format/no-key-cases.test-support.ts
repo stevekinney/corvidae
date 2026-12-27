@@ -46,6 +46,20 @@ export const NO_KEY_CASES: readonly NoKeyCase[] = [
     sources: ['No key needed'],
   },
   {
+    record: 'none, a zero amount',
+    usage: usage({ billing: ['none'], costUsd: 0 }),
+    cost: 'Nothing billed',
+    inSentence: 'nothing billed',
+    sources: ['No key needed'],
+  },
+  {
+    record: 'none, a reported zero',
+    usage: usage({ billing: ['none'], costUsd: 0, costBasis: 'reported' }),
+    cost: 'Nothing billed',
+    inSentence: 'nothing billed',
+    sources: ['No key needed'],
+  },
+  {
     record: 'none with a plan',
     usage: usage({ billing: ['none', 'plan'], costIncomplete: true }),
     cost: 'Price unknown',

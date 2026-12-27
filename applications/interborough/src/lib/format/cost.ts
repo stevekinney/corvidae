@@ -59,12 +59,12 @@ export type AttemptsCost = {
 
 /**
  * Whether a record says nothing was billed: every call used no API key, and the record holds no
- * charge a provider reported. A reader refused a source gets `unknown` beside `none`, which is not
- * this.
+ * charge a provider reported. A zero is no charge, and an estimate from a list price is none. A
+ * reader refused a source gets `unknown` beside `none`, which is not this.
  */
 function billedNothing(usage: CostPart): boolean {
   if (usage.billing?.length !== 1 || usage.billing[0] !== 'none') return false;
-  return typeof usage.costUsd !== 'number' || usage.costBasis === 'estimated';
+  return !usage.costUsd || usage.costBasis === 'estimated';
 }
 
 /**

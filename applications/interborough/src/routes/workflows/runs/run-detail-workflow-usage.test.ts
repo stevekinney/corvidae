@@ -56,7 +56,9 @@ function step(name: string, status: TaskState, usage: TaskView['usage']): TaskVi
 
 /** What the Runs list shows in the run's Cost column, made from the same tasks. */
 function costOnRow(tasks: readonly TaskView[]): string | undefined {
-  const [row] = runListRows(buildRunRows({ tasks, goals: [], chats: [] }));
+  const rows = runListRows(buildRunRows({ tasks, goals: [], chats: [] }));
+  // A child agent has a row of its own, so the workflow run's is found by its id.
+  const row = rows.find((candidate) => candidate.id === 'instance-1');
   const { container, unmount } = render(RunListRow, {
     props: {
       row: row!,
@@ -150,7 +152,7 @@ describe('a workflow run’s figures on its page', () => {
 
   // The page asks for this run's steps as the caller, so it holds what the caller is served: one of
   // the two steps here. A child agent's run and a goal's attempt are left out, as the list leaves them.
-  test('sum only the steps the caller is served, and no child agent or goal attempt', async () => {
+  test('sum only the steps the caller is served, and no child agent', async () => {
     const child = taskFixture({
       id: 'child-1',
       status: 'completed',
@@ -163,6 +165,7 @@ describe('a workflow run’s figures on its page', () => {
 
     await waitFor(() => expect(fact(rail, COST_COPY.label)).toEqual(['$0.12 (estimated)']));
     expect(fact(rail, RUN_PAGE_COPY.facts.tokens)).toEqual(['1,000']);
+    expect(costOnRow(tasks)).toBe('$0.12 (estimated)');
   });
 
   test('sum every page of the steps', async () => {
