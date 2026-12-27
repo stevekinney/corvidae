@@ -224,8 +224,22 @@
   let mounted = $state(
     typeof document !== 'undefined' && untrack(() => unhydratedElement(formId, 'form') === null),
   );
+  // What a person typed into the server form, read before hydration writes the seed over it.
+  const typedBeforeMount = Array.from(
+    untrack(() => unhydratedElement(formId, 'form'))?.querySelectorAll<
+      HTMLInputElement | HTMLTextAreaElement
+    >('input:not([type="hidden"]), textarea') ?? [],
+  )
+    .filter((control) => control.value !== control.defaultValue)
+    .map((control) => ({ control, text: control.value }));
   onMount(() => {
     mounted = true;
+    // Entered again as typing, so each field takes it the way it takes a person's own.
+    for (const { control, text } of typedBeforeMount) {
+      if (control.value === text) continue;
+      control.value = text;
+      control.dispatchEvent(new Event('input', { bubbles: true }));
+    }
   });
   const rootFields = $derived(
     arrangeFields(model.field.kind === 'object' ? model.field.fields : [model.field]),

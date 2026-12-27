@@ -65,13 +65,19 @@ async function watchPosts(page: Page): Promise<string[]> {
   return posts;
 }
 
-/** A request the page makes now is sent after any submit that came before it. */
+/**
+ * A request the page makes now is sent after any submit that came before it. It is an image and not
+ * a `fetch`, whose promise never settles in Firefox with JavaScript off.
+ */
 async function afterPendingRequests(page: Page): Promise<void> {
-  const sentinel = new URL(`${PATH}/sentinel`, FIXTURE_ORIGIN).href;
+  const sentinel = new URL(`${PATH}/sentinel.png`, FIXTURE_ORIGIN).href;
   await page.route(sentinel, (route) => route.fulfill({ status: 204 }));
-  await page.evaluate(async (url) => {
-    await fetch(url);
-  }, sentinel);
+  await Promise.all([
+    page.waitForRequest(sentinel),
+    page.evaluate((url) => {
+      new Image().src = url;
+    }, sentinel),
+  ]);
 }
 
 const form = (page: Page, id: string) => page.locator(`form#${id}`);
