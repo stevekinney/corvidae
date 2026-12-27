@@ -331,6 +331,7 @@ describe('a Bureau restarted with model workflows in flight', () => {
           ['waiting', 'second answer'],
         ] as const) {
           expect(await runWith(engine, runId, 'completed')).toMatchObject({ result: answer });
+          expect(await second.tasks.get(runId)).toBeUndefined();
         }
       });
     }
@@ -364,6 +365,26 @@ describe('a Bureau restarted with model workflows in flight', () => {
     expect(
       diagnosticsOf.get(second)!.filter((diagnostic) => diagnostic.scope === 'recovery'),
     ).toMatchObject([{ level: 'error', message: expect.stringContaining('leaving it to resume') }]);
+  });
+
+  it('runs one whose start was stored and whose first turn never came', async () => {
+    const database = await createStore();
+    const model = createModelWorkflow();
+    const seed = await Engine.create({
+      storage: database.storage,
+      inlineLaunchScheduling: 'manual',
+      workflows: { model: model.modelWorkflow.definition },
+    });
+    await seed.start('model', { prompt: 'unsent', wait: false }, { id: 'pending' });
+    expect(await seed.get('pending')).toMatchObject({ status: 'pending' });
+    seed[Symbol.dispose]();
+
+    const bureau = await openBureau(database.open(), { modelWorkflow: model.modelWorkflow });
+    expect(await bureau.recovery()).toMatchObject({ outcome: 'clean', perRunFailures: [] });
+    const task = await taskOf(database.storage, 'pending');
+    const engine = bureau.durableEngine()!;
+    await engine.completeAsyncActivity(task.operationId, 'late answer');
+    expect(await runWith(engine, 'pending', 'completed')).toMatchObject({ result: 'late answer' });
   });
 
   it('leaves the rules for every other run as they were', async () => {
