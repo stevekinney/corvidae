@@ -101,6 +101,8 @@ export function guardrailEntriesFor(
 const codexDefinitionSchema = z.object({
   workingDirectory: z.string(),
   approvals: z.enum(['commands-and-file-changes', 'commands-only']).optional(),
+  /** Who pays for the agent's runs (COR-3265). The editor shows no control for it. */
+  billing: z.enum(['plan', 'api-key']).optional(),
 });
 
 type CodexDefinition = z.infer<typeof codexDefinitionSchema>;
@@ -741,14 +743,18 @@ function wireDefinition(
   return definition as BureauInput<'bureau.agents.definitions.create'>['definition'];
 }
 
-/** Writes a new agent file. A taken identifier is a `Conflict` fault. */
+/**
+ * Writes a new agent file. A taken identifier is a `Conflict` fault. `copyOf` names the agent the
+ * definition was copied from, whose Codex payer the copy may keep while Codex uses the other one.
+ */
 export async function createAgent(
   id: string,
   definition: AgentDefinitionInput,
   options?: Options,
+  copyOf?: string,
 ): Promise<AgentWriteResult> {
   return bureauClient['bureau.agents.definitions.create'](
-    { id, definition: wireDefinition(definition) },
+    { id, definition: wireDefinition(definition), ...(copyOf === undefined ? {} : { copyOf }) },
     options,
   );
 }

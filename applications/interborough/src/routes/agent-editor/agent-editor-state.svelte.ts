@@ -302,6 +302,10 @@ export class AgentEditorState {
     'commands-and-file-changes',
   );
   codexFolderRejected = $state(false);
+  /** Who pays for the Codex agent's runs, as its file says: not edited here, carried through a save. */
+  readonly #codexBilling: 'plan' | 'api-key' | undefined;
+  /** The agent this form was copied from. */
+  #source: string | undefined;
   description = $state('');
   #model = $state('');
   /**
@@ -401,6 +405,7 @@ export class AgentEditorState {
     this.children = definition?.children ?? null;
     this.models = definition?.models ?? null;
     this.#writtenEffort = definition?.effort ?? null;
+    this.#codexBilling = definition?.codex?.billing;
     this.#warnAt = definition?.limits.cost?.warn;
     this.#approvals = definition?.approvals ?? null;
     this.references = definition?.references ?? [];
@@ -507,15 +512,18 @@ export class AgentEditorState {
    * agent's, or a built-in agent's `codeDefinition` read as one (`agent-copy.ts`). Nothing is
    * written until it is saved, and the copy has no hash, so a save creates it. The identifier
    * starts as `identifier` (empty follows the name), which the person may change, and a taken one
-   * is refused as for any new agent.
+   * is refused as for any new agent. `source` is the agent copied, which a save names so a Codex
+   * agent's copy may keep its payer.
    */
   static copy(
     seed: DefinitionSeed,
     identifier: string,
     catalog: AgentCatalog,
     context: ModelContext = {},
+    source?: string,
   ): AgentEditorState {
     const state = new AgentEditorState('create', catalog, undefined, context, seed);
+    state.#source = source;
     if (identifier !== '') state.#typedIdentifier = identifier;
     return state.#settled();
   }
@@ -530,6 +538,24 @@ export class AgentEditorState {
       throw new TypeError(`The agent "${detail.id}" has no definition to edit.`);
     }
     return new AgentEditorState('edit', catalog, detail, context).#settled();
+  }
+
+  /** The agent a Codex copy came from, which its save names (COR-3265); nothing for any other form. */
+  get copyOf(): string | undefined {
+    return this.mode === 'create' && this.codex ? this.#source : undefined;
+  }
+
+  /**
+   * The payer a copy of a Codex agent keeps, or nothing. Such a copy can be saved while Codex lists
+   * no models: it stays as it is until the payer it names can be used.
+   */
+  get keptPayer(): 'plan' | 'api-key' | undefined {
+    return this.copyOf === undefined ? undefined : this.#codexBilling;
+  }
+
+  /** The model of a copy that keeps its payer, which Codex may not list now. */
+  get keptCodexModel(): string | undefined {
+    return this.keptPayer === undefined ? undefined : this.#writtenModel;
   }
 
   /** The agent's identifier: fixed once it exists, otherwise what the person typed or the name suggests. */
@@ -985,7 +1011,11 @@ export class AgentEditorState {
         tools: [],
         card: this.card,
         instructions: this.instructions,
-        codex: { workingDirectory: this.codexFolder.trim(), approvals: this.codexApproval },
+        codex: {
+          workingDirectory: this.codexFolder.trim(),
+          approvals: this.codexApproval,
+          ...(this.#codexBilling === undefined ? {} : { billing: this.#codexBilling }),
+        },
       };
     }
     const offered = this.toolChoices.map((tool) => tool.name);

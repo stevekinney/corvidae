@@ -130,7 +130,20 @@
   let pickerOpen = $state(false);
 
   const creating = $derived(editor.mode === 'create');
-  const codexLocked = $derived(creating && editor.codex && (codex?.models.length ?? 0) === 0);
+  // A copy that keeps its payer is saved as it is, so it never waits for Codex to list models.
+  const codexLocked = $derived(
+    creating && editor.codex && editor.keptPayer === undefined && (codex?.models.length ?? 0) === 0,
+  );
+  const codexPaidByKey = $derived((editor.keptPayer ?? codex?.billing) === 'api-key');
+  const codexModelOptions = $derived.by(() => {
+    const listed = (codex?.models ?? []).map((model) => ({
+      value: model.id,
+      label: model.displayName,
+    }));
+    const kept = editor.keptCodexModel;
+    if (kept === undefined || listed.some((option) => option.value === kept)) return listed;
+    return [{ value: kept, label: kept.slice('codex/'.length) }, ...listed];
+  });
   const codexSetupReason = 'Install Codex and add a credential before you save a Codex agent.';
   const errors = $derived(editor.shownErrors);
   const accessPath = $derived(agentTabPath(editor.identifier, 'access'));
@@ -320,14 +333,11 @@
       <Select
         id="agent-model"
         label="Model"
-        description={codex?.billing === 'api-key'
+        description={codexPaidByKey
           ? 'The models Codex can run, on your OpenAI API key.'
           : 'The models Codex can run, on your ChatGPT plan.'}
         placeholder="Choose a model"
-        options={(codex?.models ?? []).map((model) => ({
-          value: model.id,
-          label: model.displayName,
-        }))}
+        options={codexModelOptions}
         bind:value={editor.codexModel}
         error={errors.model}
         disabled={saving || codexLocked}

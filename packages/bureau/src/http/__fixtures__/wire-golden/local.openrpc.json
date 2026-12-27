@@ -12210,7 +12210,7 @@
       }
     },
     {
-      "description": "Writes a new agent file for `id`, the agent’s identifier: a lowercase letter or digit, then lowercase letters, digits, and hyphens, ending in a letter or digit. A caller derives it from the agent’s name; the name is only a label. `definition` is the file’s frontmatter (`name`, `description`, `model` written `<provider>/<model-or-alias>`, `effort`, `tools`, `card`, `a2a`, `limits`, `retry`, `compaction`, `references`, `guardrails`, `escalations`, `interceptors`, `approvals`) and its body (`instructions`). A new agent does not opt into A2A unless `a2a` is `true`. The file is written to a temporary file and renamed into place, and the agent is in the catalog before the call returns. Requires `bureau.agents:write` unless the caller owns the deployment’s agents. A taken identifier, including the key of a code-defined agent, is a `Conflict`; a definition that would not load is `Unprocessable`, and nothing is written. A `model` or `models` entry that the `modelPolicy` deployment or Bureau layer forbids is `Unprocessable` with the reason `model-policy-denied`, its issue naming `model` or `models.<index>`. An `effort` the `model` does not support (a tier outside its portable tiers) is `Unprocessable` with the reason `effort-not-supported`, its issue naming `effort`.",
+      "description": "Writes a new agent file for `id`, the agent’s identifier: a lowercase letter or digit, then lowercase letters, digits, and hyphens, ending in a letter or digit. A caller derives it from the agent’s name; the name is only a label. `definition` is the file’s frontmatter (`name`, `description`, `model` written `<provider>/<model-or-alias>`, `effort`, `tools`, `card`, `a2a`, `limits`, `retry`, `compaction`, `references`, `guardrails`, `escalations`, `interceptors`, `approvals`) and its body (`instructions`). A new agent does not opt into A2A unless `a2a` is `true`. A Codex agent whose `codex` names no `billing` is written with the payer Codex uses now (`plan` or `api-key`); one that names a payer Codex does not use is `Unprocessable` with the reason `needs-setup`, unless it is the payer the agent named by `copyOf` already has. The file is written to a temporary file and renamed into place, and the agent is in the catalog before the call returns. Requires `bureau.agents:write` unless the caller owns the deployment’s agents. A taken identifier, including the key of a code-defined agent, is a `Conflict`; a definition that would not load is `Unprocessable`, and nothing is written. A `model` or `models` entry that the `modelPolicy` deployment or Bureau layer forbids is `Unprocessable` with the reason `model-policy-denied`, its issue naming `model` or `models.<index>`. An `effort` the `model` does not support (a tier outside its portable tiers) is `Unprocessable` with the reason `effort-not-supported`, its issue naming `effort`.",
       "errors": [
         {
           "$ref": "#/components/errors/Unauthorized"
@@ -12237,6 +12237,16 @@
       "name": "bureau.agents.definitions.create",
       "paramStructure": "by-name",
       "params": [
+        {
+          "name": "copyOf",
+          "required": false,
+          "schema": {
+            "description": "The identifier of the agent this definition is a copy of, which is not stored. A copy of a Codex agent that keeps its `codex.billing` is saved while Codex uses the other payer. A source that is missing, that the caller cannot read, or that names another `billing` changes nothing.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
         {
           "name": "definition",
           "required": true,
@@ -12343,6 +12353,13 @@
                         "enum": [
                           "commands-and-file-changes",
                           "commands-only"
+                        ],
+                        "type": "string"
+                      },
+                      "billing": {
+                        "enum": [
+                          "plan",
+                          "api-key"
                         ],
                         "type": "string"
                       },
@@ -12721,6 +12738,12 @@
       "x-weft-paramsSchema": {
         "additionalProperties": false,
         "properties": {
+          "copyOf": {
+            "description": "The identifier of the agent this definition is a copy of, which is not stored. A copy of a Codex agent that keeps its `codex.billing` is saved while Codex uses the other payer. A source that is missing, that the caller cannot read, or that names another `billing` changes nothing.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
           "definition": {
             "additionalProperties": false,
             "description": "The agent’s definition: `name`, `description`, `model`, `models` (the models a session may be switched to), `effort` (the reasoning effort a chat of the agent starts at: `low`, `medium`, `high`, `xhigh` or `max`, which `model` must support), `tools`, `card`, `skills` (the executable skills a run may activate), `a2a` (whether the agent opts into A2A), `limits` (`steps`, the most steps a run takes, 1 to 1000; `cost`, what the agent may spend in US dollars: `run`, `chat` and `warn` fractions of `run`; `tools`: `calls` and `seconds`), `retry` (`attempts` 1 to 10, `delayMilliseconds` 0 to 60000, `jitter`), `compaction` (`enabled`, `thresholdPercent` 50 to 95), `references` (paths of documents beside the file, whose text joins the instructions), `guardrails`, `escalations` and `interceptors` (ids of plugin guardrails, of guardrails that run only once the session is tainted, and of run interceptors, each `plugin:name`), `approvals` (a tool from `tools` mapped to `never`, `on-changes`, `always` or `blocked`) and `instructions`.",
@@ -12824,6 +12847,13 @@
                         "enum": [
                           "commands-and-file-changes",
                           "commands-only"
+                        ],
+                        "type": "string"
+                      },
+                      "billing": {
+                        "enum": [
+                          "plan",
+                          "api-key"
                         ],
                         "type": "string"
                       },
@@ -13173,7 +13203,7 @@
       }
     },
     {
-      "description": "Replaces the agent file for `id` with `definition`, if it still hashes to `expectedHash` (the `hash` a read returned). Frontmatter keys Bureau does not know stay in the file, and an omitted `effort`, `skills`, `a2a`, `limits`, `retry`, `compaction`, `references`, `guardrails`, `escalations`, `interceptors` or `approvals` keeps the file’s value, and a `limits` that omits `steps`, `cost` or `tools` keeps that limit (`null` removes any but `a2a`). An `effort` the `model` does not support, including a kept one after a change of `model`, is refused `Unprocessable` with the reason `effort-not-supported`. A `skills` entry the file does not already list must be a skill the deployment can grant: one from a source it does not trust, or one its catalog lacks, is refused `Unprocessable` with the reason `skill-not-grantable`. A `model` or `models` entry the `modelPolicy` deployment or Bureau layer forbids is refused `Unprocessable` with the reason `model-policy-denied`, though the file already names it: an update that keeps a model the policy has since come to forbid is refused, and one that changes it saves. A `definition` that omits `models` removes the file’s list, as omitting `tools` removes its tools. A file that changed since is a `StaleRevision` fault whose `currentRevision` is the hash now on disk, and nothing is written. A definition that changes nothing writes nothing and returns the same hash. A run in progress keeps the definition it started with. Requires `bureau.agents:write` unless the caller owns the deployment’s agents; anyone else is answered `NotFound`, as is an update of a code-defined key, before any file is read.",
+      "description": "Replaces the agent file for `id` with `definition`, if it still hashes to `expectedHash` (the `hash` a read returned). Frontmatter keys Bureau does not know stay in the file, and an omitted `effort`, `skills`, `a2a`, `limits`, `retry`, `compaction`, `references`, `guardrails`, `escalations`, `interceptors` or `approvals` keeps the file’s value, and a `limits` that omits `steps`, `cost` or `tools` keeps that limit (`null` removes any but `a2a`). An omitted `codex` keeps the file’s, and a `codex` that omits `billing` keeps the file’s payer; a changed `billing` that is not the payer Codex uses now is refused `Unprocessable` with the reason `needs-setup`, while a kept one is saved. An `effort` the `model` does not support, including a kept one after a change of `model`, is refused `Unprocessable` with the reason `effort-not-supported`. A `skills` entry the file does not already list must be a skill the deployment can grant: one from a source it does not trust, or one its catalog lacks, is refused `Unprocessable` with the reason `skill-not-grantable`. A `model` or `models` entry the `modelPolicy` deployment or Bureau layer forbids is refused `Unprocessable` with the reason `model-policy-denied`, though the file already names it: an update that keeps a model the policy has since come to forbid is refused, and one that changes it saves. A `definition` that omits `models` removes the file’s list, as omitting `tools` removes its tools. A file that changed since is a `StaleRevision` fault whose `currentRevision` is the hash now on disk, and nothing is written. A definition that changes nothing writes nothing and returns the same hash. A run in progress keeps the definition it started with. Requires `bureau.agents:write` unless the caller owns the deployment’s agents; anyone else is answered `NotFound`, as is an update of a code-defined key, before any file is read.",
       "errors": [
         {
           "$ref": "#/components/errors/Unauthorized"
@@ -13309,6 +13339,13 @@
                         "enum": [
                           "commands-and-file-changes",
                           "commands-only"
+                        ],
+                        "type": "string"
+                      },
+                      "billing": {
+                        "enum": [
+                          "plan",
+                          "api-key"
                         ],
                         "type": "string"
                       },
@@ -13799,6 +13836,13 @@
                         "enum": [
                           "commands-and-file-changes",
                           "commands-only"
+                        ],
+                        "type": "string"
+                      },
+                      "billing": {
+                        "enum": [
+                          "plan",
+                          "api-key"
                         ],
                         "type": "string"
                       },
@@ -14432,6 +14476,13 @@
                         ],
                         "type": "string"
                       },
+                      "billing": {
+                        "enum": [
+                          "plan",
+                          "api-key"
+                        ],
+                        "type": "string"
+                      },
                       "workingDirectory": {
                         "minLength": 1,
                         "type": "string"
@@ -14968,6 +15019,13 @@
                         "enum": [
                           "commands-and-file-changes",
                           "commands-only"
+                        ],
+                        "type": "string"
+                      },
+                      "billing": {
+                        "enum": [
+                          "plan",
+                          "api-key"
                         ],
                         "type": "string"
                       },
@@ -15918,6 +15976,13 @@
                           "enum": [
                             "commands-and-file-changes",
                             "commands-only"
+                          ],
+                          "type": "string"
+                        },
+                        "billing": {
+                          "enum": [
+                            "plan",
+                            "api-key"
                           ],
                           "type": "string"
                         },
@@ -16916,6 +16981,13 @@
                             "enum": [
                               "commands-and-file-changes",
                               "commands-only"
+                            ],
+                            "type": "string"
+                          },
+                          "billing": {
+                            "enum": [
+                              "plan",
+                              "api-key"
                             ],
                             "type": "string"
                           },
@@ -17953,6 +18025,13 @@
                                 ],
                                 "type": "string"
                               },
+                              "billing": {
+                                "enum": [
+                                  "plan",
+                                  "api-key"
+                                ],
+                                "type": "string"
+                              },
                               "workingDirectory": {
                                 "minLength": 1,
                                 "type": "string"
@@ -18897,6 +18976,13 @@
                         ],
                         "type": "string"
                       },
+                      "billing": {
+                        "enum": [
+                          "plan",
+                          "api-key"
+                        ],
+                        "type": "string"
+                      },
                       "workingDirectory": {
                         "minLength": 1,
                         "type": "string"
@@ -19381,6 +19467,13 @@
                         "enum": [
                           "commands-and-file-changes",
                           "commands-only"
+                        ],
+                        "type": "string"
+                      },
+                      "billing": {
+                        "enum": [
+                          "plan",
+                          "api-key"
                         ],
                         "type": "string"
                       },

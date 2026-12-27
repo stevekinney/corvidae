@@ -1740,8 +1740,16 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         options.resolveProviderGenerate ??
         resolveProviderGenerate,
       // A key connected or removed while the host runs, and a completed sign-in, reach the
-      // registry at once.
-      onApplied: () => connectionsOfHome(),
+      // registry at once, and Codex reads again who pays before the agents that name a payer are
+      // read (COR-3265). Neither waits for the other to succeed.
+      onApplied: async () => {
+        const [connections, account] = await Promise.allSettled([
+          connectionsOfHome(),
+          codex.refreshAccount(),
+        ]);
+        if (connections.status === 'rejected') throw connections.reason;
+        if (account.status === 'rejected') throw account.reason;
+      },
       // The Bureau is built after the providers, so the trail is read through `held`.
       audit: async (entry) => {
         await held.bureau?.internals.auditTrail?.record(entry);

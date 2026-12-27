@@ -8,7 +8,12 @@ import {
   type CodexModelChoice,
 } from '@lostgradient/codex-app-server';
 import { definePlugin } from '@lostgradient/interborough-plugin';
-import type { ExternalRunner, ExternalTurnInput, JSONValue } from '@lostgradient/operative';
+import type {
+  BackendDescriptor,
+  ExternalRunner,
+  ExternalTurnInput,
+  JSONValue,
+} from '@lostgradient/operative';
 import {
   createCodexDelegationTool,
   createCodexSessionRunner,
@@ -29,6 +34,13 @@ import { processEnvironment } from './environment-configuration.ts';
 
 /** Why a host with members never runs Codex, wherever a person meets it (COR-3660). */
 export const CODEX_ONE_PERSON_ONLY = 'Codex runs only on a one-person install of Interborough.';
+
+/** What an agent whose file names a payer Codex does not use now says, whoever reads it (COR-3265). */
+const UNUSED_PAYER: Readonly<Record<'plan' | 'api-key', string>> = {
+  plan: 'This agent’s codex.billing is plan, but Codex isn’t using a ChatGPT plan now. Sign in with ChatGPT, or change codex.billing in the agent’s file.',
+  'api-key':
+    'This agent’s codex.billing is api-key, but Codex isn’t using an OpenAI API key now. Sign out of ChatGPT and save an OpenAI API key, or change codex.billing in the agent’s file.',
+};
 
 /** Host services and credentials used to run Codex. */
 export interface CodexHostOptions {
@@ -129,32 +141,77 @@ export function createCodexHost(options: CodexHostOptions) {
           },
         });
 
-  /** Holds what the catalog answered. An answer with no list still says how Codex is billed. */
-  async function hold(result: CodexCatalogResult): Promise<void> {
+  /** Whether the start has read the saved list: until then no change of payer is looked for. */
+  let restoredOnce = false;
+  /** The payer Codex's models were last looked for under, which `refreshAccount` compares with. */
+  let seen: CodexBilling | undefined;
+  /** Raised by each change of payer, so an answer asked for before it is never held after it. */
+  let epoch = 0;
+
+  /**
+   * Holds what the catalog answered to a question asked at `asked`, and says whether it did. An
+   * answer with no list still says how Codex is billed.
+   */
+  async function hold(result: CodexCatalogResult, asked: number): Promise<boolean> {
     if (result.status === 'cached' || result.status === 'fresh') {
-      billing = result.billing;
+      if (asked !== epoch) return false;
+      seen = billing = result.billing;
       models = result.models;
-      return;
+      return true;
     }
     const current = await connections.account();
+    if (asked !== epoch) return false;
     if (!current.accountUnknown) billing = current.billing;
     models = [];
+    return true;
   }
 
   async function refreshModels(): Promise<void> {
     if (catalog === undefined || !options.enabled()) return;
+    const asked = epoch;
     // An account nobody can read keeps its saved list; every start asks for it again.
     const { accountUnknown } = await connections.account();
     const result = await (accountUnknown ? catalog.restore() : catalog.refresh());
-    await hold(result);
+    if (!(await hold(result, asked))) await refreshModels();
+  }
+
+  /**
+   * COR-3265 — reads again who pays for Codex after a sign-in, a sign-out or a change of key, and
+   * lists Codex's models when it is another payer, so the agents read next say what they would run
+   * on. An account nobody can read changes nothing.
+   */
+  async function refreshAccount(): Promise<void> {
+    if (catalog === undefined || !restoredOnce || !options.enabled()) return;
+    const current = await connections.account();
+    if (current.accountUnknown || current.billing === seen) return;
+    epoch += 1;
+    seen = billing = current.billing;
+    models = [];
+    // A Codex that cannot list its models leaves none; Settings asks again.
+    if (billing !== undefined) await refreshModels().catch(() => undefined);
   }
 
   async function restoreModels(): Promise<void> {
     if (catalog === undefined || directory === undefined) return;
+    try {
+      await restoreSavedModels(catalog, directory);
+    } finally {
+      if (!restoredOnce) {
+        seen = billing;
+        restoredOnce = true;
+      }
+    }
+  }
+
+  async function restoreSavedModels(
+    saves: NonNullable<typeof catalog>,
+    directory: string,
+  ): Promise<void> {
     await connections.recordUpgradeSelection();
     if (!options.enabled()) return;
-    const restored = await catalog.restore();
-    await hold(restored);
+    const asked = epoch;
+    const restored = await saves.restore();
+    if (!(await hold(restored, asked))) return;
     if (restored.status !== 'unavailable') return;
     // A list this release cannot read is rebuilt here, so an agent resolves with no new step.
     const saved = await access(join(directory, 'models.json')).then(
@@ -185,10 +242,36 @@ export function createCodexHost(options: CodexHostOptions) {
       };
     }
     const model = models.find((row) => `codex/${row.model}` === definition.model);
+    const { pricing: _pricing, ...descriptor } = baseDescriptor;
+    const rowOf = (payer: CodexBilling, id: string, name: string): BackendDescriptor => ({
+      ...descriptor,
+      provider: payer === 'plan-token' ? 'chatgpt' : 'openai',
+      endpoint: 'codex',
+      aliases: [],
+      model: id,
+      modelClass: name,
+      parameterCompatibility: [],
+    });
+    const named = definition.codex?.billing;
+    if (named !== undefined && definition.model.startsWith('codex/')) {
+      const payer = named === 'plan' ? 'plan-token' : 'api-key';
+      if (payer !== billing) {
+        const id = definition.model.slice('codex/'.length);
+        const message = UNUSED_PAYER[named];
+        return {
+          code: 'needs-setup',
+          message,
+          issues: [{ path: 'codex.billing', message }],
+          unusedPayer: {
+            descriptor: rowOf(payer, id, model?.displayName ?? id),
+            modelListed: model !== undefined,
+          },
+        };
+      }
+    }
     if (model === undefined || billing === undefined) {
       return { code: 'needs-setup', message: 'Choose a model that is available in Codex.' };
     }
-    const { pricing: _pricing, ...descriptor } = baseDescriptor;
     const codexHome = join(directory, 'sessions');
     const billedTo = billing;
     const starts = (kind: 'direct' | 'fork') => connections.admit(kind, 'direct', billedTo);
@@ -203,15 +286,8 @@ export function createCodexHost(options: CodexHostOptions) {
       }
     };
     return {
-      descriptor: {
-        ...descriptor,
-        provider: billedTo === 'plan-token' ? 'chatgpt' : 'openai',
-        endpoint: 'codex',
-        aliases: [],
-        model: model.model,
-        modelClass: model.displayName,
-        parameterCompatibility: [],
-      },
+      billing: billedTo === 'plan-token' ? 'plan' : 'api-key',
+      descriptor: rowOf(billedTo, model.model, model.displayName),
       runner: translated(
         createCodexSessionRunner({
           directory: workingDirectory,
@@ -347,6 +423,7 @@ export function createCodexHost(options: CodexHostOptions) {
           },
     resolveFileAgent,
     restoreModels,
+    refreshAccount,
     disconnectPlan: connections.disconnectPlan,
     keyChanged: connections.keyChanged,
     stopLeftoverServer,

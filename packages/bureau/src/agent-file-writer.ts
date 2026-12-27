@@ -33,7 +33,10 @@ import {
   resolveAgentFileDefinition,
   serializeNewAgentFile,
   serializeUpdatedAgentFile,
+  type CodexAgentBilling,
+  updatedCodex,
 } from './agent-file';
+import type { HiddenModel } from './agent-models';
 import { isNamespacedIdentifier } from './namespaced-identifier';
 import {
   type AgentSource,
@@ -42,18 +45,33 @@ import {
   SourceReadOnlyError,
 } from './sources/definition-source';
 
+/**
+ * COR-3265 — the `codex.billing` a write leaves as it was, with the model it was saved beside. Such
+ * a write is saved while Codex uses the other payer, because it does not choose one.
+ */
+export interface KeptCodexPayer {
+  readonly billing: CodexAgentBilling;
+  readonly model: string;
+  /** The rows withheld from the caller who named the source: one on such a row keeps nothing. */
+  readonly hides?: HiddenModel | undefined;
+}
+
 export interface AgentFileWriterDependencies {
   readonly source: AgentSource;
   /**
    * The checks that depend on the deployment: a reserved identifier, the model, the tools. `before`
-   * is what the file holds now, for an update: a skill it already lists is not a new grant.
+   * is what the file holds now, for an update: a skill it already lists is not a new grant. `kept`
+   * is the payer the write keeps, which never comes from `before`: a copy has no `before`.
    */
   validate(
     id: string,
     definition: AgentFileDefinition,
     before?: AgentFileDefinition,
     referenceDefinitionId?: string,
+    kept?: KeptCodexPayer,
   ): AgentFileProblem | undefined | Promise<AgentFileProblem | undefined>;
+  /** COR-3265 — the payer Codex would use for `definition` now, or none while it cannot run. */
+  codexBilling(definition: AgentFileDefinition): CodexAgentBilling | undefined;
   /** The definition as the source holds it now, read from the source and not from the last scan. */
   read(id: string): Promise<DefinitionEntry | undefined>;
   /** Reload the source after a write; resolves once the catalog reflects it, rejects if it cannot. */
@@ -97,6 +115,18 @@ export interface AgentFileSaveOptions {
   readonly savedBy?: string | undefined;
 }
 
+/** What a create may say besides who saves it. Nothing of it is stored but the saver. */
+export interface AgentFileCreateOptions extends AgentFileSaveOptions {
+  /**
+   * COR-3265 — the file agent the definition was copied from. A copy that keeps the source's
+   * `codex.billing` is created while Codex uses the other payer. A source that does not exist, or
+   * that says another, changes nothing.
+   */
+  readonly copyOf?: string | undefined;
+  /** The rows withheld from the caller: a `copyOf` that runs on one is no source at all. */
+  readonly hides?: HiddenModel | undefined;
+}
+
 /** What a successful write reports: the identifier and the hash of the file now on disk. */
 export interface AgentFileWriteResult {
   readonly id: string;
@@ -112,10 +142,14 @@ export interface AgentReferenceDocument {
 export interface AgentFileWriter {
   /** The file's text and hash, or `undefined` when there is no such file. */
   read(id: string): Promise<{ readonly hash: string; readonly text: string } | undefined>;
+  /**
+   * Writes a new file. A Codex agent whose definition names no `codex.billing` is written with the
+   * payer Codex uses now (COR-3265), so a later sign-out never moves it to the other one.
+   */
   create(
     id: string,
     definition: AgentFileDefinitionInput,
-    options?: AgentFileSaveOptions,
+    options?: AgentFileCreateOptions,
   ): Promise<AgentFileWriteResult>;
   update(
     id: string,
@@ -190,6 +224,12 @@ function unversioned(name: string): string {
 
 function refuse(problem: AgentFileProblem): never {
   throw new AgentFileError(problem.code, problem.message, problem);
+}
+
+/** The payer `definition` names, for a write that leaves it as it was (COR-3265). */
+function payerOf(definition: AgentFileDefinition): KeptCodexPayer | undefined {
+  const billing = definition.codex?.billing;
+  return billing === undefined ? undefined : { billing, model: definition.model };
 }
 
 export function createAgentFileWriter(dependencies: AgentFileWriterDependencies): AgentFileWriter {
@@ -322,8 +362,34 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     return `references/${id}/${name}`;
   }
 
+  /**
+   * COR-3265 — `input` naming the payer Codex uses now, for a new Codex agent that names none. A
+   * definition that is no agent file is left for {@link checkWritable} to refuse.
+   */
+  function withPayer(id: string, input: AgentFileDefinitionInput): AgentFileDefinitionInput {
+    if (input.codex == null || input.codex.billing != null) return input;
+    const text = decodeAgentFile(serializeNewAgentFile(input));
+    const parsed = text === undefined ? undefined : parseAgentFile(id, text);
+    if (parsed?.ok !== true) return input;
+    const billing = dependencies.codexBilling(parsed.file.definition);
+    return billing === undefined ? input : { ...input, codex: { ...input.codex, billing } };
+  }
+
+  /** The payer the file `id` names now, or none where it has none or cannot be read. */
+  async function payerInFile(id: string, hash?: string): Promise<KeptCodexPayer | undefined> {
+    if (!isNamespacedIdentifier(id) && checkAgentIdentifier(id) !== undefined) return undefined;
+    const entry = await dependencies.read(id).catch(() => undefined);
+    if (entry === undefined || entry.problem !== undefined) return undefined;
+    if (hash !== undefined && entry.hash !== hash) return undefined;
+    const text = decodeAgentFile(entry.bytes);
+    const parsed = text === undefined ? undefined : parseAgentFile(id, text);
+    return parsed?.ok === true ? payerOf(parsed.file.definition) : undefined;
+  }
+
   /** The copy of the plugin agent `id` the owner's `name.md` holds. */
-  async function duplicateBytes(id: string): Promise<{ name: string; bytes: Uint8Array }> {
+  async function duplicateBytes(
+    id: string,
+  ): Promise<{ name: string; bytes: Uint8Array; kept: KeptCodexPayer | undefined }> {
     if (!isNamespacedIdentifier(id)) {
       throw new AgentFileError(
         'invalid-identifier',
@@ -355,7 +421,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         `"${id}" names reference documents that sit beside the plugin's files, so it cannot be duplicated.`,
       );
     }
-    const input = agentFileInputOf(definition);
+    const input = withPayer(name, agentFileInputOf(definition));
     const approvals =
       definition.approvals === undefined
         ? null
@@ -373,7 +439,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         // replaces any `from` the source's own file holds.
         from: { agent: id, version: entry.hash },
       }) ?? entry.bytes;
-    return { name, bytes };
+    return { name, bytes, kept: payerOf(definition) };
   }
 
   /** Refuse unless `bytes` would load as a usable agent named `id`. */
@@ -381,7 +447,11 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     id: string,
     bytes: Uint8Array,
     before?: AgentFileDefinition,
-    options: { readonly skipReferences?: boolean; readonly referenceDefinitionId?: string } = {},
+    options: {
+      readonly skipReferences?: boolean;
+      readonly referenceDefinitionId?: string;
+      readonly kept?: KeptCodexPayer | undefined;
+    } = {},
   ): Promise<void> {
     if (bytes.length > AGENT_FILE_SIZE_LIMIT) {
       refuse({
@@ -409,6 +479,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       definition,
       before,
       options.referenceDefinitionId,
+      options.kept,
     );
     if (problem !== undefined) refuse(problem);
   }
@@ -490,11 +561,14 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
 
     create(id, definition, saveOptions) {
       // COR-3421: who saves is read at the call, not after the queue: the caller owns the options.
-      const savedBy = saveOptions?.savedBy;
+      const { savedBy, copyOf, hides } = saveOptions ?? {};
       return exclusive(async () => {
         checkIdentifier(id);
-        const bytes = serializeNewAgentFile(definition);
-        await checkWritable(id, bytes);
+        const bytes = serializeNewAgentFile(withPayer(id, definition));
+        const source = copyOf === undefined ? undefined : await payerInFile(copyOf);
+        await checkWritable(id, bytes, undefined, {
+          kept: source === undefined ? undefined : { ...source, hides },
+        });
         return replace(id, bytes, null, savedBy);
       });
     },
@@ -515,22 +589,26 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         // The definition is checked even when it changes nothing: an update never reports a
         // success for a file that would not load.
         const { definition: before } = parsed.file;
+        const kept = payerOf(before);
         const problem = await dependencies.validate(
           id,
           resolveAgentFileDefinition(id, {
             ...definition,
             // A key the update leaves out keeps the file's value, and is checked as the file has it.
+            codex: updatedCodex(before.codex, definition.codex),
             ...(definition.compaction === undefined ? { compaction: before.compaction } : {}),
             ...(definition.references === undefined ? { references: before.references } : {}),
             ...(definition.effort === undefined ? { effort: before.effort } : {}),
             ...(definition.skills === undefined ? { skills: before.skills } : {}),
           }),
           before,
+          undefined,
+          kept,
         );
         if (problem !== undefined) refuse(problem);
         const next = serializeUpdatedAgentFile(id, parsed.file, definition);
         if (next === undefined) return { id, hash: expectedHash };
-        await checkWritable(id, next, before);
+        await checkWritable(id, next, before, { kept });
         return replace(id, next, expectedHash, savedBy);
       });
     },
@@ -538,9 +616,9 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     duplicate(id, saveOptions) {
       const savedBy = saveOptions?.savedBy;
       return exclusive(async () => {
-        const { name, bytes } = await duplicateBytes(id);
+        const { name, bytes, kept } = await duplicateBytes(id);
         checkIdentifier(name);
-        await checkWritable(name, bytes);
+        await checkWritable(name, bytes, undefined, { kept });
         return replace(name, bytes, null, savedBy);
       });
     },
@@ -588,7 +666,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           source.writeSibling!(path, bytes, { definitionId: id }),
         );
         try {
-          await checkWritable(id, next, before);
+          await checkWritable(id, next, before, { kept: payerOf(before) });
         } catch (error) {
           await sibling.rollback();
           throw error;
@@ -668,14 +746,16 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           );
         }
         const parsed = parseAgentFile(to, decodeAgentFile(bytes) ?? '');
+        const kept = await payerInFile(from, expectedHash);
         if (parsed.ok && target !== undefined) {
           await checkWritable(to, bytes, undefined, {
             skipReferences: true,
             referenceDefinitionId: from,
+            kept,
           });
           await writeRenameReferences(to, parsed.file.definition, target.referenceDocuments, from);
         }
-        await checkWritable(to, bytes, undefined, { referenceDefinitionId: from });
+        await checkWritable(to, bytes, undefined, { referenceDefinitionId: from, kept });
         return replace(to, bytes, null, savedBy, undefined, true, from);
       });
     },
@@ -695,7 +775,10 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           );
         }
         const bytes = serializeUpdatedAgentFile(to, parsed.file, definition) ?? current;
-        await checkWritable(to, bytes, parsed.file.definition, { skipReferences: true });
+        await checkWritable(to, bytes, parsed.file.definition, {
+          skipReferences: true,
+          kept: payerOf(parsed.file.definition),
+        });
         return {
           hash: hashAgentFileBytes(bytes),
           inputHash,

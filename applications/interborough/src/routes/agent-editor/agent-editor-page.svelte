@@ -364,7 +364,13 @@
       if (agentId === undefined && copiedFrom !== null) {
         const seed = sourceData === undefined ? null : copySeedOf(sourceData);
         if (seed !== null) {
-          editor = AgentEditorState.copy(seed, copyIdentifierOf(copiedFrom), catalogData, context);
+          editor = AgentEditorState.copy(
+            seed,
+            copyIdentifierOf(copiedFrom),
+            catalogData,
+            context,
+            copiedFrom,
+          );
         }
       } else if (agentId === undefined) {
         editor = AgentEditorState.create(catalogData, context);
@@ -473,7 +479,9 @@
       const request = new AbortController();
       saveRequest = request;
       const options = { signal: request.signal };
-      if (form.mode === 'create') return createAgent(form.identifier, form.toDefinition(), options);
+      if (form.mode === 'create') {
+        return createAgent(form.identifier, form.toDefinition(), options, form.copyOf);
+      }
       if (stagedIdentifier !== null && stagedIdentifier !== form.identifier) {
         return renameAgent(
           form.identifier,
@@ -656,7 +664,8 @@
    */
   function submit(): void {
     if (editor === undefined || saving || removal.isPending) return;
-    if (editor.codex && editor.mode === 'create' && !codex.data?.models.length) return;
+    const needsModels = editor.codex && editor.mode === 'create' && editor.keptPayer === undefined;
+    if (needsModels && !codex.data?.models.length) return;
     editor.attempt();
     const problem = editor.firstProblem;
     if (editor.canSave) save.mutate(editor);

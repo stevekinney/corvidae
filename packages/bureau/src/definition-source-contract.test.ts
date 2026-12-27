@@ -319,6 +319,7 @@ describe('reference write compensation', () => {
         return entries.find((entry) => entry.id === id);
       },
       validate: () => undefined,
+      codexBilling: () => undefined,
       refresh: async () => {
         throw failure;
       },
@@ -356,6 +357,7 @@ describe('reference write compensation', () => {
         });
         await second.remove('helper');
       },
+      codexBilling: () => undefined,
       refresh: async () => undefined,
     });
     expect(
