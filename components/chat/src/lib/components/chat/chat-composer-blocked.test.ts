@@ -173,6 +173,7 @@ describe('a blocked composer', () => {
       expect(document.activeElement).toBe(editor);
       await view.rerender({ status: blocked });
       await tick();
+      expect(document.activeElement?.closest('.chat-input-blocked')).not.toBeNull();
       expect(document.activeElement?.textContent?.trim()).toBe(lands);
 
       await view.rerender({ status: undefined });
