@@ -65,13 +65,14 @@ function divider(): void {
       test(`${direction} at ${width}: the line and the square below the handle resize the list`, async ({
         page,
       }) => {
-        await open(page, direction, width);
         // Either way the width changes: `ResizablePanels` reads the pointer's x alone, so which way
-        // it goes is its business. The list stays above its collapse width.
+        // it goes is its business. Each drag opens the page afresh: WebKit keeps the text a drag
+        // selected, and the next press would drag that instead.
         for (const [name, offset] of [
           ['the middle of the line', { x: 0, y: 0 }],
           ['the square below the handle', { x: 16, y: 44 }],
         ] as const) {
+          await open(page, direction, width);
           const before = await read(page);
           await drag(
             page,
