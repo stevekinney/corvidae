@@ -67,7 +67,7 @@ type PackageManifest = {
   readonly license?: unknown;
 };
 
-const licenseFile = /^(?:licen[cs]e|copying)(?:[.-].*)?$/i;
+const licenseName = /^(?:licen[cs]e|copying)(?:[.-].*)?$/i;
 const noticeFile = /^notice(?:[.-].*)?$/i;
 
 /** Code copied inside an installed package's files, which has no folder of its own to read. */
@@ -204,7 +204,7 @@ export function thirdPartyNotices(
         .filter((file) => shape.test(file))
         .map((file) => textOf(join(directory, file)))
         .filter((text) => text !== '');
-    const licenses = texts(licenseFile);
+    const licenses = texts(licenseName);
     if (licenses.length === 0 && declared === '')
       throw new Error(`${name}@${version} ships no license text and declares no license.`);
     const body = [
