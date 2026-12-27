@@ -631,7 +631,8 @@ export class SlidingDialogState {
 
   #acquireEscapeMarker(): void {
     if (this.#releaseEscape) return;
-    this.#releaseEscape = pushEscapeHandler(() => {});
+    // The dialog's own `cancel` event is what closes it, so the key has to reach the browser.
+    this.#releaseEscape = pushEscapeHandler(() => {}, { leavesKeyToBrowser: true });
   }
 
   #returnFocus(): void {

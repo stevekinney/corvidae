@@ -50,10 +50,10 @@
   $effect(() => {
     if (!open || !scrimElement) return;
     return pushEscapeHandler((event) => {
-      if (event.defaultPrevented) return;
-      if (!onclick) return;
+      if (event.defaultPrevented || !onclick) return false;
       event.preventDefault();
       scrimElement?.click();
+      return true;
     });
   });
 

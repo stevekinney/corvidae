@@ -234,13 +234,16 @@
   // keystroke while this top-most overlay is supposed to own it.
   $effect(() => {
     if (!usesLegacySnippetApi || !supportsPopover || !open) return;
-    const releaseEscape = pushEscapeHandler((event?: KeyboardEvent) => {
-      event?.stopPropagation();
-      // Focus goes back to the trigger here rather than through native popover restoration,
-      // which only acts while focus is still inside, and not at all for a menu opened inside
-      // another open popover: focus then lands on `body`.
-      resolveLegacyTriggerElement()?.focus();
-    });
+    const releaseEscape = pushEscapeHandler(
+      (event?: KeyboardEvent) => {
+        event?.stopPropagation();
+        // Focus goes back to the trigger here rather than through native popover restoration,
+        // which only acts while focus is still inside, and not at all for a menu opened inside
+        // another open popover: focus then lands on `body`.
+        resolveLegacyTriggerElement()?.focus();
+      },
+      { leavesKeyToBrowser: true },
+    );
     return releaseEscape;
   });
 

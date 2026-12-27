@@ -51,6 +51,37 @@ describe('escape stack', () => {
     expect(calls).toEqual(['B', 'A']);
   });
 
+  test('claims the key for a handler unless the browser or the handler keeps it', () => {
+    const press = (): boolean => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    const releaseCloses = pushEscapeHandler(() => {});
+    expect(press()).toBe(true);
+
+    const releaseDialog = pushEscapeHandler(() => {}, { leavesKeyToBrowser: true });
+    expect(press()).toBe(false);
+    releaseDialog();
+
+    const releaseIdle = pushEscapeHandler(() => false);
+    expect(press()).toBe(false);
+    releaseIdle();
+    releaseCloses();
+  });
+
+  test('releasing one entry leaves another with the same handler', () => {
+    const handler = () => {};
+    const releaseFirst = pushEscapeHandler(handler, { leavesKeyToBrowser: true });
+    const releaseSecond = pushEscapeHandler(handler);
+    releaseFirst();
+    const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    releaseSecond();
+  });
+
   test('release is idempotent', () => {
     const release = pushEscapeHandler(() => {});
     release();

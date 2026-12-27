@@ -9,6 +9,8 @@
     Select,
   } from '@lostgradient/cinder';
   import type { DrawerPlacement, DrawerSize } from '@lostgradient/cinder';
+  import OverlayLayers from './overlay-layers.fixture.svelte';
+  import SmallFixes from './small-fixes.fixture.svelte';
 
   const showTitleSnippet = new URLSearchParams(globalThis.location.search).has('titleSnippet');
   let eventDrawerOpen = $state(false);
@@ -162,6 +164,14 @@
   >
     <Combobox id="drawer-attribute" label="Attribute" options={attributes} sheetBelow={false} />
   </Drawer>
+{/if}
+
+{#if new URLSearchParams(globalThis.location.search).has('layers')}
+  <OverlayLayers />
+{/if}
+
+{#if new URLSearchParams(globalThis.location.search).has('small-fixes')}
+  <SmallFixes />
 {/if}
 
 {#if showTitleSnippet}

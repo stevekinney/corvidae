@@ -608,13 +608,14 @@
     focusMenuToggle();
   }
 
-  function dismissMobilePanel(event?: KeyboardEvent): void {
+  function dismissMobilePanel(event?: KeyboardEvent): false | void {
     const target = event?.target;
     // The open panel stays inside `<nav>` (a popover moves to the top layer, not in the DOM), so
     // one containment check recognizes a key pressed anywhere in the bar.
     if (event && target instanceof Node && navigationElement?.contains(target)) {
       pendingEscapeEvent = event;
-      return;
+      // Undecided until the bar hears the key, so the stack must not claim it.
+      return false;
     }
     closeMobilePanel(event);
   }
