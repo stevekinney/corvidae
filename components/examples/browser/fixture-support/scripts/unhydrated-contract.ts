@@ -36,7 +36,7 @@ import {
 } from '@lostgradient/component-tooling/scripts/lib/component-meta.ts';
 import { componentMetadataPath } from '@lostgradient/component-tooling/scripts/lib/metadata-files.ts';
 import { renderSvelteBatchOnServer, type ServerBatchResult } from '@lostgradient/testing';
-import { parse } from 'svelte/compiler';
+import { compile, parse } from 'svelte/compiler';
 
 const REPOSITORY_ROOT = join(CORE_ROOT, '..', '..');
 
@@ -99,9 +99,10 @@ const FIELD_ATTRIBUTES = /HTML(?:Input|Textarea|Select)Attributes/u;
 const FORM_ATTRIBUTES = /HTMLFormAttributes/u;
 
 /** The packages beside Cinder whose components keep their own examples under `src/lib`. */
-const OTHER_PACKAGES = ['chat', 'editor', 'terminal'].map((name) =>
-  join(REPOSITORY_ROOT, 'components', name),
-);
+const OTHER_PACKAGES = readdirSync(join(REPOSITORY_ROOT, 'components'))
+  .map((name) => join(REPOSITORY_ROOT, 'components', name))
+  .filter((root) => existsSync(join(root, 'src', 'lib', 'components')))
+  .toSorted();
 const otherComponentRoots = OTHER_PACKAGES.map((root) => join(root, 'src', 'lib', 'components'));
 
 /** Every component the rules bind: Cinder's and the other packages'. */
@@ -146,7 +147,7 @@ export function discoverContractComponents(): {
     const typesPath = join(directory, `${id}.types.ts`);
     const types = existsSync(typesPath) ? readFileSync(typesPath, 'utf8') : '';
     // Cinder's schemas are generated before this runs, and one that is missing fails loudly. The
-    // other packages' have no form field, so their types say all this needs.
+    // other packages file no component as `form`, so an optional `name` in their types makes one.
     const schema = (
       cinder
         ? JSON.parse(readFileSync(componentMetadataPath(packageRoot, id, 'schema'), 'utf8'))
@@ -154,9 +155,10 @@ export function discoverContractComponents(): {
     ) as { properties?: Record<string, unknown> };
     components.set(id, {
       id,
-      takesFieldName:
-        read.metadata.category === 'form' &&
-        (Object.hasOwn(schema.properties ?? {}, 'name') || FIELD_ATTRIBUTES.test(types)),
+      takesFieldName: cinder
+        ? read.metadata.category === 'form' &&
+          (Object.hasOwn(schema.properties ?? {}, 'name') || FIELD_ATTRIBUTES.test(types))
+        : /^\s+name\?:/mu.test(types),
       takesFormAttributes: FORM_ATTRIBUTES.test(types),
       takesChildren:
         Object.hasOwn(schema.properties ?? {}, 'children') || /\bchildren\??:/u.test(types),
@@ -195,10 +197,20 @@ export function contractExamples(): Example[] {
  * host's page holds only what its own fixtures import.
  */
 export async function allComponentStyles(): Promise<string> {
-  // The other packages' components import their own stylesheets, which have no one entry point.
-  const others = otherComponentRoots.flatMap((root) =>
-    [...new Bun.Glob('**/*.css').scanSync({ cwd: root, absolute: true })].toSorted(),
-  );
+  // The other packages' components import their own stylesheets, which have no one entry point,
+  // and style the rest in the component, which a server render leaves out.
+  const filesIn = (pattern: string) =>
+    otherComponentRoots.flatMap((root) =>
+      [...new Bun.Glob(pattern).scanSync({ cwd: root, absolute: true })].toSorted(),
+    );
+  const others = filesIn('**/*.css');
+  const blocks = filesIn('**/*.svelte')
+    .filter((path) => !/\/(?:examples|tests?)\/|\.(?:test|fixture)\./u.test(path))
+    .map((path) => {
+      // The same file name and root as the server render, so the scoped classes match.
+      const options = { filename: path, rootDir: process.cwd(), generate: 'server' } as const;
+      return compile(readFileSync(path, 'utf8'), options).css?.code ?? '';
+    });
   const sheets = [join(CORE_ROOT, 'src', 'styles', 'all.css'), ...others];
   const styles = await Promise.all(
     sheets.map(async (sheet) => {
@@ -207,7 +219,7 @@ export async function allComponentStyles(): Promise<string> {
       return outputs.join('\n');
     }),
   );
-  return styles.join('\n');
+  return [...styles, ...blocks].join('\n');
 }
 
 /** A short, stable name for an example: `accordion/basic`. */
@@ -580,12 +592,17 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
     }
   }
 
+  // Chat hands Cinder's elements its own classes, and puts Cinder's forms inside its own markup, so
+  // what those hide or leave unsendable is Chat's doing.
+  const insideChat = (element: Element) =>
+    ids.has('chat') && element.closest('[class*="chat-"]') !== null;
+
   for (const form of scope.querySelectorAll(`form:not([${input.callerForm}])`)) {
     if (form.getAttribute('method')?.toLowerCase() === 'post' || form.hasAttribute('action')) {
       continue;
     }
     report(
-      componentOf(form) ?? input.fallback,
+      insideChat(form) ? 'chat' : (componentOf(form) ?? input.fallback),
       'form-submits',
       `its <form class=${quoted(form.getAttribute('class') ?? '')}> has no method="post" or action`,
     );
@@ -674,9 +691,7 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
     else if (!reachable(item.element)) hidden.push({ ...item, hider });
   }
   for (const { element, hider, key, what } of hidden) {
-    // Chat hands Cinder's elements its own classes and folds them, so what they hide is its doing.
-    const handed = ids.has('chat') && [...hider.classList].some((name) => name.startsWith('chat-'));
-    const component = handed ? 'chat' : (componentOf(hider) ?? input.fallback);
+    const component = insideChat(hider) ? 'chat' : (componentOf(hider) ?? input.fallback);
     // A component that draws the same words twice, and lets CSS show one, hides nothing.
     const whole = element.closest(`.cinder-${component}`);
     if (seen.some((other) => other.key === key && whole?.contains(other.element))) continue;

@@ -24,7 +24,7 @@
   "unhydratedExemptions": [
     {
       "rule": "form-submits",
-      "reason": "The field for a question you answer in your own words sits in a form with no method or action, so it cannot be sent without a script."
+      "reason": "The forms that answer a question, in your own words or in structured fields, have no method or action, so neither can be sent without a script."
     },
     {
       "rule": "content-visible",

@@ -16,5 +16,11 @@
       "reason": "Reviewing diffs between two documents rather than annotating one — use diff-viewer instead."
     }
   ],
-  "related": ["markdown-editor"]
+  "related": ["markdown-editor"],
+  "unhydratedExemptions": [
+    {
+      "rule": "field-submits",
+      "reason": "Without a script nothing can be edited or commented on: hidden inputs, named with `name` as a prefix, submit only the starting document."
+    }
+  ]
 }
