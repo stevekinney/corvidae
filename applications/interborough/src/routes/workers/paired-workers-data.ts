@@ -40,7 +40,7 @@ export const PAIRING_POLL_MILLISECONDS = 2_000;
 /** How often the list is read while nothing else asks for it. */
 export const LIST_POLL_MILLISECONDS = 30_000;
 /** How long a call may take before it counts as no answer. */
-export const ANSWER_LIMIT_MILLISECONDS = 10_000;
+const ANSWER_LIMIT_MILLISECONDS = 10_000;
 /** When a code starts to say that it is about to expire. */
 export const EXPIRING_MILLISECONDS = 60_000;
 
