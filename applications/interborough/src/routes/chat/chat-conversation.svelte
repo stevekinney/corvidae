@@ -1553,6 +1553,11 @@
   function turnState(message: Message): ChatTurnState | undefined {
     const state = turnStateFromOutcome(outcome, message);
     if (state?.kind !== 'failed') return state;
+    // Nothing can be retried while the agent can't run, so the turn doesn't say what Retry keeps.
+    if (refusedHere !== undefined) {
+      const explained = failedTurnExplanation && { explanationLink: failedTurnExplanation };
+      return { ...state, ...explained, keeps: '' };
+    }
     const recovery = planRecovery(state.cause);
     if (recovery !== undefined) {
       const failure = chatgptRunFailure(state.cause);

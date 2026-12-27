@@ -1236,6 +1236,8 @@ describe('a file the Bureau cannot use', () => {
           expect(line.textContent?.trim()).toBe(`Codex runs this agent on ${says}.`);
           expect(line.querySelector('input, select, button, a')).toBeNull();
         }
+        // Codex lists its own models, so the catalog says nothing about this one.
+        expect(queryByTestId('agent-model-notice')).toBeNull();
       } finally {
         stub?.restore();
         stub = undefined;
