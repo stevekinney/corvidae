@@ -51,6 +51,7 @@
   import { agentLabel } from '~/src/lib/agent-label.ts';
   import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
   import {
+    codexSetupNeeded,
     listAgentDefinitions,
     unavailableHere,
     type AgentListing,
@@ -113,8 +114,16 @@
   const refusedReason = $derived(
     [...new Set(refused.map((entry) => unavailableHere(entry.problem)?.reason))].join(' '),
   );
+  // Nor is anything wrong with the file of an agent whose payer Codex isn't using (COR-3265).
+  const needingSetup = $derived(
+    unusable.filter((entry) => codexSetupNeeded(entry.problem) !== undefined),
+  );
   const invalid = $derived(
-    unusable.filter((entry) => unavailableHere(entry.problem) === undefined),
+    unusable.filter(
+      (entry) =>
+        unavailableHere(entry.problem) === undefined &&
+        codexSetupNeeded(entry.problem) === undefined,
+    ),
   );
 
   // A model agent cannot answer while no provider is connected, so its New chat says so.
@@ -188,14 +197,15 @@
   const matchedInvalid = $derived(
     needle === '' ? invalid : invalid.filter((entry) => entry.id.toLowerCase().includes(needle)),
   );
-  const matchedRefused = $derived(
-    refused.filter((entry) =>
-      `${entry.name}\n${entry.id}\n${entry.description ?? ''}`.toLowerCase().includes(needle),
-    ),
-  );
+  function listingMatches(entry: AgentListing): boolean {
+    return `${entry.name}\n${entry.id}\n${entry.description ?? ''}`.toLowerCase().includes(needle);
+  }
+  const matchedRefused = $derived(refused.filter(listingMatches));
+  const matchedNeedingSetup = $derived(needingSetup.filter(listingMatches));
   const shownHeld = $derived(segment === 'all' ? matchedHeld : []);
   const shownInvalid = $derived(segment === 'all' ? matchedInvalid : []);
   const shownRefused = $derived(segment === 'all' ? matchedRefused : []);
+  const shownNeedingSetup = $derived(segment === 'all' ? matchedNeedingSetup : []);
   const segments = $derived<FilterSegment[]>([
     {
       value: 'all',
@@ -204,7 +214,8 @@
         matchedAvailable.length +
         matchedHeld.length +
         matchedInvalid.length +
-        matchedRefused.length,
+        matchedRefused.length +
+        matchedNeedingSetup.length,
     },
     {
       value: 'available',
@@ -237,13 +248,18 @@
   }));
   const directory = $derived(hostPaths.data?.agentDirectory ?? AGENT_EDITOR_COPY.fallbackDirectory);
   const onlyHeld = $derived(
-    agents.isSuccess && availableRows.length === 0 && heldRows.length > 0 && refused.length === 0,
+    agents.isSuccess &&
+      availableRows.length === 0 &&
+      heldRows.length > 0 &&
+      refused.length === 0 &&
+      needingSetup.length === 0,
   );
   const nothingShown = $derived(
     matchedAvailable.length === 0 &&
       shownHeld.length === 0 &&
       shownInvalid.length === 0 &&
-      shownRefused.length === 0,
+      shownRefused.length === 0 &&
+      shownNeedingSetup.length === 0,
   );
   // Only the host's own agents exist, so a compact line offers to make the first of the owner's.
   const noneOfYours = $derived(
@@ -619,6 +635,32 @@
           </DataList>
         {/snippet}
 
+        {#snippet setupRows()}
+          <DataList
+            items={shownNeedingSetup}
+            key={(entry) => entry.id}
+            aria-label={AGENTS_COPY.needSetupLabel}
+          >
+            {#snippet children(entry: AgentListing)}
+              <!-- The same lines as the rows of the agents this host never runs, with what is missing. -->
+              <StackedListItem
+                lines
+                href={router.href(agentEditPath(entry.id))}
+                data-agent={entry.id}
+                data-state="needs-setup"
+              >
+                {#snippet title()}
+                  <span class="ib-agent-name">{entry.name}</span>
+                {/snippet}
+                {#snippet badge()}<Badge variant="warning" size="sm"
+                    >{AGENT_EDITOR_COPY.codexSetup.title}</Badge
+                  >{/snippet}
+                {#snippet detail()}{codexSetupNeeded(entry.problem)}{/snippet}
+              </StackedListItem>
+            {/snippet}
+          </DataList>
+        {/snippet}
+
         {#snippet fileGroup(label: string, rows: Snippet, note?: string)}
           {#if phone}
             <!-- As the Available list is on a phone: a caption on the page's edge over rows that
@@ -647,6 +689,9 @@
           {/if}
         {/snippet}
 
+        {#if shownNeedingSetup.length > 0}
+          {@render fileGroup(AGENTS_COPY.needSetupLabel, setupRows)}
+        {/if}
         {#if shownRefused.length > 0}
           {@render fileGroup(AGENTS_COPY.unavailableHereLabel, refusedRows, refusedReason)}
         {/if}

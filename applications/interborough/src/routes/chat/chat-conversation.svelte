@@ -138,6 +138,7 @@
     getAgentCatalog,
     getAgentDefinition,
     listAgentDefinitions,
+    codexSetupNeeded,
     unavailableHereText,
   } from '~/src/lib/agent-definitions.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
@@ -343,6 +344,11 @@
       // A deleted chat is sent nothing, and a not-found is checked against a read of the chat.
       closed: () => gone,
       onNotFound: () => void context.refetch(),
+      // The Bureau won't start the agent any more: what it says of the agent now is why.
+      onAgentNotFound: () => {
+        void agents.refetch();
+        void definition.refetch();
+      },
       // Another window archived the chat: reading it again turns the composer into the Archived bar.
       onArchived: () => void context.refetch(),
       onGrantNotLoosened: (notice) => grantNotLoosened(notice),
@@ -635,12 +641,28 @@
     }),
     undefined,
   );
-  // COR-3660: why this kind of host never runs the chat's agent. The chat stays readable, and offers
-  // nothing that would start its agent. A new chat reads it from the list its picker already asked for.
+  // Why the chat's agent can't run: this kind of host never runs it (COR-3660), or Codex isn't using
+  // the account it names (COR-3265). The chat stays readable, and offers nothing that would start its
+  // agent. A new chat reads it from the list its picker already asked for.
   const refusal = $derived(
     definition.data ?? agentDefinitions.data?.find((entry) => entry.id === agent),
   );
-  const refusedHere = $derived(unavailableHereText(refusal?.problem));
+  const codexSetup = $derived(codexSetupNeeded(refusal?.problem));
+  // COR-3265: any other agent the Bureau lists for nobody to start, or will not show this person. The
+  // Bureau answers a person who may not use the agent's model as if there were no such model, and says
+  // no more, so neither does the chat: every one of them reads the same.
+  const agentNotAvailable = $derived(
+    agent !== '' &&
+      agents.data !== undefined &&
+      agentSummary === undefined &&
+      (refusal?.state === 'invalid' ||
+        (!choosing && definition.isError && wireCodeOf(definition.error) === 'NotFound')),
+  );
+  const refusedHere = $derived(
+    unavailableHereText(refusal?.problem) ??
+      codexSetup ??
+      (agentNotAvailable ? CHAT_COPY.composer.agentNotAvailable : undefined),
+  );
   const codexAgent = $derived(
     refusedHere === undefined && definition.data?.definition?.codex != null,
   );
@@ -826,7 +848,20 @@
               when: shortDate(epochOf(archivedAt) ?? clock(), clock()),
               unarchive: () => void setArchived(false, true),
             },
-      refused: refusedHere === undefined ? undefined : { reason: refusedHere, newChat: !choosing },
+      refused:
+        refusedHere === undefined
+          ? undefined
+          : {
+              reason: refusedHere,
+              newChat: !choosing,
+              setup:
+                codexSetup === undefined
+                  ? undefined
+                  : {
+                      label: CHAT_COPY.composer.openModelSettings,
+                      href: router.href('/settings/models'),
+                    },
+            },
       unavailable: agentUnavailable
         ? {
             agent: unavailableName,

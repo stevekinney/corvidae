@@ -580,6 +580,15 @@ export const CHAT_COPY = {
     agentDisabled: (agent: string): string =>
       `${agent} is disabled, so this chat is read-only. Enable it to continue.`,
     enableAgent: 'Enable agent',
+    /**
+     * A chat whose agent the person can't see or can't run, whatever the reason (COR-3265). It says
+     * nothing of the agent, its model or its payer, which may not be theirs to know.
+     */
+    agentNotAvailable: 'This agent isn’t available to you.',
+    /** Where Codex gets the account an agent names, beside the host's own sentence (COR-3265). */
+    openModelSettings: 'Open model settings',
+    /** What failed when the agent went away while the chat was open; the composer then says why. */
+    agentWentAway: 'This message didn’t get an answer because the agent can’t run now.',
     /** The confirmation that enables the plugin: what it does to work that is running. */
     enableDialog: {
       title: (plugin: string): string => `Enable the ${plugin} plugin and restart?`,

@@ -234,6 +234,20 @@ export function unavailableHereText(problem: AgentProblem | null | undefined): s
   return refused.remedy === undefined ? refused.reason : `${refused.reason} ${refused.remedy}`;
 }
 
+/** The frontmatter field that names who pays for a Codex agent. */
+const PAYER_FIELD = 'codex.billing';
+
+/**
+ * What a Codex agent needs before it runs, in the host's own words, when Codex isn't using the
+ * account its file names, or `undefined` (COR-3265). Nothing is wrong with the file, so a page says
+ * this and where to set Codex up, without the advice it gives for a file with a problem.
+ */
+export function codexSetupNeeded(problem: AgentProblem | null | undefined): string | undefined {
+  const waits =
+    problem?.code === 'needs-setup' && problem.issues?.some((issue) => issue.path === PAYER_FIELD);
+  return waits === true ? problem?.message : undefined;
+}
+
 /**
  * Why an `unavailable` agent cannot run (COR-2009): its plugin is disabled, as in `Plugin Demo is
  * disabled`. A stub that predates the key reads as available.

@@ -2541,6 +2541,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
           snapshot.id,
           snapshot.hash,
           `The snapshot of "${snapshot.id}" cannot be rebuilt: ${checked.problem.message}`,
+          checked.problem.message,
         );
       }
       return buildAgent(

@@ -23,6 +23,7 @@ import { copyIdentifierOf, copySeedOf } from './agent-copy.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
 
 const copy = AGENT_EDITOR_COPY;
+const CONNECTED = { name: 'anthropic', hasKey: true, connected: true };
 
 let stub: BureauStub | undefined;
 
@@ -417,8 +418,15 @@ describe('Duplicate, on the new agent page', () => {
       });
 
     test('saves with the payer, the model and the source it was copied from', async () => {
-      const calls = bureau(codexAgent('plan'), catalogFixture(), {}, { passThrough: true });
-      const { findByRole, queryByText } = copyOf('researcher');
+      const calls = bureau(
+        codexAgent('plan'),
+        catalogFixture(),
+        {},
+        { passThrough: true, hostProviders: [CONNECTED] },
+      );
+      const { findByRole, findByTestId, queryByText } = copyOf('researcher');
+      // The control for a copy whose payer isn't in use: this one's is.
+      await findByTestId('agent-try-provider');
       const save = await findByRole('button', { name: copy.createAction });
       await findByRole('combobox', { name: /^Model/ });
       expect(queryByText('Codex needs setup')).toBeNull();
@@ -432,6 +440,40 @@ describe('Duplicate, on the new agent page', () => {
           codex: { workingDirectory: '/work', billing: 'plan' },
         },
       });
+    });
+
+    test('warns that the copy can’t run while its payer isn’t in use, and can still be saved', async () => {
+      const message =
+        'This agent is set to use your ChatGPT plan, but Codex isn’t using it now. Sign in with ChatGPT to run it.';
+      bureau(
+        {
+          ...codexAgent('plan'),
+          state: 'invalid',
+          problem: {
+            code: 'needs-setup',
+            message,
+            issues: [{ path: 'codex.billing', message }],
+          },
+        },
+        catalogFixture(),
+        {},
+        { passThrough: true, hostProviders: [CONNECTED] },
+      );
+      const { findByRole, findByTestId, getByRole, queryByTestId } = copyOf('researcher');
+      const notice = await findByTestId('agent-codex-setup');
+      expect(notice.textContent).toContain('Codex needs setup');
+      expect(notice.textContent).toContain(message);
+      expect(notice.textContent).toContain('You can still save this copy');
+      expect(getByRole('link', { name: 'Open model settings' }).getAttribute('href')).toBe(
+        '/settings/models',
+      );
+      const model = (await findByRole('combobox', { name: /^Model/ })) as HTMLSelectElement;
+      expect(model.selectedOptions[0]?.textContent?.trim()).toBe('GPT 5');
+      // A provider is connected, but not the payer this copy would run on.
+      expect(queryByTestId('agent-try-provider')).toBeNull();
+
+      await fireEvent.click(await findByRole('button', { name: copy.createAction }));
+      await waitFor(() => expect(router.pathname).toBe('/agents/researcher-copy'));
     });
 
     test('still waits for Codex when the agent copied names no payer', async () => {

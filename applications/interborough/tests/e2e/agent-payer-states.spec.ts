@@ -1,0 +1,244 @@
+/**
+ * An agent whose payer Codex isn't using (COR-3265), over two real hosts: one pays with an API key,
+ * where an agent on the plan can't run, and one is signed in to a (fake) ChatGPT plan, where an agent
+ * on the key can't. Only the words a stopped run left are put in the answer here; which run leaves
+ * which words is tested in `agent-file-codex-billing.test.ts` and `codex-payer-switch.integration.test.ts`.
+ */
+import { request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test';
+
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { AGENT_EDITOR_COPY, AGENTS_COPY } from '~/src/application/copy/agents.ts';
+import { agentDuplicatePath, agentEditPath } from '~/src/lib/agent-paths.ts';
+import { bureau, createAgentFile, readAgent, removeAgent } from './agent-support.ts';
+import { captureForDesignReview } from './design-review-capture.ts';
+import { E2E_BARRIER_URL } from './e2e-constants.ts';
+import { expect, test } from './fixtures.ts';
+
+const SOURCE = 'agent-payer-states.spec.ts';
+const SETUP = AGENT_EDITOR_COPY.codexSetup;
+const PAYERS = [
+  {
+    payer: 'plan',
+    host: '/codex-chat/origin',
+    message:
+      'This agent is set to use your ChatGPT plan, but Codex isn’t using it now. Sign in with ChatGPT to run it.',
+  },
+  {
+    payer: 'api-key',
+    host: '/codex-chat/on-plan',
+    message:
+      'This agent is set to use your OpenAI API key, but Codex isn’t using it now. Sign out of ChatGPT to run it.',
+  },
+] as const;
+/** What a run stopped by a restart says, when its agent can still run. */
+const STOPPED = {
+  'account changed':
+    'This run started on another account than the one its agent uses now, so it did not go on. Send the message again to start a new run.',
+  'account not recorded':
+    'This run started before Interborough recorded which account pays for it, so it can’t continue after a restart. Send the message again to start a new run.',
+  'record unreadable':
+    'This run can’t continue after a restart, because the record of the agent it started with can’t be read. Send the message again to start a new run.',
+} as const;
+
+/** The host at `path`, with an agent on it that a chat can start until `hold` names its payer. */
+async function prepare(request: APIRequestContext, path: string, id: string, payer?: string) {
+  const prepared = await request.get(`${E2E_BARRIER_URL}${path}`);
+  expect(prepared.ok()).toBe(true);
+  const { origin, workspace } = (await prepared.json()) as { origin: string; workspace: string };
+  const api = await playwrightRequest.newContext({ baseURL: origin });
+  await createAgentFile(api, id, {
+    name: 'Notes helper',
+    description: 'Keeps the project notes current',
+    model: 'codex/gpt-5',
+    tools: [],
+    card: [],
+    codex: { workingDirectory: workspace, ...(payer === undefined ? {} : { billing: payer }) },
+  });
+  return {
+    origin,
+    api,
+    async hold(billing: string) {
+      const { definition, hash } = await readAgent(api, id);
+      const saved = await bureau(api, 'bureau.agents.definitions.update', {
+        id,
+        expectedHash: hash,
+        definition: { ...definition, codex: { workingDirectory: workspace, billing } },
+      });
+      expect(saved.fault).toBeUndefined();
+    },
+    async close() {
+      await removeAgent(api, id);
+      await api.dispose();
+    },
+  };
+}
+
+/** Has the page read the chat's last run as one a restart stopped, with `message` as why. */
+async function stopLastRun(page: Page, message: string): Promise<void> {
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.route('**/jsonrpc', async (route) => {
+    const call = route.request().postDataJSON() as { method?: string };
+    if (call.method !== 'bureau.tasks.list') return route.fallback();
+    const response = await route.fetch();
+    const body = (await response.json()) as { result: { tasks: object[] } };
+    const [last, ...earlier] = body.result.tasks;
+    if (last === undefined) return route.fulfill({ response, json: body });
+    const stopped = { ...last, status: 'failed', finishReason: null, statusMessage: message };
+    return route.fulfill({
+      response,
+      json: { ...body, result: { ...body.result, tasks: [stopped, ...earlier] } },
+    });
+  });
+}
+
+for (const width of [390, 1280]) {
+  for (const { payer, host, message } of PAYERS) {
+    test(`/agents, /agents/:agent/edit and /agents/new say Codex needs setup for an agent on the ${payer} at ${width} pixels`, async ({
+      page,
+      request,
+      checkA11y,
+    }) => {
+      const id = `held-${payer}-${width}`;
+      const { origin, close } = await prepare(request, host, id, payer);
+      try {
+        await resizeAndSettle(page, { width, height: 900 });
+        await page.goto(`${origin}/agents`);
+        const row = page.locator(`[data-state="needs-setup"]`);
+        await expect(row).toContainText(SETUP.title);
+        await expect(row).toContainText(message);
+        await expect(page.getByText(AGENTS_COPY.needSetupLabel)).toBeVisible();
+        await expect(page.getByText('Invalid file')).toHaveCount(0);
+        await checkA11y(`the agents list at ${width}px`);
+        await captureForDesignReview(page, {
+          route: '/agents',
+          state: `needs-setup-${payer}`,
+          source: SOURCE,
+        });
+
+        await page.goto(`${origin}${agentEditPath(id)}`);
+        const notice = page.getByTestId('agent-codex-setup');
+        await expect(notice).toContainText(message);
+        await expect(notice.getByRole('link', { name: SETUP.action })).toHaveAttribute(
+          'href',
+          '/settings/models',
+        );
+        await expect(page.getByTestId('agent-payer')).toContainText(`codex.billing: ${payer}`);
+        await checkA11y(`the editor at ${width}px`);
+        await captureForDesignReview(page, {
+          route: '/agents/:agent/edit',
+          state: `needs-setup-${payer}`,
+          source: SOURCE,
+        });
+
+        await page.goto(`${origin}${agentDuplicatePath(id)}`);
+        await expect(page.getByTestId('agent-codex-setup')).toContainText(SETUP.copy);
+        await expect(page.getByTestId('agent-try-provider')).toHaveCount(0);
+        await expect(
+          page.getByRole('button', { name: AGENT_EDITOR_COPY.createAction }),
+        ).toBeEnabled();
+        await checkA11y(`the copy form at ${width}px`);
+        await captureForDesignReview(page, {
+          route: '/agents/new',
+          state: `copy-needs-setup-${payer}`,
+          source: SOURCE,
+        });
+      } finally {
+        await close();
+      }
+    });
+
+    test(`/agents/:agent/edit says who pays, and /chats/:chat, its fork and its stopped run say why an agent on the ${payer} can’t run, at ${width} pixels`, async ({
+      page,
+      request,
+      checkA11y,
+    }) => {
+      const id = `chat-${payer}-${width}`;
+      const { origin, api, hold, close } = await prepare(request, host, id);
+      try {
+        await resizeAndSettle(page, { width, height: 900 });
+        await page.goto(`${origin}${agentEditPath(id)}`);
+        // The file names no payer, so this is the one the host's Codex uses.
+        await expect(page.getByTestId('agent-payer')).toHaveText(
+          payer === 'plan'
+            ? 'Codex runs this agent on your OpenAI API key.'
+            : 'Codex runs this agent on your ChatGPT plan.',
+        );
+        await captureForDesignReview(page, {
+          route: '/agents/:agent/edit',
+          state: `who-pays-before-${payer}`,
+          source: SOURCE,
+        });
+
+        await page.goto(`${origin}/chats/new?agent=${id}`);
+        const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+        await composer.fill('Tidy the notes');
+        await composer.press('Enter');
+        const transcript = page.getByRole('log', { name: 'Messages' });
+        await expect(transcript.getByText('ready', { exact: true })).toBeVisible();
+        await expect(page).toHaveURL(/\/chats\/(?!new)[^/?]+$/);
+        const chat = page.url();
+        const contextId = decodeURIComponent(new URL(chat).pathname.split('/').at(-1)!);
+
+        if (payer === 'plan') {
+          for (const [state, says] of Object.entries(STOPPED)) {
+            await stopLastRun(page, says);
+            await page.goto(chat);
+            await expect(transcript.getByText(says)).toBeVisible();
+            await captureForDesignReview(page, {
+              route: '/chats/:chat',
+              state: `stopped, ${state}`,
+              source: SOURCE,
+            });
+          }
+          await page.unrouteAll({ behavior: 'wait' });
+        }
+
+        const answered = await api.get(
+          `/bureau/ag-ui/threads/${encodeURIComponent(contextId)}/messages`,
+        );
+        const { messages } = (await answered.json()) as { messages: { id: string }[] };
+        await hold(payer);
+        const forked = await bureau(api, 'bureau.contexts.fork', {
+          contextId,
+          throughMessageId: messages.at(-1)!.id,
+          commandId: `fork-${id}`,
+        });
+        expect(forked.fault).toBeUndefined();
+        const { contextId: fork } = forked.result as { contextId: string };
+
+        const blocked = page.locator('[data-chat-composer-status="blocked"]');
+        for (const [state, address] of [
+          ['refused', chat],
+          ['refused fork', `${origin}/chats/${encodeURIComponent(fork)}`],
+        ] as const) {
+          await page.goto(address);
+          await expect(blocked).toContainText(message);
+          await expect(blocked.getByRole('link', { name: SETUP.action })).toHaveAttribute(
+            'href',
+            '/settings/models',
+          );
+          await expect(composer).toHaveCount(0);
+          await checkA11y(`a ${state} chat at ${width}px`);
+          await captureForDesignReview(page, {
+            route: '/chats/:chat',
+            state: `${state}, ${payer}`,
+            source: SOURCE,
+          });
+        }
+
+        await stopLastRun(page, message);
+        await page.goto(chat);
+        await expect(transcript.getByText(message)).toBeVisible();
+        await expect(blocked).toContainText(message);
+        await captureForDesignReview(page, {
+          route: '/chats/:chat',
+          state: `stopped, ${payer}`,
+          source: SOURCE,
+        });
+      } finally {
+        await page.unrouteAll({ behavior: 'wait' });
+        await close();
+      }
+    });
+  }
+}

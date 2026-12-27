@@ -847,6 +847,135 @@ describe('an existing session', () => {
     },
   );
 
+  /** An agent file the Bureau answers as one it cannot run now, with why. */
+  const refusedAgent = (problem: {
+    code: string;
+    message: string;
+    issues: readonly { path: string; message: string }[] | null;
+  }) => ({ ...readyAgent({ id: 'assistant' }), state: 'invalid', problem });
+  const PLAN_NOT_USED = 'This agent is set to use your ChatGPT plan, but Codex isn’t using it now.';
+  const payerNotUsed = refusedAgent({
+    code: 'needs-setup',
+    message: PLAN_NOT_USED,
+    issues: [{ path: 'codex.billing', message: PLAN_NOT_USED }],
+  });
+  const hiddenModel = refusedAgent({
+    code: 'unknown-model',
+    message: 'The model "chatgpt/gpt-4.1" is not in the deployment\'s model catalog.',
+    issues: null,
+  });
+
+  test.each([
+    {
+      why: 'its payer is not in use',
+      definition: () => payerNotUsed,
+      says: PLAN_NOT_USED,
+      links: { 'Open model settings': '/settings/models', 'New chat': '/chats/new' },
+      glyph: 'svg.lucide-triangle-alert',
+    },
+    {
+      why: 'its model is hidden from the person',
+      definition: () => hiddenModel,
+      says: 'This agent isn’t available to you.',
+      links: { 'New chat': '/chats/new' },
+      glyph: 'svg.lucide-info',
+    },
+    {
+      why: 'the person cannot read it',
+      definition: () => {
+        throw new StubFault('NotFound', 404, 'No agent with id "assistant"');
+      },
+      says: 'This agent isn’t available to you.',
+      links: { 'New chat': '/chats/new' },
+      glyph: 'svg.lucide-info',
+    },
+  ])(
+    'a chat whose agent cannot run says why in place of the composer (COR-3265): $why',
+    async ({ definition, says, links, glyph }) => {
+      restore = bureau(
+        {
+          'bureau.contexts.get': () => CONTEXT,
+          'bureau.tasks.list': () => ({ tasks: [], nextPageToken: null }),
+          'bureau.agents.list': () => ({ agents: [] }),
+          'bureau.agents.definitions.get': definition,
+        },
+        (url) => {
+          if (url.endsWith('/messages')) {
+            return Response.json({
+              threadId: 'session-1',
+              messages: [
+                { id: 'u1', role: 'user', content: 'First question' },
+                { id: 'a1', role: 'assistant', content: 'First answer' },
+              ],
+            });
+          }
+          return url.includes('/threads/')
+            ? sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }])
+            : undefined;
+        },
+      ).restore;
+      landAt('/chats/session-1');
+
+      const { container, findByText } = mount({
+        sessionId: 'session-1',
+        title: 'Plan the week',
+        agentName: 'assistant',
+      });
+      await findByText('First answer');
+      await findByText(says);
+
+      const row = container.querySelector('.chat-input-blocked');
+      expect(row?.querySelector(glyph)).not.toBeNull();
+      expect(
+        Object.fromEntries(
+          [...(row?.querySelectorAll('a') ?? [])].map((link) => [
+            link.textContent?.trim(),
+            link.getAttribute('href'),
+          ]),
+        ),
+      ).toEqual(links);
+      expect(container.querySelector('.chat-message-regenerate-button')).toBeNull();
+      if (says !== PLAN_NOT_USED)
+        expect(document.body.innerHTML).not.toMatch(/chatgpt|gpt-4|plan(?! the week)|sign in/i);
+    },
+  );
+
+  test('a message the Bureau refuses because the agent went away reads as that, and never names the thread (COR-3265)', async () => {
+    let refused = false;
+    restore = bureau(
+      {
+        'bureau.contexts.get': () => CONTEXT,
+        'bureau.tasks.list': () => ({ tasks: [], nextPageToken: null }),
+        'bureau.agents.list': () => ({ agents: refused ? [] : [AGENT] }),
+        'bureau.agents.definitions.get': () => hiddenModel,
+      },
+      (url) => {
+        if (url.endsWith('/messages'))
+          return Response.json({ threadId: 'session-1', messages: [] });
+        if (url.includes('/agents/')) {
+          refused = true;
+          const message = 'Thread "session-1" was not found';
+          return sse([{ type: 'RUN_ERROR', message, code: 'THREAD_NOT_FOUND' }]);
+        }
+        return url.includes('/threads/')
+          ? sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }])
+          : undefined;
+      },
+    ).restore;
+    landAt('/chats/session-1');
+
+    const { container, findByText } = mount({
+      sessionId: 'session-1',
+      title: 'Plan the week',
+      agentName: AGENT.name,
+    });
+    await sendMessage(container, 'Hello there');
+    await findByText('This agent isn’t available to you.');
+
+    expect(container.textContent).toContain('Hello there');
+    expect(container.textContent).not.toMatch(/was not found|session-1|gpt-4/);
+  });
+
   test('keeps regeneration failure status on its affected answer only', async () => {
     restore = bureau(
       {

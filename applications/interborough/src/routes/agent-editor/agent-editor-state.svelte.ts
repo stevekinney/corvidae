@@ -545,6 +545,11 @@ export class AgentEditorState {
     return this.mode === 'create' && this.codex ? this.#source : undefined;
   }
 
+  /** Who pays for this Codex agent, when its file names it (COR-3265); nothing for any other agent. */
+  get codexPayer(): 'plan' | 'api-key' | undefined {
+    return this.codex ? this.#codexBilling : undefined;
+  }
+
   /**
    * The payer a copy of a Codex agent keeps, or nothing. Such a copy can be saved while Codex lists
    * no models: it stays as it is until the payer it names can be used.

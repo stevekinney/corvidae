@@ -53,7 +53,9 @@ const MESSAGE: Readonly<Record<Payer, string>> = {
 };
 /** What a person reads when a run cannot go on after a restart. */
 const UNRECORDED_ACCOUNT_MESSAGE =
-  'This run started before Bureau kept a record of the account that pays for it, so it can’t go on after a restart. Send the message again to start a new run.';
+  'This run started before Interborough recorded which account pays for it, so it can’t continue after a restart. Send the message again to start a new run.';
+const UNREADABLE_RECORD_MESSAGE =
+  'This run can’t continue after a restart, because the record of the agent it started with can’t be read. Send the message again to start a new run.';
 const CHANGED_ACCOUNT_MESSAGE =
   'This run started on another account than the one its agent uses now, so it did not go on. Send the message again to start a new run.';
 const ROW = createVendorCatalog().descriptors.find((row) => row.provider === 'openai')!;
@@ -623,6 +625,14 @@ describe('a run rebuilt after a restart', () => {
       says: UNRECORDED_ACCOUNT_MESSAGE,
       unrecorded: true,
     },
+    // What it started with is gone from the store.
+    {
+      billing: 'plan',
+      file: 'as it was',
+      after: 'plan',
+      says: UNREADABLE_RECORD_MESSAGE,
+      snapshotLost: true,
+    },
   ] as const)(
     'goes on only on the payer it started on: $billing in the file, then $file, and Codex on $after ($says)',
     async ({ billing: named, file, after, says, ...rest }) => {
@@ -688,6 +698,12 @@ describe('a run rebuilt after a restart', () => {
       const referenceKey = `${AGENT_RUN_REFERENCE_KEY_PREFIX}${task.id}`;
       expect(await store.get(referenceKey)).toContain('"resolvedModel":"chatgpt/gpt-5"');
       if ('unrecorded' in rest) await store.delete(referenceKey);
+      if ('snapshotLost' in rest) {
+        const { hash } = JSON.parse((await store.get(referenceKey))!) as { hash: string };
+        const snapshotKey = `${AGENT_SNAPSHOT_KEY_PREFIX}helper:${hash}`;
+        expect(await store.get(snapshotKey)).not.toBeNull();
+        await store.delete(snapshotKey);
+      }
       const second = await at(31);
       await second.bureau.recovery();
       let ended: Awaited<ReturnType<typeof second.bureau.tasks.get>>;
@@ -701,7 +717,7 @@ describe('a run rebuilt after a restart', () => {
 
       expect(asked).toEqual({ run: [], resumed: says === undefined ? ['plan'] : [] });
       expect(ended?.status).toBe(says === undefined ? 'completed' : 'failed');
-      if (says !== undefined) expect(ended?.statusMessage).toContain(says);
+      if (says !== undefined) expect(ended?.statusMessage).toBe(says);
       turn.finish();
     },
   );

@@ -36,11 +36,14 @@ import { processEnvironment } from './environment-configuration.ts';
 export const CODEX_ONE_PERSON_ONLY = 'Codex runs only on a one-person install of Interborough.';
 
 /** What an agent whose file names a payer Codex does not use now says, whoever reads it (COR-3265). */
-const UNUSED_PAYER: Readonly<Record<'plan' | 'api-key', string>> = {
-  plan: 'This agent’s codex.billing is plan, but Codex isn’t using a ChatGPT plan now. Sign in with ChatGPT, or change codex.billing in the agent’s file.',
+const UNUSED_PAYER = {
+  plan: 'This agent is set to use your ChatGPT plan, but Codex isn’t using it now. Sign in with ChatGPT to run it.',
   'api-key':
-    'This agent’s codex.billing is api-key, but Codex isn’t using an OpenAI API key now. Sign out of ChatGPT and save an OpenAI API key, or change codex.billing in the agent’s file.',
-};
+    'This agent is set to use your OpenAI API key, but Codex isn’t using it now. Sign out of ChatGPT to run it.',
+  /** For a person who isn't signed in to ChatGPT and only lacks the key. */
+  'no-api-key':
+    'This agent is set to use your OpenAI API key, but no key is saved. Add one to run it.',
+} as const;
 
 /** Host services and credentials used to run Codex. */
 export interface CodexHostOptions {
@@ -104,6 +107,8 @@ export function createCodexHost(options: CodexHostOptions) {
       : join(installDirectory, 'node_modules', '.bin', 'codex');
   let installing: Promise<void> | undefined;
   let billing: CodexBilling | undefined;
+  /** Whether a saved key is all that Codex lacks: no sign-in is in its way. */
+  let onlyLacksKey = false;
   let models: readonly CodexModelChoice[] = [];
   const baseDescriptor = openAIResponsesRows().find((row) => row.model === 'gpt-4o');
 
@@ -161,9 +166,15 @@ export function createCodexHost(options: CodexHostOptions) {
     }
     const current = await connections.account();
     if (asked !== epoch) return false;
-    if (!current.accountUnknown) billing = current.billing;
+    if (!current.accountUnknown) holdPayer(current);
     models = [];
     return true;
+  }
+
+  /** Holds who pays for Codex, and what is missing when nobody does. */
+  function holdPayer(account: Awaited<ReturnType<typeof connections.account>>): void {
+    billing = account.billing;
+    onlyLacksKey = account.key === undefined && !account.planNeedsAttention;
   }
 
   async function refreshModels(): Promise<void> {
@@ -183,9 +194,15 @@ export function createCodexHost(options: CodexHostOptions) {
   async function refreshAccount(): Promise<void> {
     if (catalog === undefined || !restoredOnce || !options.enabled()) return;
     const current = await connections.account();
-    if (current.accountUnknown || current.billing === seen) return;
+    if (current.accountUnknown) return;
+    if (current.billing === seen) {
+      // Nobody paid before and nobody does now, but what is missing may have changed.
+      if (billing === undefined) holdPayer(current);
+      return;
+    }
     epoch += 1;
-    seen = billing = current.billing;
+    holdPayer(current);
+    seen = billing;
     models = [];
     // A Codex that cannot list its models leaves none; Settings asks again.
     if (billing !== undefined) await refreshModels().catch(() => undefined);
@@ -257,7 +274,8 @@ export function createCodexHost(options: CodexHostOptions) {
       const payer = named === 'plan' ? 'plan-token' : 'api-key';
       if (payer !== billing) {
         const id = definition.model.slice('codex/'.length);
-        const message = UNUSED_PAYER[named];
+        const noKey = named === 'api-key' && billing === undefined && onlyLacksKey;
+        const message = UNUSED_PAYER[noKey ? 'no-api-key' : named];
         return {
           code: 'needs-setup',
           message,

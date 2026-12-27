@@ -1733,15 +1733,19 @@ export class AgentSnapshotError extends Error {
   readonly code: 'snapshot-missing' | 'snapshot-unresolvable';
   readonly agentId: string;
   readonly hash: string;
+  /** What stops the agent from running now, as a person reads it, when that is the reason. */
+  readonly problem: string | undefined;
 
   constructor(
     code: 'snapshot-missing' | 'snapshot-unresolvable',
     agentId: string,
     hash: string,
     message: string,
+    problem?: string,
   ) {
     super(message);
     this.name = 'AgentSnapshotError';
+    this.problem = problem;
     this.code = code;
     this.agentId = agentId;
     this.hash = hash;

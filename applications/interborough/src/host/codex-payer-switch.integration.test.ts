@@ -151,13 +151,19 @@ test.each(['same', 'sameUnnamed'] as const)('on the same payer it is rejoined: %
   expect(found.methods).toContain('thread/resume');
 });
 
+const PLAN_NOT_USED =
+  'This agent is set to use your ChatGPT plan, but Codex isn’t using it now. Sign in with ChatGPT to run it.';
+
 test.each([
-  ['changed', 'codex.billing is plan'],
-  ['changedAndEdited', 'codex.billing is plan'],
-  ['changedUnnamed', 'This run started on another account'],
+  ['changed', PLAN_NOT_USED],
+  ['changedAndEdited', PLAN_NOT_USED],
+  [
+    'changedUnnamed',
+    'This run started on another account than the one its agent uses now, so it did not go on. Send the message again to start a new run.',
+  ],
 ] as const)('on another payer Codex is never handed it: %s', (name, message) => {
   const found = evidence[name];
   expect(found).toMatchObject({ startedOn: 'plan-token', now: 'api-key', rejoined: false });
   expect(found.methods.filter((method) => /^(?:thread|turn)\//u.test(method))).toEqual([]);
-  expect(found.message).toContain(message);
+  expect(found.message).toBe(message);
 });

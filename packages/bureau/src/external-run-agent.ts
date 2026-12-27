@@ -12,7 +12,11 @@ import type { FileAgentRuntime } from './agent-file-runtime';
 
 /** What the task of a run says when nothing recorded which account it started on. */
 const UNRECORDED_ACCOUNT_MESSAGE =
-  'This run started before Bureau kept a record of the account that pays for it, so it can’t go on after a restart. Send the message again to start a new run.';
+  'This run started before Interborough recorded which account pays for it, so it can’t continue after a restart. Send the message again to start a new run.';
+
+/** What the task of a run says when the snapshot it started with is gone or cannot be read. */
+const UNREADABLE_RECORD_MESSAGE =
+  'This run can’t continue after a restart, because the record of the agent it started with can’t be read. Send the message again to start a new run.';
 
 /** What the task of a run says when its agent would now run on another account. */
 const CHANGED_ACCOUNT_MESSAGE =
@@ -58,6 +62,7 @@ export async function externalRunAgent(
       : { refused: CHANGED_ACCOUNT_MESSAGE };
   } catch (error) {
     if (!(error instanceof AgentSnapshotError)) throw error;
-    return { refused: error.message };
+    // The error's own message names the snapshot, which means nothing to whoever reads the chat.
+    return { refused: error.problem ?? UNREADABLE_RECORD_MESSAGE };
   }
 }

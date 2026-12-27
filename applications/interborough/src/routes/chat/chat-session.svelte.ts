@@ -97,6 +97,11 @@ export type ChatSessionOptions = {
    */
   readonly onNotFound?: () => void;
   /**
+   * Told when the Bureau would not start the chat's agent, which it answers as a thread it does not
+   * have (`THREAD_NOT_FOUND`). The page reads the agent again, to say why in the composer.
+   */
+  readonly onAgentNotFound?: () => void;
+  /**
    * Told when a send was refused because the chat is archived (another window archived it): the
    * door's `THREAD_ARCHIVED`, or a `Conflict` with reason `context-archived`. The page reads the
    * chat again, which turns the composer into the Archived bar; the refusal's own words are not
@@ -124,6 +129,17 @@ export type ChatSessionOptions = {
 function isNotFound(error: unknown): boolean {
   return (
     (error instanceof AgUiHttpError && error.status === 404) || wireCodeOf(error) === 'NotFound'
+  );
+}
+
+/**
+ * Whether a send was refused with the door's `THREAD_NOT_FOUND`: it will not start the agent for
+ * this person, or the thread is gone. The door gives both the one answer.
+ */
+function isAgentNotFound(error: unknown): boolean {
+  return (
+    error instanceof ChatRunFailureError &&
+    (error.runError.backendCode ?? error.runError.code) === 'THREAD_NOT_FOUND'
   );
 }
 
@@ -517,10 +533,14 @@ export class ChatSessionState {
             return;
           }
           this.approvalNotice = undefined;
-          if (isNotFound(error)) options.onNotFound?.();
-          const failure =
-            runFailureMessage(error, { hadAttachments: this.#turnHadAttachments }) ??
-            (error instanceof Error ? error.message : String(error));
+          const agentNotFound = isAgentNotFound(error);
+          if (agentNotFound || isNotFound(error)) options.onNotFound?.();
+          if (agentNotFound) options.onAgentNotFound?.();
+          // The door's own words for that name the thread, by its identifier.
+          const failure = agentNotFound
+            ? CHAT_COPY.composer.agentWentAway
+            : (runFailureMessage(error, { hadAttachments: this.#turnHadAttachments }) ??
+              (error instanceof Error ? error.message : String(error)));
           const refusal = this.#wiring.takeRefusal();
           // Another window archived the chat: the Archived bar says so once the chat is read
           // again, and the refusal's own words are not shown. The message stays on its row.

@@ -193,20 +193,6 @@ describe('an agent on the plan and one on the key, for the same model', () => {
   });
 });
 
-/** Lets `person` use the administrator's plan, and answers what ends that. */
-async function grantPlan(world: World, person: Person): Promise<() => Promise<void>> {
-  const { connections } = await world.accepted('admin', 'interborough.connections.list');
-  const { id: connectionId } = (connections as { id: string; provider: string }[]).find(
-    (connection) => connection.provider === 'chatgpt',
-  )!;
-  const grant = { connectionId, grantee: `team:${person}` };
-  await world.accepted('admin', 'interborough.connections.grants.create', {
-    ...grant,
-    permissions: ['use'],
-  });
-  return () => world.accepted('admin', 'interborough.connections.grants.revoke', grant);
-}
-
 /** The control for a refusal: the same person does run an agent the administrator made on the key. */
 async function answersOnTheKey(world: World, person: Person): Promise<void> {
   const created = await world.create('admin', 'keyed', 'key');
@@ -235,7 +221,7 @@ describe('a member who may not use the plan', () => {
       expect(lead.error).toBeUndefined();
       await answersOnTheKey(world, person);
       // The fork a person can reach is of their own chat, from when they could use the plan.
-      const endGrant = await grantPlan(world, person);
+      const endGrant = await world.grantPlan(person);
       const throughMessageId = replyIn(await world.chat(person, 'planned', 'granted-chat'));
       const fork = { contextId: 'granted-chat', throughMessageId };
       const forked = await world.accepted(person, 'bureau.contexts.fork', {
@@ -341,7 +327,7 @@ describe('a payer that goes away while a run is on it', () => {
     'a grant of the plan that is $grant: bob asks it $asks times, and never the key',
     async (row) => {
       const world = await open({ members: true });
-      const endGrant = await grantPlan(world, 'bob');
+      const endGrant = await world.grantPlan('bob');
       const { asked, text } = await interrupted(world, 'bob', 'plan', async () => {
         if (row.grant === 'ended') await endGrant();
       });

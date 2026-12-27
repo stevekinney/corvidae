@@ -405,12 +405,19 @@ test('removes stored projects from the sessions home before a child of its own s
   }
 });
 
+/** What the home holds: a signed-in plan, a saved key, or a sign-in that expired. */
+interface Accounts {
+  plan: boolean;
+  key: boolean;
+  expired?: boolean;
+}
+
 /**
  * A Codex host over accounts a test changes, and a client that lists one model. It counts every
  * client it starts; a turn needs the server's record in the sessions folder first, which is absent
  * for as long as none was.
  */
-async function payerHost(accounts: { plan: boolean; key: boolean }) {
+async function payerHost(accounts: Accounts) {
   const home = await mkdtemp(join(tmpdir(), 'interborough-codex-'));
   const installed = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin');
   await mkdir(installed, { recursive: true });
@@ -434,6 +441,7 @@ async function payerHost(accounts: { plan: boolean; key: boolean }) {
       status: async () => ({
         available: true,
         signedIn: accounts.plan,
+        ...(accounts.expired === true ? { expired: true } : {}),
         pending: false,
         models: [],
       }),
@@ -497,18 +505,31 @@ test.each([
     named: 'plan',
     before: { plan: true, key: true },
     after: { plan: false, key: true },
-    says: 'This agent’s codex.billing is plan, but Codex isn’t using a ChatGPT plan now. Sign in with ChatGPT, or change codex.billing in the agent’s file.',
+    says: 'This agent is set to use your ChatGPT plan, but Codex isn’t using it now. Sign in with ChatGPT to run it.',
   },
   {
     named: 'api-key',
     before: { plan: false, key: true },
     after: { plan: true, key: true },
-    says: 'This agent’s codex.billing is api-key, but Codex isn’t using an OpenAI API key now. Sign out of ChatGPT and save an OpenAI API key, or change codex.billing in the agent’s file.',
+    says: 'This agent is set to use your OpenAI API key, but Codex isn’t using it now. Sign out of ChatGPT to run it.',
+  },
+  {
+    named: 'api-key',
+    before: { plan: false, key: true },
+    after: { plan: false, key: false },
+    says: 'This agent is set to use your OpenAI API key, but no key is saved. Add one to run it.',
+  },
+  // The key is saved and no plan is in use, so only the sign-in that needs attention is in the way.
+  {
+    named: 'api-key',
+    before: { plan: false, key: true },
+    after: { plan: false, key: true, expired: true },
+    says: 'This agent is set to use your OpenAI API key, but Codex isn’t using it now. Sign out of ChatGPT to run it.',
   },
 ] as const)(
-  'an agent that names $named is refused while Codex would use the other account (COR-3265)',
+  'an agent that names $named is refused while Codex would not use it, plan $after.plan, key $after.key (COR-3265)',
   async ({ named, before, after, says }) => {
-    const accounts: { plan: boolean; key: boolean } = { ...before };
+    const accounts: Accounts = { ...before };
     const codex = await payerHost(accounts);
     try {
       const built = codex.resolve(named);
@@ -519,7 +540,10 @@ test.each([
       codex.start.mockClear();
       // The agent was built before the change, and is asked for a turn after it.
       expect(await rejectionOf(drain(built.runner))).toMatchObject({
-        message: 'The Codex credential changed. Reload Codex models before continuing.',
+        message:
+          after.plan || named === 'plan'
+            ? 'The Codex credential changed. Reload Codex models before continuing.'
+            : 'Install Codex and add a credential before using it.',
       });
       expect(codex.start).not.toHaveBeenCalled();
       expect(codex.served()).toBe(false);
@@ -538,6 +562,23 @@ test.each([
     }
   },
 );
+
+test('an agent on the key says to add one once a sign-in that needed attention is gone (COR-3265)', async () => {
+  const accounts: Accounts = { plan: false, key: false, expired: true };
+  const codex = await payerHost(accounts);
+  try {
+    await codex.host.refreshAccount();
+    expect(codex.resolve('api-key')).toMatchObject({
+      message: expect.stringContaining('Sign out'),
+    });
+    // Codex has no payer before or after this, so only what is missing changes.
+    accounts.expired = false;
+    await codex.host.refreshAccount();
+    expect(codex.resolve('api-key')).toMatchObject({ message: expect.stringContaining('Add one') });
+  } finally {
+    await codex.dispose();
+  }
+});
 
 test('an agent that names no payer runs on the plan first, and on the key without one (COR-3265)', async () => {
   const accounts = { plan: true, key: false };

@@ -314,6 +314,19 @@ export async function createPayerWorld({ members = false } = {}) {
     async signOut(): Promise<void> {
       await request('admin', 'DELETE', '/host/chatgpt');
     },
+    /** Lets `person` use the administrator's plan, and answers what ends that. */
+    async grantPlan(person: Person): Promise<() => Promise<void>> {
+      const { connections } = await accepted('admin', 'interborough.connections.list');
+      const { id: connectionId } = (connections as { id: string; provider: string }[]).find(
+        (connection) => connection.provider === 'chatgpt',
+      )!;
+      const grant = { connectionId, grantee: `team:${person}` };
+      await accepted('admin', 'interborough.connections.grants.create', {
+        ...grant,
+        permissions: ['use'],
+      });
+      return () => accepted('admin', 'interborough.connections.grants.revoke', grant);
+    },
     /** Saves the made-up API key, or removes it. */
     async changeKey(method: 'PUT' | 'DELETE'): Promise<void> {
       const listed = await request('admin', 'GET', '/host/providers');
