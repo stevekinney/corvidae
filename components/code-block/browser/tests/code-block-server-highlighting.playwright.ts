@@ -122,7 +122,7 @@ async function expectFilenameAndHighlightedLines(page: Page): Promise<void> {
   expect(line.bar).toBe('3px');
   expect(line.background).not.toBe('rgba(0, 0, 0, 0)');
 
-  // The bar is at the line's start in both directions.
+  // Code reads left to right whatever the block and page say, so the bar stays at its left edge.
   const edges = await page.getByTestId('theme-scrolling').evaluate((host) => {
     const marked = host.querySelector('.cinder-code-block__line--highlighted')!;
     const block = host.querySelector('.cinder-code-block')!;
@@ -147,8 +147,8 @@ async function expectFilenameAndHighlightedLines(page: Page): Promise<void> {
     root.lang = lang;
     return { rightToLeft, onArabicPage };
   });
-  expect(edges.rightToLeft[1]).toBe('0px');
-  expect(edges.rightToLeft[0]).not.toBe('0px');
+  expect(edges.rightToLeft[0]).toBe('0px');
+  expect(edges.rightToLeft[1]).not.toBe('0px');
   expect(edges.onArabicPage[0]).toBe('0px');
   expect(edges.onArabicPage[1]).not.toBe('0px');
 

@@ -273,7 +273,8 @@
     {:else}
       <TriangleAlert size={14} aria-hidden="true" />
     {/if}
-    {annotation.message}
+    <!-- The note is prose, not code: it takes its direction from its own words. -->
+    <bdi>{annotation.message}</bdi>
   </small>
 {/snippet}
 
@@ -404,7 +405,10 @@
        and fallback states. Keep tabindex unconditional so overflowing snippets
        are keyboard-scrollable before measurement. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -- keyboard scrolling is intentional for overflow content. -->
+  <!-- Code reads left to right on every page, so it also scrolls from the left; the header, with
+       the filename's place and Copy, follows the page. -->
   <div
+    dir="ltr"
     class={classNames(
       'cinder-code-block__viewport',
       scrollFadeVisible && 'cinder-_scroll-fade-inline-start cinder-_scroll-fade-inline-end',

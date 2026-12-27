@@ -107,7 +107,9 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<!-- Terminal text reads left to right on every page. -->
 <div
+  dir="ltr"
   {...rest}
   class={classNames('cinder-terminal-output', className)}
   role="log"

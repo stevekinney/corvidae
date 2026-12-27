@@ -151,7 +151,7 @@
         {searchSummary}
       </p>
       {#if view.search.excerpt !== undefined}
-        <p class="cinder-terminal__search-excerpt">
+        <p class="cinder-terminal__search-excerpt" dir="ltr">
           {view.search.excerpt.before}<mark>{view.search.excerpt.match}</mark>{view.search.excerpt
             .after}
         </p>
