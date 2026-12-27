@@ -176,6 +176,23 @@ for (const query of [
   }
 }
 
+test('a palette opened by its shortcut after a delete hands focus back to the list', async ({
+  page,
+}) => {
+  await page.goto(`${fixtureRoute('drawer')}&layers=1`);
+  await page.getByRole('button', { name: 'Delete Beta' }).click();
+  await page.getByRole('button', { name: 'Confirm delete' }).click();
+  const rows = page.getByTestId('rows');
+  await expect(rows).toBeFocused();
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('dialog', { name: 'Commands' });
+  await expect(palette).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+
+  await expect(rows).toBeFocused();
+});
+
 // Passes without the fix too: it guards that looking for what survives never takes focus from a
 // menu button, which is still in the page.
 test('a dialog opened from a menu item hands focus back to the menu button', async ({ page }) => {

@@ -12,6 +12,7 @@ const {
   restoreFocusNear,
   restoreFocusNearLater,
   restoreFocusTo,
+  trackPressedControl,
 } = await import('./focus.ts');
 
 afterEach(() => {
@@ -115,6 +116,26 @@ describe('restoreFocusNearLater', () => {
     await frame();
 
     expect(document.activeElement).toBe(chosen);
+    document.body.innerHTML = '';
+  });
+});
+
+describe('trackPressedControl', () => {
+  test('forgets a press once focus has been placed after it', () => {
+    document.body.innerHTML =
+      '<ul><li><button id="gone">Delete</button></li></ul><button>Keep</button>';
+    giveSize('ul');
+    const tracked = trackPressedControl(() => null);
+    const gone = document.querySelector<HTMLElement>('#gone')!;
+    gone.click();
+    expect(tracked.current()?.control).toBe(gone);
+
+    const path = tracked.current()!.path;
+    gone.parentElement!.remove();
+    expect(restoreFocusNear(path)).toBe(true);
+
+    expect(tracked.current()).toBeNull();
+    tracked.release();
     document.body.innerHTML = '';
   });
 });

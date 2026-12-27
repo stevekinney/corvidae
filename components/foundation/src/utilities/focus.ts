@@ -102,9 +102,13 @@ export function openerReturnPath(
     : [];
 }
 
+/** How many times {@link restoreFocusNear} has placed focus, which dates a remembered press. */
+let placements = 0;
+
 /**
  * Safari focuses no button on a press, so an overlay opened by one finds focus on the body. This
- * remembers the control pressed outside `surface`, the overlay's own element.
+ * remembers the control pressed outside `surface`, the overlay's own element, until
+ * {@link restoreFocusNear} places focus: by then the person has finished with that press.
  */
 export function trackPressedControl(surface: () => Element | null | undefined): {
   current: () => PressedControl | null;
@@ -112,15 +116,17 @@ export function trackPressedControl(surface: () => Element | null | undefined): 
   release: () => void;
 } {
   let pressed: PressedControl | null = null;
+  let pressedAt = 0;
   const remember = (event: MouseEvent): void => {
     if (!(event.target instanceof Element) || surface()?.contains(event.target)) return;
     const control = event.target.closest<HTMLElement>('button, [popovertarget]');
     // Read at the press: the handler it runs may remove the control before anything opens.
     pressed = control === null ? null : { control, path: focusReturnPath(control) };
+    pressedAt = placements;
   };
   document.addEventListener('click', remember, true);
   return {
-    current: () => pressed,
+    current: () => (pressedAt === placements ? pressed : null),
     forget: () => {
       pressed = null;
     },
@@ -186,6 +192,7 @@ export function restoreFocusNear(
     // Hidden and inert elements refuse focus, so only `activeElement` says whether it took.
     if (document.activeElement === element) {
       element.setAttribute('data-cinder-focus-return', '');
+      placements += 1;
       element.addEventListener(
         'blur',
         () => {

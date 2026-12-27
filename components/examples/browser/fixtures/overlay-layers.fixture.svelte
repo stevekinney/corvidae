@@ -2,6 +2,8 @@
   import { tick } from 'svelte';
   import {
     Button,
+    CommandItem,
+    CommandPalette,
     ConfirmDialog,
     Drawer,
     Dropdown,
@@ -61,6 +63,14 @@
     deleteOpen = false;
     // A dialog unmounted as it closes reports no exit.
     if (mounted) nameFocus();
+  }
+
+  // A command palette opened by its shortcut, with no control of its own.
+  let paletteOpen = $state(false);
+  function openPalette(event: KeyboardEvent) {
+    if (!event.ctrlKey || event.key !== 'k') return;
+    event.preventDefault();
+    paletteOpen = true;
   }
 
   // Two dialogs that close together, with both openers gone.
@@ -166,7 +176,6 @@
 
 {#snippet ask()}
   {@const triggerRef = mounted ? opener : null}
-  {@const onExitComplete = mounted ? undefined : nameFocus}
   {#if asksIn === 'confirm'}
     <ConfirmDialog
       bind:open={deleteOpen}
@@ -175,10 +184,10 @@
       cancelLabel="Keep"
       onConfirm={remove}
       {triggerRef}
-      {onExitComplete}
+      onExitComplete={nameFocus}
     />
   {:else if asksIn === 'modal'}
-    <Modal bind:open={deleteOpen} title="Delete row" {triggerRef} {onExitComplete}
+    <Modal bind:open={deleteOpen} title="Delete row" {triggerRef} onExitComplete={nameFocus}
       >{@render question()}</Modal
     >
   {:else}
@@ -187,9 +196,16 @@
       title="Delete row"
       modal={asksIn === 'drawer'}
       {triggerRef}
-      {onExitComplete}>{@render question()}</Drawer
+      onExitComplete={nameFocus}>{@render question()}</Drawer
     >
   {/if}
 {/snippet}
 
 {#if !mounted || deleteOpen}{@render ask()}{/if}
+
+<svelte:window onkeydown={openPalette} />
+<CommandPalette bind:open={paletteOpen} label="Commands">
+  {#snippet items()}
+    <CommandItem value="go" onSelect={() => {}}>Go home</CommandItem>
+  {/snippet}
+</CommandPalette>
