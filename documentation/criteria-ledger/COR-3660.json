@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3660",
+  "branch": "steve/cor-3660-codex-one-person",
+  "checkedAt": "707ba5b3b433597f546149b705aadf21812d9607",
+  "briefVersion": "6a4307407bd9",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "codex-one-person.integration.test.ts: 'Codex is not available, and its routes start nothing', in hosted mode and with members; workspace-conformance.slow.test.ts: the three Codex routes for every actor"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "codex-one-person.integration.test.ts: 'no agent starts Codex, in a new chat, a saved one, a task or a schedule'"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "codex-one-person.integration.test.ts: agent files, approvals, clean stop and killed host tests. After a crash the delegated chat ends at recovery and its task record follows at the next start, as existing recovery does"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "codex-one-person.integration.test.ts: the server-stop tests, for the plan, a key, a server that will not stop, a record that cannot be read, and no program; managed-server.integration.test.ts: a stop command that ignores the end signal is over at the limit"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "agent-pages, agent-editor-page, chat-conversation, composer-state, chat-composer-blocked and plugins-page component tests; the reason, the remedy and the remembered tools over HTTP in codex-one-person.integration.test.ts"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "codex-one-person.integration.test.ts: 'a new agent is offered neither Codex nor its tool'"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "codex-direct, codex-delegated, codex-plan-rejection, codex-process and codex-host tests pass; only tests that expected Codex in a workspace with members changed"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/README.md, 'Where Codex runs'"
+    }
+  ]
+}

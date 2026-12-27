@@ -200,8 +200,8 @@
       <p class="ib-plugin__description">{plugin.descriptor.description}</p>
       {#if codexSetup?.available === false}
         <p class="ib-plugin__description">
-          Codex runs only where Interborough runs on your own computer, so it is unavailable on this
-          host.
+          {codexSetup.reason ??
+            'Codex runs only where Interborough runs on your own computer, so it is unavailable on this host.'}
         </p>
       {/if}
     </div>
@@ -213,7 +213,7 @@
       {/if}
       {#if plugin.descriptor.required}
         <span class="ib-plugin__always-on">{copy.alwaysOn}</span>
-      {:else}
+      {:else if codexSetup?.reason === undefined}
         <Toggle
           id={`plugin-enabled-${name}`}
           label={enabled ? copy.enabled : copy.disabled}
@@ -234,7 +234,7 @@
       {copy.holdingBack.body(heldBack, title)}
     </p>
   {/if}
-  {#if !plugin.descriptor.required && !enabled}
+  {#if !plugin.descriptor.required && !enabled && codexSetup?.reason === undefined}
     <p class="ib-plugin__note">{copy.enableNote}</p>
   {/if}
 

@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 const schema = z.object({
   available: z.boolean(),
+  /** Why this kind of host never runs Codex. Absent when Codex is unavailable for another cause. */
+  reason: z.string().optional(),
   release: z.string(),
   installedVersion: z.string().optional(),
   billing: z.enum(['plan-token', 'api-key']).optional(),

@@ -213,6 +213,26 @@ const problemSchema = z.object({
 export type AgentProblem = z.infer<typeof problemSchema>;
 
 /**
+ * Why this kind of host never runs the agent, in the host's own words, or `undefined` when it could
+ * (COR-3660). Nothing is wrong with the agent's file and no setting brings it back, so a page says
+ * this without the advice it gives for a file with a problem. `reason` holds for every such agent of
+ * the host, and `remedy` is what makes this one work again, when anything does.
+ */
+export function unavailableHere(
+  problem: AgentProblem | null | undefined,
+): { readonly reason: string; readonly remedy: string | undefined } | undefined {
+  if (problem?.code !== 'unavailable-on-host') return undefined;
+  return { reason: problem.message, remedy: problem.issues?.[0]?.message };
+}
+
+/** {@link unavailableHere} as one text, for a page about one agent. */
+export function unavailableHereText(problem: AgentProblem | null | undefined): string | undefined {
+  const refused = unavailableHere(problem);
+  if (refused === undefined) return undefined;
+  return refused.remedy === undefined ? refused.reason : `${refused.reason} ${refused.remedy}`;
+}
+
+/**
  * Why an `unavailable` agent cannot run (COR-2009): its plugin is disabled, as in `Plugin Demo is
  * disabled`. A stub that predates the key reads as available.
  */

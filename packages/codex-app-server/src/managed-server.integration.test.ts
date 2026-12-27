@@ -9,7 +9,11 @@ import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { startFakeDaemon, type FakeDaemon } from './fake-managed-daemon.test-support.ts';
-import { connectManagedCodex, removeManagedCodexProjects } from './managed-server.ts';
+import {
+  connectManagedCodex,
+  removeManagedCodexProjects,
+  stopManagedCodex,
+} from './managed-server.ts';
 
 type Mode = 'start' | 'reuse' | 'reattach';
 
@@ -173,6 +177,24 @@ await scenario('a file another owner wrote is left alone', async (host) => {
   await host.connect('reattach');
   expect(await readFile(join(host.daemon.home, 'config.toml'), 'utf8')).toBe(config);
   expect(await host.actions()).toEqual(['version', 'version']);
+});
+
+// Real time: the stop's own limit is what ends the command.
+await scenario('a stop command that ignores the end signal is over at the limit', async (host) => {
+  const child = join(host.daemon.home, 'child');
+  await writeFile(
+    host.daemon.executable,
+    `#!/bin/sh\ntrap '' TERM\nsleep 600 &\necho $! > "${child}"\nwait\n`,
+  );
+  try {
+    const refused = await outcomeOf(() =>
+      stopManagedCodex(host.daemon.executable, host.daemon.home, 'api-key'),
+    );
+    expect((refused as Error).message).toContain('could not stop');
+    expect(existsSync(join(host.daemon.home, 'interborough-daemon-binding'))).toBe(true);
+  } finally {
+    process.kill(Number(await readFile(child, 'utf8')), 'SIGKILL');
+  }
 });
 
 for (const { name, outcome } of recorded.splice(0)) test(name, () => rethrow(outcome));

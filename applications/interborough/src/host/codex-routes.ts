@@ -51,7 +51,11 @@ export function codexRoutes(
         try {
           const setup = await codex.status();
           if (!setup.available) {
-            return Response.json({ error: 'locked', reason: 'deployment' }, { status: 403 });
+            const message = 'reason' in setup ? setup.reason : undefined;
+            return Response.json(
+              { error: 'locked', reason: 'deployment', message },
+              { status: 403 },
+            );
           }
           await codex.install();
           return Response.json(await codex.status());
