@@ -150,7 +150,11 @@ async function calling(held: Promise<void>, { stream }: Awaited<ReturnType<typeo
 }
 
 /** The usage recorded for a run that ended as `status`, as Bureau itself reads it. */
-async function recorded(workspace: Workspace, taskId: string, status = 'completed') {
+async function recorded(
+  workspace: Workspace,
+  taskId: string,
+  status: 'completed' | 'failed' = 'completed',
+) {
   const { bureau } = workspace.host;
   await bureau.internals.whenTaskRecorded(taskId);
   await bureau.internals.taskRegistry.settlementWritten(taskId);
