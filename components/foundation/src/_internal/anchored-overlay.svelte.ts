@@ -347,7 +347,13 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
           middleware.push(
             flip({
               ...getAnchoredOverlayCollisionOptions(boundary, shiftPadding),
-              ...(fallbackPlacements ? { fallbackPlacements } : {}),
+              ...(fallbackPlacements
+                ? { fallbackPlacements }
+                : // A panel beside its trigger that fits on neither side, as on a phone, goes
+                  // below or above it instead.
+                  /^(left|right)/.test(activePlacement)
+                  ? { fallbackAxisSideDirection: 'end' as const }
+                  : {}),
             }),
           );
         }

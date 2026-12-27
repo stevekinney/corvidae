@@ -15,6 +15,7 @@
     virtualAnchor?: boolean;
     anchorGeneration?: number;
     widthMode?: 'content' | 'match-anchor';
+    placement?: 'bottom-start' | 'left' | 'right-start';
   }
 
   let {
@@ -25,6 +26,7 @@
     virtualAnchor = false,
     anchorGeneration = 0,
     widthMode = 'content',
+    placement = 'bottom-start',
   }: Props = $props();
 
   let anchor = $state<HTMLButtonElement | null>(null);
@@ -52,6 +54,7 @@
     arrowVisible: () => arrowVisible,
     lockPlacement: () => lockPlacement,
     widthMode: () => widthMode,
+    placement: () => placement,
   });
 </script>
 

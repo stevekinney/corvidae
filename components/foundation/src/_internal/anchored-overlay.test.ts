@@ -442,6 +442,22 @@ describe('anchored overlay collision options', () => {
     expect(flipPadding).toBe(8);
     expect(flipPadding).toBe(shiftPadding);
   });
+
+  test.each([
+    ['left', 'end'],
+    ['right-start', 'end'],
+    ['bottom-start', undefined],
+  ] as const)('a %s panel may fall back across its axis: %s', async (placement, direction) => {
+    render(AnchoredOverlayBoundaryFixture, { placement });
+    await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
+    const computeOptions = computePositionSpy.mock.calls[0]?.[2] as
+      | {
+          middleware?: Array<{ name?: string; options?: { fallbackAxisSideDirection?: string } }>;
+        }
+      | undefined;
+    const flip = computeOptions?.middleware?.find((entry) => entry.name === 'flip');
+    expect(flip?.options?.fallbackAxisSideDirection).toBe(direction);
+  });
 });
 
 describe('anchored overlay placement locking', () => {
