@@ -3,7 +3,6 @@
  * controller and a counting fake provider. No test reaches a real account or the network.
  */
 import { mkdirSync, readFileSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
-import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { join } from 'node:path';
 
 import { SemanticEventV2Schema } from '@lostgradient/backchannel/semantic-events-v2';
@@ -27,6 +26,7 @@ import {
   PROMPT,
   providers,
   readyWorld,
+  relayTo,
   runHere,
   scenario,
   stop,
@@ -731,41 +731,6 @@ async function stopTwice(world: World, worker: Worker): Promise<Finished> {
   const ended = await worker.finished;
   expect(world.locked()).toBe(false);
   return ended;
-}
-
-/** A link to the engine that can go silent: both ends stay open and nothing more passes. */
-async function relayTo(address: string) {
-  const { port } = new URL(address);
-  let silent = false;
-  let opened = 0;
-  const pairs: [Socket, Socket][] = [];
-  const server = createServer((near) => {
-    opened += 1;
-    const far = connect(Number(port), '127.0.0.1');
-    pairs.push([near, far]);
-    near.on('data', (data) => void (silent || far.write(data)));
-    far.on('data', (data) => void (silent || near.write(data)));
-    for (const end of [near, far]) end.on('error', () => undefined);
-    near.on('close', () => void (silent || far.destroy()));
-    far.on('close', () => near.destroy());
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const loseEngine = () => {
-    for (const [, far] of pairs) far.destroy();
-  };
-  cleanups.push(() => {
-    loseEngine();
-    server.close();
-  });
-  return {
-    address: address.replace(`:${port}/`, `:${(server.address() as AddressInfo).port}/`),
-    opened: () => opened,
-    silence: () => {
-      silent = true;
-    },
-    /** What the engine sees once it gives the silent link up. */
-    loseEngine,
-  };
 }
 
 // AC11 and AC13 over a link that went silent, which looks the same as a good one from here.
