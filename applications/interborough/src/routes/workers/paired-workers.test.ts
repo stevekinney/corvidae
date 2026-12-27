@@ -525,12 +525,12 @@ describe('AC5: "Paired" is only what `get` named', () => {
     host.on('list', () => answer.promise);
     host.on('pairing.get', used(FIRST));
     await clock.pass(2_000);
-    expect(host.count('list')).toBe(4);
     early.resolve({ workers: [enrolled()] });
     await settle();
     // It arrived: its row is on the page. The dialog waits for its own read all the same.
     expect(page.section.querySelector(`[data-worker="${FIRST}"]`)).not.toBeNull();
     expect(page.text()).toContain('A Worker used your code. Waiting for the command to finish…');
+    expect(host.count('list')).toBe(4);
     answer.resolve({ workers: [enrolled()] });
     await settle();
     expect(page.text()).toContain('Worker paired');
