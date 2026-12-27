@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
 
@@ -93,6 +94,74 @@ async function exerciseBreakpoint(page: Page, width: number): Promise<void> {
     expect(new Set(rows).size).toBe(1);
   }
 }
+
+// COR-3602: the foundation gives every `li` a bottom margin, which the footer's own lists drop.
+test.describe('Footer list items', () => {
+  const open = async (page: Page, width: number) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto(fixtureRoute('footer-list-items'), { waitUntil: 'load' });
+  };
+
+  test('legal links are exactly space-4 apart', async ({ page }) => {
+    await open(page, 1280);
+    const { gaps, space } = await page
+      .getByTestId('columns')
+      .locator('.cinder-footer__legal-links')
+      .evaluate((list) => {
+        const probe = list.appendChild(document.createElement('li'));
+        probe.style.inlineSize = 'var(--cinder-space-4)';
+        const space = probe.getBoundingClientRect().width;
+        probe.remove();
+        const boxes = [...list.children].map((item) => item.getBoundingClientRect());
+        return { space, gaps: boxes.slice(1).map((box, index) => box.left - boxes[index]!.right) };
+      });
+    expect(gaps).toHaveLength(2);
+    for (const gap of gaps) expect(gap).toBeCloseTo(space, 1);
+  });
+
+  test('legal links fit a 320px screen', async ({ page }) => {
+    await open(page, 320);
+    for (const layout of ['columns', 'centered']) {
+      const past = await page
+        .getByTestId(layout)
+        .locator('.cinder-footer')
+        .evaluate((footer) => ({
+          scrolls: footer.scrollWidth - footer.clientWidth,
+          past: Math.max(
+            ...[...footer.querySelectorAll('a')].map(
+              (link) => link.getBoundingClientRect().right - footer.getBoundingClientRect().right,
+            ),
+          ),
+        }));
+      expect(past.scrolls, layout).toBeLessThanOrEqual(0);
+      expect(past.past, layout).toBeLessThanOrEqual(0);
+    }
+  });
+
+  for (const layout of ['columns', 'centered']) {
+    test(`in the ${layout} layout no item of the footer’s own lists has a margin`, async ({
+      page,
+    }) => {
+      await open(page, 1280);
+      const margins = await page
+        .getByTestId(layout)
+        .locator('.cinder-footer')
+        .evaluate((footer) => {
+          const own = ['legal-links', 'list', 'center-links', 'social'];
+          return own.flatMap((name) =>
+            [...footer.querySelectorAll(`.cinder-footer__${name} > li`)].map((item) => ({
+              name,
+              margin: getComputedStyle(item).margin,
+            })),
+          );
+        });
+      expect(margins.length).toBeGreaterThan(3);
+      expect(margins.filter(({ margin }) => margin !== '0px')).toEqual([]);
+      const consumer = page.getByTestId(layout).locator('.cinder-footer__aside li').first();
+      await expect(consumer).not.toHaveCSS('margin-bottom', '0px');
+    });
+  }
+});
 
 test.describe('Footer responsive layout', () => {
   for (const width of containerWidths)

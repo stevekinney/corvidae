@@ -33,6 +33,7 @@
     selectable = false,
     action = false,
     leading = false,
+    leadingKind = 'icon',
     trailing = false,
     timed = false,
     divided = true,
@@ -210,6 +211,14 @@
   </div>
 {/snippet}
 
+<!-- A grouped-list row's leading slot, in its own class and `leadingKind`, so its size and place are
+     that row's. The block inside is the size of what the slot holds. -->
+{#snippet leadingSlot()}
+  <div class="cinder-grouped-list-item__leading" data-cinder-leading={leadingKind}>
+    <div class="cinder-skeleton cinder-skeleton-leading-block"></div>
+  </div>
+{/snippet}
+
 <!-- A time-led row is a GroupedListItem's own layout, in its own classes, with a bar where each
      piece of text goes, so its columns, its narrow form and its separator are that row's by
      construction. A zero-width space gives an element the line box its text would have. -->
@@ -220,11 +229,17 @@
       chevronColumn && 'cinder-grouped-list-item--chevron-column',
     )}
   >
+    {#if leading}{@render leadingSlot()}{/if}
     <div class="cinder-grouped-list-item__content">
       <div
         class="cinder-grouped-list-item__lead cinder-grouped-list-item__lead--timed"
         data-cinder-time-column={timeColumn === 'widest' ? 'widest' : undefined}
-        data-cinder-beside={leading ? 'leading' : action ? 'action' : undefined}
+        data-cinder-beside={[
+          leading && 'leading',
+          action && (!leading || leadingKind === 'media') && 'action',
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined}
       >
         <span class="cinder-grouped-list-item__lead-window"
           >&#8203;<span class="cinder-skeleton cinder-skeleton-window-bar"></span></span
@@ -289,11 +304,13 @@
                 leading && 'cinder-skeleton-grouped-row--leading',
               )}
             >
-              {#if leading}
+              {#if leading && leadingKind === 'icon'}
                 <!-- The row's icon slot: the bars start where the row's text starts. -->
                 <div class="cinder-skeleton-grouped-leading">
                   <div class="cinder-skeleton cinder-skeleton-icon-block"></div>
                 </div>
+              {:else if leading}
+                {@render leadingSlot()}
               {/if}
               <div class="cinder-skeleton-grouped-content">
                 <!-- Each bar sits in a line box of the text it stands for, so the row is as tall. -->
