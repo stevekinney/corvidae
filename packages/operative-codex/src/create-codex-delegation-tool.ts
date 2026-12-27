@@ -1,6 +1,10 @@
 import { resolve as resolvePath } from 'node:path';
 
-import type { CodexAppServerOptions, CodexApprovalHandlers } from '@lostgradient/codex-app-server';
+import {
+  CODEX_WORKSPACE_SANDBOX_POLICY,
+  type CodexAppServerOptions,
+  type CodexApprovalHandlers,
+} from '@lostgradient/codex-app-server';
 import {
   CHILD_EVENT_EMITTER_EXECUTION_KEY,
   ChildWorkflowAbortedEvent,
@@ -417,7 +421,6 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
           }
           const thread = await client.startThread({
             cwd: directory,
-            sandbox: 'workspace-write',
             approvalPolicy: 'untrusted',
           });
           signal.throwIfAborted();
@@ -433,7 +436,9 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
             }
           }
           signal.throwIfAborted();
-          starting = thread.startTurn(params.task);
+          starting = thread.startTurn(params.task, {
+            sandboxPolicy: CODEX_WORKSPACE_SANDBOX_POLICY,
+          });
           const turn = await starting;
 
           let message = '';

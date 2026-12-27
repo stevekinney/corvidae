@@ -222,7 +222,8 @@ class FakeClient implements BoundCodexClient {
   #thread(id: string): BoundCodexThread {
     return {
       id,
-      startTurn: async (input) => {
+      startTurn: async (input, parameters) => {
+        this.daemon.turnParameters.push(parameters);
         this.daemon.counters.startTurnCalls += 1;
         await this.daemon.gates.startTurn?.promise;
         if (this.ended) throw new CodexClientClosedError();
@@ -310,6 +311,8 @@ export interface FakeDaemon {
   readonly turns: Map<string, DaemonTurn>;
   readonly threadParameters: ThreadStartParams[];
   readonly inputs: string[];
+  /** The parameters each turn was asked for with. */
+  readonly turnParameters: unknown[];
   latest: DaemonTurn | undefined;
   /** Asks a command approval on a client's behalf, as the daemon would. */
   askCommand(
@@ -374,6 +377,7 @@ export function createFakeDaemon(): FakeDaemon {
     turns: new Map(),
     threadParameters: [],
     inputs: [],
+    turnParameters: [],
     latest: undefined,
     turnsRegistry: runtime.turns,
     lifecycle: runtime.lifecycle,

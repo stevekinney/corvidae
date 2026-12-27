@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3651",
+  "branch": "steve/cor-3651-codex-turn-policy",
+  "checkedAt": "eaa8120d1c027a7ba0219efa3f33bc6d0994cf93",
+  "briefVersion": "75f88d22f1db",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "thread-options.test.ts, red before the change"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "recorded requests in create-codex-session-runner.test.ts, codex-delegation.test.ts and bound-codex-binding.test.ts, red before the change"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "managed-server.test.ts, managed-server.integration.test.ts and codex-host.test.ts, red before the change"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "recorded run on macOS and Linux, judged against the clause as the coordinator amended it; see COR-3651"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "recorded run on macOS and Linux; see COR-3651"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "recorded run on macOS and Linux; see COR-3651"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "packages/codex-app-server/README.md"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "managed-server.integration.test.ts, red before the change, and a recorded run against the real daemon"
+    }
+  ]
+}

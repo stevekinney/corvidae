@@ -67,9 +67,15 @@ export interface AccumulatedCost {
    */
   reportedCost?: number | undefined;
   /**
-   * `true` once a request ran on a switched model with no price. Its cost is unknown and is not in
-   * these figures (it is never counted at another model's rate), and a run whose figures are all
-   * zero with this set has no known cost at all ({@link reportedAccumulatedCost}).
+   * `true` once a request was priced from the list, at zero included. The sums cannot tell a zero
+   * price from no price once another request is unpriced.
+   */
+  estimated?: true | undefined;
+  /**
+   * `true` once a request's cost could not be worked out: its model has no price, or nothing says
+   * what it used. That cost is unknown and is not in these figures (it is never counted at another
+   * model's rate), and a run whose figures are all zero with this set, and nothing priced or
+   * reported, has no known cost at all ({@link reportedAccumulatedCost}).
    */
   unpriced?: true | undefined;
 }
@@ -205,7 +211,7 @@ export function seedAccumulatedCost(
     options,
     'aggregate',
   );
-  return { promptCost, completionCost, cacheWriteCost, cacheReadCost };
+  return { promptCost, completionCost, cacheWriteCost, cacheReadCost, estimated: true };
 }
 
 /**
@@ -227,6 +233,7 @@ export function accumulateRequestCost(
     cacheWriteCost: (current?.cacheWriteCost ?? 0) + request.cacheWriteCost,
     cacheReadCost: (current?.cacheReadCost ?? 0) + request.cacheReadCost,
     ...(current?.reportedCost === undefined ? {} : { reportedCost: current.reportedCost }),
+    estimated: true,
     ...(current?.unpriced === true ? { unpriced: true as const } : {}),
   };
 }
@@ -247,6 +254,7 @@ export function accumulateReportedCost(
     cacheWriteCost: current?.cacheWriteCost ?? 0,
     cacheReadCost: current?.cacheReadCost ?? 0,
     reportedCost: (current?.reportedCost ?? 0) + reportedCost,
+    ...(current?.estimated === true ? { estimated: true as const } : {}),
     ...(current?.unpriced === true ? { unpriced: true as const } : {}),
   };
 }
@@ -264,6 +272,7 @@ export function accumulateUnpricedRequest(current: AccumulatedCost | undefined):
     cacheWriteCost: current?.cacheWriteCost ?? 0,
     cacheReadCost: current?.cacheReadCost ?? 0,
     ...(current?.reportedCost === undefined ? {} : { reportedCost: current.reportedCost }),
+    ...(current?.estimated === true ? { estimated: true as const } : {}),
     unpriced: true,
   };
 }
@@ -282,8 +291,11 @@ export function reportedAccumulatedCost(
     cost.cacheWriteCost +
     cost.cacheReadCost +
     (cost.reportedCost ?? 0);
-  // A reported amount is a known cost even when it is `0`.
-  return cost.unpriced === true && known === 0 && cost.reportedCost === undefined
+  // A reported amount, or a price of zero, is a known cost even when it is `0`.
+  return cost.unpriced === true &&
+    known === 0 &&
+    cost.reportedCost === undefined &&
+    cost.estimated !== true
     ? undefined
     : cost;
 }

@@ -211,6 +211,10 @@ export function createCodexHost(options: CodexHostOptions) {
           reconnectTurn: (configuration) => direct((bound) => bound.reconnect(configuration)),
           async start(configuration) {
             await mkdir(codexHome, { recursive: true, mode: 0o700 });
+            // A reply's child reads the sessions home, where a stored project table would
+            // override the sandbox of the turns it starts.
+            const { removeManagedCodexProjects } = await import('@lostgradient/codex-app-server');
+            await removeManagedCodexProjects(codexHome);
             const bound = await starts('fork');
             return bound.start(configuration);
           },

@@ -1,4 +1,8 @@
-/** The Codex release whose protocol this package's checked-in types were generated from. */
+/**
+ * The Codex release whose protocol this package's checked-in types were generated from. Some of
+ * the client's behavior relies on this release and CI has no real binary: when the pin moves,
+ * repeat the recorded run on COR-3651.
+ */
 export const PINNED_CODEX_VERSION = '0.174.0';
 
 /**

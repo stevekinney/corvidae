@@ -10,8 +10,8 @@
 
 import type { RuntimeServices } from '@lostgradient/lifecycle';
 
-import type { AccumulatedCost } from '../cost-estimation';
 import { runWideParts } from '../response-parts';
+import { type CallRecord, runAccounting } from '../run-accounting';
 import { computeCostEstimate } from '../run-lifecycle';
 import type { FinishReason, RunOptions, RunResult } from '../types';
 import type { DurableActiveRunContext } from './active-run-adapter';
@@ -50,11 +50,18 @@ export interface ReadDurableRunResultOptions {
 function withCost(
   result: RunResult,
   options: ReadDurableRunResultOptions,
-  accumulatedCost: AccumulatedCost | undefined,
+  runState: CallRecord,
 ): RunResult {
   if (result.costEstimate !== undefined) return result;
-  const costEstimate = computeCostEstimate(result.usage, options.costEstimation, accumulatedCost);
-  return costEstimate === undefined ? result : { ...result, costEstimate };
+  const costEstimate = computeCostEstimate(result.usage, options.costEstimation, runState.cost);
+  // Read again with the reader's pricing: a checkpoint saved before costs were accumulated is
+  // priced by it, and `accounting` has to describe the estimate beside it.
+  const accounting = runAccounting(runState, options.costEstimation);
+  return {
+    ...result,
+    ...(costEstimate === undefined ? {} : { costEstimate }),
+    ...(accounting === undefined ? {} : { accounting }),
+  };
 }
 
 /**
@@ -81,7 +88,7 @@ export async function readDurableRunResult(
         strictCheckpointRead: true,
       },
     );
-    return { status: 'completed', result: withCost(result, options, runState.cost) };
+    return { status: 'completed', result: withCost(result, options, runState) };
   }
   if (state.status !== 'cancelled' && state.status !== 'failed' && state.status !== 'timed-out') {
     return { status: 'not-terminal' };
@@ -105,6 +112,6 @@ export async function readDurableRunResult(
     workflowStatus: state.status,
     finishReason,
     detail: state.error,
-    result: withCost(result, options, runState.cost),
+    result: withCost(result, options, runState),
   };
 }

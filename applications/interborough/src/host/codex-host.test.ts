@@ -330,6 +330,77 @@ test('a saved model list is offered only to whom it was saved for (COR-3257)', a
   }
 });
 
+test('removes stored projects from the sessions home before a child of its own starts', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'interborough-codex-'));
+  const sessions = join(home, 'codex', 'sessions');
+  const executable = spyOn(codexProcess, 'executableVersion').mockResolvedValue(
+    PINNED_CODEX_VERSION,
+  );
+  const atStart: string[] = [];
+  const start = spyOn(codexProcess, 'startCodexClient').mockImplementation(async () => {
+    atStart.push(await readFile(join(sessions, 'config.toml'), 'utf8'));
+    throw new Error('No child in this test.');
+  });
+  try {
+    await mkdir(sessions, { recursive: true });
+    const installed = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin');
+    await mkdir(installed, { recursive: true });
+    await writeFile(join(installed, 'codex'), '', { mode: 0o755 });
+    // The first child is the one that lists the models.
+    start.mockImplementationOnce(
+      async () =>
+        ({
+          listModels: async () => ({
+            data: [{ model: 'gpt-5', displayName: 'GPT-5', hidden: false }],
+            nextCursor: null,
+          }),
+          close: async () => undefined,
+          closed: Promise.resolve(),
+        }) as unknown as Awaited<ReturnType<typeof codexProcess.startCodexClient>>,
+    );
+    await writeFile(
+      join(sessions, 'config.toml'),
+      '[projects."/work/app"]\ntrust_level = "trusted"\n',
+    );
+    const host = createCodexHost({
+      home,
+      enabled: () => true,
+      plan: {
+        ...lentPlan,
+        status: async () => ({ available: true, signedIn: false, pending: false, models: [] }),
+        accessToken: async () => 'unused',
+      },
+      readOpenAIKey: async () => 'fixture-key',
+      connections: installedConnections(),
+      bureau: () => undefined,
+    });
+    // A start records the saved key as chosen, and the list is then fetched with it.
+    await host.restoreModels();
+    await host.modelChoices();
+    const resolved = host.resolveFileAgent({
+      name: 'Release notes',
+      description: null,
+      instructions: '',
+      model: 'codex/gpt-5',
+      codex: { workingDirectory: home },
+      tools: [],
+      card: [],
+      a2a: false,
+    });
+    if (resolved === undefined || !('runner' in resolved) || resolved.runner.fork === undefined)
+      throw new Error('expected a runner that can reply');
+
+    const reply = resolved.runner.fork({ threadId: 'thread-1', lastTurnId: 'turn-1' });
+    expect(await rejectionOf(reply)).toMatchObject({ message: 'No child in this test.' });
+    expect(atStart).toHaveLength(1);
+    expect(atStart[0]).not.toContain('projects');
+  } finally {
+    executable.mockRestore();
+    start.mockRestore();
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
 test('a plan the host policy refuses never becomes an API key (COR-3221)', async () => {
   const home = await mkdtemp(join(tmpdir(), 'interborough-codex-'));
   try {
