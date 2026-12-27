@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import {
     Button,
     ConfirmDialog,
@@ -43,9 +44,23 @@
     rows = rows.filter((row) => row !== deleting);
   }
 
+  // `?page-focus=tick` or `frame`: once the dialog has closed, the page names its own heading, and
+  // only if focus was dropped.
+  const pageFocus = query.get('page-focus');
+  let heading = $state<HTMLElement>();
+  function nameFocus() {
+    const choose = () => {
+      if (document.activeElement === document.body) heading?.focus();
+    };
+    if (pageFocus === 'tick') void tick().then(choose);
+    else if (pageFocus === 'frame') requestAnimationFrame(choose);
+  }
+
   function remove() {
     removeRow();
     deleteOpen = false;
+    // A dialog unmounted as it closes reports no exit.
+    if (mounted) nameFocus();
   }
 
   // Two dialogs that close together, with both openers gone.
@@ -100,6 +115,7 @@
 <!-- `main` is the last resort for focus, so a nearer place has to win over it. -->
 <main>
   <section aria-label="Rows">
+    {#if pageFocus}<h2 tabindex="-1" bind:this={heading}>Rows</h2>{/if}
     <ul data-testid="rows">
       {#each rows as row (row)}
         <li>
@@ -150,6 +166,7 @@
 
 {#snippet ask()}
   {@const triggerRef = mounted ? opener : null}
+  {@const onExitComplete = mounted ? undefined : nameFocus}
   {#if asksIn === 'confirm'}
     <ConfirmDialog
       bind:open={deleteOpen}
@@ -158,12 +175,19 @@
       cancelLabel="Keep"
       onConfirm={remove}
       {triggerRef}
+      {onExitComplete}
     />
   {:else if asksIn === 'modal'}
-    <Modal bind:open={deleteOpen} title="Delete row" {triggerRef}>{@render question()}</Modal>
+    <Modal bind:open={deleteOpen} title="Delete row" {triggerRef} {onExitComplete}
+      >{@render question()}</Modal
+    >
   {:else}
-    <Drawer bind:open={deleteOpen} title="Delete row" modal={asksIn === 'drawer'} {triggerRef}
-      >{@render question()}</Drawer
+    <Drawer
+      bind:open={deleteOpen}
+      title="Delete row"
+      modal={asksIn === 'drawer'}
+      {triggerRef}
+      {onExitComplete}>{@render question()}</Drawer
     >
   {/if}
 {/snippet}

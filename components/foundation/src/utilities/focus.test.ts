@@ -5,8 +5,14 @@ import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
 
-const { focusReturnPath, getTabIndexValue, openerReturnPath, restoreFocusNear, restoreFocusTo } =
-  await import('./focus.ts');
+const {
+  focusReturnPath,
+  getTabIndexValue,
+  openerReturnPath,
+  restoreFocusNear,
+  restoreFocusNearLater,
+  restoreFocusTo,
+} = await import('./focus.ts');
 
 afterEach(() => {
   // Blur any lingering focus so each test starts clean.
@@ -87,6 +93,28 @@ describe('restoreFocusNear', () => {
     elsewhere.blur();
     expect(restoreFocusNear(path)).toBe(true);
     expect(document.activeElement).toBe(document.querySelector('main'));
+    document.body.innerHTML = '';
+  });
+});
+
+describe('restoreFocusNearLater', () => {
+  const frame = (): Promise<unknown> => new Promise((resolve) => requestAnimationFrame(resolve));
+
+  test('leaves focus that was placed in the frame after it was asked', async () => {
+    document.body.innerHTML = '<div><button id="gone">Delete</button></div><main></main>';
+    giveSize('main');
+    const path = focusReturnPath(document.querySelector('#gone'));
+    document.querySelector('div')!.remove();
+    const chosen = document.createElement('button');
+    document.body.append(chosen);
+
+    restoreFocusNearLater(path);
+    requestAnimationFrame(() => chosen.focus());
+    await frame();
+    await frame();
+    await frame();
+
+    expect(document.activeElement).toBe(chosen);
     document.body.innerHTML = '';
   });
 });

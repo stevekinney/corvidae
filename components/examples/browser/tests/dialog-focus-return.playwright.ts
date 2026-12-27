@@ -151,6 +151,31 @@ for (const query of [
   }
 }
 
+// A page can name a better place than what was around the opener, once the dialog has closed, and
+// only if focus was dropped. Looking for what survives has to come after that.
+for (const query of [
+  'dialog=modal',
+  'dialog=confirm',
+  'dialog=drawer',
+  'dialog=drawer-nonmodal',
+  'dialog=modal&mounted',
+  'dialog=confirm&mounted',
+  'dialog=drawer&mounted',
+]) {
+  for (const when of ['tick', 'frame']) {
+    test(`a page that names its heading after a ${when} gets focus there (${query})`, async ({
+      page,
+    }) => {
+      await page.goto(`${fixtureRoute('drawer')}&layers=1&${query}&page-focus=${when}`);
+      await page.getByRole('button', { name: 'Delete Beta' }).click();
+      await page.getByRole('button', { name: 'Confirm delete' }).click();
+      await expect(page.getByRole('button', { name: 'Delete Beta' })).toHaveCount(0);
+
+      await expect(page.getByRole('heading', { name: 'Rows' })).toBeFocused();
+    });
+  }
+}
+
 // Passes without the fix too: it guards that looking for what survives never takes focus from a
 // menu button, which is still in the page.
 test('a dialog opened from a menu item hands focus back to the menu button', async ({ page }) => {

@@ -6,7 +6,7 @@ import { waitForTransitionCompletion } from '../../_internal/transition-completi
 import {
   canTakeFocus,
   openerReturnPath,
-  restoreFocusNear,
+  restoreFocusNearLater,
   restoreFocusTo,
   trackPressedControl,
 } from '../../utilities/focus.ts';
@@ -670,7 +670,7 @@ export class SlidingDialogState {
       if (restoreFocusTo(candidate)) return;
     }
     // A click on the backdrop focuses the dialog itself, which is on its way out.
-    restoreFocusNear(returnPath, this.#options.getDialogElement() ?? null);
+    restoreFocusNearLater(returnPath, this.#options.getDialogElement() ?? null);
   }
 }
 

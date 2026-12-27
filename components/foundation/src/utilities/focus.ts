@@ -141,6 +141,20 @@ export function canTakeFocus(element: HTMLElement): boolean {
 }
 
 /**
+ * {@link restoreFocusNear} once the page has had its turn. A page often names a better place after
+ * a close, and only if focus is still on the body, so this waits out its handlers, its `tick()`
+ * and the frame after: it then finds that place taken and leaves it.
+ */
+export function restoreFocusNearLater(
+  path: readonly HTMLElement[],
+  leaving: HTMLElement | null = null,
+): void {
+  if (typeof requestAnimationFrame === 'undefined') return;
+  // Two frames: a frame the page asked for in the same task runs before the second.
+  requestAnimationFrame(() => requestAnimationFrame(() => restoreFocusNear(path, leaving)));
+}
+
+/**
  * Focus the nearest element of a {@link focusReturnPath} that is still in the page, so a person is
  * left where they were working rather than on `document.body` (a deleted row leaves them on its
  * list). Does nothing when focus has already gone somewhere outside `leaving`, the surface that is

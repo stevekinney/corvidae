@@ -21,7 +21,7 @@
   import {
     canTakeFocus,
     openerReturnPath,
-    restoreFocusNear,
+    restoreFocusNearLater,
     restoreFocusTo,
     trackPressedControl,
   } from '@lostgradient/foundation/utilities/focus.ts';
@@ -302,7 +302,7 @@
         (activeElement instanceof HTMLElement && nonModalPanelElement?.contains(activeElement))
       ) {
         if (!(returnTarget && canTakeFocus(returnTarget) && restoreFocusTo(returnTarget))) {
-          restoreFocusNear(nonModalReturnPath, nonModalPanelElement);
+          restoreFocusNearLater(nonModalReturnPath, nonModalPanelElement);
         }
       }
       activePlacement = undefined;
@@ -320,7 +320,7 @@
         const returnTarget =
           (isValidNonModalFocusTarget(triggerRef) ? triggerRef : null) ?? nonModalReturnFocusTarget;
         if (!(returnTarget && canTakeFocus(returnTarget) && restoreFocusTo(returnTarget))) {
-          restoreFocusNear(nonModalReturnPath, nonModalPanelElement);
+          restoreFocusNearLater(nonModalReturnPath, nonModalPanelElement);
         }
       }
     }
