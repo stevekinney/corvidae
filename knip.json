@@ -873,9 +873,16 @@
         "src/guard-holder.test-support.ts",
         "src/connect-entry.test-support.ts",
         "src/run-entry.test-support.ts",
-        "src/main.ts!"
+        "src/main.ts!",
+        "scripts/package-candidate.ts!"
       ],
-      "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "!src/**/*.test-support.ts!"]
+      "project": [
+        "src/**/*.ts!",
+        "scripts/**/*.ts!",
+        "!src/**/*.test.ts!",
+        "!src/**/*.test-support.ts!",
+        "!scripts/**/*.test.ts!"
+      ]
     },
     "applications/playground": {
       "entry": [

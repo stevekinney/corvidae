@@ -1,0 +1,67 @@
+/**
+ * COR-3643 — a task's usage as one caller may read it. That a run billed someone's plan is a detail of
+ * that plan, so a caller refused any model (`BureauHandlerOptions.hiddenModels`) reads `unknown` in its
+ * place. Asked each time an answer or a frame is built, so a grant that ends mid-run ends here too.
+ */
+import type { Principal } from '@lostgradient/backchannel';
+
+import type { HiddenModel } from '../agent-models.ts';
+import type { TaskView } from '../task-registry.ts';
+import type { TaskUsage } from '../task-usage.ts';
+
+/** What judges a caller: the handler's `hiddenModels`. */
+export type PlanReaderHost = {
+  readonly hiddenModels: (principal: Principal) => Promise<HiddenModel | undefined>;
+};
+
+/** Whether `principal` may be told that a run billed a plan. A check that fails tells nobody. */
+export async function mayReadPlanBilling(
+  host: PlanReaderHost,
+  principal: Principal,
+): Promise<boolean> {
+  try {
+    return (await host.hiddenModels(principal)) === undefined;
+  } catch {
+    return false;
+  }
+}
+
+/** `usage` as a caller may read it; `readsPlan` is asked only when the usage names a plan. */
+export async function servedTaskUsage(
+  usage: TaskUsage,
+  readsPlan: () => Promise<boolean>,
+): Promise<TaskUsage> {
+  if (usage.billing?.includes('plan') !== true || (await readsPlan())) return usage;
+  const billing = usage.billing.map((source) => (source === 'plan' ? 'unknown' : source));
+  return { ...usage, billing: [...new Set(billing)].toSorted() };
+}
+
+/** Task views as `principal` may read them, ready for the wire. The caller is judged once. */
+export async function servedTaskViews(
+  host: PlanReaderHost,
+  principal: Principal,
+  views: readonly TaskView[],
+) {
+  let judged: Promise<boolean> | undefined;
+  const readsPlan = (): Promise<boolean> => (judged ??= mayReadPlanBilling(host, principal));
+  return Promise.all(views.map((view) => serve(view, readsPlan)));
+}
+
+/** One task view as `principal` may read it, ready for the wire. */
+export function servedTaskView(host: PlanReaderHost, principal: Principal, view: TaskView) {
+  return serve(view, () => mayReadPlanBilling(host, principal));
+}
+
+async function serve(view: TaskView, readsPlan: () => Promise<boolean>) {
+  const usage = view.usage === null ? null : await servedTaskUsage(view.usage, readsPlan);
+  const { billing, ...rest } = usage ?? {};
+  return {
+    ...view,
+    openWaits: [...view.openWaits],
+    attention: [...view.attention],
+    usage:
+      usage === null
+        ? null
+        : { ...(rest as Omit<TaskUsage, 'billing'>), ...(billing && { billing: [...billing] }) },
+  };
+}

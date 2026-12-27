@@ -29,6 +29,7 @@
     onAction,
     emptyDescription,
     emptyAction,
+    unreportedVisible = true,
     copy: copyOverrides,
   }: WorkerListProps = $props();
 
@@ -123,7 +124,8 @@
     if (eligibility?.kind === 'ineligible' && plainText(eligibility.reason) !== '') {
       return eligibility.reason;
     }
-    return statusOf(worker) === 'draining' ? copy.draining : copy.unavailable;
+    if (statusOf(worker) === 'draining') return copy.draining;
+    return eligibility == null && !unreportedVisible ? undefined : copy.unavailable;
   }
 
   // A deliberate copy of foundation's `followRowFocus`: this package is published and foundation is not.
@@ -176,6 +178,9 @@
         {const labelled = $derived(capabilities?.filter((entry) => plainText(entry.label) !== ''))}
         {const buttons = $derived(actionsOf(worker))}
         {const standing = $derived(standingOf(worker, copy.statusLabel))}
+        {const forNewWork = $derived(availability(worker))}
+        {const placed = $derived(unreportedVisible || location != null)}
+        {const timed = $derived(unreportedVisible || worker.lastSeenAt !== undefined)}
         <GroupedListItem
           aria-label={accessibleName(worker)}
           data-worker={worker.id}
@@ -198,32 +203,40 @@
           {#snippet subtitle()}
             <span class="worker-list__line" data-worker-standing>
               <StatusDot status={standing.tone} label={standing.label} labelVisible />
-              <span class="worker-list__piece"><bdi>{availability(worker)}</bdi></span>
+              {#if forNewWork !== undefined}
+                <span class="worker-list__piece"><bdi>{forNewWork}</bdi></span>
+              {/if}
               {#if worker.id === selectedWorkerId && !drawsChoice(worker)}
                 <span class="worker-list__piece">{copy.chosen}</span>
               {/if}
             </span>
-            <span class="worker-list__line" data-worker-place>
-              <span class="worker-list__piece">
-                {copy.locationLabel(
-                  location?.kind ?? 'unknown',
-                )}{#if plainText(location?.label) !== ''},
-                  <bdi>{location.label}</bdi>{/if}
-              </span>
-              <span class="worker-list__piece">
-                {#if seenAt !== undefined}
-                  {copy.lastSeen}
-                  <RelativeTime date={seenAt} seconds inSentence />
-                {:else if worker.lastSeenAt === undefined}
-                  {copy.neverSeen}
-                {:else}
-                  {copy.unknownLastSeen}
+            {#if placed || timed || worker.readOnly === true}
+              <span class="worker-list__line" data-worker-place>
+                {#if placed}
+                  <span class="worker-list__piece">
+                    {copy.locationLabel(
+                      location?.kind ?? 'unknown',
+                    )}{#if plainText(location?.label) !== ''},
+                      <bdi>{location?.label}</bdi>{/if}
+                  </span>
+                {/if}
+                {#if timed}
+                  <span class="worker-list__piece">
+                    {#if seenAt !== undefined}
+                      {copy.lastSeen}
+                      <RelativeTime date={seenAt} seconds inSentence />
+                    {:else if worker.lastSeenAt === undefined}
+                      {copy.neverSeen}
+                    {:else}
+                      {copy.unknownLastSeen}
+                    {/if}
+                  </span>
+                {/if}
+                {#if worker.readOnly === true}
+                  <span class="worker-list__piece">{copy.readOnly}</span>
                 {/if}
               </span>
-              {#if worker.readOnly === true}
-                <span class="worker-list__piece">{copy.readOnly}</span>
-              {/if}
-            </span>
+            {/if}
             {#if labelled !== undefined && labelled.length > 0}
               <span class="worker-list__line" data-worker-capabilities>
                 <span class="worker-list__piece">
@@ -235,7 +248,7 @@
               </span>
             {:else if capabilities?.length === 0}
               <span class="worker-list__line" data-worker-capabilities>{copy.noCapabilities}</span>
-            {:else if capabilities === undefined && status === 'connected'}
+            {:else if capabilities === undefined && status === 'connected' && unreportedVisible}
               <span class="worker-list__line" data-worker-capabilities>
                 {copy.unknownCapabilities}
               </span>

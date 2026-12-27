@@ -55,6 +55,7 @@ import type { CredentialInput, StartDeadline } from './credential-input.ts';
 import { CommandFailure, exitCodes, type ExitCode } from './failure.ts';
 import type { Installation } from './installation.ts';
 import { createIssuerExchanges } from './issuer-exchanges.ts';
+import { createLiveRecorder } from './live-state.ts';
 import {
   bindingRefusals,
   pairingStates,
@@ -239,6 +240,8 @@ export type WorkerContext = {
   readonly installation: Installation;
   readonly settings: WorkerSettings;
   readonly stops: Stops;
+  /** The token of the instance guard this process holds, which names it in `live.json`. */
+  readonly holder: string;
   readonly pairing: PairingPorts;
   readonly connections: ConnectionPorts;
   /** The process's own, unless a test supplies them. */
@@ -357,6 +360,16 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
     `Cannot write ${receiptsFileName}; the next run writes the missing receipts.\n`,
   );
 
+  const recordLive = createLiveRecorder({
+    home,
+    holder: context.holder,
+    now: pairing.now ?? Date.now,
+    report: onceUntilChanged(
+      writeError,
+      'Cannot write live.json; doctor cannot report this Worker.\n',
+    ),
+  });
+
   const exchanges = createIssuerExchanges(opened);
   const account = chatgptAccount(opened, connections, { exchanges });
   const eligibility = () =>
@@ -474,7 +487,7 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
         ].join('\n'),
       );
 
-      const ending = await served(host, stops, timers, (isReady) => {
+      const ending = await served(host, stops, timers, recordLive, (isReady) => {
         if (isReady) unregistered.changed();
         writeOutput(isReady ? 'Ready.\n' : 'Not ready.\n');
       });
@@ -545,11 +558,13 @@ function followed(binding: WorkerHostPorts['binding']) {
 /**
  * Runs the host until it has stopped. The first stop lets a running call finish within the drain
  * deadline, the second aborts it. Whichever came first, a stop or the host's own end, is the answer.
+ * Each look is recorded before it is announced, and the last once the host has stopped.
  */
 async function served(
   host: ReturnType<typeof createWorkerHost>,
   stops: Stops,
   timers: RuntimeTimers,
+  recordLive: ReturnType<typeof createLiveRecorder>,
   onReadiness: (isReady: boolean) => void,
 ): Promise<'requested' | 'revoked'> {
   const { promise, resolve } = Promise.withResolvers<'requested' | 'revoked'>();
@@ -568,11 +583,13 @@ async function served(
   }
 
   function look(): void {
-    const { state, ready } = host.status();
+    const status = host.status();
+    const { state, ready } = status;
     if (state === 'stopped') {
       ending ??= 'revoked';
       return resolve(ending);
     }
+    recordLive(status);
     if (ending === undefined && ready !== shown) {
       shown = ready;
       onReadiness(ready);
@@ -585,7 +602,9 @@ async function served(
   if (stops.requested) request();
   look();
   try {
-    return await promise;
+    const ended = await promise;
+    recordLive(host.status());
+    return ended;
   } finally {
     if (timer !== undefined) timers.clearTimeout(timer);
   }

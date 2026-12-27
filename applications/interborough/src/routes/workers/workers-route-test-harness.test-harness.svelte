@@ -13,6 +13,10 @@
   import { QueryClientProvider, type QueryClient } from '@tanstack/svelte-query';
   import { onDestroy, untrack, type Component } from 'svelte';
 
+  import {
+    provideConnection,
+    type ConnectionMonitor,
+  } from '~/src/application/connection.svelte.ts';
   import { provideFleetEventSource } from '~/src/application/engine-status.svelte.ts';
   import ToastHost from '~/src/application/toast-host.svelte';
   import { provideClient } from '~/src/lib/client.ts';
@@ -21,6 +25,7 @@
     AUTHORIZATION_SCOPES,
     providePrincipalStore,
     type AuthorizationScope,
+    type PrincipalStore,
   } from '~/src/lib/scopes.svelte.ts';
 
   interface Props {
@@ -30,6 +35,10 @@
     /** Props forwarded to the wrapped component, for one that takes some. */
     componentProps?: Record<string, unknown>;
     principalScopes?: readonly AuthorizationScope[];
+    /** Hands the store over, for a test that changes who is signed in. */
+    onPrincipalStore?: (store: PrincipalStore) => void;
+    /** The shell's monitor, for a test that loses the server and finds it again. */
+    connection?: ConnectionMonitor;
   }
 
   let {
@@ -38,15 +47,19 @@
     component: RouteComponent,
     componentProps = {},
     principalScopes,
+    onPrincipalStore,
+    connection,
   }: Props = $props();
 
   provideClient(untrack(() => client));
+  untrack(() => connection !== undefined && provideConnection(connection));
 
   const principalStore = providePrincipalStore();
   principalStore.setPrincipal({
     scopes: untrack(() => principalScopes) ?? AUTHORIZATION_SCOPES,
     unauthenticatedAccess: null,
   });
+  untrack(() => onPrincipalStore?.(principalStore));
 
   // `index.svelte`'s `getFleetEventSource()` call (the Live toggle's shared
   // subscription — plan §5's one-fleet-SSE budget) needs a real provided
