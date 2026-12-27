@@ -206,8 +206,9 @@
     issued = { codeId: made.codeId, expiresAt: made.expiresAt, command: pairCommand(made) };
     code = made.code;
     shownCodeId = made.codeId;
-    countDown();
     repeat(() => checkCode(shown, made.codeId));
+    // Last, because a code that is already out of time by this clock ends the round.
+    countDown();
   }
 
   /** Cancels a code nobody is waiting on. Unanswered, it expires. */

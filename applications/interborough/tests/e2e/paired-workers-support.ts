@@ -206,7 +206,7 @@ const sectionStates: readonly PairingState[] = [
     name: 'section-read-only',
     before: (host) => {
       host.workers = everyRow;
-      host.scopes = ['settings:read'];
+      host.scopes = ['runs:read'];
     },
     shows: "You can see paired Workers but you can't change them.",
   },

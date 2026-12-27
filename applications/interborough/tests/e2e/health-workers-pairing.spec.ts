@@ -4,7 +4,7 @@
  * dialogs at three widths, whose answers `paired-workers-support.ts` stands in for.
  *
  * A pairing code is a one-time secret, so nothing here records one: traces, video and screenshots
- * are off, the code is read out of the page inside `readCode` alone, and no locator or expectation
+ * are off, `takePairing` takes the code off the page as it reads it, and no locator or expectation
  * is ever given it, because a failure prints what it was given.
  */
 import type { Page } from '@playwright/test';
@@ -31,34 +31,38 @@ async function installWorker() {
 
   /** Runs the shipped command. `input` goes to standard input and is never on a command line. */
   function run(argumentList: readonly string[], input?: string) {
-    return new Promise<{ exit: number | null; output: string }>((resolve, reject) => {
-      const child = spawn('bun', [command, ...argumentList, '--home', join(directory, 'home')], {
-        cwd: directory,
-        env: {
-          PATH: inheritedEnvironment()['PATH'],
-          HOME: join(directory, 'user'),
-          TMPDIR: directory,
-        },
-        stdio: ['pipe', 'pipe', 'inherit'],
-      });
-      let output = '';
-      child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
-      child.on('error', reject);
-      child.on('close', (exit) => resolve({ exit, output }));
-      child.stdin.end(input ?? '');
-    });
+    return new Promise<{ exit: number | null; output: string; errors: string }>(
+      (resolve, reject) => {
+        const child = spawn('bun', [command, ...argumentList, '--home', join(directory, 'home')], {
+          cwd: directory,
+          env: {
+            PATH: inheritedEnvironment()['PATH'],
+            HOME: join(directory, 'user'),
+            TMPDIR: directory,
+          },
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+        let output = '';
+        let errors = '';
+        child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
+        child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()));
+        child.on('error', reject);
+        child.on('close', (exit) => resolve({ exit, output, errors }));
+        child.stdin.end(input ?? '');
+      },
+    );
   }
 
   expect(await run(['init'])).toMatchObject({ exit: 0 });
   return {
     run,
     /** Pairs with what the page shows. Answers the exit code and what was printed, never the code. */
-    async pair({ origin, scope, code }: Awaited<ReturnType<typeof readPairing>>) {
-      const { exit, output } = await run(
+    async pair({ origin, scope, code }: Awaited<ReturnType<typeof takePairing>>) {
+      const { exit, output, errors } = await run(
         ['pair', '--origin', origin, '--scope', scope, '--code-stdin', '--yes'],
         `${code}\n`,
       );
-      return { exit, output: output.replaceAll(code, '<code>') };
+      return { exit, output: `${output}${errors}`.replaceAll(code, '<code>') };
     },
     remove: () => rm(directory, { recursive: true, force: true }),
   };
@@ -66,28 +70,38 @@ async function installWorker() {
 
 const dialog = (page: Page) => page.getByRole('dialog');
 
-async function readPairing(page: Page) {
-  const shown = await dialog(page)
-    .locator('.cinder-code-block code')
-    .evaluateAll((blocks) => blocks.map((block) => block.textContent?.trim() ?? ''));
-  const pairs = shown.find((text) => text.startsWith('corvidae-worker pair '));
-  const [, origin, scope] = /--origin (\S+) --scope (\S+) --yes$/.exec(pairs ?? '') ?? [];
-  const code = shown.find((text) => !text.startsWith('corvidae-worker'));
-  if (origin === undefined || scope === undefined || code === undefined || code === '') {
-    throw new Error('The dialog shows no pairing command and code.');
-  }
-  return { origin, scope, code };
+/**
+ * Takes the pairing off the page: reads it and blacks the code out of what is drawn in the same
+ * step, as soon as it is drawn. Playwright writes the text of the page into the evidence of a
+ * failure, whatever else is off, so nothing that can fail may run while the code is on it.
+ */
+async function takePairing(page: Page) {
+  const taken = await page.waitForFunction(() => {
+    const drawn = document.querySelector('dialog[open] [data-pairing-code] code');
+    const pairs = [...document.querySelectorAll('dialog[open] code')]
+      .map((block) => block.textContent?.trim() ?? '')
+      .find((text) => text.startsWith('corvidae-worker pair '));
+    const [, origin, scope] = /--origin (\S+) --scope (\S+) --yes$/.exec(pairs ?? '') ?? [];
+    const code = drawn?.textContent?.trim() ?? '';
+    if (drawn === null || code === '' || origin === undefined || scope === undefined) return null;
+    const words = document.createTreeWalker(drawn, NodeFilter.SHOW_TEXT);
+    while (words.nextNode()) words.currentNode.nodeValue = 'taken';
+    return { origin, scope, code };
+  });
+  return (await taken.jsonValue())!;
 }
 
 async function showCode(page: Page, name: string) {
   await pairedSection(page).getByRole('button', { name: 'Pair a Worker' }).click();
   await dialog(page).getByLabel('Name').fill(name);
   await dialog(page).getByRole('button', { name: 'Create code' }).click();
-  await expect(dialog(page).getByText('Waiting for a Worker to use the code…')).toBeVisible();
-  return readPairing(page);
+  return takePairing(page);
 }
 
-/** Whether `code` is anywhere it could have been kept. The answer names the place, not the code. */
+/**
+ * Whether `code` is anywhere it could have been kept. The answer names the place, not the code. The
+ * page's own text is the component test's to look through, because `takePairing` changed it.
+ */
 async function whereKept(page: Page, code: string, logged: readonly string[]): Promise<string[]> {
   const places = await page.evaluate(async (secret) => {
     const stored: Record<string, string> = {
@@ -95,7 +109,6 @@ async function whereKept(page: Page, code: string, logged: readonly string[]): P
       history: JSON.stringify(history.state) ?? '',
       local: JSON.stringify(Object.entries(localStorage)),
       session: JSON.stringify(Object.entries(sessionStorage)),
-      document: document.documentElement.outerHTML,
     };
     for (const { name } of await indexedDB.databases()) {
       if (name === undefined) continue;
@@ -236,7 +249,7 @@ test.describe('personal worker enrollment', () => {
     await page.goto('/health/workers');
     const summary = page.getByTestId('workers-summary');
     const rows = page.locator('[data-worker-row]');
-    await expect(rows.filter({ hasText: E2E_FLEET_WORKER_ID }).first()).toBeVisible();
+    await expect(page.locator(`[data-worker-row="${E2E_FLEET_WORKER_ID}"]`)).toBeVisible();
     const before = { summary: await summary.textContent(), rows: await rows.count() };
 
     const worker = await installWorker();

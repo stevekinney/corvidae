@@ -504,6 +504,23 @@ describe('AC6: when the host is asked', () => {
     expect(host.count('pairing.get')).toBe(4);
   });
 
+  test('no `get` for a code that is out of time when it arrives', async () => {
+    const page = await open();
+    host.on('pairing.create', () => ({
+      code: CANARY,
+      codeId: 'stale',
+      expiresAt: clock.now(),
+      scopeId: 'scope-1',
+      origin: 'http://127.0.0.1:4500',
+    }));
+    host.ignore('pairing.cancel');
+    await page.showCode();
+    expect(page.text()).toContain('Cancelling the code…');
+    expectNoTrace(page);
+    await clock.pass(6_000);
+    expect(host.count('pairing.get')).toBe(0);
+  });
+
   test('`list` at once after `used`, then every two seconds until the row settles, through a failure', async () => {
     const page = await open();
     await page.showCode();
