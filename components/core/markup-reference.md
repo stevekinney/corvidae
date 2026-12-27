@@ -3383,3 +3383,241 @@ Example `edge-to-edge-list/basic`:
   </div>
 </div>
 ```
+
+## CodeBlock
+
+### Highlighted code for a static page
+
+Code highlighted ahead of time, as a page that is not Svelte would hold it. Copy needs a script: the markup only keeps its place, and `@lostgradient/cinder/enhance` draws the button there.
+
+Classes: `cinder-code-block`, `cinder-code-block__copy-slot`, `cinder-code-block__highlighted`, `cinder-code-block__language`, `cinder-code-block__meta`, `cinder-code-block__viewport`, `github-dark`, `github-light`, `line`, `shiki`, `shiki-themes`.
+
+Modifier classes: none.
+
+Attributes: `data-cinder-copy`, `data-cinder-copy-label="Copy typescript code"`, `data-cinder-highlight-state="ready"`.
+
+Example `code-block/static-markup`:
+
+```html
+<div class="cinder-code-block" data-cinder-highlight-state="ready" data-cinder-copy="">
+  <div class="cinder-code-block__meta">
+    <span class="cinder-code-block__language">typescript</span>
+    <span class="cinder-code-block__copy-slot" data-cinder-copy-label="Copy typescript code"></span>
+  </div>
+  <div class="cinder-code-block__viewport" tabindex="0">
+    <div class="cinder-code-block__highlighted">
+      <pre
+        class="shiki shiki-themes github-light github-dark"
+        style="--shiki-light:#24292E;--shiki-dark:#E1E4E8"
+        tabindex="0"
+      ><code><span class="line"><span style="--shiki-light:#D73A49;--shiki-dark:#F97583">export function</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0"> total</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">(prices: number[]) {</span></span>
+<span class="line"><span style="--shiki-light:#D73A49;--shiki-dark:#F97583">  return</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8"> prices.reduce((sum, price) => sum + price, 0);</span></span>
+<span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">}</span></span></code></pre>
+    </div>
+  </div>
+</div>
+```
+
+## Table
+
+### Table for a static page
+
+A captioned table with a header row and a column of numbers aligned to the end. None of it needs a script.
+
+Classes: `cinder-_scroll-fade-inline-end`, `cinder-table`, `cinder-table-container`, `cinder-table-scroll`, `cinder-table__body`, `cinder-table__caption`, `cinder-table__cell`, `cinder-table__header`, `cinder-table__header-cell`, `cinder-table__header-content`, `cinder-table__row`.
+
+Modifier classes: none.
+
+Attributes: `data-cinder-align="left"`, `data-cinder-align="right"`, `data-cinder-density="comfortable"`, `data-cinder-label="Downloads"`, `data-cinder-label="Package"`, `data-cinder-label="Version"`, `data-cinder-stack-form="none"`, `data-cinder-stack-label="Downloads"`, `data-cinder-stack-label="Package"`, `data-cinder-stack-label="Version"`.
+
+Example `table/static-markup`:
+
+```html
+<div class="cinder-table-container">
+  <div
+    class="cinder-table-scroll cinder-_scroll-fade-inline-end"
+    role="region"
+    aria-label="Package downloads table scroll area"
+    tabindex="0"
+  >
+    <table
+      class="cinder-table"
+      data-cinder-density="comfortable"
+      data-cinder-stack-form="none"
+      style="--cinder-table-caption-height: 0px;"
+    >
+      <caption class="cinder-table__caption">
+        Package downloads
+      </caption>
+      <thead class="cinder-table__header">
+        <tr class="cinder-table__row">
+          <th
+            scope="col"
+            class="cinder-table__header-cell"
+            data-cinder-align="left"
+            data-cinder-label="Package"
+          >
+            <div class="cinder-table__header-content">Package</div>
+          </th>
+          <th
+            scope="col"
+            class="cinder-table__header-cell"
+            data-cinder-align="left"
+            data-cinder-label="Version"
+          >
+            <div class="cinder-table__header-content">Version</div>
+          </th>
+          <th
+            scope="col"
+            class="cinder-table__header-cell"
+            data-cinder-align="right"
+            data-cinder-label="Downloads"
+          >
+            <div class="cinder-table__header-content">Downloads</div>
+          </th>
+        </tr>
+      </thead>
+      <tbody class="cinder-table__body">
+        <tr class="cinder-table__row">
+          <td class="cinder-table__cell" data-cinder-align="left" data-cinder-stack-label="Package">
+            cinder
+          </td>
+          <td class="cinder-table__cell" data-cinder-align="left" data-cinder-stack-label="Version">
+            0.44.0
+          </td>
+          <td
+            class="cinder-table__cell"
+            data-cinder-align="right"
+            data-cinder-stack-label="Downloads"
+          >
+            12,480
+          </td>
+        </tr>
+        <tr class="cinder-table__row">
+          <td class="cinder-table__cell" data-cinder-align="left" data-cinder-stack-label="Package">
+            chat
+          </td>
+          <td class="cinder-table__cell" data-cinder-align="left" data-cinder-stack-label="Version">
+            0.12.1
+          </td>
+          <td
+            class="cinder-table__cell"
+            data-cinder-align="right"
+            data-cinder-stack-label="Downloads"
+          >
+            3,902
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+```
+
+## Link
+
+### Link for a static page
+
+A link in a sentence, and one that opens a new tab and says so to a screen reader.
+
+Classes: `cinder-link`, `cinder-sr-only`.
+
+Modifier classes: none.
+
+Attributes: `data-cinder-link="true"`.
+
+Example `link/static-markup`:
+
+```html
+<p>
+  Read the
+  <a
+    href="/guide"
+    class="cinder-link"
+    data-cinder-link="true"
+    data-underline="always"
+    data-color="primary"
+    >guide</a
+  >, or
+  <a
+    href="https://example.com"
+    target="_blank"
+    rel="noopener noreferrer"
+    class="cinder-link"
+    data-cinder-link="true"
+    data-underline="always"
+    data-color="primary"
+    >visit the official site<span class="cinder-sr-only"> (opens in a new tab)</span></a
+  >.
+</p>
+```
+
+## Pagination
+
+### Pagination with links
+
+Every step and page number is a link, so the control works before any script runs.
+
+Classes: `cinder-pagination`, `cinder-pagination__controls`, `cinder-pagination__page`, `cinder-pagination__pages`, `cinder-pagination__position`, `cinder-pagination__step`.
+
+Modifier classes: `cinder-pagination__position--compact`.
+
+Attributes: `data-cinder-current`.
+
+Example `pagination/static-markup`:
+
+```html
+<nav class="cinder-pagination" aria-label="Pagination">
+  <div class="cinder-pagination__controls">
+    <a class="cinder-pagination__step" aria-label="Go to previous page" href="?page=1" rel="prev"
+      ><svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <polyline points="15 18 9 12 15 6"></polyline></svg
+    ></a>
+    <p class="cinder-pagination__position cinder-pagination__position--compact">Page 2 of 5</p>
+    <ul class="cinder-pagination__pages" role="list">
+      <li><a class="cinder-pagination__page" href="?page=1" aria-label="Go to page 1">1</a></li>
+      <li>
+        <a
+          class="cinder-pagination__page"
+          href="?page=2"
+          aria-label="Page 2, current page"
+          aria-current="page"
+          data-cinder-current=""
+          >2</a
+        >
+      </li>
+      <li><a class="cinder-pagination__page" href="?page=3" aria-label="Go to page 3">3</a></li>
+      <li><a class="cinder-pagination__page" href="?page=4" aria-label="Go to page 4">4</a></li>
+      <li><a class="cinder-pagination__page" href="?page=5" aria-label="Go to page 5">5</a></li>
+    </ul>
+    <a class="cinder-pagination__step" aria-label="Go to next page" href="?page=3" rel="next"
+      ><svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <polyline points="9 18 15 12 9 6"></polyline></svg
+    ></a>
+  </div>
+</nav>
+```

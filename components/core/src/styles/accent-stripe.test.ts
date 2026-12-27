@@ -30,7 +30,8 @@ function stripeRules(css: string): string[] {
   const found: string[] = [];
   parse(css).walkRules((rule: Rule) => {
     rule.walkDecls((declaration) => {
-      if (stripeProperty.test(declaration.prop)) {
+      // A nested rule's declaration belongs to that rule, not to every rule around it.
+      if (declaration.parent === rule && stripeProperty.test(declaration.prop)) {
         found.push(`${rule.selector} { ${declaration.prop}: ${declaration.value} }`);
       }
     });
@@ -134,7 +135,8 @@ describe('no accent stripe remains on the listed components', () => {
 
   test('Markdown blockquotes keep their rule', () => {
     expect(stripeRules(utilities)).toEqual([
-      '.cinder-markdown-content :where(blockquote) { border-inline-start: 3px solid var(--cinder-border-strong) }',
+      // Nested under the rule Markdown and articles share.
+      '&:where(blockquote) { border-inline-start: 3px solid var(--cinder-border-strong) }',
     ]);
   });
 });
