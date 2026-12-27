@@ -73,6 +73,8 @@
      * (the host's own options can hold a name too).
      */
     showBoth: (plugin: PluginStanding, problem: PluginProblem) => (() => void) | undefined;
+    /** Told when the configuration section says who may change plugin settings. */
+    onNotice: (shown: boolean) => void;
   }
 
   let {
@@ -91,6 +93,7 @@
     onSecret,
     onConnect,
     showBoth,
+    onNotice,
   }: Props = $props();
 
   const copy = PLUGINS_COPY;
@@ -241,7 +244,7 @@
       {plugin}
       {locked}
       onSecret={(key) => onSecret(plugin, key)}
-      onFixSetting={() => focusConfiguration(name)}
+      {...configurationLocked ? {} : { onFixSetting: () => focusConfiguration(name) }}
       onShowBoth={showBoth(plugin, problem)}
     />
   {/each}
@@ -292,6 +295,7 @@
       {plugin}
       locked={locked || configurationLocked}
       operatorOnly={configurationLocked}
+      {onNotice}
     />
   {/key}
 

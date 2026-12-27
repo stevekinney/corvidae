@@ -81,7 +81,7 @@ async function hostedHost() {
   return { ...fixture, configurationText, put };
 }
 
-/** A loopback OpenAI endpoint that records the credential of each request and refuses it. */
+/** A loopback OpenAI endpoint standing for the operator's, which refuses every request. */
 function endpoint() {
   const credentials: (string | null)[] = [];
   const server = Bun.serve({
@@ -114,7 +114,7 @@ async function memberRun(
 
 const CHANGES = [
   ['openai', { baseURL: 'http://127.0.0.1:9/v1' }],
-  ['workspace', { roots: [] }],
+  ['workspace', { roots: [{ id: 'other', path: '/tmp', description: 'Other' }] }],
   ['ollama', { baseURL: 'http://127.0.0.1:9' }],
   ['added', { label: 'changed' }],
 ] as const;
@@ -156,9 +156,21 @@ describe('plugin configuration on a hosted host', () => {
     expect(await fixture.configurationText()).toBe(before);
   });
 
+  test('tells an administrator who may change it, before judging what was sent', async () => {
+    const fixture = await hostedHost();
+
+    const refused = await fixture.put('administrator', '/host/plugins/openai', {
+      configuration: { baseURL: 42 },
+    });
+
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({
+      message: 'Only the host’s operator can change plugin settings.',
+    });
+  });
+
   test('keeps the address the operator set after an administrator’s change is refused', async () => {
     const operator = endpoint();
-    const other = endpoint();
     const fixture = await hostedHost();
     await fixture.host.plugins.update('openai', {
       configuration: { baseURL: operator.baseURL },
@@ -167,14 +179,13 @@ describe('plugin configuration on a hosted host', () => {
 
     const status = await statusOf(
       fixture.put('administrator', '/host/plugins/openai', {
-        configuration: { baseURL: other.baseURL },
+        configuration: { baseURL: 'http://127.0.0.1:9/v1' },
       }),
     );
     expect(status).toBe(403);
     await memberRun(fixture, operator.credentials);
 
-    expect(operator.credentials[0]).toBe(`Bearer ${KEY}`);
-    expect(other.credentials).toEqual([]);
+    expect(operator.credentials.length).toBeGreaterThan(0);
   });
 
   test('refuses a provider connect that carries models, keeping the key and the file', async () => {

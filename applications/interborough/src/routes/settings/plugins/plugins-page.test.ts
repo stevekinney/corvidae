@@ -1721,6 +1721,15 @@ describe('a caller who may not change plugin configuration', () => {
     [...container.querySelectorAll('[data-testid="plugins-body"] .cinder-alert')].map((alert) =>
       alert.textContent?.trim(),
     );
+  const configuration = (container: HTMLElement) =>
+    container.querySelector<HTMLElement>('[data-testid="plugin-configuration"]')!;
+  const controls = (container: HTMLElement) =>
+    configuration(container).querySelectorAll('input, select, textarea, button');
+  /** The settings as they are shown to someone who may only read them, one value to a label. */
+  const readOnlyValues = (container: HTMLElement) =>
+    [...configuration(container).querySelectorAll('.cinder-schema-form__read-only dd')].map(
+      (value) => value.textContent?.trim(),
+    );
   const teamKey = (container: HTMLElement) =>
     fieldOf(container, 'teamKey').querySelector('input') as HTMLInputElement;
   /** Linear with a key saved, so its page has a secret action too. */
@@ -1751,18 +1760,20 @@ describe('a caller who may not change plugin configuration', () => {
     );
   }
 
-  test('sees one notice, a held switch and form, and can still replace a secret', async () => {
+  test('reads the settings, with one notice and no Save, and can still replace a secret', async () => {
     const { container } = open('linear', keyed(), operatorOnly);
     await loaded(container, 'linear');
 
-    expect(notices(container)).toEqual([PLUGINS_COPY.operatorOnly]);
+    await waitFor(() => expect(notices(container)).toEqual([PLUGINS_COPY.operatorOnly]));
+    expect(configuration(container).textContent).toContain(PLUGINS_COPY.operatorOnly);
     expect(
       within(detailOf(container))
         .getByRole('switch', { name: PLUGINS_COPY.enabled })
         .hasAttribute('disabled'),
     ).toBe(true);
-    expect(teamKey(container).disabled).toBe(true);
-    expect(saveButton(container).hasAttribute('disabled')).toBe(true);
+    expect(controls(container)).toHaveLength(0);
+    expect(readOnlyValues(container)).toContain('COR');
+    expect(configuration(container).textContent).not.toContain(PLUGINS_COPY.configuration.note);
     expect(replaceKey(container).hasAttribute('disabled')).toBe(false);
     await saveKey(container);
   });
@@ -1790,6 +1801,34 @@ describe('a caller who may not change plugin configuration', () => {
     expect(notices(container)).toEqual([PLUGINS_COPY.locked]);
   });
 
+  test('is told what is wrong with a setting, and offered no way to a form it cannot change', async () => {
+    const { container, queryByRole } = open(
+      'linear',
+      [
+        {
+          name: 'linear',
+          status: 'skipped',
+          configurationSchema: LINEAR_SCHEMA,
+          configuration: { teamKey: 'x' },
+          problems: [
+            {
+              code: 'configuration-invalid',
+              field: 'teamKey',
+              message: 'Must be capital letters.',
+            },
+          ],
+        },
+      ],
+      operatorOnly,
+    );
+    await loaded(container, 'linear');
+
+    expect(container.querySelector('[data-plugin-problem]')?.textContent).toContain(
+      'Must be capital letters.',
+    );
+    expect(queryByRole('button', { name: 'Fix the setting' })).toBeNull();
+  });
+
   test('has Revert put back the settings that wait, and write to no plugin', async () => {
     const { container } = open('linear', fixtures(), {
       ...operatorOnly,
@@ -1810,7 +1849,7 @@ describe('a caller who may not change plugin configuration', () => {
     expect(within(banner(container)!).queryByRole('button', { name: /^Revert/ })).toBeNull();
   });
 
-  test('is told so when a save is refused, loses the draft, and can still replace a secret', async () => {
+  test('is told a save was refused, still sees what was typed, and can still replace a secret', async () => {
     const { container } = open('linear', keyed());
     await loaded(container, 'linear');
     await fireEvent.input(teamKey(container), { target: { value: 'ENG' } });
@@ -1819,16 +1858,11 @@ describe('a caller who may not change plugin configuration', () => {
 
     await fireEvent.click(saveButton(container));
 
-    await waitFor(() =>
-      expect(container.querySelector('[data-testid="plugins-operator-only"]')).not.toBeNull(),
-    );
-    await waitFor(() => expect(teamKey(container).value).toBe('COR'));
-    // The reason, once: the page's notice takes over from the words the save left.
-    await waitFor(() =>
-      expect(container.textContent?.split(PLUGINS_COPY.operatorOnly)).toHaveLength(2),
-    );
-    expect(container.textContent).not.toContain(PLUGINS_COPY.configuration.failed);
-    expect(saveButton(container).hasAttribute('disabled')).toBe(true);
+    await waitFor(() => expect(controls(container)).toHaveLength(0));
+    expect(notices(container)).toEqual([PLUGINS_COPY.operatorRefused]);
+    expect(configuration(container).textContent).toContain(PLUGINS_COPY.operatorRefused);
+    expect(readOnlyValues(container)).toContain('ENG');
+    expect(container.textContent?.split(PLUGINS_COPY.operatorOnly)).toHaveLength(2);
     await saveKey(container);
   });
 

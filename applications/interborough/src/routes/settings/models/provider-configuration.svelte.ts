@@ -62,8 +62,8 @@ export class ProviderConfigurationDraft {
   failure = $state('');
   /** Whether the host is storing the configuration. */
   saving = $state(false);
-  /** Counts the drafts dropped, so the form is made again from what is stored. */
-  dropped = $state(0);
+  /** Whether a save was refused because the caller may not change the settings. */
+  refused = $state(false);
 
   readonly #options: ProviderConfigurationOptions;
   #generation = 0;
@@ -125,6 +125,11 @@ export class ProviderConfigurationDraft {
   /** Whether the caller may only read the settings. */
   get operatorOnly(): boolean {
     return this.source?.operatorOnly === true;
+  }
+
+  /** What the form shows: what is stored, or for a refused caller what they typed, to copy. */
+  get shown(): Record<string, unknown> {
+    return this.operatorOnly && this.refused && this.draft !== undefined ? this.draft : this.stored;
   }
 
   /** Whether the draft differs from what the form shows for the stored configuration. */
@@ -195,9 +200,7 @@ export class ProviderConfigurationDraft {
     } else if (error instanceof HostPluginError && error.kind === 'locked') {
       this.failure = copy.locked;
     } else if (error instanceof HostPluginError && error.kind === 'forbidden') {
-      this.failure = PLUGINS_COPY.operatorOnly;
-      this.draft = undefined;
-      this.dropped += 1;
+      this.refused = true;
     } else {
       this.failure = copy.failed;
     }
@@ -209,6 +212,7 @@ export class ProviderConfigurationDraft {
     this.draft = undefined;
     this.issues = [];
     this.failure = '';
+    this.refused = false;
     this.saving = false;
   }
 }

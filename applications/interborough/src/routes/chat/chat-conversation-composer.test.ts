@@ -431,6 +431,43 @@ describe('a blocked composer', () => {
     expect(composer(container)).toBeNull();
   });
 
+  test('offers no Enable and restart to a caller who may not change plugin settings', async () => {
+    serve({
+      'bureau.agents.definitions.get': () => ({
+        id: 'demo:release-helper',
+        source: 'code',
+        state: 'unavailable',
+        unavailable: { code: 'plugin-disabled', message: 'Plugin Demo is disabled' },
+        name: 'Release helper',
+        description: null,
+        a2a: false,
+        hash: null,
+        problem: null,
+        definition: null,
+        codeDefinition: null,
+      }),
+      'bureau.contexts.get': () => ({
+        ...CONTEXT,
+        agentName: 'demo:release-helper',
+        configVersion: 1,
+      }),
+    });
+    const host = installFakePluginHost([{ name: 'demo', enabled: false, contributions: [] }], {
+      configurationLockReason: 'operator',
+    });
+    try {
+      const { container, queryByRole } = mount('demo:release-helper');
+
+      await waitFor(() => expect(row(container)?.textContent).toContain('isn’t available'));
+      await waitFor(() =>
+        expect(queryByRole('button', { name: COPY.enableAndRestart })).toBeNull(),
+      );
+      expect(host.requests.length).toBeGreaterThan(0);
+    } finally {
+      host.restore();
+    }
+  });
+
   test('Enable and restart keeps the conversation on screen under the shared restart banner, which offers Try again once the host stopped answering', async () => {
     const probing = { ...restartProbing };
     restartProbing.delayMs = 0;

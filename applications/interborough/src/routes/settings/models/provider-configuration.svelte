@@ -25,6 +25,9 @@
 
   const copy = MODELS_COPY.configuration;
   const source = $derived(configuration.source);
+  // Derived, so the form is told only when this changes and not whenever the source is read again:
+  // a `readOnly` told again reports the stored values over what was typed.
+  const operatorOnly = $derived(configuration.operatorOnly);
 </script>
 
 {#if source !== undefined && configuration.undrawable}
@@ -40,24 +43,28 @@
     {#if heading}
       <SectionHeading level={4} title={copy.heading} />
     {/if}
-    {#if configuration.operatorOnly}
+    {#if configuration.refused}
+      <Alert variant="danger" data-testid="provider-configuration-refused">
+        <p class="ib-provider-configuration__failure">{PLUGINS_COPY.operatorRefused}</p>
+      </Alert>
+    {:else if configuration.operatorOnly}
       <Alert variant="info" data-testid="provider-configuration-operator-only">
         <p class="ib-provider-configuration__failure">{PLUGINS_COPY.operatorOnly}</p>
       </Alert>
     {/if}
-    {#key configuration.dropped}
+    <!-- The form takes its value once, so it is made again when it turns read only. -->
+    {#key operatorOnly}
       <ContributedConfigurationForm
         kindId={configuration.kindId}
         schema={configuration.drawnSchema}
-        value={configuration.stored}
+        value={configuration.shown}
         issues={configuration.issues}
         variant="setting-rows"
-        disabled={configuration.operatorOnly}
+        readOnly={operatorOnly}
         onChange={(next) => configuration.change(next)}
       />
     {/key}
-    <!-- A read-only dialog already says why it refused, above. -->
-    {#if configuration.failure !== '' && !configuration.operatorOnly}
+    {#if configuration.failure !== ''}
       <Callout variant="danger" data-testid="provider-configuration-failed">
         <p class="ib-provider-configuration__failure">{configuration.failure}</p>
       </Callout>

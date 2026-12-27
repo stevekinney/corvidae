@@ -225,6 +225,8 @@
   const locked = $derived(snapshot?.lockReason !== undefined);
   // Apart from `locked`: a secret is still saved and removed by a caller who may not configure.
   const configurationLocked = $derived(snapshot?.configurationLockReason !== undefined);
+  // The open plugin's configuration section says it beside the form, so the page does not repeat it.
+  let noticeBesideForm = $state(false);
   // A switch held from before the permission went is one the host would refuse.
   $effect(() => {
     if (!configurationLocked) return;
@@ -463,7 +465,7 @@
     <Alert variant="info" data-testid="plugins-locked">
       <p class="ib-plugins__alert">{copy.locked}</p>
     </Alert>
-  {:else if configurationLocked}
+  {:else if configurationLocked && !noticeBesideForm}
     <Alert variant="info" data-testid="plugins-operator-only">
       <p class="ib-plugins__alert">{copy.operatorOnly}</p>
     </Alert>
@@ -488,7 +490,7 @@
           owner={entry.plugin.descriptor.title}
           locked={locked || isShadowed(snapshot, entry.plugin)}
           onSecret={(key) => addSecret(entry.plugin, key)}
-          onFixSetting={() => void fixSetting(entry.plugin)}
+          {...configurationLocked ? {} : { onFixSetting: () => void fixSetting(entry.plugin) }}
           onShowBoth={showBoth(entry.plugin, entry.problem)}
         />
       {/each}
@@ -593,7 +595,8 @@
               codexInstallFailed={codexInstall.isError}
               {drafts}
               locked={locked || isShadowed(snapshot, plugin)}
-              {configurationLocked}
+              configurationLocked={configurationLocked && !locked}
+              onNotice={(shown) => (noticeBesideForm = shown)}
               onDisable={(target) => void askDisable(target)}
               checking={checking === plugin.descriptor.name}
               onEnable={(target) => (enabling = target)}
