@@ -316,20 +316,29 @@ describe('anchored overlay coordinate mode', () => {
     dialog.remove();
   });
 
-  test('leaves no measuring style behind when no position is written', async () => {
+  test('measures at the width it writes, and leaves nothing behind when it writes nothing', async () => {
+    const styles = (panel: HTMLElement) => [
+      panel.style.position,
+      panel.style.left,
+      panel.style.top,
+      panel.style.inlineSize,
+    ];
     let measured: string[] = [];
     computePositionSpy.mockImplementationOnce(async (_anchor, panel) => {
-      measured = [panel.style.position, panel.style.left, panel.style.top];
+      measured = styles(panel);
       throw new Error('no layout');
     });
-    render(AnchoredOverlayBoundaryFixture, { size: false });
-    const panel = screen.getByTestId('panel');
-
-    await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
-    await waitFor(() =>
-      expect([panel.style.position, panel.style.left, panel.style.top]).toEqual(['', '', '']),
-    );
-    expect(measured).toEqual(['fixed', '0px', '0px']);
+    // A panel widened after it was measured was placed by its narrower width.
+    const rect = HTMLButtonElement.prototype.getBoundingClientRect;
+    HTMLButtonElement.prototype.getBoundingClientRect = () => ({ width: 136 }) as DOMRect;
+    try {
+      render(AnchoredOverlayBoundaryFixture, { size: false, widthMode: 'match-anchor' });
+      await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
+      await waitFor(() => expect(styles(screen.getByTestId('panel'))).toEqual(['', '', '', '']));
+      expect(measured).toEqual(['fixed', '0px', '0px', '136px']);
+    } finally {
+      HTMLButtonElement.prototype.getBoundingClientRect = rect;
+    }
   });
 });
 
