@@ -318,3 +318,27 @@ describe('StackedListItem', () => {
     expect(li?.classList.contains('my-row')).toBe(true);
   });
 });
+
+describe('StackedListItem details that close (COR-3656)', () => {
+  for (const [name, layout] of [
+    ['a row', 'row'],
+    ['a band', 'band'],
+  ] as const) {
+    test(`hands focus from inside ${name}'s details to its summary`, async () => {
+      const details = createRawSnippet(() => ({
+        render: () => '<button type="button">Inside</button>',
+        setup: () => {},
+      }));
+      const properties = { title: textSnippet('t'), details, groupLayout: layout, expanded: true };
+      const { container, rerender } = render(StackedListItem, { props: properties });
+      container
+        .querySelector<HTMLButtonElement>('.cinder-stacked-list-item__details button')!
+        .focus();
+
+      await rerender({ ...properties, expanded: false });
+
+      expect(container.querySelector('details')!.open).toBe(false);
+      expect(document.activeElement).toBe(container.querySelector('summary'));
+    });
+  }
+});

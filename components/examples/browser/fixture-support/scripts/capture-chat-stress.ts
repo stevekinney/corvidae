@@ -1268,6 +1268,14 @@ function callHook(page: Page, name: string, argument: unknown): Promise<void> {
 export function locate(page: Page, step: Extract<StressStep, { role: string }>) {
   const scope = 'scope' in step ? step.scope : undefined;
   const root = scope === undefined ? page : page.locator(scope);
+  // A `<summary>` has no role to ask for, so a step names it by element and its words.
+  if (step.role === 'summary') {
+    const words = new RegExp(`^\\s*${step.name.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&')}\\s*$`);
+    return root
+      .locator('summary')
+      .filter({ hasText: words })
+      .nth(step.nth ?? 0);
+  }
   return root.getByRole(step.role as Role, { name: step.name }).nth(step.nth ?? 0);
 }
 

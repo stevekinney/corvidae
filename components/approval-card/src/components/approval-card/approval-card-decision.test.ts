@@ -592,9 +592,9 @@ describe('ApprovalCard decision layout: why the agent wants to do this', () => {
   });
 
   test('offers no disclosure when the host gave no reason', () => {
-    const { queryByRole } = render(ApprovalCard, { props: decisionCard() });
+    const { container } = render(ApprovalCard, { props: decisionCard() });
 
-    expect(queryByRole('button', { name: 'Why the agent wants to do this' })).toBeNull();
+    expect(() => summaryNamed(container, 'Why the agent wants to do this')).toThrow();
   });
 });
 
@@ -804,7 +804,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
   });
 
   test('offers no disclosure when there is nothing more to show', () => {
-    const { queryByRole } = render(ApprovalCard, {
+    const { container } = render(ApprovalCard, {
       props: decisionCard({
         state: 'approved',
         decidedBy: 'you',
@@ -812,7 +812,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
       }),
     });
 
-    expect(queryByRole('button', { name: 'Details' })).toBeNull();
+    expect(() => summaryNamed(container, 'Details')).toThrow();
   });
 
   test('an expired approval says it expired before a decision and can request it again', async () => {

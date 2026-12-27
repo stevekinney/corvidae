@@ -332,7 +332,8 @@ for (const width of [320, 1280]) {
     const approve = approval.getByRole('button', { name: 'Approve', exact: true });
     const editor = page.getByRole('textbox');
     const argumentsToggle = page.locator('.chat-tool-call-row');
-    const inputToggle = approval.getByRole('button', { name: 'Input', exact: true });
+    const inputToggle = approval.locator('summary').filter({ hasText: /^\s*Input\s*$/ });
+    const inputDetails = inputToggle.locator('xpath=..');
     async function expectDecisionAboveComposer() {
       const decision = (await approve.boundingBox())!;
       const composer = (await editor.boundingBox())!;
@@ -346,8 +347,9 @@ for (const width of [320, 1280]) {
     ).toBeLessThanOrEqual(1);
     await expectDecisionAboveComposer();
     await argumentsToggle.click();
+    await expect(inputDetails).toHaveJSProperty('open', false);
     await inputToggle.click();
-    await expect(inputToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(inputDetails).toHaveJSProperty('open', true);
     await expectDecisionAboveComposer();
   });
 }

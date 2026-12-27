@@ -62,7 +62,10 @@ for (const viewport of [DESKTOP, PHONE]) {
     const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
     await open(page, `/schedules/${encodeURIComponent(world.schedules.dailySummary)}`, viewport);
     const runs = page.getByTestId('schedule-runs');
-    await runs.getByRole('button', { name: /Show each/ }).click();
+    const showEach = runs.locator('summary').filter({ hasText: 'Show each' });
+    await expect(showEach.locator('xpath=..')).toHaveJSProperty('open', false);
+    await showEach.click();
+    await expect(showEach.locator('xpath=..')).toHaveJSProperty('open', true);
     const misses = page.getByTestId('schedule-misses');
     await expect(misses).toBeVisible();
     // The heading, every row's own date, the Now pill and the band's tint.

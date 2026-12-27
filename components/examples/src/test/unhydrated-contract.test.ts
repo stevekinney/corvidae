@@ -273,6 +273,73 @@ describe("words in a closed <details>'s own summary", () => {
   });
 });
 
+describe('words outside a closed <details>', () => {
+  // The DOM here lays nothing out, so every box says it clips nothing, or it would be the hider.
+  const judged = (content: string) => {
+    const document = new DOMParser().parseFromString(
+      `<!doctype html><head><style>
+        * { overflow-x: visible; overflow-y: visible }
+        .region { display: none }
+        details[open] ~ .region { display: block }
+      </style></head><body>${content}</body>`,
+      'text/html',
+    );
+    const before = document.body.innerHTML;
+    // happy-dom keeps an element's computed style until that element changes, so a sibling rule
+    // would read stale after its `<details>` opens or closes. A browser needs none of this.
+    for (const element of document.querySelectorAll('details')) {
+      const restyle = () => {
+        for (const region of document.querySelectorAll('.region')) {
+          region.setAttribute('data-restyle', '');
+          region.removeAttribute('data-restyle');
+        }
+      };
+      for (const write of ['setAttribute', 'removeAttribute'] as const) {
+        const original = element[write].bind(element) as (...values: string[]) => void;
+        element[write] = (...values: string[]) => {
+          original(...values);
+          restyle();
+        };
+      }
+    }
+    const details = judgeDocument(
+      {
+        texts: [],
+        fields: [],
+        records: [],
+        ids: ['accordion'],
+        others: [],
+        owners: {},
+        fallback: 'accordion',
+        callerForm: 'data-caller-form',
+        source: '<Accordion body="Body" />',
+        visibility: true,
+      },
+      document,
+    ).map(({ detail }) => detail);
+    expect(document.body.innerHTML).toBe(before);
+    return details;
+  };
+  const component = (content: string) => `<div class="cinder-accordion">${content}</div>`;
+  const summary = '<details><summary>Show</summary></details>';
+  const hidden = [expect.stringContaining('the text "Body" is hidden by')];
+
+  test('pass when opening it shows them', () => {
+    expect(judged(component(`${summary}<p>Line two</p><p class="region">Body</p>`))).toEqual([]);
+  });
+
+  test('are reported when they stay hidden as it opens', () => {
+    // Wrapped, so the sibling rule does not match; and hidden by nothing a `<details>` changes.
+    const wrapped = `${summary}<div><p class="region">Body</p></div>`;
+    expect(judged(component(wrapped))).toEqual(hidden);
+    expect(judged(component(`${summary}<p style="display: none">Body</p>`))).toEqual(hidden);
+  });
+
+  test('are reported when only another component holds a <details> that would show them', () => {
+    expect(judged(`${summary}${component('<p class="region">Body</p>')}`)).toEqual(hidden);
+  });
+});
+
 describe('which component is blamed', () => {
   const blamed = (content: string, fallback = 'chat') =>
     judgeDocument(

@@ -2724,7 +2724,7 @@ describe('ApprovalCard detail layout', () => {
   });
 
   test('has no Details disclosure and renames the eyebrow, the prefixes and the Input block', () => {
-    const { container, getByText, queryByRole } = render(ApprovalCard, {
+    const { container, getByText } = render(ApprovalCard, {
       props: detailProps({
         eyebrow: 'Approval',
         sourcePrefix: 'From',
@@ -2733,7 +2733,7 @@ describe('ApprovalCard detail layout', () => {
       }),
     });
 
-    expect(queryByRole('button', { name: 'Details' })).toBeNull();
+    expect(querySummary(container, /^Details$/)).toBeNull();
     expect(getByText('Approval')).toBeTruthy();
     expect(
       squash(container.querySelector('.cinder-approval-card__detail-ask')?.textContent),

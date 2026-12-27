@@ -122,20 +122,22 @@ describe('Timeline band disclosure (row 73l)', () => {
   test('starts closed and reports each change with whether it is now open', async () => {
     const changes: boolean[] = [];
     const { container } = render(Fixture, { onExpandedChange: (open) => changes.push(open) });
-    const toggle = container.querySelector<HTMLButtonElement>('button[aria-expanded]');
-    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
-    await fireEvent.click(toggle!);
-    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
-    await fireEvent.click(toggle!);
+    const toggle = container.querySelector('summary')!;
+    const disclosure = container.querySelector('details')!;
+    expect(disclosure.open).toBe(false);
+    await fireEvent.click(toggle);
+    expect(disclosure.open).toBe(true);
+    await fireEvent.click(toggle);
     expect(changes).toEqual([true, false]);
   });
 
   test('an entry that starts expanded is open, and says Hide', () => {
     const { container } = render(Fixture, { expanded: true });
-    const toggle = container.querySelector<HTMLButtonElement>('button[aria-expanded]');
-    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelector('details')?.open).toBe(true);
     expect(
-      container.querySelector('.cinder-stacked-list-item__band-label')?.textContent?.trim(),
+      container.querySelector(
+        '.cinder-stacked-list-item__band-label .cinder-stacked-list-item__when-open',
+      )?.textContent,
     ).toBe('Hide');
   });
 });

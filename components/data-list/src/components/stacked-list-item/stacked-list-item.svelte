@@ -101,6 +101,14 @@
     onBrowserToggle: setExpanded,
   });
 
+  let disclosureSummary = $state<HTMLElement>();
+  let detailsRegion = $state<HTMLElement>();
+
+  // Closing hides the details, and focus inside them would fall to the document.
+  $effect.pre(() => {
+    if (!expanded && detailsRegion?.contains(document.activeElement)) disclosureSummary?.focus();
+  });
+
   /**
    * Hydrated, the state drives the `<details>`, so the browser's own toggle never runs. A link or
    * control a caller draws inside the summary keeps its own click.
@@ -377,7 +385,11 @@
         {...servedDisclosureAttributes(expanded)}
         {@attach disclosure}
       >
-        <summary class="cinder-stacked-list-item__band-surface" onclickcapture={handleSummaryClick}>
+        <summary
+          bind:this={disclosureSummary}
+          class="cinder-stacked-list-item__band-surface"
+          onclickcapture={handleSummaryClick}
+        >
           <span class="cinder-stacked-list-item__band-toggle">
             <span class="cinder-stacked-list-item__when-closed">
               <ChevronRight size={14} aria-hidden="true" />
@@ -399,10 +411,10 @@
             </span>
           </span>
         </summary>
-        <div class="cinder-stacked-list-item__details">
-          {#if details}{@render details()}{/if}
-        </div>
       </details>
+    </div>
+    <div bind:this={detailsRegion} class="cinder-stacked-list-item__details">
+      {#if details}{@render details()}{/if}
     </div>
   {:else}
     <div class="cinder-stacked-list-item__layout">
@@ -430,13 +442,15 @@
         {@render titleRegion()}
         {#if isLines}
           {#if details}
-            <!-- The whole time cell is the summary; the details take their own grid area. -->
+            <!-- The whole time cell is the summary. The `<details>` holds it alone: what it opens
+                 follows line two, as the screen draws it, so reading and Tab order match. -->
             <details
               class="cinder-stacked-list-item__disclosure-details"
               {...servedDisclosureAttributes(expanded)}
               {@attach disclosure}
             >
               <summary
+                bind:this={disclosureSummary}
                 class="cinder-stacked-list-item__time cinder-stacked-list-item__disclosure-summary"
                 onclickcapture={handleSummaryClick}
               >
@@ -452,9 +466,6 @@
                   </span>
                 </span>
               </summary>
-              <div class="cinder-stacked-list-item__details">
-                {@render details()}
-              </div>
             </details>
           {:else if time}
             <div class="cinder-stacked-list-item__time">{@render timeContent()}</div>
@@ -504,6 +515,11 @@
           {/if}
           {#if !details && detail && error === undefined}
             <div class="cinder-stacked-list-item__detail">{@render detail()}</div>
+          {/if}
+          {#if details}
+            <div bind:this={detailsRegion} class="cinder-stacked-list-item__details">
+              {@render details()}
+            </div>
           {/if}
         {:else}
           {#if description}

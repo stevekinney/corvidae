@@ -62,7 +62,8 @@
     "check:test-cleanup": "bun ../../packages/component-tooling/scripts/check-test-cleanup.ts",
     "check:hot-path-tests": "bun ../../packages/component-tooling/scripts/check-hot-path-tests.ts",
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src scripts browser",
-    "test:browser": "bun browser/harness.ts prepare && bun ../../scripts/chef/ci-replay.ts isolated -- bun --bun playwright test --config browser/playwright.config.ts --project=chromium --workers=4"
+    "test:browser": "bun browser/harness.ts prepare && bun ../../scripts/chef/ci-replay.ts isolated -- bun --bun playwright test --config browser/playwright.config.ts --project=chromium --workers=4",
+    "test:browser:engines": "bun browser/harness.ts prepare && bun ../../scripts/chef/ci-replay.ts isolated -- bun --bun playwright test --config browser/playwright.config.ts --workers=4"
   },
   "dependencies": {
     "@codemirror/lint": "catalog:",

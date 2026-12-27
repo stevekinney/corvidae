@@ -41,9 +41,13 @@ describe('Timeline band entry', () => {
     expect(row.querySelector('.cinder-stacked-list-item__band-meta')?.textContent).toBe(
       'Interborough was off',
     );
-    expect(row.querySelector('.cinder-stacked-list-item__band-label')?.textContent?.trim()).toBe(
-      'Show each',
-    );
+    // Both words are served, and the closed `<details>` draws the one for showing.
+    expect(row.querySelector('details')?.open).toBe(false);
+    expect(
+      row.querySelector(
+        '.cinder-stacked-list-item__band-label .cinder-stacked-list-item__when-closed',
+      )?.textContent,
+    ).toBe('Show each');
     expect(row.querySelector('[data-cinder-status="warning"]')).not.toBeNull();
     expect(row.querySelector('.cinder-timeline-item__marker')).toBeNull();
     expect(row.querySelector('.cinder-timeline-item__actions')).toBeNull();
@@ -52,17 +56,18 @@ describe('Timeline band entry', () => {
   test('the toggle opens the entry body and says Hide', async () => {
     const { container } = render(Fixture, {});
     const row = band(container);
-    const toggle = row.querySelector<HTMLButtonElement>('button[aria-expanded]');
-    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    const toggle = row.querySelector('summary')!;
+    const disclosure = row.querySelector('details')!;
+    expect(disclosure.open).toBe(false);
     const details = row.querySelector<HTMLElement>('.cinder-stacked-list-item__details');
-    expect(details?.hasAttribute('hidden')).toBe(true);
-    await fireEvent.click(toggle!);
-    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
-    expect(details?.hasAttribute('hidden')).toBe(false);
+    await fireEvent.click(toggle);
+    expect(disclosure.open).toBe(true);
     expect(details?.querySelector('[data-testid="missed-detail"]')).not.toBeNull();
-    expect(row.querySelector('.cinder-stacked-list-item__band-label')?.textContent?.trim()).toBe(
-      'Hide',
-    );
+    expect(
+      row.querySelector(
+        '.cinder-stacked-list-item__band-label .cinder-stacked-list-item__when-open',
+      )?.textContent,
+    ).toBe('Hide');
   });
 
   test('a non-warning tone draws a neutral band', () => {

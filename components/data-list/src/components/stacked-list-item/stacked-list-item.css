@@ -1016,7 +1016,8 @@
     background: transparent;
   }
 
-  /* The status and the surface share a line; open details take the whole width under it. */
+  /* The status and the surface share a line. A grid, so the surface fills it whether or not the
+     `<details>` around it adds a box. */
   .cinder-stacked-list-item__band-line {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -1293,25 +1294,18 @@
     display: none;
   }
 
+  .cinder-stacked-list-item--lines .cinder-stacked-list-item__disclosure-details {
+    grid-area: time;
+  }
+
   @supports selector(::details-content) {
     .cinder-stacked-list-item__disclosure-details {
       display: contents;
     }
 
-    .cinder-stacked-list-item__disclosure-details:not([open])::details-content {
+    /* The `<details>` holds its summary alone, so its content slot takes no cell. */
+    .cinder-stacked-list-item__disclosure-details::details-content {
       position: absolute;
-    }
-
-    .cinder-stacked-list-item--lines
-      .cinder-stacked-list-item__disclosure-details::details-content {
-      grid-area: details;
-      min-inline-size: 0;
-    }
-
-    .cinder-stacked-list-item__band-line
-      > .cinder-stacked-list-item__disclosure-details::details-content {
-      grid-column: 1 / -1;
-      min-inline-size: 0;
     }
   }
 
@@ -1435,12 +1429,22 @@
     }
   }
 
+  /* A sibling after line two, not the `<details>`'s own content, so the order it is read and
+     tabbed in is the order it is drawn in. Hidden unless its open `<details>` says otherwise. */
   .cinder-stacked-list-item__details {
+    display: none;
     grid-area: details;
     min-inline-size: 0;
     padding-block: var(--cinder-space-2) var(--cinder-space-1);
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
+  }
+
+  /* A row's `<details>` is an earlier sibling of what it opens. A band's sits in the line above. */
+  .cinder-stacked-list-item__disclosure-details[open] ~ .cinder-stacked-list-item__details,
+  .cinder-stacked-list-item__band-line:has(> .cinder-stacked-list-item__disclosure-details[open])
+    ~ .cinder-stacked-list-item__details {
+    display: block;
   }
 
   /* ----------------------------------------

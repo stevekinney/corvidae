@@ -1,0 +1,191 @@
+/// <reference lib="dom" />
+/**
+ * The order each disclosure's controls are read, tabbed and drawn in is one order, closed and open
+ * (COR-3656): a `StackedListItem` once drew line two between its summary and what it opened while
+ * reading it after both.
+ */
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+
+import { buildBrowser, renderSvelteOnServer } from '@lostgradient/testing';
+import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import {
+  fetchHostPage,
+  openServerRenderedPage,
+  serverRenderedPage,
+  type ServerRenderedPage,
+} from '../../../examples/browser/fixture-support/scripts/server-rendered-page.ts';
+import { allComponentStyles } from '../../../examples/browser/fixture-support/scripts/unhydrated-contract.ts';
+
+const SOURCE = new URL('./server-rendered/disclosure-order.svelte', import.meta.url).pathname;
+const PATH = '/server-rendered/disclosure-order';
+const ROWS = ['time-row', 'group-row', 'band-row'];
+const BLOCKS = [...ROWS, 'timeline', 'error-state', 'approval-card', 'trigger'];
+
+let rendered: ServerRenderedPage;
+let clientOutputs: { path: string; type: string; body: Buffer }[] = [];
+
+async function buildHydration() {
+  const directory = await mkdtemp(join(tmpdir(), 'cinder-hydrate-disclosure-order-'));
+  try {
+    const result = await buildBrowser({
+      entrypoints: [
+        new URL('./server-rendered/hydrate-disclosure-order.ts', import.meta.url).pathname,
+      ],
+      outdir: directory,
+      development: true,
+    });
+    return await Promise.all(
+      result.outputs.map(async (output) => ({
+        path: output.path,
+        type: output.type,
+        body: Buffer.from(await output.arrayBuffer()),
+      })),
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+test.beforeAll(async () => {
+  const [host, styles, body] = await Promise.all([
+    fetchHostPage(),
+    allComponentStyles(),
+    renderSvelteOnServer(SOURCE),
+  ]);
+  rendered = serverRenderedPage(host, body, `<style>${styles}</style>`);
+  clientOutputs = await buildHydration();
+});
+
+type State = { javaScript: boolean; direction: 'ltr' | 'rtl'; width: number };
+
+/** The served page, hydrated when `javaScript`, at one width and in one direction. */
+async function open(browser: Browser, { javaScript, direction, width }: State) {
+  const context = await browser.newContext({
+    javaScriptEnabled: javaScript,
+    viewport: { width, height: 900 },
+  });
+  const page = await context.newPage();
+  for (const output of clientOutputs) {
+    await page.route(new URL(`/${basename(output.path)}`, FIXTURE_ORIGIN).href, (route) =>
+      route.fulfill({ status: 200, contentType: output.type, body: output.body }),
+    );
+  }
+  await openServerRenderedPage(page, rendered, { path: PATH });
+  await page.evaluate((value) => document.documentElement.setAttribute('dir', value), direction);
+  if (javaScript) {
+    await page.addScriptTag({ url: '/hydrate-disclosure-order.js', type: 'module' });
+    await expect(page.locator('body[data-hydrated]')).toBeVisible();
+  }
+  return { context, page };
+}
+
+/**
+ * The block's controls three ways: the drawn ones in DOM order, the same sorted as the screen
+ * reads them, and the order Tab reaches them in.
+ */
+async function orders(page: Page, block: string) {
+  const { dom, screen } = await page.getByTestId(block).evaluate((root) => {
+    const rightToLeft = document.documentElement.dir === 'rtl';
+    const name = (element: Element) =>
+      (element.getAttribute('aria-label') ?? element.textContent ?? '')
+        .replaceAll(/\s+/gu, ' ')
+        .trim();
+    const drawn = [...root.querySelectorAll('a[href], button, summary, input, textarea')]
+      .filter((element) => element.checkVisibility() && !element.matches(':disabled'))
+      .map((element) => {
+        const box = element.getBoundingClientRect();
+        return { name: name(element), middle: box.top + box.height / 2, left: box.left };
+      });
+    // Two controls whose middles are within a line of each other are on one line.
+    const sorted = drawn.toSorted((a, b) =>
+      Math.abs(a.middle - b.middle) > 12
+        ? a.middle - b.middle
+        : (a.left - b.left) * (rightToLeft ? -1 : 1),
+    );
+    return { dom: drawn.map((item) => item.name), screen: sorted.map((item) => item.name) };
+  });
+  await page.getByTestId(block).evaluate((root) => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    (root as HTMLElement).tabIndex = -1;
+    (root as HTMLElement).focus();
+  });
+  const tab: string[] = [];
+  for (let press = 0; press < dom.length; press += 1) {
+    await page.keyboard.press('Tab');
+    tab.push(
+      await page.evaluate(() => {
+        const focused = document.activeElement!;
+        return (focused.getAttribute('aria-label') ?? focused.textContent ?? '')
+          .replaceAll(/\s+/gu, ' ')
+          .trim();
+      }),
+    );
+  }
+  return { dom, screen, tab };
+}
+
+/** Opens every `<details>` in the block by its own summary, as a person does. */
+async function openAll(page: Page, block: string): Promise<void> {
+  const summaries = page.getByTestId(block).locator('summary');
+  for (const summary of await summaries.all()) await summary.click();
+  await page.mouse.move(0, 0);
+}
+
+for (const javaScript of [false, true]) {
+  for (const direction of ['ltr', 'rtl'] as const) {
+    for (const width of [1280, 320]) {
+      const state = { javaScript, direction, width };
+      test(`one order, ${javaScript ? 'hydrated' : 'no script'}, ${direction}, ${width}px`, async ({
+        browser,
+      }, testInfo) => {
+        const { context, page } = await open(browser, state);
+        try {
+          for (const block of BLOCKS) {
+            for (const shown of ['closed', 'open']) {
+              if (shown === 'open') await openAll(page, block);
+              const { dom, screen, tab } = await orders(page, block);
+              testInfo.annotations.push({
+                type: 'order',
+                description: `${block} ${shown}: ${tab.join(' | ')}`,
+              });
+              expect({ block, shown, order: screen }).toEqual({ block, shown, order: dom });
+              expect({ block, shown, order: tab }).toEqual({ block, shown, order: dom });
+              if (ROWS.includes(block)) {
+                expect(dom.length).toBe(shown === 'open' ? 3 : 2);
+                expect(dom.at(-1)).toBe(shown === 'open' ? 'Details button' : 'Line two link');
+              }
+            }
+          }
+        } finally {
+          await context.close();
+        }
+      });
+    }
+  }
+}
+
+test("a row's details stay hidden when the sibling rule cannot match them", async ({ browser }) => {
+  const { context, page } = await open(browser, {
+    javaScript: false,
+    direction: 'ltr',
+    width: 800,
+  });
+  try {
+    for (const block of ROWS) {
+      const region = page.getByTestId(block).locator('.cinder-stacked-list-item__details');
+      // Extra markup around the details, as a wrapper added between them would be.
+      await region.evaluate((element) => {
+        const wrapper = document.createElement('div');
+        element.replaceWith(wrapper);
+        wrapper.append(element);
+      });
+      await openAll(page, block);
+      await expect.poll(() => region.evaluate((element) => element.checkVisibility())).toBe(false);
+    }
+  } finally {
+    await context.close();
+  }
+});

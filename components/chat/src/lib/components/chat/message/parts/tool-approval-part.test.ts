@@ -57,7 +57,7 @@ describe('ToolApprovalPart', () => {
 
     expect(operation).toBe(part.action.operation);
   });
-  test('renders one Cinder approval row with the question and a closed Input disclosure', () => {
+  test('renders one Cinder approval row with the question and a closed Input disclosure', async () => {
     const { container, getByRole } = render(ToolApprovalPart, {
       props: { part: pendingPart(), onApprovalResolve: () => undefined },
     });
@@ -76,15 +76,16 @@ describe('ToolApprovalPart', () => {
       (button) => button.textContent?.replace(/\s+/g, ' ').trim(),
     );
     expect(buttons).toEqual(['Add note', 'Deny', 'Approve']);
-    const inputToggle = getByRole('button', { name: 'Input' });
-    const inputId = inputToggle.getAttribute('aria-controls');
-    if (inputId === null) throw new Error('Input disclosure must name its controlled group.');
-    const input = container.querySelector<HTMLElement>(`[id="${inputId}"]`);
-    if (input === null) throw new Error('Input disclosure must control its input group.');
+    const inputToggle = [...container.querySelectorAll('summary')].find(
+      (summary) => summary.textContent?.trim() === 'Input',
+    );
+    const disclosure = inputToggle?.closest('details');
+    const input = disclosure?.querySelector<HTMLElement>('[role="group"][aria-label="Input"]');
+    if (!input) throw new Error('Input disclosure must hold its input group.');
 
-    expect(inputToggle.getAttribute('aria-expanded')).toBe('false');
-    expect(input.id).toBe(inputId);
-    expect(input.hidden).toBe(true);
+    expect(disclosure?.open).toBe(false);
+    await fireEvent.click(inputToggle!);
+    expect(disclosure?.open).toBe(true);
     // The input remains one row per pair under the command when the disclosure is opened.
     expect(
       Array.from(input.querySelectorAll('.cinder-description-list__row'), (row) =>
