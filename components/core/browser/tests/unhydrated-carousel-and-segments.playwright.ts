@@ -156,14 +156,16 @@ for (const javaScriptEnabled of [false, true]) {
         // The last slide is short and the tall second one decides nothing until it is in view.
         const later = slide(page, name, name === 'single' ? 1 : 3);
         const row = await boxOf(viewport(page, name));
-        expect((await boxOf(later)).height).toBeLessThanOrEqual(row.height);
+        const box = await boxOf(later);
+        expect(box.height).toBeLessThanOrEqual(row.height);
       }
       const tall = slide(page, 'single', 1);
       expect(
         await tall.evaluate((element) => element.scrollHeight - element.clientHeight),
       ).toBeGreaterThan(100);
       // A row of `auto` slides is as tall as its tallest.
-      expect((await boxOf(viewport(page, 'automatic'))).height).toBeGreaterThan(296);
+      const automatic = await boxOf(viewport(page, 'automatic'));
+      expect(automatic.height).toBeGreaterThan(296);
     });
 
     test('a tab with a panel is a link to it, and one without is not', async ({ page }) => {
@@ -308,7 +310,8 @@ test.describe('hydration', () => {
 
     const opened = context.waitForEvent('page');
     await tab(page, 'Diff').click({ modifiers: ['ControlOrMeta'] });
-    expect((await opened).url()).toContain('#panel-diff');
+    const popup = await opened;
+    expect(popup.url()).toContain('#panel-diff');
     await expect(tab(page, 'Editor')).toHaveAttribute('aria-selected', 'true');
   });
 });
