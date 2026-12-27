@@ -1,7 +1,7 @@
 {
   "issue": "COR-3257",
   "branch": "steve/cor-3257-codex-lifecycle",
-  "checkedAt": "5db229501eb589ef55f6f11ccafbde333797bf06",
+  "checkedAt": "ccde6955481104b901684831df20d571f5d124c5",
   "briefVersion": "1377886df3c7",
   "status": "READY",
   "criteria": [
@@ -58,7 +58,7 @@
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "codex-delegated cancelled child case; codex-delegation.test.ts interrupts a turn cancelled while its start is still on its way"
+      "evidence": "codex-delegated.integration cancelled child and cancel before the turn start answered (0 interrupts with the fix disabled, 1 with it); codex-delegation.test.ts late start case"
     },
     {
       "id": "AC12",
