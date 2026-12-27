@@ -14,6 +14,7 @@ export const appFixtureDeclarations = {
   'worker-capabilities-hosted': ['assertion'],
   'worker-capabilities-access': ['assertion'],
   'worker-capabilities-empty': ['assertion'],
+  'worker-list-removal': ['assertion'],
   'usage-local-reply': ['assertion'],
   'usage-local-reply-states': ['assertion'],
   'usage-organization-ledger': ['assertion'],

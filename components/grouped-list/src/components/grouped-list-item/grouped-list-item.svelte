@@ -263,10 +263,12 @@
         <!-- A key is a string and a position a number, so the two can never be the same key. -->
         {#each actions as item, index (item.key ?? index)}
           {const reasonId = $derived(`${generatedId}-action-${index}-reason`)}
+          {const icon = $derived(item.icon === undefined ? {} : { leadingIcon: item.icon })}
           {#if item.href !== undefined}
             <Button
               variant={item.variant ?? 'secondary'}
               size="sm"
+              {...icon}
               href={item.href}
               aria-label={item.accessibleName}
               data-changes={item.changes ? '' : undefined}
@@ -281,6 +283,7 @@
             <Button
               variant={item.variant ?? 'secondary'}
               size="sm"
+              {...icon}
               aria-label={item.accessibleName}
               data-changes={item.changes ? '' : undefined}
               aria-disabled={item.disabled ? 'true' : undefined}

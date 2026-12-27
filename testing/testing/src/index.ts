@@ -46,5 +46,8 @@ export {
   importSvelteOnServer,
   prepareSvelteServerSource,
   prepareSvelteServerSources,
+  renderSvelteBatchOnServer,
   renderSvelteOnServer,
+  type ServerBatchEntry,
+  type ServerBatchResult,
 } from './helpers/svelte-server.ts';

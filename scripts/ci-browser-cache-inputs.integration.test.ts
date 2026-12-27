@@ -182,7 +182,7 @@ describe.each([
           // The browser tasks cover the workspace manifests, sources, rules, guidance and
           // decisions. The metadata graph below also covers the generator and executable
           // examples. Receipts and generated artifacts are derived from those inputs.
-          fingerprint: '85dcad1214799c5e51cd418c7468d34f2d260dc37bc3d1136d3bb32fac3c2c68',
+          fingerprint: 'fd9da9b5580d8d7c964d324273ff8b644cd6340548792c89bc9810b43c75af21',
           inputs: [
             '$TURBO_ROOT$/components/*/src/**',
             '$TURBO_ROOT$/components/*/package.json',

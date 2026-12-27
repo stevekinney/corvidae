@@ -250,6 +250,121 @@ export function renderSvelteOnServer(
   return runServerComponent(sourcePath, props, false, options);
 }
 
+/**
+ * Renders every listed component in one Bun process with the real server runtime. Unlike
+ * `renderSvelteOnServer`, which bundles and renders one component per process, the modules they
+ * share load once, so hundreds of components that import the same package take seconds. A source
+ * given for a path is compiled in place of the file's own, with the file's path and relative
+ * imports. A component that fails to import or render is reported by its own entry.
+ */
+const batchRenderProgram = `
+import { sveltePlugin } from '@lostgradient/testing';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { compile } from 'svelte/compiler';
+import { render } from 'svelte/server';
+const { entries, compilerRoot, outputPath } = await Bun.stdin.json();
+if (typeof document !== 'undefined' || typeof window !== 'undefined') {
+  throw new Error('Server rendering must start without DOM globals');
+}
+const sources = new Map(entries.filter((entry) => entry.source !== undefined)
+  .map((entry) => [entry.sourcePath, entry.source]));
+const escape = (path) => path.replaceAll(/[.*+?^\${}()|[\\]\\\\]/g, '\\\\$&');
+if (sources.size > 0) {
+  Bun.plugin({
+    name: 'replaced-svelte-sources',
+    setup(builder) {
+      builder.onLoad({ filter: new RegExp('^(?:' + [...sources.keys()].map(escape).join('|') + ')$') },
+        ({ path }) => ({
+          // Its own styles are injected, so they reach the rendered head with the body.
+          contents: compile(sources.get(path), {
+            generate: 'server', filename: path, rootDir: compilerRoot, css: 'injected', dev: false,
+          }).js.code,
+          loader: 'js',
+        }));
+    },
+  });
+}
+Bun.plugin(sveltePlugin({ generate: 'server', rootDir: compilerRoot }));
+// A component reports what its probe saw, and whatever it logs, with its own render.
+let records = [];
+let messages = [];
+globalThis.__serverProbe = (key, value) => { records.push([key, value]); return value; };
+for (const method of ['log', 'info', 'warn', 'error']) {
+  console[method] = (...values) => { messages.push(method + ': ' + values.map(String).join(' ')); };
+}
+const results = [];
+for (const { sourcePath } of entries) {
+  records = [];
+  messages = [];
+  try {
+    const component = await import(pathToFileURL(sourcePath).href);
+    const { body, head } = render(component.default);
+    results.push({ sourcePath, html: body, head, records, messages });
+  } catch (error) {
+    results.push({ sourcePath, error: String(error), records, messages });
+  }
+}
+await Bun.write(outputPath, JSON.stringify(results));
+process.exit(0);
+`;
+
+/** One component of a batch: its file, and the source to compile in its place, if any. */
+export type ServerBatchEntry = { sourcePath: string; source?: string };
+
+/** One component's server render, or why it has none. */
+export type ServerBatchResult = {
+  sourcePath: string;
+  /** The server-rendered body; absent when the component failed. */
+  html?: string;
+  /** What the render put in the head, the replaced sources' own styles among it. */
+  head?: string;
+  error?: string;
+  /** Each `globalThis.__serverProbe(key, value)` call the render made, in order. */
+  records: [number, unknown][];
+  /** What the component logged while rendering. */
+  messages: string[];
+};
+
+/** Server-renders `entries`, in order, in one isolated Bun process. */
+export async function renderSvelteBatchOnServer(
+  entries: readonly ServerBatchEntry[],
+): Promise<ServerBatchResult[]> {
+  const directory = await mkdtemp(join(packageRoot, 'node_modules/.svelte-ssr-'));
+  try {
+    const outputPath = join(directory, 'results.json');
+    const child = spawnWithHangGuard(
+      [process.execPath, '--conditions', 'svelte', '--eval', batchRenderProgram],
+      {
+        cwd: packageRoot,
+        env: { ...process.env, NODE_ENV: serverNodeEnvironment() },
+        stdin: new TextEncoder().encode(
+          JSON.stringify({
+            entries: entries.map(({ sourcePath, source }) => ({
+              sourcePath: resolve(sourcePath),
+              source,
+            })),
+            compilerRoot: process.cwd(),
+            outputPath,
+          }),
+        ),
+        stdout: 'pipe',
+        stderr: 'pipe',
+      },
+    );
+    const [status, errors] = await Promise.all([
+      child.exited,
+      new Response(child.stderr).text(),
+      new Response(child.stdout).text(),
+    ]);
+    if (status !== 0 || errors !== '')
+      throw new Error(`Server batch execution failed (${status}): ${errors}`);
+    return (await Bun.file(outputPath).json()) as ServerBatchResult[];
+  } finally {
+    await rm(directory, { recursive: true });
+  }
+}
+
 /** Evaluate the complete server component graph without installing DOM globals. */
 export async function importSvelteOnServer(sourcePath: string): Promise<void> {
   await runServerComponent(sourcePath, {}, true, {});

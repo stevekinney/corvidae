@@ -16,5 +16,11 @@
       "reason": "Presenting a small contextual surface anchored to a trigger — use a popover or a bottom-placed drawer instead."
     }
   ],
-  "related": ["confirm-dialog", "alert-dialog", "drawer", "popover"]
+  "related": ["confirm-dialog", "alert-dialog", "drawer", "popover"],
+  "unhydratedExemptions": [
+    {
+      "rule": "content-in-html",
+      "reason": "Draws no dialog until hydrated, open or closed, so what a caller passes is not in the server HTML."
+    }
+  ]
 }

@@ -4,7 +4,8 @@
  * configuration or a credential; the host maps its own records to these.
  */
 
-import type { EmptyStateAction } from '@lostgradient/cinder';
+import type { EmptyStateAction, StatusDotStatus } from '@lostgradient/cinder';
+import type { Snippet } from 'svelte';
 
 /**
  * How a Worker stands, as the host knows it. `offline` reads "Disconnected". `stale` is the host's
@@ -31,6 +32,10 @@ export type WorkerAction = {
   readonly id: string;
   readonly label: string;
   readonly primary?: boolean | undefined;
+  /** Removes or destroys something: the button draws as ghost-danger, even when also `primary`. */
+  readonly destructive?: boolean | undefined;
+  /** A decorative icon drawn before the label. Give a destructive action one. */
+  readonly icon?: Snippet | undefined;
   /** Present, the action cannot be chosen. The row shows why. */
   readonly disabledReason?: string | undefined;
 };
@@ -45,6 +50,12 @@ export type WorkerPresentation = {
   /** Untrusted display text. */
   readonly name: string;
   readonly status: WorkerStatus;
+  /**
+   * The host's own words and dot tone in place of the status's, for what a connection state cannot
+   * say, such as "Finishing setup". Display only: `status` still decides whether the Worker can be
+   * chosen, its actions and its other text. A blank label or an unknown tone says the status.
+   */
+  readonly standing?: { readonly label: string; readonly tone: StatusDotStatus } | undefined;
   /**
    * Only a connected Worker that is `eligible` can be chosen. Left out, it cannot. A `reason` is
    * shown for any Worker that takes no new work.

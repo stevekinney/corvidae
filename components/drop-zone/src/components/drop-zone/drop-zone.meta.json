@@ -15,5 +15,11 @@
     }
   ],
   "related": ["file-upload"],
-  "rationale": "Nearest alternative: FileUpload — it is a box placed on the page with a native picker and local validation; DropZone is the whole window and hands over File objects only."
+  "rationale": "Nearest alternative: FileUpload — it is a box placed on the page with a native picker and local validation; DropZone is the whole window and hands over File objects only.",
+  "unhydratedExemptions": [
+    {
+      "rule": "content-visible",
+      "reason": "Its overlay shows only while a file is dragged over the page, which only a script can tell."
+    }
+  ]
 }

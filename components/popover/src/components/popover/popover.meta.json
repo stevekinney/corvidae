@@ -18,5 +18,11 @@
     }
   ],
   "related": ["modal", "drawer", "tooltip"],
-  "exampleOrder": ["basic", "transformed-ancestor", "tooltip-over-popover"]
+  "exampleOrder": ["basic", "transformed-ancestor", "tooltip-over-popover"],
+  "unhydratedExemptions": [
+    {
+      "rule": "content-in-html",
+      "reason": "Draws its panel only once hydrated, so what a caller passes is not in the server HTML and its trigger does nothing without a script."
+    }
+  ]
 }
