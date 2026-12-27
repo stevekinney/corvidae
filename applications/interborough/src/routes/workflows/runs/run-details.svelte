@@ -18,7 +18,7 @@
   import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { tick } from 'svelte';
 
-  import { COST_COPY } from '~/src/application/copy/cost.ts';
+  import { COST_COPY, USAGE_COPY } from '~/src/application/copy/cost.ts';
   import { RUN_DETAIL_COPY, RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
   import { TASK_COPY } from '~/src/application/copy/tasks.ts';
   import type { ChatContext } from '~/src/lib/bureau-client.ts';
@@ -28,7 +28,12 @@
   import { goalPath } from '~/src/lib/identifier-paths.ts';
   import { oneLine } from '~/src/lib/one-line.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
-  import { formatCost } from '~/src/lib/format/cost.ts';
+  import {
+    billingSourceWords,
+    reportedLocation,
+    runCostText,
+    tokenCountWords,
+  } from '~/src/lib/format/cost.ts';
   import { formatTokens } from '@lostgradient/chat';
   import { router, scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import { getPrincipalStore, scopeGate } from '~/src/lib/scopes.svelte.ts';
@@ -201,12 +206,17 @@
       : '',
   );
 
-  const tokens = $derived(
-    task?.usage != null && task.usage.totalTokens > 0
-      ? formatTokens(task.usage.totalTokens)
-      : undefined,
-  );
-  const cost = $derived(formatCost(task?.usage?.costUsd));
+  // What the run used, cost and billed, and where it ran, in the words every surface uses (COR-3266).
+  const tokens = $derived.by(() => {
+    const usage = task?.usage;
+    const unstated = usage?.tokensUnstated === true;
+    return usage != null && (usage.totalTokens > 0 || unstated)
+      ? tokenCountWords(usage.totalTokens, unstated, formatTokens(usage.totalTokens))
+      : undefined;
+  });
+  const cost = $derived(runCostText(task?.usage));
+  const billingSources = $derived(billingSourceWords(task?.usage?.billing));
+  const location = $derived(reportedLocation(task?.usage?.runtime));
 
   const items = $derived.by((): DescriptionListItem[] => {
     const list: DescriptionListItem[] = [];
@@ -257,14 +267,25 @@
         definition: scheduleLink,
       });
     }
-    // What the run used and cost (COR-2525), from the Bureau's own count of it. A run that has taken
-    // no step, or reported no tokens, has no Tokens fact, and one the Bureau priced no request of has
-    // no Cost fact: neither is said as zero.
+    // What the run used and cost (COR-2525), from the Bureau's own record of it. A run that has taken
+    // no step, or reported no tokens, has no Tokens fact, and one with no cost and none known to be
+    // missing has no Cost fact: neither is said as zero. Billing source follows Cost, one value for
+    // each source, and a location is said only of a run reported somewhere else (COR-3266).
     if (tokens !== undefined) {
       list.push({ id: 'tokens', term: RUN_PAGE_COPY.facts.tokens, definition: tokens });
     }
     if (cost !== undefined) {
       list.push({ id: 'cost', term: COST_COPY.label, definition: cost });
+    }
+    if (billingSources.length > 0) {
+      list.push({
+        id: 'billing-source',
+        term: USAGE_COPY.billingSource,
+        definition: billingSources.length === 1 ? billingSources[0]! : billing,
+      });
+    }
+    if (location !== undefined) {
+      list.push({ id: 'location', term: USAGE_COPY.reportedLocation, definition: location });
     }
     // When the run started and how long it took are said once, in the header's status line, and the
     // rail does not say them again (rows 54j, 54p, 55d, 55m list its facts without them).
@@ -341,6 +362,15 @@
       />
     </ol>
   {/if}
+{/snippet}
+
+<!-- Each source on a line of its own: two facts are never joined by a mark. -->
+{#snippet billing()}
+  <Stack gap="var(--cinder-space-1)">
+    {#each billingSources as source (source)}
+      <span class="ib-run-value">{source}</span>
+    {/each}
+  </Stack>
 {/snippet}
 
 {#snippet relatedExtra()}
