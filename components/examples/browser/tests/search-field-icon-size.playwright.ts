@@ -59,6 +59,34 @@ test('unset, both icons are 16px and the field is as it was at every size', asyn
   expect(heights).toEqual([28, 32, 40]);
 });
 
+for (const size of ['1.25rem', '1.5rem']) {
+  test(`a field is as tall empty as filled at ${size}`, async ({ page }) => {
+    await open(page, 'ltr', 1280);
+    for (const id of fields) {
+      const host = page.getByTestId(id);
+      await host.evaluate(
+        (element, value) => element.style.setProperty('--cinder-search-field-icon-size', value),
+        size,
+      );
+    }
+    // The read needs the clear button, which an empty field hides, so heights are read directly.
+    const heights = () =>
+      Promise.all(
+        fields.map((id) =>
+          page
+            .getByTestId(id)
+            .locator('.cinder-input-group')
+            .evaluate((group) => group.getBoundingClientRect().height),
+        ),
+      );
+    const filled = await heights();
+    // The three fields share one value, so emptying one empties them all.
+    await page.getByTestId('search').locator('input').fill('');
+    await expect(page.getByTestId('search').locator('.cinder-search-field__clear')).toBeHidden();
+    expect(await heights()).toEqual(filled);
+  });
+}
+
 for (const direction of ['ltr', 'rtl'] as const) {
   for (const size of ['1.25rem', '1.5rem']) {
     test(`--cinder-search-field-icon-size ${size} sizes both icons (${direction})`, async ({
@@ -79,6 +107,8 @@ for (const direction of ['ltr', 'rtl'] as const) {
       for (const id of fields) {
         const field = await read(page, id);
         expect(field.icons, id).toEqual([`${pixels}x${pixels}`, `${pixels}x${pixels}`]);
+        // Wider, and no taller than the icon needs, so the field doesn't grow as you type.
+        expect(field.button, id).toBe('32x24');
         expect(field.target.width, id).toBeGreaterThanOrEqual(44);
         expect(field.target.height, id).toBeGreaterThanOrEqual(44);
         expect(field.insideField, id).toBe(true);

@@ -18,7 +18,7 @@ Dedicated text input with a clear button and search icon for filtering or queryi
 
 ## Icon size
 
-Both icons, the magnifying glass and the clear glyph, are `1rem` at every `size`. A page that enlarges the field's text sets `--cinder-search-field-icon-size` on the field or any ancestor. The clear button is then at least 32px, so its 44px target never covers the text.
+Both icons, the magnifying glass and the clear glyph, are `1rem` at every `size`. A page that enlarges the field's text sets `--cinder-search-field-icon-size` on the field or any ancestor. The clear button is then at least 32px wide, so its 44px target never covers the text.
 
 ```css
 .filters {
