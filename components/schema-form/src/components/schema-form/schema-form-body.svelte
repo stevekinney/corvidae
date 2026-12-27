@@ -569,13 +569,30 @@
     return undefined;
   }
 
-  async function handleSubmit(event: SubmitEvent) {
-    if (allowNativeSubmit) {
+  /**
+   * Sends the validated form. A form ignores a submit made while it is still dispatching one, and
+   * validation can finish within that dispatch, so the resubmit waits for a later task.
+   */
+  async function resubmitNatively(event: SubmitEvent) {
+    await tick();
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    const form = formElement as HTMLFormElement | undefined;
+    if (!form?.isConnected) return;
+    allowNativeSubmit = true;
+    try {
+      form.requestSubmit(nativeSubmitter(event));
+    } finally {
       allowNativeSubmit = false;
-      return;
     }
+  }
+
+  async function handleSubmit(event: SubmitEvent) {
+    if (allowNativeSubmit) return;
 
     event.preventDefault();
+    // A form that sends itself is submitted again once validated, so no other listener on it
+    // acts on this unvalidated submit.
+    if (shouldResumeNativeSubmit()) event.stopImmediatePropagation();
     if (submitting) return;
 
     const submitId = activeSubmitId + 1;
@@ -611,11 +628,7 @@
         }
       }
 
-      if (shouldResumeNativeSubmit()) {
-        allowNativeSubmit = true;
-        await tick();
-        (formElement as HTMLFormElement | undefined)?.requestSubmit(nativeSubmitter(event));
-      }
+      if (shouldResumeNativeSubmit()) await resubmitNatively(event);
     } finally {
       if (activeSubmitId === submitId) submitting = false;
     }
