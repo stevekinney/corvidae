@@ -1,7 +1,7 @@
 {
   "issue": "COR-3643",
   "branch": "steve/cor-3643-run-accounting",
-  "checkedAt": "ab11fd18f8f7e5d429eafc09b2baf632704da23d",
+  "checkedAt": "7a40ce0b89a432006a3c93e636fdc5df53369bd0",
   "briefVersion": "7b07b2c33dc8",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "task-run-accounting.test.ts, 'a stored usage': a wrong value in each new field reads as no usage, as a wrong count does, and the run stays readable; a record with no new field reads as before."
+      "evidence": "task-run-accounting.test.ts, 'a stored usage': a wrong value in each new field reads as no usage, as a wrong count does, and the run stays readable; a record with no new field reads as before. A damaged list of late children reads as one still running."
     },
     {
       "id": "AC5",
