@@ -425,6 +425,8 @@ const engineReviewSchema = z.object({
   step: z.string().optional(),
   /** COR-2426: what the workflow's author says to the reviewer above the artifact; absent when none was given. */
   message: z.string().optional(),
+  /** Present when an API key or an A2A caller began the workflow's run, as on a Bureau review. */
+  caller: z.object({}).optional(),
   resolution: z
     .object({
       decision: z.enum(['approved', 'rejected', 'needs-changes']),
@@ -834,7 +836,7 @@ async function mayReadReview(
 /** How the run of a pending review began; `undefined` when a person began it, or it cannot be read. */
 async function starterOfPending(
   host: BureauReviewsOperationHost,
-  review: PendingReview,
+  review: Pick<PendingReview, 'runId'>,
 ): Promise<RunStarter | undefined> {
   try {
     return await host.runStarter?.(review.runId);
@@ -1068,7 +1070,10 @@ function decodePageToken(token: string, filters: string): ListPosition {
 export function projectEngineReview(
   entry: Awaited<ReturnType<RegistryAgnosticEngine['listReviews']>>[number],
   now: number,
-  workflowName?: string,
+  workflow: {
+    readonly name?: string | undefined;
+    readonly startedBy?: RunStarter | undefined;
+  } = {},
 ): z.input<typeof engineReviewSchema> {
   return {
     source: 'engine',
@@ -1084,9 +1089,10 @@ export function projectEngineReview(
     allowPartial: entry.allowPartial,
     artifact: entry.artifact,
     // COR-2426: who asks and what the author says, as the stored request keeps them.
-    ...(workflowName === undefined ? {} : { workflowName }),
+    ...(workflow.name === undefined ? {} : { workflowName: workflow.name }),
     ...(entry.step === undefined ? {} : { step: entry.step }),
     ...(entry.message === undefined ? {} : { message: entry.message }),
+    ...(workflow.startedBy === undefined ? {} : { caller: {} }),
     ...(entry.status === 'completed'
       ? {
           resolution: {
@@ -1227,11 +1233,11 @@ export const reviewsListOperation = defineOperation<
               createdAt: shownTime(entry.createdAt, host.displayClock),
             }))
           : held;
-      // COR-2426: each workflow's name, read once per workflow; a workflow the engine no longer
-      // holds, or that cannot be read, is listed without one.
-      const workflowNames = new Map<string, string | undefined>();
+      // COR-2426: each workflow's name, and how it began, read once per workflow; a workflow the
+      // engine no longer holds, or that cannot be read, is listed without them.
+      const workflows = new Map<string, Parameters<typeof projectEngineReview>[2]>();
       for (const entry of listed) {
-        if (workflowNames.has(entry.workflowId)) continue;
+        if (workflows.has(entry.workflowId)) continue;
         let name: string | undefined;
         try {
           const workflow =
@@ -1240,7 +1246,8 @@ export const reviewsListOperation = defineOperation<
         } catch {
           name = undefined;
         }
-        workflowNames.set(entry.workflowId, name);
+        const startedBy = await starterOfPending(host, { runId: entry.workflowId });
+        workflows.set(entry.workflowId, { name, startedBy });
       }
       for (const entry of listed) {
         const decidedAt = entry.status === 'completed' ? entry.timestamp : undefined;
@@ -1255,7 +1262,7 @@ export const reviewsListOperation = defineOperation<
           at: decidedAt ?? entry.createdAt,
           source: 'engine',
           id: entry.reviewId,
-          item: projectEngineReview(entry, now, workflowNames.get(entry.workflowId)),
+          item: projectEngineReview(entry, now, workflows.get(entry.workflowId)),
         });
       }
     }

@@ -217,7 +217,7 @@ export type SharedAdmissionSequenceAdmitte_e74023ec = {
     | 'canceled'
     | 'failed';
 };
-export type SharedAgeMillisecondsAgentName_3e6ceabe = {
+export type SharedAgeMillisecondsAgentName_82ad24b5 = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
   readonly approval: {
@@ -252,6 +252,7 @@ export type SharedAgeMillisecondsAgentName_3e6ceabe = {
     readonly reason?: string;
     readonly toolName: string;
   };
+  readonly caller?: {};
   readonly effect?: {
     readonly cents: number;
     readonly currency: 'USD';
@@ -286,9 +287,10 @@ export type SharedAgeMillisecondsAgentName_3e6ceabe = {
     | 'canceled'
     | 'superseded';
 };
-export type SharedAgeMillisecondsAgentName_42ea9a76 = {
+export type SharedAgeMillisecondsAgentName_d7ac1f2f = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
+  readonly caller?: {};
   readonly child?: {
     readonly action: 'command' | 'file-change';
     readonly changes?: ReadonlyArray<{ readonly diff: string; readonly path: string }>;

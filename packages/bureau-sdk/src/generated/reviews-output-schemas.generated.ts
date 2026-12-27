@@ -89,6 +89,7 @@ export const reviewsOutputSchemas = {
             required: ['callId', 'toolName', 'arguments', 'action'],
             type: 'object',
           },
+          caller: { additionalProperties: false, properties: {}, type: 'object' },
           effect: {
             additionalProperties: false,
             properties: {
@@ -168,6 +169,7 @@ export const reviewsOutputSchemas = {
         properties: {
           ageMilliseconds: { type: 'number' },
           agentName: { type: 'string' },
+          caller: { additionalProperties: false, properties: {}, type: 'object' },
           child: {
             additionalProperties: false,
             properties: {
@@ -373,6 +375,7 @@ export const reviewsOutputSchemas = {
                   required: ['callId', 'toolName', 'arguments', 'action'],
                   type: 'object',
                 },
+                caller: { additionalProperties: false, properties: {}, type: 'object' },
                 effect: {
                   additionalProperties: false,
                   properties: {
@@ -452,6 +455,7 @@ export const reviewsOutputSchemas = {
               properties: {
                 ageMilliseconds: { type: 'number' },
                 agentName: { type: 'string' },
+                caller: { additionalProperties: false, properties: {}, type: 'object' },
                 child: {
                   additionalProperties: false,
                   properties: {
@@ -567,6 +571,7 @@ export const reviewsOutputSchemas = {
                 ageMilliseconds: { type: 'number' },
                 allowPartial: { type: 'boolean' },
                 artifact: {},
+                caller: { additionalProperties: false, properties: {}, type: 'object' },
                 id: { type: 'string' },
                 kind: { const: 'engine-review', type: 'string' },
                 message: { type: 'string' },
@@ -740,6 +745,7 @@ export const reviewsOutputSchemas = {
                   required: ['callId', 'toolName', 'arguments', 'action'],
                   type: 'object',
                 },
+                caller: { additionalProperties: false, properties: {}, type: 'object' },
                 effect: {
                   additionalProperties: false,
                   properties: {
@@ -818,6 +824,7 @@ export const reviewsOutputSchemas = {
               properties: {
                 ageMilliseconds: { type: 'number' },
                 agentName: { type: 'string' },
+                caller: { additionalProperties: false, properties: {}, type: 'object' },
                 child: {
                   additionalProperties: false,
                   properties: {
@@ -933,6 +940,7 @@ export const reviewsOutputSchemas = {
                 ageMilliseconds: { type: 'number' },
                 allowPartial: { type: 'boolean' },
                 artifact: {},
+                caller: { additionalProperties: false, properties: {}, type: 'object' },
                 id: { type: 'string' },
                 kind: { const: 'engine-review', type: 'string' },
                 message: { type: 'string' },

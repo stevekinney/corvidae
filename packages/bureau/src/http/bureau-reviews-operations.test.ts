@@ -1779,12 +1779,27 @@ describe('workspace privacy for reviews', () => {
 
       const pending = await call(control, 'bureau.reviews.list', {});
       expect(pending.result?.['reviews']).toEqual([expect.objectContaining(kept)]);
+      expect(pending.result?.['reviews']).not.toEqual([expect.objectContaining({ caller: {} })]);
 
       const [entry] = await engine.listReviews();
       if (entry === undefined) throw new Error('Expected the engine review');
       await engine.submitReview(entry.reviewId, { decision: 'approved', reviewer: 'alice' });
       const resolved = await call(control, 'bureau.reviews.list', { status: 'resolved' });
       expect(resolved.result?.['reviews']).toEqual([expect.objectContaining(kept)]);
+
+      // One whose run a caller began says so, waiting and decided.
+      await engine.start('release-notes', null, { tags: ['started-by:api-key'] });
+      let [asked] = await engine.listReviews({ status: 'pending' });
+      await waitForCondition(async () => {
+        [asked] = await engine.listReviews({ status: 'pending' });
+        return asked !== undefined;
+      }, 'the second engine review is parked');
+      const marked = { ...kept, id: asked!.reviewId, caller: {} };
+      const waiting = await call(control, 'bureau.reviews.list', {});
+      expect(waiting.result?.['reviews']).toEqual([expect.objectContaining(marked)]);
+      await engine.submitReview(asked!.reviewId, { decision: 'approved', reviewer: 'alice' });
+      const done = await call(control, 'bureau.reviews.list', { status: 'resolved' });
+      expect(done.result?.['reviews']).toContainEqual(expect.objectContaining(marked));
     } finally {
       await opened.dispose();
     }
