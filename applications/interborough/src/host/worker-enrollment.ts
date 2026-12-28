@@ -28,6 +28,7 @@ import {
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
+import type { WorkerAdmission } from './worker-access.ts';
 import type { WorkerPresence, WorkerPresenceView } from './worker-presence.ts';
 
 /** Every stored enrollment row starts with this. The application manages the prefix. */
@@ -143,7 +144,7 @@ type WorkerEnrollmentOptions = {
   readonly standing: (member: EnrollmentMember) => Promise<Standing>;
   readonly audit: (event: EnrollmentEvent) => Promise<void>;
   /** The open sockets of paired Workers, which a change to a record closes. */
-  readonly presence: Pick<WorkerPresence, 'reserve' | 'disconnect' | 'read'>;
+  readonly presence: Pick<WorkerPresence, 'disconnect' | 'read'>;
 };
 
 const member = z.strictObject({ owner: z.string().min(1), actorId: z.string().min(1) });
@@ -202,7 +203,8 @@ const principalKey = (owner: string): string =>
   `${WORKER_ENROLLMENT_PREFIX}principal:${encodeURIComponent(owner)}`;
 const codePrefix = `${WORKER_ENROLLMENT_PREFIX}code:`;
 const pairingPrefix = `${WORKER_ENROLLMENT_PREFIX}pairing:`;
-const pairingKey = (installationId: string): string => `${pairingPrefix}${installationId}`;
+/** The key of one installation's pairing row. */
+export const pairingKey = (installationId: string): string => `${pairingPrefix}${installationId}`;
 
 const encode = (row: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(row));
 const put = (key: string, row: unknown): BatchOperation => ({
@@ -218,6 +220,24 @@ function parseRow<Row>(schema: z.ZodType<Row>, bytes: Uint8Array): Row {
     throw new EnrollmentUnavailableError();
   }
 }
+
+/** Which pairing these stored bytes grant, or `undefined` when they grant none or say nothing. */
+export function activePairing(
+  bytes: Uint8Array,
+): { readonly generation: number; readonly keyId: string } | undefined {
+  try {
+    const { record } = parseRow(pairingRow, bytes);
+    return record.state === 'active'
+      ? { generation: record.generation, keyId: record.keyId }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Every paired Worker makes its own identifier, in lower case. Weft and the rows compare exactly. */
+const isOneSpelling = (installationId: string): boolean =>
+  installationId === installationId.toLowerCase();
 
 function provedBy(row: PairingRow, key: MachineKey): boolean {
   return row.record.keyId === key.keyId && timingSafeEqualHex(digest(key.secret), row.keyDigest);
@@ -464,16 +484,17 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
   }
 
   /**
-   * The scope of the Worker whose own socket this is: its key proves an `active` record at the origin
-   * it pinned, and whoever paired it is still an administrator. `undefined` for anyone else.
+   * The scope and the pairing of the Worker whose own socket this is: its key proves an `active`
+   * record at the origin it pinned, and whoever paired it is still an administrator. `undefined` for
+   * anyone else.
    */
   async function connecting(
     installationId: string,
     origin: string,
     key: MachineKey,
-  ): Promise<string | undefined> {
+  ): Promise<(WorkerAdmission & { readonly scopeId: string }) | undefined> {
     const scopeId = await scope();
-    if (scopeId === undefined) return undefined;
+    if (scopeId === undefined || !isOneSpelling(installationId)) return undefined;
     const held = await read(pairingKey(installationId), pairingRow);
     if (
       held === undefined ||
@@ -483,13 +504,8 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
       (await options.standing(held.row.responsible)) !== 'administrator'
     )
       return undefined;
-    return scopeId;
-  }
-
-  /** Keeps every stored installation's identifier for it. A damaged row still names one. */
-  async function reserveStored(): Promise<void> {
-    for await (const [key] of storage.scan(pairingPrefix))
-      presence.reserve(key.slice(pairingPrefix.length));
+    const { generation, keyId } = held.row.record;
+    return { scopeId, installationId, generation, keyId };
   }
 
   /**
@@ -625,7 +641,7 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
       if (now() >= issued.row.expiresAt) return refuse('code_expired');
       const standing = await options.standing(issuer);
       if (standing === 'unknown') throw new EnrollmentUnavailableError();
-      if (standing !== 'administrator') return refuse('refused');
+      if (standing !== 'administrator' || !isOneSpelling(installationId)) return refuse('refused');
 
       const held = await read(pairingKey(installationId), pairingRow);
       const current = held?.row.record;
@@ -686,8 +702,6 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
         updatedAt: at,
         ...(held?.row.revoked === undefined ? {} : { revoked: held.row.revoked }),
       };
-      // Before the row exists, so nobody registers the identifier between the two.
-      presence.reserve(installationId);
       const committed = await writeAccess(
         installationId,
         [
@@ -807,7 +821,6 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     start,
     exchange,
     connecting,
-    reserveStored,
   };
 }
 

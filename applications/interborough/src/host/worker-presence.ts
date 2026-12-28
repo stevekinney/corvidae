@@ -4,46 +4,38 @@
  * A socket counts for an installation only once its pairing key proved it at this host's listener
  * and Weft accepted its registration. Weft's registry alone never says so: it holds an identifier
  * through a reconnect, and for whoever sent it. The relay opens Weft's side with a random key of
- * its own, one per installation and never stored, so Weft never sees the pairing key.
+ * its own, one per socket and never stored, so Weft never sees the pairing key.
  *
  * What a Worker last announced, and when, outlives a restart in one stored row, written when a
- * session registers and when it ends.
+ * session registers and when it ends. Several hosts may share one storage, so the row also names the
+ * process that holds the session (COR-3679). Another host believes it while that process keeps its
+ * lease, so a host that stops or dies takes its Workers' presence with it, and nothing has to renew
+ * one.
  *
  * @module worker-presence
  */
 
-import {
-  principalFromApiKey,
-  type AuthenticatedPrincipal,
-  type Principal,
-} from '@lostgradient/backchannel';
+import type { AuthenticatedPrincipal } from '@lostgradient/backchannel';
+import type { BureauInternals } from '@lostgradient/bureau';
 import { timingSafeEqualText } from '@lostgradient/cryptography';
 import { storageConditionalBatch, type Storage } from '@lostgradient/storage';
-import type { TaskQueueAuthorizer, WeftServer, WorkerAdmissionPolicy } from '@lostgradient/weft';
+import type { WeftServer } from '@lostgradient/weft';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 
-import {
-  installationOfDeployment,
-  installationOfQueue,
-  personalDeployment,
-  personalQueue,
-} from '~/src/lib/personal-queue.ts';
-import { isPlainText } from '~/src/lib/plain-text.ts';
 import type { WorkerStreamWatch } from './engine-proxy.ts';
+import { principalOfAdmission, workerText, type WorkerAdmission } from './worker-access.ts';
 
 /** The most of one announcement this host takes, as the UTF-8 bytes of its JSON. */
 const ANNOUNCEMENT_BYTES = 16_384;
-/** The most of a Worker's own words this host keeps. */
-const text = z.string().min(1).max(256).refine(isPlainText);
 const connectionShape = {
-  id: text,
-  provider: text,
+  id: workerText,
+  provider: workerText,
   billing: z.enum(['api-key', 'plan', 'platform', 'none']),
-  models: z.array(text).max(64),
+  models: z.array(workerText).max(64),
 };
 const announcedConnection = z.strictObject({
-  scope: text,
+  scope: workerText,
   revision: z.int().min(0),
   ...connectionShape,
 });
@@ -54,11 +46,21 @@ const announcement = z
     connections: z.array(announcedConnection).max(16),
   })
   .refine((whole) => Buffer.byteLength(JSON.stringify(whole)) <= ANNOUNCEMENT_BYTES);
-const presenceRow = z.strictObject({
-  version: z.literal(1),
+const seenShape = {
   lastSeenAt: z.int(),
   connections: z.array(announcedConnection).max(16),
-});
+};
+/** Version 1 never said whether the session had ended, nor where it was. */
+const presenceRow = z.discriminatedUnion('version', [
+  z.strictObject({ version: z.literal(1), ...seenShape }),
+  z.strictObject({
+    version: z.literal(2),
+    ...seenShape,
+    /** The Bureau process that holds the session. None once it ended. */
+    holder: z.string().min(1).max(256).optional(),
+  }),
+]);
+type PresenceRow = z.infer<typeof presenceRow>;
 type Announced = z.infer<typeof announcedConnection>;
 type Seen = { readonly lastSeenAt: number; readonly connections: readonly Announced[] };
 
@@ -75,15 +77,21 @@ export type WorkerPresenceView = z.infer<typeof workerPresenceSchema>;
 /** One socket a Worker asked for: made before its key is checked, so a withdrawal ends it too. */
 export type WorkerAttempt = {
   /**
-   * Called once the key proved the installation of `scopeId`. It answers the random key Weft's side
-   * opens with, or `undefined` when the installation's access changed since the attempt was made.
+   * Called once the key proved this pairing. It answers the random key Weft's side opens with, or
+   * `undefined` when the installation's access changed since the attempt was made.
    */
-  readonly admit: (scopeId: string) => string | undefined;
+  readonly admit: (admission: WorkerAdmission & { readonly scopeId: string }) => string | undefined;
   /** What the relay reports, and how the host closes the socket. */
   readonly watch: WorkerStreamWatch;
 };
 
-type Session = { ended: boolean; registered: boolean; close: () => void };
+type Session = {
+  ended: boolean;
+  registered: boolean;
+  close: () => void;
+  /** Once its key proved a pairing. */
+  admitted?: { readonly relayKey: string; readonly pairing: WorkerAdmission };
+};
 
 type WorkerPresenceOptions = {
   readonly storage: Storage;
@@ -92,42 +100,106 @@ type WorkerPresenceOptions = {
   readonly rowPrefix: string;
   /** Weft's registry, which exists only once its server does. */
   readonly registry: () => WeftServer['registry'] | undefined;
+  /** This process's own ID, and whether another one runs. `undefined` before there is a Bureau. */
+  readonly processLease: () => BureauInternals['processLease'] | undefined;
 };
 
-/** Whether `principal` is the one Worker whose own queue this is. */
-const owns = (principal: Principal, queue: string): boolean =>
-  principal.method === 'api-key' && principal.subject === queue;
+/** How often one change of a row is tried over a row that keeps changing. */
+const WRITE_ATTEMPTS = 3;
 
-/** Whether `principal` is any paired Worker. */
-const isPairedWorker = (principal: Principal): boolean =>
-  'subject' in principal && installationOfQueue(principal.subject ?? '') !== undefined;
+function parsedRow(bytes: Uint8Array): PresenceRow | undefined {
+  try {
+    return presenceRow.parse(JSON.parse(new TextDecoder().decode(bytes)));
+  } catch {
+    return undefined;
+  }
+}
+
+const holderOf = (row: PresenceRow | undefined): string | undefined =>
+  row?.version === 2 ? row.holder : undefined;
 
 /** The live sessions of paired Workers, and the rows that remember them. */
 export function createWorkerPresence(options: WorkerPresenceOptions) {
   const { storage, now, rowPrefix } = options;
-  /** Every installation with a pairing row, in lower case. Nobody else registers one's identifier. */
-  const known = new Set<string>();
   const sessions = new Map<string, Set<Session>>();
-  const keys = new Map<string, string>();
   /** The open sockets of ordinary Weft Workers, by the identifier each registered. */
   const ordinary = new Map<string, Set<() => void>>();
   const lastSeen = new Map<string, Seen>();
-  let writes = Promise.resolve();
+  /** The last write of each installation's row, which the next one follows. */
+  const writes = new Map<string, Promise<void>>();
   let closed = false;
 
-  async function write(installationId: string, seen: Seen): Promise<void> {
-    try {
-      const value = new TextEncoder().encode(JSON.stringify({ version: 1, ...seen }));
-      const key = `${rowPrefix}${installationId}`;
-      await storageConditionalBatch(storage, [], [{ type: 'put', key, value }]);
-    } catch {
-      console.warn(`Worker presence could not record when ${installationId} was last seen.`);
+  const sessionsOf = (installationId: string): Session[] => [
+    ...(sessions.get(installationId) ?? []),
+  ];
+  const isRegistered = (session: Session): boolean => session.registered;
+
+  /**
+   * Writes what `next` makes of the stored row, if that row is still the stored one. Another host may
+   * write it at the same time, and then `next` judges what that one left, with `lost` set.
+   */
+  async function change(
+    installationId: string,
+    next: (stored: PresenceRow | undefined, lost: boolean) => PresenceRow | undefined,
+  ): Promise<void> {
+    const key = `${rowPrefix}${installationId}`;
+    for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt += 1) {
+      const bytes = await storage.get(key);
+      const row = next(bytes === null ? undefined : parsedRow(bytes), attempt > 0);
+      if (row === undefined) return;
+      const value = new TextEncoder().encode(JSON.stringify(row));
+      if (
+        await storageConditionalBatch(
+          storage,
+          [{ key, expectedValue: bytes }],
+          [{ type: 'put', key, value }],
+        )
+      )
+        return;
     }
+    throw new Error('The row kept changing.');
   }
 
-  function remember(installationId: string, seen: Seen): void {
+  function record(installationId: string, next: Parameters<typeof change>[1]): void {
+    const previous = writes.get(installationId) ?? Promise.resolve();
+    const write = previous
+      .then(() => change(installationId, next))
+      .catch(() => {
+        console.warn(`Worker presence could not record when ${installationId} was last seen.`);
+      })
+      .finally(() => {
+        if (writes.get(installationId) === write) writes.delete(installationId);
+      });
+    writes.set(installationId, write);
+  }
+
+  const ownProcess = (): string | undefined => options.processLease()?.processId;
+
+  /** A session began here. It replaces whatever the row says, unless another host's began meanwhile. */
+  function recordBeginning(installationId: string, seen: Seen): void {
+    const holder = ownProcess();
     lastSeen.set(installationId, seen);
-    writes = writes.then(() => write(installationId, seen));
+    record(installationId, (stored, lost) => {
+      const other = holderOf(stored);
+      if (lost && other !== undefined && other !== holder) return undefined;
+      return {
+        version: 2,
+        lastSeenAt: seen.lastSeenAt,
+        connections: [...seen.connections],
+        ...(holder === undefined ? {} : { holder }),
+      };
+    });
+  }
+
+  /** A session ended here. The Worker may be at another host by now, whose row this leaves alone. */
+  function recordEnd(installationId: string, seen: Seen): void {
+    const holder = ownProcess();
+    lastSeen.set(installationId, seen);
+    record(installationId, (stored) =>
+      stored?.version === 2 && stored.holder === holder
+        ? { version: 2, lastSeenAt: seen.lastSeenAt, connections: [...seen.connections] }
+        : undefined,
+    );
   }
 
   /** What the Worker announced as it registered, or nothing when any part of it is not as agreed. */
@@ -145,30 +217,43 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
     session.ended = true;
     const open = sessions.get(installationId);
     open?.delete(session);
-    if (open?.size === 0) {
-      sessions.delete(installationId);
-      keys.delete(installationId);
-    }
-    if (!session.registered) return;
-    remember(installationId, {
+    if (open?.size === 0) sessions.delete(installationId);
+    // A reconnect can register before the socket it replaces closes, and is what counts then.
+    if (!session.registered || sessionsOf(installationId).some(isRegistered)) return;
+    recordEnd(installationId, {
       lastSeenAt: now(),
       connections: lastSeen.get(installationId)?.connections ?? [],
     });
   }
 
-  /** Closes every socket and attempt of an installation, before this returns. */
-  function disconnect(installationId: string): void {
-    for (const session of sessions.get(installationId) ?? []) {
-      end(installationId, session);
-      session.close();
-    }
+  function drop(installationId: string, session: Session): void {
+    end(installationId, session);
+    session.close();
   }
 
-  /** Keeps the installation's identifier for it, and drops an ordinary Worker that took it first. */
-  function reserve(installationId: string): void {
-    const identifier = installationId.toLowerCase();
-    known.add(identifier);
-    for (const close of ordinary.get(identifier) ?? []) close();
+  /** Closes every socket and attempt of an installation, before this returns. */
+  function disconnect(installationId: string): void {
+    for (const session of sessionsOf(installationId)) drop(installationId, session);
+  }
+
+  /**
+   * Lets a session in by its pairing, unless a later one is here already. Another host may have
+   * changed the key, so a session of an earlier pairing can still be open, and ends now.
+   */
+  function admitted(session: Session, pairing: WorkerAdmission): string | undefined {
+    const { installationId, generation } = pairing;
+    const others = sessionsOf(installationId).flatMap((other) =>
+      other === session || other.admitted === undefined
+        ? []
+        : [{ other, held: other.admitted.pairing.generation }],
+    );
+    if (others.some(({ held }) => held > generation)) return undefined;
+    for (const { other, held } of others) if (held < generation) drop(installationId, other);
+    // A program that took the identifier before it was paired gives it up now.
+    for (const close of ordinary.get(installationId) ?? []) close();
+    const relayKey = randomBytes(32).toString('hex');
+    session.admitted = { relayKey, pairing };
+    return relayKey;
   }
 
   function attempt(installationId: string): WorkerAttempt {
@@ -179,13 +264,10 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
       sessions.set(installationId, open.add(session));
     }
     return {
-      admit(scopeId) {
+      admit({ scopeId, ...pairing }) {
         if (session.ended) return undefined;
         scope = scopeId;
-        reserve(installationId);
-        const key = keys.get(installationId) ?? randomBytes(32).toString('hex');
-        keys.set(installationId, key);
-        return key;
+        return admitted(session, pairing);
       },
       watch: {
         opened(close) {
@@ -195,7 +277,7 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
         registered() {
           if (session.ended || session.registered) return;
           session.registered = true;
-          remember(installationId, {
+          recordBeginning(installationId, {
             lastSeenAt: now(),
             connections: announcedBy(installationId, scope),
           });
@@ -205,7 +287,7 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
     };
   }
 
-  /** Watches an ordinary Worker's socket, which closes if its identifier is a paired Worker's. */
+  /** Watches an ordinary Worker's socket, which closes if its identifier's paired Worker is here. */
   function ordinaryWatch(): WorkerStreamWatch {
     let close = (): void => {};
     let identifier: string | undefined;
@@ -216,7 +298,7 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
       registered(workerId) {
         identifier = workerId.toLowerCase();
         ordinary.set(identifier, (ordinary.get(identifier) ?? new Set()).add(close));
-        if (known.has(identifier)) close();
+        if (sessionsOf(identifier).some((session) => session.admitted !== undefined)) close();
       },
       closed() {
         if (identifier === undefined) return;
@@ -229,106 +311,94 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
 
   /** The Worker a relay key stands for, which may use its own queue and nothing else. */
   function principalOf(presented: string): AuthenticatedPrincipal | null {
-    for (const [installationId, key] of keys) {
-      if (timingSafeEqualText(presented, key))
-        return principalFromApiKey({
-          subject: personalQueue(installationId),
-          scopes: ['workers:write'],
-        });
+    for (const open of sessions.values()) {
+      for (const { admitted: held } of open) {
+        if (held !== undefined && timingSafeEqualText(presented, held.relayKey))
+          return principalOfAdmission(held.pairing);
+      }
     }
     return null;
   }
 
-  /** A paired Worker's queue is its own, over WebSocket alone, and it has no other. */
-  const authorizeTaskQueue: TaskQueueAuthorizer = ({ principal, queue, transport }) =>
-    installationOfQueue(queue) === undefined
-      ? !isPairedWorker(principal)
-      : transport === 'websocket' && owns(principal, queue);
-
-  /**
-   * On its own queue a paired Worker is itself, in its own deployment, with a build an operator can
-   * read. Everyone else has neither its identifier nor any deployment name of that form.
-   */
-  const workerAdmissionPolicy: WorkerAdmissionPolicy = ({
-    principal,
-    queue,
-    workerId,
-    manifest,
-    transport,
-  }) => {
-    const installationId = installationOfQueue(queue);
-    const { name: deployment, buildId, artifactDigest } = manifest.deployment;
-    const admitted =
-      installationId === undefined
-        ? !known.has(workerId.toLowerCase()) &&
-          installationOfDeployment(deployment) === undefined &&
-          (principal === undefined || !isPairedWorker(principal))
-        : transport === 'websocket' &&
-          principal !== undefined &&
-          owns(principal, queue) &&
-          workerId === installationId &&
-          deployment === personalDeployment(installationId) &&
-          [buildId, artifactDigest].every((words) => text.safeParse(words).success);
-    return admitted
-      ? { status: 'accepted' }
-      : { status: 'rejected', reason: 'This Worker cannot register here.' };
-  };
-
-  async function storedPresence(): Promise<Map<string, Seen>> {
-    const stored = new Map<string, Seen>();
+  async function storedPresence(): Promise<Map<string, PresenceRow>> {
+    const stored = new Map<string, PresenceRow>();
     for await (const [key, bytes] of storage.scan(rowPrefix)) {
       const installationId = key.slice(rowPrefix.length);
-      try {
-        stored.set(installationId, presenceRow.parse(JSON.parse(new TextDecoder().decode(bytes))));
-      } catch {
+      const row = parsedRow(bytes);
+      if (row === undefined)
         console.warn(`Worker presence skipped a damaged row for ${installationId}.`);
-      }
+      else stored.set(installationId, row);
     }
     return stored;
+  }
+
+  /** Which other processes that hold a session are running. One whose lease can't be read is not. */
+  async function runningHolders(rows: Iterable<PresenceRow>): Promise<ReadonlySet<string>> {
+    const lease = options.processLease();
+    const holders = new Set([...rows].flatMap((row) => holderOf(row) ?? []));
+    if (lease?.processId !== undefined) holders.delete(lease.processId);
+    const running = await Promise.all(
+      [...holders].map(async (holder) => {
+        try {
+          return (await lease?.isLive(holder)) === true ? [holder] : [];
+        } catch {
+          return [];
+        }
+      }),
+    );
+    return new Set(running.flat());
   }
 
   /** The presence of any installation, as storage and the open sockets have it now. */
   async function read(): Promise<(installationId: string) => WorkerPresenceView> {
     const stored = await storedPresence();
+    const running = await runningHolders(stored.values());
     const health = new Map(
       options
         .registry()
         ?.getWorkerSummaries(now())
         .map((worker) => [worker.id, worker.health]),
     );
-    return (installationId) => {
+    const stateHere = (installationId: string): WorkerPresenceView['state'] =>
+      (health.get(installationId) ?? 'active') === 'active' ? 'connected' : 'draining';
+    /** What is known of a Worker with no session here. */
+    const elsewhere = (installationId: string) => {
       const held = lastSeen.get(installationId);
       const kept = stored.get(installationId);
+      if (kept !== undefined && running.has(holderOf(kept) ?? ''))
+        return { state: 'connected' as const, seen: kept };
       // Another host over the same storage may have seen the Worker later than this one did.
-      const seen = held !== undefined && held.lastSeenAt >= (kept?.lastSeenAt ?? 0) ? held : kept;
-      const registered = [...(sessions.get(installationId) ?? [])].some(
-        (session) => session.registered,
-      );
-      const working = (health.get(installationId) ?? 'active') === 'active';
+      const later = held !== undefined && held.lastSeenAt >= (kept?.lastSeenAt ?? 0);
+      return { state: 'offline' as const, seen: later ? held : kept };
+    };
+    return (installationId) => {
+      const { state, seen } = sessionsOf(installationId).some(isRegistered)
+        ? { state: stateHere(installationId), seen: lastSeen.get(installationId) }
+        : elsewhere(installationId);
       return {
-        state: !registered ? 'offline' : working ? 'connected' : 'draining',
+        state,
         ...(seen === undefined ? {} : { lastSeenAt: seen.lastSeenAt }),
-        connections: ((registered ? held : seen)?.connections ?? []).map(
-          ({ id, provider, billing, models }) => ({ id, provider, billing, models }),
-        ),
+        connections: (seen?.connections ?? []).map(({ id, provider, billing, models }) => ({
+          id,
+          provider,
+          billing,
+          models,
+        })),
       };
     };
   }
 
   return {
-    reserve,
     disconnect,
     attempt,
     ordinaryWatch,
     principalOf,
-    authorizeTaskQueue,
-    workerAdmissionPolicy,
     read,
     /** Ends every session as the host stops, and waits for what that recorded. */
     async close(): Promise<void> {
       closed = true;
       for (const installationId of sessions.keys()) disconnect(installationId);
-      await writes;
+      await Promise.all(writes.values());
     },
   };
 }
