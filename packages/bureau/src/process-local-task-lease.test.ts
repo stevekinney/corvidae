@@ -524,7 +524,7 @@ describe('whether the process of another Bureau is running (COR-3679)', () => {
 
   it('has no process ID and finds nobody on storage that ends with the process', async () => {
     const bureau = await createBureau({ storage: new MemoryStorage(), durable: false });
-    cleanups.push(() => bureau.shutdown());
+    cleanups.push(async () => void (await bureau.shutdown()));
     const { processLease } = bureau.internals;
     expect(processLease.processId).toBeUndefined();
     expect(await processLease.isLive('anyone')).toBe(false);
