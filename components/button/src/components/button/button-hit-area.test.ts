@@ -67,12 +67,19 @@ describe('coarse pointer hit area', () => {
     expect(coarse).toMatch(/\[data-cinder-hit-target='44'\]\s*\{\s*position:\s*relative;/);
   });
 
-  test('the layout box keeps the painted height of each size', () => {
+  test('the layout box is the height token of each size, painted by default on touch', async () => {
     expect(coarse).toMatch(
-      /\[data-cinder-hit-target='44'\]\[class\*='button-size-'\]\s*\{\s*min-height:\s*var\(--_cinder-button-painted-height\);/,
+      /\[data-cinder-hit-target='44'\]\[class\*='button-size-'\]\s*\{\s*min-height:\s*var\(--_cinder-button-height\);/,
     );
+    const foundation = await Bun.file(
+      new URL(import.meta.resolve('@lostgradient/foundation/foundation.css')),
+    ).text();
+    const touch = foundation.slice(foundation.indexOf('@media (any-pointer: coarse) {'));
     for (const size of ['xs', 'sm', 'md', 'lg'] as const) {
-      expect(sizeValue(size, 'painted-height')).toBe(`var(--_cinder-painted-height-${size})`);
+      expect(sizeValue(size, 'height')).toBe(`var(--cinder-button-height-${size})`);
+      expect(touch).toContain(
+        `--cinder-button-height-${size}: var(--_cinder-painted-height-${size});`,
+      );
     }
     expect(coarse).not.toContain('min-height: var(--cinder-touch-target-min)');
     expect(coarse).not.toContain('border:');

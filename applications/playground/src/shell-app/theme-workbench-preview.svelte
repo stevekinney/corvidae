@@ -743,6 +743,12 @@
       flex: none;
       gap: 8px;
     }
+    /* A touch Button reads its height token, not the painted height above. */
+    @media (any-pointer: coarse) {
+      .preview__phone {
+        --cinder-button-height-md: var(--cinder-control-height-md);
+      }
+    }
     /* These settings change the preview, so the sheet that holds them leaves it in plain sight and
        dims only the list behind it. */
     :global(.cinder-drawer:has(.preview-settings)::backdrop) {
