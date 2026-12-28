@@ -89,6 +89,7 @@ export function captureDisplayClock(
 const CAPTURE_CODEX_HOME_NAMES = {
   fixed: 'codex-e2e-static',
   restartable: 'codex-e2e-rstart',
+  plan: 'codex-e2e-onplan',
 } as const;
 
 /**
@@ -100,14 +101,11 @@ const CAPTURE_CODEX_HOME_NAMES = {
  */
 export async function createCodexHostHome(
   parent: string,
-  restartable: boolean,
+  kind: keyof typeof CAPTURE_CODEX_HOME_NAMES,
   capturing: boolean = captureClock() !== undefined,
 ): Promise<string> {
   if (!capturing) return mkdtemp(join(parent, 'codex-e2e-'));
-  const home = join(
-    parent,
-    restartable ? CAPTURE_CODEX_HOME_NAMES.restartable : CAPTURE_CODEX_HOME_NAMES.fixed,
-  );
+  const home = join(parent, CAPTURE_CODEX_HOME_NAMES[kind]);
   await rm(home, { recursive: true, force: true });
   await mkdir(home, { recursive: true });
   return home;

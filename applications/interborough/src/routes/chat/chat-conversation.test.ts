@@ -847,6 +847,361 @@ describe('an existing session', () => {
     },
   );
 
+  /** An agent file the Bureau answers as one it cannot run now, with why. */
+  const refusedAgent = (problem: {
+    code: string;
+    message: string;
+    issues: readonly { path: string; message: string }[] | null;
+  }) => ({ ...readyAgent({ id: 'assistant' }), state: 'invalid', problem });
+  const PLAN_NOT_USED = 'This agent is set to use your ChatGPT plan, but Codex isn’t using it now.';
+  const payerNotUsed = refusedAgent({
+    code: 'needs-setup',
+    message: PLAN_NOT_USED,
+    issues: [{ path: 'codex.billing', message: PLAN_NOT_USED }],
+  });
+  const hiddenModel = refusedAgent({
+    code: 'unknown-model',
+    message: 'The model "chatgpt/gpt-4.1" is not in the deployment\'s model catalog.',
+    issues: null,
+  });
+
+  test.each([
+    {
+      why: 'its payer is not in use',
+      definition: () => payerNotUsed,
+      says: PLAN_NOT_USED,
+      links: { 'Open model settings': '/settings/models', 'New chat': '/chats/new' },
+      glyph: 'svg.lucide-triangle-alert',
+    },
+    {
+      why: 'its model is hidden from the person',
+      definition: () => hiddenModel,
+      says: 'This agent isn’t available to you.',
+      links: { 'New chat': '/chats/new' },
+      glyph: 'svg.lucide-info',
+    },
+    {
+      why: 'the person cannot read it',
+      definition: () => {
+        throw new StubFault('NotFound', 404, 'No agent with id "assistant"');
+      },
+      says: 'This agent isn’t available to you.',
+      links: { 'New chat': '/chats/new' },
+      glyph: 'svg.lucide-info',
+    },
+  ])(
+    'a chat whose agent cannot run says why in place of the composer (COR-3265): $why',
+    async ({ definition, says, links, glyph }) => {
+      restore = bureau(
+        {
+          'bureau.contexts.get': () => CONTEXT,
+          'bureau.tasks.list': () => ({ tasks: [], nextPageToken: null }),
+          'bureau.agents.list': () => ({ agents: [] }),
+          'bureau.agents.definitions.get': definition,
+        },
+        (url) => {
+          if (url.endsWith('/messages')) {
+            return Response.json({
+              threadId: 'session-1',
+              messages: [
+                { id: 'u1', role: 'user', content: 'First question' },
+                { id: 'a1', role: 'assistant', content: 'First answer' },
+              ],
+            });
+          }
+          return url.includes('/threads/')
+            ? sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }])
+            : undefined;
+        },
+      ).restore;
+      landAt('/chats/session-1');
+
+      const { container, findByText } = mount({
+        sessionId: 'session-1',
+        title: 'Plan the week',
+        agentName: 'assistant',
+      });
+      await findByText('First answer');
+      await findByText(says);
+
+      const row = container.querySelector('.chat-input-blocked');
+      expect(row?.querySelector(glyph)).not.toBeNull();
+      expect(
+        Object.fromEntries(
+          [...(row?.querySelectorAll('a') ?? [])].map((link) => [
+            link.textContent?.trim(),
+            link.getAttribute('href'),
+          ]),
+        ),
+      ).toEqual(links);
+      expect(container.querySelector('.chat-message-regenerate-button')).toBeNull();
+      if (says !== PLAN_NOT_USED)
+        expect(document.body.innerHTML).not.toMatch(/chatgpt|gpt-4|plan(?! the week)|sign in/i);
+    },
+  );
+
+  const notFound = (): never => {
+    throw new StubFault('NotFound', 404, 'No agent with id "assistant"');
+  };
+  const offline = (): never => {
+    throw new StubFault('Unavailable', 503, 'The Bureau is starting.');
+  };
+  const never = (): Promise<never> => new Promise(() => undefined);
+  const brokenFile = refusedAgent({
+    code: 'invalid-frontmatter',
+    message: 'The frontmatter is not valid YAML.',
+    issues: null,
+  });
+
+  // The composer goes only where the Bureau would refuse the message. It asks whether the agent can
+  // be started for a new run alone, so a message for a run that is there already still gets to it.
+  test.each([
+    { chat: 'agent’s file is broken', definition: () => brokenFile, blocked: true },
+    { chat: 'agent was deleted', definition: notFound, blocked: true },
+    { chat: 'run waits on the person', activity: 'awaiting-input', definition: notFound },
+    { chat: 'run is going elsewhere', activity: 'running', definition: () => hiddenModel },
+    { chat: 'payer changed mid-run', activity: 'running', definition: () => payerNotUsed },
+    { chat: 'payer changed in a wait', activity: 'awaiting-input', definition: () => payerNotUsed },
+    { chat: 'agent is being tried', agentName: 'try:4d1f', definition: notFound },
+    { chat: 'agent is not read yet', definition: never },
+    { chat: 'agent could not be read', definition: offline },
+    { chat: 'agent list is not read yet', agents: never, definition: notFound },
+    { chat: 'agent list could not be read', agents: offline, definition: notFound },
+  ])(
+    'a chat whose $chat keeps its composer unless the Bureau would refuse the message (COR-3265)',
+    async ({
+      activity = 'idle',
+      agentName = 'assistant',
+      agents = () => ({ agents: [] }),
+      definition,
+      blocked = false,
+    }) => {
+      const served = bureau(
+        {
+          'bureau.contexts.get': () => ({ ...CONTEXT, agentName, activity }),
+          'bureau.tasks.list': () => ({ tasks: [], nextPageToken: null }),
+          'bureau.agents.list': agents,
+          'bureau.agents.definitions.get': definition,
+        },
+        (url) => {
+          if (url.endsWith('/messages')) {
+            return Response.json({
+              threadId: 'session-1',
+              messages: [
+                { id: 'u1', role: 'user', content: 'First question' },
+                { id: 'a1', role: 'assistant', content: 'First answer' },
+              ],
+            });
+          }
+          return url.includes('/threads/')
+            ? sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }])
+            : undefined;
+        },
+      );
+      restore = served.restore;
+      landAt('/chats/session-1');
+
+      const { container, findByText } = mount({
+        sessionId: 'session-1',
+        title: 'Plan the week',
+        agentName,
+      });
+      await findByText('First answer');
+      if (blocked) {
+        await findByText('This agent isn’t available to you.');
+        expect(container.querySelector('form.chat-input')).toBeNull();
+        return;
+      }
+      const asked = () => served.calls.map(({ method }) => method);
+      const listed = agents !== never && agents !== offline;
+      await waitFor(() =>
+        expect(asked()).toContain(listed ? 'bureau.agents.definitions.get' : 'bureau.agents.list'),
+      );
+      await quietFor(50);
+      expect(container.querySelector('.chat-input-blocked')).toBeNull();
+      expect(container.querySelector('form.chat-input')).not.toBeNull();
+      // Nothing here offers to start a run that the Bureau would refuse.
+      if (activity !== 'idle')
+        expect(container.querySelector('.chat-message-regenerate-button')).toBeNull();
+    },
+  );
+
+  // The person signs in to ChatGPT while the agent answers on the key, and comes back to the chat.
+  test.each([
+    { ends: 'by itself', refusal: 'the payer', says: PLAN_NOT_USED },
+    { ends: 'by Stop', refusal: 'the payer', says: PLAN_NOT_USED },
+    { ends: 'by itself', refusal: 'a deletion', says: 'This agent isn’t available to you.' },
+    { ends: 'by Stop', refusal: 'a deletion', says: 'This agent isn’t available to you.' },
+  ])(
+    'a reply whose agent $refusal lets start no other keeps Stop and the draft until it ends, $ends, and then the bar takes the focus and the typing, without showing before that (COR-3265)',
+    async ({ ends, refusal, says }) => {
+      const cancels: string[] = [];
+      let push!: (frame: unknown) => void;
+      let close!: () => void;
+      let over = false;
+      const joined = Promise.withResolvers<void>();
+      const afterwards = Promise.withResolvers<void>();
+      const codex = { ...payerNotUsed.definition!, codex: { workingDirectory: '/work' } };
+      restore = bureau(
+        {
+          // The first reading is from before the run was recorded, and the one after it is slow.
+          'bureau.contexts.get': async () => {
+            if (over) await afterwards.promise;
+            return CONTEXT;
+          },
+          'bureau.tasks.list': () => ({ tasks: [], nextPageToken: null }),
+          'bureau.agents.list': () => ({ agents: [] }),
+          'bureau.agents.definitions.get': () =>
+            refusal === 'the payer' ? { ...payerNotUsed, definition: codex } : notFound(),
+        },
+        (url, init) => {
+          if (url.endsWith('/messages'))
+            return Response.json({
+              threadId: 'session-1',
+              messages: [{ id: 'u1', role: 'user', content: 'First question' }],
+            });
+          if (url.endsWith('/cancel')) {
+            cancels.push(url);
+            return Response.json({ runId: 'native-1', status: 'aborting' });
+          }
+          if (!url.includes('/threads/')) return undefined;
+          if (over) return sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }]);
+          const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+              push = (frame) =>
+                controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(frame)}\n\n`));
+              close = () => controller.close();
+              // As a real request does: Stop lets go of the stream, then cancels the run.
+              init?.signal?.addEventListener('abort', () => {
+                over = true;
+                controller.error(init.signal?.reason);
+              });
+              push({
+                type: 'RUN_STARTED',
+                threadId: 'session-1',
+                runId: 'run-1',
+                metadata: { '@lostgradient/bureau': { runId: 'native-1' } },
+              });
+              push({
+                type: 'MESSAGES_SNAPSHOT',
+                messages: [{ id: 'u1', role: 'user', content: 'First question' }],
+              });
+            },
+          });
+          return joined.promise.then(
+            () => new Response(body, { headers: { 'content-type': 'text/event-stream' } }),
+          );
+        },
+      ).restore;
+      landAt('/chats/session-1');
+      // The bar is seen however briefly it shows.
+      let shown = false;
+      const watch = new MutationObserver(() => {
+        shown ||= document.querySelector('.chat-input-blocked') !== null;
+      });
+      watch.observe(document.body, { childList: true, subtree: true });
+
+      // A draft is kept for a person in a workspace.
+      const open = () =>
+        render(QueryPage, {
+          props: {
+            page: ChatConversation,
+            pageProps: { sessionId: 'session-1', title: 'Plan the week', agentName: 'assistant' },
+            principal: {
+              workspace: { workspaceId: 'workspace-1', actorId: 'actor-1' },
+              scopes: [],
+            },
+          },
+        } as never);
+      const { container, findByText, unmount } = open();
+      const stop = () =>
+        container.querySelector<HTMLButtonElement>('button[aria-label="Stop generating"]');
+      // The chat's record and its agent are read before the page has joined the run.
+      await quietFor(50);
+      joined.resolve();
+      await waitFor(() => expect(stop()).not.toBeNull());
+      const editor = await typeInComposer(container, 'And the invoices');
+      editor.focus();
+      if (ends === 'by Stop') {
+        await fireEvent.click(stop()!);
+        await waitFor(() => expect(cancels).toHaveLength(1));
+        expect(cancels[0]).toContain('/runs/native-1/cancel');
+      } else {
+        over = true;
+        push({ type: 'RUN_FINISHED', threadId: 'session-1', runId: 'run-1' });
+        close();
+      }
+      await waitFor(() => expect(stop()).toBeNull());
+      await quietFor(50);
+      expect(shown).toBe(false);
+      expect(composerTextOf(container)).toBe('And the invoices');
+
+      afterwards.resolve();
+      const reason = await findByText(says);
+      watch.disconnect();
+      expect(container.querySelector('form.chat-input')).toBeNull();
+      await waitFor(() => expect(document.activeElement === reason).toBe(true));
+      for (const key of ['c', 'Enter', ' ']) await fireEvent.keyDown(reason, { key });
+      expect(window.location.pathname).toBe('/chats/session-1');
+
+      // The draft is there when the agent can be started again.
+      unmount();
+      restore?.();
+      restore = bureau(
+        {
+          'bureau.contexts.get': () => CONTEXT,
+          'bureau.tasks.list': () => ({ tasks: [], nextPageToken: null }),
+          'bureau.agents.list': () => ({ agents: [AGENT] }),
+        },
+        (url) =>
+          url.endsWith('/messages')
+            ? Response.json({ threadId: 'session-1', messages: [] })
+            : url.includes('/threads/')
+              ? sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }])
+              : undefined,
+      ).restore;
+      const again = open();
+      await waitFor(() => expect(composerTextOf(again.container)).toBe('And the invoices'));
+      window.localStorage.clear();
+    },
+  );
+
+  test('a message the Bureau refuses because the agent went away reads as that, and never names the thread (COR-3265)', async () => {
+    let refused = false;
+    restore = bureau(
+      {
+        'bureau.contexts.get': () => CONTEXT,
+        'bureau.tasks.list': () => ({ tasks: [], nextPageToken: null }),
+        'bureau.agents.list': () => ({ agents: refused ? [] : [AGENT] }),
+        'bureau.agents.definitions.get': () => hiddenModel,
+      },
+      (url) => {
+        if (url.endsWith('/messages'))
+          return Response.json({ threadId: 'session-1', messages: [] });
+        if (url.includes('/agents/')) {
+          refused = true;
+          const message = 'Thread "session-1" was not found';
+          return sse([{ type: 'RUN_ERROR', message, code: 'THREAD_NOT_FOUND' }]);
+        }
+        return url.includes('/threads/')
+          ? sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }])
+          : undefined;
+      },
+    ).restore;
+    landAt('/chats/session-1');
+
+    const { container, findByText } = mount({
+      sessionId: 'session-1',
+      title: 'Plan the week',
+      agentName: AGENT.name,
+    });
+    await sendMessage(container, 'Hello there');
+    await findByText('This agent isn’t available to you.');
+
+    expect(container.textContent).toContain('Hello there');
+    expect(container.textContent).not.toMatch(/was not found|session-1|gpt-4/);
+  });
+
   test('keeps regeneration failure status on its affected answer only', async () => {
     restore = bureau(
       {
@@ -2582,13 +2937,17 @@ describe('a stop before the run’s first event', () => {
     await sendMessage(container, 'Start');
     await waitFor(() => expect(starts).toHaveLength(1));
 
-    await fireEvent.click(await findByRole('button', { name: /stop/i }));
+    const stop = await findByRole('button', { name: /stop/i });
+    stop.focus();
+    await fireEvent.pointerDown(stop, { pointerType: 'mouse' });
+    await fireEvent.click(stop);
 
-    // The page says the turn is stopped, and its composer takes nothing: Enter sends no follow-up.
+    // The page says the turn is stopped, and its composer takes a draft: Enter sends no follow-up.
     await waitFor(() => expect(queryByText('Stopping…')).not.toBeNull());
-    const composer = composerEditorOf(container);
-    expect(composer?.getAttribute('aria-disabled')).toBe('true');
-    await fireEvent.keyDown(composer!, { key: 'Enter' });
+    expect(document.activeElement).toBe(composerEditorOf(container));
+    const composer = await typeInComposer(container, 'And the invoices');
+    await fireEvent.keyDown(composer, { key: 'Enter' });
+    expect(composerTextOf(container)).toBe('And the invoices');
     expect(stub.calls.map((call) => call.method)).not.toContain('bureau.contexts.input');
     expect(starts).toHaveLength(1);
     expect(cancels).toEqual([]);
@@ -2597,6 +2956,8 @@ describe('a stop before the run’s first event', () => {
 
     await waitFor(() => expect(cancels).toHaveLength(1));
     await waitFor(() => expect(queryByText('Stopping…')?.textContent ?? null).toBeNull());
-    expect(composerEditorOf(container)?.hasAttribute('aria-disabled')).toBe(false);
+    // The draft waits for the person to send it.
+    expect(composerTextOf(container)).toBe('And the invoices');
+    expect(starts).toHaveLength(1);
   });
 });

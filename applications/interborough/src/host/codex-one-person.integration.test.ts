@@ -25,7 +25,8 @@ import {
 const SENTENCE = 'Codex runs only on a one-person install of Interborough.';
 const REMOVE_THE_TOOL =
   'An administrator can remove the Codex tool from this agent’s file to use it again.';
-const STOPPED = 'The process that was running this task stopped before it finished.';
+/** Why the Codex agent's own turn could not go on with the agent it started with (COR-3265). */
+const STOPPED = SENTENCE;
 const NOT_REBUILT = 'Recovered run could not be reconstructed';
 /** The answers to the three approvals `leaveWaiting` leaves. */
 const UNANSWERABLE = Array.from({ length: 3 }, () => ({ weftCode: 'NotFound' }));

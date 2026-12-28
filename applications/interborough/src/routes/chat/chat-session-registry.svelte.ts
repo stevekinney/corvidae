@@ -139,6 +139,7 @@ export class ChatSessionRegistry {
       discardUnstarted: () => answering()?.discardUnstarted?.() === true,
       onRunStarted: () => current()?.onRunStarted?.(),
       onNotFound: () => current()?.onNotFound?.(),
+      onAgentNotFound: () => current()?.onAgentNotFound?.(),
       onArchived: () => current()?.onArchived?.(),
       onGrantNotLoosened: (notice) => current()?.onGrantNotLoosened?.(notice),
       onSharedHistoryUnavailable: () => current()?.onSharedHistoryUnavailable?.(),

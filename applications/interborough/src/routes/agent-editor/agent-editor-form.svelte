@@ -59,6 +59,8 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { referenceSizeText } from '~/src/routes/agents/agent-presentation.ts';
+  import { modelDisplayName } from '~/src/routes/settings/models/format-model.ts';
+  import AgentEditorCodexSetup from './agent-editor-codex-setup.svelte';
   import { AGENT_EDITOR_FORM_ID } from './agent-editor-form-id.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
   import AgentEditorEffortField from './agent-editor-effort-field.svelte';
@@ -70,6 +72,8 @@
   interface Props {
     editor: AgentEditorState;
     codex?: CodexModelChoices | undefined;
+    /** What Codex needs before a copy that keeps its payer can run, in the host's words (COR-3265). */
+    payerNeeded?: string | undefined;
     runtimePicker?: Snippet | undefined;
     /** A save or a delete is in flight. */
     busy: boolean;
@@ -106,6 +110,7 @@
   let {
     editor,
     codex,
+    payerNeeded,
     runtimePicker,
     busy,
     saving = false,
@@ -130,7 +135,26 @@
   let pickerOpen = $state(false);
 
   const creating = $derived(editor.mode === 'create');
-  const codexLocked = $derived(creating && editor.codex && (codex?.models.length ?? 0) === 0);
+  // A copy that keeps its payer is saved as it is, so it never waits for Codex to list models.
+  const codexLocked = $derived(
+    creating && editor.codex && editor.keptPayer === undefined && (codex?.models.length ?? 0) === 0,
+  );
+  /** Who pays for the Codex agent: whom its file names, else whichever account Codex uses now. */
+  const codexPayer = $derived.by(() => {
+    if (editor.codexPayer !== undefined) return editor.codexPayer;
+    if (codex?.billing === undefined) return undefined;
+    return codex.billing === 'plan-token' ? 'plan' : 'api-key';
+  });
+  const payerNames = copy.codexPayer.names;
+  const codexModelOptions = $derived.by(() => {
+    const listed = (codex?.models ?? []).map((model) => ({
+      value: model.id,
+      label: model.displayName,
+    }));
+    const kept = editor.keptCodexModel;
+    if (kept === undefined || listed.some((option) => option.value === kept)) return listed;
+    return [{ value: kept, label: modelDisplayName(kept) }, ...listed];
+  });
   const codexSetupReason = 'Install Codex and add a credential before you save a Codex agent.';
   const errors = $derived(editor.shownErrors);
   const accessPath = $derived(agentTabPath(editor.identifier, 'access'));
@@ -211,7 +235,9 @@
   <!-- New-agent identity fields share the desktop row, leaving the longer form sections readable in the first viewport. -->
   {#if creating && runtimePicker}
     {@render runtimePicker()}
-    {#if codexLocked}
+    {#if payerNeeded !== undefined}
+      <AgentEditorCodexSetup message={payerNeeded} copy />
+    {:else if codexLocked}
       <Alert variant="warning" heading="Codex needs setup">
         {codexSetupReason}
         {#snippet actions()}
@@ -320,14 +346,9 @@
       <Select
         id="agent-model"
         label="Model"
-        description={codex?.billing === 'api-key'
-          ? 'The models Codex can run, on your OpenAI API key.'
-          : 'The models Codex can run, on your ChatGPT plan.'}
+        description={copy.codexPayer.models(payerNames[codexPayer ?? 'plan'])}
         placeholder="Choose a model"
-        options={(codex?.models ?? []).map((model) => ({
-          value: model.id,
-          label: model.displayName,
-        }))}
+        options={codexModelOptions}
         bind:value={editor.codexModel}
         error={errors.model}
         disabled={saving || codexLocked}
@@ -368,6 +389,11 @@
       <AgentEditorEffortField {editor} />
     {:else}
       <AgentEditorSavedModel {editor} agentId={editor.identifier} />
+      {#if editor.codex && codexPayer !== undefined}
+        <p class="weft-agent-form__note" data-testid="agent-payer">
+          {copy.codexPayer.saved(payerNames[codexPayer])}
+        </p>
+      {/if}
     {/if}
   </FormSection>
 
