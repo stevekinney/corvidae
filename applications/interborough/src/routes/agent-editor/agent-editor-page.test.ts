@@ -27,6 +27,7 @@ import {
   unkeyedModelFixtures,
   type BureauStub,
 } from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import { queryKeys } from '~/src/lib/query.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { shortcuts } from '~/src/lib/shortcuts.ts';
@@ -70,6 +71,8 @@ function bureau(
     }[];
     /** The `modelPolicy` setting. Left out, the settings are not readable. */
     readonly modelPolicy?: unknown;
+    /** Hands what the stub does not answer to the `fetch` installed before it. */
+    readonly passThrough?: boolean;
   } = {},
 ): BureauStub {
   const agent = options.agent ?? readyAgent();
@@ -113,6 +116,7 @@ function bureau(
       ...(options.hostProviders === undefined ? {} : { hostProviders: options.hostProviders }),
       ...(options.hostPaths === undefined ? {} : { hostPaths: options.hostPaths }),
       ...(options.hostMode === undefined ? {} : { hostMode: options.hostMode }),
+      ...(options.passThrough === undefined ? {} : { passThrough: options.passThrough }),
     },
   );
   return stub;
@@ -1171,6 +1175,93 @@ describe('a file the Bureau cannot use', () => {
     expect(container.textContent).not.toMatch(/invalid|fix|reload|Connect|API key|plugin/i);
     expect(getByRole('button', { name: AGENT_EDITOR_COPY.deleteAction })).not.toBeNull();
   });
+
+  const onPayer = (billing?: 'plan' | 'api-key') => ({
+    ...readyAgent().definition!,
+    model: 'codex/gpt-5',
+    tools: [],
+    codex: { workingDirectory: '/work', ...(billing === undefined ? {} : { billing }) },
+  });
+
+  test.each(['plan', 'api-key'] as const)(
+    'needs setup, and is not a broken file, while Codex does not use its payer (COR-3265): %s',
+    async (billing) => {
+      const message = `This agent is set to use the ${billing}, but Codex isn’t using it now.`;
+      bureau({
+        agent: readyAgent({
+          state: 'invalid',
+          hash: 'hash-1',
+          definition: onPayer(billing),
+          problem: {
+            code: 'needs-setup',
+            message,
+            issues: [{ path: 'codex.billing', message }],
+          },
+        }),
+      });
+      const { container, findByTestId, getByRole, getByTestId, queryByRole, queryByTestId } =
+        mountEditor('researcher');
+
+      const notice = await findByTestId('agent-codex-setup');
+      expect(notice.textContent).toContain('Codex needs setup');
+      expect(notice.textContent).toContain(message);
+      expect(notice.getAttribute('data-cinder-variant')).toBe('warning');
+      expect(getByRole('link', { name: 'Open model settings' }).getAttribute('href')).toBe(
+        '/settings/models',
+      );
+      expect(getByTestId('agent-payer').textContent?.replaceAll(/\s+/g, ' ').trim()).toBe(
+        `codex.billing: ${billing}`,
+      );
+      expect(queryByTestId('agent-problem')).toBeNull();
+      expect(queryByRole('button', { name: AGENT_EDITOR_COPY.invalid.action })).toBeNull();
+      expect(container.textContent).not.toMatch(/invalid|fix/i);
+      expect(container.querySelector('[data-editor]')?.getAttribute('data-editor')).toBe(
+        'needs-setup',
+      );
+    },
+  );
+
+  test.each([
+    { names: 'the plan', billing: 'plan', host: 'plan-token', says: 'your ChatGPT plan' },
+    { names: 'the key', billing: 'api-key', host: 'api-key', says: 'your OpenAI API key' },
+    // The host moved to the other account after the agent was read: the file still says who pays.
+    { names: 'the plan on a key', billing: 'plan', host: 'api-key', says: 'your ChatGPT plan' },
+    {
+      names: 'the key on a plan',
+      billing: 'api-key',
+      host: 'plan-token',
+      says: 'your OpenAI API key',
+    },
+    { names: 'no payer', billing: undefined, host: 'api-key', says: 'your OpenAI API key' },
+    { names: 'no payer, before the host says', billing: undefined, host: undefined, says: null },
+  ] as const)(
+    'says who pays for a saved Codex agent that names $names (COR-3265)',
+    async ({ billing, host, says }) => {
+      const restoreFetch = installFetchImplementation(async (input) =>
+        String(input instanceof Request ? input.url : input).endsWith('/host/codex/models')
+          ? Response.json({ enabled: true, models: [], ...(host && { billing: host }) })
+          : new Response('Not found', { status: 404 }),
+      );
+      try {
+        bureau({ agent: readyAgent({ definition: onPayer(billing) }), passThrough: true });
+        const { findByTestId, queryByTestId, findByRole } = mountEditor('researcher');
+        await findByRole('textbox', { name: /^Instructions/ });
+        if (says === null) {
+          expect(queryByTestId('agent-payer')).toBeNull();
+        } else {
+          const line = await findByTestId('agent-payer');
+          expect(line.textContent?.trim()).toBe(`Codex runs this agent on ${says}.`);
+          expect(line.querySelector('input, select, button, a')).toBeNull();
+        }
+        // Codex lists its own models, so the catalog says nothing about this one.
+        expect(queryByTestId('agent-model-notice')).toBeNull();
+      } finally {
+        stub?.restore();
+        stub = undefined;
+        restoreFetch();
+      }
+    },
+  );
 
   test('can still be deleted, with the hash it has, and a reload that finds it fixed shows the form', async () => {
     const calls = bureau({ agent: invalid });

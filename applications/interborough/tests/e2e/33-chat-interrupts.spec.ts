@@ -207,9 +207,13 @@ test.describe('a stop before the run’s first event', () => {
       await page.getByRole('button', { name: /stop/i }).click();
 
       // Nothing names the run yet, so nothing was cancelled. The page shows the turn as stopped, and
-      // its composer takes nothing until the run has been cancelled.
+      // its composer sends nothing until the run has been cancelled: what is written stays a draft.
       await expect(conversation(page).getByText(CHAT_COPY.stopping)).toBeVisible();
-      await expect(composer(page)).toBeDisabled();
+      await expect(composer(page)).toBeFocused();
+      await page.keyboard.type('Start again');
+      await page.keyboard.press('Enter');
+      await expect(composer(page)).toHaveText('Start again');
+      await expect(conversation(page).getByText('Start again')).toHaveCount(1);
       expect(cancels).toEqual([]);
       release();
 
@@ -223,8 +227,11 @@ test.describe('a stop before the run’s first event', () => {
         })
         .toBe('canceled');
 
+      // The draft waits for the person to send it.
+      await expect(conversation(page).getByText(CHAT_COPY.stopping)).toHaveCount(0);
+      await expect(composer(page)).toHaveText('Start again');
       await page.unroute('**/ag-ui/agents/barrier/run');
-      await send(page, 'Start again');
+      await page.keyboard.press('Enter');
       await expectWaiting(request, 1);
       await releaseBarrier(request);
       await expect(conversation(page).getByText(FIRST_REPLY)).toHaveCount(2);

@@ -6,9 +6,10 @@
 
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, tick } from 'svelte';
 
 import { setupHappyDom } from '@lostgradient/testing';
+import { quietFor } from '@lostgradient/testing/wait-until';
 
 setupHappyDom();
 
@@ -156,7 +157,72 @@ describe('a blocked composer', () => {
     await view.rerender({ status: undefined });
     expect(await composerText(view.container)).toBe('half a thought');
   });
+
+  const ACTION = { label: 'Open model settings', href: '/settings/models' };
+  const LINK = { label: 'New chat', href: '/chats/new' };
+
+  test.each([
+    { row: 'with buttons', status: { action: ACTION, link: LINK } },
+    { row: 'with none', status: {} },
+  ])(
+    'takes the focus the text box held to its reason, $row, and leaves focus held elsewhere',
+    async ({ status }) => {
+      const view = render(ChatInput, { id: 'blocked-focus' });
+      const blocked = { kind: 'blocked' as const, reason: BLOCKED_REASON, ...status };
+      const editor = await composerEditor(view.container);
+      editor.focus();
+      expect(document.activeElement).toBe(editor);
+      await view.rerender({ status: blocked });
+      await tick();
+      const reason = view.container.querySelector('.chat-input-blocked-reason')!;
+      expect(document.activeElement).toBe(reason);
+      // What the person goes on typing is no shortcut of the page's, and scrolls nothing.
+      for (const key of ['c', '/', ' ', 'Enter'])
+        expect(await fireEvent.keyDown(reason, { key })).toBe(false);
+      for (const init of [{ key: 'Tab' }, { key: 'k', metaKey: true }, { key: 'c', ctrlKey: true }])
+        expect(await fireEvent.keyDown(reason, init)).toBe(true);
+
+      await view.rerender({ status: undefined });
+      await composerEditor(view.container);
+      const elsewhere = document.body.appendChild(document.createElement('button'));
+      elsewhere.focus();
+      await view.rerender({ status: blocked });
+      await tick();
+      expect(document.activeElement).toBe(elsewhere);
+    },
+  );
 });
+
+test.each([
+  { focus: 'in the text box', announced: [] },
+  { focus: 'elsewhere', announced: [BLOCKED_REASON] },
+])(
+  'the reason is read once with the focus $focus: by the focus, or by the live region (COR-3265)',
+  async ({ focus, announced }) => {
+    const view = render(ChatInput, { id: 'blocked-announced' });
+    const editor = await composerEditor(view.container);
+    if (focus === 'in the text box') editor.focus();
+    const region = view.container.querySelector('.chat-input-shell > [aria-live="polite"]')!;
+    const heard: string[] = [];
+    const listening = new MutationObserver(() => {
+      const text = region.textContent?.trim();
+      if (text) heard.push(text);
+    });
+    listening.observe(region, { childList: true, characterData: true, subtree: true });
+
+    await view.rerender({ status: { kind: 'blocked', reason: BLOCKED_REASON } });
+    await quietFor(200);
+    expect(heard).toEqual([...announced]);
+    const reads = document.activeElement?.textContent?.trim() === BLOCKED_REASON;
+    expect(document.activeElement !== document.body && reads).toBe(focus === 'in the text box');
+
+    // New words in a row that is there already move no focus, so they are announced.
+    await view.rerender({ status: { kind: 'blocked', reason: 'Sign in to chat' } });
+    await quietFor(200);
+    expect(heard).toEqual([...announced, 'Sign in to chat']);
+    listening.disconnect();
+  },
+);
 
 describe('the live composer', () => {
   test('shows the hint under the box, hides it for hint false, and a status replaces it', async () => {

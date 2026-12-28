@@ -33,7 +33,7 @@ export async function startCodexChatHost(
 ) {
   const home = await createCodexHostHome(
     process.platform === 'darwin' ? '/tmp' : tmpdir(),
-    reconnectable,
+    plan !== undefined ? 'plan' : reconnectable ? 'restartable' : 'fixed',
   );
   const executable = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin', 'codex');
   const workspace = join(home, 'workspace');

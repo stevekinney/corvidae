@@ -36,6 +36,9 @@ import {
   runnerStateMetadata,
   savedRunnerState,
 } from '../external-runner-agent';
+import { readFileAgentBinding } from '../agent-file-catalog';
+import { externalRunAgent } from '../external-run-agent';
+import type { ExternalRecovery } from '../process-lease';
 import { describeDefinitionDrift } from '../agent-definition-pin';
 import { chatIncarnationFrom, combineContributions } from '../run-contributors';
 import { definitionUseOf } from '../run-definition-contributors';
@@ -339,8 +342,11 @@ function continuationRecord(
  */
 function externalSessionAgent(agentName: string, agent: object): SessionAgentRun {
   const profile = readGenerationProfile(agent);
+  const agentBinding = readFileAgentBinding(agent);
   return {
     agentName,
+    // COR-3265: what recovery rebuilds the run's agent from.
+    ...(agentBinding === undefined ? {} : { agentBinding }),
     options: {
       generate: async () => {
         throw new Error(`Agent "${agentName}" runs outside Bureau and generates no model turn.`);
@@ -616,7 +622,7 @@ export function createRunCreation<D extends AgentDefinitions>(
   async function recoverExternalRun(
     record: TaskRecord,
     lease: { readonly key: string; readonly expected: string | null },
-  ): Promise<'recovered' | 'lost-race' | 'not-applicable'> {
+  ): Promise<ExternalRecovery> {
     const { taskId: runId, contextId: sessionId, agentName, owner, externalCheckpoint } = record;
     if (
       record.external !== true ||
@@ -643,7 +649,11 @@ export function createRunCreation<D extends AgentDefinitions>(
     )
       return 'not-applicable';
 
-    const agent = await core.agentCatalog.findToStart(agentName);
+    const current = await core.agentCatalog.findToStart(agentName);
+    if (core.agentCatalog.isDisabled(agentName)) return 'not-applicable';
+    const resumed = await externalRunAgent(core.fileAgents, agentName, runId, current);
+    if (resumed !== undefined && 'refused' in resumed) return resumed;
+    const agent = resumed?.agent;
     const runner = externalRunnerOf(agent);
     if (agent === undefined || runner?.resumeTurn === undefined) return 'not-applicable';
     if (core.runAdmissionClosed) return 'lost-race';

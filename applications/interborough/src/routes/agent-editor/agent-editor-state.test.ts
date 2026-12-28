@@ -35,6 +35,51 @@ describe('slugify', () => {
   });
 });
 
+describe('who pays for a Codex agent (COR-3265)', () => {
+  const codexAgent = (billing?: 'plan' | 'api-key') => {
+    const agent = readyAgent();
+    return {
+      ...agent.definition!,
+      model: 'codex/gpt-5',
+      tools: [],
+      codex: { workingDirectory: '/work', ...(billing === undefined ? {} : { billing }) },
+    };
+  };
+  const copied = (billing?: 'plan' | 'api-key') =>
+    AgentEditorState.copy(codexAgent(billing), 'copy', catalogFixture(), {}, 'researcher');
+
+  test.each(['plan', 'api-key'] as const)('a copy keeps %s and names its source', (billing) => {
+    const form = copied(billing);
+    expect(form.toDefinition().codex).toMatchObject({ workingDirectory: '/work', billing });
+    expect(form.copyOf).toBe('researcher');
+    expect(form.keptPayer).toBe(billing);
+    expect(form.keptCodexModel).toBe('codex/gpt-5');
+    // The catalog offers no Codex model, and the copy can be saved all the same.
+    expect(form.canSave).toBe(true);
+  });
+
+  test('a copy of an agent that names no payer sends none, and keeps none', () => {
+    const form = copied();
+    expect(form.toDefinition().codex).not.toHaveProperty('billing');
+    expect(form.copyOf).toBe('researcher');
+    expect(form.keptPayer).toBeUndefined();
+    expect(form.keptCodexModel).toBeUndefined();
+  });
+
+  test('a copy moved off Codex, and an agent being edited, name no source', () => {
+    const moved = copied('plan');
+    moved.codex = false;
+    expect(moved.copyOf).toBeUndefined();
+    expect(moved.keptPayer).toBeUndefined();
+    const edited = AgentEditorState.edit(
+      readyAgent({ definition: codexAgent('plan') }),
+      catalogFixture(),
+    );
+    expect(edited.copyOf).toBeUndefined();
+    expect(edited.toDefinition().codex).toMatchObject({ billing: 'plan' });
+  });
+});
+
 describe('a new agent', () => {
   test('starts with no model selected, and cannot save until it is named and modeled', () => {
     const form = AgentEditorState.create(catalogFixture());

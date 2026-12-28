@@ -79,6 +79,7 @@
     addAgentReference,
     AGENT_IDENTIFIER_MAX_LENGTH,
     AGENT_IDENTIFIER_PATTERN,
+    codexSetupNeeded,
     createAgent,
     deleteAgent,
     getAgentCatalog,
@@ -111,6 +112,7 @@
   } from './agent-editor-state.svelte.ts';
   import { copyIdentifierOf, copySeedOf } from './agent-copy.ts';
   import { getCodexModelChoices } from '~/src/lib/host-codex.ts';
+  import AgentEditorCodexSetup from './agent-editor-codex-setup.svelte';
   import AgentEditorForm from './agent-editor-form.svelte';
   import AgentEditorLoading from './agent-editor-loading.svelte';
   import AgentEditorNoProvider from './agent-editor-no-provider.svelte';
@@ -154,14 +156,6 @@
   // While the catalog offers no model, coming back to the window reads it again: a person who left
   // to connect a provider returns to the form. Once it offers one, the form is built from it and a
   // refetch must not change its choices.
-  const codex = createQuery(() => ({
-    queryKey: ['host', 'codex', 'models'],
-    queryFn: ({ signal }) => getCodexModelChoices(signal),
-    enabled: agentId === undefined,
-    retry: false,
-  }));
-  const codexOffered = $derived(codex.data?.enabled === true);
-
   const catalog = createQuery(() => ({
     ...stable,
     refetchOnWindowFocus: () => {
@@ -178,6 +172,15 @@
     queryFn: ({ signal }) => getAgentDefinition(agentId ?? '', { signal }),
     enabled: agentId !== undefined,
   }));
+  const codex = createQuery(() => ({
+    queryKey: ['host', 'codex', 'models'],
+    queryFn: ({ signal }) => getCodexModelChoices(signal),
+    // A saved Codex agent that names no payer runs on whichever one Codex uses, which this says.
+    enabled: agentId === undefined || detail.data?.definition?.codex != null,
+    retry: false,
+  }));
+  const codexOffered = $derived(agentId === undefined && codex.data?.enabled === true);
+
   // The frame admitted this route before constructing the editor. Read its separately seeded
   // display name once without observing or configuring the frame or mutable detail queries.
   const frameDisplayName = untrack(() =>
@@ -364,7 +367,13 @@
       if (agentId === undefined && copiedFrom !== null) {
         const seed = sourceData === undefined ? null : copySeedOf(sourceData);
         if (seed !== null) {
-          editor = AgentEditorState.copy(seed, copyIdentifierOf(copiedFrom), catalogData, context);
+          editor = AgentEditorState.copy(
+            seed,
+            copyIdentifierOf(copiedFrom),
+            catalogData,
+            context,
+            copiedFrom,
+          );
         }
       } else if (agentId === undefined) {
         editor = AgentEditorState.create(catalogData, context);
@@ -379,6 +388,13 @@
   );
   /** Why this kind of host never runs the agent (COR-3660). */
   const refusedHere = $derived(unavailableHereText(invalidAgent?.problem));
+  /** What Codex needs before the agent runs, when only its payer is missing (COR-3265). */
+  const setupNeeded = $derived(codexSetupNeeded(invalidAgent?.problem));
+
+  /** The same of the agent being copied, while the form still makes a Codex agent that keeps its payer. */
+  const payerNeeded = $derived(
+    editor?.keptPayer === undefined ? undefined : codexSetupNeeded(source.data?.problem),
+  );
 
   const filePath = $derived.by(() => {
     const identifier = invalidAgent?.id ?? editor?.identifier ?? '';
@@ -473,7 +489,9 @@
       const request = new AbortController();
       saveRequest = request;
       const options = { signal: request.signal };
-      if (form.mode === 'create') return createAgent(form.identifier, form.toDefinition(), options);
+      if (form.mode === 'create') {
+        return createAgent(form.identifier, form.toDefinition(), options, form.copyOf);
+      }
       if (stagedIdentifier !== null && stagedIdentifier !== form.identifier) {
         return renameAgent(
           form.identifier,
@@ -656,7 +674,8 @@
    */
   function submit(): void {
     if (editor === undefined || saving || removal.isPending) return;
-    if (editor.codex && editor.mode === 'create' && !codex.data?.models.length) return;
+    const needsModels = editor.codex && editor.mode === 'create' && editor.keptPayer === undefined;
+    if (needsModels && !codex.data?.models.length) return;
     editor.attempt();
     const problem = editor.firstProblem;
     if (editor.canSave) save.mutate(editor);
@@ -719,6 +738,7 @@
 
   const condition = $derived.by(() => {
     if (stale) return 'stale';
+    if (setupNeeded !== undefined) return 'needs-setup';
     if (invalidAgent !== undefined) return 'invalid';
     return 'ready';
   });
@@ -947,6 +967,14 @@
       <p class="weft-agent-editor__alert-title">{copy.unavailableHereTitle}</p>
       <p class="weft-agent-editor__alert-body">{refusedHere}</p>
     </Alert>
+  {:else if setupNeeded !== undefined}
+    <AgentEditorCodexSetup message={setupNeeded} />
+    {#if invalidAgent?.definition?.codex?.billing !== undefined}
+      <!-- The setting behind the sentence above, for whoever edits the file. -->
+      <p class="weft-agent-editor__payer" data-testid="agent-payer">
+        <code>codex.billing: {invalidAgent.definition.codex.billing}</code>
+      </p>
+    {/if}
   {:else if invalidAgent !== undefined}
     <Alert variant="danger">
       <p class="weft-agent-editor__alert-title">{copy.invalid.title}</p>
@@ -1035,6 +1063,7 @@
           <AgentEditorForm
             {editor}
             codex={codex.data}
+            {payerNeeded}
             runtimePicker={codexOffered ? runtimePicker : undefined}
             {busy}
             {saving}
@@ -1069,6 +1098,7 @@
         bind:open={trying}
         placement={tryPlacement}
         providers={providers.data?.providers}
+        payerMissing={payerNeeded !== undefined}
       />
     </div>
   {/if}
@@ -1177,6 +1207,13 @@
     margin: 0;
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-subtle);
+    overflow-wrap: anywhere;
+  }
+
+  .weft-agent-editor__payer {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
     overflow-wrap: anywhere;
   }
 
