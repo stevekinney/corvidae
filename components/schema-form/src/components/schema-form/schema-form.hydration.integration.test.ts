@@ -85,6 +85,8 @@ describe('SchemaForm before its script runs', () => {
   test('a form with no button of its own serves a hidden disabled default button', async () => {
     const button = served(buttonlessHtml);
     expect([button?.disabled, button?.hidden]).toEqual([true, true]);
+    // Without this, Firefox may serve it enabled again after a reload.
+    expect(button?.getAttribute('autocomplete')).toBe('off');
     const result = await hydrated(buttonlessHtml, buttonless);
     try {
       expect(result.container.querySelectorAll('button[type="submit"]').length).toBe(0);

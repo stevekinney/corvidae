@@ -142,7 +142,7 @@ async function validateJsonSchemaValue(
     if (error instanceof InterpreterUnavailableError) {
       return validationFailure(
         value,
-        'The validator could not load. Check the connection, then submit again.',
+        'The validator could not load. Reload the page, then answer again: what you typed here will be lost.',
       );
     }
     return validationFailure(value, readableSchemaError(error));

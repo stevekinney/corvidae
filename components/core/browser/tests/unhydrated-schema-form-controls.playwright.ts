@@ -207,9 +207,10 @@ const CONTROLS: Record<ControlCaseId, Control> = {
   },
   chips: {
     change: pressed('b'),
-    shown: async (form) => ({
-      v: await form.locator('[aria-pressed="true"]').allTextContents(),
-    }),
+    shown: async (form) => {
+      const chosen = await form.locator('[aria-pressed="true"]').allTextContents();
+      return { v: chosen.map((text) => text.trim()) };
+    },
     changed: { v: ['a'] },
   },
   tags: { change: typed('three'), shown: tagsShown, changed: { v: ['one', 'three'] } },

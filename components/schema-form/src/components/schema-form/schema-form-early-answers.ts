@@ -1,6 +1,7 @@
 /**
- * What a person answered in the server's HTML before the script arrived (COR-3672). It is read
- * before hydration writes the seed over the controls, and entered again once the fields are
+ * What a person answered in the server's HTML before the script arrived (COR-3672). A control that
+ * takes early input and reports it says so in its markup, and is left to do that. Every other one
+ * is read before hydration writes the seed over it, and entered again once the fields are
  * listening, so each field takes it the way it takes a person's own.
  */
 
@@ -12,10 +13,24 @@ type EarlyAnswer = () => void;
 const CONTROLS =
   'input:not([type="hidden"], [type="submit"], [type="button"], [type="reset"], [type="file"]), textarea, select';
 
+/** Marks a control that takes what was entered before hydration and reports it (TagInput). */
+const TAKES_ITS_OWN = '[data-cinder-takes-early-input]';
+
 /** The option a `<select>` shows before anyone touches it. */
 function servedIndex(select: HTMLSelectElement): number {
   const marked = Array.from(select.options).findIndex((option) => option.defaultSelected);
   return marked === -1 ? 0 : marked;
+}
+
+/**
+ * The text an untouched field shows for what the server wrote into it. A browser shows some values
+ * differently, such as a one-line input dropping a line break, and nobody typed that.
+ */
+function servedText(control: HTMLInputElement | HTMLTextAreaElement): string {
+  const probe = document.createElement(control instanceof HTMLInputElement ? 'input' : 'textarea');
+  if (probe instanceof HTMLInputElement) probe.type = control.type;
+  probe.value = control.defaultValue;
+  return probe.value;
 }
 
 function announce(control: Control, type: 'input' | 'change'): void {
@@ -42,9 +57,6 @@ function checkedAgain(box: HTMLInputElement): EarlyAnswer {
     if (box.type === 'radio' && !checked) return;
     box.checked = !checked;
     box.click();
-    // A switch takes a served answer as its own as it hydrates, so the first press undoes it and
-    // is refused; the second lands on the answer and reports it.
-    if (box.checked !== checked) box.click();
     box.checked = checked;
   };
 }
@@ -81,10 +93,10 @@ function held(control: Control): string {
   return isChoice(control) ? String(control.checked) : control.value;
 }
 
-/** What the server's HTML gave it. */
+/** What it holds when nobody has touched the server's HTML. */
 function served(control: Control): string {
   if (control instanceof HTMLSelectElement) return String(servedIndex(control));
-  return isChoice(control) ? String(control.defaultChecked) : control.defaultValue;
+  return isChoice(control) ? String(control.defaultChecked) : servedText(control);
 }
 
 function answerAgain(control: Control): EarlyAnswer {
@@ -93,9 +105,42 @@ function answerAgain(control: Control): EarlyAnswer {
 }
 
 /**
+ * The field a control is part of: the outermost root a component marked for itself, so a duration's
+ * number and unit are one field. A control in no such root is its own.
+ */
+function fieldOf(control: Control, form: Element): Element {
+  let field: Element = control;
+  let root = control.closest('[data-cinder-adopt]');
+  while (root && form.contains(root)) {
+    field = root;
+    root = root.parentElement?.closest('[data-cinder-adopt]') ?? null;
+  }
+  return field;
+}
+
+/**
+ * Reads now, and answers with the step that enters again every field with a changed control in it:
+ * all of that field's controls, since a number means nothing without its unit, and every menu
+ * before any text, so a number is read in the unit that was chosen for it.
+ */
+function read(
+  form: Element,
+  controls: Control[],
+  changed: (control: Control) => boolean,
+): EarlyAnswer {
+  const fields = new Set(controls.filter(changed).map((control) => fieldOf(control, form)));
+  const whole = controls.filter((control) => fields.has(fieldOf(control, form)));
+  const isMenu = (control: Control): number => (control instanceof HTMLSelectElement ? 0 : 1);
+  const answers = whole.sort((first, second) => isMenu(first) - isMenu(second)).map(answerAgain);
+  return () => {
+    for (const answer of answers) answer();
+  };
+}
+
+/**
  * Going back or reloading, a browser may write the old answers into the controls after the script
- * has started, and says nothing. Once the page is shown, whatever differs from what the form drew is
- * entered, so that what it shows is what it sends.
+ * has started, and says nothing. No control hears of that, so once the page is shown, whatever
+ * differs from what the form drew is entered: what it shows is what it sends.
  */
 function watchRestore(form: Element): void {
   const [navigation] = performance.getEntriesByType('navigation');
@@ -103,13 +148,12 @@ function watchRestore(form: Element): void {
   if (navigation === undefined || !('type' in navigation)) return;
   if (navigation.type !== 'back_forward' && navigation.type !== 'reload') return;
   const controls = Array.from(form.querySelectorAll<Control>(CONTROLS));
-  const drawn = controls.map(held);
+  const drawn = new Map(controls.map((control) => [control, held(control)]));
   window.addEventListener(
     'pageshow',
     () => {
-      controls.forEach((control, index) => {
-        if (control.isConnected && held(control) !== drawn[index]) answerAgain(control)();
-      });
+      const present = controls.filter((control) => control.isConnected);
+      read(form, present, (control) => held(control) !== drawn.get(control))();
     },
     { once: true },
   );
@@ -128,7 +172,7 @@ function cursorKeeper(form: Element): () => void {
 }
 
 export type EarlyAnswers = {
-  /** Enters every answer again, for the fields to take. */
+  /** Enters the early answers again, for the fields to take. */
   enter(): void;
   /** Run once the fields have drawn what they took. */
   settle(): void;
@@ -137,14 +181,13 @@ export type EarlyAnswers = {
 /** Reads the answers in the server's form. A form that was never served has none. */
 export function readEarlyAnswers(form: Element | null): EarlyAnswers {
   if (form === null) return { enter: () => {}, settle: () => {} };
-  const answers = Array.from(form.querySelectorAll<Control>(CONTROLS))
-    .filter((control) => held(control) !== served(control))
-    .map(answerAgain);
+  const left = Array.from(form.querySelectorAll<Control>(CONTROLS)).filter(
+    (control) => !control.matches(TAKES_ITS_OWN),
+  );
+  const enter = read(form, left, (control) => held(control) !== served(control));
   const restoreCursor = cursorKeeper(form);
   return {
-    enter: () => {
-      for (const answer of answers) answer();
-    },
+    enter,
     settle: () => {
       restoreCursor();
       watchRestore(form);

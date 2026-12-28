@@ -564,6 +564,7 @@
       bind:this={inputElement}
       {...rest}
       {...{ [UNHYDRATED_ATTRIBUTE]: mounted ? undefined : '' }}
+      data-cinder-takes-early-input
       name={mounted ? undefined : name}
       id={resolvedId}
       type="text"

@@ -248,6 +248,8 @@ test('a reload serves Submit disabled, whatever it was before', async ({ page })
 
   await expect(submitOf(page, 'answers')).toBeDisabled();
   await page.locator('#answers-4_name').press('Enter');
+  // The form with no button of its own holds its Enter with a hidden one.
+  await page.locator('#lone-4_note').press('Enter');
   await afterPendingRequests(page);
   expect(posts).toEqual([]);
 });
@@ -293,7 +295,8 @@ test('a validator that cannot load says so', async ({ page }) => {
   await page.locator('#answers-4_name').fill('Ada');
   await submitOf(page, 'answers').click();
 
-  await expect(form(page, 'answers')).toContainText('could not load');
+  await expect(form(page, 'answers')).toContainText('could not load. Reload the page');
+  await expect(form(page, 'answers')).toContainText('will be lost');
   await expect(form(page, 'answers')).not.toContainText('Invalid JSON Schema');
   expect(posts).toEqual([]);
 });
