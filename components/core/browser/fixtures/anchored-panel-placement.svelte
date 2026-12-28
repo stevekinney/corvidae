@@ -63,7 +63,9 @@
       <SpeedDial direction={placement as unknown as 'left'} aria-label="Quick actions">
         {#snippet trigger()}+{/snippet}
         {#each ['Create', 'Upload', 'Share it', 'Archive'] as label (label)}
-          <SpeedDial.Action {label} onclick={() => {}}>{label.charAt(0)}</SpeedDial.Action>
+          <SpeedDial.Action {label} onclick={() => {}}>
+            {#snippet icon()}{label.charAt(0)}{/snippet}
+          </SpeedDial.Action>
         {/each}
       </SpeedDial>
     {:else}

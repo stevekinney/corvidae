@@ -142,9 +142,9 @@
     }
     const requested = direction as 'left' | 'right';
     const choose = () => {
-      const trigger = getTriggerElement();
-      if (!trigger) return;
-      const around = trigger.getBoundingClientRect();
+      const triggerElement = getTriggerElement();
+      if (!triggerElement) return;
+      const around = triggerElement.getBoundingClientRect();
       const { clientWidth, clientHeight } = document.documentElement;
       // The offset, and the 8px the panel is kept inside the screen.
       const spent = getSpacingOffset() + 8;
