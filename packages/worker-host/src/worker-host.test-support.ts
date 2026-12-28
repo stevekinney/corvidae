@@ -1,10 +1,12 @@
 import {
   applyWorkerPairing,
+  decideWorkerPosition,
   observeWorkerPairing,
   type WorkerPairingAuthority,
   type WorkerPairingCommand,
   type WorkerPairingRecord,
   type WorkerPairingStore,
+  type WorkerPositionRequest,
 } from '@lostgradient/backchannel/worker-contracts';
 import { MemoryStorage, type Storage } from '@lostgradient/storage';
 
@@ -12,6 +14,7 @@ import { decodeEnrollmentRecord, type EnrollmentRecord } from './enrollment-reco
 import { ENROLLMENT_STORAGE_KEY } from './enrollment-store.ts';
 import type {
   WorkerBindingConfiguration,
+  WorkerCallRecorder,
   WorkerController,
   WorkerCredential,
   WorkerEnrollmentConfirmation,
@@ -20,6 +23,7 @@ import type {
   WorkerSecretStore,
 } from './types.ts';
 import { createWorkerBinding } from './worker-binding.ts';
+import { WORKER_POSITION_STORAGE_KEY } from './worker-position.ts';
 
 /** The refused authority a test expects of a session. */
 export function closed(
@@ -72,7 +76,11 @@ export type Kind =
   | 'readGeneration'
   | 'observe'
   | 'send'
-  | 'createCredential';
+  | 'position'
+  | 'createCredential'
+  /** The home's position row, counted apart from the enrollment's. */
+  | 'positionRead'
+  | 'positionWrite';
 
 /** `lost` performs the effect and then fails, as a lost response or a crash after it does. */
 export type Fault = Readonly<{ kind: Kind; at: number; mode: 'fail' | 'lost' }>;
@@ -115,14 +123,32 @@ export type Faults = ReturnType<typeof createFaults>;
 function faultStorage(base: MemoryStorage, faults: Faults): Storage {
   return {
     capabilities: () => base.capabilities(),
-    get: (key) => faults.run('read', () => base.get(key)),
+    get: (key) =>
+      faults.run(key === WORKER_POSITION_STORAGE_KEY ? 'positionRead' : 'read', () =>
+        base.get(key),
+      ),
     put: (key, value) => base.put(key, value),
     delete: (key) => base.delete(key),
     scan: (prefix, options) => base.scan(prefix, options),
     batch: (operations) => base.batch(operations),
     conditionalBatch: (conditions, operations) =>
-      faults.run('write', () => base.conditionalBatch(conditions, operations)),
+      faults.run(
+        operations.some(({ key }) => key === ENROLLMENT_STORAGE_KEY) ? 'write' : 'positionWrite',
+        () => base.conditionalBatch(conditions, operations),
+      ),
     [Symbol.dispose]: () => undefined,
+  };
+}
+
+/** Records a call for a test that is not about positions: every one is accepted. */
+export function acceptingEveryPosition(storage: Storage): WorkerCallRecorder {
+  return async (conditions, operations) => {
+    try {
+      const written = await storage.conditionalBatch!([...conditions], [...operations]);
+      return written ? { ok: true } : { ok: false, code: 'conflict' };
+    } catch {
+      return { ok: false, code: 'storage_unavailable' };
+    }
   };
 }
 
@@ -142,6 +168,9 @@ export function createControlPlane(clock: () => number, origin = ORIGIN) {
   const bindings = new Map<string, { revision: number; record: WorkerPairingRecord }>();
   const keys = new Map<string, string>();
   const sent: WorkerPairingCommand[] = [];
+  /** Where each installation's home stands, and every position that was presented. */
+  const positions = new Map<string, { attemptId: string; count: number; marker: string }>();
+  const presented: WorkerPositionRequest[] = [];
   const state = {
     ownerId: OWNER,
     grantExpiresAt: GRANT_END,
@@ -223,7 +252,10 @@ export function createControlPlane(clock: () => number, origin = ORIGIN) {
     }
     const result = await applyWorkerPairing(pairings, command, authority, clock());
     if (!result.ok) return { ok: false };
-    if (command.kind === 'start') keys.set(credential!.keyId, credential!.secret);
+    if (command.kind === 'start') {
+      keys.set(credential!.keyId, credential!.secret);
+      positions.delete(command.installationId);
+    }
     if (replacement) keys.set(replacement.keyId, replacement.secret);
     if (command.kind === 'start' && state.autoConfirm) await ownerConfirms(command.installationId);
     return { ok: true };
@@ -254,6 +286,23 @@ export function createControlPlane(clock: () => number, origin = ORIGIN) {
         };
       }),
     send: (command, proof) => faults.run('send', () => apply(command, proof)),
+    position: (request, credential) =>
+      faults.run('position', async () => {
+        presented.push(request);
+        const { installationId, attemptId, count, marker, mode } = request;
+        const record = bindings.get(installationId)?.record;
+        if (
+          record?.state !== 'active' ||
+          record.attemptId !== attemptId ||
+          record.keyId !== credential.keyId ||
+          !proves(credential)
+        )
+          return undefined;
+        const decision = decideWorkerPosition(positions.get(installationId), request);
+        if (decision === 'moved' && mode === 'take')
+          positions.set(installationId, { attemptId, count, marker });
+        return { accepted: decision !== 'refused' };
+      }),
   };
 
   return {
@@ -261,6 +310,8 @@ export function createControlPlane(clock: () => number, origin = ORIGIN) {
     bindings,
     keys,
     sent,
+    positions,
+    presented,
     state,
     controller,
     ownerConfirms,

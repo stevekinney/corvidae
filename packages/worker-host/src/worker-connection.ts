@@ -16,6 +16,9 @@
  * - **One record per operation, one call per step.** A `sending` record and its step's marker are on
  *   disk before `send`, so neither a later run of the operation nor a workflow retry, which is a new
  *   operation of the same step, asks the provider again, in this process or another.
+ * - **An older copy of this home sends nothing it has forgotten,** where the controller can tell: each
+ *   record is written with the home's next position, and nothing is sent until the controller has
+ *   accepted that position (`worker-position.ts` says what this misses).
  *
  * @module worker-connection
  */
@@ -51,6 +54,7 @@ import {
 } from './model-call-record.ts';
 import { encodeModelStep, modelStepKey } from './operation-step.ts';
 import { samePairing, type WorkerPairingIdentity } from './pairing-identity.ts';
+import type { WorkerCallRecorder, WorkerCallRecording } from './types.ts';
 
 /** One request of the controller, version 1. Every field is a claim this machine checks. */
 export type WorkerConnectionRequest = Readonly<{
@@ -164,6 +168,11 @@ export type WorkerConnectionPorts = Readonly<{
   calls: Readonly<{
     /** The binding's adapter: it survives process death and has `conditionalBatch`. */
     storage: Storage;
+    /**
+     * The binding's `recordCall`, over the same storage: it writes a call's record with the home's
+     * next position, and answers `ok` only once the controller has accepted that position.
+     */
+    record: WorkerCallRecorder;
     /** Which Run or execution an operation belongs to, which a Weft task does not say. */
     identity(
       operationId: string,
@@ -563,8 +572,10 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
 
   /**
    * Makes this run the live one of its operation and writes its record and its step's marker, both
-   * or neither. Answers instead with what an earlier or concurrent run has, `ambiguous` when another
-   * operation holds the step, or `disconnected` when the write failed.
+   * or neither, with the home's next position, which the controller must then accept. Answers
+   * instead with what an earlier or concurrent run has, `ambiguous` when another operation holds the
+   * step, `disconnected` when the write failed or the controller could not be asked, or `denied` when
+   * this home is refused.
    */
   async function claimOperation(
     request: WorkerConnectionRequest,
@@ -582,9 +593,9 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
     const bytes = encodeModelCallRecord(sending);
     const key = modelCallKey(operationId);
     const stepKey = modelStepKey(operationId);
-    let written: boolean;
+    let recorded: WorkerCallRecording;
     try {
-      written = await storage.conditionalBatch!(
+      recorded = await calls.record(
         [
           { key, expectedValue: null },
           { key: stepKey, expectedValue: null },
@@ -597,9 +608,18 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
     } catch {
       return disconnected;
     }
-    if (written) {
+    if (recorded.ok) {
       progress.sending = { record: sending, bytes };
       return undefined;
+    }
+    // Whether anything was written is unknown, so what is there stays and reads as ambiguous.
+    if (recorded.code === 'storage_unavailable') return disconnected;
+    if (recorded.code !== 'conflict') {
+      progress.sending = { record: sending, bytes };
+      await forget(progress);
+      const unasked =
+        recorded.code === 'controller_unavailable' || recorded.code === 'secret_unavailable';
+      return unasked ? disconnected : denied;
     }
     // Another process or attempt wrote first, so this run is not the live one and has no record.
     ours.delete(operationId);

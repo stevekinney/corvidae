@@ -46,6 +46,7 @@ import {
   type WorkerProviderCall,
 } from './worker-connection.ts';
 import {
+  acceptingEveryPosition,
   approving,
   barrier,
   createFaults,
@@ -454,8 +455,9 @@ export async function createEnrolledMachine(options: Readonly<{ storage?: Storag
   const callFaults = createFaults();
   const records = options.storage ?? new MemoryStorage();
   /** The connection Activities of one process. A restart is new ones over the same storage. */
-  const processOf = (life: { alive: boolean }) =>
-    createWorkerConnectionActivities({
+  const processOf = (life: { alive: boolean }) => {
+    const storage = processStorage(records, callFaults, () => life.alive);
+    return createWorkerConnectionActivities({
       activities: [
         {
           name: 'model.generate',
@@ -473,7 +475,8 @@ export async function createEnrolledMachine(options: Readonly<{ storage?: Storag
       connections: async () => state.registry,
       eligibility: () => eligibility,
       calls: {
-        storage: processStorage(records, callFaults, () => life.alive),
+        storage,
+        record: acceptingEveryPosition(storage),
         identity: (operationId) => state.identity(operationId),
         async publish(event) {
           if (!life.alive) throw new Error('This process is dead.');
@@ -482,6 +485,7 @@ export async function createEnrolledMachine(options: Readonly<{ storage?: Storag
         },
       },
     });
+  };
   let life = { alive: true };
   let connections = processOf(life);
 

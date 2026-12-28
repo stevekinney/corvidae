@@ -1,4 +1,4 @@
-import { storageConditionalBatch, type Storage } from '@lostgradient/storage';
+import { storageConditionalBatch, type BatchOperation, type Storage } from '@lostgradient/storage';
 
 import {
   decodeEnrollmentRecord,
@@ -54,10 +54,14 @@ export function createEnrollmentStore(
     return loaded;
   }
 
-  /** Replaces exactly the record that was read. A newer write refuses this one. */
+  /**
+   * Replaces exactly the record that was read, with `operations` in the same batch. A newer write
+   * refuses this one.
+   */
   async function write(
     previous: LoadedEnrollment,
     contents: EnrollmentContents,
+    operations: readonly BatchOperation[] = [],
   ): Promise<LoadedEnrollment & { record: EnrollmentRecord }> {
     const record: EnrollmentRecord = {
       ...contents,
@@ -69,7 +73,7 @@ export function createEnrollmentStore(
       storageConditionalBatch(
         storage,
         [{ key: ENROLLMENT_STORAGE_KEY, expectedValue: previous.bytes }],
-        [{ type: 'put', key: ENROLLMENT_STORAGE_KEY, value: bytes }],
+        [{ type: 'put', key: ENROLLMENT_STORAGE_KEY, value: bytes }, ...operations],
       ),
     );
     if (!committed) throw new Refusal('conflict');

@@ -28,6 +28,7 @@ function answering(answer: unknown): WorkerController {
     readGeneration: async () => 0,
     observe: async () => answer as WorkerControllerView,
     send: async () => answer as { ok: boolean },
+    position: async () => answer as { accepted: boolean },
   };
 }
 

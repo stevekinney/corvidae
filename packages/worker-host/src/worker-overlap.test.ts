@@ -4,6 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import { ENROLLMENT_STORAGE_KEY } from './enrollment-store.ts';
 import {
   admit,
   approving,
@@ -56,7 +57,7 @@ function holdRead(installation: Installation, at: number) {
   Object.assign(installation.storage, {
     get: async (key: string) => {
       const value = await get(key);
-      if ((reads += 1) === at) await gate.pause();
+      if (key === ENROLLMENT_STORAGE_KEY && (reads += 1) === at) await gate.pause();
       return value;
     },
   });

@@ -30,3 +30,4 @@ export {
   type WorkerProviderCall,
 } from './worker-connection.ts';
 export { createWorkerHost, type WorkerHost } from './worker-host.ts';
+export { WORKER_POSITION_STORAGE_KEY, decodeWorkerPosition } from './worker-position.ts';
