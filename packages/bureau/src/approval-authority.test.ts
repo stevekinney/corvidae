@@ -49,6 +49,15 @@ async function refusalOf(work: Promise<unknown>): Promise<string | undefined> {
   return ((await rejectionOf(work)) as { code?: string }).code;
 }
 
+const untilCanceled = (bureau: Bureau, runId: string): Promise<void> =>
+  waitUntil(
+    async () => {
+      const task = await bureau.tasks.get(runId);
+      return task?.status === 'canceled';
+    },
+    { message: 'the task to end as canceled' },
+  );
+
 const auditedDecisions = async (bureau: Bureau, runId: string): Promise<string[]> =>
   ((await bureau.internals.auditTrail?.query({ runId })) ?? [])
     .map((record) => record.type)
@@ -646,9 +655,7 @@ describe('a run nobody may answer', () => {
       await bureau.internals.approvals!.closeUnanswerable();
       working.resolve();
 
-      await waitUntil(async () => (await bureau.tasks.get(runId))?.status === 'canceled', {
-        message: 'the task to end as canceled',
-      });
+      await untilCanceled(bureau, runId);
       expect(bureau.reviews.list()).toEqual([]);
       expect(charges).toEqual([]);
     });
@@ -684,9 +691,7 @@ describe('a run nobody may answer', () => {
 
     expect(answer).toBe('closed');
     expect(bureau.reviews.list()).toEqual([]);
-    await waitUntil(async () => (await bureau.tasks.get(runId))?.status === 'canceled', {
-      message: 'the task to end as canceled',
-    });
+    await untilCanceled(bureau, runId);
   });
 
   it('waits when who answers cannot be read as it asks', async () => {

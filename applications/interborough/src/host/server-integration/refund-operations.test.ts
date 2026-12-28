@@ -860,9 +860,8 @@ describe('refund operations', () => {
       const recorded = await ledger.get(refundId);
       expect(recorded?.reviewId).toBe(`approval:${recorded?.existingRunId}:reviewed-call`);
       // An API key made the request, so the run it reserves counts as begun by one.
-      expect(
-        (await bureau.internals.taskRegistry.record(recorded!.existingRunId!))?.startedBy,
-      ).toBe('api-key');
+      const reserved = await bureau.internals.taskRegistry.record(recorded!.existingRunId!);
+      expect(reserved?.startedBy).toBe('api-key');
       expect(await bureau.reviews.get(recorded!.reviewId!)).toMatchObject({
         kind: 'tool-approval',
         runId: recorded!.existingRunId,

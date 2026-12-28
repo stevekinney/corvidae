@@ -1211,28 +1211,17 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     );
   }
 
-  async function updateSchedule(
-    scheduleId: string,
-    update: DurableScheduleUpdate,
-    guard?: ScheduleRevisionGuard,
-    allowRetainedSessionAgentMismatch = false,
-  ): Promise<true | undefined> {
-    if (!runtime.durable) return undefined;
-    refuseWorkflowSchedule(scheduleId);
-    // The caller owns `update`, and a `workflowInput` in it is any JSON value: read it as it was
-    // given, not as it is after the first await.
-    update = structuredClone(update);
-    // Who asks is read with it, before the first await, for the audit entry written after the commit.
-    const actor = actorNow(guard?.actor);
-    const givenStarter = guard?.startedBy;
-    const editor = editorOfActor(actor?.principal);
+  /** Which target of a schedule `update` changes: the agent's run or the workflow. Refuses both at once. */
+  function changesOf(update: DurableScheduleUpdate): {
+    readonly changesRun: boolean;
+    readonly changesTarget: boolean;
+  } {
     if (update.overlap !== undefined && update.overlap !== 'skip' && update.overlap !== 'allow') {
       throw new BureauError(
         `overlap policy '${String(update.overlap)}' is not supported by Bureau; only 'skip' and 'allow' are offered`,
         'BAD_REQUEST',
       );
     }
-    const engine = runtime.durable.engine;
     if (update.continueChat === true && update.sessionId !== undefined) {
       throw new BureauError('"continueChat" and "sessionId" cannot both be given', 'BAD_REQUEST');
     }
@@ -1252,6 +1241,26 @@ export function createScheduleOperations<D extends AgentDefinitions>(
         'BAD_REQUEST',
       );
     }
+    return { changesRun, changesTarget };
+  }
+
+  async function updateSchedule(
+    scheduleId: string,
+    update: DurableScheduleUpdate,
+    guard?: ScheduleRevisionGuard,
+    allowRetainedSessionAgentMismatch = false,
+  ): Promise<true | undefined> {
+    if (!runtime.durable) return undefined;
+    refuseWorkflowSchedule(scheduleId);
+    // The caller owns `update`, and a `workflowInput` in it is any JSON value: read it as it was
+    // given, not as it is after the first await.
+    update = structuredClone(update);
+    // Who asks is read with it, before the first await, for the audit entry written after the commit.
+    const actor = actorNow(guard?.actor);
+    const givenStarter = guard?.startedBy;
+    const editor = editorOfActor(actor?.principal);
+    const engine = runtime.durable.engine;
+    const { changesRun, changesTarget } = changesOf(update);
     // The stored state is read for what an edit of the run needs (its input, the overlap and the
     // revision it was written at), for the check that a recurring session is never combined with
     // overlapping fires, and for how its runs began when this edit may change that.

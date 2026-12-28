@@ -297,6 +297,10 @@ async function askOverA2A(host: Host, key: string | undefined, agent = 'payer') 
   return { taskId, reviewId };
 }
 
+/** What `answer` says, without its random identifiers, whose digits can spell an amount. */
+const wordsOf = (answer: unknown): string =>
+  JSON.stringify(answer).replaceAll(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, '');
+
 async function shareSetting(host: Host, record: Record<string, boolean> | null): Promise<void> {
   const { revision } = await host.bureau.settings.get();
   const changed = await host.bureau.settings.update(
@@ -383,7 +387,7 @@ describe('a call an A2A caller’s task waits on', () => {
     });
     const { result } = await rpc(host, '/bureau/a2a/payer', 'GetTask', { id: taskId }, key.secret);
     expect(result.status.state).toBe('TASK_STATE_COMPLETED');
-    expect(JSON.stringify(result)).not.toMatch(/charge-card|4242|approv|den(?:y|ied)|this card/i);
+    expect(wordsOf(result)).not.toMatch(/charge-card|4242|approv|den(?:y|ied)|this card/i);
     // The turn is over: the agent is not asked to go on.
     expect(model.requests).toHaveLength(asked);
   });
@@ -578,8 +582,10 @@ describe('a waiting call is canceled', () => {
 
     const read = (caller?: Caller) =>
       rpc(host, '/bureau/jsonrpc', 'bureau.reviews.get', { id: reviewId }, caller);
-    expect((await read()).result?.status).toBe('canceled');
-    expect((await read(key.secret)).error?.data?.httpStatus).toBe(404);
+    const own = await read();
+    expect(own.result?.status).toBe('canceled');
+    const theirs = await read(key.secret);
+    expect(theirs.error?.data?.httpStatus).toBe(404);
   });
 
   test('and stays canceled when its agent is shared again', async () => {
