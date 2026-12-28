@@ -359,6 +359,24 @@ for (const kind of Object.keys(lists) as List[]) {
   });
 }
 
+test('a docked picker narrowed to one option is no taller than it', async ({ page }) => {
+  const query = { kind: 'picker', surface: 'page', align: 'center', placement: 'bottom' } as const;
+  await openPanel(page, 390, query);
+  const panel = page.locator(lists.picker.panel);
+  await expect(panel).toHaveAttribute('data-cinder-sheet', 'docked');
+  await paintedBoxes(page, lists.picker.panel);
+  await page.keyboard.type('no such option');
+  await expect(panel.getByRole('option')).toHaveCount(0);
+  await paintedBoxes(page, lists.picker.panel);
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('number 30');
+  await expect(panel.getByRole('option')).toHaveCount(1);
+  await paintedBoxes(page, lists.picker.panel);
+  const sheet = (await panel.boundingBox())!;
+  const option = (await panel.getByRole('option').boundingBox())!;
+  expect(sheet.y + sheet.height - (option.y + option.height)).toBeLessThanOrEqual(10);
+});
+
 for (const placement of ['up', 'down', 'left', 'right'] as const) {
   for (const align of ['start', 'end'] as const) {
     for (const width of [320, 390]) {

@@ -405,10 +405,12 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
                     const scroller = panel.querySelector(`.${SCROLLER_CLASS}`) ?? panel;
                     const { scrollTop } = scroller;
                     panel.style.maxBlockSize = 'none';
+                    const holder = scroller === panel ? null : scroller.parentElement;
+                    // Cleared first, so an earlier measure never holds this one open.
+                    if (holder && holder !== panel) holder.style.removeProperty('min-block-size');
                     const floor = getAnchoredOverlayListFloor(panel);
                     // A sheet takes its height from its stylesheet, which never sees the style
                     // written here, so the floor goes on what holds the list inside it.
-                    const holder = scroller.parentElement;
                     if (panel.hasAttribute('data-cinder-sheet') && holder && holder !== panel) {
                       holder.style.minBlockSize = `${getAnchoredOverlayListFloor(holder)}px`;
                     }
