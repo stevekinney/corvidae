@@ -685,9 +685,13 @@
   );
   function openDeployment(installationId: string): void {
     const deployment = personalDeployment(installationId);
-    router.navigate(
-      `/health/workers?${new URLSearchParams({ tab: 'deployments', deployment }).toString()}`,
-    );
+    const search = new URLSearchParams({ tab: 'deployments', deployment }).toString();
+    // Kept on this page, or the router would take the focus from the card as it finishes. Asked for
+    // again at the address it already has, it leaves Back nothing to step through.
+    router.navigate(`/health/workers?${search}`, {
+      keep: true,
+      replace: router.search.toString() === search,
+    });
     // The address may be the one that is open already, with Advanced closed since.
     advancedOpen = true;
     requestedDeployment = deployment;

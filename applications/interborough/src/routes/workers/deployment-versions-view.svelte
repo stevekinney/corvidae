@@ -74,15 +74,27 @@
   // person who has gone on.
   $effect(() => {
     if (requested === undefined) return;
-    const heading = [...(list?.children ?? [])]
-      .find((card) => card instanceof HTMLElement && card.dataset['deployment'] === requested)
-      ?.querySelector<HTMLElement>('h3');
+    const card = [...(list?.children ?? [])].find(
+      (each) => each instanceof HTMLElement && each.dataset['deployment'] === requested,
+    );
+    const heading = card?.querySelector<HTMLElement>('h3');
     if (heading) {
       heading.tabIndex = -1;
-      heading.focus();
+      heading.focus({ preventScroll: true });
+      // From its top, because what a person came for is at its end.
+      card?.scrollIntoView({ block: 'start' });
     }
     onRequestMet?.();
   });
+
+  /**
+   * Brings an action reached by keyboard wholly into view. A browser leaves one that shows in part
+   * where it is, under the edge of a table that scrolls sideways.
+   */
+  function revealAction(event: FocusEvent): void {
+    if (event.target instanceof HTMLElement && event.target.matches(':focus-visible'))
+      event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
 
   const ROLE_LABEL = { current: 'Current', ramping: 'Ramping', none: '' } as const;
 </script>
@@ -225,7 +237,7 @@
                     {/if}
                   </Table.Cell>
                   <Table.Cell>
-                    <div class="weft-deployment__actions">
+                    <div class="weft-deployment__actions" onfocusin={revealAction}>
                       {#if adminGate.disabled}
                         <Tooltip text={adminGate.title ?? ''}>
                           <Button variant="ghost" size="sm" disabled label="Drain" />

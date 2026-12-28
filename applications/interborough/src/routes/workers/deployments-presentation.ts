@@ -87,7 +87,7 @@ export function removalBlockedReason(
   const label = `${version.deploymentName}/${version.buildId}`;
   if (version.state === 'removed') return `Build ${label} is already removed.`;
   if (version.state !== 'draining') {
-    return `Build ${label} is ${version.state}, so it is not draining. Drain it first; only a draining build can be removed.`;
+    return "this build isn't draining. Drain it first.";
   }
   if (version.executionReferences > 0) {
     const count = version.executionReferences;

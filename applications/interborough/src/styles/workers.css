@@ -751,6 +751,16 @@
   gap: var(--cinder-space-1);
 }
 
+/* Clear of the table's scroll fade, with room for the focus ring. */
+.weft-deployment__actions button {
+  scroll-margin-inline: var(--cinder-space-4);
+}
+
+/* Room above a card that is scrolled to. */
+.weft-deployment {
+  scroll-margin-block-start: var(--cinder-space-4);
+}
+
 .weft-deployment__blocked {
   margin: var(--cinder-space-1) 0 0;
   max-width: 28rem;

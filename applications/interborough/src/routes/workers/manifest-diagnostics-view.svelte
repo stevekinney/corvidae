@@ -3,7 +3,7 @@
 
   import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
   import { formatRelativeTime, truncateId } from '~/src/lib/format/index.ts';
-  import { markUnprinted } from '~/src/lib/plain-text.ts';
+  import { isPlainText, markUnprinted } from '~/src/lib/plain-text.ts';
   import PanelFault from './panel-fault.svelte';
   import {
     compareDeploymentManifests,
@@ -33,6 +33,11 @@
   const comparisons = $derived(compareDeploymentManifests(diagnostics));
   /** What a refused program called itself, which nobody has checked. */
   const sent = (words: string | undefined): string => markUnprinted(words ?? 'Unknown');
+  const marked = $derived(
+    rejections.some(({ workerId, queue, deploymentName, buildId }) =>
+      [workerId, queue, deploymentName, buildId].some((words) => !isPlainText(words ?? '')),
+    ),
+  );
 </script>
 
 <section class="weft-manifest-diagnostics" aria-labelledby="manifest-diagnostics-heading">
@@ -127,6 +132,11 @@
           {/each}
         </Table.Body>
       </Table>
+      {#if marked}
+        <p class="weft-manifest-diagnostics__note">
+          {markUnprinted('\0')} marks a hidden or control character the program sent.
+        </p>
+      {/if}
     {/if}
 
     <details class="weft-manifest-diagnostics__accepted">
