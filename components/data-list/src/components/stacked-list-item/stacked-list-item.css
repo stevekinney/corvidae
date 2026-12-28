@@ -881,6 +881,15 @@
       .cinder-stacked-list-item__status:has(*) {
       margin-inline-end: var(--cinder-space-3);
     }
+
+    /* A `wrapMeta` row moves its status into line two only once the script runs. Until then its
+       details start where they will afterwards, under the status. */
+    .cinder-stacked-list-item--lines.cinder-stacked-list-item--wrap-meta[data-cinder-phone-width='viewport'].cinder-stacked-list-item--status-leading:not(
+        .cinder-stacked-list-item--status-inline
+      ):has(.cinder-stacked-list-item__line-two:not(.cinder-stacked-list-item__error))
+      .cinder-stacked-list-item__details {
+      grid-column: status / trailing-start;
+    }
   }
 
   /* The generic narrow rule predates lines, whose body wrapper is flattened into this grid. Keep a
