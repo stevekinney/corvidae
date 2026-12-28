@@ -811,12 +811,12 @@
       "owner": "Bureau AG-UI",
       "reason": "Chat runs and reconnects use AG-UI. The same mount serves retained child settlements as JSON after cancellation.",
       "expressions": [
-        "attach send(`${AG_UI_PATH}/threads/${encodeURIComponent(threadId)}/run`, { headers: { accept: 'text/event-stream', ...(lastAttachCursor === undefined ? {} : { 'Last-Event-ID': lastAttachCursor }), }, ...(signal === undefined ? {} : { signal }), })",
+        "attach send(`${AG_UI_PATH}/threads/${encodeURIComponent(threadId)}/run`, { headers: { accept: 'text/event-stream', ...(lastAttachCursor === undefined ? {} : { 'Last-Event-ID': lastAttachCursor }), }, signal: signal === undefined ? reader.signal : AbortSignal.any([signal, reader.signal]), })",
         "cancelRun send(`${AG_UI_PATH}/runs/${encoded}/cancel`, { method: 'POST', })",
         "cancelRun send(`${AG_UI_PATH}/runs/${encoded}/child-settlements`)",
         "cancelRun send(`${AG_UI_PATH}/runs/${encoded}`, { headers: { accept: 'text/event-stream' } })",
-        "createChatRunWiring sha256:9238ce369b120c5370eb4b3baffbaf1a6038db66881277faa453bab98f7b706e",
-        "createChatRunWiring sha256:9238ce369b120c5370eb4b3baffbaf1a6038db66881277faa453bab98f7b706e",
+        "createChatRunWiring sha256:a92a4e28bff81917a64fcf127b79202c8e56a1543c43f681893d7b368f3a47aa",
+        "createChatRunWiring sha256:a92a4e28bff81917a64fcf127b79202c8e56a1543c43f681893d7b368f3a47aa",
         "startEvents send(`${AG_UI_PATH}/agents/${encodeURIComponent(options.agentName())}/run`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'text/event-stream' }, body: JSON.stringify(input), signal: gate.signal, })"
       ]
     },
