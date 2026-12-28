@@ -1,44 +1,44 @@
 {
   "issue": "COR-3673",
   "branch": "steve/cor-3673-anchored-panels",
-  "checkedAt": "93f630b1b54f54e85124829aef7b294662b64d7c",
+  "checkedAt": "ca1f153bee8a2d67cdd6a0b886508f0b8560b788",
   "briefVersion": "196f0a088790",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "anchored-panel-placement.playwright.ts, 'a long popover stays in one place': 10 of the 13 rows fail on 5f1bd644d9, all pass on the branch. The 3 exact-centre rows are ties that happen to hold still there."
+      "evidence": "anchored-panel-placement.playwright.ts, 'a long popover stays in one place': 13 rows pass; 10 fail on main."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "Sweep on a Sprite, 6912 popover and tooltip cases per tree: 17 move and 516 leave the screen on main; none moves, leaves the screen or covers its trigger on the branch."
+      "evidence": "Sweep of 6912 popover and tooltip cases: none moves, leaves the screen or covers its trigger. Amendment points 1 to 4: 'stays with its trigger as its dialog scrolls', 'typing in a list leaves its field clear', 'a speed dial holds still on the screen' and 'a tall panel near the top stays beside its trigger' pass; the unfixed head fails 74 of the 166 cases."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "Same spec, 'every control of a calendar can be pressed', with touch at 320x640 and 390x640. Days are narrower than the touch target at 320px, and a calendar with room on neither side covers its field."
+      "evidence": "Same spec, 'every control of a calendar can be pressed' at 320, 390 and 1280. Days are narrower than the touch target at 320px; a calendar with room on neither side covers its field."
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "Same spec, 'with no room beside its trigger goes above or below', popover and tooltip on the page, in a Modal and in a Drawer at 320 and 390px."
+      "evidence": "Same spec, 'with no room beside its trigger goes above or below'."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "Same spec, 'a hover card opened in a modal or drawer is painted above it'; fails on main."
+      "evidence": "Same spec, 'a hover card opened in a modal or drawer is painted above it'."
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "Sweep compared with main: 6110 settle the same; 269 that were fine on main differ, listed in the pull request: squeezed panels are now full width, and side panels inside the 8px inset now go below."
+      "evidence": "Every difference from main is listed in the pull request; 269 sweep cases that were fine on main differ, 6110 settle the same."
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "The #2102 entry under 0.44.0 is still true; four entries added after it."
+      "evidence": "Six entries under 0.44.0 describe the final behavior; the other entries are unchanged."
     }
   ]
 }
