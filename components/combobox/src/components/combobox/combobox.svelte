@@ -1185,7 +1185,7 @@
       widthMode="match-anchor"
       {sheetBelow}
       portalScopeClass={classNames('cinder-combobox', className)}
-      class="cinder-combobox__panel"
+      class="cinder-combobox__panel cinder-anchored-fits-space"
       onExitComplete={() => {
         panelMounted = false;
       }}

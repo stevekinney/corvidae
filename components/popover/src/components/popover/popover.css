@@ -26,6 +26,13 @@
     inline-size: max-content;
   }
 
+  /* A list's panel is capped at the room beside its field, so its content has to shrink with it
+     and scroll, not be clipped. */
+  .cinder-popover.cinder-anchored-fits-space:not([data-cinder-sheet]) {
+    display: flex;
+    flex-direction: column;
+  }
+
   .cinder-popover:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow), var(--cinder-shadow-lg);

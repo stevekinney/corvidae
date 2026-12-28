@@ -601,7 +601,7 @@
     closeOnEscape={false}
     widthMode={contentSized ? 'content' : 'match-anchor'}
     {sheetBelow}
-    class="cinder-select__panel"
+    class="cinder-select__panel cinder-anchored-fits-space"
     onExitComplete={() => {
       panelMounted = false;
     }}

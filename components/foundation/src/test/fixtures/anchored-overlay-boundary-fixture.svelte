@@ -16,6 +16,7 @@
     anchorGeneration?: number;
     widthMode?: 'content' | 'match-anchor';
     placement?: 'bottom-start' | 'left' | 'right-start';
+    panelClass?: string | undefined;
   }
 
   let {
@@ -27,6 +28,7 @@
     anchorGeneration = 0,
     widthMode = 'content',
     placement = 'bottom-start',
+    panelClass,
   }: Props = $props();
 
   let anchor = $state<HTMLButtonElement | null>(null);
@@ -60,7 +62,7 @@
 
 <div bind:this={boundary} data-testid="boundary">
   <button bind:this={anchor} type="button">Anchor</button>
-  <div bind:this={panel} data-testid="panel" style={overlay.positionStyle}>
+  <div bind:this={panel} data-testid="panel" class={panelClass} style={overlay.positionStyle}>
     Panel
     <span bind:this={arrow} data-testid="arrow" style={overlay.arrowStyle}></span>
   </div>

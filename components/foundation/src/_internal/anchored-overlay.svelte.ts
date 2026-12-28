@@ -48,6 +48,8 @@ export type AnchoredOverlayOptions = {
   lockPlacement?: () => boolean;
 };
 
+const FITS_AVAILABLE_SPACE_CLASS = 'cinder-anchored-fits-space';
+const COVERS_ANCHOR_CLASS = 'cinder-anchored-covers-anchor';
 const DEFAULT_PLACEMENT: Placement = 'bottom-start';
 const DEFAULT_OFFSET = 8;
 const DEFAULT_SHIFT_PADDING = 8;
@@ -308,8 +310,14 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
     const arrowPadding = options.arrowPadding?.() ?? DEFAULT_ARROW_PADDING;
     const arrow = options.arrow?.();
     const arrowVisible = options.arrowVisible?.() ?? Boolean(arrow);
-    const sizeEnabled = options.size?.() ?? false;
-    const sizeMaxBlockSize = options.sizeMaxBlockSize?.() ?? '100%';
+    // Two classes a component puts on a panel it cannot pass options for, because Popover draws it:
+    // a list shrinks to the room it has, and a calendar may cover its trigger in a dialog.
+    const fitsAvailableSpace = panel.classList.contains(FITS_AVAILABLE_SPACE_CLASS);
+    const coversAnchor =
+      panel.classList.contains(COVERS_ANCHOR_CLASS) && panel.closest('dialog') !== null;
+    const sizeEnabled = fitsAvailableSpace || (options.size?.() ?? false);
+    const sizeMaxBlockSize =
+      options.sizeMaxBlockSize?.() ?? (fitsAvailableSpace ? '100vh' : '100%');
     const widthMode = options.widthMode?.() ?? 'content';
     const strategyOverride = options.strategy?.();
     const boundary = options.boundary?.() ?? undefined;
@@ -325,6 +333,7 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         autoUpdate,
         computePosition,
         flip,
+        limitShift,
         offset: offsetMiddleware,
         size: sizeMiddleware,
         shift,
@@ -350,9 +359,10 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
               ...(fallbackPlacements
                 ? { fallbackPlacements }
                 : // A panel beside its trigger that fits on neither side, as on a phone, goes
-                  // below or above it instead.
+                  // below or above it instead. Only its side counts: one that is too tall to
+                  // centre on its trigger stays beside it, and `shift` moves it onto the screen.
                   /^(left|right)/.test(activePlacement)
-                  ? { fallbackAxisSideDirection: 'end' as const }
+                  ? { crossAxis: false, fallbackAxisSideDirection: 'end' as const }
                   : {}),
             }),
           );
@@ -375,14 +385,15 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
             }),
           );
         }
+        // A dialog cannot be scrolled to a calendar that fits neither above nor below its field,
+        // so that one covers the field and stays whole. The limiter keeps it touching the field,
+        // so it leaves the screen with it when the dialog scrolls.
+        const coverAnchor = coversAnchor && /^(top|bottom)/.test(activePlacement);
         middleware.push(
           shift({
             ...getAnchoredOverlayCollisionOptions(boundary, shiftPadding),
-            // A dialog cannot be scrolled to a panel that fits neither above nor below its
-            // trigger, as a calendar on a phone, so that one covers the trigger and stays whole.
-            crossAxis:
-              shiftCrossAxis ||
-              (panel.closest('dialog') !== null && /^(top|bottom)/.test(activePlacement)),
+            crossAxis: shiftCrossAxis || coverAnchor,
+            ...(coverAnchor && !shiftCrossAxis ? { limiter: limitShift({ mainAxis: false }) } : {}),
           }),
         );
         if (arrowVisible && arrow) {

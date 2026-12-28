@@ -86,6 +86,7 @@ mock.module('@floating-ui/dom', () => ({
   flip: (options: unknown) => ({ name: 'flip', options, fn: () => ({}) }),
   offset: (options: unknown) => ({ name: 'offset', options, fn: () => ({}) }),
   shift: (options: unknown) => ({ name: 'shift', options, fn: () => ({}) }),
+  limitShift: (options: unknown) => ({ options }),
   size: (options: unknown) => ({ name: 'size', options, fn: () => ({}) }),
 }));
 
@@ -443,22 +444,32 @@ describe('anchored overlay collision options', () => {
     expect(flipPadding).toBe(shiftPadding);
   });
 
+  // Only a panel that asks to may cover its trigger, only in a dialog, and only as far as
+  // still touching it.
   test.each([
-    ['bottom-start', true, true],
-    ['bottom-start', false, false],
-    ['left', true, false],
+    ['bottom-start', true, 'cinder-anchored-covers-anchor', true],
+    ['bottom-start', true, undefined, false],
+    ['bottom-start', false, 'cinder-anchored-covers-anchor', false],
+    ['left', true, 'cinder-anchored-covers-anchor', false],
   ] as const)(
-    'a %s panel, in a dialog %s, may be moved over its trigger: %s',
-    async (placement, inDialog, expected) => {
+    'a %s panel, in a dialog %s, with class %s, may be moved over its trigger: %s',
+    async (placement, inDialog, panelClass, expected) => {
       const target = inDialog
         ? document.body.appendChild(document.createElement('dialog'))
         : document.body;
-      render(AnchoredOverlayBoundaryFixture, { target, props: { placement } });
+      render(AnchoredOverlayBoundaryFixture, { target, props: { placement, panelClass } });
       await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
       const computeOptions = computePositionSpy.mock.calls[0]?.[2] as
-        { middleware?: Array<{ name?: string; options?: { crossAxis?: boolean } }> } | undefined;
+        | {
+            middleware?: Array<{
+              name?: string;
+              options?: { crossAxis?: boolean; limiter?: unknown };
+            }>;
+          }
+        | undefined;
       const shift = computeOptions?.middleware?.find((entry) => entry.name === 'shift');
       expect(shift?.options?.crossAxis).toBe(expected);
+      expect(shift?.options?.limiter !== undefined).toBe(expected);
     },
   );
 

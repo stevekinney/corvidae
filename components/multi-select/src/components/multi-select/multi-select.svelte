@@ -163,6 +163,9 @@
     placement: () => (direction === 'up' ? 'top-start' : 'bottom-start'),
     offset: () => 4,
     widthMode: () => 'match-anchor',
+    // The list shrinks to the room on its side of the field and scrolls there.
+    size: () => true,
+    sizeMaxBlockSize: () => '100vh',
   });
   const panelPortalAttachment = createPortalAttachment({
     // Escaping to `document.body` unconditionally would render the panel BEHIND a
