@@ -9,6 +9,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet, tick } from 'svelte';
 
 import { setupHappyDom } from '@lostgradient/testing';
+import { quietFor } from '@lostgradient/testing/wait-until';
 
 setupHappyDom();
 
@@ -191,6 +192,37 @@ describe('a blocked composer', () => {
     },
   );
 });
+
+test.each([
+  { focus: 'in the text box', announced: [] },
+  { focus: 'elsewhere', announced: [BLOCKED_REASON] },
+])(
+  'the reason is read once with the focus $focus: by the focus, or by the live region (COR-3265)',
+  async ({ focus, announced }) => {
+    const view = render(ChatInput, { id: 'blocked-announced' });
+    const editor = await composerEditor(view.container);
+    if (focus === 'in the text box') editor.focus();
+    const region = view.container.querySelector('.chat-input-shell > [aria-live="polite"]')!;
+    const heard: string[] = [];
+    const listening = new MutationObserver(() => {
+      const text = region.textContent?.trim();
+      if (text) heard.push(text);
+    });
+    listening.observe(region, { childList: true, characterData: true, subtree: true });
+
+    await view.rerender({ status: { kind: 'blocked', reason: BLOCKED_REASON } });
+    await quietFor(200);
+    expect(heard).toEqual([...announced]);
+    const reads = document.activeElement?.textContent?.trim() === BLOCKED_REASON;
+    expect(document.activeElement !== document.body && reads).toBe(focus === 'in the text box');
+
+    // New words in a row that is there already move no focus, so they are announced.
+    await view.rerender({ status: { kind: 'blocked', reason: 'Sign in to chat' } });
+    await quietFor(200);
+    expect(heard).toEqual([...announced, 'Sign in to chat']);
+    listening.disconnect();
+  },
+);
 
 describe('the live composer', () => {
   test('shows the hint under the box, hides it for hint false, and a status replaces it', async () => {

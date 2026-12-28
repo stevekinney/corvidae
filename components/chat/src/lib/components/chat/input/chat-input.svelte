@@ -505,7 +505,7 @@
         const created = await module.createRichComposer(host, {
           markdown: untrack(() => value),
           label: untrack(() => resolvedComposerLabel),
-          readonly: untrack(() => disabled || paused),
+          readonly: untrack(() => boxDisabled || paused),
           onChange: handleEditorChange,
           onKeyDown: handleEditorKeyDown,
           onPaste: handleEditorPaste,
@@ -573,7 +573,7 @@
   }
 
   $effect(() => {
-    composer?.setReadonly(disabled || paused);
+    composer?.setReadonly(boxDisabled || paused);
   });
 
   // The editor's role and state, on the element that takes focus and keys.
@@ -589,7 +589,7 @@
       role,
       'aria-label': resolvedComposerLabel,
       'aria-multiline': textbox ? 'true' : undefined,
-      'aria-disabled': disabled ? 'true' : undefined,
+      'aria-disabled': boxDisabled ? 'true' : undefined,
       'aria-describedby': shortcutDescriptionId,
       'aria-placeholder': textbox ? resolvedPlaceholder || undefined : undefined,
       'aria-expanded':
@@ -598,7 +598,7 @@
       'aria-activedescendant': composerAriaActiveDescendant,
       'aria-autocomplete': composerAriaAutocomplete,
       // A paused editor is read-only and keeps focus; a disabled one leaves the tab order.
-      tabindex: disabled ? undefined : '0',
+      tabindex: boxDisabled ? undefined : '0',
     };
     for (const [attribute, attributeValue] of Object.entries(attributes)) {
       if (attributeValue === undefined) element.removeAttribute(attribute);
@@ -622,9 +622,9 @@
   });
 
   /** Focus the editor now, or as soon as it is ready. */
-  function focusEditor(): void {
+  function focusEditor(caret?: 'end'): void {
     if (composer !== null) {
-      composer.focus();
+      composer.focus(caret);
       return;
     }
     focusWhenReady = true;
@@ -765,11 +765,13 @@
   // The visible status line is not a live region (one mounted with its text
   // is not reliably read), so a change is announced through the composer's.
   let announcedStatusText: string | undefined;
+  /** Whether focus is moving to the status's own words, which reads them. */
+  let statusReadByFocus = false;
   $effect(() => {
     const text = statusText;
     if (text === announcedStatusText) return;
     announcedStatusText = text;
-    if (text !== undefined) untrack(() => announcer.announce(text));
+    if (text !== undefined && !statusReadByFocus) untrack(() => announcer.announce(text));
   });
 
   // Derived state
@@ -934,6 +936,13 @@
   const stopOffered = $derived(sending && onstop !== undefined && starting === undefined);
   const showStopButton = $derived(stopOffered && !(allowFollowUp && (liveFollowUps || canSubmit)));
   const showSideStopButton = $derived(stopOffered && !showStopButton);
+  /** Where a Stop the person pressed takes the focus, until the run has ended. */
+  let stopLeadsTo = $state<'textarea' | 'composer' | undefined>(undefined);
+  /**
+   * Whether the box takes no text. Once the person has pressed Stop it does again, though the host
+   * disables the composer until the run has ended: what they write is a draft, and Send waits.
+   */
+  const boxDisabled = $derived(disabled && !(stopOffered && stopLeadsTo !== undefined));
   // When the run ends, Stop goes away: the side button unmounts, and the main button turns back into
   // a Send that is disabled while the box is empty. If either held focus, hand focus to Send (or
   // the textarea while Send is disabled) before it goes, so focus is not dropped to the body. While
@@ -941,29 +950,47 @@
   // The same update turns Send and the box on or off, and one that is off takes no focus, so the
   // choice is made after it.
   //
-  // A Stop pressed by the keyboard leads to the textarea, where a second press sends nothing. One
-  // pressed by a click or a tap never does, because focus there opens a phone's keyboard: with
-  // nothing to send, the composer itself holds the focus until it goes elsewhere.
-  let stopPressedBy: 'keyboard' | 'pointer' | undefined;
-  function pressStop(event: MouseEvent): void {
-    // A click that a key makes counts no presses.
-    stopPressedBy = event.detail === 0 ? 'keyboard' : 'pointer';
-    onstop?.();
+  // A Stop the person pressed doesn't wait for that. One pressed by a key or a mouse leads to the
+  // textarea at once, so what they type next is written there and is no shortcut of the page's. A
+  // finger or a pen never does, because focus there opens a phone's keyboard: the composer itself
+  // holds the focus until it goes elsewhere. A press nothing tells the kind of counts as a finger's.
+
+  /** What went down on Stop last: a key, or the type of a pointer. The click itself needn't say. */
+  let stopPress: string | undefined;
+  function noteStopPress(event: PointerEvent | KeyboardEvent): void {
+    const onStop = event.target instanceof Element && event.target.closest('[data-stop]') !== null;
+    stopPress = !onStop ? undefined : 'pointerType' in event ? event.pointerType : 'keyboard';
   }
-  function holdFocus(): void {
+  async function pressStop(): Promise<void> {
+    const target = stopPress === 'keyboard' || stopPress === 'mouse' ? 'textarea' : 'composer';
+    stopPress = undefined;
+    stopLeadsTo = target;
+    onstop?.();
+    await tick();
+    moveFocusTo(target);
+  }
+  function moveFocusTo(target: 'textarea' | 'composer'): void {
+    if (status?.kind === 'blocked' || isComposerNoticeStatus(status)) return;
+    if (target === 'textarea') {
+      focusEditor('end');
+      return;
+    }
     const form = formElement;
     if (form === null) return;
+    formattingOpen = false;
+    if (document.activeElement === form) return;
     form.tabIndex = -1;
     form.addEventListener('blur', () => form.removeAttribute('tabindex'), { once: true });
     form.focus({ preventScroll: true });
   }
   async function handFocusOn(): Promise<void> {
-    const pressedBy = stopPressedBy;
+    const target = stopLeadsTo;
     await tick();
     if (status?.kind === 'blocked' || isComposerNoticeStatus(status)) return;
-    const sendable = sendButtonRef?.hasAttribute('disabled') === false;
-    if (showStopButton || (sendable && pressedBy !== 'keyboard')) sendButtonRef?.focus();
-    else if (pressedBy === 'pointer') holdFocus();
+    // The Stop pressed may be the one that goes, and another take Send's place until the run ends.
+    if (target !== undefined) moveFocusTo(target);
+    else if (showStopButton) sendButtonRef?.focus();
+    else if (sendButtonRef?.hasAttribute('disabled') === false) sendButtonRef.focus();
     else focusEditor();
   }
   $effect.pre(() => {
@@ -973,10 +1000,10 @@
       if (stopButton !== null && document.activeElement === stopButton) void handFocusOn();
     }
     if (!showStopButton && send !== null && send.hasAttribute('data-stop')) {
-      if (document.activeElement === send && (!canSubmit || stopPressedBy === 'keyboard'))
+      if (document.activeElement === send && (!canSubmit || untrack(() => stopLeadsTo)))
         void handFocusOn();
     }
-    if (!stopOffered) stopPressedBy = undefined;
+    if (!stopOffered) stopLeadsTo = undefined;
   });
 
   const sendLabel = $derived(
@@ -1014,9 +1041,11 @@
   // row's reason, so that it is not dropped to the body, and never to a button: the person may
   // still be typing, and the Enter meant for the message would press it.
   $effect.pre(() => {
-    if (blocked === undefined) return;
-    if (untrack(() => formElement)?.contains(document.activeElement) !== true) return;
-    void focusBlockedRow();
+    // Focus on the reason reads it out, so the live region then leaves it out.
+    statusReadByFocus =
+      blocked !== undefined &&
+      untrack(() => formElement)?.contains(document.activeElement) === true;
+    if (statusReadByFocus) void focusBlockedRow();
   });
   async function focusBlockedRow(): Promise<void> {
     await tick();
@@ -1087,7 +1116,7 @@
   function handleSendButtonClick(event: MouseEvent): void {
     if (!showStopButton) return;
     event.preventDefault();
-    pressStop(event);
+    void pressStop();
   }
 
   function isValidType(file: File): boolean {
@@ -1806,7 +1835,7 @@
    */
   export function applyFormat(format: ChatComposerFormat): void {
     const editor = composer;
-    if (editor === null || disabled || paused) return;
+    if (editor === null || boxDisabled || paused) return;
     if (format === 'link') openLinkPopover(editor);
     else editor.toggle(format);
   }
@@ -2038,6 +2067,8 @@
       {action}
       onsubmit={handleSubmit}
       data-formatting-open={formattingOpen || undefined}
+      onpointerdowncapture={noteStopPress}
+      onkeydowncapture={noteStopPress}
       onfocusin={handleFocusIn}
       onfocusout={handleFocusOut}
       onpaste={handlePaste}
@@ -2076,7 +2107,7 @@
                 size="sm"
                 aria-label={button.label}
                 aria-keyshortcuts={button.keyshortcuts}
-                disabled={disabled || paused || sendBlocked}
+                disabled={boxDisabled || paused || sendBlocked}
                 onmousedown={(event: MouseEvent) => event.preventDefault()}
                 onclick={() => applyFormat(button.format)}
               >
@@ -2233,10 +2264,10 @@
       <!-- svelte-ignore a11y_no_noninteractive_tabindex: disabled drafts scroll in this named region -->
       <div
         class="chat-input-editor-container"
-        role={disabled ? 'region' : undefined}
-        aria-label={disabled ? resolvedComposerLabel : undefined}
-        tabindex={disabled ? 0 : undefined}
-        data-disabled={disabled || undefined}
+        role={boxDisabled ? 'region' : undefined}
+        aria-label={boxDisabled ? resolvedComposerLabel : undefined}
+        tabindex={boxDisabled ? 0 : undefined}
+        data-disabled={boxDisabled || undefined}
       >
         <!-- The placeholder is drawn under the editor while it is empty, and while its engine
              loads; the editor names it to assistive technology with `aria-placeholder`. -->
@@ -2246,7 +2277,7 @@
         <div
           bind:this={editorHost}
           class="chat-input-editor"
-          data-disabled={disabled || undefined}
+          data-disabled={boxDisabled || undefined}
           data-paused={paused || undefined}
           data-ready={composer !== null || undefined}
         ></div>
@@ -2340,7 +2371,7 @@
               label={labels.stop}
               aria-label={labels.stopGenerating}
               aria-describedby={shortcutDescriptionId}
-              onclick={pressStop}
+              onclick={() => void pressStop()}
             >
               {#snippet leadingIcon()}<Square class="cinder-icon-sm" />{/snippet}
             </Button>
@@ -2520,9 +2551,7 @@
       0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 
-  /* The box itself, and the message of a blocked one, take focus only by script, and the ring above
-   * is theirs: neither draws a second. */
-  .chat-input:focus,
+  /* The message of a blocked box takes focus only by script, and the ring above is its own. */
   .chat-input-blocked-reason:focus {
     outline: none;
   }
@@ -2556,6 +2585,14 @@
       outline: var(--cinder-ring-width) solid Highlight;
       outline-offset: 1px;
     }
+  }
+
+  /* The box holds the focus itself after a Stop by touch. Nothing in it takes typing then, so no
+   * ring says it would. */
+  .chat-input:focus,
+  .chat-input[data-ready]:focus {
+    outline: none;
+    box-shadow: var(--cinder-shadow-md);
   }
 
   /* A notice above the box (offline, a restored draft, a blocking reason) is Cinder's Callout, one

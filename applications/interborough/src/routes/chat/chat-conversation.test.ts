@@ -2937,13 +2937,17 @@ describe('a stop before the run’s first event', () => {
     await sendMessage(container, 'Start');
     await waitFor(() => expect(starts).toHaveLength(1));
 
-    await fireEvent.click(await findByRole('button', { name: /stop/i }));
+    const stop = await findByRole('button', { name: /stop/i });
+    stop.focus();
+    await fireEvent.pointerDown(stop, { pointerType: 'mouse' });
+    await fireEvent.click(stop);
 
-    // The page says the turn is stopped, and its composer takes nothing: Enter sends no follow-up.
+    // The page says the turn is stopped, and its composer takes a draft: Enter sends no follow-up.
     await waitFor(() => expect(queryByText('Stopping…')).not.toBeNull());
-    const composer = composerEditorOf(container);
-    expect(composer?.getAttribute('aria-disabled')).toBe('true');
-    await fireEvent.keyDown(composer!, { key: 'Enter' });
+    expect(document.activeElement).toBe(composerEditorOf(container));
+    const composer = await typeInComposer(container, 'And the invoices');
+    await fireEvent.keyDown(composer, { key: 'Enter' });
+    expect(composerTextOf(container)).toBe('And the invoices');
     expect(stub.calls.map((call) => call.method)).not.toContain('bureau.contexts.input');
     expect(starts).toHaveLength(1);
     expect(cancels).toEqual([]);
@@ -2952,6 +2956,8 @@ describe('a stop before the run’s first event', () => {
 
     await waitFor(() => expect(cancels).toHaveLength(1));
     await waitFor(() => expect(queryByText('Stopping…')?.textContent ?? null).toBeNull());
-    expect(composerEditorOf(container)?.hasAttribute('aria-disabled')).toBe(false);
+    // The draft waits for the person to send it.
+    expect(composerTextOf(container)).toBe('And the invoices');
+    expect(starts).toHaveLength(1);
   });
 });

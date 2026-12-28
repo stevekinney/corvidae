@@ -13,6 +13,7 @@ import {
   selectText,
   typeInto,
 } from '@lostgradient/testing/content-editable';
+import { quietFor } from '@lostgradient/testing/wait-until';
 import type { MessageInput } from '../conversation-model.ts';
 
 setupHappyDom();
@@ -234,15 +235,18 @@ describe('ChatInput', () => {
     expect(document.activeElement).toBe(stop());
   });
 
-  // A click made by a key has a `detail` of 0, and one made by a mouse or a finger counts the presses.
-  test.each([
-    { by: 'the keyboard', detail: 0, value: '', lands: 'the text box' },
-    { by: 'the keyboard', detail: 0, value: 'ready', lands: 'the text box' },
-    { by: 'a click or a tap', detail: 1, value: '', lands: 'the composer' },
-    { by: 'a click or a tap', detail: 1, value: 'ready', lands: 'Send' },
-  ])(
-    'Stop pressed by $by with "$value" typed leaves the focus on $lands (COR-3265)',
-    async ({ detail, value, lands }) => {
+  const presses = [
+    { by: 'the keyboard', down: { key: 'Enter' }, lands: 'the text box' },
+    { by: 'a mouse', down: { pointerType: 'mouse' }, lands: 'the text box' },
+    { by: 'a finger', down: { pointerType: 'touch' }, lands: 'the composer' },
+    { by: 'a pen', down: { pointerType: 'pen' }, lands: 'the composer' },
+    { by: 'something unknown', down: undefined, lands: 'the composer' },
+  ];
+  test.each(
+    presses.flatMap((press) => ['', 'ready'].map((value) => Object.assign({ value }, press))),
+  )(
+    'Stop pressed by $by with "$value" typed leads the focus to $lands (COR-3265)',
+    async ({ down, value, lands }) => {
       const props = {
         id: 'stop-pressed',
         sending: true,
@@ -256,20 +260,36 @@ describe('ChatInput', () => {
       const stop = rendered.container.querySelector<HTMLButtonElement>(
         'button[aria-label="Stop generating"]',
       )!;
-      stop.focus();
-      await fireEvent.click(stop, { detail });
-      await rendered.rerender({ ...props, allowFollowUp: false, disabled: true });
-      await tick();
-      await rendered.rerender({ ...props, sending: false, disabled: false });
-      await tick();
-
-      const send = rendered.container.querySelector('button[aria-label="Send message"]');
+      const form = rendered.container.querySelector('form')!;
       const places = new Map<Element | null, string>([
         [editor, 'the text box'],
-        [rendered.container.querySelector('form'), 'the composer'],
-        [send, 'Send'],
+        [form, 'the composer'],
       ]);
+      stop.focus();
+      if (down !== undefined) {
+        if ('key' in down) await fireEvent.keyDown(stop, down);
+        else await fireEvent.pointerDown(stop, down);
+      }
+      // The host turns the composer off in the press itself, so this Stop goes away under the focus.
+      let turnedOff: Promise<void> | undefined;
+      await rendered.rerender({
+        onstop: () => {
+          turnedOff = rendered.rerender({ allowFollowUp: false, disabled: true });
+        },
+      });
+      await fireEvent.click(stop);
+      await turnedOff;
+      await quietFor(20);
+      expect(stop.isConnected).toBe(false);
+      // At once, before the run has ended, and the box takes what is typed there.
       expect(places.get(document.activeElement)).toBe(lands);
+      expect(editor.getAttribute('contenteditable')).toBe('true');
+      expect(form.querySelector<HTMLButtonElement>('[data-chat-send]')!.type).toBe('button');
+
+      await rendered.rerender({ ...props, sending: false, disabled: false });
+      await tick();
+      expect(places.get(document.activeElement)).toBe(lands);
+      if (lands === 'the composer') expect(form.hasAttribute('data-formatting-open')).toBe(false);
 
       // The bar that may take the composer's place then takes the focus from any of them.
       await rendered.rerender({

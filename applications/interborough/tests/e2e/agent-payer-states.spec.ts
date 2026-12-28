@@ -188,13 +188,22 @@ for (const refusal of ['payer not in use', 'agent deleted'] as const) {
 }
 
 for (const width of [390, 1280]) {
-  // A click leaves the text box alone, because focus there opens a phone's keyboard.
-  for (const by of ['keyboard', 'click', 'tap'] as const) {
-    test(`Stop by ${by} in a chat whose agent can go on focuses the text box only from the keyboard, at ${width} pixels`, async ({
+  // What is typed after a Stop by keyboard or mouse is a message, from the first letter: "c" alone is
+  // the shortcut of a new chat. A tap leaves the text box alone, because focus there opens a phone's
+  // keyboard. Playwright can't tap in Firefox.
+  for (const [by, draft] of [
+    ['keyboard', ''],
+    ['keyboard', 'Check the'],
+    ['click', ''],
+    ['click', 'Check the'],
+    ['tap', ''],
+    ['tap', 'Check the'],
+  ] as const) {
+    test(`Stop by ${by} with "${draft}" typed ${by === 'tap' ? 'opens no keyboard and draws no ring' : 'goes on in the text box'}, at ${width} pixels`, async ({
       browser,
       request,
     }) => {
-      const id = `stop-${by}-${width}`;
+      const id = `stop-${by}-${draft === '' ? 'empty' : 'draft'}-${width}`;
       const { origin, close } = await prepare(request, '/codex-chat/origin', id);
       const context = await browser.newContext({
         viewport: { width, height: 900 },
@@ -209,17 +218,41 @@ for (const width of [390, 1280]) {
         await composer.press('Enter');
         await expect(stop).toBeVisible();
         await openChatOf(page);
-        if (by === 'keyboard') await stop.press('Enter');
-        else if (by === 'tap') await stop.tap();
-        else await stop.click();
-        await expect(stop).toHaveCount(0);
-        await expect(composer).toBeEditable();
-        if (by === 'keyboard') await expect(composer).toBeFocused();
-        else {
-          // It is held by the composer, which opens no keyboard, and not dropped to the page.
-          await expect(page.locator('form.chat-input')).toBeFocused();
-          await expect(composer).not.toBeFocused();
+        const chat = page.url();
+        await composer.click();
+        await page.keyboard.type(draft);
+        // The caret is not where the draft goes on.
+        await page.keyboard.press('Home');
+        const form = page.locator('form.chat-input');
+        await expect(form).toHaveAttribute('data-formatting-open');
+
+        if (by === 'tap') {
+          await stop.tap();
+          await expect(form).toBeFocused();
+          await expect(stop).toHaveCount(0);
+          await expect(form).toBeFocused();
+          await expect(form).not.toHaveAttribute('data-formatting-open');
+          const drawn = () =>
+            form.evaluate((element) => {
+              const { boxShadow, outlineStyle } = getComputedStyle(element);
+              return `${boxShadow} ${outlineStyle}`;
+            });
+          const held = await drawn();
+          await form.evaluate((element: HTMLElement) => element.blur());
+          // It looks as it does with no focus at all, and unlike a box that takes typing.
+          await expect.poll(drawn).toBe(held);
+          await composer.focus();
+          await expect.poll(drawn).not.toBe(held);
+          return;
         }
+        if (by === 'keyboard') await stop.press('Enter');
+        else await stop.click();
+        await page.keyboard.type('can');
+        await expect(stop).toHaveCount(0);
+        await page.keyboard.type(' you');
+        await expect(composer).toBeFocused();
+        await expect(composer).toHaveText(`${draft}can you`);
+        await expect(page).toHaveURL(chat);
       } finally {
         await context.close();
         await close();
