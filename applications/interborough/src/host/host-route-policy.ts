@@ -18,6 +18,7 @@ const routeAdmissions: Readonly<Record<string, HostRouteAdmission>> = {
   'POST /worker-pairing/v1/generation': 'worker-pairing',
   'POST /worker-pairing/v1/observe': 'worker-pairing',
   'POST /worker-pairing/v1/command': 'worker-pairing',
+  'POST /worker-pairing/v1/position': 'worker-pairing',
 };
 
 /** A live registered route and its policy; delegated routes enumerate their own child catalog. */
@@ -136,6 +137,7 @@ const routeClasses: Readonly<Record<string, WorkspaceOperationClass>> = {
   'POST /worker-pairing/v1/generation': 'deployment-operator',
   'POST /worker-pairing/v1/observe': 'deployment-operator',
   'POST /worker-pairing/v1/command': 'deployment-operator',
+  'POST /worker-pairing/v1/position': 'deployment-operator',
 };
 
 type HostHandler = (

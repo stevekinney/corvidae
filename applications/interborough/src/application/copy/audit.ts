@@ -255,6 +255,8 @@ export const AUDIT_EVENT_COPY = {
   changedWorkerKey: 'Changed a Worker’s key',
   revokedWorker: 'Revoked a Worker',
   refusedWorker: 'Refused a Worker',
+  /** Reads on into the target: "Refused an old copy of", "Worker 0b8f2c1e". */
+  refusedOldCopy: 'Refused an old copy of',
   workerCodeTarget: 'Pairing code',
   workerTarget: (installationId: string): string => `Worker ${installationId.slice(0, 8)}`,
   /** An event the page has no sentence for: the record's own type, in words. */

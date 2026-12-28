@@ -13,6 +13,7 @@
 import {
   applyWorkerPairing,
   decideWorkerPairing,
+  decideWorkerPosition,
   observeWorkerPairing,
   WorkerPairingStatusSchema,
   type WorkerPairingCommand,
@@ -89,7 +90,7 @@ type EnrollmentEvent = {
   readonly subject: string;
   readonly installationId?: string;
   readonly generation?: number;
-  readonly reason: 'requested' | 'code' | 'key' | 'administrator' | StartRefusal;
+  readonly reason: 'requested' | 'code' | 'key' | 'administrator' | 'old_copy' | StartRefusal;
 };
 
 type StartRefusal =
@@ -192,6 +193,17 @@ const pairingRow = z.strictObject({
   revoked: z.strictObject({ by: member, at: z.int(), count: z.int() }).optional(),
 });
 
+/**
+ * The last position accepted from an installation's home (COR-3663), beside its pairing row. One of
+ * an earlier attempt says nothing about this one.
+ */
+const positionRow = z.strictObject({
+  version,
+  attemptId: z.uuid(),
+  count: z.int().min(1),
+  marker: z.uuid(),
+});
+
 type CodeRow = z.infer<typeof codeRow>;
 type PairingRow = z.infer<typeof pairingRow>;
 type Held<Row> = { readonly key: string; readonly bytes: Uint8Array; readonly row: Row };
@@ -203,6 +215,8 @@ const principalKey = (owner: string): string =>
 const codePrefix = `${WORKER_ENROLLMENT_PREFIX}code:`;
 const pairingPrefix = `${WORKER_ENROLLMENT_PREFIX}pairing:`;
 const pairingKey = (installationId: string): string => `${pairingPrefix}${installationId}`;
+const positionKey = (installationId: string): string =>
+  `${WORKER_ENROLLMENT_PREFIX}position:${installationId}`;
 
 const encode = (row: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(row));
 const put = (key: string, row: unknown): BatchOperation => ({
@@ -594,6 +608,62 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     };
   }
 
+  /**
+   * Whether the home that presents this position may go on, or is an older copy of one that has run
+   * since. `take` keeps an accepted position, conditional on both rows it was judged from, so two
+   * hosts never accept different markers for one count. `compare` only answers. `undefined` for
+   * anyone `observe` would not answer, and for a pairing that isn't active. No clock is read.
+   */
+  async function position(
+    destination: Destination,
+    attemptId: string,
+    key: MachineKey,
+    presented: { readonly count: number; readonly marker: string },
+    mode: 'take' | 'compare',
+  ): Promise<{ readonly accepted: boolean } | undefined> {
+    if ((await scope()) !== destination.scopeId) return undefined;
+    const { installationId } = destination;
+    const next = { attemptId, count: presented.count, marker: presented.marker };
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const held = await read(pairingKey(installationId), pairingRow);
+      if (
+        held === undefined ||
+        !provedBy(held.row, key) ||
+        !sameDestination(held.row.record, destination) ||
+        held.row.record.attemptId !== attemptId ||
+        held.row.record.state !== 'active'
+      )
+        return undefined;
+      const { record, responsible } = held.row;
+      if ((await options.standing(responsible)) !== 'administrator')
+        throw new EnrollmentUnavailableError();
+      const stands = await read(positionKey(installationId), positionRow);
+      const decision = decideWorkerPosition(stands?.row, next);
+      if (decision === 'refused') {
+        if (mode === 'take')
+          await note({
+            type: 'worker.refused',
+            actor: responsible.owner,
+            subject: `worker:${installationId}`,
+            installationId,
+            generation: record.generation,
+            reason: 'old_copy',
+          });
+        return { accepted: false };
+      }
+      if (decision === 'same' || mode === 'compare') return { accepted: true };
+      const kept = await write(
+        [
+          { key: held.key, expectedValue: held.bytes },
+          { key: positionKey(installationId), expectedValue: stands?.bytes ?? null },
+        ],
+        [put(positionKey(installationId), { version: 1, ...next })],
+      );
+      if (kept) return { accepted: true };
+    }
+    throw new EnrollmentUnavailableError();
+  }
+
   /** `start` and its confirmation in one write, which also spends the code. */
   async function start(
     command: StartCommand,
@@ -698,6 +768,8 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
         [
           put(issued.key, { ...issued.row, spent: true, installationId }),
           put(pairing, row),
+          // Pairing again begins a new position, whatever the last one was.
+          { type: 'delete', key: positionKey(installationId) },
           ...(principal === undefined ? [put(principalName, { version: 1, principalId })] : []),
         ],
         issued.row.expiresAt,
@@ -804,6 +876,7 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     revoke,
     storedGeneration,
     observe,
+    position,
     start,
     exchange,
     connecting,

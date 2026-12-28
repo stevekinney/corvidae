@@ -356,6 +356,7 @@ test('two authenticated workspaces share definition names without sharing privat
     'POST /worker-pairing/v1/command worker-pairing',
     'POST /worker-pairing/v1/generation worker-pairing',
     'POST /worker-pairing/v1/observe worker-pairing',
+    'POST /worker-pairing/v1/position worker-pairing',
   ]);
   for (const actor of ['alice', 'bob', 'admin', 'grantee', 'foreign', 'removed']) {
     const response = await fetch(new URL('/host/api-keys/jsonrpc', a.host.url), {

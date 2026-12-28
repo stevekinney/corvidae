@@ -482,7 +482,7 @@ describe('check', () => {
   });
 
   test.each([
-    ['no such path', async () => undefined, 'inconclusive'],
+    ['no such path', async (): Promise<undefined> => undefined, 'inconclusive'],
     ['no answer', (): Promise<never> => Promise.reject(new Error('gone')), 'unreachable'],
   ] as const)('%s is no refusal', async (_name, position, controller) => {
     const installation = await enrolled();

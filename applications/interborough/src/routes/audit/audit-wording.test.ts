@@ -106,6 +106,18 @@ describe('the words of each kind of record', () => {
     }
   });
 
+  test('a refused older copy of a Worker’s home says so, and its title names the Worker', () => {
+    const installationId = '0b8f2c1e-0000-4000-8000-000000000001';
+    const detail = { installationId, reason: 'old_copy' };
+    const event = worded({ type: 'worker.refused', principal: 'team:admin', detail });
+    expect([event.actor.name, event.action, event.target, event.title]).toEqual([
+      'Interborough',
+      'Refused an old copy of',
+      'Worker 0b8f2c1e',
+      'Interborough refused an old copy of Worker 0b8f2c1e',
+    ]);
+  });
+
   test('missed runs are counted, and one is singular', () => {
     expect(
       worded({ type: 'schedule.missed', detail: { scheduleId: 's-1', missedCount: 3 } }).action,

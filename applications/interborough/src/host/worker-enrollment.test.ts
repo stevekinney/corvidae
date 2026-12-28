@@ -46,6 +46,7 @@ import {
   type World,
   type WorldOptions,
 } from './worker-enrollment.test-support.ts';
+import { createWorkerEnrollment } from './worker-enrollment.ts';
 import { pairedPeer, queueOf, upgradeAnswer } from './worker-presence.test-support.ts';
 import { provisionA2aKey } from './workspace-home.test-support.ts';
 
@@ -1719,6 +1720,7 @@ describe('AC12 the machine routes have their own admission', () => {
       'POST /worker-pairing/v1/command',
       'POST /worker-pairing/v1/generation',
       'POST /worker-pairing/v1/observe',
+      'POST /worker-pairing/v1/position',
     ]);
     // Nor is a paired Worker's own key asked about at the browser's address (COR-3273).
     const own = await pairedPeer(world, 'admin');
@@ -2004,6 +2006,272 @@ describe('AC8 await gaps: the storage deadline', () => {
     }
     const left = await world.record(client.installationId);
     expect(left!.record.state).toBe('confirmed');
+  });
+});
+
+describe('COR-3663: where a Worker’s home stands', () => {
+  const world = shared();
+  const at = (count: number, marker: string = crypto.randomUUID()) => ({ count, marker });
+
+  /** An installation that is active, and how to read the row its home’s position is kept in. */
+  async function active(on: World = world()) {
+    const { code, scopeId } = await on.code();
+    const client = peer(on, scopeId);
+    await client.pair(code);
+    return { client, key: `${ROWS}position:${client.installationId}` };
+  }
+
+  async function kept(on: World, key: string): Promise<unknown> {
+    const bytes = await on.storage().get(key);
+    return bytes === null ? null : JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  const refusals = async (on: World, installationId: string) => {
+    const events = await on.audit();
+    return events.filter(
+      ({ type, detail }) =>
+        type === 'worker.refused' &&
+        (detail as Record<string, unknown> | undefined)?.['installationId'] === installationId,
+    );
+  };
+
+  test('accepts and refuses by the rule, and keeps exactly what it accepted', async () => {
+    const { client, key } = await active();
+    const { attemptId } = client;
+    const pairing = `pairing:${client.installationId}`;
+    const before = await world().rows(pairing);
+    const first = at(1);
+    for (const [stands, accepted, holds] of [
+      [first, true, first],
+      [first, true, first],
+      [at(1), false, first],
+      [at(5), true, undefined],
+      [at(4), false, undefined],
+      [first, false, undefined],
+    ] as const) {
+      const held = await kept(world(), key);
+      const answer = await client.position(stands);
+      expect([answer.status, answer.text]).toEqual([200, JSON.stringify({ accepted })]);
+      const expected = accepted ? { version: 1, attemptId, ...stands } : held;
+      expect(await kept(world(), key)).toEqual(expected);
+      if (holds) expect(await kept(world(), key)).toMatchObject(holds);
+    }
+    // The pairing row beside it is untouched.
+    expect(await world().rows(pairing)).toEqual(before);
+  });
+
+  test('`compare` answers the same, keeps nothing and records nothing', async () => {
+    const { client, key } = await active();
+    const stands = at(3);
+    expect(await pluck(client.position(stands, 'compare'), 'json')).toEqual({ accepted: true });
+    expect(await kept(world(), key)).toBeNull();
+    await client.position(stands);
+    const writes = world().seams.writes;
+    for (const [asked, accepted] of [
+      [stands, true],
+      [at(4), true],
+      [at(3), false],
+      [at(2), false],
+    ] as const) {
+      expect(await pluck(client.position(asked, 'compare'), 'json')).toEqual({ accepted });
+    }
+    expect(await kept(world(), key)).toMatchObject(stands);
+    expect(world().seams.writes).toBe(writes);
+    expect(await refusals(world(), client.installationId)).toEqual([]);
+  });
+
+  test('a refusal is recorded for the audit log as an old copy', async () => {
+    const { client } = await active();
+    await client.position(at(2));
+    await client.position(at(1));
+    expect(await refusals(world(), client.installationId)).toMatchObject([
+      {
+        principal: 'team:admin',
+        detail: { installationId: client.installationId, reason: 'old_copy' },
+      },
+    ]);
+  });
+
+  test('a clock moved either way changes no answer', async () => {
+    await using on = await createWorld();
+    const { client } = await active(on);
+    const stands = at(2);
+    await client.position(stands);
+    for (const offset of [-30 * DAY, 30 * DAY]) {
+      on.clock.offset = offset;
+      expect(await pluck(client.position(stands), 'json')).toEqual({ accepted: true });
+      expect(await pluck(client.position(at(1)), 'json')).toEqual({ accepted: false });
+    }
+  });
+
+  test('pairing again begins afresh, over a damaged row as well', async () => {
+    const { client, key } = await active();
+    const pairAgain = async (generation: number) => {
+      await world().revoke(client.installationId);
+      const { code } = await world().code();
+      client.attemptId = crypto.randomUUID();
+      client.key = newKey();
+      expect(await pluck(client.start(code, generation), 'json')).toEqual({ ok: true });
+      expect(await kept(world(), key)).toBeNull();
+      expect(await pluck(client.claim(generation + 1), 'json')).toEqual({ ok: true });
+      expect(await pluck(client.position(at(1)), 'json')).toEqual({ accepted: true });
+    };
+    await client.position(at(9));
+    await pairAgain(1);
+    await world().storage().put(key, new TextEncoder().encode('{'));
+    await pairAgain(2);
+  });
+
+  test('a position kept for an earlier attempt refuses nothing', async () => {
+    const { client, key } = await active();
+    const earlier = { version: 1, attemptId: crypto.randomUUID(), ...at(9) };
+    await world()
+      .storage()
+      .put(key, new TextEncoder().encode(JSON.stringify(earlier)));
+    const stands = at(1);
+    expect(await pluck(client.position(stands), 'json')).toEqual({ accepted: true });
+    expect(await kept(world(), key)).toMatchObject({ attemptId: client.attemptId, ...stands });
+  });
+
+  test('a rotated key keeps the position', async () => {
+    const { client } = await active();
+    const stands = at(4);
+    await client.position(stands);
+    const next = newKey();
+    await client.rotate(next);
+    expect((await client.position(stands)).status).toBe(404);
+    client.key = next;
+    expect(await pluck(client.position(stands), 'json')).toEqual({ accepted: true });
+    expect(await pluck(client.position(at(3)), 'json')).toEqual({ accepted: false });
+  });
+
+  test('answers 404 to whom `observe` would, and for a pairing that is not active', async () => {
+    const { client, key } = await active();
+    const { code, scopeId } = await world().code();
+    const unclaimed = peer(world(), scopeId);
+    expect((await unclaimed.position(at(1))).status).toBe(404);
+    await unclaimed.start(code);
+    expect((await unclaimed.position(at(1))).status).toBe(404);
+    expect((await client.position(at(1), 'take', newKey())).status).toBe(404);
+    const wrong = { ...client.key, secret: `${client.key.secret}x` };
+    expect((await client.position(at(1), 'take', wrong)).status).toBe(404);
+    const body = { ...client.destination(), attemptId: client.attemptId, ...at(1), mode: 'take' };
+    for (const other of [
+      { attemptId: crypto.randomUUID() },
+      { scopeId: crypto.randomUUID() },
+      { installationId: crypto.randomUUID() },
+      { origin: `http://localhost:${world().port()}` },
+    ]) {
+      notFound(await machine(world(), 'position', { ...body, ...other }, proof(client.key)));
+    }
+    expect(await kept(world(), key)).toBeNull();
+    await world().revoke(client.installationId);
+    expect((await client.position(at(1))).status).toBe(404);
+  });
+
+  test('answers 400 to a body or proof the contract does not allow', async () => {
+    const { client, key } = await active();
+    const body = { ...client.destination(), attemptId: client.attemptId, ...at(1), mode: 'take' };
+    const { mode: _mode, ...modeless } = body;
+    for (const [sent, headers] of [
+      ['{', proof(client.key)],
+      [{ ...body, extra: true }, proof(client.key)],
+      [modeless, proof(client.key)],
+      [{ ...body, mode: 'force' }, proof(client.key)],
+      [{ ...body, count: 0 }, proof(client.key)],
+      [{ ...body, count: 1.5 }, proof(client.key)],
+      [{ ...body, count: Number.MAX_SAFE_INTEGER + 1 }, proof(client.key)],
+      [{ ...body, marker: 'one' }, proof(client.key)],
+      [JSON.stringify(body).replace('{', '{"count":9,'), proof(client.key)],
+      [body, {}],
+    ] as const) {
+      const answer = await machine(world(), 'position', sent, headers);
+      expect([answer.status, answer.text]).toEqual([400, '']);
+    }
+    expect(await kept(world(), key)).toBeNull();
+  });
+
+  test('answers 503 while storage, the row or the administrator cannot be read', async () => {
+    await using on = await createWorld();
+    const { client, key } = await active(on);
+    const stands = at(2);
+    await client.position(stands);
+    const unavailable = async () => {
+      expect((await client.position(at(3))).status).toBe(503);
+      expect((await client.position(at(3), 'compare')).status).toBe(503);
+    };
+    on.seams.failReads = true;
+    await unavailable();
+    on.seams.failReads = false;
+    for (const how of ['demoted', 'removed', 'failing'] as const) {
+      const restore = loseStanding(on, how);
+      await unavailable();
+      restore();
+    }
+    const original = (await on.storage().get(key))!;
+    for (const damaged of ['{', '{"version":2}', '{"version":1,"count":2}']) {
+      const bytes = new TextEncoder().encode(damaged);
+      await on.storage().put(key, bytes);
+      await unavailable();
+      expect(await on.storage().get(key)).toEqual(bytes);
+    }
+    await on.storage().put(key, original);
+    on.seams.failWrites = true;
+    expect((await client.position(at(3))).status).toBe(503);
+    on.seams.failWrites = false;
+    expect(await kept(on, key)).toMatchObject(stands);
+    expect(await refusals(on, client.installationId)).toEqual([]);
+  });
+
+  test('a write that loses is judged again once, then 503', async () => {
+    await using on = await createWorld();
+    const { client } = await active(on);
+    on.seams.loseWrites = 1;
+    expect(await pluck(client.position(at(1)), 'json')).toEqual({ accepted: true });
+    on.seams.loseWrites = 2;
+    expect((await client.position(at(2))).status).toBe(503);
+  });
+
+  test('two hosts on one storage never accept two markers for one count', async () => {
+    await using first = await createWorld();
+    const { client, key } = await active(first);
+    // The second host's own enrollment. A listener at another address refuses the pinned `Host`.
+    const second = createWorkerEnrollment({
+      storage: first.storage(),
+      now: first.clock.now,
+      standing: async () => 'administrator',
+      audit: async () => {},
+      presence: {
+        reserve() {},
+        disconnect() {},
+        read: async () => () => ({ state: 'offline', connections: [] }),
+      },
+    });
+    for (const count of [1, 2]) {
+      const [slower, faster] = [at(count), at(count)];
+      const gate = first.seams.hold('commit', 'position:');
+      const pending = client.position(slower);
+      await reached(gate, pending);
+      const { attemptId } = client;
+      expect(
+        await second.position(client.destination(), attemptId, client.key, faster, 'take'),
+      ).toEqual({ accepted: true });
+      gate.release();
+      expect(await pluck(pending, 'json')).toEqual({ accepted: false });
+      expect(await kept(first, key)).toMatchObject(faster);
+    }
+  });
+
+  test('a pairing revoked or replaced while it is judged keeps no position', async () => {
+    await using on = await createWorld();
+    const { client, key } = await active(on);
+    const gate = on.seams.hold('commit', 'position:');
+    const pending = client.position(at(1));
+    await reached(gate, pending);
+    await on.revoke(client.installationId);
+    gate.release();
+    expect(await pluck(pending, 'status')).toBe(404);
+    expect(await kept(on, key)).toBeNull();
   });
 });
 

@@ -481,8 +481,13 @@ function wordingOf(
       return workerWording(record, copy.changedWorkerKey);
     case 'worker.revoked':
       return workerWording(record, copy.revokedWorker);
-    case 'worker.refused':
-      return workerWording(record, copy.refusedWorker);
+    case 'worker.refused': {
+      if (text(record, 'reason') !== 'old_copy') return workerWording(record, copy.refusedWorker);
+      const worded = workerWording(record, copy.refusedOldCopy);
+      // The pane shows its title apart from the target, so the sentence ends with it here.
+      const sentence = `${lowerFirst(worded.action)} ${worded.target}`;
+      return { ...worded, title: `${copy.host} ${sentence}` };
+    }
     default:
       return undefined;
   }

@@ -221,7 +221,7 @@ describe('where a Worker’s home stands', () => {
   const request = { ...destination, attemptId, ...position, mode: 'take' } as const;
 
   test('the request and the answer are strict', () => {
-    for (const accepted of [request, { ...request, mode: 'compare', count: 1 }])
+    for (const accepted of [request, { ...request, mode: 'compare' as const, count: 1 }])
       expect(WorkerPositionRequestSchema.parse(accepted)).toEqual(accepted);
     for (const changed of [
       { count: 0 },
