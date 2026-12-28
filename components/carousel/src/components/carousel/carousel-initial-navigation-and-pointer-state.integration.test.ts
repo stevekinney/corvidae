@@ -49,7 +49,12 @@ describe('Carousel', () => {
     expect(articles[2]?.getAttribute('aria-hidden')).toBeNull();
     expect(articles[2]?.hasAttribute('inert')).toBe(false);
     expect(articles[0]?.style.order).toBe('1');
-    expect(articles[0]?.hasAttribute('data-cinder-collapsed')).toBe(true);
+    // With no script every slide is reachable, so none is served collapsed or put away (COR-3657).
+    for (const article of articles) {
+      expect(article.hasAttribute('data-cinder-collapsed')).toBe(false);
+      expect(article.hasAttribute('inert')).toBe(false);
+      expect(article.hasAttribute('aria-hidden')).toBe(false);
+    }
   });
 
   test('animates numeric wraps that are adjacent in physical order', async () => {

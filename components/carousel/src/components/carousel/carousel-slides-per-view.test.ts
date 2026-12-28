@@ -97,9 +97,15 @@ describe('slidesPerView', () => {
     expect(articles[3]?.hasAttribute('inert')).toBe(true);
   });
 
-  test("'auto' behaves like a single active slide", () => {
+  test("'auto' puts no slide away, since the row decides how many are in view", () => {
     const { container } = render(Carousel, { slides: fiveSlides, slidesPerView: 'auto' });
-    expectActiveSlide(container, 0);
+    const articles = [...container.querySelectorAll('article.cinder-carousel__slide')];
+    expect(articles).toHaveLength(fiveSlides.length);
+    for (const article of articles) {
+      expect(article.hasAttribute('inert')).toBe(false);
+      expect(article.hasAttribute('aria-hidden')).toBe(false);
+      expect(article.hasAttribute('data-cinder-collapsed')).toBe(false);
+    }
   });
 
   test('announces a slide range instead of a single labelled slide', () => {

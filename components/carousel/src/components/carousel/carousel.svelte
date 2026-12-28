@@ -155,6 +155,12 @@
   function isSlideInRange(index: number): boolean {
     return isInRangeOfAnchor(index, currentIndex);
   }
+  // With `'auto'` the number of slides in view is the row's to decide, so none is put away: every
+  // slide stays drawn and usable, and the row keeps the height of its tallest.
+  const collapses = $derived(mounted && slidesPerView !== 'auto');
+  function isSlideHidden(index: number): boolean {
+    return collapses && !isSlideInRange(index);
+  }
   // slidesPerView > 1 rotates a partial-width slide across the wrap boundary,
   // leaving a visible gap — unsupported in v1 (see the devWarn effect below).
   const effectiveLoop = $derived(loop && !isMultiView);
@@ -547,7 +553,7 @@
     settledIndex = nextIndex;
     visualIndex = nextIndex;
     if (nextIndex !== currentIndex && nextIndex >= 0 && nextIndex < clampedLength) {
-      transferFocusFromOutgoingSlide();
+      if (slidesPerView !== 'auto') transferFocusFromOutgoingSlide();
       activeIndex = nextIndex;
       const slide = slides[nextIndex];
       if (slide) onActiveIndexChange?.(nextIndex, slide);
@@ -693,7 +699,14 @@
     );
     let index =
       Math.abs(viewport.scrollLeft) >= 1 ? nearestVisibleSlideIndex(viewport) : currentIndex;
-    if (focused >= 0 && !isInRangeOfAnchor(focused, index)) index = focused;
+    // A slide that stays usable keeps its focus without becoming current.
+    if (focused >= 0 && slidesPerView !== 'auto' && !isInRangeOfAnchor(focused, index)) {
+      index = focused;
+    }
+    // A slide is focused only while it scrolls on its own, which ends here, so the row takes over.
+    if ([...viewport.children].includes(document.activeElement as Element)) {
+      viewport.focus({ preventScroll: true });
+    }
     // Focus that arrived before the script paused nothing, and autoplay would rotate away from it.
     if (focused >= 0 && autoplay) userPaused = true;
     if (index === currentIndex) return;
@@ -817,9 +830,9 @@
             role="group"
             aria-roledescription="slide"
             aria-label={`${index + 1} of ${slides.length}: ${slide.label}`}
-            aria-hidden={mounted && !isSlideInRange(index) ? 'true' : undefined}
-            inert={mounted && !isSlideInRange(index)}
-            data-cinder-collapsed={mounted && !isInteractionLayoutSlide(index) ? '' : undefined}
+            aria-hidden={isSlideHidden(index) ? 'true' : undefined}
+            inert={isSlideHidden(index)}
+            data-cinder-collapsed={collapses && !isInteractionLayoutSlide(index) ? '' : undefined}
             data-cinder-outside-view={!mounted && slidesPerView !== 'auto' && !isSlideInRange(index)
               ? ''
               : undefined}

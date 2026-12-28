@@ -32,7 +32,7 @@ Previous and Next are chevron buttons in gutters at the inline start and end of 
 
 ## Without a script
 
-The server HTML holds every slide in the row that already scrolls, so a page that never hydrates reaches each one by wheel, by touch, by the arrow keys from the focused row and by the row's native scrollbar, which shows until mount. Previous, Next, the page buttons and autoplay need the script. The slides in the first view set the row's height, and a taller slide outside it scrolls inside its own box; with `slidesPerView="auto"` the row is as tall as its tallest slide until mount. A slide a person scrolled to, or put focus in, before the script arrived becomes the current one, and `onActiveIndexChange` is called once. You write nothing for this.
+The server HTML holds every slide in the row that already scrolls, so a page that never hydrates reaches each one by wheel, by touch, by the arrow keys from the focused row and by the row's native scrollbar, which shows until mount. Previous, Next, the page buttons and autoplay need the script. The slides in the first view set the row's height, and a taller slide outside it scrolls inside its own box; with `slidesPerView="auto"` the row is as tall as its tallest slide, before the script and after it, and no slide is made `inert` or collapsed. A slide a person scrolled to, or put focus in, before the script arrived becomes the current one, and `onActiveIndexChange` is called once. You write nothing for this.
 
 ## Props
 

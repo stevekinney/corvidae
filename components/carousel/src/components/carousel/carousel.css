@@ -41,6 +41,13 @@
     overflow-y: auto;
   }
 
+  /* A slide that scrolls can take the focus. Its ring sits inside its edge, which the row clips
+     to. */
+  .cinder-carousel__slide:focus-visible {
+    outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
+    outline-offset: calc(-1 * var(--cinder-ring-width));
+  }
+
   .cinder-carousel__viewport[data-cinder-dragging],
   .cinder-carousel__viewport[data-cinder-dragging] * {
     user-select: none;
