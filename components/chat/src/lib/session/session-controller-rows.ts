@@ -1,4 +1,4 @@
-import { isFollowUpMessage } from '../components/chat/builders.ts';
+import { isFollowUpMessage, isStreamingMessage } from '../components/chat/builders.ts';
 import type { ConversationHistory } from '../components/chat/conversation-model.ts';
 import { getOwn } from '../utilities/get-own.ts';
 
@@ -122,6 +122,44 @@ export function mergeRunHistory(
     if (message !== undefined) messages[id] = message;
   }
   return { ...current, ids, messages };
+}
+
+/**
+ * Moves the follow-ups a run's step has just taken to where that step saw them:
+ * after everything drawn so far, ahead of the step's answer.
+ *
+ * A follow-up row is appended when it is sent, so the rest of the reply it
+ * arrived during (a tool call, its result, a whole later step) is drawn after
+ * it. The next answer's empty row, and the follow-ups still waiting that stood
+ * after the first delivered one, stay behind the delivered rows.
+ *
+ * Returns the history unchanged when an answer is already being drawn, so a row
+ * never moves once its answer is on screen.
+ */
+export function placeDeliveredFollowUps(
+  history: ConversationHistory,
+  deliveredIds: readonly string[],
+  waitingIds: ReadonlySet<string>,
+): ConversationHistory {
+  const delivered = deliveredIds.filter((id) => history.ids.includes(id));
+  const first = history.ids.findIndex((id) => delivered.includes(id));
+  if (first === -1) return history;
+  const streaming = new Set(
+    history.ids.filter((id) => {
+      const message = getOwn(history.messages, id);
+      return message !== undefined && isStreamingMessage(message);
+    }),
+  );
+  if ([...streaming].some((id) => getOwn(history.messages, id)?.content !== '')) return history;
+  const behind = history.ids.filter(
+    (id, index) => streaming.has(id) || (index > first && waitingIds.has(id)),
+  );
+  const ids = [
+    ...history.ids.filter((id) => !delivered.includes(id) && !behind.includes(id)),
+    ...delivered,
+    ...behind,
+  ];
+  return ids.every((id, index) => id === history.ids[index]) ? history : { ...history, ids };
 }
 
 /**

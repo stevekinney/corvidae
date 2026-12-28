@@ -10,6 +10,7 @@ import type { ConversationHistory, MessageInput } from '../components/chat/conve
 import type { ChatAttachment } from '../components/chat/input/chat-attachment.ts';
 import { getOwn } from '../utilities/get-own.ts';
 import type { SessionRunState } from './session-controller-history.ts';
+import { placeDeliveredFollowUps } from './session-controller-rows.ts';
 import {
   ownRowEnvironment,
   type ChatSessionControllerOptions,
@@ -345,13 +346,27 @@ export function createFollowUpQueue({
      * run ends. An id this controller is not holding is ignored.
      */
     delivered(messageIds: Iterable<string>): void {
+      const taken: string[] = [];
       for (const id of messageIds) {
         const record = records.get(id);
         if (record === undefined || !isLive(record)) continue;
         if (record.state === 'acknowledged') markDelivered(record);
         // The acknowledgement is still owed: it lands as delivered.
-        else if (record.state === 'handed') record.reportedDelivered = true;
+        else if (record.state === 'handed' && !record.reportedDelivered)
+          record.reportedDelivered = true;
+        // Already announced, or not the host's to report: its row stays where it is.
+        else continue;
+        if (rowIsVisible(record)) taken.push(id);
       }
+      if (taken.length === 0) return;
+      const waiting = new Set(
+        [...records.values()]
+          .filter((record) => record.state !== 'delivered' && !record.reportedDelivered)
+          .map((record) => record.id),
+      );
+      const current = options.getConversation();
+      const placed = placeDeliveredFollowUps(current, taken, waiting);
+      if (placed !== current) update(placed);
     },
     /**
      * Takes back a follow-up the run has not taken. One the host still holds is
