@@ -409,7 +409,7 @@ test.describe('personal worker enrollment, with no other Worker', () => {
 
       // However the page got here, the button lands on the card and stays there, and one Back leaves.
       await resizeAndSettle(page, { width: 1280, height: 900 });
-      const advanced = page.getByTestId('workers-advanced').getByRole('button').first();
+      const advanced = page.getByTestId('workers-advanced').locator('summary').first();
       const opens = async (before: string) => {
         await row.getByRole('button', { name: /^Open deployment/ }).press('Enter');
         await expect(page).toHaveURL(/[?&]deployment=/);
