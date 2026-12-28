@@ -2073,7 +2073,7 @@ describe.each(INSTALLS)('COR-3663: Worker events on the audit page, on $install'
     const { installationId } = client;
     const about = `worker:${installationId}`;
     // The whole of every record: a field added to one fails here.
-    const expected = [
+    const events: [type: string, resource: string, detail: Record<string, string>][] = [
       ['worker.code-created', `worker-code:${cancelled.codeId}`, { reason: 'requested' }],
       ['worker.code-cancelled', `worker-code:${cancelled.codeId}`, { reason: 'requested' }],
       ['worker.code-created', `worker-code:${issued.codeId}`, { reason: 'requested' }],
@@ -2081,7 +2081,8 @@ describe.each(INSTALLS)('COR-3663: Worker events on the audit page, on $install'
       ['worker.refused', about, { installationId, reason: 'old_copy' }],
       ['worker.rotated', about, { installationId, reason: 'key' }],
       ['worker.revoked', about, { installationId, reason: 'administrator' }],
-    ].map(([type, resource, detail]) => ({
+    ];
+    const expected = events.map(([type, resource, detail]) => ({
       sequence: expect.any(Number),
       timestamp: expect.any(String),
       type,
