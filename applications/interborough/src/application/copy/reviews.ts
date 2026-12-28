@@ -19,6 +19,18 @@ export const REVIEWS_COPY = {
   asker: { own: 'From your work', remote: 'From remote agents' },
   /** On a row's second line, when a remote caller began the run. */
   askedByRemoteAgent: 'Asked by a remote agent',
+  /** What an open approval says differently when a remote caller began the run. */
+  remoteAgent: {
+    /** Over its heading, in place of `toolApproval`. */
+    toolApproval: 'Tool approval for a remote agent',
+    /** Under the note field. */
+    noteDescription:
+      'Saved with your decision. After a denial, the agent reads it only if the caller writes again.',
+    /** After the note of a denial. */
+    noteRead: 'The agent reads it if the caller writes again.',
+  },
+  /** On a row, in place of its age, with less than an hour left. */
+  expiresIn: (left: string): string => `Expires in ${left}`,
   /** The small line over an open question's and an open workflow review's heading (an approval's is `toolApproval`). */
   questionEyebrow: 'Question from an agent',
   workflowEyebrow: 'Review requested by a workflow',

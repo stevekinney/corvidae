@@ -44,6 +44,7 @@
     calendarDay,
     clockTime,
     dateLine,
+    lastHourLeft,
     viewerTimeZone,
     zoneLabel,
   } from '~/src/lib/format/clock.ts';
@@ -61,6 +62,7 @@
   import type { ReviewDecisionSubmission } from './review-decision-form.svelte';
   import {
     NO_LONGER_WAITING_LINGER_MILLISECONDS,
+    deadlineOf,
     isFromRemoteAgent,
     neighbourKey,
     ownFirst,
@@ -68,6 +70,7 @@
     resolutionWord,
     reviewLineTwo,
     reviewTitle,
+    stillWaits,
     type InboxItem,
   } from './review-items.ts';
   import type { ReviewOutcome } from './review-outcome.ts';
@@ -79,16 +82,10 @@
     readonly decision: 'approve' | 'deny';
   }
 
+  const MINUTE = 60_000;
+  const HOUR = 60 * MINUTE;
+  /** The one clock the rows and the open review say their times on. */
   let displayedAt = $state(Date.now());
-
-  onMount(() => {
-    const clock =
-      // poll-reason: clock
-      window.setInterval(() => {
-        displayedAt = Date.now();
-      }, 60_000);
-    return () => window.clearInterval(clock);
-  });
 
   interface ReviewsPanelProps {
     readonly mode: 'waiting' | 'done';
@@ -157,6 +154,19 @@
     onSubmit,
     reviewOpen = $bindable(false),
   }: ReviewsPanelProps = $props();
+
+  // The clock turns each minute, each second while an approval has less than an hour left, and at
+  // the moment one's time is up.
+  $effect(() => {
+    let delay = MINUTE;
+    for (const { review } of items) {
+      const left = (deadlineOf(review) ?? displayedAt) - displayedAt;
+      if (left > 0) delay = Math.min(delay, left > HOUR ? left - HOUR : Math.min(left, 1_000));
+    }
+    // poll-reason: clock
+    const clock = setTimeout(() => (displayedAt = Date.now()), delay);
+    return () => clearTimeout(clock);
+  });
 
   /** The list's width beside the open review at a desktop width, and at a tablet's. */
   const LIST_WIDTH = 380;
@@ -693,7 +703,11 @@
                   label={resolutionWord(item.review, viewer)}
                 />
               {:else}
-                <StatusDot word={REVIEWS_COPY.listLabel.waiting} />
+                {#if stillWaits(item.review, displayedAt)}
+                  <StatusDot word={REVIEWS_COPY.listLabel.waiting} />
+                {:else}
+                  <StatusDot status="neutral" label={REVIEWS_COPY.decided.expired} />
+                {/if}
               {/if}
             {/snippet}
             {#snippet title()}<span class="ib-review-row__title">{reviewTitle(item.review)}</span
@@ -722,10 +736,22 @@
               </span>
             {/snippet}
             {#snippet time()}
+              {@const deadline = deadlineOf(item.review)}
+              {@const left =
+                deadline === undefined ? undefined : lastHourLeft(deadline, displayedAt)}
               {#if mode === 'done'}
                 {@const decidedAt = item.review.resolution?.decidedAt ?? item.review.requestedAt}
                 <time datetime={new Date(decidedAt).toISOString()}
                   >{clockTime(decidedAt, zone)}</time
+                >
+              {:else if deadline !== undefined && deadline <= displayedAt}
+                <time datetime={new Date(deadline).toISOString()}>{clockTime(deadline, zone)}</time>
+              {:else if left !== undefined && deadline !== undefined}
+                <time
+                  class="ib-review-row__expires"
+                  datetime={new Date(deadline).toISOString()}
+                  title={formatDateTime(deadline, { now: displayedAt, timeZone: zone })}
+                  >{REVIEWS_COPY.expiresIn(left)}</time
                 >
               {:else}
                 <time
@@ -772,6 +798,7 @@
                 {@const review = item.review}
                 <ApprovalPane
                   {review}
+                  now={displayedAt}
                   actions={actionsFor(review)}
                   bind:note={
                     () => notes.get(`${review.id}:${review.round}`) ?? '',
@@ -788,6 +815,7 @@
                 {@const review = item.review}
                 <QuestionPane
                   {review}
+                  now={displayedAt}
                   bind:saidOpen
                   answering={resolving}
                   outcome={outcome?.reviewId === review.id ? outcome : undefined}
@@ -804,6 +832,7 @@
               {:else}
                 <EngineReviewPane
                   review={item.review}
+                  now={displayedAt}
                   {submitting}
                   {submitGate}
                   {viewer}

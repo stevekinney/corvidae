@@ -190,6 +190,18 @@
   overflow-wrap: anywhere;
 }
 
+/* Who is behind the call is the fact a person decides on, so it stands out of its muted sentence. */
+.ib-review-source__remote {
+  color: var(--cinder-text-default);
+  font-weight: var(--cinder-font-medium);
+}
+
+/* A row's time is up within the hour, so how long is left stands where its age was. */
+.ib-review-row__expires {
+  color: var(--cinder-status-warning-text);
+  white-space: nowrap;
+}
+
 .ib-review-detail__note {
   margin: 0;
   color: var(--cinder-text-muted);

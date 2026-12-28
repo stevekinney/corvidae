@@ -41,6 +41,21 @@ export function isFromRemoteAgent(review: ListedReview): boolean {
   return review.caller !== undefined;
 }
 
+/** When a waiting approval stops being answerable, in epoch milliseconds; `undefined` for no limit. */
+export function deadlineOf(review: ListedReview): number | undefined {
+  if (review.status !== 'pending' || review.kind !== 'tool-approval') return undefined;
+  const { action } = review.approval;
+  if (action.type !== 'approval' || action.expiresAt === undefined) return undefined;
+  const at = Date.parse(action.expiresAt);
+  return Number.isNaN(at) ? undefined : at;
+}
+
+/** Whether a review still waits at `now`: it is pending, and its time, when it has one, is not up. */
+export function stillWaits(review: ListedReview, now: number): boolean {
+  const deadline = deadlineOf(review);
+  return review.status === 'pending' && (deadline === undefined || deadline > now);
+}
+
 /** `items` with a remote caller's after the others, each half in the order given. */
 export function ownFirst(items: readonly InboxItem[]): InboxItem[] {
   return [

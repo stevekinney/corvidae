@@ -27,9 +27,11 @@
     readonly review: ListedReview;
     /** Whether the review is still waiting, which decides between "waiting since" and "asked". */
     readonly waiting: boolean;
+    /** The page's clock, in epoch milliseconds, which how long it has waited is counted on. */
+    readonly now: number;
   }
 
-  let { review, waiting }: ReviewSourceProps = $props();
+  let { review, waiting, now }: ReviewSourceProps = $props();
 
   const router = reviewsNavigation();
   const displayName = useAgentDisplayName();
@@ -68,13 +70,17 @@
   });
 </script>
 
+{#snippet forRemoteAgent()}<span class="ib-review-source__remote"
+    >{REVIEWS_COPY.source.forRemoteAgent}</span
+  >{/snippet}
+
 {#snippet when()}
   <span>
     {#if waiting}
       <!-- How long it has waited, as a duration: "waiting 4 min" (rows 25f, 26o). -->
       {REVIEWS_COPY.source.waiting}
-      {#if remote}{waitingFor(review.requestedAt, Date.now())}{:else}<a href={router.href(runPath)}
-          >{waitingFor(review.requestedAt, Date.now())}</a
+      {#if remote}{waitingFor(review.requestedAt, now)}{:else}<a href={router.href(runPath)}
+          >{waitingFor(review.requestedAt, now)}</a
         >{/if}
     {:else}
       {REVIEWS_COPY.source.askedAt}
@@ -91,7 +97,7 @@
     <span>
       {REVIEWS_COPY.source.askedBy}
       {#if remote}{workflowName(review.workflowName)}
-        {REVIEWS_COPY.source.forRemoteAgent}{:else}<a href={router.href(runPath)}
+        {@render forRemoteAgent()}{:else}<a href={router.href(runPath)}
           >{workflowName(review.workflowName)}</a
         >{/if}
     </span>
@@ -113,7 +119,7 @@
             : REVIEWS_COPY.unknownAgent}</span
         >
       {/if}
-      {#if remote}{REVIEWS_COPY.source.forRemoteAgent}{:else}{REVIEWS_COPY.source.in}
+      {#if remote}{@render forRemoteAgent()}{:else}{REVIEWS_COPY.source.in}
         <a href={router.href(place.path)}
           >{#if 'identifier' in place}<code class="ib-identifier">{place.label}</code
             >{:else}{place.label}{/if}</a
