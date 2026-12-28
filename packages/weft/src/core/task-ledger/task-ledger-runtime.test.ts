@@ -179,6 +179,45 @@ describe('commitTaskLedgerDelete', () => {
   });
 });
 
+describe('commitTaskLedgerTransition with a record it may replace', () => {
+  const task = {
+    recordVersion: 1,
+    createdAt: 1_000,
+    operationId: 'op-damaged',
+    workflowType: 'checkout',
+    activityName: 'charge',
+    queue: 'default',
+    input: null,
+    headers: {},
+    visibilityTimeoutMilliseconds: 30_000,
+  } as const;
+  const damaged = new Uint8Array([1, 2, 3]);
+
+  for (const [stored, bytes, kept] of [
+    ['those bytes are stored', damaged, false],
+    ['nothing is stored by then', undefined, true],
+  ] as const) {
+    it(`${kept ? 'keeps' : 'deletes'} the history when ${stored}`, async () => {
+      const storage = new MemoryStorage();
+      if (bytes !== undefined) await storage.put(taskLedgerKey(task.operationId), bytes);
+      await storage.put('history', damaged);
+
+      const result = await commitTaskLedgerTransition(
+        storage,
+        task.operationId,
+        (current, now) => createQueued(current, task, now),
+        1,
+        [],
+        undefined,
+        { bytes: damaged, historyKeys: async () => ['history'] },
+      );
+
+      expect(result.ok).toBe(true);
+      expect(await storage.get('history')).toEqual(kept ? damaged : null);
+    });
+  }
+});
+
 describe('commitTaskLedgerTransition creating an entry that requires a build', () => {
   const dispatch = {
     recordVersion: 1,

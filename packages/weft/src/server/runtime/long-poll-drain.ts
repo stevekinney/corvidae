@@ -12,7 +12,8 @@
  *
  * The two moments a WebSocket worker gains room trigger a drain of its queue:
  * registration (`websocket-worker-registration.ts`) and a task result that
- * frees a capacity slot (`websocket-worker.ts`). The drain moves one hint at a
+ * frees a capacity slot (`websocket-worker.ts`). The reconciliation sweep starts
+ * one for a hint that an idle worker left behind. The drain moves one hint at a
  * time, and only while some connected WebSocket worker can take it, through
  * the ordinary dispatch path, so routing, revision fences, and the durable
  * claim all apply unchanged.
@@ -20,13 +21,12 @@
  * @module server/runtime/long-poll-drain
  */
 
-import { decodeRemoteTaskRecord, taskLedgerKey } from '../../core/task-ledger/task-ledger.ts';
 import type { ServeOptions } from '../index.ts';
-import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
-import { dispatchTaskImpl } from './task-dispatch.ts';
+import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
+import { dispatchTaskImpl, offerQueuedTask, webSocketWorkerCanTake } from './task-dispatch.ts';
+import { readTask, trackHint } from './task-holds.ts';
 import { recordTaskBacklogMetric } from './task-metrics.ts';
-import { taskDispatchFromLedgerRecord } from './task-reconciliation.ts';
 
 /**
  * Start a drain of `queue` without waiting for it. Message handlers call this:
@@ -99,9 +99,7 @@ async function moveOneHint(
   const { operationId } = withdrawn.task;
   let dispatched = false;
   try {
-    const record = decodeRemoteTaskRecord(
-      await options.engine.storage.get(taskLedgerKey(operationId)),
-    );
+    const { record } = await readTask(context, options.engine.storage, operationId);
     // The ledger is the authority and the queue only a hint. A record that
     // is no longer `queued` was cancelled or claimed by another route, so
     // there is nothing left to deliver.
@@ -117,25 +115,11 @@ async function moveOneHint(
 
   // The worker's room went to another dispatch first, the claim lost a race,
   // or the task is not claimable yet. The hint goes back where it was, and a
-  // later trigger retries it.
-  context.taskQueue.restorePending(withdrawn);
-  recordTaskBacklogMetric(context.metricsCollector, context.taskQueue);
+  // later trigger retries it. The offer takes it off again if a run started
+  // again meanwhile has replaced its task.
   skipped.add(operationId);
+  trackHint(context, withdrawn.task, () => context.taskQueue.restorePending(withdrawn));
+  void offerQueuedTask(context, options, operationId);
+  recordTaskBacklogMetric(context.metricsCollector, context.taskQueue);
   return true;
-}
-
-/**
- * Whether a connected WebSocket worker could take `task` right now. The
- * registry can also hold long-poll workers, which have no socket, and a
- * worker inside its reconnect grace window still has one but must not be
- * routed to. The eligibility inputs are the ones `buildRoutingOptions` in
- * `task-dispatch.ts` gives WebSocket dispatch; sticky affinity and the
- * fair-share key only choose among eligible workers, so they are left out.
- */
-function webSocketWorkerCanTake(context: ServerContext, queue: string, task: PendingTask): boolean {
-  return context.registry.hasEligibleWorker(
-    task.activityName,
-    { queue, excludeWorkerIds: new Set(context.pendingWorkerRequeues.keys()) },
-    (worker) => context.workerSockets.has(worker.id),
-  );
 }

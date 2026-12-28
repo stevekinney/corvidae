@@ -15,6 +15,8 @@ import type { ServeOptions } from '../index.ts';
 import { refuseTaskQueue } from '../task-queue-authorization.ts';
 import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
+import { endFailedClaim, offerQueuedTask } from './task-dispatch.ts';
+import { confirmClaim, endTracking, trackAttempt, watchAttempt } from './task-holds.ts';
 import { recordTaskBacklogMetric, recordTaskQueueLatencyMetric } from './task-metrics.ts';
 import { readAuthorizedTaskBody } from './task-request-body.ts';
 import {
@@ -63,13 +65,26 @@ export async function markTaskClaimedByLongPollWorker(
   const visibilityTimeout = task.visibilityTimeout ?? DEFAULT_VISIBILITY_TIMEOUT;
   const attemptTokenDigest = digestAttemptToken(attemptToken);
 
-  // The poll took this hint off the queue, which still tracks the id. A claim that fails must
-  // release it, or every sweep skips the task and it is never offered again.
-  const release = () => context.taskQueue.release(task.operationId);
+  const { operationId, workflowExecutionToken, workflowRevision } = task;
+  // The task was dispatched to another Worker between the poll and here.
+  if (context.registry.isAssigned(operationId)) return null;
+  const attempt = { operationId, workflowExecutionToken, attemptToken };
+  const hold = trackAttempt(context, attempt, {
+    slot: { workerId: workerSessionId, visibilityTimeout, workflowRevision },
+    claiming: true,
+  });
   const result = await commitTaskLedgerTransition(
     options.engine.storage,
     task.operationId,
     (current, now) => {
+      if (current !== null && current.workflowExecutionToken !== task.workflowExecutionToken) {
+        // A run started again under the same workflow ID replaced the task. Its answer would
+        // complete that run with what this hint's input made of it (COR-3676).
+        return {
+          ok: false as const,
+          reason: `operation "${task.operationId}" now belongs to another run`,
+        };
+      }
       if (current === null || current.state !== 'queued') {
         return {
           ok: false as const,
@@ -108,31 +123,22 @@ export async function markTaskClaimedByLongPollWorker(
         }),
       ] as const,
   ).catch((error: unknown) => {
-    release();
+    endFailedClaim(context, options, operationId, hold);
     throw error;
   });
-  if (!result.ok) {
-    release();
+  if (!result.ok || !(await confirmClaim(context, options.engine.storage, hold, result.record))) {
+    endTracking(context, operationId, hold);
+    // Whatever stopped the claim, the ID may hold a task that is ready: another run's, or this one
+    // again. Does nothing otherwise.
+    void offerQueuedTask(context, options, operationId);
     return null;
   }
 
-  context.deadlineTracker.add({
-    operationId: task.operationId,
-    deadline: result.record.leaseDeadline,
-  });
   recordTaskQueueLatencyMetric(context.metricsCollector, {
     lastQueuedAt: result.record.lastQueuedAt,
     lastDispatchedAt: Date.now(),
   });
   recordTaskBacklogMetric(context.metricsCollector, context.taskQueue);
-  context.registry.assignTask(
-    workerSessionId,
-    task.operationId,
-    visibilityTimeout,
-    undefined,
-    attemptToken,
-    task.workflowRevision,
-  );
   // COR-198: attempt-by-attempt worker transition.
   options.engine.dispatchEvent(
     tagWorkflowEventGeneration(
@@ -413,11 +419,7 @@ export async function handleTaskHeartbeatRequest(
     });
   }
 
-  context.deadlineTracker.remove(validated.operationId);
-  context.deadlineTracker.add({
-    operationId: validated.operationId,
-    deadline: renewed.record.leaseDeadline,
-  });
+  watchAttempt(context, renewed.record, renewed.record.leaseDeadline);
 
   return Response.json({ ok: true, cancelled: false, leaseDeadline: renewed.record.leaseDeadline });
 }

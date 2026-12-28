@@ -8,22 +8,23 @@
  * @module core/engine/remote-activity-broker
  */
 
-import type { Storage } from '@lostgradient/storage';
+import type { ConditionalBatchCondition, Storage } from '@lostgradient/storage';
 import { executionRequirementFromWorkflowWorkerBinding } from '../../worker/binding-helpers.ts';
 import { WorkerDeploymentVersionRemovedError } from '../../worker/deployment-version-removed-error.ts';
 import { readWorkflowWorkerBinding } from '../../worker/versioning-policy.ts';
 import { isJSONValue } from '../json.ts';
 import { PersistedDataCorruptError } from '../persisted-data-incompatible-error.ts';
 import type { RemoteActivityBroker, RemoteActivityTaskRequest } from '../remote-activity-broker.ts';
-import { commitTaskLedgerTransition } from '../task-ledger/task-ledger-runtime.ts';
-import { createQueued, type CreateQueuedInput } from '../task-ledger/task-ledger-transitions.ts';
+import { taskHistoryKeys } from '../task-ledger/task-history-keys.ts';
 import {
-  decodeRemoteTaskRecord,
-  REMOTE_TASK_RECORD_VERSION,
-  taskLedgerKey,
-  type RemoteTaskRecord,
-} from '../task-ledger/task-ledger.ts';
+  commitTaskLedgerTransition,
+  type ReplaceableTask,
+} from '../task-ledger/task-ledger-runtime.ts';
+import { createQueued, type CreateQueuedInput } from '../task-ledger/task-ledger-transitions.ts';
+import { REMOTE_TASK_RECORD_VERSION, taskLedgerKey } from '../task-ledger/task-ledger.ts';
+import { readStoredTask, reportUnreadableTask } from '../task-ledger/unreadable-task-record.ts';
 import type { RetryPolicy } from '../types.ts';
+import { firstEnqueueCondition } from './first-enqueue.ts';
 
 /** Default visibility timeout for a remote-dispatched task when neither the
  * per-call activity `timeout` nor the engine's `activityExecution` default
@@ -90,30 +91,41 @@ export class EngineOwnedRemoteActivityBroker implements RemoteActivityBroker {
   }
 
   /**
-   * Read the ledger record at `key`, distinguishing "no record" from "bytes
-   * present but undecodable" — `decodeRemoteTaskRecord` collapses both to
-   * `null`, which is safe for a read-only caller but not for `enqueue`'s
-   * create-if-absent logic: `commitTaskLedgerTransition` treats
-   * `current === null` as license to write a fresh `queued` record, and its
-   * CAS `expectedValue` is the exact bytes just read, so it would happily
-   * overwrite a malformed record rather than reject the write. Absence must
-   * keep meaning "safe to create"; a genuinely malformed record must not.
+   * Read what is stored for `operationId`, distinguishing "no record" from "bytes present but
+   * undecodable". Absence means "safe to create". Bytes that cannot be read do
+   * not: they may be this very task, enqueued before a crash and perhaps run,
+   * so replacing them could run the Activity twice (COR-219). `first` is there
+   * for the one enqueue that cannot be a repeat; the bytes then come back to
+   * be compared in the write that replaces them, with `first` as a condition.
    */
-  async #readExistingOrThrowIfMalformed(key: string): Promise<RemoteTaskRecord | null> {
+  async #readExistingOrThrowIfMalformed(
+    operationId: string,
+    first?: ConditionalBatchCondition,
+  ): Promise<{
+    exists: boolean;
+    replaceable?: ReplaceableTask;
+    conditions: ConditionalBatchCondition[];
+  }> {
+    const key = taskLedgerKey(operationId);
     const rawExisting = await this.#ledgerStorage.get(key);
-    if (rawExisting === null) return null;
-    const existing = decodeRemoteTaskRecord(rawExisting);
-    if (existing !== null) return existing;
-    console.error(
-      `[weft] Malformed task ledger record at "${key}" — refusing to enqueue a remote activity ` +
-        'over it (would silently discard the corrupt bytes).',
-    );
-    throw new PersistedDataCorruptError(key);
+    if (rawExisting === null) return { exists: false, conditions: [] };
+    const stored = readStoredTask(rawExisting);
+    if (stored.readable) return { exists: true, conditions: [] };
+    const consequence =
+      first === undefined
+        ? 'A remote activity was refused rather than enqueued over it, because it may already have run.'
+        : 'A new run needs its key for the first time, so its task replaces the damaged one.';
+    reportUnreadableTask(this.#ledgerStorage, key, consequence, stored.cause);
+    if (first === undefined) throw new PersistedDataCorruptError(key);
+    const historyKeys = () => taskHistoryKeys(this.#ledgerStorage, operationId);
+    return {
+      exists: false,
+      replaceable: { bytes: rawExisting, historyKeys },
+      conditions: [first],
+    };
   }
 
   async enqueue(request: RemoteActivityTaskRequest): Promise<void> {
-    const key = taskLedgerKey(request.operationId);
-
     // Idempotent replay guard: a workflow re-executing `ctx.run()` after a
     // crash/recovery derives the SAME deterministic token
     // (`deriveAsyncActivityToken`) and calls `enqueue` again. The first
@@ -121,8 +133,11 @@ export class EngineOwnedRemoteActivityBroker implements RemoteActivityBroker {
     // than letting `createQueued`'s absent-key precondition reject it. A
     // malformed existing record (bytes present, undecodable) is neither
     // absent nor a legitimate replay target — surface it instead.
-    const existing = await this.#readExistingOrThrowIfMalformed(key);
-    if (existing !== null) return;
+    const existing = await this.#readExistingOrThrowIfMalformed(
+      request.operationId,
+      firstEnqueueCondition(request),
+    );
+    if (existing.exists) return;
 
     // Matches `buildCreateQueuedInput`'s (`task-dispatch-envelope.ts`) own
     // normalization: a zero-argument activity call carries `input:
@@ -182,6 +197,10 @@ export class EngineOwnedRemoteActivityBroker implements RemoteActivityBroker {
       this.#ledgerStorage,
       request.operationId,
       (current, now) => createQueued(current, createInput, now),
+      1,
+      existing.conditions,
+      undefined,
+      existing.replaceable,
     );
 
     if (!result.ok && result.removedBuild !== undefined) {
@@ -202,8 +221,8 @@ export class EngineOwnedRemoteActivityBroker implements RemoteActivityBroker {
       // guard above rather than failing the activity attempt. Same malformed
       // distinction applies here: a corrupt record must surface, not vanish
       // into a generic CAS-loss message.
-      const raced = await this.#readExistingOrThrowIfMalformed(key);
-      if (raced !== null) return;
+      const raced = await this.#readExistingOrThrowIfMalformed(request.operationId);
+      if (raced.exists) return;
       throw new Error(
         `Failed to durably enqueue remote activity task "${request.operationId}": ${result.reason}`,
       );
