@@ -2398,7 +2398,6 @@ describe('COR-3663: where a Worker’s home stands', () => {
       standing: async () => 'administrator',
       audit: async () => {},
       presence: {
-        reserve() {},
         disconnect() {},
         read: async () => () => ({ state: 'offline', connections: [] }),
       },

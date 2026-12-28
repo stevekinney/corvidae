@@ -279,7 +279,10 @@ describe('the row', () => {
     first.watch.closed();
     const read = await presence.read();
     expect(read(OWN)).toMatchObject({ state: 'connected', lastSeenAt: 2000 });
-    await waitUntil(async () => (await stored(storage))?.['lastSeenAt'] === 2000);
+    await waitUntil(async () => {
+      const row = await stored(storage);
+      return row?.['lastSeenAt'] === 2000;
+    });
     expect(await stored(storage)).toMatchObject({ holder: 'this-process' });
   });
 

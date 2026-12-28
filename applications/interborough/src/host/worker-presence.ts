@@ -143,9 +143,9 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
     next: (stored: PresenceRow | undefined, lost: boolean) => PresenceRow | undefined,
   ): Promise<void> {
     const key = `${rowPrefix}${installationId}`;
-    for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt += 1) {
+    for (let tried = 0; tried < WRITE_ATTEMPTS; tried += 1) {
       const bytes = await storage.get(key);
-      const row = next(bytes === null ? undefined : parsedRow(bytes), attempt > 0);
+      const row = next(bytes === null ? undefined : parsedRow(bytes), tried > 0);
       if (row === undefined) return;
       const value = new TextEncoder().encode(JSON.stringify(row));
       if (

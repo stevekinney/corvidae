@@ -24,6 +24,12 @@ import {
   type WorldOptions,
 } from './worker-enrollment.test-support.ts';
 import {
+  connectedWorker,
+  PAST_A_LEASE,
+  queueTask,
+  taskState,
+} from './worker-hosts.test-support.ts';
+import {
   announcement,
   itself,
   pairAgain,
@@ -33,14 +39,6 @@ import {
   queueOf,
   refused,
 } from './worker-presence.test-support.ts';
-
-/** Longer than a Bureau's process lease, and than the lease of a task. */
-const PAST_A_LEASE = 45_000;
-
-const cleanups: (() => unknown)[] = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
-});
 
 /** A host whose periodic work a test can start, by the interval it runs at. */
 async function openHost(options: WorldOptions) {
@@ -72,68 +70,36 @@ async function openPair() {
   const storage = new SharedStorage();
   return { storage, a: await openHost({ storage }), b: await openHost({ storage }) };
 }
-type Pair = Awaited<ReturnType<typeof openPair>>;
 
-/** The hosts of every test that neither closes one nor moves the time its tasks are judged by. */
-let shared: Pair;
+/** The hosts of every test. Opening two takes seconds, and a Worker of its own takes none. */
+let shared: Awaited<ReturnType<typeof openPair>>;
+const cleanups: (() => unknown)[] = [];
 beforeAll(async () => {
   shared = await openPair();
 });
-afterEach(() => {
-  for (const { seams, clock } of [shared.a, shared.b]) {
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
+  for (const { seams, clock, tick } of [shared.a, shared.b]) {
     Object.assign(seams, { failReads: false, failWrites: false, failLeases: false });
     clock.offset = 0;
+    // A lease renewed while a test had moved the time on is written again at the real one.
+    tick(10_000);
   }
 });
 afterAll(async () => {
   await Promise.all([shared.a.close(), shared.b.close()]);
 });
 
-/** Hosts for one test alone. */
-async function pairOfItsOwn(): Promise<Pair> {
-  const pair = await openPair();
-  cleanups.push(() => Promise.all([pair.a.close(), pair.b.close()]));
-  return pair;
-}
-
 /** Two hosts, and a new Worker paired at A. */
-async function twoHosts(pair: Pair = shared) {
-  return { ...pair, own: await pairedPeer(pair.a, 'local') };
+async function twoHosts() {
+  return { ...shared, own: await pairedPeer(shared.a, 'local') };
 }
 
-/** A Worker's program, connected, which counts the tasks it is given and answers when it may. */
+/** A Worker connected until the test ends. */
 async function connected(world: World, own: Peer, execute: () => Promise<unknown> = async () => 1) {
-  const tasks = { sent: 0 };
-  const worker = program(world, {
-    ...itself(own),
-    capabilities: announcement(own.destination().scopeId, ['kept-model']),
-    execute: async () => {
-      tasks.sent += 1;
-      return execute();
-    },
-  });
-  cleanups.push(() => worker[Symbol.dispose]());
-  await worker.connect();
-  return { worker, tasks, dropped: () => waitUntil(() => !worker.connected) };
-}
-
-async function queueTask(world: World, queue: string): Promise<string> {
-  const operationId = crypto.randomUUID();
-  await world.host().server.dispatchTask({
-    operationId,
-    activityName: 'probe.noop',
-    workflowType: 'probe',
-    input: {},
-    queue,
-    retryPolicy: { maxAttempts: 5, initialBackoff: 1, backoffMultiplier: 1, maxBackoff: 1 },
-  });
-  return operationId;
-}
-
-/** What is stored of a task: the state it waits in, or how it ended. */
-async function stateOf(world: World, operationId: string): Promise<string | undefined> {
-  const view = await world.host().server.getTaskResult(operationId);
-  return view?.status === 'pending' ? view.state : view?.status;
+  const held = await connectedWorker(world, own, execute);
+  cleanups.push(() => held.worker[Symbol.dispose]());
+  return held;
 }
 
 async function changeRow(
@@ -198,7 +164,7 @@ describe('a claim', () => {
     for (const world of [a, b]) world.tick(60_000);
     // Another host's own task for the Worker is no more sent than this one's.
     const other = await queueTask(b, queueOf(own.installationId));
-    expect([await stateOf(a, task), await stateOf(a, other)]).toEqual(['queued', 'queued']);
+    expect([await taskState(a, task), await taskState(a, other)]).toEqual(['queued', 'queued']);
     expect(tasks.sent).toBe(0);
   });
 
@@ -209,7 +175,7 @@ describe('a claim', () => {
     await waitUntil(() => !worker.connected);
     const task = await queueTask(a, queueOf(own.installationId));
     for (const world of [a, b]) world.tick(60_000);
-    expect(await stateOf(b, task)).toBe('queued');
+    expect(await taskState(b, task)).toBe('queued');
     expect(tasks.sent).toBe(0);
   });
 
@@ -224,11 +190,11 @@ describe('a claim', () => {
     claim.release();
     const operationId = await task;
     // The lost write leaves the task waiting. The next offer reads the pairing again.
-    expect(await stateOf(a, operationId)).toBe('queued');
+    expect(await taskState(a, operationId)).toBe('queued');
     a.tick(60_000);
     await queueTask(a, queueOf(own.installationId));
     await dropped();
-    expect(await stateOf(a, operationId)).toBe('queued');
+    expect(await taskState(a, operationId)).toBe('queued');
     expect(tasks.sent).toBe(0);
   });
 
@@ -237,7 +203,7 @@ describe('a claim', () => {
     const { tasks } = await connected(a, own);
     await movedTo(b, storage, own);
     const task = await queueTask(a, queueOf(own.installationId));
-    await waitUntil(async () => (await stateOf(b, task)) === 'terminal');
+    await waitUntil(async () => (await taskState(b, task)) === 'terminal');
     expect(tasks.sent).toBe(1);
   });
 
@@ -249,12 +215,12 @@ describe('a claim', () => {
     a.seams.failReads = true;
     const task = await queueTask(a, queueOf(own.installationId));
     await waitUntil(() => failed.mock.calls.some(([said]) => String(said).includes(task)));
-    expect(await stateOf(a, task)).toBe('queued');
+    expect(await taskState(a, task)).toBe('queued');
     expect([worker.connected, tasks.sent]).toEqual([true, 0]);
 
     a.seams.failReads = false;
     a.tick(60_000);
-    await waitUntil(async () => (await stateOf(a, task)) === 'terminal');
+    await waitUntil(async () => (await taskState(a, task)) === 'terminal');
     expect([worker.connected, tasks.sent]).toEqual([true, 1]);
   });
 
@@ -264,15 +230,15 @@ describe('a claim', () => {
     await ordinary.connect();
     const reads = a.seams.reads;
     const task = await queueTask(a, 'default');
-    await waitUntil(async () => (await stateOf(a, task)) === 'terminal');
+    await waitUntil(async () => (await taskState(a, task)) === 'terminal');
     expect(a.seams.reads).toBe(reads);
   });
 });
 
 describe('an answer', () => {
   /** A Worker at A that has been given a task and has not answered. */
-  async function holding(pair?: Pair) {
-    const hosts = await twoHosts(pair);
+  async function holding() {
+    const hosts = await twoHosts();
     const answer = barrier();
     const { worker, tasks, dropped } = await connected(hosts.a, hosts.own, async () => {
       await answer.pause();
@@ -280,7 +246,7 @@ describe('an answer', () => {
     });
     const task = await queueTask(hosts.a, queueOf(hosts.own.installationId));
     await answer.entered;
-    expect(await stateOf(hosts.b, task)).toBe('leased');
+    expect(await taskState(hosts.b, task)).toBe('leased');
     const given = await rowsOf(hosts.storage, task);
     expect(given).not.toEqual([]);
     return { ...hosts, worker, tasks, dropped, answer, task, given };
@@ -303,7 +269,7 @@ describe('an answer', () => {
     await end(held);
     held.answer.release();
     await held.dropped();
-    expect(await stateOf(held.a, held.task)).toBe('leased');
+    expect(await taskState(held.a, held.task)).toBe('leased');
     expect(await rowsOf(held.storage, held.task)).toEqual(held.given);
   });
 
@@ -315,14 +281,14 @@ describe('an answer', () => {
     await end(held);
     write.release();
     await held.dropped();
-    expect(await stateOf(held.a, held.task)).toBe('leased');
+    expect(await taskState(held.a, held.task)).toBe('leased');
     expect(await rowsOf(held.storage, held.task)).toEqual(held.given);
   });
 
   test('that was accepted before access was removed stands', async () => {
     const held = await holding();
     held.answer.release();
-    await waitUntil(async () => (await stateOf(held.b, held.task)) === 'terminal');
+    await waitUntil(async () => (await taskState(held.b, held.task)) === 'terminal');
     await held.b.revoke(held.own.installationId, 'local');
     expect(await held.b.host().server.getTaskResult(held.task)).toMatchObject({
       status: 'terminal',
@@ -335,14 +301,14 @@ describe('an answer', () => {
     cleanups.push(() => warned.mockRestore());
     const failed = spyOn(console, 'error').mockImplementation(() => {});
     cleanups.push(() => failed.mockRestore());
-    const held = await holding(await pairOfItsOwn());
+    const held = await holding();
     const { a, worker, tasks, task } = held;
     a.seams.failReads = true;
     held.answer.release();
     // What Weft says once it has given up on the answer.
     await waitUntil(() => failed.mock.calls.some(([said]) => String(said).includes(task)));
     a.seams.failReads = false;
-    expect(await stateOf(a, task)).toBe('leased');
+    expect(await taskState(a, task)).toBe('leased');
     expect(await rowsOf(held.storage, held.task)).toEqual(held.given);
     expect(await held.storage.get(`${DELIVERIES}${task}`)).toBeNull();
     expect([worker.connected, tasks.sent]).toEqual([true, 1]);
@@ -351,7 +317,7 @@ describe('an answer', () => {
     const now = spyOn(Date, 'now').mockImplementation(() => realNow() + PAST_A_LEASE);
     cleanups.push(() => now.mockRestore());
     a.tick(5_000);
-    await waitUntil(async () => (await stateOf(a, task)) === 'terminal');
+    await waitUntil(async () => (await taskState(a, task)) === 'terminal');
     expect(tasks.sent).toBe(2);
     expect(await a.host().server.getTaskResult(task)).toMatchObject({ resultStatus: 'completed' });
     // A refusal by name would have made the Worker drop its answer, and say so.
@@ -403,9 +369,9 @@ describe('an identifier', () => {
 
     // It never had the Worker's queue. The Worker's own task waits for the Worker.
     const task = await queueTask(b, queueOf(own.installationId));
-    expect(await stateOf(b, task)).toBe('queued');
+    expect(await taskState(b, task)).toBe('queued');
     a.tick(60_000);
-    await waitUntil(async () => (await stateOf(b, task)) === 'terminal');
+    await waitUntil(async () => (await taskState(b, task)) === 'terminal');
     expect(tasks.sent).toBe(1);
 
     await there.disconnect();
@@ -492,12 +458,12 @@ describe('an identifier', () => {
 
 describe('presence', () => {
   const connections = [
-    { id: 'openai', provider: 'openai', billing: 'api-key', models: ['kept-model'] },
+    { id: 'openai', provider: 'openai', billing: 'api-key' as const, models: ['kept-model'] },
   ];
 
   /** A Worker connected to A, whose row is stored. */
-  async function present(pair?: Pair) {
-    const hosts = await twoHosts(pair);
+  async function present() {
+    const hosts = await twoHosts();
     const held = await connected(hosts.a, hosts.own);
     await waitUntil(async () => (await presenceRow(hosts.a, hosts.own)) !== undefined);
     return { ...hosts, ...held };
@@ -524,13 +490,6 @@ describe('presence', () => {
     expect(await presenceOf(b, own)).toMatchObject({ state: 'offline', connections });
   });
 
-  test('A closed normally: offline', async () => {
-    const { a, b, own } = await present(await pairOfItsOwn());
-    await a.close();
-    expect(await presenceRow(b, own)).not.toHaveProperty('holder');
-    expect(await presenceOf(b, own)).toMatchObject({ state: 'offline', connections });
-  });
-
   test('A was killed: connected until its lease lapses, then offline', async () => {
     const { a, b, own } = await present();
     // A stays as it is, and only B's time passes, which is all B can tell of a host that died.
@@ -541,38 +500,42 @@ describe('presence', () => {
   });
 
   test('A stopped renewing but still runs: offline until it renews', async () => {
-    const { a, b, own } = await present(await pairOfItsOwn());
+    const { a, b, own } = await present();
     b.clock.advance(PAST_A_LEASE);
     expect(await presenceOf(b, own)).toMatchObject({ state: 'offline' });
     a.clock.advance(PAST_A_LEASE);
     a.tick(10_000);
-    await waitUntil(async () => (await presenceOf(b, own))?.state === 'connected');
+    await waitUntil(async () => (await pluck(presenceOf(b, own), 'state')) === 'connected');
   });
 
   test('The Worker moved from A to B, and A’s end is written late: connected', async () => {
-    const { a, b, own, storage, worker } = await present(await pairOfItsOwn());
+    const { a, b, own, storage, worker } = await present();
     const end = a.seams.hold('commit', 'presence:');
     await worker.disconnect();
     await end.entered;
     const there = await movedTo(b, storage, own);
     await connected(b, there);
-    await waitUntil(async () => (await presenceRow(b, own))?.['holder'] === processOf(b));
+    await waitUntil(async () => (await pluck(presenceRow(b, own), 'holder')) === processOf(b));
     const moved = await presenceRow(b, own);
+    // A's write loses to B's, and A reads what B left before it gives up.
+    const reread = a.seams.hold('read', 'presence:');
     end.release();
-    // A waits for the writes it owes before it stops.
-    await a.close();
-    expect(await presenceRow(b, own)).toEqual(moved);
+    await reread.entered;
+    reread.release();
+    // A's answer to a whole request comes after anything it would still have written.
+    expect(await presenceOf(a, own)).toMatchObject({ state: 'connected' });
     expect(await presenceOf(b, own)).toMatchObject({ state: 'connected' });
+    expect(await presenceRow(b, own)).toEqual(moved);
   });
 
   test('The write of the end failed: connected until A’s lease ends', async () => {
     const { a, b, own, worker } = await present();
     a.seams.failWrites = true;
     await worker.disconnect();
-    await waitUntil(async () => (await presenceOf(a, own))?.state === 'offline');
+    await waitUntil(async () => (await pluck(presenceOf(a, own), 'state')) === 'offline');
     expect(await presenceOf(b, own)).toMatchObject({ state: 'connected' });
     const task = await queueTask(b, queueOf(own.installationId));
-    expect(await stateOf(b, task)).toBe('queued');
+    expect(await taskState(b, task)).toBe('queued');
     b.clock.advance(PAST_A_LEASE);
     expect(await presenceOf(b, own)).toMatchObject({ state: 'offline' });
   });
@@ -613,4 +576,12 @@ describe('presence', () => {
 
   // The table's last row, memory storage, is in `worker-presence-rules.test.ts`: the real host's
   // Bureau refuses to start over a storage that doesn't outlive the process.
+
+  // The last test of the file, because no other has an A after it.
+  test('A closed normally: offline', async () => {
+    const { a, b, own } = await present();
+    await a.close();
+    expect(await presenceRow(b, own)).not.toHaveProperty('holder');
+    expect(await presenceOf(b, own)).toMatchObject({ state: 'offline', connections });
+  });
 });
