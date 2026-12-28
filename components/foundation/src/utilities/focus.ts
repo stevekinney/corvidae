@@ -66,11 +66,24 @@ export function restoreFocusTo(target: HTMLElement | null): boolean {
 }
 
 /**
+ * Which page is showing: its path, and the route of a `#/` router. A query or an anchor only
+ * changes what the same page shows.
+ */
+function currentPage(): string {
+  const { pathname, hash } = window.location;
+  return hash.startsWith('#/') ? pathname + hash : pathname;
+}
+
+/** The page each {@link focusReturnPath} was read on. */
+const pagesOfPaths = new WeakMap<readonly HTMLElement[], string>();
+
+/**
  * The elements around an overlay's opener, nearest first, read while it is still in the page.
- * {@link restoreFocusNear} uses them if the opener is gone by the time the overlay closes.
+ * {@link restoreFocusNearLater} uses them if the opener is gone by the time the overlay closes.
  */
 export function focusReturnPath(opener: HTMLElement | null): HTMLElement[] {
   const path: HTMLElement[] = [];
+  if (typeof window !== 'undefined') pagesOfPaths.set(path, currentPage());
   let current = opener === null ? null : composedParentElement(opener);
   while (current && current !== current.ownerDocument.body && isHtmlElementNode(current)) {
     path.push(current);
@@ -97,9 +110,10 @@ export function openerReturnPath(
   if (pressed !== null && opener === pressed.control) return pressed.path;
   if (opener !== null || typeof document === 'undefined') return focusReturnPath(opener);
   const held = document.activeElement;
-  return held instanceof HTMLElement && held.hasAttribute('data-cinder-focus-return')
-    ? [held, ...focusReturnPath(held)]
-    : [];
+  if (!(held instanceof HTMLElement && held.hasAttribute('data-cinder-focus-return'))) return [];
+  const path = focusReturnPath(held);
+  path.unshift(held);
+  return path;
 }
 
 /** Every live tracker's way to drop a press made in an overlay that has closed. */
@@ -165,37 +179,22 @@ export function canTakeFocus(element: HTMLElement): boolean {
 /**
  * {@link restoreFocusNear} once the page has had its turn. A page often names a better place after
  * a close, and only if focus is still on the body, so this waits out its handlers, its `tick()`
- * and the frame after: it then finds that place taken and leaves it. A page that puts focus on the
- * body meanwhile, as a router does on a new page, means it to stay there. A hidden tab draws no
- * frames to wait out, so there focus stays where the close left it.
+ * and the frame after: it then finds that place taken and leaves it.
+ *
+ * This is for an opener that went away while its page stayed. If the page has changed since `path`
+ * was read, whether before, during or after the close, it does nothing.
  */
 export function restoreFocusNearLater(
   path: readonly HTMLElement[],
   leaving: HTMLElement | null = null,
 ): void {
-  if (typeof requestAnimationFrame === 'undefined' || document.visibilityState === 'hidden') return;
-  const { body } = document;
-  let frame = 0;
-  const stop = (): void => {
-    cancelAnimationFrame(frame);
-    body.removeEventListener('focusin', chosen);
-    document.removeEventListener('visibilitychange', hidden);
-  };
-  const chosen = (event: FocusEvent): void => {
-    if (event.target === body) stop();
-  };
-  const hidden = (): void => {
-    if (document.visibilityState === 'hidden') stop();
-  };
-  body.addEventListener('focusin', chosen);
-  document.addEventListener('visibilitychange', hidden);
+  if (typeof requestAnimationFrame === 'undefined') return;
   // Two frames: a frame the page asked for in the same task runs before the second.
-  frame = requestAnimationFrame(() => {
-    frame = requestAnimationFrame(() => {
-      stop();
-      restoreFocusNear(path, leaving);
-    });
-  });
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (pagesOfPaths.get(path) === currentPage()) restoreFocusNear(path, leaving);
+    }),
+  );
 }
 
 /**

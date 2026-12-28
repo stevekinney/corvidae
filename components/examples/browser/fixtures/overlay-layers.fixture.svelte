@@ -47,7 +47,8 @@
   }
 
   // `?page-focus=tick` or `frame`: once the dialog has closed, the page names its own heading, and
-  // only if focus was dropped. `body`: the page puts focus on the body, as a router does.
+  // only if focus was dropped. `query`: confirming changes the query and hash of the same page, and
+  // focus goes to the body, as a router does.
   const pageFocus = query.get('page-focus');
   let heading = $state<HTMLElement>();
   function nameFocus() {
@@ -56,7 +57,6 @@
     };
     if (pageFocus === 'tick') void tick().then(choose);
     else if (pageFocus === 'frame') requestAnimationFrame(choose);
-    else if (pageFocus === 'body') void tick().then(focusBody);
   }
 
   function focusBody() {
@@ -68,6 +68,10 @@
   function remove() {
     removeRow();
     deleteOpen = false;
+    if (pageFocus === 'query') {
+      history.pushState({}, '', `${location.pathname}${location.search}&selected=1#row`);
+      void tick().then(focusBody);
+    }
     // A dialog unmounted as it closes reports no exit.
     if (mounted) nameFocus();
   }

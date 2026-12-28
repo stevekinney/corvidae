@@ -1,5 +1,40 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
+import { resizeAndSettle } from '../../../../testing/testing/src/playwright/resize-and-settle.ts';
+
+async function activate(page: Page, target: Locator, input: 'mouse' | 'keyboard'): Promise<void> {
+  if (input === 'mouse') return target.click();
+  await target.focus();
+  await page.keyboard.press('Enter');
+}
+
+async function openAndCloseThePalette(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('dialog', { name: 'Commands' });
+  await expect(palette).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  await settleFrames(page);
+}
+
+async function openNavigation(
+  page: Page,
+  motion: 'no-preference' | 'reduce',
+  query: string,
+): Promise<void> {
+  await page.emulateMedia({ reducedMotion: motion });
+  await page.goto(`${fixtureRoute('drawer')}&navigation=1${query}`);
+}
+
+async function expectNextPageLeftAlone(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Second page' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Next page' })).toBeHidden();
+  await settleFrames(page);
+  await expect(page.locator('body')).toBeFocused();
+}
 
 /** Lets the frames a closed dialog waits before looking for a place go by. */
 async function settleFrames(page: Page): Promise<void> {
@@ -185,29 +220,138 @@ for (const query of [
   }
 }
 
-// A router puts focus on the body of a new page on purpose, which is not focus that was lost.
-for (const query of [
-  'dialog=modal',
-  'dialog=confirm',
-  'dialog=drawer',
-  'dialog=drawer-nonmodal',
-  'dialog=modal&mounted',
-  'dialog=confirm&mounted',
-  'dialog=drawer&mounted',
-]) {
-  test(`a page that focuses the body as a dialog closes keeps it there (${query})`, async ({
-    page,
-  }) => {
-    await page.goto(`${fixtureRoute('drawer')}&layers=1&${query}&page-focus=body`);
+// The same page, however its query or hash reads, so a delete still gets its focus back.
+for (const query of ['dialog=modal', 'dialog=confirm', 'dialog=drawer', 'dialog=drawer-nonmodal']) {
+  test(`a delete that changes the query keeps focus on the list (${query})`, async ({ page }) => {
+    await page.goto(`${fixtureRoute('drawer')}&layers=1&${query}&page-focus=query`);
     await page.getByRole('button', { name: 'Delete Beta' }).click();
     await page.getByRole('button', { name: 'Confirm delete' }).click();
-    await expect(page.getByRole('button', { name: 'Delete Beta' })).toHaveCount(0);
-    const role = query === 'dialog=drawer-nonmodal' ? 'complementary' : 'dialog';
-    await expect(page.getByRole(role, { name: 'Delete row' })).toBeHidden();
-    await settleFrames(page);
+
+    await expect(page).toHaveURL(/selected=1#row$/);
+    await expect(page.getByTestId('rows')).toBeFocused();
+  });
+}
+
+for (const motion of ['no-preference', 'reduce'] as const) {
+  for (const input of ['mouse', 'keyboard'] as const) {
+    for (const query of [
+      'dialog=modal',
+      'dialog=confirm',
+      'dialog=drawer',
+      'dialog=drawer-nonmodal',
+    ]) {
+      test(`a delete by ${input} leaves focus on the list (${query}, ${motion})`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ reducedMotion: motion });
+        await page.goto(`${fixtureRoute('drawer')}&layers=1&${query}`);
+        await activate(page, page.getByRole('button', { name: 'Delete Beta' }), input);
+        await activate(page, page.getByRole('button', { name: 'Confirm delete' }), input);
+        await expect(page.getByRole('button', { name: 'Delete Beta' })).toHaveCount(0);
+        await settleFrames(page);
+
+        await expect(page.getByTestId('rows')).toBeFocused();
+      });
+    }
+  }
+}
+
+// A press is finished with once the overlay it opened, or the one it was made in, has closed.
+for (const query of ['dialog=modal', 'dialog=drawer-nonmodal', 'dialog=drawer-nonmodal&mounted']) {
+  const role = query === 'dialog=modal' ? 'dialog' : 'complementary';
+
+  test(`a press that opened a closed dialog opens nothing later (${query})`, async ({ page }) => {
+    await page.goto(`${fixtureRoute('drawer')}&layers=1&${query}`);
+    const opener = page.getByRole('button', { name: 'Delete Beta' });
+    await opener.click();
+    const dialog = page.getByRole(role, { name: 'Delete row' });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    // The row goes on its own, as when another person removes it.
+    await opener.evaluate((button) => button.closest('li')?.remove());
+    await openAndCloseThePalette(page);
 
     await expect(page.locator('body')).toBeFocused();
   });
+
+  test(`a press made inside a closed dialog opens nothing later (${query})`, async ({ page }) => {
+    await page.goto(`${fixtureRoute('drawer')}&layers=1&${query}`);
+    await page.getByRole('button', { name: 'Delete Beta' }).click();
+    await page.getByRole('button', { name: 'Confirm delete' }).click();
+    const rows = page.getByTestId('rows');
+    await expect(rows).toBeFocused();
+    await settleFrames(page);
+    await openAndCloseThePalette(page);
+
+    await expect(rows).toBeFocused();
+  });
+}
+
+// The page changing under an overlay is no lost focus: it stays where the new page left it.
+for (const motion of ['no-preference', 'reduce'] as const) {
+  for (const input of ['mouse', 'keyboard'] as const) {
+    for (const from of ['button', 'field']) {
+      test(`a command chosen from a ${from} leaves the next page alone (${input}, ${motion})`, async ({
+        page,
+      }) => {
+        await openNavigation(page, motion, '');
+        const origin =
+          from === 'button'
+            ? page.getByRole('button', { name: 'Refresh' })
+            : page.getByRole('textbox', { name: 'Search this page' });
+        if (input === 'mouse') await origin.click();
+        else await origin.focus();
+        await page.keyboard.press('Control+k');
+        const command = page.getByRole('option', { name: 'Go to next page' });
+        await expect(command).toBeVisible();
+        if (input === 'mouse') await command.click();
+        else await page.keyboard.press('Enter');
+        await expect(page.getByRole('dialog', { name: 'Commands' })).toBeHidden();
+
+        await expectNextPageLeftAlone(page);
+      });
+    }
+
+    for (const dialog of ['modal', 'drawer', 'drawer-nonmodal']) {
+      for (const [order, owned] of [
+        ['navigate-close', ''],
+        ['close-navigate', ''],
+        ['close-then-frame', ''],
+        ['after-exit', ''],
+        ['leave', '&page-owned'],
+      ] as const) {
+        test(`a link in a ${dialog} leaves the next page alone (${order}, ${input}, ${motion})`, async ({
+          page,
+        }) => {
+          await openNavigation(page, motion, `&dialog=${dialog}&order=${order}${owned}`);
+          await activate(page, page.getByRole('button', { name: 'Open links' }), input);
+          await activate(page, page.getByRole('link', { name: 'Next page' }), input);
+
+          await expectNextPageLeftAlone(page);
+        });
+      }
+    }
+
+    test(`a page chosen in the navigation drawer is left alone (${input}, ${motion})`, async ({
+      page,
+    }) => {
+      await resizeAndSettle(page, { width: 390, height: 800 });
+      await openNavigation(page, motion, '');
+      const menu = page.getByRole('button', { name: 'Menu', exact: true });
+      await activate(page, menu, input);
+      await activate(page, page.getByRole('link', { name: 'Reports' }), input);
+      await expect(page.getByRole('link', { name: 'Reports' })).toBeHidden();
+      await expect(page.getByRole('heading', { name: 'Second page' })).toBeVisible();
+      await settleFrames(page);
+
+      // The menu button stays in the page, so the drawer may hand focus back to it.
+      const focused = await page.evaluate(() =>
+        document.activeElement === document.body ? 'body' : document.activeElement?.textContent,
+      );
+      expect(['body', 'Menu']).toContain(focused);
+    });
+  }
 }
 
 test('a later close leaves the body alone once the page has placed focus itself', async ({
