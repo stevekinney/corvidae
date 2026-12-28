@@ -7,6 +7,7 @@ setupHappyDom();
 
 const {
   focusReturnPath,
+  forgetPressesWithin,
   getTabIndexValue,
   openerReturnPath,
   restoreFocusNear,
@@ -120,20 +121,73 @@ describe('restoreFocusNearLater', () => {
   });
 });
 
+describe('restoreFocusNearLater and a focused body', () => {
+  const frames = async (): Promise<void> => {
+    for (let count = 0; count < 3; count += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  };
+
+  test('stands down when the page focuses the body, and stops listening either way', async () => {
+    document.body.innerHTML = '<div><button id="gone">Delete</button></div><main></main>';
+    giveSize('main');
+    const path = focusReturnPath(document.querySelector('#gone'));
+    document.querySelector('div')!.remove();
+    const listening = new Set<unknown>();
+    const { body } = document;
+    const add = body.addEventListener.bind(body);
+    const remove = body.removeEventListener.bind(body);
+    body.addEventListener = ((type: string, listener: EventListener) => {
+      listening.add(listener);
+      add(type, listener);
+    }) as typeof body.addEventListener;
+    body.removeEventListener = ((type: string, listener: EventListener) => {
+      listening.delete(listener);
+      remove(type, listener);
+    }) as typeof body.removeEventListener;
+
+    restoreFocusNearLater(path);
+    body.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(listening.size).toBe(0);
+    await frames();
+    expect(document.activeElement).toBe(body);
+
+    restoreFocusNearLater(path);
+    await frames();
+    expect(listening.size).toBe(0);
+    expect(document.activeElement).toBe(document.querySelector('main'));
+
+    body.addEventListener = add;
+    body.removeEventListener = remove;
+    document.body.innerHTML = '';
+  });
+});
+
 describe('trackPressedControl', () => {
-  test('forgets a press once focus has been placed after it', () => {
-    document.body.innerHTML =
-      '<ul><li><button id="gone">Delete</button></li></ul><button>Keep</button>';
-    giveSize('ul');
+  test('forgets the press that opened an overlay once it closed', () => {
+    document.body.innerHTML = '<button id="opener">Delete</button>';
+    const opener = document.querySelector<HTMLElement>('#opener')!;
     const tracked = trackPressedControl(() => null);
-    const gone = document.querySelector<HTMLElement>('#gone')!;
-    gone.click();
-    expect(tracked.current()?.control).toBe(gone);
 
-    const path = tracked.current()!.path;
-    gone.parentElement!.remove();
-    expect(restoreFocusNear(path)).toBe(true);
+    opener.click();
+    forgetPressesWithin(null, opener);
+    expect(tracked.current()).toBeNull();
+    tracked.release();
+    document.body.innerHTML = '';
+  });
 
+  test('forgets a press made inside an overlay that closed, and keeps one made outside', () => {
+    document.body.innerHTML = '<div id="overlay"><button id="confirm">Confirm</button></div>';
+    const overlay = document.querySelector('#overlay')!;
+    const confirm = document.querySelector<HTMLElement>('#confirm')!;
+    const tracked = trackPressedControl(() => null);
+
+    confirm.click();
+    forgetPressesWithin(document.createElement('div'));
+    expect(tracked.current()?.control).toBe(confirm);
+
+    confirm.remove();
+    forgetPressesWithin(overlay);
     expect(tracked.current()).toBeNull();
     tracked.release();
     document.body.innerHTML = '';

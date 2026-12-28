@@ -20,6 +20,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import {
     canTakeFocus,
+    forgetPressesWithin,
     openerReturnPath,
     restoreFocusNearLater,
     restoreFocusTo,
@@ -246,6 +247,11 @@
 
   // A non-modal drawer has no dialog to watch from, and Safari focuses no button on a press.
   let pressedControls: ReturnType<typeof trackPressedControl> | null = null;
+  // The panel last drawn, which is gone from the binding by the time its close is seen.
+  let shownAside: HTMLElement | null = null;
+  $effect(() => {
+    if (nonModalAsideElement) shownAside = nonModalAsideElement;
+  });
   $effect(() => {
     if (modal) return;
     const tracked = trackPressedControl(() => nonModalAsideElement);
@@ -295,6 +301,7 @@
       wasNonModalOpen = false;
       const returnTarget =
         (isValidNonModalFocusTarget(triggerRef) ? triggerRef : null) ?? nonModalReturnFocusTarget;
+      forgetPressesWithin(shownAside, nonModalReturnFocusTarget);
       nonModalReturnFocusTarget = null;
       const activeElement = document.activeElement;
       if (
@@ -312,6 +319,7 @@
 
   onDestroy(() => {
     if (!modal && wasNonModalOpen) {
+      forgetPressesWithin(shownAside, nonModalReturnFocusTarget);
       const activeElement = document.activeElement;
       if (
         activeElement === document.body ||

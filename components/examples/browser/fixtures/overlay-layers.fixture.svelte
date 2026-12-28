@@ -47,7 +47,7 @@
   }
 
   // `?page-focus=tick` or `frame`: once the dialog has closed, the page names its own heading, and
-  // only if focus was dropped.
+  // only if focus was dropped. `body`: the page puts focus on the body, as a router does.
   const pageFocus = query.get('page-focus');
   let heading = $state<HTMLElement>();
   function nameFocus() {
@@ -56,6 +56,13 @@
     };
     if (pageFocus === 'tick') void tick().then(choose);
     else if (pageFocus === 'frame') requestAnimationFrame(choose);
+    else if (pageFocus === 'body') void tick().then(focusBody);
+  }
+
+  function focusBody() {
+    document.body.tabIndex = -1;
+    document.body.focus({ preventScroll: true });
+    document.body.removeAttribute('tabindex');
   }
 
   function remove() {

@@ -1105,6 +1105,32 @@ test.describe('Try it', () => {
     expect(new URL(page.url()).pathname).toBe('/agents/new');
   });
 
+  // With reduced motion the dialog is gone too soon to show this.
+  test('leaving by Settings through the dialog puts no focus on that page, with motion', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/agents/new');
+    await page.locator('#agent-name').fill('Left behind');
+    await page
+      .getByTestId('agent-model-unconnected')
+      .getByRole('link', { name: copy.settingsLink })
+      .focus();
+    await page.keyboard.press('Enter');
+    const leave = page.getByRole('dialog', { name: words.newAgent.leave.title });
+    await leave.getByRole('button', { name: words.newAgent.leave.discard }).focus();
+    await page.keyboard.press('Enter');
+
+    await expect(page).toHaveURL(/\/settings\/models$/);
+    await expect(leave).toHaveCount(0);
+    await page.evaluate(async () => {
+      for (let count = 0; count < 4; count += 1) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+    });
+    await expect(page.locator('body')).toBeFocused();
+  });
+
   test('ends the chat when the page is left', async ({ page, request }) => {
     const triedBefore = await chatRows(request, 'try');
     await page.goto('/agents');

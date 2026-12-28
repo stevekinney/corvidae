@@ -102,13 +102,21 @@ export function openerReturnPath(
     : [];
 }
 
-/** How many times {@link restoreFocusNear} has placed focus, which dates a remembered press. */
-let placements = 0;
+/** Every live tracker's way to drop a press made in an overlay that has closed. */
+const trackers = new Set<(spent: readonly (Element | null)[]) => void>();
+
+/**
+ * Drops the remembered presses of each `spent` element and of the controls inside it. An overlay
+ * calls this as it closes with itself and its opener: by then the person has finished with those
+ * presses, wherever focus goes next.
+ */
+export function forgetPressesWithin(...spent: (Element | null)[]): void {
+  for (const forget of trackers) forget(spent);
+}
 
 /**
  * Safari focuses no button on a press, so an overlay opened by one finds focus on the body. This
- * remembers the control pressed outside `surface`, the overlay's own element, until
- * {@link restoreFocusNear} places focus: by then the person has finished with that press.
+ * remembers the control pressed outside `surface`, the overlay's own element.
  */
 export function trackPressedControl(surface: () => Element | null | undefined): {
   current: () => PressedControl | null;
@@ -116,21 +124,29 @@ export function trackPressedControl(surface: () => Element | null | undefined): 
   release: () => void;
 } {
   let pressed: PressedControl | null = null;
-  let pressedAt = 0;
   const remember = (event: MouseEvent): void => {
     if (!(event.target instanceof Element) || surface()?.contains(event.target)) return;
     const control = event.target.closest<HTMLElement>('button, [popovertarget]');
     // Read at the press: the handler it runs may remove the control before anything opens.
     pressed = control === null ? null : { control, path: focusReturnPath(control) };
-    pressedAt = placements;
+  };
+  // The path, not the live tree: what a closed overlay held is often gone already.
+  const forgetSpent = (spent: readonly (Element | null)[]): void => {
+    const press = pressed;
+    if (press === null) return;
+    if ([press.control, ...press.path].some((element) => spent.includes(element))) pressed = null;
   };
   document.addEventListener('click', remember, true);
+  trackers.add(forgetSpent);
   return {
-    current: () => (pressedAt === placements ? pressed : null),
+    current: () => pressed,
     forget: () => {
       pressed = null;
     },
-    release: () => document.removeEventListener('click', remember, true),
+    release: () => {
+      document.removeEventListener('click', remember, true);
+      trackers.delete(forgetSpent);
+    },
   };
 }
 
@@ -149,15 +165,29 @@ export function canTakeFocus(element: HTMLElement): boolean {
 /**
  * {@link restoreFocusNear} once the page has had its turn. A page often names a better place after
  * a close, and only if focus is still on the body, so this waits out its handlers, its `tick()`
- * and the frame after: it then finds that place taken and leaves it.
+ * and the frame after: it then finds that place taken and leaves it. A page that puts focus on the
+ * body meanwhile, as a router does on a new page, means it to stay there.
  */
 export function restoreFocusNearLater(
   path: readonly HTMLElement[],
   leaving: HTMLElement | null = null,
 ): void {
   if (typeof requestAnimationFrame === 'undefined') return;
+  const { body } = document;
+  let frame = 0;
+  const chosen = (event: FocusEvent): void => {
+    if (event.target !== body) return;
+    cancelAnimationFrame(frame);
+    body.removeEventListener('focusin', chosen);
+  };
+  body.addEventListener('focusin', chosen);
   // Two frames: a frame the page asked for in the same task runs before the second.
-  requestAnimationFrame(() => requestAnimationFrame(() => restoreFocusNear(path, leaving)));
+  frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => {
+      body.removeEventListener('focusin', chosen);
+      restoreFocusNear(path, leaving);
+    });
+  });
 }
 
 /**
@@ -192,7 +222,6 @@ export function restoreFocusNear(
     // Hidden and inert elements refuse focus, so only `activeElement` says whether it took.
     if (document.activeElement === element) {
       element.setAttribute('data-cinder-focus-return', '');
-      placements += 1;
       element.addEventListener(
         'blur',
         () => {

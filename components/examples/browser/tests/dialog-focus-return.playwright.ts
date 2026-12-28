@@ -1,5 +1,14 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
+
+/** Lets the frames a closed dialog waits before looking for a place go by. */
+async function settleFrames(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    for (let count = 0; count < 4; count += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  });
+}
 
 test('focus goes to what survives when a delete removes the button that opened the dialog', async ({
   page,
@@ -175,6 +184,50 @@ for (const query of [
     });
   }
 }
+
+// A router puts focus on the body of a new page on purpose, which is not focus that was lost.
+for (const query of [
+  'dialog=modal',
+  'dialog=confirm',
+  'dialog=drawer',
+  'dialog=drawer-nonmodal',
+  'dialog=modal&mounted',
+  'dialog=confirm&mounted',
+  'dialog=drawer&mounted',
+]) {
+  test(`a page that focuses the body as a dialog closes keeps it there (${query})`, async ({
+    page,
+  }) => {
+    await page.goto(`${fixtureRoute('drawer')}&layers=1&${query}&page-focus=body`);
+    await page.getByRole('button', { name: 'Delete Beta' }).click();
+    await page.getByRole('button', { name: 'Confirm delete' }).click();
+    await expect(page.getByRole('button', { name: 'Delete Beta' })).toHaveCount(0);
+    const role = query === 'dialog=drawer-nonmodal' ? 'complementary' : 'dialog';
+    await expect(page.getByRole(role, { name: 'Delete row' })).toBeHidden();
+    await settleFrames(page);
+
+    await expect(page.locator('body')).toBeFocused();
+  });
+}
+
+test('a later close leaves the body alone once the page has placed focus itself', async ({
+  page,
+}) => {
+  await page.goto(`${fixtureRoute('drawer')}&layers=1&page-focus=tick`);
+  await page.getByRole('button', { name: 'Delete Beta' }).click();
+  await page.getByRole('button', { name: 'Confirm delete' }).click();
+  const heading = page.getByRole('heading', { name: 'Rows' });
+  await expect(heading).toBeFocused();
+  await heading.evaluate((element) => element.blur());
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('dialog', { name: 'Commands' });
+  await expect(palette).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  await settleFrames(page);
+
+  await expect(page.locator('body')).toBeFocused();
+});
 
 test('a palette opened by its shortcut after a delete hands focus back to the list', async ({
   page,

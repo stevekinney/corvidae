@@ -5,6 +5,7 @@ import { playReducedMotionFade } from '../../_internal/reduced-motion-fade.ts';
 import { waitForTransitionCompletion } from '../../_internal/transition-completion.ts';
 import {
   canTakeFocus,
+  forgetPressesWithin,
   openerReturnPath,
   restoreFocusNearLater,
   restoreFocusTo,
@@ -59,6 +60,8 @@ export class SlidingDialogState {
   #capturedFocus: HTMLElement | null = null;
   // What surrounds the opener, for the close that finds it gone (a deleted row).
   #returnPath: HTMLElement[] = [];
+  // The dialog last shown, which its host may no longer hold by the time it closes.
+  #shown: HTMLElement | null = null;
   // The control pressed to open the dialog, for a browser that doesn't focus it.
   #pressed: ReturnType<typeof trackPressedControl> | null = null;
   #releaseScrollLock: (() => void) | null = null;
@@ -175,6 +178,7 @@ export class SlidingDialogState {
         this.#returnPath = openerReturnPath(opener, pressed);
         const focusWasVisible = document.activeElement?.matches(':focus-visible') ?? false;
         dialogElement.showModal();
+        this.#shown = dialogElement;
         this.#acquireScrollLock();
         this.#acquireEscapeMarker();
         this.#options.onOpen?.({ focusWasVisible });
@@ -662,6 +666,8 @@ export class SlidingDialogState {
       this.#options.getTriggerRef(),
       this.#capturedFocus,
     ];
+    // Neither the press that opened this dialog nor one inside it opens anything from here on.
+    forgetPressesWithin(this.#shown, this.#capturedFocus);
     const returnPath = this.#returnPath;
     this.#capturedFocus = null;
     this.#returnPath = [];
