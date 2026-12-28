@@ -254,6 +254,8 @@ export type ApprovalCardProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'chi
     reason?: string;
     /** Opens the decision note field when the card first renders. */
     noteInitiallyOpen?: boolean;
+    /** Says under the `detail` layout's note field where the note goes. Default "Saved with your decision. If you deny, the agent reads it as the reason." */
+    noteDescription?: string;
     /** Who decided, once the approval is decided: `you`. Written as "Denied by you". */
     decidedBy?: string;
     /** When the approval was decided, written as a time of day after the outcome ("Denied by you, 10:40 AM"). */
@@ -263,6 +265,8 @@ export type ApprovalCardProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'chi
      * note, and a caption saying where it went: "Sent to the agent as the reason." for a denial.
      */
     decisionNote?: string;
+    /** Replaces the caption after `decisionNote`, for a note that went somewhere else. */
+    decisionNoteCaption?: string;
     /** The pending note in the row layout. Providing a draft opens its field, even when empty. */
     draftNote?: string | undefined;
     /** Why Deny and Approve are off while the approval is still pending, such as `Approving is off until the server is reachable`. Written above the actions and named by both buttons. */
@@ -380,12 +384,16 @@ export type ApprovalCardSchemaProps = {
   reason?: string;
   /** Opens the decision note field when the card first renders. */
   noteInitiallyOpen?: boolean;
+  /** Says under the `detail` layout's note field where the note goes. Default "Saved with your decision. If you deny, the agent reads it as the reason." */
+  noteDescription?: string;
   /** Who decided, once the approval is decided: `you`. Written as "Denied by you". */
   decidedBy?: string;
   /** When the approval was decided, as an ISO timestamp, written as a time of day after the outcome. */
   decidedAt?: string;
   /** The note the approver left with the decision, written under the outcome as "Your note", the note, and a caption saying where it went. */
   decisionNote?: string;
+  /** Replaces the caption after `decisionNote`, for a note that went somewhere else. */
+  decisionNoteCaption?: string;
   /** Why Deny and Approve are off while the approval is still pending. Written above the actions and named by both buttons. */
   disabledReason?: string;
   /** Why an `unavailable` approval cannot be answered now, written beneath it. */

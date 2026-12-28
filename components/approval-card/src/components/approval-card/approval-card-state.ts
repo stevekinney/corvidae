@@ -192,6 +192,16 @@ export function describeCountdown(expirationTimestamp: number, now: number): str
   return `Expires in ${formatRemainingTime(remaining)}`;
 }
 
+/**
+ * The countdown as the detail page writes it, beside how long the request has waited and in the same
+ * words: "Expires in 23 h", "Expires in 10 min", and in the last minute "Expires in 12 s".
+ */
+export function describeTimeLeft(expirationTimestamp: number, now: number): string {
+  const seconds = Math.max(0, Math.ceil((expirationTimestamp - now) / 1_000));
+  if (seconds >= HOUR_SECONDS) return describeCountdown(expirationTimestamp, now);
+  return `Expires in ${seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min`}`;
+}
+
 const WEEKDAY_PREFIX = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) /;
 
 /**

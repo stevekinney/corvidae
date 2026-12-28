@@ -23,6 +23,7 @@
         | 'decidedAt'
         | 'decidedBy'
         | 'decisionNote'
+        | 'decisionNoteCaption'
         | 'disabledReason'
         | 'eyebrow'
         | 'failure'
@@ -31,6 +32,7 @@
         | 'inputLabel'
         | 'idempotencyKey'
         | 'expiresAt'
+        | 'noteDescription'
         | 'noteInitiallyOpen'
         | 'notice'
         | 'operation'
@@ -218,6 +220,8 @@
     if (expiresAt === undefined) return undefined;
     const passed = Date.parse(expiresAt) <= now;
     if (part.state !== 'expired' && !(part.state === 'pending' && passed)) return undefined;
+    // The detail page says when in its own sentence, which a notice of the host's replaces.
+    if (layout === 'detail' && cardProps.notice === undefined) return undefined;
     return settledMoment(new Date(expiresAt), expiresAt);
   });
 
