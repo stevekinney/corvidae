@@ -661,7 +661,8 @@ describe('what install changes, refuses and says', () => {
     expect(result.errors).not.toMatch(/\brun needs\b|corvidae-worker run\b/);
   });
 
-  test.each([
+  type State = { paired?: boolean; connected?: boolean; held?: boolean };
+  test.each<[string, State, readonly string[], string]>([
     ['unpaired', { paired: false, connected: false }, values, 'Pairing: not paired'],
     ['not connected', { connected: false }, values, 'openai: Not connected. Run connect.'],
     [
