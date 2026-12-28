@@ -30,9 +30,7 @@ test('a build with a run bound to it shows the count, and removal is refused fir
   await expect(buildRow(page).getByText('1 referenced, reachable')).toBeVisible();
   await expect(buildRow(page).getByRole('button', { name: 'Remove' })).toBeDisabled();
   await expect(
-    buildRow(page).getByText(
-      /Cannot remove: Build .* is ready, so it is not draining. Drain it first/,
-    ),
+    buildRow(page).getByText("Cannot remove: this build isn't draining. Drain it first."),
   ).toBeVisible();
 
   // The server refuses the removal of a build that is not draining, with a reason a client can branch on.

@@ -22,6 +22,12 @@ type Worker = {
   state: 'active' | 'confirmed' | 'expired' | 'revoked';
   generation: number;
   confirmedAt: number;
+  /** What the host answers of one that has access. */
+  presence?: {
+    state: 'connected' | 'draining' | 'offline';
+    lastSeenAt?: number;
+    connections: { id: string; provider: string; billing: string; models: string[] }[];
+  };
 };
 type Answer = 'held' | { readonly result: unknown } | { readonly status: number; reason?: string };
 
@@ -110,6 +116,46 @@ function pairedWorker(overrides: Partial<Worker> = {}): Worker {
     ...overrides,
   };
 }
+
+const openaiKey = { id: 'openai', provider: 'openai', billing: 'api-key', models: ['gpt-5'] };
+const chatgptPlan = { id: 'chatgpt', provider: 'chatgpt', billing: 'plan', models: ['gpt-5'] };
+
+/** One Worker in every way one can be connected or not (COR-3273). */
+const everyPresence = (now: number) => [
+  pairedWorker({
+    label: 'Attic workstation',
+    presence: { state: 'connected', lastSeenAt: now, connections: [openaiKey] },
+  }),
+  pairedWorker({
+    installationId: 'd2b6f7e1-4c38-4a95-b0d3-6e9f1a2c5b74',
+    label: 'Basement server',
+    presence: { state: 'draining', lastSeenAt: now, connections: [chatgptPlan] },
+  }),
+  pairedWorker({
+    installationId: SECOND,
+    label: 'Kitchen laptop',
+    presence: { state: 'offline', lastSeenAt: now - 3 * 60 * 60_000, connections: [chatgptPlan] },
+  }),
+  pairedWorker({
+    installationId: 'f4a90c63-8e1d-4b72-a5c6-0d3b7e2f9148',
+    label: 'Spare laptop',
+    presence: { state: 'offline', connections: [] },
+  }),
+  pairedWorker({
+    installationId: '0b8d3e57-6f24-4c1a-9e80-5a7c2d1f4b96',
+    label: 'The studio computer beside the plotter, shared by everyone on the second floor',
+    presence: {
+      state: 'connected',
+      lastSeenAt: now,
+      connections: [
+        {
+          ...openaiKey,
+          models: ['a-model-with-a-long-identifier-2026-11-20-preview', 'gpt-5', 'gpt-5-mini'],
+        },
+      ],
+    },
+  }),
+];
 
 const everyRow = [
   pairedWorker(),
@@ -228,12 +274,17 @@ const sectionStates: readonly PairingState[] = [
       await press(page, 'Done');
       await expect(dialog(page)).toHaveCount(0);
     },
-    shows: "Interborough doesn't send them work yet; to run work elsewhere",
+    shows: 'All work runs inside Interborough',
   },
   {
     name: 'section-list',
     before: (host) => (host.workers = everyRow),
     shows: 'Finishing setup',
+  },
+  {
+    name: 'section-presence',
+    before: (host) => (host.workers = everyPresence(Date.now())),
+    shows: 'gpt-5 on your OpenAI API key',
   },
   {
     name: 'section-read-failed',
