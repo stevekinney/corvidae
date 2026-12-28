@@ -252,6 +252,21 @@
   }
 }
 
+/* A Button on a touch screen is as tall as its height token says, so that a height the page sets
+   holds there too. The default is the painted height and not the raised control step, and it is
+   said here, under the query `button.css` reads, rather than worked out by the Button: CSS cannot
+   tell a height the page set from a default with the same computed value. A comfortable region
+   declares the tokens again above, so it is named again here. */
+@media (any-pointer: coarse) {
+  :root,
+  :where([data-density='comfortable']) {
+    --cinder-button-height-xs: var(--_cinder-painted-height-xs);
+    --cinder-button-height-sm: var(--_cinder-painted-height-sm);
+    --cinder-button-height-md: var(--_cinder-painted-height-md);
+    --cinder-button-height-lg: var(--_cinder-painted-height-lg);
+  }
+}
+
 /* A component inside an article (`.cinder-article`, in `utilities.css`) keeps application type. The
    article's rules skip components, but its reading size and line height would still be inherited, so
    the outermost component below it starts again from the body role. Only that element: its parts

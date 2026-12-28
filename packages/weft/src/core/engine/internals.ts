@@ -227,12 +227,12 @@ export interface EngineInternals {
   /**
    * Non-`null` exactly when `activityExecution.mode === 'remote'`
    * (COR-152) — mutually exclusive with `activityWorkerDispatcher` by
-   * construction, never both set. `executeActivity`'s leaf dispatch branches
-   * on `internals.options.activityExecution?.mode`, not on this slot's
-   * presence, so remote unavailability can never silently fall through to a
-   * different mode (acceptance criterion 9).
+   * construction, never both set. Whether one workflow's Activities are
+   * remote is `runsActivitiesRemotely`'s to answer, not this slot's.
    */
   remoteActivityBroker: RemoteActivityBroker | null;
+  /** The types `activityExecution.workflowTypes` names, or `undefined` for every type (COR-3668). */
+  remoteActivityWorkflowTypes: ReadonlySet<string> | undefined;
   checkpoints: Map<string, Checkpoint>;
   broadcastChannel: BroadcastChannel | null;
   pendingNestingDepth: number | undefined;

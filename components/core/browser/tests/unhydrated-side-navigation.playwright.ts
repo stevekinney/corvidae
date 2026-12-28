@@ -109,6 +109,11 @@ for (const javaScriptEnabled of [false, true]) {
     test('a popovertarget button opens the sidebar, Tab reaches each link, Escape closes it', async ({
       page,
     }) => {
+      // No slide: with the page's script off, Chromium never fires a timer the page sets, and
+      // Playwright sets one before it tries a third time at a click on something still moving, so a
+      // click that found the sliding drawer unsettled twice hung until the test timed out
+      // (COR-3667).
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       const sidebar = page.locator('#app-sidebar');
       await expect(sidebar).toBeHidden();
       await page.getByRole('button', { name: 'Menu' }).click();

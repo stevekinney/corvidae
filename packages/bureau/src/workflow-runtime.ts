@@ -27,6 +27,7 @@ import type { WorkspaceRuntimeAuthority } from './http/workspace-principal.ts';
  */
 
 import type { RuntimeServices } from '@lostgradient/lifecycle';
+import { isRunEngineWorkflowType } from '@lostgradient/operative/run-engine-workflow-types';
 import {
   type ConditionalTextValueStore,
   MemoryStorage,
@@ -1190,9 +1191,13 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
   const catalog: WorkflowFileCatalog = createWorkflowFileCatalog({
     source: options.source,
     host,
-    // A name the engine already has that Bureau did not register itself is a code workflow.
+    // A name the engine already has that Bureau did not register itself is a code workflow. A type
+    // the run engine reserves is one too, even where this host does not register it (COR-3668): a
+    // later start that does would find the file's runs under its type. Only the file is refused:
+    // `planRecovery` still resumes the runs an earlier build started from one.
     isCodeWorkflow: (id) =>
-      engine.getWorkflowDefinition(weftNameOf(id)) !== undefined && !registeredTypes.has(id),
+      isRunEngineWorkflowType(id) ||
+      (engine.getWorkflowDefinition(weftNameOf(id)) !== undefined && !registeredTypes.has(id)),
     runtime: options.runtime,
     diagnose: options.diagnose,
     afterScan: () => {

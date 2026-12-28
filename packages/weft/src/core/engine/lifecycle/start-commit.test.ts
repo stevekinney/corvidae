@@ -53,7 +53,7 @@ function createBaseContext(storage: MemoryStorage) {
     persistedWorkflowStartHeaders: undefined,
     additionalStartOperations: undefined,
     additionalStartConditions: undefined,
-    purgeDeleteOperations: undefined,
+    terminalRunPurge: undefined,
     // These cases exercise the idempotency and workflow-concurrency conditions in
     // isolation; the duplicate-id condition has its own coverage in
     // `start-duplicate-id-race.test.ts`.
@@ -402,7 +402,7 @@ describe('start-commit lifecycle helpers', () => {
     // reason, and retries; by attempt 1 a concurrent `removeWorkflowRevision()`
     // has already deleted it, so this attempt's read finds nothing and throws
     // immediately — the "already gone before this attempt even builds a
-    // precondition" case, distinct from `hasCatalogEntryConflict()`'s
+    // precondition" case, distinct from `hasStartConditionConflict()`'s
     // after-the-fact CAS-loss re-check (covered by the catalog-removal.test.ts
     // race test).
     const storage = new MemoryStorage();
