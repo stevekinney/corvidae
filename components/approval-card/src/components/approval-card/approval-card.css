@@ -738,6 +738,9 @@
      keeps the `<details>` box, which holds the two in the same order. */
   .cinder-approval-card__disclosure > summary {
     list-style: none;
+    /* A quick second press toggles; it selects none of the words, as on a button. */
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   .cinder-approval-card__disclosure > summary::-webkit-details-marker {

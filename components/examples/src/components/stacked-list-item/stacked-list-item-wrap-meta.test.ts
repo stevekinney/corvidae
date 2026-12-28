@@ -105,7 +105,7 @@ describe('wrapMeta on a phone', () => {
         stylesheet,
       );
     const viewportRule =
-      /\.cinder-stacked-list-item--lines\[data-cinder-phone-width='viewport'\]\[data-cinder-phone\]\.cinder-stacked-list-item--status-leading-always\s*>\s*\.cinder-stacked-list-item__layout\s*\{([^}]+)\}/u.exec(
+      /\.cinder-stacked-list-item--lines\[data-cinder-phone-width='viewport'\]\[data-cinder-phone-width\]\.cinder-stacked-list-item--status-leading-always\s*>\s*\.cinder-stacked-list-item__layout\s*\{([^}]+)\}/u.exec(
         stylesheet,
       );
     expect(containerRule?.[1]?.replace(/\s+/gu, ' ').trim()).toBe(

@@ -346,13 +346,17 @@
     }
   }
 
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone].cinder-stacked-list-item--status-leading-always
-    > .cinder-stacked-list-item__layout {
-    --_cinder-status-track: max-content;
-    grid-template-areas:
-      'status leading title time trailing'
-      'line line line line trailing'
-      '. . details details .';
+  /* A row that follows the window asks the viewport, in the stylesheet, so server HTML is already
+     laid out. The attribute is written twice to hold the weight these rules had. */
+  @media (width < 640px) {
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width].cinder-stacked-list-item--status-leading-always
+      > .cinder-stacked-list-item__layout {
+      --_cinder-status-track: max-content;
+      grid-template-areas:
+        'status leading title time trailing'
+        'line line line line trailing'
+        '. . details details .';
+    }
   }
 
   .cinder-stacked-list-item--lines
@@ -428,12 +432,14 @@
     }
   }
 
-  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__title-row
-    > .cinder-stacked-list-item__title {
-    display: block;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  @media (width < 640px) {
+    .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__title-row
+      > .cinder-stacked-list-item__title {
+      display: block;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 
   /* The dot centres on the word's line box while the word's baseline is the flex baseline. */
@@ -534,22 +540,24 @@
     }
   }
 
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__description {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    white-space: normal;
-  }
+  @media (width < 640px) {
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__description {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+    }
 
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__meta[data-cinder-meta-lines='2'] {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    white-space: normal;
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__meta[data-cinder-meta-lines='2'] {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+    }
   }
 
   /* `wrapMeta`: line two carries a control, so it wraps and nothing on it is cut. */
@@ -821,56 +829,58 @@
   }
 
   /* The phone form by the window (`phoneWidth="viewport"`): the rules of the container queries
-     above, for a row the script marks as a phone while the viewport is below 640px. A
+     above, while the viewport is below 640px. A
      list that fills the page's content column follows the window, so a tablet whose navigation
      rail narrows the row below 640px still leads with the status column (rows 05w, 05x). */
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone].cinder-stacked-list-item--status-leading
-    .cinder-stacked-list-item__status::before {
-    display: none;
-  }
+  @media (width < 640px) {
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width].cinder-stacked-list-item--status-leading
+      .cinder-stacked-list-item__status::before {
+      display: none;
+    }
 
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__detail {
-    grid-column: 2 / 5;
-  }
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__detail {
+      grid-column: 2 / 5;
+    }
 
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone].cinder-stacked-list-item--status-leading
-    > .cinder-stacked-list-item__layout {
-    --_cinder-status-track: max-content;
-    grid-template-columns:
-      [leading] auto [status] var(--_cinder-status-track) [title] minmax(0, 1fr) [time] auto
-      [trailing] auto;
-    grid-template-areas:
-      'leading title title time trailing'
-      'leading status line line trailing'
-      '. . details details .';
-  }
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width].cinder-stacked-list-item--status-leading
+      > .cinder-stacked-list-item__layout {
+      --_cinder-status-track: max-content;
+      grid-template-columns:
+        [leading] auto [status] var(--_cinder-status-track) [title] minmax(0, 1fr) [time] auto
+        [trailing] auto;
+      grid-template-areas:
+        'leading title title time trailing'
+        'leading status line line trailing'
+        '. . details details .';
+    }
 
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone].cinder-stacked-list-item--status-leading
-    .cinder-stacked-list-item__status {
-    flex: none;
-    align-items: center;
-    min-inline-size: max-content;
-    min-block-size: calc(var(--cinder-text-xs) * var(--cinder-leading-normal));
-    padding-inline-end: 0;
-  }
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width].cinder-stacked-list-item--status-leading
+      .cinder-stacked-list-item__status {
+      flex: none;
+      align-items: center;
+      min-inline-size: max-content;
+      min-block-size: calc(var(--cinder-text-xs) * var(--cinder-leading-normal));
+      padding-inline-end: 0;
+    }
 
-  /* A viewport-width phone row gives the status its full word. Its timestamp must then reflow at
-     large text rather than widening the list past the viewport; the run list uses a time snippet,
-     so this belongs on the time cell rather than only on the text-value form below. */
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone].cinder-stacked-list-item--status-leading:not(
-      .cinder-stacked-list-item--group
-    )
-    .cinder-stacked-list-item__time {
-    text-align: end;
-    white-space: normal;
-  }
+    /* A viewport-width phone row gives the status its full word. Its timestamp must then reflow at
+       large text rather than widening the list past the viewport; the run list uses a time snippet,
+       so this belongs on the time cell rather than only on the text-value form below. */
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width].cinder-stacked-list-item--status-leading:not(
+        .cinder-stacked-list-item--group
+      )
+      .cinder-stacked-list-item__time {
+      text-align: end;
+      white-space: normal;
+    }
 
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone].cinder-stacked-list-item--status-leading:not(
-      .cinder-stacked-list-item--no-line-two
-    )
-    .cinder-stacked-list-item__status:has(*) {
-    margin-inline-end: var(--cinder-space-3);
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width].cinder-stacked-list-item--status-leading:not(
+        .cinder-stacked-list-item--no-line-two
+      )
+      .cinder-stacked-list-item__status:has(*) {
+      margin-inline-end: var(--cinder-space-3);
+    }
   }
 
   /* The generic narrow rule predates lines, whose body wrapper is flattened into this grid. Keep a
@@ -1170,42 +1180,44 @@
   }
 
   /* A row that follows the window (phoneWidth="viewport") takes the same arrangement from the
-     script's phone mark. */
-  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__band-toggle {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    row-gap: 0;
-    align-items: center;
-  }
+     viewport's width. */
+  @media (width < 640px) {
+    .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__band-toggle {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      row-gap: 0;
+      align-items: center;
+    }
 
-  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__band-title {
-    text-wrap: balance;
-    white-space: normal;
-  }
+    .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__band-title {
+      text-wrap: balance;
+      white-space: normal;
+    }
 
-  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__band-meta {
-    grid-column: 2 / -1;
-    grid-row: 2;
-    min-inline-size: 0;
-  }
+    .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__band-meta {
+      grid-column: 2 / -1;
+      grid-row: 2;
+      min-inline-size: 0;
+    }
 
-  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__band-label {
-    grid-column: 3;
-    grid-row: 1;
-  }
+    .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__band-label {
+      grid-column: 3;
+      grid-row: 1;
+    }
 
-  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__band-line {
-    align-items: flex-start;
-  }
+    .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__band-line {
+      align-items: flex-start;
+    }
 
-  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__band-status {
-    min-block-size: max(var(--cinder-list-row-min-height), var(--cinder-space-8));
+    .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__band-status {
+      min-block-size: max(var(--cinder-list-row-min-height), var(--cinder-space-8));
+    }
   }
 
   .cinder-stacked-list-item--band .cinder-stacked-list-item__details {
@@ -1264,6 +1276,8 @@
   .cinder-stacked-list-item__disclosure-details > summary {
     list-style: none;
     cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   .cinder-stacked-list-item__disclosure-details > summary::-webkit-details-marker {

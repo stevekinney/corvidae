@@ -343,7 +343,7 @@ describe('StackedListItem metaLines', () => {
     expect(block?.[1]).toMatch(/white-space:\s*normal/);
     // The Runs list follows the window (`phoneWidth="viewport"`), whose phone mark carries the rule.
     const viewport =
-      /\.cinder-stacked-list-item--lines\[data-cinder-phone-width='viewport'\]\[data-cinder-phone\]\s*\.cinder-stacked-list-item__meta\[data-cinder-meta-lines='2'\] \{([^}]*)\}/.exec(
+      /\.cinder-stacked-list-item--lines\[data-cinder-phone-width='viewport'\]\[data-cinder-phone-width\]\s*\.cinder-stacked-list-item__meta\[data-cinder-meta-lines='2'\] \{([^}]*)\}/.exec(
         stylesheet,
       );
     expect(viewport?.[1]).toMatch(/-webkit-line-clamp:\s*2/);

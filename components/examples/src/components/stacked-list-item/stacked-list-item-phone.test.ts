@@ -375,12 +375,8 @@ describe('StackedListItem on a phone', () => {
     expect(phoneBlock).toContain("'leading title title time trailing'");
     expect(phoneBlock).toContain("'leading status line line trailing'");
     expect(phoneBlock).toMatch(/--_cinder-status-track:\s*max-content;/);
-    // The script's phone mark is read only by a row that follows the window (`phoneWidth`).
-    for (const match of stylesheet.matchAll(/\[data-cinder-phone\]/g)) {
-      expect(stylesheet.slice(Math.max(0, match.index - 40), match.index)).toContain(
-        "[data-cinder-phone-width='viewport']",
-      );
-    }
+    // No rule waits for the script's phone mark, so server HTML is already laid out.
+    expect(stylesheet).not.toContain('[data-cinder-phone]');
   });
 
   test('on a phone the status word is never cut: its track is its own width, and a long time wraps and gives way (R10-02)', () => {
@@ -603,7 +599,7 @@ describe('StackedListItem on a phone', () => {
     );
 
     const viewportPhoneTime =
-      /\[data-cinder-phone-width='viewport'\]\[data-cinder-phone\]\.cinder-stacked-list-item--status-leading:not\(\s*\.cinder-stacked-list-item--group\s*\)\s+\.cinder-stacked-list-item__time\s*\{([^}]*)\}/.exec(
+      /\[data-cinder-phone-width='viewport'\]\[data-cinder-phone-width\]\.cinder-stacked-list-item--status-leading:not\(\s*\.cinder-stacked-list-item--group\s*\)\s+\.cinder-stacked-list-item__time\s*\{([^}]*)\}/.exec(
         stylesheet,
       )?.[1] ?? '';
     expect(viewportPhoneTime).toMatch(/white-space:\s*normal;/);
@@ -740,7 +736,7 @@ describe('StackedListItem on a phone', () => {
     );
     // A row that follows the window takes the same rule from the script's phone mark.
     expect(stylesheet).toMatch(
-      /\[data-cinder-phone-width='viewport'\]\[data-cinder-phone\]\s+\.cinder-stacked-list-item__detail\s*\{[^}]*grid-column:\s*2 \/ 5/,
+      /\[data-cinder-phone-width='viewport'\]\[data-cinder-phone-width\]\s+\.cinder-stacked-list-item__detail\s*\{[^}]*grid-column:\s*2 \/ 5/,
     );
     // Wrapping, not truncating: the third line carries no ellipsis or nowrap rule.
     const rule = /\.cinder-stacked-list-item__detail\s*\{[^}]*\}/.exec(stylesheet)?.[0] ?? '';

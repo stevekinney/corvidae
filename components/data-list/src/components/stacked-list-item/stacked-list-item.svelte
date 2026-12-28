@@ -105,9 +105,20 @@
   let disclosureSummary = $state<HTMLElement>();
   let detailsRegion = $state<HTMLElement>();
 
+  // A `<details>` opened before this script ran says so only once it is read. Until then `expanded`
+  // may be stale: writing `hidden` from it would collapse what is on screen and move the page.
+  let stateRead = $state(false);
+  function readDisclosure(element: HTMLDetailsElement) {
+    const release = disclosure(element);
+    stateRead = true;
+    return release;
+  }
+
   // Closing hides the details, and focus inside them would fall to the document.
   $effect.pre(() => {
-    if (!expanded && detailsRegion?.contains(document.activeElement)) disclosureSummary?.focus();
+    if (stateRead && !expanded && detailsRegion?.contains(document.activeElement)) {
+      disclosureSummary?.focus();
+    }
   });
 
   /**
@@ -384,7 +395,7 @@
       <details
         class="cinder-stacked-list-item__disclosure-details"
         {...servedDisclosureAttributes(expanded)}
-        {@attach disclosure}
+        {@attach readDisclosure}
       >
         <summary
           bind:this={disclosureSummary}
@@ -417,7 +428,7 @@
     <div
       bind:this={detailsRegion}
       class="cinder-stacked-list-item__details"
-      hidden={hydratedHiddenAttribute(expanded)}
+      hidden={stateRead ? hydratedHiddenAttribute(expanded) : undefined}
     >
       {#if details}{@render details()}{/if}
     </div>
@@ -452,7 +463,7 @@
             <details
               class="cinder-stacked-list-item__disclosure-details"
               {...servedDisclosureAttributes(expanded)}
-              {@attach disclosure}
+              {@attach readDisclosure}
             >
               <summary
                 bind:this={disclosureSummary}
@@ -525,7 +536,7 @@
             <div
               bind:this={detailsRegion}
               class="cinder-stacked-list-item__details"
-              hidden={hydratedHiddenAttribute(expanded)}
+              hidden={stateRead ? hydratedHiddenAttribute(expanded) : undefined}
             >
               {@render details()}
             </div>

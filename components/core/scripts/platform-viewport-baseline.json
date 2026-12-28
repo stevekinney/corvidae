@@ -38,5 +38,10 @@
     "filePath": "src/components/sidebar/sidebar.svelte",
     "query": "@media (max-width: $",
     "allowedCount": 1
+  },
+  {
+    "filePath": "src/components/stacked-list-item/stacked-list-item.css",
+    "query": "@media (width < 640px)",
+    "allowedCount": 5
   }
 ]

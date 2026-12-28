@@ -59,12 +59,23 @@ test.beforeAll(async () => {
   clientOutputs = await buildHydration();
 });
 
-type State = { javaScript: boolean; direction: 'ltr' | 'rtl'; width: number };
+type State = {
+  javaScript: boolean;
+  /** Leaves the served page unhydrated in a context that can hydrate it later. */
+  hydratable?: boolean;
+  direction: 'ltr' | 'rtl';
+  width: number;
+};
+
+async function hydrate(page: Page): Promise<void> {
+  await page.addScriptTag({ url: '/hydrate-disclosure-order.js', type: 'module' });
+  await expect(page.locator('body[data-hydrated]')).toBeVisible();
+}
 
 /** The served page, hydrated when `javaScript`, at one width and in one direction. */
-async function open(browser: Browser, { javaScript, direction, width }: State) {
+async function open(browser: Browser, { javaScript, hydratable, direction, width }: State) {
   const context = await browser.newContext({
-    javaScriptEnabled: javaScript,
+    javaScriptEnabled: javaScript || hydratable === true,
     viewport: { width, height: 900 },
   });
   const page = await context.newPage();
@@ -75,10 +86,7 @@ async function open(browser: Browser, { javaScript, direction, width }: State) {
   }
   await openServerRenderedPage(page, rendered, { path: PATH });
   await page.evaluate((value) => document.documentElement.setAttribute('dir', value), direction);
-  if (javaScript) {
-    await page.addScriptTag({ url: '/hydrate-disclosure-order.js', type: 'module' });
-    await expect(page.locator('body[data-hydrated]')).toBeVisible();
-  }
+  if (javaScript) await hydrate(page);
   return { context, page };
 }
 
@@ -187,6 +195,7 @@ test("a row's trigger is named by the one label it draws", async ({ browser }) =
         const show = block === 'timeline' ? 'Show each' : 'Show';
         await expect(summary).toHaveAccessibleName(new RegExp(show));
         await expect(summary).not.toHaveAccessibleName(/Hide/u);
+        if (block === 'time-row') await expect(summary).toHaveAccessibleName(/Oct 30/u);
         await summary.press('Enter');
         await expect(summary).toHaveAccessibleName(/Hide/u);
         await expect(summary).not.toHaveAccessibleName(/Show/u);
@@ -194,6 +203,27 @@ test("a row's trigger is named by the one label it draws", async ({ browser }) =
     } finally {
       await context.close();
     }
+  }
+});
+
+test('focus inside a row opened before the script stays where it is', async ({ browser }) => {
+  const { context, page } = await open(browser, {
+    javaScript: false,
+    hydratable: true,
+    direction: 'ltr',
+    width: 800,
+  });
+  try {
+    for (const block of ROWS) {
+      const row = page.getByTestId(block);
+      await row.locator('summary').press('Enter');
+      await row.getByRole('button', { name: 'Details button' }).focus();
+      if (block !== ROWS.at(-1)) continue;
+      await hydrate(page);
+      await expect(row.getByRole('button', { name: 'Details button' })).toBeFocused();
+    }
+  } finally {
+    await context.close();
   }
 });
 

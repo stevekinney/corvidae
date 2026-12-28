@@ -59,6 +59,10 @@
       { "name": "firefox-disclosure-order", "device": "Desktop Firefox" },
       { "name": "webkit-disclosure-order", "device": "Desktop Safari" }
     ],
+    "unhydrated-region-disclosures.playwright.ts": [
+      { "name": "firefox-region-disclosures", "device": "Desktop Firefox" },
+      { "name": "webkit-region-disclosures", "device": "Desktop Safari" }
+    ],
     "keyboard-scroll.playwright.ts": [
       { "name": "firefox-keyboard", "device": "Desktop Firefox" },
       { "name": "webkit-keyboard", "device": "Desktop Safari" }

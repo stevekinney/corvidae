@@ -163,7 +163,7 @@ describe('StackedListItem chooses its layout from its own width (COR-2448)', () 
 
   test('every phone rule is a container query on the row; only the line-two status column reads the viewport', () => {
     // A row that follows the window (`phoneWidth="viewport"`) is the one exception: the container
-    // queries pass it by, and its phone rules read the script's phone mark beside its own.
+    // queries pass it by, and its phone rules are under a query on the viewport.
     for (const match of stylesheet.matchAll(/data-cinder-phone\b(?!-)/g)) {
       expect(stylesheet.slice(Math.max(0, match.index - 40), match.index)).toContain(
         "[data-cinder-phone-width='viewport']",
@@ -176,7 +176,15 @@ describe('StackedListItem chooses its layout from its own width (COR-2448)', () 
         "[data-cinder-phone-width='viewport']",
       );
     }
-    expect(stylesheet).not.toMatch(/@media[^{]*(?:max-width|min-width|width\s*[<>])/);
+    // Every viewport query holds rules for those rows alone.
+    for (const block of stylesheet.split(/@media \(width < 640px\) \{/).slice(1)) {
+      const rules = block.slice(0, block.indexOf('\n  }\n'));
+      for (const [, selector] of rules.matchAll(/([^{}]+)\{[^{}]*\}/g)) {
+        expect(selector).toContain("[data-cinder-phone-width='viewport']");
+      }
+    }
+    expect(stylesheet).not.toMatch(/@media[^{]*(?:max-width|min-width|width\s*[>])/);
+    expect(stylesheet).not.toMatch(/@media[^{]*width\s*<(?!\s*640px)/);
     // The one viewport rule: the chat list's line-two status keeps its fixed column in a narrow
     // pane of a wide window (previews line up) and gives it up on a phone (COR-2016), which the
     // row's own width cannot tell apart. Every selector that reads the viewport mark is a

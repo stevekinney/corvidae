@@ -364,14 +364,64 @@ test.describe('through hydration', () => {
               await parts(server.page, disclosure).trigger.click();
             // Focus and hover do not move a box, but a pressed control paints over one.
             await server.page.mouse.move(0, 0);
+            // At the end of the page, anything that collapses for a moment pulls the scroll up.
+            await server.page.evaluate(() =>
+              window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }),
+            );
           }
           const before = await boxes(server.page);
+          const scrolled = await server.page.evaluate(() => window.scrollY);
           await server.hydrate();
           // Hydrated, the input's rows stay unfolded until it closes, so nothing moves.
+          expect(await server.page.evaluate(() => window.scrollY)).toBe(scrolled);
           expect(await boxes(server.page)).toEqual(before);
         } finally {
           await server.context.close();
         }
+      }
+    });
+  }
+
+  for (const hydrated of [false, true]) {
+    test(`a double press selects no text, ${hydrated ? 'hydrated' : 'before the script'}`, async ({
+      browser,
+    }) => {
+      const server = await openHydratable(browser);
+      try {
+        const { page } = server;
+        if (hydrated) await server.hydrate();
+        const said = {
+          name: 'ApprovalCard said',
+          block: 'said',
+          trigger: '.cinder-approval-card__said-toggle',
+          region: '.cinder-approval-card__said-text',
+        };
+        for (const disclosure of [...DISCLOSURES, said]) {
+          const { trigger } = parts(page, disclosure);
+          // The mouse, not `dblclick()`, which waits for the box to hold still.
+          await trigger.scrollIntoViewIfNeeded();
+          const word = await trigger.evaluate((element) => {
+            const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+              if (node.textContent?.trim() === '') continue;
+              if (!node.parentElement!.checkVisibility()) continue;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              const box = range.getClientRects()[0]!;
+              return { x: box.left + Math.min(8, box.width / 2), y: box.top + box.height / 2 };
+            }
+            throw new Error('The trigger draws no word');
+          });
+          await page.mouse.click(word.x, word.y, { clickCount: 1 });
+          await page.mouse.down({ clickCount: 2 });
+          await page.mouse.up({ clickCount: 2 });
+          expect({
+            trigger: disclosure.name,
+            selected: await page.evaluate(() => window.getSelection()?.toString() ?? ''),
+          }).toEqual({ trigger: disclosure.name, selected: '' });
+        }
+      } finally {
+        await server.context.close();
       }
     });
   }

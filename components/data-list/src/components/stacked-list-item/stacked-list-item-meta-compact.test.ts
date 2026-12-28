@@ -159,7 +159,7 @@ describe('phoneWidth="viewport"', () => {
       expect(body).toContain("[data-cinder-phone-width='viewport']");
     }
     expect(stylesheet).toMatch(
-      /\[data-cinder-phone-width='viewport'\]\[data-cinder-phone\]\.cinder-stacked-list-item--status-leading\s*> \.cinder-stacked-list-item__layout \{[^}]*'leading status line line trailing'/,
+      /\[data-cinder-phone-width='viewport'\]\[data-cinder-phone-width\]\.cinder-stacked-list-item--status-leading\s*> \.cinder-stacked-list-item__layout \{[^}]*'leading status line line trailing'/,
     );
   });
 });
