@@ -355,9 +355,12 @@ for (const javaScriptEnabled of [false, true]) {
     test("serves the card's Details with where the request runs", async ({ page }) => {
       const details = page.getByTestId('card').locator('details').nth(1);
       await expect(details.locator('summary')).toHaveText('Details');
-      await details.locator('summary').press('Enter');
+      // By the keyboard: with script off, `locator.press` can wait for ever on a page that is still
+      // scrolling smoothly.
+      await details.locator('summary').focus();
+      await page.keyboard.press('Enter');
       for (const fact of ['Local', 'support', '/work', 'policy-2026-06', 'card-1']) {
-        await expect(details.getByText(fact, { exact: true })).toBeVisible();
+        await expect(details.locator('dd', { hasText: fact })).toBeVisible();
       }
     });
 
@@ -525,10 +528,12 @@ test.describe('through hydration', () => {
             const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
             for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
               if (node.textContent?.trim() === '') continue;
-              if (!node.parentElement!.checkVisibility()) continue;
+              // Not `checkVisibility()`: a `display: contents` parent has no box of its own.
               const range = document.createRange();
               range.selectNodeContents(node);
-              const box = range.getClientRects()[0]!;
+              const box = range.getClientRects()[0];
+              if (box === undefined || box.width < 4) continue;
+              if (getComputedStyle(node.parentElement!).visibility !== 'visible') continue;
               return { x: box.left + Math.min(8, box.width / 2), y: box.top + box.height / 2 };
             }
             throw new Error('The trigger draws no word');
