@@ -41,7 +41,9 @@
 - On a page with no script, every `Carousel` slide can be scrolled to, with the row's scrollbar showing until mount, and a slide scrolled to before hydration stays current.
 - Breaking: a `SegmentedControl` tab `Segment` is a link to the panel its `controls` names, no longer a `button`, so it opens the panel with no script. Hide the other panels with `hidden="until-found"` and select one on `beforematch`, as the README shows.
 - `SchemaForm`'s Submit is `disabled` in server HTML until the form mounts, so an early click or Enter no longer sends an empty value. With JavaScript off the form cannot be submitted.
-- A named `SegmentedControl` works with no script: its options are native radio buttons and checkboxes until mount, so a form submits what a person chose, and a choice made before hydration is kept. A named option is a `<label>`, no longer a `button` element.
+- Breaking: a named `SegmentedControl` option is a `<label>`, no longer a `button` element, so the control works with no script: until mount its options are native radio buttons and checkboxes, a form submits what a person chose, and a choice made before hydration is kept.
+- Breaking: a running `Carousel` with `slidesPerView="auto"` no longer collapses or makes `inert` the slides beyond the current one, so the slides in view stay in view and the row keeps the height of its tallest slide.
+- A `SchemaForm` keeps every answer given before its script arrived, checkboxes and selects as well as text, and stays disabled after a reload until it is ready. A validator that cannot load says so, not "Invalid JSON Schema".
 - Breaking: `name` has no effect on a single-choice `SegmentedControl` whose `variant` is `navigation` or `tablist`. A named `tablist` no longer renders a hidden input or submits.
 - A popover, tooltip or other anchored panel in a `Modal` or `Drawer` is placed right the first time. Its first position was off by the dialog's own offset until a second pass moved it.
 
