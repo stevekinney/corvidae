@@ -11,6 +11,7 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
 import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
 import { PALETTE_COPY } from '~/src/application/copy/shell.ts';
 import { assertedWidths } from './asserted-widths.ts';
@@ -275,12 +276,14 @@ for (const motion of ['no-preference', 'reduce'] as const) {
         page,
       }) => {
         await page.emulateMedia({ reducedMotion: motion });
-        await page.goto('/schedules');
-        await expect(page.locator(`li[data-schedule="${SCHEDULE_ID}"]`)).toBeVisible();
-        const origin = page
-          .locator('main')
-          .getByRole(from === 'button' ? 'button' : 'searchbox')
-          .first();
+        // The schedules list has no field, so that case starts on the agents list.
+        await page.goto(from === 'button' ? '/schedules' : '/agents');
+        const main = page.locator('main');
+        const origin =
+          from === 'button'
+            ? main.getByRole('button').first()
+            : main.getByRole('searchbox', { name: AGENTS_COPY.searchLabel });
+        await expect(origin).toBeVisible();
         // The palette's key is registered once the shell's search button is drawn.
         await expect(page.getByRole('button', { name: /^Search everything/ })).toBeVisible();
         if (input === 'mouse') await origin.click();
