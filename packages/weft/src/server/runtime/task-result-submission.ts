@@ -1,9 +1,5 @@
 import { type Principal } from '@lostgradient/backchannel';
-import {
-  isAuthenticated,
-  readRestJsonBody,
-  type RestBodyReadOptions,
-} from '@lostgradient/backchannel/internals';
+import { isAuthenticated } from '@lostgradient/backchannel/internals';
 import {
   decodeRemoteTaskRecord,
   taskLedgerKey,
@@ -16,6 +12,7 @@ import type {
   TaskLedgerCompletionFailureReason,
   TaskResultDisposition,
 } from './task-ledger-completion.ts';
+import { readAuthorizedTaskBody } from './task-request-body.ts';
 import { applyWorkerTaskResult } from './task-result-application.ts';
 import {
   authorizeTaskResultForCurrentAttempt,
@@ -29,29 +26,6 @@ import {
 import { taskResultPayloadSizeError } from './task-result-resolution.ts';
 
 const TASK_RESULT_RE = /^\/v1\/tasks\/([\w-]+)\/result$/;
-
-export async function parseTaskResultBody(
-  request: Request,
-  options?: RestBodyReadOptions,
-): Promise<Record<string, unknown> | null | Response> {
-  try {
-    return (await readRestJsonBody(request, options)) as Record<string, unknown>;
-  } catch (error) {
-    if (isPayloadTooLargeFault(error)) {
-      return Response.json({ error: error.message }, { status: 413 });
-    }
-    return null;
-  }
-}
-
-function isPayloadTooLargeFault(value: unknown): value is { message: string } {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    (value as Record<string, unknown>)['code'] === 'PayloadTooLarge' &&
-    typeof (value as Record<string, unknown>)['message'] === 'string'
-  );
-}
 
 type ValidatedTaskResult = {
   operationId: string;
@@ -461,16 +435,8 @@ export async function handleTaskResultRequest(
   const recoveryResponse = await awaitTaskLedgerRecovery(context);
   if (recoveryResponse !== null) return recoveryResponse;
 
-  const body = await parseTaskResultBody(
-    request,
-    options.maxRequestBodyBytes !== undefined ? { maxBodyBytes: options.maxRequestBodyBytes } : {},
-  );
-  if (body instanceof Response) {
-    return body;
-  }
-  if (body === null) {
-    return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
-  }
+  const body = await readAuthorizedTaskBody(options, request, principal, queue);
+  if (body instanceof Response) return body;
 
   const validated = validateTaskResultBody(body);
   if (validated instanceof Response) {

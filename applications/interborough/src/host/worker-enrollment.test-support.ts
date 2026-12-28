@@ -18,6 +18,7 @@ import { join } from 'node:path';
 
 import type { ApiPrincipal } from './api-routes.ts';
 import { startHost, type Host, type HostOptions } from './host.ts';
+import type { WorkerPresenceView } from './worker-presence.ts';
 
 /** Every stored enrollment row starts with this. */
 export const ROWS = 'interborough:worker-enrollment:';
@@ -140,6 +141,7 @@ const MEMBERS = [
   ['other-admin', 'user', ['workspace:use', 'workspace:manage']],
   ['bob', 'user', ['workspace:use']],
   ['robot', 'service', ['workspace:use', 'workspace:manage']],
+  ['operator', 'user', ['workspace:use', 'workspace:manage', 'deployment:operate']],
 ] as const;
 
 function members(workspaceId: string): Map<string, WorkspaceMembership> {
@@ -180,6 +182,7 @@ export type Listed = {
   readonly generation: number;
   readonly origin: string;
   readonly responsibleActorId: string;
+  readonly presence?: WorkerPresenceView;
 };
 
 export type WorldOptions = {
@@ -229,8 +232,12 @@ export async function createWorld(options: WorldOptions = {}) {
   let running: Host | undefined;
   const workspaceAuthentication = {
     authentication: {
+      // A member's key is the member's own name. Any other key is a stranger's, and is not repeated.
       resolveApiKeyPrincipal: async (key: string) =>
-        principalFromApiKey({ subject: key, scopes: [...AUTHORIZATION_SCOPES, ...BUREAU_SCOPES] }),
+        principalFromApiKey({
+          subject: MEMBERS.some(([actorId]) => actorId === key) ? key : 'a-stranger',
+          scopes: [...AUTHORIZATION_SCOPES, ...BUREAU_SCOPES],
+        }),
     },
     workspace: {
       workspaceId,

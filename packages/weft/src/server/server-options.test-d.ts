@@ -18,6 +18,8 @@ import {
   type ServeOptions,
   type ServeRoutes,
   type TaskDispatch,
+  type TaskQueueAuthorizationRequest,
+  type TaskQueueAuthorizer,
   type TaskResultView,
   type WeftServer,
   type WorkerAdmissionDecision,
@@ -103,6 +105,9 @@ const workerAdmissionPolicy: WorkerAdmissionPolicy = (request: WorkerAdmissionRe
   return decision;
 };
 
+const authorizeTaskQueue: TaskQueueAuthorizer = ({ queue }: TaskQueueAuthorizationRequest) =>
+  queue !== 'billing';
+
 const fullyTypedServeOptions: ServeOptions = {
   host: bunServerHost,
   engine,
@@ -115,6 +120,7 @@ const fullyTypedServeOptions: ServeOptions = {
   discoveryInfo,
   prometheusExporter: reexportedExporter,
   workerAdmissionPolicy,
+  authorizeTaskQueue,
 };
 void fullyTypedServeOptions;
 

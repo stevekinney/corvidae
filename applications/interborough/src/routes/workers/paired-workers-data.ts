@@ -15,6 +15,7 @@ import { HttpClientError } from '@lostgradient/weft/client';
 import { z } from 'zod';
 
 import { postBureauCall } from '~/src/lib/bureau-transport.ts';
+import { installationOfDeployment } from '~/src/lib/personal-queue.ts';
 import { PAIRED_WORKER_COPY, WORKER_COMMAND } from './worker-copy.ts';
 
 /** The time the section goes by, which a test stands in for. */
@@ -52,6 +53,16 @@ const enrolledWorkerSchema = z.object({
   label: z.string(),
   state: z.enum(['confirmed', 'active', 'expired', 'revoked']),
   generation: z.number(),
+  /** Whether a Worker that has access is connected now (COR-3273). No other has one. */
+  presence: z
+    .object({
+      state: z.enum(['connected', 'draining', 'offline']),
+      lastSeenAt: z.number().optional(),
+      connections: z.array(
+        z.object({ provider: z.string(), billing: z.string(), models: z.array(z.string()) }),
+      ),
+    })
+    .optional(),
 });
 const pairingCodeSchema = z.object({
   code: z.string().min(1),
@@ -174,12 +185,17 @@ export function confirmationText(installationId: string): string {
   return installationId.slice(0, 8);
 }
 
-/** The action a row offers. */
+/** The actions a row offers. */
 export const REMOVE_ACCESS_ACTION = 'remove-access';
+export const OPEN_DEPLOYMENT_ACTION = 'open-deployment';
 
-/** The words of the shared list that are not true of a Worker nothing has connected. */
+/**
+ * The words of the shared list that this section says its own way. The list draws no time a row
+ * leaves out here, so a Worker never seen is given one that is not a time, and this is its text.
+ */
 export const pairedListCopy: Partial<WorkerListCopy> = {
   emptyTitle: PAIRED_WORKER_COPY.emptyTitle,
+  unknownLastSeen: PAIRED_WORKER_COPY.neverConnected,
 };
 
 const order = { active: 0, confirmed: 1, expired: 2, revoked: 3 } as const;
@@ -192,13 +208,21 @@ const tone = {
 
 /**
  * The rows, working ones first. `removeAccess` is the action each Worker that still has access
- * offers; without it the rows offer none. A row leaves out where the Worker is and when it was last
- * seen, because the first is said once above the list and no record of one holds the second.
+ * offers, and `openDeployment` the one of each that waits for an operator; a row offers neither that
+ * isn't given. A row leaves out where the Worker is, which is said once above the list, and says
+ * when it was last seen only of one that has access and isn't connected.
  */
 export function pairedWorkerRows(
   workers: readonly EnrolledWorker[],
   removeAccess: WorkerAction | undefined,
+  openDeployment?: WorkerAction,
 ): WorkerPresentation[] {
+  const actionsOf = ({ state, presence }: EnrolledWorker): WorkerAction[] => [
+    ...(openDeployment !== undefined && state === 'active' && presence?.state === 'draining'
+      ? [openDeployment]
+      : []),
+    ...(removeAccess !== undefined && state !== 'revoked' ? [removeAccess] : []),
+  ];
   return workers
     .toSorted(
       (one, other) =>
@@ -206,15 +230,87 @@ export function pairedWorkerRows(
         one.label.localeCompare(other.label, 'en', { numeric: true }) ||
         one.installationId.localeCompare(other.installationId),
     )
-    .map(({ installationId, label, state }) => {
-      const words = PAIRED_WORKER_COPY.row[state];
-      return {
-        id: installationId,
-        name: label,
-        status: state === 'revoked' ? 'revoked' : 'offline',
-        standing: { label: words.label, tone: tone[state] },
-        ...('reason' in words ? { eligibility: { kind: 'ineligible', reason: words.reason } } : {}),
-        ...(removeAccess === undefined || state === 'revoked' ? {} : { actions: [removeAccess] }),
-      };
-    });
+    .map((worker) => ({
+      id: worker.installationId,
+      name: worker.label,
+      ...rowStanding(worker),
+      actions: actionsOf(worker),
+    }));
+}
+
+/** What a row says of its Worker: whether it is connected when it has access, or its pairing. */
+function rowStanding({
+  state,
+  presence,
+}: EnrolledWorker): Pick<WorkerPresentation, 'status' | 'standing' | 'eligibility' | 'lastSeenAt'> {
+  if (state === 'active' && presence !== undefined && presence.state !== 'offline') {
+    const reason =
+      presence.state === 'draining' ? PAIRED_WORKER_COPY.draining : modelsOf(presence.connections);
+    return {
+      status: presence.state,
+      ...(reason === '' ? {} : { eligibility: { kind: 'ineligible', reason } }),
+    };
+  }
+  const words = PAIRED_WORKER_COPY.row[state];
+  return {
+    status: state === 'revoked' ? 'revoked' : 'offline',
+    standing: { label: words.label, tone: tone[state] },
+    ...('reason' in words ? { eligibility: { kind: 'ineligible', reason: words.reason } } : {}),
+    // Not a time, which the list says in the words of `pairedListCopy`.
+    ...(state === 'active' ? { lastSeenAt: presence?.lastSeenAt ?? Number.NaN } : {}),
+  };
+}
+
+/** Whether a Worker that has access isn't connected, so there is one to start. */
+export function anyOffline(workers: readonly EnrolledWorker[]): boolean {
+  return workers.some(
+    ({ state, presence }) =>
+      state === 'active' && (presence === undefined || presence.state === 'offline'),
+  );
+}
+
+/**
+ * Whether a paired Worker may have left a deployment behind: it has connected, or its access is gone,
+ * after which nothing in its record says whether it ever did. Weft's own list can't answer this,
+ * because a server that restarts forgets its sessions and keeps their deployments.
+ */
+export function anyDeployed(workers: readonly EnrolledWorker[]): boolean {
+  return workers.some(
+    ({ state, presence }) =>
+      state === 'revoked' ||
+      (presence !== undefined &&
+        (presence.state !== 'offline' || presence.lastSeenAt !== undefined)),
+  );
+}
+
+/**
+ * Whose deployment this is, by the pairing records: the Worker's name, blank when there is none to
+ * show, and whether it is still paired. `undefined` for a deployment that is no paired Worker's own,
+ * and until the records are read.
+ */
+export function deploymentOwner(
+  deploymentName: string,
+  workers: readonly EnrolledWorker[] | undefined,
+): { readonly name: string; readonly standing: string } | undefined {
+  const installationId = installationOfDeployment(deploymentName);
+  if (installationId === undefined || workers === undefined) return undefined;
+  const words = PAIRED_WORKER_COPY.deployment;
+  const owner = workers.find((worker) => worker.installationId === installationId);
+  return {
+    name: owner?.label.trim() ?? '',
+    standing: owner === undefined || owner.state === 'revoked' ? words.removed : words.paired,
+  };
+}
+
+const list = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
+
+/** The models a Worker said it may call, by who pays for them. Blank when it said none. */
+function modelsOf(connections: NonNullable<EnrolledWorker['presence']>['connections']): string {
+  return list.format(
+    connections
+      .filter(({ models }) => models.length > 0)
+      .map(({ models, provider, billing }) =>
+        PAIRED_WORKER_COPY.models(list.format(models), provider, billing),
+      ),
+  );
 }

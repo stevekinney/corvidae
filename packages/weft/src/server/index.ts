@@ -16,14 +16,13 @@ import {
   type RegistrableOperation,
   overlapsReservedRoute,
 } from '@lostgradient/backchannel/internals';
-import type { ServeOptions as HostServeOptions } from '@lostgradient/node-host';
 import { requireStorageCapability } from '@lostgradient/storage';
 import type { ConformanceTargetRunner } from '../conformance/targets.ts';
 import type { Engine, RegistryAgnosticEngine } from '../core/engine.ts';
 import type { RetryPolicy } from '../core/types.ts';
 import type { PrometheusExporter } from '../observability/metrics.ts';
 import { type RoutingPolicy, WorkerRegistry } from '../worker/registry.ts';
-import type { ServerHandle, ServerHost } from './host.ts';
+import type { ServerHandle, ServerHost, ServeRoutes } from './host.ts';
 import type { WebSocketData } from './json-rpc-websocket-runtime.ts';
 import type { WorkflowReadAuthorizer } from './operations/compare-workflow.ts';
 import { createServerWebSocketHandlers } from './runtime/authentication-bridge.ts';
@@ -52,6 +51,7 @@ import {
   registerStackDisposers,
   resolveNetworkConfig,
 } from './serve-internals.ts';
+import type { TaskQueueAuthorizer } from './task-queue-authorization.ts';
 import type { SchedulingPolicy } from './task-queue-types.ts';
 import { TaskQueue } from './task-queue.ts';
 import type { WorkerAdmissionPolicy } from './worker-admission-policy.ts';
@@ -72,6 +72,10 @@ export {
   type EventBroadcastingHandle,
 } from './runtime/event-broadcasting.ts';
 
+export type {
+  TaskQueueAuthorizationRequest,
+  TaskQueueAuthorizer,
+} from './task-queue-authorization.ts';
 export type {
   WorkerAdmissionDecision,
   WorkerAdmissionPolicy,
@@ -99,28 +103,8 @@ export type { TaskResultView } from './runtime/task-result-view.ts';
 export type { SchedulingPolicy } from './task-queue-types.ts';
 export { TaskQueue } from './task-queue.ts';
 
-/**
- * Bun route table accepted by `serve({ host: bunServerHost, routes })`.
- *
- * It is Bun's own `routes` type, parameterized by the data Weft attaches to its
- * WebSocket connections, so a route handler receives the same `server` that
- * Weft's own handlers do.
- *
- * @example
- * ```ts
- * import type { ServeRoutes } from '@lostgradient/weft';
- *
- * const routes: ServeRoutes = {
- *   '/status': new Response('ok'),
- *   '/reports/:id': (request) => Response.json({ id: request.params['id'] }),
- * };
- * void routes;
- * ```
- */
-export type ServeRoutes = NonNullable<HostServeOptions<WebSocketData>['routes']>;
-
-/** The runtime-specific function that binds Weft's HTTP and WebSocket server. */
-export type { ServerHost } from './host.ts';
+/** The runtime-specific function that binds Weft's HTTP and WebSocket server, and its routes. */
+export type { ServerHost, ServeRoutes } from './host.ts';
 
 /**
  * Startup policy for `serve()` when no `auth` configuration is supplied.
@@ -395,6 +379,14 @@ export interface ServeOptions {
    * existed.
    */
   workerAdmissionPolicy?: WorkerAdmissionPolicy;
+  /**
+   * Gate on who may use a task queue, beyond the `workers:write` scope. It runs before a task is
+   * read or changed: at a worker's WebSocket upgrade, and on every long-poll route (session, poll,
+   * heartbeat, and result). `false` answers 403. Over WebSocket the `workerId` is not known until
+   * registration, where `workerAdmissionPolicy` decides on it. Defaults to `undefined`, which
+   * admits every caller that holds the scope to every queue.
+   */
+  authorizeTaskQueue?: TaskQueueAuthorizer;
   /**
    * Per-run read gate, evaluated after the `workflows:read` scope check, for
    * the operations that read a run other than the one the caller named.

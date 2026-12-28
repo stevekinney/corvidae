@@ -72,6 +72,7 @@ import { HOME_COPY } from '~/src/application/copy/home.ts';
 import type { FormattedBureauEvent } from '~/src/lib/bureau-event-format.ts';
 import type { BureauEventFrame } from '~/src/lib/live-source/bureau-event-frame.ts';
 import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+import { installationOfQueue } from '~/src/lib/personal-queue.ts';
 import { workflowDetailPath } from '~/src/lib/router.svelte.ts';
 import { workflowTypeName } from '~/src/lib/workflow-type-name.ts';
 import { eventWords } from '~/src/routes/hooks/hook-presentation.ts';
@@ -382,7 +383,10 @@ export const FLEET_EVENT_RULES: Readonly<Record<string, FleetEventRule | Omitted
     title: words.workerConnected,
     body: (payload) => {
       const queue = stringField(payload, 'queue');
-      return queue === undefined ? undefined : words.queue(queue);
+      // A paired Worker's own queue is only its identifier again, which tells a person nothing.
+      return queue === undefined || installationOfQueue(queue) !== undefined
+        ? undefined
+        : words.queue(queue);
     },
   },
   'worker:disconnected': { tier: 'info', icon: Server, title: words.workerDisconnected },

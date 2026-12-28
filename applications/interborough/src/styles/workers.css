@@ -724,6 +724,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--cinder-space-2);
+  padding: var(--cinder-density-pad-block) var(--cinder-density-pad-inline) 0;
 }
 
 .weft-deployment__body {
@@ -732,6 +733,10 @@
   gap: var(--cinder-space-3);
   padding: var(--cinder-density-pad-block) var(--cinder-density-pad-inline);
   overflow-wrap: anywhere;
+}
+
+.weft-deployment__name {
+  margin: 0;
 }
 
 .weft-deployment__note,
@@ -744,6 +749,16 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--cinder-space-1);
+}
+
+/* Clear of the table's scroll fade, with room for the focus ring. */
+.weft-deployment__actions button {
+  scroll-margin-inline: var(--cinder-space-8);
+}
+
+/* Room above a card that is scrolled to. */
+.weft-deployment {
+  scroll-margin-block-start: var(--cinder-space-4);
 }
 
 .weft-deployment__blocked {

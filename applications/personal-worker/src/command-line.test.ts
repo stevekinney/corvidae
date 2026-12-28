@@ -118,7 +118,12 @@ describe('the arguments of run', () => {
   const complete = ['run', '--engine', engine, ...provider, ...model];
 
   test.each([
-    [['run'], '--engine'],
+    [['run'], 'run needs --provider'],
+    [['run', ...provider], 'run needs --model'],
+    [['run', ...provider, ...model, '--key-stdin'], 'which only --engine needs'],
+    [['run', ...provider, ...model, '--key-fd', '3'], 'which only --engine needs'],
+    [['run', ...provider, ...model, '--timeout', '5'], 'which only --engine needs'],
+    [['run', '--engine', '', ...provider, ...model], '--engine needs'],
     [['run', '--engine', engine, ...model, '--key-stdin'], 'run needs --provider'],
     [
       ['run', '--engine', engine, '--provider', 'SECRET', ...model, '--key-stdin'],
@@ -177,6 +182,13 @@ describe('the arguments of run', () => {
     const result = await invoke(['run', '--engine', address, ...provider, ...model, '--key-stdin']);
 
     expect(result).toMatchObject({ code: 1, output: '' });
+  });
+
+  test('without --engine no key is needed, with no terminal to ask for one', async () => {
+    const result = await invoke(['run', ...provider, ...model]);
+
+    expect(result).toMatchObject({ code: 1, output: '' });
+    expect(result.errors).toContain('not installed or enrolled');
   });
 });
 
