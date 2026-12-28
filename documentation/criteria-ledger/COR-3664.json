@@ -1,7 +1,7 @@
 {
   "issue": "COR-3664",
   "branch": "steve/cor-3664-approval-owner",
-  "checkedAt": "a9aa882bd937afe1402448a32ec8542d6428cbb1",
+  "checkedAt": "b0eba532106d66de9c1667d9fae809b65271c43e",
   "briefVersion": "2cf455a624d3",
   "status": "READY",
   "criteria": [
@@ -93,7 +93,7 @@
     {
       "id": "AC18",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/routes/reviews/reviews-time-and-asker.test.ts and components/approval-card/src/components/approval-card/approval-card-detail.test.ts exit 0: 23 hours, 59 minutes, 12 seconds, the end while the page is open, and the address of one whose time is up, at 320 and 1280 px"
+      "evidence": "applications/interborough/src/routes/reviews/reviews-time-and-asker.test.ts and components/approval-card/src/components/approval-card/approval-card-detail.test.ts exit 0: 23 hours, 59 minutes, 12 seconds, the end while the page is open, and the address of one whose time is up, at 320 and 1280 px; a page that is open at the end says when it expired, and one answered elsewhere does not say so"
     },
     {
       "id": "AC19",
@@ -103,12 +103,12 @@
     {
       "id": "AC20",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/routes/reviews/reviews-time-and-asker.test.ts exit 0: the note's words; applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: the agent reads the note of a denial once the remote agent writes again, and each end is a completed task"
+      "evidence": "applications/interborough/src/routes/reviews/reviews-time-and-asker.test.ts exit 0: the note's words; applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: the agent reads the note of a denial once the remote agent writes again, and each end is a completed task; applications/interborough/src/routes/reviews/reviews-panes.test.ts, reviews-page.test.ts and applications/interborough/src/routes/home/home.test.ts exit 0: a person's chat, a chat a key started, an A2A call and a viewer who can't open the chat, in the row, on Home, in the pane and in Done; applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: a member who may answer it reads no title; packages/bureau/src/words-sent-to-a-run.test.ts exit 0: the agent of a chat reads the note of a denial as the reason, and the review says its run is a chat's, waiting and decided"
     },
     {
       "id": "AC21",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/run-starter.test.ts exit 0: a schedule and a goal that a key edits ask for approval, whoever edits them afterward; packages/bureau/src/words-sent-to-a-run.test.ts exit 0: a run that takes text from a key asks, through a stop, a retry, a fork and a continued turn; applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: the same on the real host; typecheck exit 0: a start that leaves out how it begins does not compile"
+      "evidence": "packages/bureau/src/run-starter.test.ts exit 0: a schedule and a goal that a key edits ask for approval, whoever edits them afterward; packages/bureau/src/words-sent-to-a-run.test.ts exit 0: a run that takes text from a key asks, through a stop, a retry, a fork and a continued turn; applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: the same on the real host; typecheck exit 0: a start that leaves out how it begins does not compile; packages/bureau/src/run-starter.test.ts exit 0: a key's resume of a schedule on a host with a workspace"
     }
   ]
 }
