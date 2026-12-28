@@ -22,6 +22,12 @@ const abandonedMetricsTrailer =
 const refusedReadinessCheck =
   /^time=\S+ level=ERROR msg="service failures" operation=GetSystemInfo grpc_code=Unavailable error="Frontend is not healthy yet"$/gm;
 
+// The server's own worker service can dial the frontend before it is healthy. It logs this and
+// dials again while the error is `Unavailable`, as this refusal is (`common/sdk/factory.go`).
+// Expected only before the server is ready.
+const earlyWorkerDial =
+  /^time=\S+ level=WARN msg="error creating sdk client" service=worker error="failed reaching server: Frontend is not healthy yet"$/gm;
+
 /** Recognize the pinned Temporal tooling diagnostics at their expected phases. */
 export function temporalDiagnostics(stderr: string) {
   const startupParts = stderr.split(developmentServerReady);
@@ -34,6 +40,7 @@ export function temporalDiagnostics(stderr: string) {
       ?.replace(generatedClusterId, '')
       .replace(localShardInitialization, '')
       .replace(refusedReadinessCheck, '')
+      .replace(earlyWorkerDial, '')
       .trim(),
     worker: worker
       ?.replace(temporalBundlerDeprecation, '')
