@@ -2,6 +2,7 @@ import { describeDuration } from '@lostgradient/duration-field/components/durati
 import {
   compileInterpreted,
   dedupeInterpreterErrors,
+  InterpreterUnavailableError,
   stripPointerHash,
   type InterpreterCompiled,
   type InterpreterError,
@@ -138,6 +139,12 @@ async function validateJsonSchemaValue(
   try {
     compiled = await validatorForSchema(schema);
   } catch (error) {
+    if (error instanceof InterpreterUnavailableError) {
+      return validationFailure(
+        value,
+        'The validator could not load. Check the connection, then submit again.',
+      );
+    }
     return validationFailure(value, readableSchemaError(error));
   }
 

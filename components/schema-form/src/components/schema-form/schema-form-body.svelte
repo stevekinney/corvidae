@@ -12,6 +12,7 @@
     UNHYDRATED_ATTRIBUTE,
     unhydratedElement,
   } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
+  import { readEarlyAnswers } from './schema-form-early-answers.ts';
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { ownEntry } from '@lostgradient/tokens/own-entry';
@@ -224,37 +225,13 @@
   let mounted = $state(
     typeof document !== 'undefined' && untrack(() => unhydratedElement(formId, 'form') === null),
   );
-  // What a person typed into the server form, read before hydration writes the seed over it.
-  const typedBeforeMount = Array.from(
-    untrack(() => unhydratedElement(formId, 'form'))?.querySelectorAll<
-      HTMLInputElement | HTMLTextAreaElement
-    >('input:not([type="hidden"]), textarea') ?? [],
-  )
-    .filter((control) => control.value !== control.defaultValue)
-    .map((control) => ({ control, text: control.value }));
+  const earlyAnswers = readEarlyAnswers(untrack(() => unhydratedElement(formId, 'form')));
   onMount(() => {
     mounted = true;
-    // Entered again as typing, so each field takes it the way it takes a person's own.
-    for (const { control, text } of typedBeforeMount) enterAgain(control, text);
+    // The controls Submit was waiting on are listening now; `tick` draws what they take.
+    earlyAnswers.enter();
+    void tick().then(earlyAnswers.restoreCursor);
   });
-
-  function enterAgain(control: HTMLInputElement | HTMLTextAreaElement, text: string): void {
-    const type = (entry: string) => {
-      control.value = entry;
-      control.dispatchEvent(new Event('input', { bubbles: true }));
-    };
-    if (control.getAttribute('role') !== 'spinbutton') {
-      if (control.value !== text) type(text);
-      return;
-    }
-    // A number field takes the served text as its own value without reporting it, and reports only a
-    // change, on leaving. So it is emptied and left, then typed and left again.
-    for (const entry of ['', text]) {
-      type(entry);
-      control.dispatchEvent(new FocusEvent('blur'));
-    }
-    if (document.activeElement === control) control.dispatchEvent(new FocusEvent('focus'));
-  }
   const rootFields = $derived(
     arrangeFields(model.field.kind === 'object' ? model.field.fields : [model.field]),
   );
@@ -1441,11 +1418,13 @@
         class="cinder-schema-form__submit"
         disabled={frozen || !mounted}
         label={submitting ? 'Validating...' : submitLabel}
+        {...{ autocomplete: 'off' }}
       />
     {:else if !mounted && !bare}
       <!-- With no button of its own, a form still submits on Enter. A disabled default button is
            what stops that with no script. -->
-      <button type="submit" aria-label={submitLabel} disabled hidden></button>
+      <button type="submit" aria-label={submitLabel} disabled hidden {...{ autocomplete: 'off' }}
+      ></button>
     {/if}
   {/if}
 </svelte:element>

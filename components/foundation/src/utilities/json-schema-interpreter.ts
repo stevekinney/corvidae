@@ -64,7 +64,22 @@ type DraftExtension = Parameters<LibraryModule['extendDraft']>[1];
 type FormatMap = NonNullable<DraftExtension['formats']>;
 type FormatValidator = FormatMap[string];
 
-const loadLibrary = createRetryingLoaderCache(() => import('json-schema-library'));
+/** The validator's own script did not arrive, which says nothing about the schema. */
+export class InterpreterUnavailableError extends Error {
+  override readonly name = 'InterpreterUnavailableError';
+
+  constructor(cause: unknown) {
+    super('The validator could not load.', { cause });
+  }
+}
+
+const loadLibrary = createRetryingLoaderCache(async () => {
+  try {
+    return await import('json-schema-library');
+  } catch (error) {
+    throw new InterpreterUnavailableError(error);
+  }
+});
 
 // --- Format bridging -------------------------------------------------------
 //
