@@ -520,11 +520,12 @@ test.describe('through hydration', () => {
           trigger: '.cinder-approval-card__said-toggle',
           region: '.cinder-approval-card__said-text',
         };
-        for (const disclosure of [...DISCLOSURES, said]) {
-          const { trigger } = parts(page, disclosure);
+        // Smooth scrolling would move the word out from under the coordinates read for it.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        const doublePress = async (target: Locator, pressed: () => Promise<void>) => {
           // The mouse, not `dblclick()`, which waits for the box to hold still.
-          await trigger.scrollIntoViewIfNeeded();
-          const word = await trigger.evaluate((element) => {
+          await target.scrollIntoViewIfNeeded();
+          const word = await target.evaluate((element) => {
             const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
             for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
               if (node.textContent?.trim() === '') continue;
@@ -536,14 +537,31 @@ test.describe('through hydration', () => {
               if (getComputedStyle(node.parentElement!).visibility !== 'visible') continue;
               return { x: box.left + Math.min(8, box.width / 2), y: box.top + box.height / 2 };
             }
-            throw new Error('The trigger draws no word');
+            throw new Error('The element draws no word');
           });
           await page.mouse.click(word.x, word.y, { clickCount: 1 });
+          await pressed();
           await page.mouse.down({ clickCount: 2 });
           await page.mouse.up({ clickCount: 2 });
+          const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+          await page.evaluate(() => window.getSelection()?.removeAllRanges());
+          return selected;
+        };
+
+        // The control: the same presses on plain words do select one.
+        const plain = page.getByTestId('error-default').getByText('The service did not answer.');
+        expect(await doublePress(plain, async () => undefined)).not.toBe('');
+
+        for (const disclosure of [...DISCLOSURES, said]) {
+          const { trigger } = parts(page, disclosure);
+          // The first press must land: it opens what the trigger holds.
+          const opened = () =>
+            expect
+              .poll(() => trigger.evaluate((element) => element.closest('details')?.open))
+              .toBe(true);
           expect({
             trigger: disclosure.name,
-            selected: await page.evaluate(() => window.getSelection()?.toString() ?? ''),
+            selected: await doublePress(trigger, opened),
           }).toEqual({ trigger: disclosure.name, selected: '' });
         }
       } finally {
