@@ -495,3 +495,38 @@ describe('a crashed process’s local tasks are settled by the next boot', () =>
     expect(await settledOf(booter, ownerTask)).toBeUndefined();
   });
 });
+
+describe('whether the process of another Bureau is running (COR-3679)', () => {
+  it('follows its lease: held, lapsed, renewed, unreadable, released', async () => {
+    const database = createSqliteStorageFixture();
+    cleanups.push(() => database.dispose());
+    const peer = await boot(database, ORIGIN_MS, 'manual');
+    const reader = await boot(database, ORIGIN_MS, 'manual');
+    const { processId } = peer.bureau.internals.processLease;
+    if (processId === undefined) throw new Error('a Bureau over a file has a process ID');
+    const isLive = () => reader.bureau.internals.processLease.isLive(processId);
+    expect(await isLive()).toBe(true);
+
+    await reader.runtime.advance(31 * SECOND);
+    expect(await isLive()).toBe(false);
+    await peer.runtime.advance(31 * SECOND);
+    await peer.bureau.maintain();
+    expect(await isLive()).toBe(true);
+
+    const kv = textValueStore(peer.storage);
+    await kv.set(processLeaseKey(processId), 'not a lease');
+    expect(await isLive()).toBe(false);
+    await peer.bureau.maintain();
+    expect(await isLive()).toBe(true);
+    await peer.bureau.shutdown();
+    expect(await isLive()).toBe(false);
+  });
+
+  it('has no process ID and finds nobody on storage that ends with the process', async () => {
+    const bureau = await createBureau({ storage: new MemoryStorage(), durable: false });
+    cleanups.push(() => bureau.shutdown());
+    const { processLease } = bureau.internals;
+    expect(processLease.processId).toBeUndefined();
+    expect(await processLease.isLive('anyone')).toBe(false);
+  });
+});

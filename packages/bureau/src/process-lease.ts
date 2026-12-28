@@ -100,6 +100,11 @@ export interface ProcessLease {
    * listener that throws is diagnosed, and renewal goes on. Returns its unsubscribe.
    */
   onRenewed(listener: () => void): () => void;
+  /**
+   * COR-3679 — whether the process `processId` holds a lease that is current by this Bureau's clock.
+   * A lease that cannot be parsed is not. Rejects when the store cannot be read.
+   */
+  isLive(processId: string): Promise<boolean>;
 }
 
 /** What {@link openProcessLease} needs. */
@@ -124,6 +129,7 @@ const NO_LEASE: ProcessLease = {
   halt: () => undefined,
   release: () => Promise.resolve(),
   onRenewed: () => () => undefined,
+  isLive: () => Promise.resolve(false),
 };
 
 /**
@@ -204,6 +210,10 @@ export function openProcessLease(options: OpenProcessLeaseOptions): ProcessLease
       const subscription = (): void => listener();
       renewedListeners.add(subscription);
       return () => void renewedListeners.delete(subscription);
+    },
+    async isLive(candidate) {
+      const reading = await readProcessLease(kv, candidate, clock.now());
+      return reading.state === 'live';
     },
   };
 }
