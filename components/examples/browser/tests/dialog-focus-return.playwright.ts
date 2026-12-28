@@ -218,6 +218,8 @@ test('a later close leaves the body alone once the page has placed focus itself'
   await page.getByRole('button', { name: 'Confirm delete' }).click();
   const heading = page.getByRole('heading', { name: 'Rows' });
   await expect(heading).toBeFocused();
+  // Cinder's own look for a place runs after two frames, and must find the heading there.
+  await settleFrames(page);
   await heading.evaluate((element) => element.blur());
   await page.keyboard.press('Control+k');
   const palette = page.getByRole('dialog', { name: 'Commands' });
