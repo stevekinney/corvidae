@@ -337,6 +337,8 @@ for (const motion of ['no-preference', 'reduce'] as const) {
       await openNavigation(page, motion, '');
       const menu = page.getByRole('button', { name: 'Menu', exact: true });
       await activate(page, menu, input);
+      // The drawer is open once it holds the page's focus trap, a task after the press.
+      await expect(page.locator('#navigation-drawer[aria-modal="true"]')).toBeVisible();
       await activate(page, page.getByRole('link', { name: 'Reports' }), input);
       await expect(page.getByRole('link', { name: 'Reports' })).toBeHidden();
       await expect(page.getByRole('heading', { name: 'Second page' })).toBeVisible();
