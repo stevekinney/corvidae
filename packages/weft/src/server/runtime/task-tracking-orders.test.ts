@@ -362,6 +362,22 @@ describe('an attempt past its deadline', () => {
     await scanExpiredTasks(context, options, () => {});
     expect(server.tracked()).toMatchObject({ attempt: 'old-attempt', deadline: 2_000 });
   });
+
+  it("does not take the place of the new task's deadline when its read fails", async () => {
+    const server = new Server('socket');
+    const { context, options, storage } = server;
+    await server.holdOldTask();
+    const read = storage.get.bind(storage);
+    storage.get = async () => {
+      storage.get = read;
+      await server.restart();
+      throw new Error('storage down');
+    };
+
+    await scanExpiredTasks(context, options, () => {});
+
+    expect(server.tracked()).toMatchObject({ attempt: 'new-attempt', deadline: NEW_DEADLINE });
+  });
 });
 
 it("an old lease that runs out leaves the new task's entry in the workflow index", async () => {
