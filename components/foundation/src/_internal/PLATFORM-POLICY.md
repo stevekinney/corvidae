@@ -56,7 +56,7 @@ Every modern feature Cinder uses falls into exactly one tier. The tier decides w
 
 Every entry in the baseline was reviewed on 2026-11-16 (COR-2394). Banner, EmptyState, ErrorState, Inspector and InspectorRow moved to container queries, and DescriptionList's framed `fields` surface followed the Inspector's on 2026-11-18. These five are viewport-owned and stay:
 
-- **StackedListItem's `phoneWidth="viewport"` rows** (`stacked-list-item.css`, `@media (width < 640px)`). A caller asks for a list that fills the page's content column to follow the window. It was read from a script's mark until 2026-12-28 (COR-3656), so the served page laid the row out wide.
+- **StackedListItem's `phoneWidth="viewport"` rows** (`stacked-list-item.css`, `@media (width < 640px)`). A caller asks for a list that fills the page's content column to follow the window. It was read from a script's mark until 2026-12-27 (COR-3656), so the served page laid the row out wide.
 
 - **ErrorState's phone padding** (`error-state.css`, `@media (width < 640px)`). A phone has less height to spare, which its own width cannot say. It was set by a script until 2026-12-27 (COR-3656), so the served page was 40px taller than the hydrated one.
 

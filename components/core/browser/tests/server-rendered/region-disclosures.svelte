@@ -164,6 +164,26 @@
   </DataList>
 </div>
 
+<!-- A list that fills the page's column follows the window, as the Runs list's missed rows do. -->
+<div data-testid="viewport-row">
+  <DataList items={['window']} key={(id) => id}>
+    {#snippet children()}
+      <StackedListItem
+        tone="warning"
+        phoneWidth="viewport"
+        wrapMeta
+        onExpandedChange={(open) => onOpenChange('viewport-row', open)}
+      >
+        {#snippet status()}<StatusDot status="warning" label="Missed runs" />{/snippet}
+        {#snippet title()}Nightly export of the order ledger{/snippet}
+        {#snippet time()}<time datetime="2026-10-30">since Oct 30</time>{/snippet}
+        {#snippet meta()}Tool runner, every day at 3:00 AM{/snippet}
+        {#snippet details()}<div>Fri Oct 30, 3:00 AM</div>{/snippet}
+      </StackedListItem>
+    {/snippet}
+  </DataList>
+</div>
+
 <div data-testid="trigger">
   <DisclosureTrigger bind:open={triggerOpen}>
     Next sync

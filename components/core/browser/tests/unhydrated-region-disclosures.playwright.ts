@@ -100,6 +100,12 @@ const DISCLOSURES: readonly Disclosure[] = [
     region: '.cinder-stacked-list-item__details',
   },
   {
+    name: 'StackedListItem viewport row',
+    block: 'viewport-row',
+    trigger: '.cinder-stacked-list-item__disclosure',
+    region: '.cinder-stacked-list-item__details',
+  },
+  {
     name: 'DisclosureTrigger',
     block: 'trigger',
     trigger: '.cinder-disclosure-trigger',
@@ -108,10 +114,11 @@ const DISCLOSURES: readonly Disclosure[] = [
 ];
 
 /**
- * Each block's height closed and open, as `main` drew this fixture at `7f062042f6`, hydrated, when
- * these disclosures were buttons (COR-3656 AC5). Keys are the viewport width and the text size.
+ * Each closed trigger, open trigger and open region, as `main` drew this fixture at `7f062042f6`,
+ * hydrated, when these disclosures were buttons (COR-3656 AC5). Keys are the viewport width and
+ * the text size.
  */
-const MAIN_HEIGHTS: Record<string, Record<string, string>> = {};
+const MAIN_BOXES: Record<string, Record<string, string>> = {};
 
 function parts(page: Page, disclosure: Disclosure): { trigger: Locator; region: Locator } {
   const block = page.getByTestId(disclosure.block);
@@ -394,7 +401,7 @@ test.describe('through hydration', () => {
     { width: 320, text: 100 },
     { width: 320, text: 200 },
   ]) {
-    test(`hydrated, each block is as tall as main drew it at ${width}px with ${text}% text`, async ({
+    test(`hydrated, each trigger and region is the size main drew at ${width}px with ${text}% text`, async ({
       browser,
     }) => {
       const server = await openHydratable(browser, { ...VIEWPORT, width });
@@ -402,20 +409,28 @@ test.describe('through hydration', () => {
         const { page } = server;
         await page.addStyleTag({ content: `html { font-size: ${text}%; }` });
         await server.hydrate();
-        const blocks = [...new Set(DISCLOSURES.map((disclosure) => disclosure.block)), 'said'];
-        const heights = async () =>
-          Promise.all(
-            blocks.map(async (block) =>
-              Math.round((await page.getByTestId(block).boundingBox())!.height),
-            ),
-          );
-        const closed = await heights();
-        for (const disclosure of DISCLOSURES) await parts(page, disclosure).trigger.click();
-        const open = await heights();
-        const measured = Object.fromEntries(
-          blocks.map((block, index) => [block, `${closed[index]} ${open[index]}`]),
+        // Two recorded differences at 320px with 200% text: the band's label moves under its
+        // title (COR-3656 AC10), and the card is 80px shorter (COR-3639).
+        const compared = DISCLOSURES.filter(
+          ({ block }) => !(width === 320 && text === 200 && ['band-row', 'card'].includes(block)),
         );
-        expect(measured).toEqual(MAIN_HEIGHTS[`${width} ${text}`]);
+        const size = async (locator: Locator) => {
+          const box = await locator.boundingBox();
+          return box === null ? 'none' : `${Math.round(box.width)}x${Math.round(box.height)}`;
+        };
+        const closed: string[] = [];
+        for (const disclosure of compared) {
+          closed.push(await size(parts(page, disclosure).trigger));
+        }
+        for (const disclosure of DISCLOSURES) await parts(page, disclosure).trigger.click();
+        await page.mouse.move(0, 0);
+        const measured: Record<string, string> = {};
+        for (const [index, disclosure] of compared.entries()) {
+          const { trigger, region } = parts(page, disclosure);
+          measured[disclosure.name] =
+            `${closed[index]} ${await size(trigger)} ${await size(region)}`;
+        }
+        expect(measured).toEqual(MAIN_BOXES[`${width} ${text}`]);
       } finally {
         await server.context.close();
       }
@@ -481,6 +496,7 @@ test.describe('through hydration', () => {
         ['group-row', true],
         ['time-row', true],
         ['trigger', true],
+        ['viewport-row', true],
       ]);
 
       // Opened before mount, the input stays unfolded; closed and opened again, it folds.
