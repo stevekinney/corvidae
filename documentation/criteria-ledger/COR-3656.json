@@ -1,14 +1,14 @@
 {
   "issue": "COR-3656",
   "branch": "steve/cor-3656-native-disclosure",
-  "checkedAt": "b0269c7a67",
+  "checkedAt": "89093ce416",
   "briefVersion": "a7b05bc9adb1",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "Region spec, unhydrated and script-on cases pass; the sampled cases fail on main."
+      "evidence": "Region spec unhydrated and script-on cases pass at 29081410ac."
     },
     {
       "id": "AC2",
@@ -18,22 +18,22 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "DisclosureTrigger region renders details/summary; type test in disclosure-trigger.test.ts."
+      "evidence": "details/summary; a caller's onclickcapture runs; a double press selects no text in three engines, and fails in all three on dc50a65bce's stylesheets."
     },
     {
       "id": "AC4",
-      "status": "met-on-branch",
-      "evidence": "No trigger or region box moves at 1280, 390, 320 or 320 with 200% text. ApprovalCard's 80px at 320/200% is the accepted exception (COR-3639)."
+      "status": "needs-decision",
+      "evidence": "No closed or open disclosure moves in the region spec in three engines, and a row opened early no longer scrolls the page. A probe shows the 320px/200% wrapMeta viewport row with a time still changes line two at hydration."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "Sprite probe: hydrated boxes equal main at 320, 390, 1280 LTR and RTL; only band-row differs at 320/200% (AC10)."
+      "evidence": "Region spec MAIN_BOXES cases: hydrated boxes are main's at 1280, 390, 320 and 320/200 apart from the two recorded exceptions."
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "Behavior cases pass; a row now Tabs in the order it draws."
+      "evidence": "Behavior cases pass; the time is in the row trigger's name; each changed focus list has a test that failed first."
     },
     {
       "id": "AC7",
@@ -43,22 +43,22 @@
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "Exemptions removed; the check opens a closed details of the same component and measures; contract 522 passed."
+      "evidence": "The check measures inside an opened details; CSS-hidden content fails it (unit cases); contract 522 passed."
     },
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "Existing tests edited as accepted and listed in the pull request; the ErrorState assertions were accepted by amendment 2."
+      "evidence": "Changed existing tests are listed in the pull request."
     },
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "Band cases pass on head and fail on main; captures viewed."
+      "evidence": "Band cases pass."
     },
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "unhydrated-disclosure-order spec: DOM, Tab and screen order agree, closed and open, LTR and RTL, with and without script, in three engines."
+      "evidence": "Order spec 36 passed in three engines."
     }
   ]
 }
