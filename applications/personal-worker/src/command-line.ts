@@ -28,7 +28,7 @@ import {
 import { acquireGuard, inspectGuard, type GuardOptions } from './instance-guard.ts';
 import type { PairingPorts } from './pairing-commands.ts';
 import type { SignalSource } from './run.ts';
-import type { ServiceManager } from './service.ts';
+import type { ServiceCommandName, ServiceManager } from './service.ts';
 
 /**
  * A command added to the foundation. It runs against an existing installation and takes no arguments beyond `--home`.

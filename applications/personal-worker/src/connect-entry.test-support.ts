@@ -10,7 +10,7 @@ import { homedir } from 'node:os';
 
 import { runCommandLine } from './command-line.ts';
 import { createCredentialInput, startDeadline } from './credential-input.ts';
-import { personalMachine } from './worker.test-support.ts';
+import { noServiceManager, personalMachine } from './worker.test-support.ts';
 
 const [server, dieAfter, ...argumentList] = Bun.argv.slice(2);
 let writes = 0;

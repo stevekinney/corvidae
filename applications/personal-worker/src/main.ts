@@ -4,7 +4,7 @@
 // stop Bun reading `.env` and `bunfig.toml` from the working directory, and `tsconfig.json` and
 // `jsconfig.json` from it and the folders above it, which could redirect the command, turn
 // certificate verification off or run other code.
-import { homedir } from 'node:os';
+import { homedir, userInfo } from 'node:os';
 
 import { openPage } from './browser.ts';
 import { endProcess, runCommandLine } from './command-line.ts';

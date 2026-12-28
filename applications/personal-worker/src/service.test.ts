@@ -748,7 +748,10 @@ describe('AC6: killed after any single write, the next command finishes', () => 
         file: present(home.file) ? read(home.file) : undefined,
         service: present(home.service) ? snapshot(home.service) : undefined,
         library: present(join(world.userHome, 'Library'))
-          ? readdirSync(join(world.userHome, 'Library'), { recursive: true }).toSorted()
+          ? readdirSync(join(world.userHome, 'Library'), {
+              recursive: true,
+              encoding: 'utf8',
+            }).toSorted((first, second) => first.localeCompare(second))
           : [],
       };
     }
@@ -765,10 +768,10 @@ describe('AC6: killed after any single write, the next command finishes', () => 
       for (const next of ['same command', 'remove'] as const) {
         await start();
         after(write);
-        expect((await world.service(argumentList, home.path)).code).toBe(3);
+        expect(await world.service(argumentList, home.path)).toMatchObject({ code: 3 });
         expectOwned(home);
         world.hooks.afterWrite = () => undefined;
-        expect((await world.service(['status'], home.path)).code).toBe(0);
+        expect(await world.service(['status'], home.path)).toMatchObject({ code: 0 });
         const argument = next === 'remove' ? ['remove'] : argumentList;
         expect(await world.service(argument, home.path)).toMatchObject({ code: 0, errors: '' });
         expectOwned(home);
