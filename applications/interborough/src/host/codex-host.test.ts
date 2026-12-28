@@ -1,7 +1,10 @@
 import { CodexStartError, PINNED_CODEX_VERSION } from '@lostgradient/codex-app-server';
 import { chatgptEligibility } from '@lostgradient/host-eligibility';
+import type { ExternalRunner, ExternalTurnInput } from '@lostgradient/operative';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { expect, spyOn, test } from 'bun:test';
+import { Conversation } from 'conversationalist';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -399,6 +402,290 @@ test('removes stored projects from the sessions home before a child of its own s
     executable.mockRestore();
     start.mockRestore();
     await rm(home, { recursive: true, force: true });
+  }
+});
+
+/** What the home holds: a signed-in plan, a saved key, or a sign-in that expired. */
+interface Accounts {
+  plan: boolean;
+  key: boolean;
+  expired?: boolean;
+  /** Nobody can read which account is signed in. */
+  unreadable?: boolean;
+}
+
+/**
+ * A Codex host over accounts a test changes, and a client that lists one model. It counts every
+ * client it starts; a turn needs the server's record in the sessions folder first, which is absent
+ * for as long as none was.
+ */
+async function payerHost(accounts: Accounts) {
+  const home = await mkdtemp(join(tmpdir(), 'interborough-codex-'));
+  const installed = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin');
+  await mkdir(installed, { recursive: true });
+  await writeFile(join(installed, 'codex'), '', { mode: 0o755 });
+  const executable = spyOn(codexProcess, 'executableVersion').mockResolvedValue(
+    PINNED_CODEX_VERSION,
+  );
+  const start = spyOn(codexProcess, 'startCodexClient').mockResolvedValue({
+    listModels: async () => ({
+      data: [{ model: 'gpt-5', displayName: 'GPT-5', hidden: false }],
+      nextCursor: null,
+    }),
+    close: async () => undefined,
+    closed: Promise.resolve(),
+  } as unknown as Awaited<ReturnType<typeof codexProcess.startCodexClient>>);
+  const host = createCodexHost({
+    home,
+    enabled: () => true,
+    plan: {
+      ...lentPlan,
+      status: async () => ({
+        available: true,
+        signedIn: accounts.plan,
+        ...(accounts.expired === true ? { expired: true } : {}),
+        ...(accounts.unreadable === true ? { accountUnknown: true } : {}),
+        pending: false,
+        models: [],
+      }),
+      accessToken: async () => 'unused',
+    },
+    readOpenAIKey: async () => (accounts.key ? 'fixture-key' : undefined),
+    connections: installedConnections(),
+    bureau: () => undefined,
+  });
+  await host.restoreModels();
+  await host.modelChoices();
+  const resolve = (billing?: 'plan' | 'api-key') =>
+    host.resolveFileAgent({
+      name: 'Release notes',
+      description: null,
+      instructions: '',
+      model: 'codex/gpt-5',
+      codex: { workingDirectory: home, ...(billing === undefined ? {} : { billing }) },
+      tools: [],
+      card: [],
+      a2a: false,
+    });
+  return {
+    host,
+    start,
+    resolve,
+    /** Who pays for an agent that names no payer, or `undefined` when Codex cannot run it. */
+    payer: () => {
+      const resolved = resolve();
+      return resolved !== undefined && 'descriptor' in resolved
+        ? resolved.descriptor.provider
+        : undefined;
+    },
+    /** Whether Codex's server was ever started for a turn. */
+    served: () => existsSync(join(home, 'codex', 'sessions', 'interborough-daemon-binding')),
+    async dispose() {
+      executable.mockRestore();
+      start.mockRestore();
+      await host.close();
+      await rm(home, { recursive: true, force: true });
+    },
+  };
+}
+
+/** Runs one turn of `runner` to its end, as Bureau does. */
+async function drain(runner: ExternalRunner): Promise<void> {
+  const turn = runner.runTurn({
+    runId: 'run-1',
+    message: 'go',
+    history: new Conversation().current,
+    state: undefined,
+    approvals: {} as ExternalTurnInput['approvals'],
+    claimInput: async () => [],
+    signal: new AbortController().signal,
+  });
+  for await (const _event of turn);
+}
+
+test.each([
+  {
+    named: 'plan',
+    before: { plan: true, key: true },
+    after: { plan: false, key: true },
+    says: 'This agent is set to use your ChatGPT plan, but Codex isn’t using it now. Sign in with ChatGPT to run it.',
+  },
+  {
+    named: 'api-key',
+    before: { plan: false, key: true },
+    after: { plan: true, key: true },
+    says: 'This agent is set to use your OpenAI API key, but Codex isn’t using it now. Sign out of ChatGPT to run it.',
+  },
+  {
+    named: 'api-key',
+    before: { plan: false, key: true },
+    after: { plan: false, key: false },
+    says: 'This agent is set to use your OpenAI API key, but no key is saved. Add one to run it.',
+  },
+  {
+    named: 'api-key',
+    before: { plan: false, key: true },
+    after: { plan: true, key: false },
+    says: 'This agent is set to use your OpenAI API key, but no key is saved. Sign out of ChatGPT and add one to run it.',
+  },
+  // The key is saved and no plan is in use, so only the sign-in that needs attention is in the way.
+  {
+    named: 'api-key',
+    before: { plan: false, key: true },
+    after: { plan: false, key: true, expired: true },
+    says: 'This agent is set to use your OpenAI API key, but Codex isn’t using it now. Sign out of ChatGPT to run it.',
+  },
+] as const)(
+  'an agent that names $named is refused while Codex would not use it, plan $after.plan, key $after.key (COR-3265)',
+  async ({ named, before, after, says }) => {
+    const accounts: Accounts = { ...before };
+    const codex = await payerHost(accounts);
+    try {
+      const built = codex.resolve(named);
+      if (built === undefined || !('runner' in built)) throw new Error('expected a runner');
+      expect(built.billing).toBe(named);
+
+      Object.assign(accounts, after);
+      codex.start.mockClear();
+      // The agent was built before the change, and is asked for a turn after it.
+      const refusal = {
+        message:
+          after.plan || named === 'plan'
+            ? 'The Codex credential changed. Reload Codex models before continuing.'
+            : 'Install Codex and add a credential before using it.',
+      };
+      expect(await rejectionOf(drain(built.runner))).toMatchObject(refusal);
+      expect(codex.start).not.toHaveBeenCalled();
+      expect(codex.served()).toBe(false);
+
+      await codex.host.refreshAccount();
+      // The host holds the new payer now, and the agent built on the earlier one still does not use it.
+      codex.start.mockClear();
+      expect(await rejectionOf(drain(built.runner))).toMatchObject(refusal);
+      expect(codex.start).not.toHaveBeenCalled();
+      const refused = codex.resolve(named);
+      expect(refused).toMatchObject({
+        code: 'needs-setup',
+        message: says,
+        issues: [{ path: 'codex.billing', message: says }],
+      });
+      expect(refused).not.toHaveProperty('runner');
+      expect(codex.served()).toBe(false);
+    } finally {
+      await codex.dispose();
+    }
+  },
+);
+
+test('an agent on the key says to add one once a sign-in that needed attention is gone (COR-3265)', async () => {
+  const accounts: Accounts = { plan: false, key: false, expired: true };
+  const codex = await payerHost(accounts);
+  try {
+    await codex.host.refreshAccount();
+    expect(codex.resolve('api-key')).toMatchObject({
+      message: expect.stringContaining('Sign out'),
+    });
+    // Codex has no payer before or after this, so only what is missing changes.
+    accounts.expired = false;
+    await codex.host.refreshAccount();
+    expect(codex.resolve('api-key')).toMatchObject({ message: expect.stringContaining('Add one') });
+  } finally {
+    await codex.dispose();
+  }
+});
+
+test('an agent on the key is told about a key added or removed while the plan pays (COR-3265)', async () => {
+  const accounts: Accounts = { plan: true, key: false };
+  const codex = await payerHost(accounts);
+  const says = () => (codex.resolve('api-key') as { message: string }).message;
+  try {
+    expect(says()).toContain('Sign out of ChatGPT and add one to run it.');
+    accounts.key = true;
+    await codex.host.refreshAccount();
+    expect(says()).toContain('Sign out of ChatGPT to run it.');
+    accounts.key = false;
+    await codex.host.refreshAccount();
+    expect(says()).toContain('Sign out of ChatGPT and add one to run it.');
+    expect(codex.payer()).toBe('chatgpt');
+  } finally {
+    await codex.dispose();
+  }
+});
+
+test('an account nobody can read changes no payer, and is never one that has none (COR-3265)', async () => {
+  const accounts: Accounts = { plan: true, key: true };
+  const codex = await payerHost(accounts);
+  try {
+    Object.assign(accounts, { plan: false, unreadable: true });
+    codex.start.mockClear();
+    await codex.host.refreshAccount();
+    expect(codex.payer()).toBe('chatgpt');
+    expect(codex.resolve('plan')).toMatchObject({ billing: 'plan' });
+    expect(codex.resolve('api-key')).toMatchObject({ code: 'needs-setup' });
+    expect(codex.start).not.toHaveBeenCalled();
+
+    // Once it can be read, what it says holds.
+    accounts.unreadable = false;
+    await codex.host.refreshAccount();
+    expect(codex.payer()).toBe('openai');
+  } finally {
+    await codex.dispose();
+  }
+
+  const unread = await payerHost({ plan: false, key: true, unreadable: true });
+  try {
+    expect(unread.resolve()).toMatchObject({
+      code: 'needs-setup',
+      message: 'Choose a model that is available in Codex.',
+    });
+  } finally {
+    await unread.dispose();
+  }
+});
+
+test('an agent that names no payer says how to give Codex one, once it has none (COR-3265)', async () => {
+  const accounts = { plan: true, key: false };
+  const codex = await payerHost(accounts);
+  try {
+    accounts.plan = false;
+    await codex.host.refreshAccount();
+    const says =
+      'This agent runs on Codex, but Codex has no account to use now. Sign in with ChatGPT or add an OpenAI API key to run it.';
+    expect(codex.resolve()).toEqual({
+      code: 'needs-setup',
+      message: says,
+      issues: [{ path: 'codex.billing', message: says }],
+    });
+  } finally {
+    await codex.dispose();
+  }
+});
+
+test('an agent that names no payer runs on the plan first, and on the key without one (COR-3265)', async () => {
+  const accounts = { plan: true, key: false };
+  const codex = await payerHost(accounts);
+  try {
+    const seen: [string, string | undefined][] = [['only a plan', codex.payer()]];
+    const change = async (name: string, next: Partial<typeof accounts>) => {
+      Object.assign(accounts, next);
+      await codex.host.refreshAccount();
+      seen.push([name, codex.payer()]);
+    };
+    await change('both', { key: true });
+    await change('signed out, with a key', { plan: false });
+    await change('neither', { key: false });
+    await change('only a key', { key: true });
+    await change('both again', { plan: true });
+    expect(seen).toEqual([
+      ['only a plan', 'chatgpt'],
+      ['both', 'chatgpt'],
+      ['signed out, with a key', 'openai'],
+      ['neither', undefined],
+      ['only a key', 'openai'],
+      ['both again', 'chatgpt'],
+    ]);
+  } finally {
+    await codex.dispose();
   }
 });
 

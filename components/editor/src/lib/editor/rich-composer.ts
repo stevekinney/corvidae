@@ -84,8 +84,8 @@ export type RichComposer = {
   getMarkdown(): string;
   /** Replace the document. */
   setMarkdown(markdown: string): void;
-  /** Focus the editor. */
-  focus(): void;
+  /** Focus the editor, with the caret where it was, or after the last character for `end`. */
+  focus(caret?: 'end'): void;
   /** Make the editor read-only or editable. */
   setReadonly(readonly: boolean): void;
   /** Whether an input method is composing text. */
@@ -316,7 +316,11 @@ export async function createRichComposer(
       }
       view.dispatch(transaction);
     },
-    focus() {
+    focus(caret) {
+      if (caret === 'end') {
+        const { doc, tr } = view.state;
+        view.dispatch(tr.setSelection(Selection.atEnd(doc)).scrollIntoView());
+      }
       view.focus();
     },
     setReadonly(readonly) {

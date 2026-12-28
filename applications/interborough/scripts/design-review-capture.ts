@@ -214,6 +214,9 @@ const SHOWCASE_SPECIFICATIONS = [
   'tests/e2e/workflow-detail-states.spec.ts',
   'tests/e2e/agent-duplicate.spec.ts',
   'tests/e2e/agent-editor.spec.ts',
+  // An agent whose payer Codex is not using, in the list, its editor, a copy, its chats and a fork,
+  // and what a stopped run says of it (COR-3265).
+  'tests/e2e/agent-payer-states.spec.ts',
   'tests/e2e/agent-plugin-editing.spec.ts',
   // These populated pages live on the fixture plugin host, outside the sample world.
   'tests/e2e/plugin-page.spec.ts',

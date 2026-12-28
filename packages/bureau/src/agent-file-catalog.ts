@@ -100,6 +100,7 @@ import {
   AgentFileError,
   AgentSnapshotError,
   agentFileInputOf,
+  type CodexAgentBilling,
   checkAgentIdentifier,
   decodeAgentFile,
   hashAgentFileBytes,
@@ -159,6 +160,7 @@ import {
   type AgentFileSaveOptions,
   type AgentFileWriter,
   type AgentFileWriteResult,
+  type KeptCodexPayer,
   createAgentFileWriter,
 } from './agent-file-writer';
 import {
@@ -553,9 +555,38 @@ export interface AgentFileSkills {
   readonly events?: TypedEventTarget<SkillEventMap> | undefined;
 }
 
+/** What a host answers for an agent file that Codex can run now. */
+interface ResolvedCodexFileAgent {
+  readonly runner: ExternalRunner;
+  readonly descriptor: BackendDescriptor;
+  /** COR-3265 — who pays for its runs, which a new agent's file is written with. */
+  readonly billing?: CodexAgentBilling | undefined;
+}
+
+/**
+ * COR-3265 — a host's refusal of an agent whose `codex.billing` is not the payer Codex would use.
+ * `unusedPayer` is for the writer, which saves a change that leaves the payer as it was, and is
+ * never part of the problem a listing or a fault carries.
+ */
+interface CodexPayerRefusal extends AgentFileProblem {
+  readonly unusedPayer: {
+    /** The row the agent would run on, billed as its file says. */
+    readonly descriptor: BackendDescriptor;
+    /** Whether Codex lists the agent's model now. */
+    readonly modelListed: boolean;
+  };
+}
+
+function isCodexPayerRefusal(
+  problem: AgentFileProblem | CodexPayerRefusal,
+): problem is CodexPayerRefusal {
+  return 'unusedPayer' in problem;
+}
+
+/** Resolves the Codex configuration of an agent file to what runs it, or to why nothing does. */
 export type CodexFileAgentResolver = (
   definition: AgentFileDefinition,
-) => { readonly runner: ExternalRunner; readonly descriptor: BackendDescriptor } | AgentFileProblem;
+) => ResolvedCodexFileAgent | CodexPayerRefusal | AgentFileProblem;
 
 export interface AgentFileCatalogOptions {
   /** Where the agent files come from and are written back to. */
@@ -1186,6 +1217,32 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     );
   }
 
+  /**
+   * A Codex agent's row or its problem. A write that keeps the payer the file or its source names is
+   * accepted while Codex uses the other one, if it names a model that payer had or Codex lists
+   * (COR-3265). Nothing else is excused: the other checks of the write still run on the row.
+   */
+  function checkCodex(
+    definition: AgentFileDefinition,
+    kept: KeptCodexPayer | undefined,
+  ): { readonly descriptor: BackendDescriptor } | { readonly problem: AgentFileProblem } {
+    const resolved = resolveCodex(definition);
+    if (!('code' in resolved)) return { descriptor: resolved.descriptor };
+    if (!isCodexPayerRefusal(resolved)) return { problem: resolved };
+    const { unusedPayer, ...problem } = resolved;
+    const { descriptor, modelListed } = unusedPayer;
+    // The source's own row is what the caller must be able to read, whatever model the copy names.
+    const accepted =
+      kept !== undefined &&
+      kept.billing === definition.codex?.billing &&
+      (kept.model === definition.model || modelListed) &&
+      kept.hides?.({
+        provider: descriptor.provider,
+        model: kept.model.slice(kept.model.indexOf('/') + 1),
+      }) !== true;
+    return accepted ? { descriptor } : { problem };
+  }
+
   /** The model and the tools, which a snapshot is rebuilt against as much as a file is. */
   function checkResources(
     definition: AgentFileDefinition,
@@ -1198,13 +1255,12 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
      * are now. Left out, the files as they are now.
      */
     guardrails?: readonly OwnerGuardrailCopy[],
+    /** COR-3265 — the payer a write keeps, as `checkCodex` takes it. */
+    kept?: KeptCodexPayer,
   ): { readonly descriptor: BackendDescriptor } | { readonly problem: AgentFileProblem } {
     const unsupported = checkUnsupportedTools(definition);
     if (unsupported !== undefined) return { problem: unsupported };
-    if (definition.codex !== undefined) {
-      const resolved = resolveCodex(definition);
-      return 'code' in resolved ? { problem: resolved } : { descriptor: resolved.descriptor };
-    }
+    if (definition.codex !== undefined) return checkCodex(definition, kept);
     const descriptors = options.models.catalog().descriptors;
     const resolved =
       pinned === undefined
@@ -1299,6 +1355,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     acceptNeedsSetup = false,
     /** COR-2120 — the owner guardrails to resolve against, as `checkResources` takes them. */
     guardrails?: readonly OwnerGuardrailCopy[],
+    /** COR-3265 — the payer a write keeps, as `checkCodex` takes it. */
+    kept?: KeptCodexPayer,
   ): { readonly descriptor: BackendDescriptor } | { readonly problem: AgentFileProblem } {
     if (options.reservedIdentifiers.has(id) || id === RESERVED_DEFAULT_AGENT_IDENTIFIER) {
       return {
@@ -1308,7 +1366,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
         },
       };
     }
-    const resources = checkResources(definition, acceptNeedsSetup, undefined, guardrails);
+    const resources = checkResources(definition, acceptNeedsSetup, undefined, guardrails, kept);
     if ('problem' in resources) return resources;
     if (definition.compaction?.enabled === true && options.models.summarizer() === undefined) {
       const message =
@@ -2185,10 +2243,15 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       const completed = await options.renameStore?.completed(intent.from, intent.to);
       return completed?.sourceHash === intent.sourceHash ? source.hash : undefined;
     },
-    async validate(id, definition, before, referenceDefinitionId) {
+    codexBilling(definition) {
+      const resolved = resolveCodex(definition);
+      return 'code' in resolved ? undefined : resolved.billing;
+    },
+    async validate(id, definition, before, referenceDefinitionId, kept) {
       // A file may name the tools of a disabled plugin (COR-2236): it is written, and listed
-      // `needs-setup` until the plugin is enabled.
-      const checked = checkDeployment(id, definition, true);
+      // `needs-setup` until the plugin is enabled. So is one that keeps a payer Codex does not use
+      // now (COR-3265).
+      const checked = checkDeployment(id, definition, true, undefined, kept);
       if ('problem' in checked) return checked.problem;
       const refused = checkSkillGrants(definition, before);
       if (refused !== undefined) return refused;
@@ -2478,6 +2541,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
           snapshot.id,
           snapshot.hash,
           `The snapshot of "${snapshot.id}" cannot be rebuilt: ${checked.problem.message}`,
+          checked.problem.message,
         );
       }
       return buildAgent(

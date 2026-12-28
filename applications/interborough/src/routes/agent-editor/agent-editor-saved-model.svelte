@@ -45,9 +45,12 @@
     }
   }
 
-  /** Why the agent's own model is not offered now, in words, or `undefined` when it is. */
+  /**
+   * Why the agent's own model is not offered now, in words, or `undefined` when it is. The catalog
+   * never holds a Codex agent's model, which Codex lists itself, so it says nothing about one.
+   */
   const notice = $derived(
-    chosen?.unavailable === undefined
+    editor.codex || chosen?.unavailable === undefined
       ? undefined
       : noticeFor(chosen.unavailable)(
           chosen.value,

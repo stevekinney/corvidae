@@ -101,6 +101,8 @@ export function guardrailEntriesFor(
 const codexDefinitionSchema = z.object({
   workingDirectory: z.string(),
   approvals: z.enum(['commands-and-file-changes', 'commands-only']).optional(),
+  /** Who pays for the agent's runs (COR-3265). The editor shows no control for it. */
+  billing: z.enum(['plan', 'api-key']).optional(),
 });
 
 type CodexDefinition = z.infer<typeof codexDefinitionSchema>;
@@ -230,6 +232,20 @@ export function unavailableHereText(problem: AgentProblem | null | undefined): s
   const refused = unavailableHere(problem);
   if (refused === undefined) return undefined;
   return refused.remedy === undefined ? refused.reason : `${refused.reason} ${refused.remedy}`;
+}
+
+/** The frontmatter field that names who pays for a Codex agent. */
+const PAYER_FIELD = 'codex.billing';
+
+/**
+ * What a Codex agent needs before it runs, in the host's own words, when Codex isn't using the
+ * account its file names, or `undefined` (COR-3265). Nothing is wrong with the file, so a page says
+ * this and where to set Codex up, without the advice it gives for a file with a problem.
+ */
+export function codexSetupNeeded(problem: AgentProblem | null | undefined): string | undefined {
+  const waits =
+    problem?.code === 'needs-setup' && problem.issues?.some((issue) => issue.path === PAYER_FIELD);
+  return waits === true ? problem?.message : undefined;
 }
 
 /**
@@ -741,14 +757,18 @@ function wireDefinition(
   return definition as BureauInput<'bureau.agents.definitions.create'>['definition'];
 }
 
-/** Writes a new agent file. A taken identifier is a `Conflict` fault. */
+/**
+ * Writes a new agent file. A taken identifier is a `Conflict` fault. `copyOf` names the agent the
+ * definition was copied from, whose Codex payer the copy may keep while Codex uses the other one.
+ */
 export async function createAgent(
   id: string,
   definition: AgentDefinitionInput,
   options?: Options,
+  copyOf?: string,
 ): Promise<AgentWriteResult> {
   return bureauClient['bureau.agents.definitions.create'](
-    { id, definition: wireDefinition(definition) },
+    { id, definition: wireDefinition(definition), ...(copyOf === undefined ? {} : { copyOf }) },
     options,
   );
 }
