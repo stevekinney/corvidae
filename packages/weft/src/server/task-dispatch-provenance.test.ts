@@ -47,14 +47,12 @@ import {
   minimalServeOptions,
   minimalServerContext,
 } from './runtime/server-context.test-support.ts';
+import { taskDispatchFromLedgerRecord } from './runtime/task-dispatch-envelope.ts';
 import { cancelTask, dispatchTaskImpl } from './runtime/task-dispatch.ts';
 import { commitTaskLedgerCompletion } from './runtime/task-ledger-completion.ts';
 import { runTaskLedgerRecovery } from './runtime/task-ledger-recovery.ts';
 import { handleTaskHeartbeatRequest } from './runtime/task-polling.ts';
-import {
-  reassignOrExpireTask,
-  taskDispatchFromLedgerRecord,
-} from './runtime/task-reconciliation.ts';
+import { reassignOrExpireTask } from './runtime/task-reconciliation.ts';
 import { handleWorkerWebSocketMessage } from './runtime/websocket-worker.ts';
 import { runWorkerDisconnectRequeue } from './runtime/worker-disconnect-requeue.ts';
 

@@ -3,6 +3,7 @@
 // ---------------------------------------------------------------------------
 
 import { TaskQueueDepthAnnouncer } from './task-queue-depth-announcer.ts';
+import { announcePendingTaskDropped } from './task-queue-drops.ts';
 import { insertByPolicy, warnOnceOnLifoStarvation } from './task-queue-ordering.ts';
 import type { TaskQueueSnapshot } from './task-queue-summary.ts';
 import { buildQueueSummaries } from './task-queue-summary.ts';
@@ -401,11 +402,11 @@ export class TaskQueue implements Disposable {
 
     this.#removePending(operationId);
 
-    // Clean up dispatched tracking
     this.#dispatched.delete(operationId);
 
     // Invoke and remove the completion callback with a timeout error
     const callback = this.#completionCallbacks.get(operationId);
+    announcePendingTaskDropped(this, operationId);
     if (callback) {
       this.#completionCallbacks.delete(operationId);
       callback({
@@ -487,6 +488,7 @@ export class TaskQueue implements Disposable {
       }
     }
 
+    for (const { operationId } of stale) announcePendingTaskDropped(this, operationId);
     this.#announceDepths(visited);
     return stale;
   }
