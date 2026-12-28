@@ -11,13 +11,18 @@ import type {
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import type { ContextWindow } from '~/src/lib/bureau-client.ts';
-import { attemptsCost, formatCost } from '~/src/lib/format/cost.ts';
+import {
+  attemptsCost,
+  formatAttemptsCost,
+  tokenCountWords,
+  type CostPart,
+} from '~/src/lib/format/cost.ts';
 
 const WINDOW = CHAT_COPY.contextWindow;
 const SHORT = CHAT_COPY.contextMeter;
 
 /** The words the meter prints, from the page's copy. */
-export const CONTEXT_METER_LABELS: ChatContextMeterLabels = {
+const CONTEXT_METER_LABELS: ChatContextMeterLabels = {
   window: WINDOW.label,
   trigger: WINDOW.trigger,
   summary: WINDOW.summary,
@@ -63,24 +68,43 @@ function barCategories(report: ContextWindow): ChatContextReport['categories'] {
 /** What a chat's runs used, as far as the page can say: a task reads its own `usage`. */
 export type ChatRunUsage = {
   readonly usage?:
-    { readonly totalTokens: number; readonly costUsd: number | null } | null | undefined;
+    | (CostPart & { readonly totalTokens: number; readonly tokensUnstated?: boolean | undefined })
+    | null
+    | undefined;
 };
+
+/** The footer's figures, and whether a run's token count in them was not stated. */
+export type ContextTotal = ChatContextTotal & { readonly tokensUnstated?: true };
 
 /**
  * The footer's total over the chat's runs (`bureau.tasks.list` with the chat's `contextId`): the
- * tokens of every run that recorded usage, and the cost of those the Bureau priced, said as a floor
- * when some run had none and as `null` when none did. `undefined` when no run recorded usage, so a
- * chat that has not run has no footer.
+ * tokens of every run that recorded usage, and their cost as the shared formatter says a total of
+ * several runs (COR-3266), or `null` when no run was priced. `undefined` when no run recorded usage,
+ * so a chat that has not run has no footer.
  */
-export function contextTotalOf(tasks: readonly ChatRunUsage[]): ChatContextTotal | undefined {
+export function contextTotalOf(tasks: readonly ChatRunUsage[]): ContextTotal | undefined {
   const used = tasks.flatMap((task) => (task.usage == null ? [] : [task.usage]));
   if (used.length === 0) return undefined;
-  const priced = attemptsCost(used.map((usage) => ({ usage })));
-  const amount = priced === null ? undefined : formatCost(priced.costUsd);
+  const cost = attemptsCost(used.map((usage) => ({ usage })));
   return {
     tokens: used.reduce((sum, usage) => sum + usage.totalTokens, 0),
-    cost:
-      amount === undefined ? null : priced?.partial === true ? WINDOW.costAtLeast(amount) : amount,
+    cost: cost === null || cost.costUsd === null ? null : formatAttemptsCost(cost, 'sentence')!,
+    ...(used.some((usage) => usage.tokensUnstated === true) ? { tokensUnstated: true } : {}),
+  };
+}
+
+/**
+ * The meter's words for one total. Chat's footer is handed the token count already written, so a
+ * count that was not stated is said here: a floor, or unknown where nothing was counted.
+ */
+export function contextMeterLabels(total: ContextTotal | undefined): ChatContextMeterLabels {
+  if (total?.tokensUnstated !== true) return CONTEXT_METER_LABELS;
+  return {
+    ...CONTEXT_METER_LABELS,
+    total: (tokens, cost) =>
+      total.tokens === 0
+        ? WINDOW.totalTokensUnknown(cost)
+        : WINDOW.total(tokenCountWords(total.tokens, true, tokens, 'sentence'), cost),
   };
 }
 

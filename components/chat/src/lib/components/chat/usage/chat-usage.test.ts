@@ -11,7 +11,10 @@ import { setupHappyDom } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { DEFAULT_CONTEXT_METER_LABELS, type ChatContextReport } from './context-meter.types.ts';
 import { formatCompactTokens, formatTokens, windowUse } from './context-window.ts';
-import type { ChatReplyDetailsContent } from './reply-details.types.ts';
+import {
+  DEFAULT_REPLY_DETAILS_LABELS,
+  type ChatReplyDetailsContent,
+} from './reply-details.types.ts';
 
 setupHappyDom();
 
@@ -321,6 +324,59 @@ describe('ChatReplyDetails', () => {
     expect(panel.querySelector('[data-part="saw"]')?.textContent).toContain('memory: included');
     expect(panel.querySelector('[data-part="usage"]')?.textContent).toContain('1,200');
     expect(panel.querySelector('[data-testid="reply-cost"]')?.textContent).toBe('$0.12');
+  });
+
+  test('prints one billing source line for each value the host gives, after the cost', async () => {
+    const { panel } = await openReplyDetails({
+      ...FULL,
+      billingSources: ['Your API key', 'Subscription plan'],
+    });
+
+    const list = panel.querySelector('[data-part="usage"] dl');
+    const lines = [...(list?.children ?? [])].map((element) => element.textContent);
+    expect(lines.slice(-5)).toEqual([
+      'Cost',
+      '$0.12',
+      'Billing source',
+      'Your API key',
+      'Subscription plan',
+    ]);
+  });
+
+  test('prints the billing source of a run with nothing else to say of its usage', async () => {
+    const { panel } = await openReplyDetails({
+      ...FULL,
+      usage: [],
+      cost: undefined,
+      billingSources: ['Your API key'],
+    });
+
+    expect(panel.querySelector('[data-part="usage"]')?.textContent).toContain('Your API key');
+    expect(panel.textContent).not.toContain('Cost');
+  });
+
+  test('is not empty when a billing source is all there is (COR-3266)', async () => {
+    const { panel } = await openReplyDetails({
+      model: undefined,
+      why: undefined,
+      saw: undefined,
+      usage: [],
+      cost: undefined,
+      billingSources: ['Your API key'],
+    });
+
+    expect(panel.querySelector('[data-part="usage"]')?.textContent).toContain('Your API key');
+    expect(panel.textContent).not.toContain(DEFAULT_REPLY_DETAILS_LABELS.emptyTitle);
+  });
+
+  test('prints the default word for billing source when a host’s labels name none', async () => {
+    const { billingSource: _unnamed, ...labels } = DEFAULT_REPLY_DETAILS_LABELS;
+    const { panel } = await openReplyDetails(
+      { ...FULL, billingSources: ['Your API key'] },
+      { labels },
+    );
+
+    expect(panel.textContent).toContain('Billing source');
   });
 
   test('prints no cost line for a run with none, and never $0.00 (the cost is unknown, not free)', async () => {
