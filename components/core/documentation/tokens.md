@@ -92,7 +92,9 @@ Shadow tokens wrap each color argument in `light-dark()` so dark mode paints a l
 
 ## Control heights
 
-The one height scale every interactive control shares, so controls of one size line up in a toolbar, button group, or form row. Button, Input, SearchField, Select, Combobox, MultiSelect, and SegmentedControl read the same step for the same `size` (`md`, 32px, is the default), and each `--cinder-button-height-*` aliases its step, which is also what lets a small Button, a toolbar SegmentedControl, and a toolbar Chip line up at 28px. `src/styles/toolbar-height-parity.test.ts` keeps them equal.
+The one height scale every interactive control shares, so controls of one size line up in a toolbar, button group, or form row. Button, Input, SearchField, Select, Combobox, MultiSelect, and SegmentedControl read the same step for the same `size` (`md`, 32px, is the default), and with a mouse each `--cinder-button-height-*` aliases its step, which is also what lets a small Button, a toolbar SegmentedControl, and a toolbar Chip line up at 28px. `src/styles/toolbar-height-parity.test.ts` keeps them equal.
+
+On a coarse pointer the steps rise to the 44px touch target and the four `--cinder-button-height-*` tokens do not follow: they default to the size a Button is painted at (24, 28, 32 and 40px; 24, 32, 40 and 48px comfortable), and a Button reaches 44px through its hit area. An exported theme stylesheet declares them itself, so its heights apply with a finger as with a mouse. The tables under each size show the mouse default.
 
 <!-- BEGIN GENERATED TOKEN TABLE: control-heights -->
 

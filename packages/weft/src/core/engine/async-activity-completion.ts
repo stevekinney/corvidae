@@ -67,9 +67,9 @@ import {
   type PendingAsyncActivityResolution,
 } from './async-activity-records.ts';
 import { stageAtomicWorkflowCommitSideEffects } from './checkpoint-side-effects.ts';
-import { commitFencedEngineWrite } from './fenced-write.ts';
 import { clearDeferredInFlightOperation } from './in-flight-operation.ts';
 import type { EngineInternals } from './internals.ts';
+import { commitWhileRunIsLive } from './live-run-write.ts';
 import { isCurrentOperation, workflowExecutionTokenForWorkflow } from './strategy-helpers.ts';
 import { confirmWakeOwnership, wakeNeedsOwnershipCheck } from './wake-ownership-guard.ts';
 
@@ -175,16 +175,16 @@ export async function parkDeferredAsyncActivity(
     return new Promise<never>(() => {});
   }
 
-  await registerPendingAsyncActivity(internals, {
+  const registered = await registerPendingAsyncActivity(internals, {
     token: deferral.token,
     createdAt: internals.options.getNow(),
     ...details,
   });
-  // Strictly after registration — see `AsyncActivityDeferral.afterRegister`'s
-  // doc comment for why the ordering matters. A throw here propagates instead
-  // of parking, so the caller observes a failed attempt rather than a
+  // Strictly after registration, and not for a run that ended first: see
+  // `AsyncActivityDeferral.afterRegister`'s doc comment. A throw here propagates
+  // instead of parking, so the caller observes a failed attempt rather than a
   // registered token nothing will ever resolve.
-  await deferral.afterRegister?.();
+  if (registered) await deferral.afterRegister?.();
   return new Promise<never>(() => {});
 }
 
@@ -267,20 +267,20 @@ async function consumePendingAsyncActivity(
   // `AsyncActivityTokenNotFoundError`.
   internals.pendingAsyncActivities.delete(token);
   try {
-    await commitFencedEngineWrite(
+    const acknowledged = await commitWhileRunIsLive(
       internals,
-      pending.workflowId,
+      pending,
       buildAsyncActivityAcknowledgementOperations(pending, outcome),
-      [],
       () => new Error(`Async activity acknowledgement for token "${token}" lost its precondition.`),
     );
+    if (acknowledged) return pending;
   } catch (error) {
     // The acknowledgement never became durable. Restore the in-memory claim so
     // a retry of this single-use token can succeed, then surface the failure.
     internals.pendingAsyncActivities.set(token, pending);
     throw error;
   }
-  return pending;
+  throw new AsyncActivityTokenNotFoundError(token);
 }
 
 /**

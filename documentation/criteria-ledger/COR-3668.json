@@ -1,0 +1,59 @@
+{
+  "issue": "COR-3668",
+  "branch": "steve/cor-3668-remote-routing",
+  "checkedAt": "64dad397c389ea0f268a3e6276c718231a43efa3",
+  "briefVersion": "82232d6b9d9f",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "remote-activity-routing.test.ts: enqueues the named type and runs another on the host; enqueues every type when left out"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "remote-activity-routing.test.ts: enqueues a recovered workflow of the named type and runs another on the host"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "remote-activity-routing.test.ts: refuses an empty list and an empty name, with a broker of its own or not"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "remote-activity-routing.test.ts: the queue of a remote task, three tests"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "bulk-operations-purge.test.ts: leave nothing in the store after purgeById (four task states); leave nothing in the store after a bulk purge; stay as they were when a start under the same ID is refused (five cases); a record that cannot be read stops neither purge, purgeById nor start-new; the enqueue, pending-record, answer and claim races against a purge"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "bulk-operations-purge.test.ts: are told apart from those of a workflow whose ID starts the same; are neither counted nor deleted by a dry run"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "bulk-operations-purge.test.ts: answer a late result, heartbeat and cancel as a task that never existed does"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "model-workflow-recovery.test.ts: registers it as model with its interceptor; leaves the type reserved and unregistered. run-engine-workflow-types.test.ts: what Engine.create is given with and without modelWorkflow"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "model-workflow-recovery.test.ts: four restart tests resume a waiting and a running model workflow, neither cancelled nor reported; an agent run whose type cannot be read is still classified by its input. A type nobody registered is left untouched and reported, as on main, and a test pins it"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "model-workflow-recovery.test.ts: cannot be started or scheduled through Bureau; does not count its runs toward maxConcurrentRuns; makes no task record for its runs"
+    }
+  ]
+}

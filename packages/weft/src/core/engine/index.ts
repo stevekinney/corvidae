@@ -307,6 +307,7 @@ import {
   resolveWorkflowTypeTarget as resolveWorkflowTypeTargetFromRegistration,
   type RegistrationCallbacks,
 } from './registration.ts';
+import { resolveRemoteActivityWorkflowTypes } from './remote-activity-routing.ts';
 import { readHandleResultCommitter, readHandleResultReplaced } from './result-committer.ts';
 import {
   ensureRetentionSweepInterval,
@@ -795,6 +796,10 @@ export class Engine<
     initializeInternals(this);
     getInternals(this).registrations = new Map();
     getInternals(this).workflowTypesByHandler = new WeakMap();
+    // Refuses a bad list before anything below holds a timer or a port.
+    getInternals(this).remoteActivityWorkflowTypes = resolveRemoteActivityWorkflowTypes(
+      options?.activityExecution,
+    );
     const storage = resolveEngineStorage(options);
     const getNow = options?.getNow ?? Date.now;
     const resolvedOptions = {

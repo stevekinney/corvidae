@@ -47,6 +47,7 @@
   import {
     getTask,
     isTerminalState,
+    listAllTasks,
     type TaskCleanup,
     type TaskView,
   } from '~/src/lib/bureau-tasks.ts';
@@ -114,7 +115,7 @@
   } from '../detail/workflow-observability.ts';
   import RunPanels from './run-panels.svelte';
   import RunPayloadCards from './run-payload-cards.svelte';
-  import { buildRunRows } from './run-rows.ts';
+  import { buildRunRows, instanceUsage } from './run-rows.ts';
   import {
     howItRanOpensFirst,
     phrasesWithStep,
@@ -435,6 +436,26 @@
     task.data !== undefined || attempt !== undefined
       ? undefined
       : (workflow?.type ?? record?.workflow),
+  );
+  // A workflow run has no task of its own, so what it used, cost and billed is its steps', read as
+  // the Runs list reads them and served as this caller may read them (COR-3266).
+  const stepRuns = createQuery(() => {
+    const polling = !bureauLive();
+    return {
+      queryKey: queryKeys.bureauTasks.stepsOf(initialRunId),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        listAllTasks({ parentRunId: initialRunId }, { signal }),
+      enabled: !task.isPending && fileRunType !== undefined,
+      retry: false,
+      // poll-reason: fallback
+      refetchInterval:
+        polling && summary !== undefined && !summary.over
+          ? TASK_COPY.cleanupPollMilliseconds
+          : false,
+    };
+  }, undefined);
+  const stepFigures = $derived(
+    stepRuns.data === undefined ? undefined : instanceUsage(initialRunId, stepRuns.data),
   );
   // An instance of a workflow file: how far it got, the steps of the version it ran and which
   // version that is, read from the Bureau (COR-2424). A run the Bureau has a task for, or a goal's
@@ -1220,6 +1241,7 @@
           recordOrigin={task.data === undefined ? record?.origin : undefined}
           viewer={principal.principal?.subject}
           session={railSession}
+          {stepFigures}
         />
       {/if}
     </div>

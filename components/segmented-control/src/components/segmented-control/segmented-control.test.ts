@@ -1353,9 +1353,25 @@ describe('SegmentedControl — on a coarse pointer', () => {
       .join('\n');
     expect(base).toContain('--_cinder-segmented-control-height: var(--_cinder-painted-height-md);');
     expect(css).not.toMatch(/--_cinder-segmented-control-height:\s*var\(--cinder-control-height/);
-    // The painted heights live outside the coarse block, which raises only the control heights.
-    const coarse = foundation.slice(foundation.indexOf('@media (pointer: coarse)'));
-    expect(coarse).not.toContain('--_cinder-painted-height');
+    // No coarse block changes a painted height. One may read it, as the Button height default does.
+    const blocks = [...foundation.matchAll(/@media \((?:any-)?pointer: coarse\) \{/g)].map(
+      (match) => {
+        let depth = 1;
+        let end = match.index + match[0].length;
+        for (; depth > 0 && end < foundation.length; end += 1) {
+          if (foundation[end] === '{') depth += 1;
+          else if (foundation[end] === '}') depth -= 1;
+        }
+        return foundation.slice(match.index, end);
+      },
+    );
+    expect(blocks.map((block) => block.slice(0, block.indexOf(' {')))).toEqual([
+      '@media (pointer: coarse)',
+      '@media (any-pointer: coarse)',
+    ]);
+    for (const block of blocks) {
+      expect(block).not.toMatch(/--_cinder-painted-height-[a-z]+\s*:/);
+    }
 
     const optionBlockSize = rem(foundation, '--_cinder-painted-height-md') - 2;
     expect(optionBlockSize).toBe(30);

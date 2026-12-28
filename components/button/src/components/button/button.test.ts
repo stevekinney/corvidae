@@ -78,7 +78,10 @@ describe('Button rendering', () => {
     const css = await Bun.file(new URL('./button.css', import.meta.url)).text();
     const selector = ".cinder-button[data-cinder-hit-target='44'][data-cinder-touch-face]";
     const declarations = declarationsFor(css, selector);
-    expect(declarations.get('min-block-size')).toBe('var(--cinder-touch-target-min)');
+    // 44px at least, and a taller height the page set holds.
+    expect(declarations.get('min-block-size')).toBe(
+      'max(var(--cinder-touch-target-min), var(--_cinder-button-height))',
+    );
     expect(declarations.get('min-inline-size')).toBe('var(--cinder-touch-target-min)');
     expect(atRuleDeclarationsFor(css, 'media', '(any-pointer: coarse)', selector)).toEqual(
       declarations,

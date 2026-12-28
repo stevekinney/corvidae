@@ -1000,7 +1000,7 @@ describe('ListDetail', () => {
         'calc(50% - var(--cinder-button-height-sm) / 2)',
       );
       expect(css).toMatch(
-        /\.cinder-list-detail:not\(\[data-cinder-list-collapsed\]\)\s+\.cinder-list-detail__toggle:where[^{}]*\{\s*left: calc\(\s*var\(--_cinder-list-detail-list-width, 0px\) - var\(--cinder-button-height-sm\) -\s*var\(--cinder-space-1\)\s*\);/,
+        /\.cinder-list-detail:not\(\[data-cinder-list-collapsed\]\)\s+\.cinder-list-detail__toggle:where[^{}]*\{\s*left: calc\(\s*var\(--_cinder-list-detail-list-width, 0px\) - var\(--cinder-button-height-sm\) -\s*var\(--_cinder-list-detail-handle-gap, var\(--cinder-space-1\)\)\s*\);/,
       );
       // The handle floats over the list's rows at the divider, with a mouse or a finger alike. The
       // pane itself is never padded (its search, segments and heading bands keep their width); the
@@ -1018,7 +1018,7 @@ describe('ListDetail', () => {
         /@media not \(hover: hover\) \{\s*\.cinder-list-detail\[data-cinder-handle-inset\] \.cinder-list-detail__rows \{([^}]*)\}/,
       );
       expect(touchInset?.[1]?.replace(/\s+/g, ' ')).toContain(
-        '--_cinder-list-detail-handle-inset: calc( var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3) );',
+        '--_cinder-list-detail-handle-inset: calc( var(--cinder-button-height-sm) + var(--_cinder-list-detail-handle-gap, var(--cinder-space-1)) + var(--cinder-space-1) - var(--cinder-space-3) );',
       );
       expect(touchInset?.[1]).not.toContain('padding');
       // With a hovering pointer the room is reserved only under the hover and focus condition that

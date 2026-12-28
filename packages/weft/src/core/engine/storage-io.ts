@@ -392,7 +392,7 @@ export async function writeScheduleState(
  * The `extraConditions` half of {@link writeScheduleState} — split out to
  * keep that function under the complexity ceiling. Commits, and on a lost
  * CAS, disambiguates which extra condition actually changed (mirrors
- * `start-commit.ts`'s `hasCatalogEntryConflict` re-check pattern) before
+ * `start-commit.ts`'s `hasStartConditionConflict` re-check pattern) before
  * trusting the caller-supplied typed error over the generic
  * lost-precondition one.
  */
