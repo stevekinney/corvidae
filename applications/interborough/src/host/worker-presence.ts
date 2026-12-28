@@ -29,18 +29,13 @@ import {
   personalDeployment,
   personalQueue,
 } from '~/src/lib/personal-queue.ts';
+import { isPlainText } from '~/src/lib/plain-text.ts';
 import type { WorkerStreamWatch } from './engine-proxy.ts';
 
 /** The most of one announcement this host takes, as the UTF-8 bytes of its JSON. */
 const ANNOUNCEMENT_BYTES = 16_384;
-/** What changes how the words around it read: controls, marks of text direction, line separators. */
-const UNPRINTED = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u;
 /** The most of a Worker's own words this host keeps. */
-const text = z
-  .string()
-  .min(1)
-  .max(256)
-  .refine((words) => !UNPRINTED.test(words));
+const text = z.string().min(1).max(256).refine(isPlainText);
 const connectionShape = {
   id: text,
   provider: text,

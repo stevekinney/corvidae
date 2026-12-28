@@ -3,6 +3,7 @@
 
   import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
   import { formatRelativeTime, truncateId } from '~/src/lib/format/index.ts';
+  import { markUnprinted } from '~/src/lib/plain-text.ts';
   import PanelFault from './panel-fault.svelte';
   import {
     compareDeploymentManifests,
@@ -30,6 +31,8 @@
   }: ManifestDiagnosticsViewProps = $props();
 
   const comparisons = $derived(compareDeploymentManifests(diagnostics));
+  /** What a refused program called itself, which nobody has checked. */
+  const sent = (words: string | undefined): string => markUnprinted(words ?? 'Unknown');
 </script>
 
 <section class="weft-manifest-diagnostics" aria-labelledby="manifest-diagnostics-heading">
@@ -112,11 +115,10 @@
               <Table.Cell>
                 <Badge variant="danger">{REGISTRATION_REJECTION_LABELS[rejection.code]}</Badge>
               </Table.Cell>
-              <Table.Cell class="weft-workers-mono">{rejection.workerId ?? 'Unknown'}</Table.Cell>
-              <Table.Cell class="weft-workers-mono">{rejection.queue ?? 'Unknown'}</Table.Cell>
+              <Table.Cell class="weft-workers-mono">{sent(rejection.workerId)}</Table.Cell>
+              <Table.Cell class="weft-workers-mono">{sent(rejection.queue)}</Table.Cell>
               <Table.Cell class="weft-workers-mono"
-                >{rejection.deploymentName ?? 'Unknown'}, {rejection.buildId ??
-                  'Unknown'}</Table.Cell
+                >{sent(rejection.deploymentName)}, {sent(rejection.buildId)}</Table.Cell
               >
               <Table.Cell title={new Date(rejection.rejectedAt).toISOString()}
                 >{formatRelativeTime(rejection.rejectedAt)}</Table.Cell

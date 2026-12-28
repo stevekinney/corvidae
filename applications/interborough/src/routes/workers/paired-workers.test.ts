@@ -3,7 +3,7 @@
  * criterion. The tables these cases follow are in "COR-3264: outcomes and evidence".
  */
 import { cleanup, fireEvent, within } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
 import { router } from '~/src/lib/router.svelte.ts';
@@ -47,6 +47,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  setSystemTime();
   cleanup();
   await settle();
   host.restore();
@@ -281,13 +282,14 @@ describe('whether a paired Worker is connected', () => {
   });
 
   test('seen before: when that was', async () => {
-    // Long enough ago to read the same at any hour of the day.
-    const lastSeenAt = Date.UTC(2023, 10, 14, 12);
+    // At noon, because three hours ago is "yesterday" early in the day.
+    setSystemTime(Date.UTC(2026, 0, 5, 12));
+    const lastSeenAt = Date.now() - 3 * 60 * 60_000;
     const page = await open([
       enrolled({ presence: { state: 'offline', lastSeenAt, connections: [key] } }),
     ]);
     expect(said(page, FIRST)).toEqual({
-      words: 'Offline Start it on its computer to use it Last seen Tue Nov 14, 2023, 12:00 PM',
+      words: 'Offline Start it on its computer to use it Last seen 3 h ago',
       tone: 'neutral',
     });
   });
