@@ -538,6 +538,30 @@ test('an Interborough without the path leaves run up and unready, and is named o
   rethrow(tooOld);
 });
 
+// AC10: two 404s with another answer between them are not two in a row.
+const interrupted = await scenario(async () => {
+  const world = await readyWorld('openai');
+  const statuses = [404, 503, 404];
+  const answers: number[] = [];
+  onPosition(world, async (request) => {
+    const status = statuses[answers.length];
+    const answer =
+      status === undefined
+        ? await world.controller.handle(request)
+        : new Response(null, { status });
+    answers.push(answer.status);
+    return answer;
+  });
+  const worker = await world.ready('openai');
+  expect(answers).toEqual([...statuses, 200]);
+  await completesNext(world, world.claimOf(worker.seen.output));
+  expect(await stop(worker)).toMatchObject({ code: 0, errors: '' });
+});
+
+test('a start that gets 404, then 503, then 404 does not call Interborough too old', () => {
+  rethrow(interrupted);
+});
+
 /** How often the controller was asked whether the pairing still stands. */
 const observations = (world: World): number =>
   world.controller.requests.filter(({ path }) => path === controllerPaths.observe).length;
