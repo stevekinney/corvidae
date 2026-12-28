@@ -753,7 +753,7 @@
 
 /* Clear of the table's scroll fade, with room for the focus ring. */
 .weft-deployment__actions button {
-  scroll-margin-inline: var(--cinder-space-4);
+  scroll-margin-inline: var(--cinder-space-8);
 }
 
 /* Room above a card that is scrolled to. */

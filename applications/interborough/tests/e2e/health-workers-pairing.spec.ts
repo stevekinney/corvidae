@@ -440,7 +440,8 @@ test.describe('personal worker enrollment, with no other Worker', () => {
       await page.goBack();
       await expect(page).toHaveURL(new URL(tab, E2E_PLUGIN_PAGES_URL).href);
 
-      // By keyboard to Resume, which the table brings wholly into view with its focus ring.
+      // By keyboard to Resume, which comes wholly into view: its focus ring is clear of the table's
+      // 24-pixel fade.
       const resume = deployment.getByRole('button', { name: 'Resume' });
       await deployment.getByRole('button', { name: 'Drain' }).focus();
       await page.keyboard.press('Tab');
@@ -449,7 +450,7 @@ test.describe('personal worker enrollment, with no other Worker', () => {
         button: resume,
         table: deployment.locator('.cinder-table-scroll'),
       });
-      expect(table.x + table.width - (button.x + button.width)).toBeGreaterThanOrEqual(8);
+      expect(table.x + table.width - (button.x + button.width)).toBeGreaterThanOrEqual(28);
       await page.keyboard.press('Enter');
       await expect(deployment.getByRole('row').last()).not.toContainText('Draining');
       await page.reload();
