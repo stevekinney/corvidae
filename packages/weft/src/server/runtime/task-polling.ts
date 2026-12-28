@@ -16,13 +16,7 @@ import { refuseTaskQueue } from '../task-queue-authorization.ts';
 import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
 import { endFailedClaim, offerQueuedTaskInBackground } from './task-dispatch.ts';
-import {
-  confirmClaim,
-  endTracking,
-  isAttemptHeld,
-  trackAttempt,
-  watchAttempt,
-} from './task-holds.ts';
+import { confirmClaim, endTracking, trackAttempt, watchAttempt } from './task-holds.ts';
 import { recordTaskBacklogMetric, recordTaskQueueLatencyMetric } from './task-metrics.ts';
 import { readAuthorizedTaskBody } from './task-request-body.ts';
 import {
@@ -175,8 +169,6 @@ export async function markTaskClaimedByLongPollWorker(
     );
   }
 
-  // The events above waited for storage.
-  if (!isAttemptHeld(context, attempt)) return null;
   return {
     workerId: workerSessionId,
     attemptToken,

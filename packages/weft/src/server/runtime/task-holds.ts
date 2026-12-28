@@ -1,7 +1,8 @@
 /**
  * The one owner of what this server tracks for a task (COR-3676): its hint in the long-poll queue,
  * the slot of the Worker that has it, its deadline, and the hold that says whose they are. They begin
- * in {@link trackTask} and end together in {@link endTracking}; nothing else touches them for a task.
+ * in {@link trackAttempt} or {@link trackHint} and end together in {@link endTracking}. Other code
+ * takes hints off the queue and due deadlines off the tracker, but nothing else begins or ends them.
  *
  * An operation ID does not say whose task it is, because a run started again under the same ID mints
  * the IDs its predecessor used. The hold names the run and the attempt, and the ledger record, which

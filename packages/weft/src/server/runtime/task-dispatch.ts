@@ -125,8 +125,8 @@ function validateTaskEnvelope(context: ServerContext, task: TaskDispatch): boole
 /**
  * Resolve routing options from the task envelope and sticky affinity state.
  * An option added here that narrows which workers are eligible belongs in
- * `long-poll-drain.ts`'s `webSocketWorkerCanTake` too, so the drain never
- * withdraws a hint this routing would refuse.
+ * {@link webSocketWorkerCanTake} too, so the long-poll drain never withdraws a
+ * hint this routing would refuse.
  */
 function buildRoutingOptions(
   context: ServerContext,
@@ -152,6 +152,26 @@ function buildRoutingOptions(
     routingOptions.excludeWorkerIds = new Set(context.pendingWorkerRequeues.keys());
   }
   return routingOptions;
+}
+
+/**
+ * Whether a connected WebSocket worker could take `task` right now. The
+ * registry can also hold long-poll workers, which have no socket, and a
+ * worker inside its reconnect grace window still has one but must not be
+ * routed to. The eligibility inputs are the ones {@link buildRoutingOptions}
+ * gives WebSocket dispatch; sticky affinity and the fair-share key only choose
+ * among eligible workers, so they are left out.
+ */
+export function webSocketWorkerCanTake(
+  context: ServerContext,
+  queue: string,
+  task: Pick<PendingTask, 'activityName'>,
+): boolean {
+  return context.registry.hasEligibleWorker(
+    task.activityName,
+    { queue, excludeWorkerIds: new Set(context.pendingWorkerRequeues.keys()) },
+    (worker) => context.workerSockets.has(worker.id),
+  );
 }
 
 /**
@@ -234,9 +254,10 @@ function bareActivityName(qualifiedActivityName: string): string {
 /**
  * How one route took a task. `'superseded'` means that the ID may have another task by now, of a run
  * started again under the same workflow ID or a later attempt: nothing of this one may be queued or
- * sent, and the task now stored is looked at instead.
+ * sent, and the task now stored is looked at instead. With `worker-arrived`, a WebSocket worker can
+ * take the task by the time it would be queued for a poll.
  */
-type DispatchOutcome = 'dispatched' | 'not-dispatched' | 'superseded';
+type DispatchOutcome = 'dispatched' | 'not-dispatched' | 'superseded' | 'worker-arrived';
 
 /** End a claim that the ledger refused or never got, and look at a task that was left for it. */
 export function endFailedClaim(
@@ -445,6 +466,8 @@ async function enqueueTaskForLongPoll(
   revisionFenceConditions: readonly ConditionalBatchCondition[],
 ): Promise<DispatchOutcome> {
   const storage = options.engine.storage;
+  // One whose claim of this task has just failed can take it already, and is not tried again.
+  const hadWorker = webSocketWorkerCanTake(context, queue, task);
   const createInput = buildCreateQueuedInput(task, queue, visibilityTimeout);
   const rawExisting = await storage.get(taskLedgerKey(task.operationId));
   const current = decodeRemoteTaskRecord(rawExisting);
@@ -503,6 +526,8 @@ async function enqueueTaskForLongPoll(
     ...(task.headers ? { headers: task.headers } : {}),
     ...(resolvedPriority !== undefined ? { priority: resolvedPriority } : {}),
   };
+  // A Worker that connected, or got room, while this waited for storage found nothing in the queue.
+  if (!hadWorker && webSocketWorkerCanTake(context, queue, task)) return 'worker-arrived';
   const enqueued = trackHint(context, hint, () => context.taskQueue.enqueue(queue, hint));
   recordTaskBacklogMetric(context.metricsCollector, context.taskQueue);
   return enqueued ? 'dispatched' : 'not-dispatched';
@@ -624,6 +649,9 @@ export async function dispatchTaskImpl(
       resolvedPriority,
       revisionFenceConditions,
     );
+  }
+  if (outcome === 'worker-arrived') {
+    return dispatchTaskImpl(context, options, task, { redispatch: true });
   }
   if (outcome === 'dispatched') return true;
 

@@ -12,7 +12,8 @@
  *
  * The two moments a WebSocket worker gains room trigger a drain of its queue:
  * registration (`websocket-worker-registration.ts`) and a task result that
- * frees a capacity slot (`websocket-worker.ts`). The drain moves one hint at a
+ * frees a capacity slot (`websocket-worker.ts`). The reconciliation sweep starts
+ * one for a hint that an idle worker left behind. The drain moves one hint at a
  * time, and only while some connected WebSocket worker can take it, through
  * the ordinary dispatch path, so routing, revision fences, and the durable
  * claim all apply unchanged.
@@ -21,10 +22,13 @@
  */
 
 import type { ServeOptions } from '../index.ts';
-import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
 import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
-import { dispatchTaskImpl, offerQueuedTaskInBackground } from './task-dispatch.ts';
+import {
+  dispatchTaskImpl,
+  offerQueuedTaskInBackground,
+  webSocketWorkerCanTake,
+} from './task-dispatch.ts';
 import { currentTaskHold, endTracking, readTask, trackHint } from './task-holds.ts';
 import { recordTaskBacklogMetric } from './task-metrics.ts';
 
@@ -124,20 +128,4 @@ async function moveOneHint(
   offerQueuedTaskInBackground(context, options, operationId);
   recordTaskBacklogMetric(context.metricsCollector, context.taskQueue);
   return true;
-}
-
-/**
- * Whether a connected WebSocket worker could take `task` right now. The
- * registry can also hold long-poll workers, which have no socket, and a
- * worker inside its reconnect grace window still has one but must not be
- * routed to. The eligibility inputs are the ones `buildRoutingOptions` in
- * `task-dispatch.ts` gives WebSocket dispatch; sticky affinity and the
- * fair-share key only choose among eligible workers, so they are left out.
- */
-function webSocketWorkerCanTake(context: ServerContext, queue: string, task: PendingTask): boolean {
-  return context.registry.hasEligibleWorker(
-    task.activityName,
-    { queue, excludeWorkerIds: new Set(context.pendingWorkerRequeues.keys()) },
-    (worker) => context.workerSockets.has(worker.id),
-  );
 }

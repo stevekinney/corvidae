@@ -14,6 +14,7 @@ import {
   nameEndedRun,
   tagWorkflowEventGeneration,
 } from '../../core/events/workflow-event-generation.ts';
+import type { RemoteTaskRecord } from '../../core/task-ledger/task-ledger.ts';
 import type { ServeOptions } from '../index.ts';
 import { TaskQueue } from '../task-queue.ts';
 import { installRemoteActivityEventBridges } from './remote-activity-event-bridges.ts';
@@ -39,6 +40,7 @@ import {
   queued,
   Server,
   TASK,
+  WORKER,
 } from './task-tracking.test-support.ts';
 import { cancelTasksOfCancelledRun } from './workflow-cancel-propagation.ts';
 
@@ -125,6 +127,31 @@ for (const [name, sweep] of [
   });
 }
 
+it('gives a waiting task to an idle socket Worker at the next sweep', async () => {
+  const server = new Server('socket');
+  await server.store(queued('new'));
+  // The Worker lost a race for this task to another server, which has given it back since.
+  server.queueHint('new');
+
+  await reconcileOrphanedRecords(server.context, server.options, () => {});
+
+  await server.expectNewTaskSentOnce();
+});
+
+it('gives a task to the Worker that connected while the task was on its way to the queue', async () => {
+  const server = new Server();
+  await server.store(queued('new'));
+  const task = taskDispatchFromLedgerRecord(queued('new'));
+  const read = server.holdNextRead();
+  const dispatched = dispatchTaskImpl(server.context, server.options, task, { redispatch: true });
+  await read.reached;
+  server.connectWorker();
+  read.resume();
+
+  expect(await dispatched).toBe(true);
+  await server.expectNewTaskSentOnce();
+});
+
 it('offers the new task to an idle socket Worker wherever the old hint gets into the queue', async () => {
   for (let turns = -20; turns < 20; turns++) {
     const server = new Server();
@@ -146,6 +173,35 @@ it('offers the new task to an idle socket Worker wherever the old hint gets into
 
     await server.expectNewTaskSentOnce();
   }
+});
+
+describe('a long-poll session that ended while it had a task', () => {
+  /** An ended or expired session takes its slots with it. Its lease in the ledger still runs. */
+  async function endedSession(record: RemoteTaskRecord) {
+    const server = new Server('socket');
+    await server.holdOldTask(record);
+    server.context.registry.unregister(WORKER);
+    server.connectWorker('another-worker');
+    return server;
+  }
+
+  it("does not keep the new run's task waiting", async () => {
+    const server = await endedSession({ ...leased, leaseDeadline: NEW_DEADLINE });
+    await server.store(queued('new'));
+
+    await server.offer();
+
+    await server.expectNewTaskSentOnce();
+  });
+
+  it('has its lease given back at the deadline', async () => {
+    const server = await endedSession(leased);
+
+    await scanExpiredTasks(server.context, server.options, () => {});
+
+    expect(await server.stored()).toMatchObject({ state: 'queued', attempt: 2 });
+    expect(server.tracked()).toEqual(NOTHING_TRACKED);
+  });
 });
 
 describe('a claim', () => {

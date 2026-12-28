@@ -26,12 +26,13 @@ import {
 import { taskResultDeliveryKey } from '../../core/task-ledger/task-result-delivery.ts';
 import type { ServeOptions } from '../index.ts';
 import type { ServerContext } from './context.ts';
+import { drainLongPollQueueInBackground } from './long-poll-drain.ts';
 import {
   buildTerminalResolutionWrites,
   tellParkedWorkflow,
 } from './remote-activity-result-bridge.ts';
 import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
-import { scheduleDelayedDispatch } from './task-dispatch.ts';
+import { scheduleDelayedDispatch, webSocketWorkerCanTake } from './task-dispatch.ts';
 import {
   currentTaskHold,
   endAttempt,
@@ -204,7 +205,14 @@ function redispatchAvailableQueuedRecord(
   decoded: RemoteTaskQueued,
 ): void {
   if (context.registry.isAssigned(decoded.operationId)) return;
-  if (context.taskQueue.isTracked(decoded.operationId)) return;
+  if (context.taskQueue.isTracked(decoded.operationId)) {
+    // It waits for a poll. A connected Worker can have lost a race for it that another server won
+    // and then gave up, after which nothing else tells that Worker of it.
+    if (webSocketWorkerCanTake(context, decoded.queue, decoded)) {
+      drainLongPollQueueInBackground(context, options, decoded.queue);
+    }
+    return;
+  }
   scheduleDelayedDispatch(context, options, taskDispatchFromLedgerRecord(decoded), 0);
 }
 
