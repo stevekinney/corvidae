@@ -32,7 +32,7 @@ import {
 import { getWorkflowEventGeneration } from '../../core/events/workflow-event-generation.ts';
 import type { ServeOptions } from '../index.ts';
 import type { ServerContext } from './context.ts';
-import { cancelTask, offerQueuedTaskInBackground } from './task-dispatch.ts';
+import { cancelTask, offerQueuedTask } from './task-dispatch.ts';
 import { currentTaskHold } from './task-holds.ts';
 
 const CANCELLATION_REASON = 'Workflow terminated with the activity still pending';
@@ -51,7 +51,7 @@ function installRemoteActivityQueuedListener(
 ): () => void {
   const handler = (event: RemoteActivityQueuedEvent): void => {
     if (context.stopping) return;
-    offerQueuedTaskInBackground(context, options, event.operationId);
+    void offerQueuedTask(context, options, event.operationId);
   };
 
   options.engine.addEventListener(RemoteActivityQueuedEvent.type, handler);

@@ -244,7 +244,8 @@ describe('a long-poll session that ended while it had a task', () => {
     expect(server.tracked().attempt).toBeDefined();
 
     if (how === 'ended') {
-      expect((await request(server, 'DELETE', path, headers)).status).toBe(200);
+      const ended = await request(server, 'DELETE', path, headers);
+      expect(ended.status).toBe(200);
     } else {
       const current = context.longPollWorkerSessions.get(session.sessionId)!;
       context.longPollWorkerSessions.set(session.sessionId, { ...current, lastHeartbeatAt: 0 });

@@ -24,11 +24,7 @@
 import type { ServeOptions } from '../index.ts';
 import type { ServerContext } from './context.ts';
 import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
-import {
-  dispatchTaskImpl,
-  offerQueuedTaskInBackground,
-  webSocketWorkerCanTake,
-} from './task-dispatch.ts';
+import { dispatchTaskImpl, offerQueuedTask, webSocketWorkerCanTake } from './task-dispatch.ts';
 import { readTask, trackHint } from './task-holds.ts';
 import { recordTaskBacklogMetric } from './task-metrics.ts';
 
@@ -123,7 +119,7 @@ async function moveOneHint(
   // again meanwhile has replaced its task.
   skipped.add(operationId);
   trackHint(context, withdrawn.task, () => context.taskQueue.restorePending(withdrawn));
-  offerQueuedTaskInBackground(context, options, operationId);
+  void offerQueuedTask(context, options, operationId);
   recordTaskBacklogMetric(context.metricsCollector, context.taskQueue);
   return true;
 }

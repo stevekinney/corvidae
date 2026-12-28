@@ -267,7 +267,7 @@ export function endFailedClaim(
   hold: TaskHold,
 ): void {
   endTracking(context, operationId, hold);
-  if (hold.questioned) offerQueuedTaskInBackground(context, options, operationId);
+  if (hold.questioned) void offerQueuedTask(context, options, operationId);
 }
 
 /**
@@ -541,37 +541,30 @@ function isTaskOfRun(record: RemoteTaskRecord, workflowExecutionToken: string | 
 /**
  * Offer the task now queued under `operationId`, unless this server already does. Whatever else it
  * still tracks under the ID ends first, so a run started again under the same workflow ID never
- * waits for its predecessor's task (COR-3676).
+ * waits for its predecessor's task (COR-3676). Never rejects, so a caller need not wait for it.
  */
 export async function offerQueuedTask(
   context: ServerContext,
   options: ServeOptions,
   operationId: string,
 ): Promise<void> {
-  // Recovery can track an older task than the one this would read before it ends.
-  await awaitTaskLedgerRecoveryReady(context, operationId);
-  if (context.stopping) return;
-  const { record } = await readTask(context, options.engine.storage, operationId);
-  // A retry that is still backing off has its own timer.
-  if (record?.state !== 'queued' || record.availableAt > Date.now()) return;
-  await dispatchTaskImpl(context, options, taskDispatchFromLedgerRecord(record), {
-    redispatch: true,
-  });
-}
-
-/** {@link offerQueuedTask} without waiting for it, after this server refused a stale task. */
-export function offerQueuedTaskInBackground(
-  context: ServerContext,
-  options: ServeOptions,
-  operationId: string,
-): void {
-  void offerQueuedTask(context, options, operationId).catch((error: unknown) => {
+  try {
+    // Recovery can track an older task than the one this would read before it ends.
+    await awaitTaskLedgerRecoveryReady(context, operationId);
+    if (context.stopping) return;
+    const { record } = await readTask(context, options.engine.storage, operationId);
+    // A retry that is still backing off has its own timer.
+    if (record?.state !== 'queued' || record.availableAt > Date.now()) return;
+    await dispatchTaskImpl(context, options, taskDispatchFromLedgerRecord(record), {
+      redispatch: true,
+    });
+  } catch (error) {
     console.error(
       `[weft] Immediate dispatch of remote activity task "${operationId}" failed — ` +
         'the periodic reconciliation scan will retry it:',
       error,
     );
-  });
+  }
 }
 
 export async function dispatchTaskImpl(
@@ -659,7 +652,7 @@ export async function dispatchTaskImpl(
   const isHeldForAnotherRun =
     hold !== undefined && hold.workflowExecutionToken !== task.workflowExecutionToken;
   if (outcome === 'superseded' || isHeldForAnotherRun) {
-    offerQueuedTaskInBackground(context, options, task.operationId);
+    void offerQueuedTask(context, options, task.operationId);
   }
   return false;
 }

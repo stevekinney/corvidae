@@ -39,6 +39,8 @@ function seeded(seed: number): (below: number) => number {
   };
 }
 
+// load-proof: all work here is in this process, on in-memory storage, and settle() also waits for every
+// call and timer, so a turn only varies the order and nothing outside the event loop can be late
 const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 /** Storage whose every call waits a random number of microtasks before and after. */

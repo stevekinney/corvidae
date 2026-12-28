@@ -15,7 +15,7 @@ import type { ServeOptions } from '../index.ts';
 import { refuseTaskQueue } from '../task-queue-authorization.ts';
 import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
-import { endFailedClaim, offerQueuedTaskInBackground } from './task-dispatch.ts';
+import { endFailedClaim, offerQueuedTask } from './task-dispatch.ts';
 import { confirmClaim, endTracking, trackAttempt, watchAttempt } from './task-holds.ts';
 import { recordTaskBacklogMetric, recordTaskQueueLatencyMetric } from './task-metrics.ts';
 import { readAuthorizedTaskBody } from './task-request-body.ts';
@@ -130,7 +130,7 @@ export async function markTaskClaimedByLongPollWorker(
     endTracking(context, operationId, hold);
     // Whatever stopped the claim, the ID may hold a task that is ready: another run's, or this one
     // again. Does nothing otherwise.
-    offerQueuedTaskInBackground(context, options, operationId);
+    void offerQueuedTask(context, options, operationId);
     return null;
   }
 
