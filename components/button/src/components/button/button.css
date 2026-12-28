@@ -169,7 +169,6 @@
     --_cinder-button-padding-x: var(--cinder-button-padding-x-xs);
     --_cinder-button-padding-y: var(--cinder-button-padding-y-xs);
     --_cinder-button-height: var(--cinder-button-height-xs);
-    --_cinder-button-painted-height: var(--_cinder-painted-height-xs);
     --_cinder-button-corner: var(--cinder-button-radius-xs);
     --_cinder-button-glyph: 0.75rem;
   }
@@ -179,7 +178,6 @@
     --_cinder-button-padding-x: var(--cinder-button-padding-x-sm);
     --_cinder-button-padding-y: var(--cinder-button-padding-y-sm);
     --_cinder-button-height: var(--cinder-button-height-sm);
-    --_cinder-button-painted-height: var(--_cinder-painted-height-sm);
     --_cinder-button-corner: var(--cinder-button-radius-sm);
     --_cinder-button-glyph: 0.875rem;
   }
@@ -189,7 +187,6 @@
     --_cinder-button-padding-x: var(--cinder-button-padding-x-md);
     --_cinder-button-padding-y: var(--cinder-button-padding-y-md);
     --_cinder-button-height: var(--cinder-button-height-md);
-    --_cinder-button-painted-height: var(--_cinder-painted-height-md);
     --_cinder-button-corner: var(--cinder-button-radius-md);
     --_cinder-button-glyph: 1rem;
   }
@@ -199,7 +196,6 @@
     --_cinder-button-padding-x: var(--cinder-button-padding-x-lg);
     --_cinder-button-padding-y: var(--cinder-button-padding-y-lg);
     --_cinder-button-height: var(--cinder-button-height-lg);
-    --_cinder-button-painted-height: var(--_cinder-painted-height-lg);
     --_cinder-button-corner: var(--cinder-button-radius-lg);
     --_cinder-button-glyph: 1.25rem;
   }
@@ -699,12 +695,12 @@
     }
   }
 
-  /* On coarse pointers a button's layout box defaults to its painted face (24, 28, 32 or 40px by size);
-     the 44px hit region is a positioned pseudo-element that takes no space. The raised
-     `--cinder-control-height-*` steps therefore do not reach a Button: it reads the painted
-     heights, so a button in a text row never makes the row taller than its line, and neighbours
-     can pitch closer than 44px with their hit areas overlapping invisibly. `min()` keeps a
-     control already at or above 44px from shrinking its own region. */
+  /* On coarse pointers a button's layout box is its height token, which there defaults to the painted
+     face (24, 28, 32 or 40px by size) and not to the raised `--cinder-control-height-*` step
+     (foundation.css says so), and a height the page set wins. The 44px hit region is a positioned
+     pseudo-element that takes no space, so a button in a text row never makes the row taller than
+     its line, and neighbours can pitch closer than 44px with their hit areas overlapping
+     invisibly. `min()` keeps a control already at or above 44px from shrinking its own region. */
   @media (any-pointer: coarse) {
     .cinder-button[data-cinder-hit-target='44'] {
       position: relative;
@@ -718,11 +714,11 @@
     }
 
     .cinder-button[data-cinder-hit-target='44'][class*='button-size-'] {
-      min-height: var(--_cinder-button-painted-height);
+      min-height: var(--_cinder-button-height);
     }
 
     .cinder-button[data-cinder-hit-target='44'][data-cinder-icon-only][class*='button-size-'] {
-      min-width: var(--_cinder-button-painted-height);
+      min-width: var(--_cinder-button-height);
     }
 
     .cinder-button[data-cinder-hit-target='44'][data-cinder-compact] {
@@ -738,10 +734,15 @@
       min-height: 0;
     }
 
-    /* The face fills the target, including for icon-only buttons and very short labels. */
+    /* The face fills the target, including for icon-only buttons and very short labels, and a
+       taller height the page set still holds. */
     .cinder-button[data-cinder-hit-target='44'][data-cinder-touch-face] {
-      min-block-size: var(--cinder-touch-target-min);
+      min-block-size: max(var(--cinder-touch-target-min), var(--_cinder-button-height));
       min-inline-size: var(--cinder-touch-target-min);
+    }
+
+    .cinder-button[data-cinder-hit-target='44'][data-cinder-touch-face][data-cinder-icon-only] {
+      min-inline-size: max(var(--cinder-touch-target-min), var(--_cinder-button-height));
     }
 
     /* Neighbouring compact buttons, each bare or in the span a Tooltip wraps its button in. Only an
@@ -798,7 +799,11 @@
   }
 
   .cinder-button[data-cinder-hit-target='44'][data-cinder-touch-face='always'] {
-    min-block-size: var(--cinder-touch-target-min);
+    min-block-size: max(var(--cinder-touch-target-min), var(--_cinder-button-height));
     min-inline-size: var(--cinder-touch-target-min);
+  }
+
+  .cinder-button[data-cinder-hit-target='44'][data-cinder-touch-face='always'][data-cinder-icon-only] {
+    min-inline-size: max(var(--cinder-touch-target-min), var(--_cinder-button-height));
   }
 }

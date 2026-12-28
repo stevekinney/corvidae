@@ -81,7 +81,10 @@ describe('coarse pointers get a real touch box without enlarging the painted con
     injectStrippedStyles(
       tokens,
       pointer === 'coarse'
-        ? foundation.replace('@media (pointer: coarse) {', '@media all {')
+        ? foundation
+            .replace('@media (pointer: coarse) {', '@media all {')
+            // Where a Button's height token takes its painted default.
+            .replace('@media (any-pointer: coarse) {', '@media all {')
         : foundation,
       pointer === 'coarse'
         ? buttonCss.replace('@media (any-pointer: coarse) {', '@media all {')

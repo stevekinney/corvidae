@@ -2,6 +2,7 @@
 
 ## 0.44.0
 
+- A height the page sets through `--cinder-button-height-*` now holds on a touch screen, at every size, icon-only buttons and `touchFace` included (`touchFace` still draws at least 44px). With none set, a `Button` keeps its painted height. Breaking: on a coarse pointer those four tokens now default to the painted height (24, 28, 32 and 40px; 24, 32, 40 and 48px comfortable) instead of 44px or more, so CSS of your own that reads one for a 44px target should read `--cinder-control-height-*`. An exported theme stylesheet declares these tokens, so its `Button` heights now apply on touch. On touch a `ListDetail`'s rail is narrower, the button is now centered in the rail, and the open handle and the row text move with it. Its divider is grabbed on the line or in the 44px square below the handle, which the handle no longer covers.
 - A `GroupedListItem` action accepts `variant: 'ghost-danger'` and an `icon`, drawn before its label and hidden from assistive technology. On a narrow row, a `ghost-danger` action that starts a line has its icon on the text edge; in forced colors, where it draws a border, the border is on the text edge.
 - A `WorkerList` action accepts `destructive`, which draws it as ghost-danger, and `icon`. A Worker accepts `standing: { label, tone }`, the host's words and dot tone in place of the status's. It is display only.
 - `WorkerList` accepts `unreportedVisible={false}`, which leaves a location, last-seen time, eligibility or capabilities out of a row when its Worker is given without them. By default the row still says they aren't known. A Worker's `location` is now optional.
@@ -36,6 +37,7 @@
 - `SignInForm` signs a person in with an emailed code, a passkey, another service or a recovery code. Its forms and links work before the page hydrates and without JavaScript, and it never calls WebAuthn: the application passes `onPasskey`.
 - `PasskeyList` lists passkeys, adds one through `onAdd` and removes one through a form, after a confirmation that names the ways to sign in that would remain. It refuses the last one.
 - `SessionList` lists where a person is signed in, marks the current session, and ends one session or all the others through forms.
+- A popover, tooltip or other anchored panel in a `Modal` or `Drawer` is placed right the first time. Its first position was off by the dialog's own offset until a second pass moved it.
 
 ## 0.43.0
 

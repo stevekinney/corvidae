@@ -351,6 +351,7 @@ async function buildRuntimeComposition(
       ...(dependencies.goalWorkflow === undefined
         ? {}
         : { goalWorkflow: dependencies.goalWorkflow }),
+      ...(options.modelWorkflow === undefined ? {} : { modelWorkflow: options.modelWorkflow }),
       ...(effectiveObservability !== undefined ? { observability: effectiveObservability } : {}),
       ...(options.alerts === undefined ? {} : { alerts: options.alerts }),
       ...(options.storageSizeReportIntervalMs === undefined
