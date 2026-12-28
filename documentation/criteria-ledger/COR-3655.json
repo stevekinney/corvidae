@@ -1,19 +1,19 @@
 {
   "issue": "COR-3655",
   "branch": "steve/cinder-submit-and-segments",
-  "checkedAt": "80d36a365e2fd93ceb6c6fb2999ef691d29600db",
+  "checkedAt": "0ed0e2b5453c481b318a5f0a055e9e07e9400dce",
   "briefVersion": "ed930a8dc5d0",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/unhydrated-segmented-control.playwright.ts submits by pointer, arrows and Space with JavaScript off; red on main."
+      "evidence": "components/core/browser/tests/unhydrated-segmented-control.playwright.ts submits by pointer, arrows and Space with JavaScript off and on."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "Same spec plus before/after captures: chosen, focus, disabled segment and disabled control."
+      "evidence": "Same spec: chosen, focus (WebKit arrows included), disabled segment and control, forced colors; captures at 320, 375, 390, 1280."
     },
     {
       "id": "AC3",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "Same spec and existing suites: entries, reset, roles, names, tab stops and arrows unchanged; a named option is a label carrying the role, as the brief says."
+      "evidence": "Same spec and segmented-control.hydration.integration.test.ts: an untouched form sends the same before and after mount."
     },
     {
       "id": "AC5",
@@ -43,7 +43,7 @@
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "Existing tests pass with no existing test edited."
+      "evidence": "No existing SegmentedControl test edited."
     }
   ]
 }

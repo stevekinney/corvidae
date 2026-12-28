@@ -1,14 +1,14 @@
 {
   "issue": "COR-3666",
   "branch": "steve/cinder-submit-and-segments",
-  "checkedAt": "80d36a365e2fd93ceb6c6fb2999ef691d29600db",
+  "checkedAt": "0ed0e2b5453c481b318a5f0a055e9e07e9400dce",
   "briefVersion": "28b613247c72",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "schema-form.playwright.ts reads the posted request for method+action, method only, action only; red on main (11 failed, 2 passed), green in three engines."
+      "evidence": "schema-form.playwright.ts reads the posted request for method+action, method only, action only; red on unchanged main."
     },
     {
       "id": "AC2",
@@ -38,12 +38,12 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "Existing SchemaForm unit and browser tests pass with no existing assertion edited."
+      "evidence": "Existing SchemaForm unit and browser tests pass with no SchemaForm assertion edited. Elsewhere on this branch, three existing tests changed (two carousel, one chat focus ring), listed on the pull request."
     },
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "schema-form.playwright.ts: 112 passed across Chromium 153.0.8010.12, Firefox 155.0, WebKit 26.6; recorded on the pull request."
+      "evidence": "schema-form.playwright.ts: 84 runs, 28 in each of Chromium 153.0.8010.12, Firefox 155.0 and WebKit 26.6, all pass."
     }
   ]
 }

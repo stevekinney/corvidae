@@ -1,14 +1,14 @@
 {
   "issue": "COR-3672",
   "branch": "steve/cinder-submit-and-segments",
-  "checkedAt": "80d36a365e2fd93ceb6c6fb2999ef691d29600db",
+  "checkedAt": "0ed0e2b5453c481b318a5f0a055e9e07e9400dce",
   "briefVersion": "1653e1923111",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/unhydrated-schema-form.playwright.ts with JavaScript off: neither click nor Enter sends a request. Red on main."
+      "evidence": "components/core/browser/tests/unhydrated-schema-form.playwright.ts: neither click nor Enter sends a request with JavaScript off, and a Firefox reload serves Submit disabled."
     },
     {
       "id": "AC2",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "Same spec as AC2: text and a number typed first are kept and posted. Checkbox and select choices are outside the criterion and not covered."
+      "evidence": "Same spec: every answer given before the script (text, password, date, JSON, number, unit, select, checkbox, switch) is shown and posted, the cursor stays, and what Back restores is what is sent."
     },
     {
       "id": "AC5",
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "SchemaForm README \"Without a script\" and a core CHANGELOG line under 0.44.0."
+      "evidence": "SchemaForm README \"Without a script\" and core CHANGELOG lines under 0.44.0."
     }
   ]
 }
