@@ -38,7 +38,7 @@ export type OwnerSideActivityPollTarget = {
 };
 
 /** One parked Activity's outcome within a single pass. */
-export type OwnerSideActivityPollOutcome = { workflowId: string; token: string } & (
+type OwnerSideActivityPollOutcome = { workflowId: string; token: string } & (
   { status: 'delivered' } | { status: 'no-answer' } | { status: 'failed'; error: unknown }
 );
 

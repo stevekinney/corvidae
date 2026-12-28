@@ -57,7 +57,7 @@ export type TaskLedgerCommitResult<T extends RemoteTaskRecord> =
   Readonly<{ ok: true; record: T }> | TaskLedgerCommitFailure;
 
 /** What a guard says of a write: the conditions that must hold in that same write, or no. */
-export type TaskLedgerCommitDecision =
+type TaskLedgerCommitDecision =
   | Readonly<{ status: 'accepted'; conditions?: readonly ConditionalBatchCondition[] }>
   | Readonly<{ status: 'refused' }>;
 
