@@ -14,14 +14,14 @@ import {
   nameEndedRun,
   tagWorkflowEventGeneration,
 } from '../../core/events/workflow-event-generation.ts';
-import type { RemoteTaskRecord } from '../../core/task-ledger/task-ledger.ts';
+import { manifestForActivities } from '../../worker/registry-fixtures.test-support.ts';
 import type { ServeOptions } from '../index.ts';
 import { TaskQueue } from '../task-queue.ts';
 import { installRemoteActivityEventBridges } from './remote-activity-event-bridges.ts';
 import { minimalServerContext } from './server-context.test-support.ts';
 import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
 import { cancelTask, dispatchTaskImpl } from './task-dispatch.ts';
-import { currentTaskHold, endTrackingOfDroppedHints, trackHint } from './task-holds.ts';
+import { currentTaskHold, endTrackingOfDroppedHints, readTask, trackHint } from './task-holds.ts';
 import { handleTaskHeartbeatRequest, markTaskClaimedByLongPollWorker } from './task-polling.ts';
 import {
   reassignOrExpireTask,
@@ -43,9 +43,27 @@ import {
   WORKER,
 } from './task-tracking.test-support.ts';
 import { handleWorkerWebSocketMessage } from './websocket-worker.ts';
+import { handleWorkerSessionRequest } from './worker-sessions.ts';
 import { cancelTasksOfCancelledRun } from './workflow-cancel-propagation.ts';
 
 afterEach(disposeServers);
+
+it('a read of the ledger ends what the stored task has replaced, claimed or waiting', async () => {
+  const tracks = [
+    (server: Server) => server.holdOldTask(),
+    (server: Server) => server.queueHint('old'),
+  ];
+  for (const track of tracks) {
+    const server = new Server('socket');
+    await track(server);
+    await server.store(queued('new'));
+
+    const { hold } = await readTask(server.context, server.storage, TASK);
+
+    expect(hold).toBeUndefined();
+    expect(server.tracked()).toEqual(NOTHING_TRACKED);
+  }
+});
 
 describe('a server whose Worker still holds a task that is over', () => {
   /** Two servers on one store. The first one's Worker has the old run's task, whose lease ran out. */
@@ -128,6 +146,21 @@ for (const [name, sweep] of [
   });
 }
 
+it('leaves a task waiting for a poll once the claim of its only Worker has failed', async () => {
+  const server = new Server('socket');
+  const { context, storage } = server;
+  await server.store(queued('new'));
+  const commit = storage.conditionalBatch.bind(storage);
+  let refusals = 0;
+  storage.conditionalBatch = (...batch) =>
+    refusals++ === 0 ? Promise.resolve(false) : commit(...batch);
+
+  await server.offer();
+
+  expect(server.sent).toEqual([]);
+  expect(context.taskQueue.pendingCount('default')).toBe(1);
+});
+
 it('gives a waiting task to an idle socket Worker at the next sweep', async () => {
   const server = new Server('socket');
   await server.store(queued('new'));
@@ -177,32 +210,75 @@ it('offers the new task to an idle socket Worker wherever the old hint gets into
 });
 
 describe('a long-poll session that ended while it had a task', () => {
-  /** An ended or expired session takes its slots with it. Its lease in the ledger still runs. */
-  async function endedSession(record: RemoteTaskRecord) {
-    const server = new Server('socket');
-    await server.holdOldTask(record);
-    server.context.registry.unregister(WORKER);
-    server.connectWorker('another-worker');
+  async function request(
+    { context, options }: Server,
+    method: string,
+    path: string,
+    headers: Record<string, string>,
+    body?: object,
+  ): Promise<Response> {
+    const url = new URL(`http://localhost/v1/worker-sessions${path}`);
+    const sent = new Request(url, {
+      method,
+      headers: { 'content-type': 'application/json', ...headers },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+    const response = await handleWorkerSessionRequest(context, options, sent, url);
+    if (response === null) throw new Error(`nothing handles ${method} ${path}`);
+    return response;
+  }
+
+  /** A session claims the old task, and then the Worker ends it or lets it expire. */
+  async function endedSession(how: 'ended' | 'expired') {
+    const server = new Server();
+    const { context } = server;
+    await server.store(queued('old'));
+    server.queueHint('old');
+    const manifest = manifestForActivities(['test.echo']);
+    const registered = await request(server, 'POST', '', {}, { manifest });
+    const session = (await registered.json()) as { sessionId: string; sessionToken: string };
+    const path = `/${encodeURIComponent(session.sessionId)}`;
+    const headers = { 'Weft-Worker-Session-Token': session.sessionToken };
+    const polled = await request(server, 'GET', `${path}/tasks?timeout=0`, headers);
+    expect(polled.status).toBe(200);
+    expect(server.tracked().attempt).toBeDefined();
+
+    if (how === 'ended') {
+      expect((await request(server, 'DELETE', path, headers)).status).toBe(200);
+    } else {
+      const current = context.longPollWorkerSessions.get(session.sessionId)!;
+      context.longPollWorkerSessions.set(session.sessionId, { ...current, lastHeartbeatAt: 0 });
+      const refused = await request(server, 'GET', `${path}/tasks?timeout=0`, headers);
+      expect(refused.status).toBe(410);
+    }
+    expect(server.tracked().attempt).toBeUndefined();
     return server;
   }
 
-  it("does not keep the new run's task waiting", async () => {
-    const server = await endedSession({ ...leased, leaseDeadline: NEW_DEADLINE });
-    await server.store(queued('new'));
+  for (const how of ['ended', 'expired'] as const) {
+    it(`does not keep the new run's task waiting, when it ${how}`, async () => {
+      const server = await endedSession(how);
+      server.connectWorker();
+      await server.store(queued('new'));
 
-    await server.offer();
+      await server.offer();
 
-    await server.expectNewTaskSentOnce();
-  });
+      await server.expectNewTaskSentOnce();
+    });
 
-  it('has its lease given back at the deadline', async () => {
-    const server = await endedSession(leased);
+    it(`has its lease given back at the deadline, when it ${how}`, async () => {
+      const server = await endedSession(how);
+      const record = await server.stored();
+      if (record?.state !== 'leased') throw new Error(`the task is ${record?.state}, not leased`);
+      expect(server.tracked().deadline).toBe(record.leaseDeadline);
+      await server.store({ ...record, leaseDeadline: 2_000 });
 
-    await scanExpiredTasks(server.context, server.options, () => {});
+      await scanExpiredTasks(server.context, server.options, () => {}, record.leaseDeadline);
 
-    expect(await server.stored()).toMatchObject({ state: 'queued', attempt: 2 });
-    expect(server.tracked()).toEqual(NOTHING_TRACKED);
-  });
+      expect(await server.stored()).toMatchObject({ state: 'queued', attempt: 2 });
+      expect(server.tracked()).toEqual(NOTHING_TRACKED);
+    });
+  }
 });
 
 describe('a claim', () => {

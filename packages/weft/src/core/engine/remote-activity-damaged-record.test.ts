@@ -16,6 +16,8 @@ import { taskAttemptKey } from '../task-ledger/task-attempt-keys.ts';
 import { taskLedgerKey } from '../task-ledger/task-ledger.ts';
 import { taskResultDeliveryKey } from '../task-ledger/task-result-delivery.ts';
 import { readStoredTask } from '../task-ledger/unreadable-task-record.ts';
+import type { PendingAsyncActivity } from './async-activity-records.ts';
+import { getInternals } from './internals.ts';
 
 const RUN = 'asked';
 const TASK = `async-act:v1:${RUN}:0:1`;
@@ -325,6 +327,20 @@ for (const [kind, damaged] of Object.entries(damages)) {
       const engine = open(storage);
       await storage.put(LEDGER_KEY, damaged);
       await storage.put(TOKEN_KEY, encode({ version: 1, token: TASK }));
+
+      await engine.start('greeting', 'new', { id: RUN });
+
+      expect(await failure(engine)).toContain(LEDGER_KEY);
+      expect(await storage.get(LEDGER_KEY)).toEqual(damaged);
+    });
+
+    it('is kept when another engine has taken the answer this one was waiting for', async () => {
+      const storage = new MemoryStorage();
+      const engine = open(storage);
+      await storage.put(LEDGER_KEY, damaged);
+      // That answer deleted the stored token. This engine still has it in memory.
+      const waiting = { token: TASK, workflowId: RUN } as PendingAsyncActivity;
+      getInternals(engine).pendingAsyncActivities.set(TASK, waiting);
 
       await engine.start('greeting', 'new', { id: RUN });
 

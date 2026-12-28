@@ -3,6 +3,8 @@
  * the slot of the Worker that has it, its deadline, and the hold that says whose they are. They begin
  * in {@link trackAttempt} or {@link trackHint} and end together in {@link endTracking}. Other code
  * takes hints off the queue and due deadlines off the tracker, but nothing else begins or ends them.
+ * The one exception is a long-poll session that ends or expires: the registry drops it with its slots,
+ * and its attempts stay watched here until their leases run out ({@link watchAttempt}).
  *
  * An operation ID does not say whose task it is, because a run started again under the same ID mints
  * the IDs its predecessor used. The hold names the run and the attempt, and the ledger record, which
