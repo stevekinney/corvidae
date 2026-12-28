@@ -91,17 +91,24 @@ async function prepare(request: APIRequestContext, path: string, id: string) {
   expect(prepared.ok()).toBe(true);
   const { origin, workspace } = (await prepared.json()) as { origin: string; workspace: string };
   const api = await playwrightRequest.newContext({ baseURL: origin });
-  await createAgentFile(api, id, {
-    name: 'Notes helper',
-    description: 'Keeps the project notes current',
-    model: 'codex/gpt-5',
-    tools: [],
-    card: [],
-    codex: { workingDirectory: workspace },
-  });
+  const create = () =>
+    createAgentFile(api, id, {
+      name: 'Notes helper',
+      description: 'Keeps the project notes current',
+      model: 'codex/gpt-5',
+      tools: [],
+      card: [],
+      codex: { workingDirectory: workspace },
+    });
+  await create();
   return {
     origin,
     api,
+    /** Puts the agent back as it was first saved. */
+    async restore() {
+      await removeAgent(api, id);
+      await create();
+    },
     async hold(billing: string) {
       await editAgentFile(api, id, 'needs-setup', (text) =>
         // A new Codex agent is saved with the payer Codex used then.
@@ -133,7 +140,92 @@ async function stopLastRun(page: Page, message: string): Promise<void> {
   });
 }
 
+for (const refusal of ['payer not in use', 'agent deleted'] as const) {
+  // The reply ends by itself while the person types, and what they type next is for the message.
+  test(`/chats/:chat opens no page for the keys typed as a reply ends, with the ${refusal}`, async ({
+    page,
+    request,
+  }) => {
+    const id = `typing-${refusal.replaceAll(' ', '-')}`;
+    const { origin, api, hold, restore, close } = await prepare(request, '/codex-chat/origin', id);
+    const release = () => request.post(`${E2E_BARRIER_URL}/codex-chat/release-command`);
+    try {
+      await resizeAndSettle(page, { width: 1280, height: 900 });
+      await page.goto(`${origin}/chats/new?agent=${id}`);
+      const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+      const stop = page.getByRole('button', { name: 'Stop generating' });
+      const blocked = page.locator('[data-chat-composer-status="blocked"]');
+      await composer.fill('run-command-slow');
+      await composer.press('Enter');
+      await expect(stop).toBeVisible();
+      const chat = `${origin}/chats/${encodeURIComponent(await openChatOf(page))}`;
+      if (refusal === 'agent deleted') await removeAgent(api, id);
+      else await hold('plan');
+
+      await page.goto(chat);
+      await expect(stop).toBeVisible();
+      await composer.pressSequentially('And the invoi');
+      expect((await release()).ok()).toBe(true);
+      await expect(blocked).toBeVisible();
+      await expect(blocked.locator('p')).toBeFocused();
+      // "c" alone is the shortcut of a new chat.
+      for (const key of ['c', 'e', 's', '/', 'Enter', 'Space']) await page.keyboard.press(key);
+      await expect(blocked).toBeVisible();
+      await expect(page).toHaveURL(chat);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.keyboard.press('Tab');
+      await expect(blocked.getByRole('link').first()).toBeFocused();
+
+      await restore();
+      await page.goto(chat);
+      await expect(composer).toHaveText('And the invoi');
+    } finally {
+      await release();
+      await close();
+    }
+  });
+}
+
 for (const width of [390, 1280]) {
+  // A click leaves the text box alone, because focus there opens a phone's keyboard.
+  for (const by of ['keyboard', 'click', 'tap'] as const) {
+    test(`Stop by ${by} in a chat whose agent can go on focuses the text box only from the keyboard, at ${width} pixels`, async ({
+      browser,
+      request,
+    }) => {
+      const id = `stop-${by}-${width}`;
+      const { origin, close } = await prepare(request, '/codex-chat/origin', id);
+      const context = await browser.newContext({
+        viewport: { width, height: 900 },
+        hasTouch: by === 'tap',
+      });
+      try {
+        const page = await context.newPage();
+        await page.goto(`${origin}/chats/new?agent=${id}`);
+        const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+        const stop = page.getByRole('button', { name: 'Stop generating' });
+        await composer.fill('hold');
+        await composer.press('Enter');
+        await expect(stop).toBeVisible();
+        await openChatOf(page);
+        if (by === 'keyboard') await stop.press('Enter');
+        else if (by === 'tap') await stop.tap();
+        else await stop.click();
+        await expect(stop).toHaveCount(0);
+        await expect(composer).toBeEditable();
+        if (by === 'keyboard') await expect(composer).toBeFocused();
+        else {
+          // It is held by the composer, which opens no keyboard, and not dropped to the page.
+          await expect(page.locator('form.chat-input')).toBeFocused();
+          await expect(composer).not.toBeFocused();
+        }
+      } finally {
+        await context.close();
+        await close();
+      }
+    });
+  }
+
   for (const { payer, host, message } of PAYERS) {
     test(`/agents, /agents/:agent/edit and /agents/new say Codex needs setup for an agent on the ${payer} at ${width} pixels`, async ({
       page,
@@ -305,7 +397,7 @@ for (const width of [390, 1280]) {
         await stop.click();
         await expect(blocked).toContainText(message);
         await expect(composer).toHaveCount(0);
-        await expect(blocked.getByRole('link', { name: SETUP.action })).toBeFocused();
+        await expect(blocked.getByText(message)).toBeFocused();
         await captureForDesignReview(page, {
           route: '/chats/:chat',
           state: `reply stopped, ${payer}`,

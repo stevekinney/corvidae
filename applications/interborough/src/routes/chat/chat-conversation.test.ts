@@ -1027,9 +1027,14 @@ describe('an existing session', () => {
   );
 
   // The person signs in to ChatGPT while the agent answers on the key, and comes back to the chat.
-  test.each(['by itself', 'by Stop'])(
-    'a reply whose agent can start no other keeps Stop and the draft until it ends, %s, and then the bar takes the focus, without showing before that (COR-3265)',
-    async (ends) => {
+  test.each([
+    { ends: 'by itself', refusal: 'the payer', says: PLAN_NOT_USED },
+    { ends: 'by Stop', refusal: 'the payer', says: PLAN_NOT_USED },
+    { ends: 'by itself', refusal: 'a deletion', says: 'This agent isn’t available to you.' },
+    { ends: 'by Stop', refusal: 'a deletion', says: 'This agent isn’t available to you.' },
+  ])(
+    'a reply whose agent $refusal lets start no other keeps Stop and the draft until it ends, $ends, and then the bar takes the focus and the typing, without showing before that (COR-3265)',
+    async ({ ends, refusal, says }) => {
       const cancels: string[] = [];
       let push!: (frame: unknown) => void;
       let close!: () => void;
@@ -1046,7 +1051,8 @@ describe('an existing session', () => {
           },
           'bureau.tasks.list': () => ({ tasks: [], nextPageToken: null }),
           'bureau.agents.list': () => ({ agents: [] }),
-          'bureau.agents.definitions.get': () => ({ ...payerNotUsed, definition: codex }),
+          'bureau.agents.definitions.get': () =>
+            refusal === 'the payer' ? { ...payerNotUsed, definition: codex } : notFound(),
         },
         (url, init) => {
           if (url.endsWith('/messages'))
@@ -1095,11 +1101,19 @@ describe('an existing session', () => {
       });
       watch.observe(document.body, { childList: true, subtree: true });
 
-      const { container, findByText } = mount({
-        sessionId: 'session-1',
-        title: 'Plan the week',
-        agentName: 'assistant',
-      });
+      // A draft is kept for a person in a workspace.
+      const open = () =>
+        render(QueryPage, {
+          props: {
+            page: ChatConversation,
+            pageProps: { sessionId: 'session-1', title: 'Plan the week', agentName: 'assistant' },
+            principal: {
+              workspace: { workspaceId: 'workspace-1', actorId: 'actor-1' },
+              scopes: [],
+            },
+          },
+        } as never);
+      const { container, findByText, unmount } = open();
       const stop = () =>
         container.querySelector<HTMLButtonElement>('button[aria-label="Stop generating"]');
       // The chat's record and its agent are read before the page has joined the run.
@@ -1123,12 +1137,32 @@ describe('an existing session', () => {
       expect(composerTextOf(container)).toBe('And the invoices');
 
       afterwards.resolve();
-      await findByText(PLAN_NOT_USED);
+      const reason = await findByText(says);
       watch.disconnect();
       expect(container.querySelector('form.chat-input')).toBeNull();
-      await waitFor(() =>
-        expect(document.activeElement?.textContent?.trim()).toBe('Open model settings'),
-      );
+      await waitFor(() => expect(document.activeElement === reason).toBe(true));
+      for (const key of ['c', 'Enter', ' ']) await fireEvent.keyDown(reason, { key });
+      expect(window.location.pathname).toBe('/chats/session-1');
+
+      // The draft is there when the agent can be started again.
+      unmount();
+      restore?.();
+      restore = bureau(
+        {
+          'bureau.contexts.get': () => CONTEXT,
+          'bureau.tasks.list': () => ({ tasks: [], nextPageToken: null }),
+          'bureau.agents.list': () => ({ agents: [AGENT] }),
+        },
+        (url) =>
+          url.endsWith('/messages')
+            ? Response.json({ threadId: 'session-1', messages: [] })
+            : url.includes('/threads/')
+              ? sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }])
+              : undefined,
+      ).restore;
+      const again = open();
+      await waitFor(() => expect(composerTextOf(again.container)).toBe('And the invoices'));
+      window.localStorage.clear();
     },
   );
 

@@ -234,6 +234,56 @@ describe('ChatInput', () => {
     expect(document.activeElement).toBe(stop());
   });
 
+  // A click made by a key has a `detail` of 0, and one made by a mouse or a finger counts the presses.
+  test.each([
+    { by: 'the keyboard', detail: 0, value: '', lands: 'the text box' },
+    { by: 'the keyboard', detail: 0, value: 'ready', lands: 'the text box' },
+    { by: 'a click or a tap', detail: 1, value: '', lands: 'the composer' },
+    { by: 'a click or a tap', detail: 1, value: 'ready', lands: 'Send' },
+  ])(
+    'Stop pressed by $by with "$value" typed leaves the focus on $lands (COR-3265)',
+    async ({ detail, value, lands }) => {
+      const props = {
+        id: 'stop-pressed',
+        sending: true,
+        allowFollowUp: true,
+        liveFollowUps: true,
+        value,
+        onstop: () => undefined,
+      };
+      const rendered = render(ChatInput, props);
+      const editor = await composerEditor(rendered.container);
+      const stop = rendered.container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Stop generating"]',
+      )!;
+      stop.focus();
+      await fireEvent.click(stop, { detail });
+      await rendered.rerender({ ...props, allowFollowUp: false, disabled: true });
+      await tick();
+      await rendered.rerender({ ...props, sending: false, disabled: false });
+      await tick();
+
+      const send = rendered.container.querySelector('button[aria-label="Send message"]');
+      const places = new Map<Element | null, string>([
+        [editor, 'the text box'],
+        [rendered.container.querySelector('form'), 'the composer'],
+        [send, 'Send'],
+      ]);
+      expect(places.get(document.activeElement)).toBe(lands);
+
+      // The bar that may take the composer's place then takes the focus from any of them.
+      await rendered.rerender({
+        ...props,
+        sending: false,
+        status: { kind: 'blocked', reason: 'It can’t run.' },
+      });
+      await tick();
+      expect(document.activeElement).toBe(
+        rendered.container.querySelector('.chat-input-blocked-reason'),
+      );
+    },
+  );
+
   test('falls back to the editor when Send is disabled as the Stop button unmounts', async () => {
     const props = {
       id: 'stop-focus-empty',

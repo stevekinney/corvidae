@@ -940,10 +940,30 @@
   // a run is stopping the box takes nothing, and the side button gives way to Stop in Send's place.
   // The same update turns Send and the box on or off, and one that is off takes no focus, so the
   // choice is made after it.
+  //
+  // A Stop pressed by the keyboard leads to the textarea, where a second press sends nothing. One
+  // pressed by a click or a tap never does, because focus there opens a phone's keyboard: with
+  // nothing to send, the composer itself holds the focus until it goes elsewhere.
+  let stopPressedBy: 'keyboard' | 'pointer' | undefined;
+  function pressStop(event: MouseEvent): void {
+    // A click that a key makes counts no presses.
+    stopPressedBy = event.detail === 0 ? 'keyboard' : 'pointer';
+    onstop?.();
+  }
+  function holdFocus(): void {
+    const form = formElement;
+    if (form === null) return;
+    form.tabIndex = -1;
+    form.addEventListener('blur', () => form.removeAttribute('tabindex'), { once: true });
+    form.focus({ preventScroll: true });
+  }
   async function handFocusOn(): Promise<void> {
+    const pressedBy = stopPressedBy;
     await tick();
     if (status?.kind === 'blocked' || isComposerNoticeStatus(status)) return;
-    if (sendButtonRef?.hasAttribute('disabled') === false) sendButtonRef.focus();
+    const sendable = sendButtonRef?.hasAttribute('disabled') === false;
+    if (showStopButton || (sendable && pressedBy !== 'keyboard')) sendButtonRef?.focus();
+    else if (pressedBy === 'pointer') holdFocus();
     else focusEditor();
   }
   $effect.pre(() => {
@@ -952,9 +972,11 @@
       const stopButton = untrack(() => stopButtonRef);
       if (stopButton !== null && document.activeElement === stopButton) void handFocusOn();
     }
-    if (!showStopButton && !canSubmit && send !== null && send.hasAttribute('data-stop')) {
-      if (document.activeElement === send) void handFocusOn();
+    if (!showStopButton && send !== null && send.hasAttribute('data-stop')) {
+      if (document.activeElement === send && (!canSubmit || stopPressedBy === 'keyboard'))
+        void handFocusOn();
     }
+    if (!stopOffered) stopPressedBy = undefined;
   });
 
   const sendLabel = $derived(
@@ -989,7 +1011,8 @@
   const notice = $derived(isComposerNoticeStatus(status) ? status : undefined);
   let blockedElement = $state<HTMLDivElement | null>(null);
   // The blocked row replaces the form, and with it whatever in it held focus. Focus goes to the
-  // row's action, or to its reason when there is none, so that it is not dropped to the body.
+  // row's reason, so that it is not dropped to the body, and never to a button: the person may
+  // still be typing, and the Enter meant for the message would press it.
   $effect.pre(() => {
     if (blocked === undefined) return;
     if (untrack(() => formElement)?.contains(document.activeElement) !== true) return;
@@ -997,10 +1020,12 @@
   });
   async function focusBlockedRow(): Promise<void> {
     await tick();
-    const target =
-      blockedElement?.querySelector<HTMLElement>('.chat-input-blocked-actions > :last-child') ??
-      blockedElement?.querySelector<HTMLElement>('.chat-input-blocked-reason');
-    target?.focus();
+    blockedElement?.querySelector<HTMLElement>('.chat-input-blocked-reason')?.focus();
+  }
+  /** Drops what the person goes on typing, so that no letter is a shortcut of the page's. */
+  function dropTyping(event: KeyboardEvent): void {
+    if (event.metaKey || event.ctrlKey) return;
+    if (event.key === 'Enter' || event.key.length === 1) event.preventDefault();
   }
   let noticeLabelRef = $state<HTMLButtonElement | null>(null);
   // Whether the bar's actions took a row of their own under the words. CSS cannot see a flex wrap,
@@ -1062,7 +1087,7 @@
   function handleSendButtonClick(event: MouseEvent): void {
     if (!showStopButton) return;
     event.preventDefault();
-    onstop?.();
+    pressStop(event);
   }
 
   function isValidType(file: File): boolean {
@@ -1822,7 +1847,10 @@
         {:else}
           <TriangleAlert class="chat-input-blocked-glyph cinder-icon-sm" aria-hidden="true" />
         {/if}
-        <p class="chat-input-blocked-reason" tabindex="-1">{blocked.reason}</p>
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions: takes focus only by script, and drops the keys typed after it -->
+        <p class="chat-input-blocked-reason" tabindex="-1" onkeydown={dropTyping}>
+          {blocked.reason}
+        </p>
       </div>
       {#if blocked.action !== undefined || blocked.link !== undefined}
         <div class="chat-input-blocked-actions">
@@ -2312,7 +2340,7 @@
               label={labels.stop}
               aria-label={labels.stopGenerating}
               aria-describedby={shortcutDescriptionId}
-              onclick={() => onstop?.()}
+              onclick={pressStop}
             >
               {#snippet leadingIcon()}<Square class="cinder-icon-sm" />{/snippet}
             </Button>
@@ -2490,6 +2518,13 @@
     box-shadow:
       var(--cinder-shadow-md),
       0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  /* The box itself, and the message of a blocked one, take focus only by script, and the ring above
+   * is theirs: neither draws a second. */
+  .chat-input:focus,
+  .chat-input-blocked-reason:focus {
+    outline: none;
   }
 
   /* A ready draft (C2): an accent border, with Send filled with the accent. Unfocused it draws no

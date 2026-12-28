@@ -161,11 +161,11 @@ describe('a blocked composer', () => {
   const LINK = { label: 'New chat', href: '/chats/new' };
 
   test.each([
-    { to: 'its action', status: { action: ACTION, link: LINK }, lands: ACTION.label },
-    { to: 'its reason, with no action', status: {}, lands: BLOCKED_REASON },
+    { row: 'with buttons', status: { action: ACTION, link: LINK } },
+    { row: 'with none', status: {} },
   ])(
-    'takes the focus the text box held to $to, and leaves focus held elsewhere',
-    async ({ status, lands }) => {
+    'takes the focus the text box held to its reason, $row, and leaves focus held elsewhere',
+    async ({ status }) => {
       const view = render(ChatInput, { id: 'blocked-focus' });
       const blocked = { kind: 'blocked' as const, reason: BLOCKED_REASON, ...status };
       const editor = await composerEditor(view.container);
@@ -173,8 +173,13 @@ describe('a blocked composer', () => {
       expect(document.activeElement).toBe(editor);
       await view.rerender({ status: blocked });
       await tick();
-      expect(document.activeElement?.closest('.chat-input-blocked')).not.toBeNull();
-      expect(document.activeElement?.textContent?.trim()).toBe(lands);
+      const reason = view.container.querySelector('.chat-input-blocked-reason')!;
+      expect(document.activeElement).toBe(reason);
+      // What the person goes on typing is no shortcut of the page's, and scrolls nothing.
+      for (const key of ['c', '/', ' ', 'Enter'])
+        expect(await fireEvent.keyDown(reason, { key })).toBe(false);
+      for (const init of [{ key: 'Tab' }, { key: 'k', metaKey: true }, { key: 'c', ctrlKey: true }])
+        expect(await fireEvent.keyDown(reason, init)).toBe(true);
 
       await view.rerender({ status: undefined });
       await composerEditor(view.container);
