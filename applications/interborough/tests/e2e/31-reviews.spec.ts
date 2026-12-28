@@ -1737,7 +1737,7 @@ test('/reviews says a remote agent asked, after the rest, and links neither its 
     });
 
     const asked = 'Asked by a remote agent';
-    for (const width of [375, 390, 1280, 1920] as const) {
+    for (const width of [320, 375, 390, 1280, 1920] as const) {
       await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/reviews');
       await expect(rowOf(page, mine)).toBeVisible();
@@ -1790,6 +1790,78 @@ test('/reviews says a remote agent asked, after the rest, and links neither its 
     await deleteChats(chats);
   }
 });
+
+for (const [settled, settle] of [
+  [
+    'answered in another session',
+    async (request: APIRequestContext, id: string) => {
+      await bureauCall(request, 'bureau.reviews.resolve', { id, decision: 'deny' });
+    },
+  ],
+  [
+    'canceled',
+    async (request: APIRequestContext, id: string) => {
+      await shareOverA2A(request, { 'demo:tool-runner': false });
+      await expect
+        .poll(async () => {
+          const list = (await bureauCall(request, 'bureau.reviews.list', {})) as {
+            reviews: Array<{ id: string }>;
+          };
+          return list.reviews.some((review) => review.id === id);
+        })
+        .toBe(false);
+    },
+  ],
+] as const) {
+  test(`/reviews says a remote agent’s review that was ${settled} needs nothing, and takes its buttons away`, async ({
+    page,
+    request,
+  }) => {
+    const held = await shareOverA2A(request, { 'demo:tool-runner': true });
+    const chats: string[] = [];
+    try {
+      const task = await askOverA2A(request, 'demo:tool-runner', 'Refund order-1001');
+      chats.push(task.contextId);
+      const review = await waitingReviewOf(request, task.contextId);
+      // The page keeps the waiting list it read until its person decides, as one that is behind does.
+      let behind = true;
+      let list: unknown;
+      await page.route('**/jsonrpc', async (route) => {
+        const body = route.request().postDataJSON() as Record<string, any>;
+        if (body['method'] === 'bureau.reviews.get') behind = false;
+        const waitingList =
+          body['method'] === 'bureau.reviews.list' && body['params']?.status !== 'resolved';
+        if (!waitingList || !behind) return route.fallback();
+        if (list === undefined) {
+          const response = await route.fetch();
+          list = ((await response.json()) as { result: unknown }).result;
+        }
+        return route.fulfill({ json: { jsonrpc: '2.0', id: body['id'], result: list } });
+      });
+      await resizeAndSettle(page, { width: 1280, height: 900 });
+      await page.goto(inboxAt(review));
+      await expect(paneOf(page).getByRole('button', { name: 'Deny', exact: true })).toBeVisible();
+      await settle(request, review.id);
+
+      await approveReview(paneOf(page));
+
+      const gone = page.getByTestId('review-gone');
+      await expect(gone).toContainText(
+        'No longer waiting. It was answered or canceled, so you don’t need to do anything.',
+      );
+      await expect(page.getByRole('button', { name: 'Deny', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('main')).not.toContainText(review.id);
+      await captureForDesignReview(page, {
+        route: '/reviews',
+        state: `remote-agent-${settled.replaceAll(' ', '-')}`,
+        source: '31-reviews.spec.ts',
+      });
+    } finally {
+      await shareOverA2A(request, held);
+      await deleteChats(chats);
+    }
+  });
+}
 
 test.describe('the count in the navigation', () => {
   test('is what is waiting across both services, and follows it with no reload', async ({
