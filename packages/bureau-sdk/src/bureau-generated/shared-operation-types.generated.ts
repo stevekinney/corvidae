@@ -217,7 +217,52 @@ export type SharedAdmissionSequenceAdmitte_e74023ec = {
     | 'canceled'
     | 'failed';
 };
-export type SharedAgeMillisecondsAgentName_82ad24b5 = {
+export type SharedAgeMillisecondsAgentName_15f73ba6 = {
+  readonly ageMilliseconds: number;
+  readonly agentName?: string;
+  readonly caller?: {};
+  readonly child?: {
+    readonly action: 'command' | 'file-change';
+    readonly changes?: ReadonlyArray<{ readonly diff: string; readonly path: string }>;
+    readonly childRunId: string;
+    readonly command?: string;
+    readonly cwd?: string;
+    readonly fileCount?: number;
+    readonly protocol: string;
+    readonly reason?: string;
+    readonly rememberScope?:
+      { readonly kind: 'command'; readonly program: string } | { readonly kind: 'file-change' };
+  };
+  readonly id: string;
+  readonly inputSchema?: Record<string, unknown>;
+  readonly kind: 'human-wait';
+  readonly prompt?: string;
+  readonly requestedAt: number;
+  readonly resolution?: SharedAnswerDigestDecidedAtDec_5125760e;
+  readonly resolvedAt?: number;
+  readonly resolvedBy?: string;
+  readonly runId: string;
+  readonly said?: string;
+  readonly sessionId?: string;
+  readonly signalName: string;
+  readonly source: 'bureau';
+  readonly status:
+    | 'pending'
+    | 'approved'
+    | 'denied'
+    | 'rejected'
+    | 'expired'
+    | 'revoked'
+    | 'canceled'
+    | 'superseded';
+  readonly workflow?: {
+    readonly id: string;
+    readonly step: number;
+    readonly stepTitle?: string;
+    readonly title?: string;
+  };
+};
+export type SharedAgeMillisecondsAgentName_e94ab8e4 = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
   readonly approval: {
@@ -270,7 +315,7 @@ export type SharedAgeMillisecondsAgentName_82ad24b5 = {
   readonly id: string;
   readonly kind: 'tool-approval';
   readonly requestedAt: number;
-  readonly resolution?: SharedAnswerDigestDecidedAtDec_655ece59;
+  readonly resolution?: SharedAnswerDigestDecidedAtDec_5125760e;
   readonly resolvedAt?: number;
   readonly resolvedBy?: string;
   readonly round: number;
@@ -286,51 +331,6 @@ export type SharedAgeMillisecondsAgentName_82ad24b5 = {
     | 'revoked'
     | 'canceled'
     | 'superseded';
-};
-export type SharedAgeMillisecondsAgentName_d7ac1f2f = {
-  readonly ageMilliseconds: number;
-  readonly agentName?: string;
-  readonly caller?: {};
-  readonly child?: {
-    readonly action: 'command' | 'file-change';
-    readonly changes?: ReadonlyArray<{ readonly diff: string; readonly path: string }>;
-    readonly childRunId: string;
-    readonly command?: string;
-    readonly cwd?: string;
-    readonly fileCount?: number;
-    readonly protocol: string;
-    readonly reason?: string;
-    readonly rememberScope?:
-      { readonly kind: 'command'; readonly program: string } | { readonly kind: 'file-change' };
-  };
-  readonly id: string;
-  readonly inputSchema?: Record<string, unknown>;
-  readonly kind: 'human-wait';
-  readonly prompt?: string;
-  readonly requestedAt: number;
-  readonly resolution?: SharedAnswerDigestDecidedAtDec_655ece59;
-  readonly resolvedAt?: number;
-  readonly resolvedBy?: string;
-  readonly runId: string;
-  readonly said?: string;
-  readonly sessionId?: string;
-  readonly signalName: string;
-  readonly source: 'bureau';
-  readonly status:
-    | 'pending'
-    | 'approved'
-    | 'denied'
-    | 'rejected'
-    | 'expired'
-    | 'revoked'
-    | 'canceled'
-    | 'superseded';
-  readonly workflow?: {
-    readonly id: string;
-    readonly step: number;
-    readonly stepTitle?: string;
-    readonly title?: string;
-  };
 };
 export type SharedAgentDescriptionInputSch_992dc707 = {
   readonly agent?: string;
@@ -435,10 +435,11 @@ export type SharedAgentNameKindParentConte_3eb629fc = {
   readonly toolCallId?: string;
 };
 type SharedAgentVersion_4e552886 = { readonly agent: string; readonly version: string };
-type SharedAnswerDigestDecidedAtDec_655ece59 = {
+type SharedAnswerDigestDecidedAtDec_5125760e = {
   readonly answerDigest?: string;
   readonly decidedAt: number;
   readonly decidedBy: string;
+  readonly decidedByName?: string;
   readonly decision?: 'approve' | 'deny' | 'reject';
   readonly decisionSurface?: 'chat' | 'reviews';
   readonly reason?: string;

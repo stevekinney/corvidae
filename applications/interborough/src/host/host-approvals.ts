@@ -108,7 +108,13 @@ export function createHostApprovals(dependencies: HostApprovalsDependencies): Ho
     if (run.startedBy !== 'api-key') return undefined;
     const bureau = dependencies.bureau();
     // While the Bureau opens nobody can answer yet, and what waits is looked at before anyone can.
-    if (bureau !== undefined && run.owner === A2A_OWNER && (await isCutOff(bureau, run))) {
+    // One already decided or closed has nothing to cancel, so whoever may answer still reads it.
+    if (
+      bureau !== undefined &&
+      run.decided === undefined &&
+      run.owner === A2A_OWNER &&
+      (await isCutOff(bureau, run))
+    ) {
       return 'closed';
     }
     return { mayAnswer, lifetimeMilliseconds: KEY_RUN_APPROVAL_LIFETIME_MILLISECONDS };

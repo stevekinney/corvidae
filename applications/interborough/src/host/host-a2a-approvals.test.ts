@@ -222,6 +222,17 @@ const pendingIds = async (host: Host): Promise<string[]> => {
   return pending.map(({ id }) => id);
 };
 
+/** What Done lists for `caller`: each review's id, how it ended, and the name of who decided it. */
+async function decidedReviews(host: Host, caller?: Caller): Promise<Json[]> {
+  const params = { status: 'resolved' };
+  const answered = await rpc(host, '/bureau/jsonrpc', 'bureau.reviews.list', params, caller);
+  return (answered.result?.reviews ?? []).map((review: Json) => [
+    review.id,
+    review.status,
+    review.resolution?.decidedByName,
+  ]);
+}
+
 async function stateOf(host: Host, taskId: string): Promise<string | undefined> {
   const task = await host.bureau.tasks.get(taskId);
   return task?.status;
@@ -555,6 +566,22 @@ describe('a waiting call is canceled', () => {
     expect(charges).toEqual([]);
   });
 
+  test('and reads as canceled to its owner while its agent is not shared', async () => {
+    const { start } = await createHome();
+    const host = await start();
+    const key = await issueKey(host);
+    const { taskId, reviewId } = await askOverA2A(host, key.secret);
+    await shareSetting(host, { payer: false });
+    await waitUntil(async () => (await stateOf(host, taskId)) === 'canceled', {
+      message: 'the task to be canceled',
+    });
+
+    const read = (caller?: Caller) =>
+      rpc(host, '/bureau/jsonrpc', 'bureau.reviews.get', { id: reviewId }, caller);
+    expect((await read()).result?.status).toBe('canceled');
+    expect((await read(key.secret)).error?.data?.httpStatus).toBe(404);
+  });
+
   test('and stays canceled when its agent is shared again', async () => {
     const { charges, start } = await createHome();
     const host = await start();
@@ -664,6 +691,7 @@ async function membersHome(scopes: readonly string[] = KEY_SCOPES[0]) {
     actorId,
     actorKind: 'user',
     owner: `owner:${actorId}`,
+    displayName: `Name of ${actorId}`,
     membershipRevision: 'revision-1',
     capabilities: manages ? ['workspace:use', 'workspace:manage'] : ['workspace:use'],
   });
@@ -771,8 +799,22 @@ describe('on a host with an administrator and a member', () => {
         message: 'the approved call to end its task',
       });
       expect(charges).toEqual([4242]);
+      expect(await decidedReviews(host, admin)).toEqual([[reviewId, 'approved', 'Name of admin']]);
+      expect(await decidedReviews(host, member)).toEqual([]);
     },
   );
+
+  test('each administrator reads what was decided, also once its agent is not shared', async () => {
+    const { host, key, directory, member, signIn } = await membersHome();
+    directory.set('second', member('second', true));
+    const { reviewId } = await askOverA2A(host, key.secret);
+    expect(await decide(host, reviewId, await signIn('admin'))).toBe('approve');
+    await shareSetting(host, { payer: false });
+
+    const decided = [[reviewId, 'approved', 'Name of admin']];
+    expect(await decidedReviews(host, await signIn('second'))).toEqual(decided);
+    expect(await decidedReviews(host, await signIn('member'))).toEqual([]);
+  });
 
   test('an administrator answers it only while holding the role', async () => {
     const { host, key, charges, directory, member, signIn } = await membersHome();

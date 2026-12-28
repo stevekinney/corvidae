@@ -38,7 +38,16 @@ export interface ApprovalRun {
    * does not say reads `api-key` when its owner is an API key's own.
    */
   readonly startedBy: RunStarter | undefined;
+  /**
+   * Present when the approval asked about is decided or closed already. Whoever may answer reads
+   * what became of it, and there is nothing left to close, so an authority that answers `'closed'`
+   * for a waiting one can still name who that is.
+   */
+  readonly decided?: true;
 }
+
+/** What a decided approval's own record says of its run, which outlives the run's. */
+type RecordedRun = Omit<ApprovalRun, 'runId' | 'decided'>;
 
 /** Who may answer a run's approvals, and how long each one waits. */
 export interface ApprovalAnswerers {
@@ -125,7 +134,7 @@ export interface ApprovalGate {
   access(
     runId: string,
     principal: Principal | undefined,
-    recorded?: Omit<ApprovalRun, 'runId'>,
+    recorded?: RecordedRun,
   ): Promise<ApprovalAccess>;
   /** Refuses a decision its principal may not make, before anything of it is claimed or written. */
   assertMayDecide(
@@ -249,7 +258,7 @@ function createApprovalGate(dependencies: ApprovalGateDependencies): ApprovalGat
   /** What the authority says of `runId`;`refused` when it cannot be asked. */
   async function answerFor(
     runId: string,
-    recorded?: Omit<ApprovalRun, 'runId'>,
+    recorded?: RecordedRun,
   ): Promise<ApprovalAnswerers | 'closed' | 'refused' | undefined> {
     try {
       return await authority(
@@ -259,6 +268,7 @@ function createApprovalGate(dependencies: ApprovalGateDependencies): ApprovalGat
               ...recorded,
               runId,
               startedBy: recordedStarter(recorded.startedBy, recorded.owner),
+              decided: true,
             },
       );
     } catch (error) {
@@ -270,7 +280,7 @@ function createApprovalGate(dependencies: ApprovalGateDependencies): ApprovalGat
   async function access(
     runId: string,
     principal: Principal | undefined,
-    recorded?: Omit<ApprovalRun, 'runId'>,
+    recorded?: RecordedRun,
   ): Promise<ApprovalAccess> {
     const answer = await answerFor(runId, recorded);
     if (answer === 'closed' || answer === 'refused') return answer;

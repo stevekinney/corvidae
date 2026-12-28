@@ -428,6 +428,35 @@ describe('bureau.reviews.list as one inbox (COR-1828)', () => {
     expect(second.result?.nextPageToken).toBeNull();
   });
 
+  it('names who decided as the workspace’s directory does, and says nothing it does not know', async () => {
+    const asked: string[] = [];
+    const host: BureauReviewsOperationHost = {
+      ...hostOf({
+        resolved: [
+          resolvedRecord('approval:first', 1_000, 'api-key:tester', { decidedBy: 'owner:priya' }),
+          resolvedRecord('approval:second', 2_000, 'api-key:tester', { decidedBy: 'owner:priya' }),
+          resolvedRecord('approval:third', 3_000, 'api-key:tester', { decidedBy: 'owner:gone' }),
+        ],
+        engine: [engineReview('e-done', 100, 4_000)],
+      }),
+      resolveWorkspaceOwner: async (owner) => {
+        asked.push(owner);
+        return owner === 'owner:gone' ? undefined : { displayName: 'Priya' };
+      },
+    };
+    const listed = await call(host, READER_KEY, 'bureau.reviews.list', { status: 'resolved' });
+    expect(
+      listed.result?.reviews.map(({ id, resolution }) => [id, resolution?.['decidedByName']]),
+    ).toEqual([
+      ['e-done', 'Priya'],
+      ['approval:third', undefined],
+      ['approval:second', 'Priya'],
+      ['approval:first', 'Priya'],
+    ]);
+    // Each is looked up once for the page.
+    expect(asked.toSorted()).toEqual(['alice', 'owner:gone', 'owner:priya']);
+  });
+
   it('gives the whole listing’s total on every page, counting only what the caller is shown (COR-2426)', async () => {
     const host = hostOf({
       resolved: [

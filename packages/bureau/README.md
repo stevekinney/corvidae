@@ -607,7 +607,7 @@ console.log(parks.map((park) => park.id));
 
 ### Who answers approvals
 
-By default the principal whose run asks answers its approvals. A host that wants its own rule passes `approvalAuthority` to `createBureau`: an async function that is given the run (its `owner`, `runId`, `agentName`, and `startedBy`: `'api-key'`, `'a2a'`, or absent when a person began it) each time an approval is read or decided, and answers one of:
+By default the principal whose run asks answers its approvals. A host that wants its own rule passes `approvalAuthority` to `createBureau`: an async function that is given the run (its `owner`, `runId`, `agentName`, and `startedBy`: `'api-key'`, `'a2a'`, or absent when a person began it, and `decided: true` when the approval is already decided or closed, so the answer says only who reads it) each time an approval is read or decided, and answers one of:
 
 - `undefined`: the run's own principal answers.
 - `{ mayAnswer, lifetimeMilliseconds? }`: only a principal `mayAnswer` accepts lists, reads or decides the approval, and it waits `lifetimeMilliseconds` when that is given. A child's approval waits as long as its child does.

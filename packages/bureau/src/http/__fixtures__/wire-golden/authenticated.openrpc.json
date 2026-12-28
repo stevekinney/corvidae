@@ -29377,6 +29377,9 @@
                           "decidedBy": {
                             "type": "string"
                           },
+                          "decidedByName": {
+                            "type": "string"
+                          },
                           "decision": {
                             "enum": [
                               "approve",
@@ -29595,6 +29598,9 @@
                           "decidedBy": {
                             "type": "string"
                           },
+                          "decidedByName": {
+                            "type": "string"
+                          },
                           "decision": {
                             "enum": [
                               "approve",
@@ -29733,6 +29739,9 @@
                             "type": "number"
                           },
                           "decidedBy": {
+                            "type": "string"
+                          },
+                          "decidedByName": {
                             "type": "string"
                           },
                           "decision": {
@@ -30155,6 +30164,9 @@
                     "decidedBy": {
                       "type": "string"
                     },
+                    "decidedByName": {
+                      "type": "string"
+                    },
                     "decision": {
                       "enum": [
                         "approve",
@@ -30371,6 +30383,9 @@
                       "type": "number"
                     },
                     "decidedBy": {
+                      "type": "string"
+                    },
+                    "decidedByName": {
                       "type": "string"
                     },
                     "decision": {
@@ -33431,7 +33446,7 @@
       }
     },
     {
-      "description": "Takes back the skip of one upcoming fire of a schedule: `occurrence`, one of the view’s `skippedOccurrences`, starts a task after all. Like a skip it leaves the schedule’s `revision` as it is, and an upcoming fire that is not skipped changes nothing. A fire that has already passed cannot be taken back and is a `Conflict` (`data.reason` `occurrence-not-next`), and a cancelled schedule is a `Conflict` (`data.reason` `schedule-not-active`). An `occurrence` that is not an ISO 8601 instant, or is before 1970, is `InvalidParams`. `expectedRevision`, when given, is compared inside Weft’s serialized write: a schedule that has changed since is a `StaleRevision` fault whose `currentRevision` is the revision now current, and nothing is written. The receipt carries the revision after the change. Requires `bureau.schedules:write` unless the caller owns the schedule; anyone else is answered `NotFound`, as is the schedule of a workflow file, which only `bureau.workflows.*` changes.",
+      "description": "Takes back the skip of one upcoming fire of a schedule: `occurrence`, one of the view’s `skippedOccurrences`, starts a task after all. Like a skip it leaves the schedule’s `revision` as it is, except the first with an API key, which records on the schedule that a key set its runs, and an upcoming fire that is not skipped changes nothing. A fire that has already passed cannot be taken back and is a `Conflict` (`data.reason` `occurrence-not-next`), and a cancelled schedule is a `Conflict` (`data.reason` `schedule-not-active`). An `occurrence` that is not an ISO 8601 instant, or is before 1970, is `InvalidParams`. `expectedRevision`, when given, is compared inside Weft’s serialized write: a schedule that has changed since is a `StaleRevision` fault whose `currentRevision` is the revision now current, and nothing is written. The receipt carries the revision after the change. Requires `bureau.schedules:write` unless the caller owns the schedule; anyone else is answered `NotFound`, as is the schedule of a workflow file, which only `bureau.workflows.*` changes.",
       "errors": [
         {
           "$ref": "#/components/errors/Unauthorized"

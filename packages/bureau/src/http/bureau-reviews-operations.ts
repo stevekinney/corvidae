@@ -113,6 +113,10 @@ export type BureauReviewsOperationHost = {
   readonly approvals?: BureauInternals['approvals'];
   /** How a run began, which a review of one a person did not begin carries as `caller`. */
   readonly runStarter?: BureauInternals['runStarter'];
+  /** What the workspace's directory says of an owner, whose name a decided review is shown with. */
+  readonly resolveWorkspaceOwner?: (
+    owner: string,
+  ) => Promise<{ readonly displayName?: string | undefined } | undefined>;
 } & BureauOwnershipHost;
 
 /** How many running agent runs one `engine.list` page reads. */
@@ -205,6 +209,8 @@ const bureauResolutionSchema = z.object({
   decision: z.enum(['approve', 'deny', 'reject']).optional(),
   /** The principal that decided, or the `system:*` principal that closed the review. */
   decidedBy: z.string(),
+  /** The name the workspace's directory gives who decided, as the review is read; absent without one. */
+  decidedByName: z.string().optional(),
   /** Epoch milliseconds the review was closed. */
   decidedAt: z.number(),
   reason: z.string().optional(),
@@ -431,6 +437,8 @@ const engineReviewSchema = z.object({
     .object({
       decision: z.enum(['approved', 'rejected', 'needs-changes']),
       decidedBy: z.string(),
+      /** The name the workspace's directory gives who decided, as on a Bureau review. */
+      decidedByName: z.string().optional(),
       decidedAt: z.number(),
       reason: z.string().optional(),
     })
@@ -925,6 +933,27 @@ async function projectAuthorizedReview(
     : { ...projected, effect: effect as z.input<typeof toolApprovalReviewSchema>['effect'] };
 }
 
+/** Adds to each decision in `reviews` the name of who made it, each looked up once, and answers them. */
+async function withDeciderNames<Review extends z.input<typeof listedReviewSchema>>(
+  host: BureauReviewsOperationHost,
+  reviews: readonly Review[],
+): Promise<Review[]> {
+  const names = new Map<string, Promise<string | undefined>>();
+  for (const { resolution } of reviews) {
+    if (resolution?.decision === undefined || names.has(resolution.decidedBy)) continue;
+    const { decidedBy } = resolution;
+    names.set(
+      decidedBy,
+      Promise.resolve(host.resolveWorkspaceOwner?.(decidedBy)).then((found) => found?.displayName),
+    );
+  }
+  for (const { resolution } of reviews) {
+    const name = resolution === undefined ? undefined : await names.get(resolution.decidedBy);
+    if (resolution !== undefined && name !== undefined) resolution.decidedByName = name;
+  }
+  return [...reviews];
+}
+
 async function authorizedResolvedReview(
   host: BureauReviewsOperationHost,
   principal: Principal,
@@ -1272,7 +1301,10 @@ export const reviewsListOperation = defineOperation<
     const page = entries.slice(0, limit);
     const last = page.at(-1);
     return {
-      reviews: page.map((entry) => entry.item),
+      reviews: await withDeciderNames(
+        host,
+        page.map((entry) => entry.item),
+      ),
       nextPageToken:
         entries.length > limit && last !== undefined
           ? encodePageToken(filters, { at: last.at, source: last.source, id: last.id })
@@ -1314,11 +1346,13 @@ export const reviewsGetOperation = defineOperation<
     ) {
       throw reviewNotFound(input.id);
     }
-    return projectAuthorizedReview(
+    const projected = await projectAuthorizedReview(
       host,
       review,
       review.startedBy ?? (await starterOfPending(host, review)),
     );
+    await withDeciderNames(host, [projected]);
+    return projected;
   },
 });
 
