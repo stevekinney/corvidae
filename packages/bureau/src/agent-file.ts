@@ -492,12 +492,47 @@ const RENAMED_FRONTMATTER_KEYS: Readonly<Record<string, string>> = {
   toolBudget: 'limits.tools',
 };
 
+/** Who pays for a Codex agent's runs (COR-3265): the ChatGPT plan, or an OpenAI API key. */
+export type CodexAgentBilling = 'plan' | 'api-key';
+
 export const codexAgentFileSchema = z.strictObject({
   workingDirectory: z.string().trim().min(1),
   approvals: z.enum(['commands-and-file-changes', 'commands-only']).optional(),
+  /**
+   * COR-3265 — the payer the agent was saved with. A run never uses another: while Codex would, the
+   * agent is `needs-setup`. Absent, the agent runs on whichever payer Codex uses.
+   */
+  billing: z.enum(['plan', 'api-key']).optional(),
 });
 
 type CodexAgentFileOptions = z.infer<typeof codexAgentFileSchema>;
+
+/** `codex` as a caller supplies it: an update that omits `billing` keeps the file's, `null` removes it. */
+type CodexAgentFileInput = Omit<CodexAgentFileOptions, 'billing'> & {
+  readonly billing?: CodexAgentBilling | null | undefined;
+};
+
+/** `{ codex }` as a definition holds it, without a `billing` that names nobody. */
+function codexField(codex: CodexAgentFileInput | null | undefined): {
+  readonly codex?: CodexAgentFileOptions;
+} {
+  if (codex == null) return {};
+  const { billing, ...rest } = codex;
+  return { codex: billing == null ? rest : { ...rest, billing } };
+}
+
+/**
+ * The `codex` an update leaves the file with (COR-3265): the file's own when the update sends none,
+ * and the file's `billing` when the `codex` it sends leaves that out.
+ */
+export function updatedCodex(
+  before: CodexAgentFileOptions | undefined,
+  input: CodexAgentFileInput | null | undefined,
+): CodexAgentFileInput | null | undefined {
+  if (input === undefined) return before;
+  if (input === null || input.billing !== undefined) return input;
+  return { ...input, billing: before?.billing };
+}
 
 /**
  * The frontmatter of an agent file. Unknown top-level keys are allowed so a file may carry
@@ -1062,8 +1097,11 @@ export interface AgentFileDefinitionInput {
   readonly name?: string | undefined;
   readonly description?: string | null | undefined;
   readonly model: string;
-  /** Codex runtime options supplied for the agent file. */
-  readonly codex?: CodexAgentFileOptions | null | undefined;
+  /**
+   * Codex runtime options supplied for the agent file. An update that omits it keeps the file's, and
+   * one whose `codex` omits `billing` keeps the file's `billing`; `null` removes either.
+   */
+  readonly codex?: CodexAgentFileInput | null | undefined;
   /** See {@link AgentFileDefinition.models}. Omitting it on an update removes it, as for `tools`. */
   readonly models?: readonly string[] | undefined;
   /**
@@ -1434,7 +1472,8 @@ function knownFrontmatter(definition: AgentFileDefinitionInput): Record<string, 
     known['description'] = definition.description;
   }
   known['model'] = definition.model;
-  if (definition.codex != null) known['codex'] = definition.codex;
+  const { codex } = codexField(definition.codex);
+  if (codex !== undefined) known['codex'] = codex;
   if (definition.models !== undefined) known['models'] = [...definition.models];
   if (definition.effort != null) known['effort'] = definition.effort;
   if (definition.tools !== undefined && definition.tools.length > 0) {
@@ -1488,7 +1527,7 @@ export function resolveAgentFileDefinition(
     name: input.name ?? id,
     description: input.description ?? null,
     model: input.model,
-    ...(input.codex == null ? {} : { codex: input.codex }),
+    ...codexField(input.codex),
     ...(input.models === undefined ? {} : { models: input.models }),
     ...(input.effort == null ? {} : { effort: input.effort }),
     tools: input.tools ?? [],
@@ -1524,9 +1563,14 @@ export function agentFileInputOf(definition: AgentFileDefinition): AgentFileDefi
   // An update that omits `effort`, `skills`, `limits`, `retry`, `compaction`, `references`,
   // `guardrails`, `interceptors` or `approvals` keeps the file's value, and
   // a version that has none must remove it: `null` says so. `limits` merges per sub-key, so each
-  // of `steps`, `cost` and `tools` is named, and the ones the definition lacks are `null`.
+  // of `steps`, `cost` and `tools` is named, and the ones the definition lacks are `null`. `codex`
+  // merges its `billing` the same way (COR-3265).
   return {
     ...input,
+    codex:
+      definition.codex === undefined
+        ? null
+        : { ...definition.codex, billing: definition.codex.billing ?? null },
     effort: definition.effort ?? null,
     skills: definition.skills ?? null,
     children: definition.children ?? null,
@@ -1566,7 +1610,7 @@ export function serializeUpdatedAgentFile(
   const keptA2a = input.a2a === undefined;
   const next = resolveAgentFileDefinition(id, {
     ...input,
-    ...(input.codex === undefined ? { codex: before.codex } : {}),
+    codex: updatedCodex(before.codex, input.codex),
     ...(keptA2a ? { a2a: before.a2a } : {}),
     ...(input.effort === undefined ? { effort: before.effort } : {}),
     ...(input.skills === undefined ? { skills: before.skills } : {}),
@@ -1596,7 +1640,7 @@ export function serializeUpdatedAgentFile(
       existing,
       knownFrontmatter({
         ...input,
-        ...(input.codex === undefined ? { codex: before.codex } : {}),
+        codex: updatedCodex(before.codex, input.codex),
         ...(keptA2a && Object.hasOwn(existing.raw, 'a2a') ? { a2a: before.a2a } : {}),
         ...(input.effort === undefined ? { effort: before.effort } : {}),
         ...(input.skills === undefined ? { skills: before.skills } : {}),
@@ -1689,15 +1733,19 @@ export class AgentSnapshotError extends Error {
   readonly code: 'snapshot-missing' | 'snapshot-unresolvable';
   readonly agentId: string;
   readonly hash: string;
+  /** What stops the agent from running now, as a person reads it, when that is the reason. */
+  readonly problem: string | undefined;
 
   constructor(
     code: 'snapshot-missing' | 'snapshot-unresolvable',
     agentId: string,
     hash: string,
     message: string,
+    problem?: string,
   ) {
     super(message);
     this.name = 'AgentSnapshotError';
+    this.problem = problem;
     this.code = code;
     this.agentId = agentId;
     this.hash = hash;

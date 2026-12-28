@@ -23,7 +23,7 @@ import {
   tasksOf,
 } from '~/fixtures/chat-states.ts';
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
-import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { readyAgent, StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
@@ -1121,6 +1121,50 @@ describe('the last turn’s outcome and its recovery commands (COR-2725)', () =>
     await waitFor(() => expect(header?.textContent).toContain('Stopped'));
     expect(header?.textContent).not.toContain('Done');
     expect(container.textContent).not.toContain('Run canceled');
+  });
+
+  test('a failed turn says nothing about Retry while its agent cannot run (COR-3265)', async () => {
+    const message = 'This agent is set to use your ChatGPT plan, but Codex isn’t using it now.';
+    serve(ONLY_TOOLS('finished'), {
+      answers: {
+        'bureau.tasks.list': stoppedRun('failed'),
+        'bureau.agents.list': () => ({ agents: [AGENT] }),
+        'bureau.agents.definitions.get': () => ({
+          ...readyAgent({ id: 'tool-runner' }),
+          state: 'invalid',
+          problem: {
+            code: 'needs-setup',
+            message,
+            issues: [{ path: 'codex.billing', message }],
+          },
+        }),
+      },
+    });
+    const { container, findByText, queryByRole } = mount();
+
+    await findByText(message);
+    await waitFor(() => expect(container.textContent).toContain('Failed before an answer.'));
+    expect(queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(container.textContent).not.toContain('Retry keeps');
+  });
+
+  test('a stopped run that says to send the message again keeps Retry, and does not also say what it keeps (COR-3265)', async () => {
+    const statusMessage =
+      'This run started on another account than the one its agent uses now, so it stopped. Send the message again to start a new run.';
+    const failed = stoppedRun('failed')() as { tasks: object[] };
+    serve(ONLY_TOOLS('finished'), {
+      answers: {
+        'bureau.tasks.list': () => ({
+          ...failed,
+          tasks: failed.tasks.map((task) => ({ ...task, statusMessage })),
+        }),
+      },
+    });
+    const { container, findByRole } = mount();
+
+    await findByRole('button', { name: 'Retry' });
+    expect(container.textContent).toContain('Send the message again to start a new run.');
+    expect(container.textContent).not.toContain('Retry keeps');
   });
 
   test('a turn of only tool calls that failed is one danger alert with Retry and Why it failed, and no status line beside a second Retry', async () => {
