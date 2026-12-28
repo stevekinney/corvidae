@@ -7,7 +7,7 @@
  * schedule, with no menu of actions.
  */
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
 import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
@@ -34,9 +34,13 @@ afterEach(() => {
   stub?.restore();
   stub = undefined;
   Reflect.deleteProperty(window, 'matchMedia');
+  setSystemTime();
 });
 
 beforeEach(() => {
+  // A date in another year is written with its year, so a run due in four days read differently in
+  // the last days of December.
+  setSystemTime(new Date('2026-06-10T17:00:00.000Z'));
   if (!(window instanceof Window)) throw new Error('expected a happy-dom test window');
   window.happyDOM.setURL('http://localhost/');
 });
