@@ -108,19 +108,19 @@ function assertTaskLedgerStorageCapabilities(
 
 /**
  * Apply `transitionFn` to the stored `bytes`, and give back the record it was applied to. Bytes that
- * cannot be read are reported and refused, unless they are the `replaceable` ones.
+ * cannot be read are reported and refused, unless they are those of the `replaceable` task.
  */
 function transitionStoredTask<T extends RemoteTaskRecord>(
   storage: object,
   key: string,
   bytes: Uint8Array | null,
-  replaceable: Uint8Array | undefined,
+  replaceable: ReplaceableTask | undefined,
   transitionFn: (current: RemoteTaskRecord | null) => TaskLedgerTransitionResult<T>,
 ): { current: RemoteTaskRecord | null; result: TaskLedgerTransitionResult<T> } {
   if (bytes === null) return { current: null, result: transitionFn(null) };
   const stored = readStoredTask(bytes);
   if (stored.readable) return { current: stored.record, result: transitionFn(stored.record) };
-  if (replaceable !== undefined && bytesEqual(bytes, replaceable)) {
+  if (replaceable !== undefined && bytesEqual(bytes, replaceable.bytes)) {
     return { current: null, result: transitionFn(null) };
   }
   reportUnreadableTask(storage, key, 'It was left as it is.', stored.cause);
@@ -219,7 +219,7 @@ export async function commitTaskLedgerTransition<T extends RemoteTaskRecord>(
       storage,
       key,
       rawExisting,
-      replaceable?.bytes,
+      replaceable,
       (record) => transitionFn(record, now),
     );
     if (!result.ok) return result;
