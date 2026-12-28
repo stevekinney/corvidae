@@ -4,7 +4,9 @@
    * no "Workers" heading whose line says the same thing (owner report, 2026-11-19), never in a box.
    *
    * `whole` when nobody is paired either, so this is all the page has: it fills the room under the
-   * tabs (`foundation.css`, by `data-list-empty`) and also says how to pair one.
+   * tabs (`foundation.css`, by `data-list-empty`) and also says how to pair one. Above the "Paired
+   * Workers" section it says where work runs and not that no worker is connected, because one of
+   * those may be (COR-3273).
    */
   import { EmptyState } from '@lostgradient/cinder';
   import { Cpu } from '@lucide/svelte';
@@ -22,6 +24,7 @@
   let { whole = false, onPair }: Props = $props();
 
   const copy = WORKER_COPY.states;
+  const words = $derived(whole ? copy.empty : copy.empty.abovePaired);
 </script>
 
 {#snippet plus()}<Plus size={16} aria-hidden="true" />{/snippet}
@@ -36,8 +39,8 @@
     kind="first-use"
     headingLevel={2}
     {...whole ? { 'data-list-empty': 'workers' } : {}}
-    title={copy.empty.title}
-    description={whole ? copy.empty.wholeDescription : copy.empty.description}
+    title={words.title}
+    description={words.description}
     actions={[
       {
         key: 'connect',

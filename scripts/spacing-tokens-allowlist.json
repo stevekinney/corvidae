@@ -14,7 +14,6 @@
   "applications/interborough/src/routes/system/revision-detail.svelte": 2,
   "applications/interborough/src/routes/system/revision-install-form.svelte": 2,
   "applications/interborough/src/routes/system/workflow-revisions-panel.svelte": 6,
-  "applications/interborough/src/routes/workers/verification-commands-panel.svelte": 1,
   "applications/interborough/src/routes/workers/worker-contract-verification-panel.svelte": 2,
   "applications/interborough/src/routes/workers/workflow-verification-detail.svelte": 5,
   "applications/interborough/src/routes/workflow-definitions/file-problem.svelte": 2,

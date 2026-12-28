@@ -122,7 +122,13 @@ for (const provider of providers)
         ),
       );
       const claim = world.claimOf(header);
-      expect(world.engine.workers()).toHaveLength(1);
+      // An engine named by hand is told nothing of the connection it serves (COR-3273).
+      // Its own deployment is for Interborough alone: any other engine is told the shared name.
+      expect(
+        world.engine
+          .workers()
+          .map(({ manifest }) => [manifest.capabilities, manifest.deployment.name]),
+      ).toEqual([[{}, 'corvidae-personal-worker']]);
       expect(await stop(idle)).toMatchObject({ code: 0, errors: '' });
       expect(world.locked()).toBe(false);
       await waitUntil(() => world.engine.workers().length === 0, { message: 'the disconnect' });

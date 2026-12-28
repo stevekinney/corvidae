@@ -47,6 +47,7 @@
   import { getClient } from '~/src/lib/client.ts';
   import { combinePages } from '~/src/lib/combine-pages.ts';
   import { faultTreatment } from '~/src/lib/faults.ts';
+  import { personalDeployment } from '~/src/lib/personal-queue.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import {
@@ -96,7 +97,7 @@
   import type { WorkerManifestDiagnostics } from './worker-manifest-diagnostics.ts';
   import WorkerDiagnosticsSection from './worker-diagnostics-section.svelte';
   import WorkersEmpty from './workers-empty.svelte';
-  import type { PairedStanding } from './paired-workers-data.ts';
+  import { anyDeployed, type EnrolledWorker, type PairedStanding } from './paired-workers-data.ts';
   import PairedWorkersSection from './paired-workers-section.svelte';
   import WorkersLiveStatus from './workers-live-status.svelte';
   import {
@@ -236,6 +237,7 @@
   );
   // Advanced is closed until an address asks for one of its tabs, and stays as the person left it.
   let advancedOpen = $state(router.search.has('tab') || router.search.has('queue'));
+  let advancedSlides = $state(true);
   $effect(() => {
     if (router.search.has('tab') || router.search.has('queue')) advancedOpen = true;
   });
@@ -661,11 +663,42 @@
   }
   /** What the paired Workers' section has to show, which it says itself. */
   let paired = $state<PairedStanding>('reading');
+  /** What that section last read, for the Deployments tab to say whose a deployment is. */
+  let pairedWorkers = $state.raw<readonly EnrolledWorker[]>();
   // A page that may turn out to have no Workers of either kind stays a skeleton until both lists
   // have answered, so it never draws one layout and then the other. "Cancel" ends the wait.
   const settling = $derived(
     !locked && !loadStopped && (fleetSettling || (inProcessOnly && paired === 'reading')),
   );
+  // The sentence is about ordinary Workers alone. A paired Worker has a deployment that an operator
+  // drains and resumes, so Advanced goes by it too, or a drained one could never be resumed.
+  const advancedShown = $derived(
+    !locked &&
+      !fleetSettling &&
+      (!inProcessOnly ||
+        (workersQuery.data !== undefined &&
+          workersQuery.data.whole.items.length + workersQuery.data.whole.deployments.length > 0) ||
+        anyDeployed(pairedWorkers ?? [])),
+  );
+  /** The deployment asked for by name, until the Deployments tab has moved to it. */
+  let requestedDeployment = $state<string | undefined>(
+    router.search.get('deployment') ?? undefined,
+  );
+  function openDeployment(installationId: string): void {
+    const deployment = personalDeployment(installationId);
+    const search = new URLSearchParams({ tab: 'deployments', deployment }).toString();
+    // Kept on this page, or the router would take the focus from the card as it finishes. Asked for
+    // again at the address it already has, it leaves Back nothing to step through.
+    router.navigate(`/health/workers?${search}`, {
+      keep: true,
+      replace: router.search.toString() === search,
+    });
+    // The address may be the one that is open already, with Advanced closed since. It opens at
+    // once, because a page that is still sliding open is too short to scroll to the card.
+    if (!advancedOpen) advancedSlides = false;
+    advancedOpen = true;
+    requestedDeployment = deployment;
+  }
   const fleetError = $derived(workersQuery.error ?? null);
   const queuesError = $derived(queuesQuery.error ?? null);
   const diagnosticsLoading = $derived(diagnosticsTabQuery.isPending);
@@ -768,14 +801,20 @@
       <PairedWorkersSection
         above={settling ? 'loading' : inProcessOnly && !locked ? 'empty' : 'other'}
         bind:standing={paired}
+        bind:records={pairedWorkers}
+        onOpenDeployment={advancedShown && !adminGate.disabled ? openDeployment : undefined}
       />
     {/key}
 
-    {#if !locked && !fleetSettling && !inProcessOnly}
+    {#if advancedShown}
       <Collapsible
         lazy
         open={advancedOpen}
-        onOpenChange={(next) => (advancedOpen = next)}
+        animated={advancedSlides}
+        onOpenChange={(next) => {
+          advancedOpen = next;
+          advancedSlides = true;
+        }}
         chevron="start"
         variant="flat"
         class="ib-workers-advanced"
@@ -789,9 +828,7 @@
         {/snippet}
         {#if advancedOpen}
           <div class="ib-workers-advanced__body">
-            {#if !inProcessOnly}
-              <WorkersLiveStatus {locked} longPollWorkers={longPollWorkerCount} />
-            {/if}
+            <WorkersLiveStatus {locked} longPollWorkers={longPollWorkerCount} />
             {#if openWorker !== undefined}
               <WorkerTechnicalDetails
                 worker={openWorker}
@@ -808,7 +845,10 @@
                 registryError={registryQuery.error ?? null}
               >
                 {#snippet deployment(deploymentName)}
-                  <DeploymentsPanel workers={workersQuery.data?.items ?? []} {deploymentName} />
+                  <DeploymentsPanel
+                    workers={workersQuery.data?.whole.items ?? []}
+                    {deploymentName}
+                  />
                 {/snippet}
                 {#snippet diagnostics()}
                   <WorkerDiagnosticsSection workerId={openWorker.id} onInspectTask={selectTask} />
@@ -942,7 +982,12 @@
               </TabPanel>
 
               <TabPanel lazy value="deployments">
-                <DeploymentsPanel workers={workersQuery.data?.items ?? []} />
+                <DeploymentsPanel
+                  workers={workersQuery.data?.whole.items ?? []}
+                  {pairedWorkers}
+                  requested={requestedDeployment}
+                  onRequestMet={() => (requestedDeployment = undefined)}
+                />
               </TabPanel>
 
               <TabPanel lazy value="conformance">
