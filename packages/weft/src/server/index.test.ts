@@ -6502,7 +6502,7 @@ describe('visibility timeout expiry triggers task reassignment', () => {
     const initialRecord = initialRecordRaw;
 
     // `renewAttemptLease` computes the extended deadline as `Date.now() +
-    // task.visibilityTimeout` at commit time, and `restoreExtendedDeadlineIfStillActive`
+    // task.visibilityTimeout` at commit time, and `endOverdueAttempt`
     // later compares that persisted value against `initialRecord.leaseDeadline`
     // (also `dispatchTime + visibilityTimeout`). Millisecond-resolution
     // `Date.now()` means those two can land in the exact same millisecond
@@ -6559,7 +6559,7 @@ describe('visibility timeout expiry triggers task reassignment', () => {
     // returning.
     //
     // Deliberately `now = initialRecord.leaseDeadline`, NOT `+ 1`:
-    // `restoreExtendedDeadlineIfStillActive`'s check is `deadline <= now`, so
+    // `endOverdueAttempt`'s check is `deadline <= now`, so
     // a `+ 1` here would only be safely non-expired if the real heartbeat
     // extension were guaranteed to add more than 1ms over
     // `initialRecord.leaseDeadline` — not true under a fast/warmed-up event
@@ -6606,7 +6606,7 @@ describe('visibility timeout expiry triggers task reassignment', () => {
 
     // Post-cutover (WFT-22), the live scanner reads `task-ledger:` records
     // (not `op:inflight:`), so a real leased ledger record must exist for
-    // `restoreExtendedDeadlineIfStillActive` to find and re-check. A real
+    // `endOverdueAttempt` to find and re-check. A real
     // dispatch (rather than hand-seeding storage before startup) naturally
     // produces both the leased ledger record and the initial deadline-heap
     // entry — see `selectAndReserveWorker`'s `context.deadlineTracker.add(...)`.

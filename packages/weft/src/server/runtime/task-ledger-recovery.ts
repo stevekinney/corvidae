@@ -57,8 +57,10 @@ import {
 } from '../../core/task-ledger/task-ledger.ts';
 import type { ServeOptions } from '../index.ts';
 import type { ServerContext } from './context.ts';
+import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
 import { scheduleDelayedDispatch } from './task-dispatch.ts';
-import { reassignOrExpireTask, taskDispatchFromLedgerRecord } from './task-reconciliation.ts';
+import { trackAttempt } from './task-holds.ts';
+import { reassignOrExpireTask } from './task-reconciliation.ts';
 
 /**
  * Rebuilds the workflow→operations reverse index for a single recovered
@@ -95,17 +97,15 @@ function rehydrateWorkerOwnership(
   context: ServerContext,
   record: RemoteTaskLeased | RemoteTaskCompleting | RemoteTaskCancelling,
   now: number,
+  deadline?: number,
 ): void {
-  const remaining = Math.max(0, record.leaseDeadline - now);
-  context.registry.assignTask(
-    record.workerSessionId,
-    record.operationId,
-    remaining,
-    record.fairShareKey,
-    record.attemptToken,
-    record.workflowRevision,
-  );
-  // assignTask's `visibilityTimeout` parameter doubles as the stored task's
+  const { workerSessionId, fairShareKey, workflowRevision } = record;
+  const visibilityTimeout = Math.max(0, record.leaseDeadline - now);
+  trackAttempt(context, record, {
+    slot: { workerId: workerSessionId, visibilityTimeout, fairShareKey, workflowRevision },
+    ...(deadline !== undefined && { deadline }),
+  });
+  // The slot's `visibilityTimeout` doubles as the stored task's
   // future heartbeat-extension duration — passing the shortened `remaining`
   // above would permanently shrink every later extension. Patch it back to
   // the record's actual configured timeout, matching the old
@@ -140,11 +140,7 @@ async function recoverTaskLedgerRecord(
     }
     case 'leased': {
       if (decoded.leaseDeadline > now) {
-        rehydrateWorkerOwnership(context, decoded, now);
-        context.deadlineTracker.add({
-          operationId: decoded.operationId,
-          deadline: decoded.leaseDeadline,
-        });
+        rehydrateWorkerOwnership(context, decoded, now, decoded.leaseDeadline);
         return;
       }
       await reassignOrExpireTask(context, options, decoded.operationId, decoded);
@@ -155,16 +151,12 @@ async function recoverTaskLedgerRecord(
       return;
     }
     case 'cancelling': {
-      rehydrateWorkerOwnership(context, decoded, now);
       // COR-230, acceptance criterion 15: restore the cancellation-deadline
       // heap entry that only ever lived in this process's memory — a
       // restart between `recordCancellationIntent` and the worker's
       // cooperative result (or the deadline's own arrival) must not let a
       // `cancelling` record sit forever with nothing watching it.
-      context.deadlineTracker.add({
-        operationId: decoded.operationId,
-        deadline: decoded.cancellationDeadline,
-      });
+      rehydrateWorkerOwnership(context, decoded, now, decoded.cancellationDeadline);
       return;
     }
     case 'terminal':

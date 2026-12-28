@@ -125,6 +125,8 @@ type ExecutionAttemptRecord = {
   claimEpoch: number | null;
   identity: RunIdentity | undefined;
   pendingIdentity: Promise<RunIdentity | undefined> | undefined;
+  /** This attempt is the one whose create batch stored the run. Never carried to a relaunch. */
+  createdRun?: true;
 };
 
 const attemptsByEngine = new WeakMap<EngineInternals, Map<string, ExecutionAttemptRecord>>();
@@ -174,7 +176,28 @@ export function recordExecutionAttemptIdentity(
   const attempt = attemptsByEngine.get(internals)?.get(workflowId);
   if (attempt !== undefined && attempt.workflowExecutionToken === workflowExecutionToken) {
     attempt.identity = identity;
+    attempt.createdRun = true;
   }
+}
+
+/**
+ * Whether this engine created the run named by `workflowExecutionToken` and has driven it since in
+ * one attempt, so no other execution of it came first. `false` in doubt: for a run this engine
+ * resumed, recovered, forked or fired from a delayed start, and for one stored without a token.
+ */
+export function isFirstExecutionOfRun(
+  internals: EngineInternals,
+  workflowId: string,
+  workflowExecutionToken: string | undefined,
+): boolean {
+  const attempt = attemptsByEngine.get(internals)?.get(workflowId);
+  return (
+    attempt !== undefined &&
+    attempt.createdRun === true &&
+    !attempt.abandoned &&
+    workflowExecutionToken !== undefined &&
+    attempt.workflowExecutionToken === workflowExecutionToken
+  );
 }
 
 /**

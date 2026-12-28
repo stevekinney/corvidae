@@ -22,6 +22,7 @@ import { waitForCondition } from '@lostgradient/testing/fake-timers';
 import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { serve, type WeftServer } from '../../server/index.ts';
 import { RemoteWorker } from '../../worker/index.ts';
+import { getEndedRun, getWorkflowEventGeneration } from '../events/workflow-event-generation.ts';
 import type { RemoteTaskRecord } from '../task-ledger/task-ledger.ts';
 import { decodeRemoteTaskRecord } from '../task-ledger/task-ledger.ts';
 import type { WorkflowContext } from '../types.ts';
@@ -79,10 +80,19 @@ describe('remote activity cancellation (COR-152, criterion 10)', () => {
       { intervalMs: 10, label: 'task to reach durable queued state' },
     );
 
+    // Both events name the run that ended: one started again under its ID has the same task IDs.
+    const runs: Array<string | undefined> = [];
+    engine.addEventListener('activity:remote-cancellation-requested', (event) => {
+      runs.push(getWorkflowEventGeneration(event));
+    });
+    engine.addEventListener('workflow:cancelled', (event) => runs.push(getEndedRun(event)));
+    const state = await engine.get(handle.id);
     await engine.cancel(handle.id);
 
     expect(await throwingRejectionOf(handle.result())).toThrow();
     expect(localChargeCard).toHaveBeenCalledTimes(0);
+    expect(state?.workflowExecutionToken).toBeString();
+    expect(runs).toEqual([state?.workflowExecutionToken, state?.workflowExecutionToken]);
   });
 
   it('targets the current durable attempt: a queued task resolves to a cancelled terminal record once a server is attached', async () => {

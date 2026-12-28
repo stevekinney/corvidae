@@ -117,8 +117,7 @@
         "src/core/engine/lifecycle/prepare-and-launch.ts",
         "src/core/engine/lifecycle/start.ts",
         "src/core/engine/handles.ts",
-        "src/core/engine/workflow-claim-registry.ts",
-        "src/server/runtime/task-reconciliation.ts"
+        "src/core/engine/workflow-claim-registry.ts"
       ],
       "rules": {
         "max-lines": ["error", { "max": 600, "skipBlankLines": false, "skipComments": false }]
