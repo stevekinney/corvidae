@@ -50,10 +50,10 @@ export type ControllerReport = {
   /** When the attempt the controller last described stops, in epoch milliseconds. */
   attemptExpiresAt?: number;
   /**
-   * The controller answered the last question about the home's position as one it does not know: it
+   * How many questions about the home's position the controller answered as one it does not know: it
    * is too old to have the path, or the pairing is no longer active.
    */
-  positionUnknown?: boolean;
+  unknownPositions?: number;
 };
 
 export type ControllerClientOptions = {
@@ -174,9 +174,8 @@ export function createControllerClient(options: ControllerClientOptions): {
       return { ok };
     },
     async position(request, credential) {
-      report.positionUnknown = false;
       const answer = await post(controllerPaths.position, request, proofHeaders(credential));
-      report.positionUnknown = answer === undefined;
+      if (answer === undefined) report.unknownPositions = (report.unknownPositions ?? 0) + 1;
       // The binding reads the answer strictly.
       return answer as Awaited<ReturnType<WorkerController['position']>>;
     },

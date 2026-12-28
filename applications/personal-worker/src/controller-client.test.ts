@@ -73,17 +73,17 @@ describe('the controller client', () => {
       mode: 'take',
     } as const;
     expect(await made.controller.position(request, credential)).toEqual({ accepted: false });
-    expect(made.report.positionUnknown).toBe(false);
+    expect(made.report.unknownPositions).toBeUndefined();
     const [sent] = made.requests;
     expect(sent!.url).toBe(`${origin}/worker-pairing/v1/position`);
     expect(await sent!.json()).toEqual(request);
     expect(sent!.headers.get('authorization')).toBe(`Bearer ${credential.secret}`);
     answer = () => new Response(null, { status: 404 });
     expect(await made.controller.position(request, credential)).toBeUndefined();
-    expect(made.report.positionUnknown).toBe(true);
+    expect(made.report.unknownPositions).toBe(1);
     answer = () => new Response(null, { status: 503 });
     expect(await made.controller.position(request, credential).catch(() => 'threw')).toBe('threw');
-    expect(made.report.positionUnknown).toBe(false);
+    expect(made.report.unknownPositions).toBe(1);
   });
 
   test('bounds every request and ends its deadline', async () => {

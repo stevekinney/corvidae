@@ -537,3 +537,57 @@ const tooOld = await scenario(async () => {
 test('an Interborough without the path leaves run up and unready, and is named once', () => {
   rethrow(tooOld);
 });
+
+/** How often the controller was asked whether the pairing still stands. */
+const observations = (world: World): number =>
+  world.controller.requests.filter(({ path }) => path === controllerPaths.observe).length;
+
+// AC10: an Interborough that was updated back under a running Worker.
+const downgraded = await scenario(async () => {
+  const world = await readyWorld('openai');
+  const worker = runHere(world, { brisk: true });
+  await worker.ready();
+  const claim = world.claimOf(worker.seen.output);
+  onPosition(world, () => new Response(null, { status: 404 }));
+  for (let calls = 0; calls < 2; calls += 1) {
+    const unsent = await world.ask('openai', claim);
+    expect(await unsent.result).toEqual(disconnected);
+    const heard = observations(world);
+    await waitUntil(() => observations(world) >= heard + 2, { message: 'a heartbeat to end' });
+  }
+  expect(world.requests).toEqual([]);
+  world.state.controller = undefined;
+  await completesNext(world, claim);
+  worker.signal();
+  expect(await worker.finished).toMatchObject({ code: 0, errors: TOO_OLD });
+});
+
+test('an Interborough that loses the path under a running Worker is named once', () => {
+  rethrow(downgraded);
+});
+
+// A pairing that has just ended answers 404 as well, and says nothing of Interborough's age.
+const endedBetween = await scenario(async () => {
+  for (const running of [false, true]) {
+    const world = await readyWorld('openai');
+    const { installationId } = await world.pairing();
+    const worker = running ? await world.ready('openai') : undefined;
+    onPosition(world, async (request) => {
+      await world.controller.ownerRevokes(installationId!);
+      const answer = await world.controller.handle(request);
+      expect(answer.status).toBe(404);
+      return answer;
+    });
+    if (worker === undefined) await expectRefused(world, REVOKED);
+    else {
+      const unsent = await world.ask('openai', world.claimOf(worker.seen.output));
+      expect(await unsent.result).toEqual(disconnected);
+      expect(await worker.finished).toMatchObject(refusal(REVOKED));
+    }
+    expect(world.requests).toEqual([]);
+  }
+});
+
+test('access removed between the two checks is told as a revocation, at start and in a call', () => {
+  rethrow(endedBetween);
+});

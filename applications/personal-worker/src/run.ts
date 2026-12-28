@@ -30,7 +30,9 @@ import {
   type LocalConnectionGrant,
   type WorkerBindingCode,
   type WorkerCallRecorder,
+  type WorkerHostAuthority,
   type WorkerHostPorts,
+  type WorkerHostSession,
 } from '@lostgradient/worker-host';
 import { createWeftWorker } from '@lostgradient/worker-host/weft';
 
@@ -497,15 +499,11 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
     controlPlane,
     () => Promise.resolve(undefined),
     async (binding, report, storage) => {
-      let saidTooOld = false;
-      const requests = followed(binding, () => {
-        // Only a missing path answers so to an opening: the pairing was just said to be active.
-        if (saidTooOld || report.positionUnknown !== true) return;
-        saidTooOld = true;
-        writeError(
-          'Interborough is too old to check this Worker. Update Interborough; this Worker will keep trying.\n',
-        );
-      });
+      const tooOld = onceUntilChanged(
+        writeError,
+        'Interborough is too old to check this Worker. Update Interborough; this Worker will keep trying.\n',
+      );
+      const requests = followed(binding, () => report.unknownPositions ?? 0, tooOld.say);
       const enrolled = {
         origin: controlPlane.origin,
         principal: paired.principalId,
@@ -647,10 +645,28 @@ async function whyStopped(
 
 /**
  * The binding the host and its calls ask, what it last said of the home's position, and a wait for
- * every question asked. `onUnopened` is called after each opening that was refused.
+ * every question asked.
+ *
+ * The controller answers 404 to a position both when it is too old to have the path and when the
+ * pairing has just ended. `unknown` counts those answers, and `onTooOld` is called only once the
+ * controller has said again that the pairing is active: a second opening in a row got as far as
+ * the same answer, or the heartbeat after a call that got it.
  */
-function followed(binding: ReturnType<typeof createWorkerBinding>, onUnopened: () => void) {
+function followed(
+  binding: ReturnType<typeof createWorkerBinding>,
+  unknown: () => number,
+  onTooOld: () => void,
+) {
   let refused: PositionRefusal | undefined;
+  let openings = 0;
+  let calledUnknown = false;
+  async function revalidated(session: WorkerHostSession): Promise<WorkerHostAuthority> {
+    const wasUnknown = calledUnknown;
+    calledUnknown = false;
+    const authority = await session.revalidate();
+    if (wasUnknown && authority.ok) onTooOld();
+    return authority;
+  }
   const underWay = new Set<Promise<unknown>>();
   function follow<Value>(work: Promise<Value>): Promise<Value> {
     const settled: Promise<unknown> = work.then(
@@ -662,29 +678,35 @@ function followed(binding: ReturnType<typeof createWorkerBinding>, onUnopened: (
   }
   const watched: WorkerHostPorts['binding'] = {
     status: () => follow(binding.status()),
-    open: () =>
-      follow(
+    open: () => {
+      const before = unknown();
+      return follow(
         binding.open().then((opened) => {
+          openings = unknown() > before ? openings + 1 : 0;
+          if (openings > 1) onTooOld();
           if (!opened.ok) {
             if (isPositionRefusal(opened.code)) refused = opened.code;
-            onUnopened();
             return opened;
           }
           const { session } = opened;
           return {
             ...opened,
-            session: { ...session, revalidate: () => follow(session.revalidate()) },
+            session: { ...session, revalidate: () => follow(revalidated(session)) },
           };
         }),
-      ),
+      );
+    },
   };
-  const recordCall: WorkerCallRecorder = (conditions, operations) =>
-    follow(
+  const recordCall: WorkerCallRecorder = (conditions, operations) => {
+    const before = unknown();
+    return follow(
       binding.recordCall(conditions, operations).then((recorded) => {
+        if (unknown() > before) calledUnknown = true;
         if (!recorded.ok && isPositionRefusal(recorded.code)) refused = recorded.code;
         return recorded;
       }),
     );
+  };
   return {
     binding: watched,
     recordCall,
