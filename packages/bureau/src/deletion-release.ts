@@ -85,6 +85,20 @@ export async function transferDeletionRelease<D extends AgentDefinitions>(
   return true;
 }
 
+/**
+ * Whether the saved chat holds a decision on this review. A canceled one is recorded as resolved
+ * with no decision, and what it reserved is still released with the chat.
+ */
+function isDecided(session: AgentSession, reviewId: string): boolean {
+  const decisions = session.metadata['resolvedReviewDecisions'];
+  return (
+    decisions !== null &&
+    typeof decisions === 'object' &&
+    !Array.isArray(decisions) &&
+    Object.hasOwn(decisions, reviewId)
+  );
+}
+
 async function attachDeletionRelease<D extends AgentDefinitions>(
   core: BureauCore<D>,
   release: DeletionReleaseClaim,
@@ -141,8 +155,7 @@ async function attachDeletionRelease<D extends AgentDefinitions>(
           }),
         ) !== digest ||
         currentRound !== release.round ||
-        (Array.isArray(session.metadata['resolvedReviewIds']) &&
-          session.metadata['resolvedReviewIds'].includes(release.reviewId))
+        isDecided(session, release.reviewId)
       )
         return undefined;
       return {
