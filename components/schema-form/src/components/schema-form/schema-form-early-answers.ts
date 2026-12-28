@@ -99,8 +99,8 @@ function answerAgain(control: Control): EarlyAnswer {
  */
 function watchRestore(form: Element): void {
   const [navigation] = performance.getEntriesByType('navigation');
-  const type = (navigation as PerformanceNavigationTiming | undefined)?.type;
-  if (type !== 'back_forward' && type !== 'reload') return;
+  if (!(navigation instanceof PerformanceNavigationTiming)) return;
+  if (navigation.type !== 'back_forward' && navigation.type !== 'reload') return;
   const controls = Array.from(form.querySelectorAll<Control>(CONTROLS));
   const drawn = controls.map(held);
   window.addEventListener(
