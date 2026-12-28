@@ -18,7 +18,10 @@ describe('Carousel slide with a native disclosure', () => {
     const { container } = render(Carousel, {
       props: {
         label: 'Slides',
-        slides: [{ id: 'a' }, { id: 'b' }],
+        slides: [
+          { id: 'a', label: 'A' },
+          { id: 'b', label: 'B' },
+        ],
         slide: createRawSnippet(() => ({
           render: () => '<details><summary>More</summary>Inside</details>',
         })),
