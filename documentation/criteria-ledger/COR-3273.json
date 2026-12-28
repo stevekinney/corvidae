@@ -1,7 +1,7 @@
 {
   "issue": "COR-3273",
   "branch": "steve/cor-3273-worker-connection",
-  "checkedAt": "13147ac4caf9b85350b8880053d69cb90102f0ec",
+  "checkedAt": "67c7772d81610844956a09043b92c4574bdf26d1",
   "briefVersion": "1b3a75222a64",
   "status": "READY",
   "criteria": [
