@@ -3,9 +3,7 @@
  * stops the next Codex turn on the plan; a direct ChatGPT chat stops after any failure. The plan's
  * endpoint and the issuer are fakes, and Codex is the fake App Server the host starts itself.
  */
-import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
-import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createToolbox } from 'armorer';
 import { describe, expect, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
@@ -13,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { startCodexChatHost } from '~/tests/e2e/codex-chat-host.ts';
+import { planStatus, startFakePlan } from '~/tests/e2e/codex-chat-plan.ts';
 
 import { sendMessage } from './e2e-chat-host-times.test-support.ts';
 
@@ -89,49 +88,12 @@ function answerWith(answer: Answer): Response {
 async function setup() {
   let answer: Answer = 'ok';
   let responses = 0;
-  const endpoint = Bun.serve({
-    port: 0,
-    hostname: '127.0.0.1',
-    fetch: (request) => {
-      if (new URL(request.url).pathname.endsWith('/models'))
-        return Response.json({
-          models: [{ slug: 'gpt-5', display_name: 'GPT-5', visibility: 'list' }],
-        });
-      responses += 1;
-      return answerWith(answer);
-    },
+  const fake = await startFakePlan(() => {
+    responses += 1;
+    return answerWith(answer);
   });
-  closers.push(() => endpoint.stop(true));
-  const issuer = await createFakeIssuer({ now: () => Date.now() });
-  async function signIn(url: URL): Promise<void> {
-    const started = await fetch(new URL('/host/chatgpt/sign-in', url), { method: 'POST' });
-    const { authorizationUrl } = (await started.json()) as { authorizationUrl: string };
-    const authorization = new URL(authorizationUrl);
-    const redirect = new URL(authorization.searchParams.get('redirect_uri') ?? '');
-    const query = issuer.authorize(authorization);
-    await fetch(`${redirect.origin}${redirect.pathname}?${query}`);
-    // Completed, not only signed in: by then the host has applied the change.
-    await waitUntil(
-      async () => {
-        const status = await planStatus(url);
-        return status.signedIn && status.attempt?.outcome === 'completed';
-      },
-      { message: 'the plan sign-in' },
-    );
-  }
-  async function planStatus(url: URL) {
-    const status = await fetch(new URL('/host/chatgpt', url));
-    return (await status.json()) as { signedIn: boolean; attempt?: { outcome: string } };
-  }
-  const host = await startCodexChatHost(NO_BUILD, false, {
-    options: {
-      issuerFetch: issuer.fetch,
-      planBaseURL: `http://127.0.0.1:${endpoint.port}/v1`,
-      now: () => Date.now(),
-      wait: () => Promise.resolve(),
-    },
-    signIn,
-  });
+  closers.push(() => fake.close());
+  const host = await startCodexChatHost(NO_BUILD, false, fake.plan);
   closers.unshift(() => host.close());
   let thread = 0;
 
@@ -183,6 +145,7 @@ async function setup() {
     expect(turn.lent).not.toContain('key');
   }
 
+  const { signIn } = fake.plan;
   return { host, signIn, chat, codex, expectChatStopped, expectBothStopped, expectCodexRuns };
 }
 

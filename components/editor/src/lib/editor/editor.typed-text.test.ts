@@ -48,6 +48,37 @@ describe('a bare address', () => {
     expect(state.view.dom.querySelector('a')?.getAttribute('href')).toBe('https://example.com/a_b');
   });
 
+  test('is gone on with after its last character once the composer is focused at its end (COR-3265)', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const composer = await createRichComposer(container, {
+      markdown: '',
+      label: 'Message',
+      readonly: false,
+      onChange: () => {},
+      onKeyDown: () => false,
+      onPaste: () => false,
+    });
+    try {
+      // Text put back inside the draft leaves the caret there, and a plain focus keeps it.
+      composer.setMarkdown('See https://example.com');
+      composer.holdPosition('inside');
+      composer.restoreAt('no such place', '/a');
+      composer.restoreAt('inside', '/b');
+      composer.focus();
+      composer.holdPosition('kept');
+      const more = (id: string) => composer.markdownWith([{ id, text: '!' }]);
+      expect(more('kept')).toBe('See https://example.com/b!/a');
+
+      composer.focus('end');
+      expect(document.activeElement).toBe(composer.element);
+      composer.holdPosition('end');
+      expect(more('end')).toBe('See https://example.com/b/a!');
+    } finally {
+      await composer.destroy();
+    }
+  });
+
   test('stays text in the composer, which sends it as written', async () => {
     const container = document.createElement('div');
     document.body.append(container);

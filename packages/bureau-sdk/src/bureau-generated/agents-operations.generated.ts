@@ -2,8 +2,8 @@
 import type {
   CatalogDefinition_ffb223e5737a72fb9261265a82c766ebaf780382b650d570a8306a47712f905e_3960da567c3e33d9afd2d83fef91264febf1a59feff46c7d7c4e2a4bca56e8e9,
   CatalogDefinition_ffb223e5737a72fb9261265a82c766ebaf780382b650d570a8306a47712f905e_e59fe36e54990054da27c9b8b1656404ddc8fe27a4bc0234839658a0cfb054a8,
-  SharedA2aApprovalsCard_3486c057,
-  SharedA2aApprovalsCard_ca4887d4,
+  SharedA2aApprovalsCard_2ab4fb70,
+  SharedA2aApprovalsCard_85d88dab,
   SharedApprovalsEffortEscalatio_e53f28b9,
   SharedCodeIssuesMessage_037571b6,
   SharedCodeMessage_77459a3f,
@@ -93,7 +93,11 @@ export type AgentsOperationTypes = {
     readonly faults: 'Conflict' | 'InvalidParams' | 'NotFound' | 'StaleRevision' | 'Unprocessable';
   };
   'bureau.agents.definitions.create': {
-    readonly input: { readonly definition: SharedA2aApprovalsCard_ca4887d4; readonly id: string };
+    readonly input: {
+      readonly copyOf?: string;
+      readonly definition: SharedA2aApprovalsCard_2ab4fb70;
+      readonly id: string;
+    };
     readonly output: SharedHashId_cce87f20;
     readonly faults:
       'Conflict' | 'Forbidden' | 'InvalidParams' | 'Unprocessable' | 'UnsupportedCapability';
@@ -135,7 +139,7 @@ export type AgentsOperationTypes = {
         readonly skills: ReadonlyArray<string>;
         readonly tools: ReadonlyArray<string>;
       } | null;
-      readonly definition: SharedA2aApprovalsCard_3486c057 | null;
+      readonly definition: SharedA2aApprovalsCard_85d88dab | null;
       readonly definitionRevision: number | null;
       readonly description: string | null;
       readonly dropped: ReadonlyArray<
@@ -186,7 +190,7 @@ export type AgentsOperationTypes = {
   };
   'bureau.agents.definitions.rename': {
     readonly input: {
-      readonly definition?: SharedA2aApprovalsCard_ca4887d4;
+      readonly definition?: SharedA2aApprovalsCard_2ab4fb70;
       readonly expectedHash: string;
       readonly id: string;
       readonly referenceDocuments?: ReadonlyArray<{ readonly path: string; readonly text: string }>;
@@ -222,7 +226,7 @@ export type AgentsOperationTypes = {
     readonly input: { readonly id: string };
     readonly output: {
       readonly revisions: ReadonlyArray<{
-        readonly definition: SharedA2aApprovalsCard_3486c057;
+        readonly definition: SharedA2aApprovalsCard_85d88dab;
         readonly firstRunAt: string;
         readonly hash: string;
         readonly lastRunAt: string;
@@ -232,7 +236,7 @@ export type AgentsOperationTypes = {
   };
   'bureau.agents.definitions.update': {
     readonly input: {
-      readonly definition: SharedA2aApprovalsCard_ca4887d4;
+      readonly definition: SharedA2aApprovalsCard_2ab4fb70;
       readonly expectedHash: string;
       readonly id: string;
     };
@@ -314,7 +318,7 @@ export type AgentsOperationTypes = {
   };
   'bureau.agents.try': {
     readonly input: {
-      readonly definition: SharedA2aApprovalsCard_ca4887d4;
+      readonly definition: SharedA2aApprovalsCard_2ab4fb70;
       readonly message: string;
     };
     readonly output: {
@@ -330,7 +334,7 @@ export type AgentsOperationTypes = {
     readonly output: {
       readonly versions: ReadonlyArray<{
         readonly changedKeys: ReadonlyArray<string>;
-        readonly definition: SharedA2aApprovalsCard_3486c057 | null;
+        readonly definition: SharedA2aApprovalsCard_85d88dab | null;
         readonly hash: string;
         readonly overrides: SharedApprovalsEffortEscalatio_e53f28b9 | null;
         readonly owner: string;

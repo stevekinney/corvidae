@@ -112,9 +112,9 @@ describe('the Chat host in a capture (COR-3319)', () => {
   test('the Codex host folder is as long as the temporary one it replaces', async () => {
     const parent = await mkdtemp(join(tmpdir(), 'capture-host-clock-'));
     try {
-      const fixed = await createCodexHostHome(parent, false, true);
-      const restartable = await createCodexHostHome(parent, true, true);
-      const ordinary = await createCodexHostHome(parent, false, false);
+      const fixed = await createCodexHostHome(parent, 'fixed', true);
+      const restartable = await createCodexHostHome(parent, 'restartable', true);
+      const ordinary = await createCodexHostHome(parent, 'fixed', false);
       expect(basename(fixed)).toHaveLength(basename(ordinary).length);
       expect(basename(restartable)).toHaveLength(basename(ordinary).length);
     } finally {
@@ -125,15 +125,15 @@ describe('the Chat host in a capture (COR-3319)', () => {
   test('two boots of the Codex host name their folder the same, and an ordinary run does not', async () => {
     const parent = await mkdtemp(join(tmpdir(), 'capture-host-clock-'));
     try {
-      const first = await createCodexHostHome(parent, false, true);
+      const first = await createCodexHostHome(parent, 'fixed', true);
       await writeFile(join(first, 'left-behind'), 'a previous boot');
-      const second = await createCodexHostHome(parent, false, true);
+      const second = await createCodexHostHome(parent, 'fixed', true);
       expect(second).toBe(first);
       expect(await readdir(second)).toEqual([]);
-      expect(await createCodexHostHome(parent, true, true)).not.toBe(first);
-      const ordinary = await createCodexHostHome(parent, false, false);
+      expect(await createCodexHostHome(parent, 'restartable', true)).not.toBe(first);
+      const ordinary = await createCodexHostHome(parent, 'fixed', false);
       expect(ordinary).not.toBe(first);
-      expect(await createCodexHostHome(parent, false, false)).not.toBe(ordinary);
+      expect(await createCodexHostHome(parent, 'fixed', false)).not.toBe(ordinary);
     } finally {
       await rm(parent, { recursive: true, force: true });
     }

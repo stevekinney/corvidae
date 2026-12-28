@@ -20,6 +20,7 @@ import { reportActivityHeartbeatAppliedForTesting } from './activity-heartbeat-t
 import type { ServerContext } from './context.ts';
 import { drainLongPollQueueInBackground } from './long-poll-drain.ts';
 import { withRetry } from './retry.ts';
+import { currentTaskHold, endTracking, watchAttempt } from './task-holds.ts';
 import type { TaskLedgerCompletionInput } from './task-ledger-completion.ts';
 import { recordWorkerCapacitySaturationMetric } from './task-metrics.ts';
 import { applyWorkerTaskResult } from './task-result-application.ts';
@@ -409,8 +410,7 @@ function onTaskResultMessage(
     return;
   }
 
-  context.registry.completeTask(operationId);
-  context.deadlineTracker.remove(operationId);
+  endTracking(context, operationId, currentTaskHold(context, operationId));
   cleanupWorkflowIndex(operationId);
   recordWorkerCapacitySaturationMetric(context.metricsCollector, context.registry);
   // The slot this result freed can take a task that fell back to the
@@ -558,10 +558,9 @@ function onActivityHeartbeatMessage(
   // Update persisted storage record and deadline tracker with the same
   // deadline the registry computed, so all three stay in sync across
   // restarts and visibility scans.
-  context.deadlineTracker.remove(operationId);
-  context.deadlineTracker.add({ operationId, deadline: newDeadline });
-
   const attemptToken = task.attemptToken;
+  watchAttempt(context, { operationId, attemptToken }, newDeadline);
+
   void withRetry(async () => {
     // Guard: if the task completed or was reassigned during the async gap,
     // skip the write to avoid resurrecting or corrupting another worker's record.

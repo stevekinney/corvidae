@@ -17,11 +17,13 @@ import {
   readyAgent,
   type BureauStub,
 } from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { copyIdentifierOf, copySeedOf } from './agent-copy.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
 
 const copy = AGENT_EDITOR_COPY;
+const CONNECTED = { name: 'anthropic', hasKey: true, connected: true };
 
 let stub: BureauStub | undefined;
 
@@ -62,15 +64,22 @@ function bureau(
   source: AgentDetail | (() => never),
   catalog = catalogFixture(),
   handlers: Record<string, (params: Record<string, unknown>) => unknown> = {},
+  options: Parameters<typeof installBureauStub>[1] = {},
 ): BureauStub {
-  stub = installBureauStub({
-    'bureau.agents.catalog': () => catalog,
-    'bureau.agents.definitions.get': typeof source === 'function' ? source : () => source,
-    'bureau.agents.definitions.revisions': () => ({ revisions: [] }),
-    'bureau.agents.versions.list': () => ({ versions: [] }),
-    'bureau.agents.definitions.create': (params) => ({ id: String(params['id']), hash: 'created' }),
-    ...handlers,
-  });
+  stub = installBureauStub(
+    {
+      'bureau.agents.catalog': () => catalog,
+      'bureau.agents.definitions.get': typeof source === 'function' ? source : () => source,
+      'bureau.agents.definitions.revisions': () => ({ revisions: [] }),
+      'bureau.agents.versions.list': () => ({ versions: [] }),
+      'bureau.agents.definitions.create': (params) => ({
+        id: String(params['id']),
+        hash: 'created',
+      }),
+      ...handlers,
+    },
+    options,
+  );
   return stub;
 }
 
@@ -381,6 +390,102 @@ describe('Duplicate, on the new agent page', () => {
     expect(
       calls.callsTo('bureau.agents.definitions.create')[0]?.params['definition'],
     ).toMatchObject({ model: 'anthropic/claude-sonnet-5', tools: ['lookup-order'] });
+  });
+
+  describe('of a Codex agent while Codex lists no models (COR-3265)', () => {
+    let restoreFetch: (() => void) | undefined;
+    beforeEach(() => {
+      restoreFetch = installFetchImplementation(async (input) =>
+        String(input instanceof Request ? input.url : input).endsWith('/host/codex/models')
+          ? Response.json({ enabled: true, models: [] })
+          : new Response('Not found', { status: 404 }),
+      );
+    });
+    afterEach(() => {
+      stub?.restore();
+      stub = undefined;
+      restoreFetch?.();
+    });
+
+    const codexAgent = (billing?: 'plan') =>
+      readyAgent({
+        definition: {
+          ...readyAgent().definition!,
+          model: 'codex/gpt-5',
+          tools: [],
+          codex: { workingDirectory: '/work', ...(billing === undefined ? {} : { billing }) },
+        },
+      });
+
+    test('saves with the payer, the model and the source it was copied from', async () => {
+      const calls = bureau(
+        codexAgent('plan'),
+        catalogFixture(),
+        {},
+        { passThrough: true, hostProviders: [CONNECTED] },
+      );
+      const { findByRole, findByTestId, queryByText } = copyOf('researcher');
+      // The control for a copy whose payer isn't in use: this one's is.
+      await findByTestId('agent-try-provider');
+      const save = await findByRole('button', { name: copy.createAction });
+      await findByRole('combobox', { name: /^Model/ });
+      expect(queryByText('Codex needs setup')).toBeNull();
+      await fireEvent.click(save);
+      await waitFor(() => expect(router.pathname).toBe('/agents/researcher-copy'));
+      expect(calls.callsTo('bureau.agents.definitions.create')[0]?.params).toMatchObject({
+        id: 'researcher-copy',
+        copyOf: 'researcher',
+        definition: {
+          model: 'codex/gpt-5',
+          codex: { workingDirectory: '/work', billing: 'plan' },
+        },
+      });
+    });
+
+    test('warns that the copy can’t run while its payer isn’t in use, and can still be saved', async () => {
+      const message =
+        'This agent is set to use your ChatGPT plan, but Codex isn’t using it now. Sign in with ChatGPT to run it.';
+      bureau(
+        {
+          ...codexAgent('plan'),
+          state: 'invalid',
+          problem: {
+            code: 'needs-setup',
+            message,
+            issues: [{ path: 'codex.billing', message }],
+          },
+        },
+        catalogFixture(),
+        {},
+        { passThrough: true, hostProviders: [CONNECTED] },
+      );
+      const { findByRole, findByTestId, getByRole, queryByTestId } = copyOf('researcher');
+      const notice = await findByTestId('agent-codex-setup');
+      expect(notice.textContent).toContain('Codex needs setup');
+      expect(notice.textContent).toContain(message);
+      expect(notice.textContent).toContain('You can still save this copy');
+      expect(getByRole('link', { name: 'Open model settings' }).getAttribute('href')).toBe(
+        '/settings/models',
+      );
+      const model = (await findByRole('combobox', { name: /^Model/ })) as HTMLSelectElement;
+      expect(model.selectedOptions[0]?.textContent?.trim()).toBe('GPT 5');
+      // A provider is connected, but not the payer this copy would run on.
+      expect(queryByTestId('agent-try-provider')).toBeNull();
+
+      await fireEvent.click(await findByRole('button', { name: copy.createAction }));
+      await waitFor(() => expect(router.pathname).toBe('/agents/researcher-copy'));
+    });
+
+    test('still waits for Codex when the agent copied names no payer', async () => {
+      const calls = bureau(codexAgent(), catalogFixture(), {}, { passThrough: true });
+      const { findByText, getByRole } = copyOf('researcher');
+      await findByText('Codex needs setup');
+      const save = getByRole('button', { name: copy.createAction }) as HTMLButtonElement;
+      expect(save.disabled).toBe(true);
+      // Enter in a field submits the form without the button.
+      await fireEvent.submit(document.getElementById('agent-name')!.closest('form')!);
+      expect(calls.callsTo('bureau.agents.definitions.create')).toEqual([]);
+    });
   });
 
   test('says so when the agent to copy cannot be read, and offers to try again', async () => {

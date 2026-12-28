@@ -6,15 +6,17 @@
  */
 import { openBungalow, type Bungalow, type OpenBungalowOptions } from '@lostgradient/bungalow';
 import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
+import { PINNED_CODEX_VERSION } from '@lostgradient/codex-app-server';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createToolbox } from 'armorer';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import * as codexProcess from './codex-process.ts';
 import { startHost, type Host } from './host.ts';
 
 const homes: string[] = [];
@@ -115,7 +117,19 @@ async function setup(capabilities?: Bungalow['capabilities']) {
     return generate({ conversation, step: 0, toolbox: createToolbox([]) });
   };
   const responses = () => planRequests.filter((path) => path.endsWith('/responses'));
-  return { host, issuer, planRequests, responses, answers, call };
+  return { host, home, issuer, planRequests, responses, answers, call };
+}
+
+/** Signs `host` in with ChatGPT through the issuer's fake. */
+async function signIn(host: Host, issuer: Awaited<ReturnType<typeof createFakeIssuer>>) {
+  const started = await fetch(new URL('/host/chatgpt/sign-in', host.url), { method: 'POST' });
+  expect(started.status).toBe(200);
+  const { authorizationUrl } = (await started.json()) as { authorizationUrl: string };
+  const url = new URL(authorizationUrl);
+  const query = issuer.authorize(url);
+  const redirect = new URL(url.searchParams.get('redirect_uri') ?? '');
+  const callback = await fetch(`${redirect.origin}${redirect.pathname}?${query}`);
+  expect(callback.status).toBe(200);
 }
 
 describe('a hosted home that can still keep a local credential', () => {
@@ -153,14 +167,7 @@ describe('a hosted home that can still keep a local credential', () => {
 describe('a local home', () => {
   test('a removed entitlement between listing and dispatch stops the call with no request and no key', async () => {
     const { host, issuer, responses, answers, call } = await setup();
-    const started = await fetch(new URL('/host/chatgpt/sign-in', host.url), { method: 'POST' });
-    expect(started.status).toBe(200);
-    const { authorizationUrl } = (await started.json()) as { authorizationUrl: string };
-    const url = new URL(authorizationUrl);
-    const query = issuer.authorize(url);
-    const redirect = new URL(url.searchParams.get('redirect_uri') ?? '');
-    const callback = await fetch(`${redirect.origin}${redirect.pathname}?${query}`);
-    expect(callback.status).toBe(200);
+    await signIn(host, issuer);
     const rows = () =>
       host.bureau.models.catalog().descriptors.filter((row) => row.provider === 'chatgpt');
     await waitUntil(() => rows().some((row) => row.availability === 'available'));
@@ -183,5 +190,125 @@ describe('a local home', () => {
     await waitUntil(() => rows().every((row) => row.availability === 'unavailable'));
     const status = await fetch(new URL('/host/chatgpt', host.url));
     expect(await status.json()).toMatchObject({ signedIn: false });
+  });
+});
+
+/** COR-3265: what each Codex agent says after a change, with nothing asked of Settings or Codex. */
+describe('who pays for the Codex agents', () => {
+  const spies: Array<{ mockRestore(): void }> = [];
+  afterEach(() => {
+    for (const spy of spies.splice(0)) spy.mockRestore();
+  });
+
+  /** An agent's file, naming who pays for it or no one. */
+  const agentFile = (workingDirectory: string, billing?: string) =>
+    [
+      '---',
+      'name: Codex agent',
+      'model: codex/gpt-5',
+      'codex:',
+      `  workingDirectory: ${workingDirectory}`,
+      ...(billing === undefined ? [] : [`  billing: ${billing}`]),
+      '---',
+      'Work.',
+      '',
+    ].join('\n');
+
+  test('follows a sign-in, a sign-out, and a key added or removed', async () => {
+    // No Codex process: the version it would answer, and a client that lists one model.
+    spies.push(
+      spyOn(codexProcess, 'executableVersion').mockResolvedValue(PINNED_CODEX_VERSION),
+      spyOn(codexProcess, 'startCodexClient').mockResolvedValue({
+        listModels: async () => ({
+          data: [{ model: 'gpt-5', displayName: 'GPT-5', hidden: false }],
+          nextCursor: null,
+        }),
+        close: async () => undefined,
+        closed: Promise.resolve(),
+      } as unknown as Awaited<ReturnType<typeof codexProcess.startCodexClient>>),
+    );
+    const realFetch = globalThis.fetch;
+    const answering = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      return url.startsWith('https://api.openai.com')
+        ? Response.json({ object: 'list', data: [{ id: 'gpt-4.1', object: 'model' }] })
+        : realFetch(input, init);
+    };
+    spies.push(
+      spyOn(globalThis, 'fetch').mockImplementation(
+        Object.assign(answering, { preconnect: realFetch.preconnect }),
+      ),
+    );
+    const { host, home, issuer } = await setup();
+    const installed = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin');
+    await mkdir(installed, { recursive: true });
+    await writeFile(join(installed, 'codex'), '', { mode: 0o755 });
+    await mkdir(join(home, 'agents'), { recursive: true });
+    await writeFile(join(home, 'agents', 'open.md'), agentFile(home));
+    await writeFile(join(home, 'agents', 'planned.md'), agentFile(home, 'plan'));
+    await writeFile(join(home, 'agents', 'keyed.md'), agentFile(home, 'api-key'));
+    await host.bureau.agents.refresh();
+
+    const ask = async (method: string, params: object) => {
+      const answered = await fetch(new URL('/bureau/jsonrpc', host.url), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      });
+      const { result } = (await answered.json()) as { result: Record<string, unknown> };
+      return result;
+    };
+    const ids = ['open', 'planned', 'keyed'];
+    /** The agents that can run, by the listing and by each one's own detail. */
+    const ready = async () => {
+      const { agents } = (await ask('bureau.agents.definitions.list', {})) as {
+        agents: { id: string; state: string }[];
+      };
+      const listed = ids.filter((id) => agents.find((agent) => agent.id === id)?.state === 'ready');
+      const detailed: string[] = [];
+      for (const id of ids) {
+        const detail = await ask('bureau.agents.definitions.get', { id });
+        if (detail['state'] === 'ready') detailed.push(id);
+      }
+      return { listed, detailed };
+    };
+    const become = async (expected: string[], name: string) => {
+      const wanted = JSON.stringify({ listed: expected, detailed: expected });
+      await waitUntil(async () => JSON.stringify(await ready()) === wanted, { message: name });
+    };
+    const changeKey = async (method: 'PUT' | 'DELETE') => {
+      const listed = await fetch(new URL('/host/providers', host.url));
+      const { configurationRevision } = (await listed.json()) as {
+        configurationRevision: string | null;
+      };
+      const answered = await fetch(new URL('/host/providers/openai', host.url), {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          ...(method === 'PUT' ? { apiKey: 'sk-test-made-up' } : {}),
+          operationId: crypto.randomUUID(),
+          expectedRevision: configurationRevision,
+        }),
+      });
+      expect(answered.status).toBe(200);
+    };
+    const signOut = async () => {
+      const answered = await fetch(new URL('/host/chatgpt', host.url), { method: 'DELETE' });
+      expect(answered.status).toBeLessThan(300);
+    };
+
+    await become([], 'no account');
+    await signIn(host, issuer);
+    await become(['open', 'planned'], 'signed in');
+    await changeKey('PUT');
+    await become(['open', 'planned'], 'a key added beside the plan');
+    await signOut();
+    await become(['open', 'keyed'], 'signed out, with a key');
+    await changeKey('DELETE');
+    await become([], 'the key removed');
+    await changeKey('PUT');
+    await become(['open', 'keyed'], 'a key added');
+    await signIn(host, issuer);
+    await become(['open', 'planned'], 'signed in beside a key');
   });
 });

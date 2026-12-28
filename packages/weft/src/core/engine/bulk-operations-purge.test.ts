@@ -9,9 +9,9 @@ import { rejectionOf, throwingRejectionOf } from '@lostgradient/testing/promise-
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import type { ServeOptions } from '../../server/index.ts';
 import { minimalServerContext } from '../../server/runtime/server-context.test-support.ts';
+import { taskDispatchFromLedgerRecord } from '../../server/runtime/task-dispatch-envelope.ts';
 import { cancelTask, dispatchTaskImpl } from '../../server/runtime/task-dispatch.ts';
 import { handleTaskHeartbeatRequest } from '../../server/runtime/task-polling.ts';
-import { taskDispatchFromLedgerRecord } from '../../server/runtime/task-reconciliation.ts';
 import { applyWorkerTaskResult } from '../../server/runtime/task-result-application.ts';
 import { recordTaskResultDelivery } from '../../server/runtime/task-result-delivery-recorder.ts';
 import { KEYS } from '../../storage/keys.ts';

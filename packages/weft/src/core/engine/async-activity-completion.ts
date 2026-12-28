@@ -67,6 +67,7 @@ import {
   type PendingAsyncActivityResolution,
 } from './async-activity-records.ts';
 import { stageAtomicWorkflowCommitSideEffects } from './checkpoint-side-effects.ts';
+import type { AfterRegister } from './first-enqueue.ts';
 import { clearDeferredInFlightOperation } from './in-flight-operation.ts';
 import type { EngineInternals } from './internals.ts';
 import { commitWhileRunIsLive } from './live-run-write.ts';
@@ -106,9 +107,9 @@ export class AsyncActivityDeferral extends Error {
    * instead of parking — the activity attempt fails visibly rather than
    * leaving a registered token with no corresponding task.
    */
-  readonly afterRegister: (() => Promise<void>) | undefined;
+  readonly afterRegister: AfterRegister | undefined;
 
-  constructor(token: string, afterRegister?: () => Promise<void>) {
+  constructor(token: string, afterRegister?: AfterRegister) {
     super(
       `Activity deferred to out-of-band completion (token "${token}"). ` +
         'Complete it via engine.completeAsyncActivity(token, result) or ' +
@@ -180,11 +181,10 @@ export async function parkDeferredAsyncActivity(
     createdAt: internals.options.getNow(),
     ...details,
   });
-  // Strictly after registration, and not for a run that ended first: see
-  // `AsyncActivityDeferral.afterRegister`'s doc comment. A throw here propagates
-  // instead of parking, so the caller observes a failed attempt rather than a
-  // registered token nothing will ever resolve.
-  if (registered) await deferral.afterRegister?.();
+  // Strictly after registration, and not for a run that ended first: see `afterRegister`'s doc
+  // comment. A throw here propagates instead of parking, so the caller observes a failed attempt
+  // rather than a registered token nothing will ever resolve.
+  if (registered) await deferral.afterRegister?.(registered.firstStored);
   return new Promise<never>(() => {});
 }
 

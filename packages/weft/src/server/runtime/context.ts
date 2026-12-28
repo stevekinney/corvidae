@@ -19,6 +19,7 @@ import type { createLiveOperationRegistry, createLiveRestBindings } from '../res
 import type { TaskQueue } from '../task-queue.ts';
 import type { WatchEventFeed } from '../watch-event-feed-backend.ts';
 import type { WorkflowEventFeed } from '../workflow-event-feed.ts';
+import type { TaskHold } from './task-holds.ts';
 
 /**
  * Startup task-ledger recovery gate (WFT-23). `ready` resolves once every
@@ -90,6 +91,8 @@ export interface ServerContext {
   readonly pendingTimers: Set<ReturnType<typeof setTimeout>>;
   /** In-memory min-heap for inflight task deadlines, avoiding full storage scans on each visibility tick. */
   readonly deadlineTracker: DeadlineTracker;
+  /** The run each tracked operationId is tracked for — see `task-holds.ts`. */
+  readonly taskHolds: Map<string, TaskHold>;
   readonly liveOperationRegistry: ReturnType<typeof createLiveOperationRegistry>;
   readonly liveRestBindings: ReturnType<typeof createLiveRestBindings>;
   readonly supportedAuthenticationSchemes: ReadonlySet<OpenApiSecuritySchemeName>;
