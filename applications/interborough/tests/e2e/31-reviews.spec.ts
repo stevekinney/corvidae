@@ -1794,22 +1794,14 @@ test('/reviews says a remote agent asked, after the rest, and links neither its 
 for (const [settled, settle] of [
   [
     'answered in another session',
-    async (request: APIRequestContext, id: string) => {
-      await bureauCall(request, 'bureau.reviews.resolve', { id, decision: 'deny' });
+    async (request: APIRequestContext, { review }: { review: string }) => {
+      await bureauCall(request, 'bureau.reviews.resolve', { id: review, decision: 'deny' });
     },
   ],
   [
     'canceled',
-    async (request: APIRequestContext, id: string) => {
-      await shareOverA2A(request, { 'demo:tool-runner': false });
-      await expect
-        .poll(async () => {
-          const list = (await bureauCall(request, 'bureau.reviews.list', {})) as {
-            reviews: Array<{ id: string }>;
-          };
-          return list.reviews.some((review) => review.id === id);
-        })
-        .toBe(false);
+    async (request: APIRequestContext, { task }: { task: string }) => {
+      await bureauCall(request, 'bureau.tasks.cancel', { taskId: task });
     },
   ],
 ] as const) {
@@ -1841,7 +1833,7 @@ for (const [settled, settle] of [
       await resizeAndSettle(page, { width: 1280, height: 900 });
       await page.goto(inboxAt(review));
       await expect(paneOf(page).getByRole('button', { name: 'Deny', exact: true })).toBeVisible();
-      await settle(request, review.id);
+      await settle(request, { review: review.id, task: task.id });
 
       await approveReview(paneOf(page));
 
