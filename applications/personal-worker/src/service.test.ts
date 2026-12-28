@@ -661,6 +661,28 @@ describe('what install changes, refuses and says', () => {
     expect(result.errors).not.toMatch(/\brun needs\b|corvidae-worker run\b/);
   });
 
+  test.each([
+    ['unpaired', { paired: false, connected: false }, values, 'Pairing: not paired'],
+    ['not connected', { connected: false }, values, 'openai: Not connected. Run connect.'],
+    [
+      'the other provider',
+      {},
+      ['--provider', 'chatgpt', '--model', 'key-model'],
+      'chatgpt: Not connected. Run connect.',
+    ],
+    ['an empty engine key', {}, withEngine, 'That is not an engine key. Nothing changed.'],
+    ['a held home', { held: true }, values, 'The home is held by process'],
+  ])('%s is refused in words that fit install', async (_name, state, argumentList, message) => {
+    const world = createWorld();
+    const home = await world.home(state);
+    const guard =
+      'held' in state ? await acquireGuard(join(home.path, 'instance.lock')) : undefined;
+    const result = await world.service(['install', ...argumentList], home.path, { key: '' });
+    await guard?.release();
+    expect(result.errors).toContain(message);
+    expect(result.errors).not.toMatch(/\brun needs\b|corvidae-worker run\b/);
+  });
+
   test('a home reached through a link is named by its real path, so either installs it', async () => {
     const world = createWorld();
     const home = await world.home();
