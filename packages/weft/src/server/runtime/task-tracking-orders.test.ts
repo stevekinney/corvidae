@@ -42,6 +42,7 @@ import {
   TASK,
   WORKER,
 } from './task-tracking.test-support.ts';
+import { handleWorkerWebSocketMessage } from './websocket-worker.ts';
 import { cancelTasksOfCancelledRun } from './workflow-cancel-propagation.ts';
 
 afterEach(disposeServers);
@@ -248,6 +249,43 @@ describe('a claim', () => {
     expect(await server.stored()).toEqual(newlyLeased);
   });
 
+  it('of a polled hint gives the Worker nothing when an offer has met the new task meanwhile', async () => {
+    const server = new Server();
+    const { context, options } = server;
+    await server.store(queued('old'));
+    const hint = server.queueHint('old');
+    await server.pollHint();
+    const commit = server.holdNextCommit('after');
+    const claimed = markTaskClaimedByLongPollWorker(context, options, hint);
+    await commit.reached;
+    await server.store(queued('new'));
+    await server.offer();
+    commit.resume();
+
+    expect(await claimed).toBeNull();
+    await waitUntil(() => context.taskQueue.pendingCount('default') === 1, {
+      message: 'the new task to be offered',
+    });
+    expect(server.tracked()).toEqual({ ...NOTHING_TRACKED, run: 'new', queue: true });
+  });
+
+  it('of a polled hint is not ended by a sweep that sees the task still waiting', async () => {
+    const server = new Server();
+    const { context, options } = server;
+    await server.store(queued('new'));
+    const hint = server.queueHint('new');
+    await server.pollHint();
+    const commit = server.holdNextCommit('before');
+    const claimed = markTaskClaimedByLongPollWorker(context, options, hint);
+    await commit.reached;
+    await reconcileOrphanedRecords(context, options, () => {});
+    commit.resume();
+
+    const claim = await claimed;
+    expect(claim).not.toBeNull();
+    expect(server.tracked()).toMatchObject({ run: 'new', attempt: claim?.attemptToken });
+  });
+
   it('of a polled hint that fails tracks nothing, and offers the task there is', async () => {
     const server = new Server();
     const { context, options } = server;
@@ -309,6 +347,102 @@ describe('an attempt past its deadline', () => {
       expect(server.tracked()).toEqual(NOTHING_TRACKED);
     });
   }
+
+  it('is looked at again when the ledger cannot be read, or a sweep is at work on it', async () => {
+    const server = new Server('socket');
+    const { context, options, storage } = server;
+    await server.holdOldTask();
+    const read = storage.get.bind(storage);
+    storage.get = () => Promise.reject(new Error('storage down'));
+    await scanExpiredTasks(context, options, () => {});
+    expect(server.tracked()).toMatchObject({ attempt: 'old-attempt', deadline: 2_000 });
+
+    storage.get = read;
+    context.processingOperations.add(TASK);
+    await scanExpiredTasks(context, options, () => {});
+    expect(server.tracked()).toMatchObject({ attempt: 'old-attempt', deadline: 2_000 });
+  });
+});
+
+it("an old lease that runs out leaves the new task's entry in the workflow index", async () => {
+  for (const isRestarted of [false, true]) {
+    const server = new Server('socket');
+    await server.holdOldTask();
+    if (isRestarted) server.restartAfterCommit('queued');
+    const cleaned: string[] = [];
+
+    await scanExpiredTasks(server.context, server.options, (id) => cleaned.push(id));
+
+    expect(cleaned).toEqual(isRestarted ? [] : [TASK]);
+  }
+});
+
+it('a cancel of the old run sends nothing to the Worker that has the new task by then', async () => {
+  const server = new Server('socket');
+  const { context, options } = server;
+  await server.holdOldTask({ ...leased, leaseDeadline: NEW_DEADLINE });
+  server.restartAfterCommit('cancelling');
+
+  expect(await cancelTask(context, options, TASK)).toBe(true);
+
+  expect(server.sent).toEqual([]);
+});
+
+it("a socket Worker's heartbeat moves its attempt's deadline", async () => {
+  const server = new Server('socket');
+  const { context, options } = server;
+  await server.holdOldTask();
+  const attempt = { operationId: TASK, attemptToken: leased.attemptToken };
+  const message = JSON.stringify({ type: 'activityHeartbeat', workerId: WORKER, ...attempt });
+  const data = { pathname: '/v1/tasks/default/stream', workerId: WORKER, workerRegistered: true };
+
+  handleWorkerWebSocketMessage(context, options, { data, send() {} } as never, message, () => {});
+
+  expect(server.tracked().deadline).toBeGreaterThan(leased.leaseDeadline);
+});
+
+describe('an offer', () => {
+  it('gives out nothing from a server that stops', async () => {
+    const server = new Server('socket');
+    await server.store(queued('new'));
+    server.context.stopping = true;
+
+    await server.offer();
+
+    expect(await server.stored()).toEqual(queued('new'));
+  });
+
+  it('leaves a retry that is still backing off to its timer', async () => {
+    const server = new Server();
+    await server.store({ ...queued('new'), availableAt: NEW_DEADLINE });
+
+    await server.offer();
+
+    expect(server.tracked()).toEqual(NOTHING_TRACKED);
+  });
+
+  it('puts the new hint in the queue, also when the old one got there first', async () => {
+    for (let turns = -20; turns < 20; turns++) {
+      const server = new Server();
+      const { context, options } = server;
+      await server.store(queued('old'));
+      const read = server.holdNextRead();
+      const old = dispatchTaskImpl(context, options, taskDispatchFromLedgerRecord(queued('old')), {
+        redispatch: true,
+      });
+      await read.reached;
+      await server.store(queued('new'));
+
+      const offered = holdBack(turns).then(() => server.offer());
+      await holdBack(-turns);
+      read.resume();
+      await Promise.all([old, offered]);
+
+      await waitUntil(() => context.taskQueue.peekPending('default')[0]?.input === 'new', {
+        message: 'the new hint to be in the queue',
+      });
+    }
+  });
 });
 
 it('a heartbeat for an attempt that nothing tracks puts it under watch until its deadline', async () => {

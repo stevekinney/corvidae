@@ -442,8 +442,7 @@ export async function registerPendingAsyncActivity(
   const { key, value, operation } = buildPersistPendingAsyncActivityOperation(pending);
   const outcome: { firstStored?: ConditionalBatchCondition } = {};
   const confirm = () => (outcome.firstStored = { key, expectedValue: value });
-  const mayBeFirst =
-    !alreadyRegistered && isFirstExecutionOfRun(internals, workflowId, workflowExecutionToken);
+  const mayBeFirst = isFirstExecutionOfRun(internals, workflowId, workflowExecutionToken);
   const registered = await commitWhileRunIsLive(
     internals,
     pending,

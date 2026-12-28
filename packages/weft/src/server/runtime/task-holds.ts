@@ -78,7 +78,6 @@ export function trackAttempt(
       workflowRevision,
     );
   }
-  context.deadlineTracker.remove(operationId);
   if (deadline !== undefined) context.deadlineTracker.add({ operationId, deadline });
   const hold = { workflowExecutionToken, attemptToken, ...(claiming && { claiming }) };
   context.taskHolds.set(operationId, hold);
@@ -92,7 +91,6 @@ export function trackHint(
   place: () => boolean,
 ): boolean {
   if (context.registry.isAssigned(operationId) || !place()) return false;
-  context.deadlineTracker.remove(operationId);
   context.taskHolds.set(operationId, { workflowExecutionToken });
   return true;
 }

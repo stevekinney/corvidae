@@ -551,10 +551,9 @@ export async function offerQueuedTask(
   // Recovery can track an older task than the one this would read before it ends.
   await awaitTaskLedgerRecoveryReady(context, operationId);
   if (context.stopping) return;
-  const { record, hold } = await readTask(context, options.engine.storage, operationId);
-  if (record === null || hold !== undefined) return;
+  const { record } = await readTask(context, options.engine.storage, operationId);
   // A retry that is still backing off has its own timer.
-  if (record.state !== 'queued' || record.availableAt > Date.now()) return;
+  if (record?.state !== 'queued' || record.availableAt > Date.now()) return;
   await dispatchTaskImpl(context, options, taskDispatchFromLedgerRecord(record), {
     redispatch: true,
   });

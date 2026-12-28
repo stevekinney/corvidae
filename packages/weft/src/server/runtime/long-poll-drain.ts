@@ -29,7 +29,7 @@ import {
   offerQueuedTaskInBackground,
   webSocketWorkerCanTake,
 } from './task-dispatch.ts';
-import { currentTaskHold, endTracking, readTask, trackHint } from './task-holds.ts';
+import { readTask, trackHint } from './task-holds.ts';
 import { recordTaskBacklogMetric } from './task-metrics.ts';
 
 /**
@@ -100,8 +100,7 @@ async function moveOneHint(
   if (withdrawn === undefined) return false;
   recordTaskBacklogMetric(context.metricsCollector, context.taskQueue);
 
-  const { operationId, workflowExecutionToken } = withdrawn.task;
-  endTracking(context, operationId, currentTaskHold(context, operationId));
+  const { operationId } = withdrawn.task;
   let dispatched = false;
   try {
     const { record } = await readTask(context, options.engine.storage, operationId);
@@ -111,8 +110,7 @@ async function moveOneHint(
     if (record === null || record.state !== 'queued') return true;
     dispatched = await dispatchTaskImpl(context, options, taskDispatchFromLedgerRecord(record), {
       redispatch: true,
-      // The hint cannot go back for a task that has replaced its own.
-      longPollFallback: record.workflowExecutionToken !== workflowExecutionToken,
+      longPollFallback: false,
     });
   } catch (error) {
     console.error(`[weft] Failed to move long-poll task "${operationId}" to a worker:`, error);

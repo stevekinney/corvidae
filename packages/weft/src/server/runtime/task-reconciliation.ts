@@ -32,7 +32,7 @@ import {
   tellParkedWorkflow,
 } from './remote-activity-result-bridge.ts';
 import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
-import { scheduleDelayedDispatch, webSocketWorkerCanTake } from './task-dispatch.ts';
+import { scheduleDelayedDispatch } from './task-dispatch.ts';
 import {
   currentTaskHold,
   endAttempt,
@@ -205,14 +205,7 @@ function redispatchAvailableQueuedRecord(
   decoded: RemoteTaskQueued,
 ): void {
   if (context.registry.isAssigned(decoded.operationId)) return;
-  if (context.taskQueue.isTracked(decoded.operationId)) {
-    // It waits for a poll. A connected Worker can have lost a race for it that another server won
-    // and then gave up, after which nothing else tells that Worker of it.
-    if (webSocketWorkerCanTake(context, decoded.queue, decoded)) {
-      drainLongPollQueueInBackground(context, options, decoded.queue);
-    }
-    return;
-  }
+  if (context.taskQueue.isTracked(decoded.operationId)) return;
   scheduleDelayedDispatch(context, options, taskDispatchFromLedgerRecord(decoded), 0);
 }
 
@@ -461,6 +454,11 @@ export async function reconcileOrphanedRecords(
       }
     }
     recordTaskStaleHeartbeatMetric(context.metricsCollector, staleHeartbeatCount);
+    // A connected Worker can have lost a race for a task that another server won and then gave up.
+    // The task waits for a poll here, and nothing else tells that Worker of it.
+    for (const queue of new Set(context.registry.getAll().map((worker) => worker.queue))) {
+      drainLongPollQueueInBackground(context, options, queue);
+    }
   } catch (error) {
     console.error('[weft] Reconciliation scanner error:', error);
   } finally {

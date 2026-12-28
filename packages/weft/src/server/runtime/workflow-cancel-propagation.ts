@@ -22,11 +22,11 @@ export function cancelTasksOfCancelledRun(
   const operationIds = context.workflowOperations.get(workflowId);
   if (operationIds === undefined) return;
 
-  const endedRun = getEndedRun(event);
+  // A run stored before runs had tokens names none, and then neither do its tasks.
+  const ofRun = { workflowExecutionToken: getEndedRun(event) };
   for (const operationId of operationIds) {
     const hold = currentTaskHold(context, operationId);
-    const ofRun = endedRun === undefined ? hold : { workflowExecutionToken: endedRun };
-    if (ofRun !== undefined && hold !== undefined && isOfAnotherRun(hold, ofRun)) continue;
+    if (hold !== undefined && isOfAnotherRun(hold, ofRun)) continue;
     operationIds.delete(operationId);
     context.operationToWorkflow.delete(operationId);
     void cancelTask(context, options, operationId, 'Workflow cancelled', ofRun).catch(
