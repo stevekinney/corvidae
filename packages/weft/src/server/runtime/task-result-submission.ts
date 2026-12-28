@@ -6,14 +6,15 @@ import {
   type RemoteTaskRecord,
 } from '../../core/task-ledger/task-ledger.ts';
 import type { ServeOptions } from '../index.ts';
+import { respondToGuardedTask, taskLedgerGuard } from '../task-commit-guard.ts';
 import type { ServerContext } from './context.ts';
 import { releaseLongPollAttempt } from './long-poll-release.ts';
-import type {
-  TaskLedgerCompletionFailureReason,
-  TaskResultDisposition,
-} from './task-ledger-completion.ts';
+import type { TaskLedgerCompletionFailureReason } from './task-ledger-completion.ts';
 import { readAuthorizedTaskBody } from './task-request-body.ts';
-import { applyWorkerTaskResult } from './task-result-application.ts';
+import {
+  applyWorkerTaskResult,
+  type TaskResultApplicationResult,
+} from './task-result-application.ts';
 import {
   authorizeTaskResultForCurrentAttempt,
   currentAttemptFromLedgerRecord,
@@ -184,6 +185,19 @@ function isLongPollCompletionAuthorized(
   return { ok: true };
 }
 
+function answerGuard(
+  options: ServeOptions,
+  { workerId }: ValidatedTaskResult,
+  principal: Principal | undefined,
+) {
+  return taskLedgerGuard(options, {
+    operation: 'answer',
+    principal,
+    workerId,
+    transport: 'long-poll',
+  });
+}
+
 /**
  * Apply a validated task result through the shared result-application
  * implementation (`applyWorkerTaskResult`, COR-240 acceptance criterion 12),
@@ -195,10 +209,8 @@ async function applyTaskResult(
   context: ServerContext,
   options: ServeOptions,
   result: ValidatedTaskResult,
-): Promise<
-  | { ok: true; disposition: TaskResultDisposition }
-  | { ok: false; reason: string; reasonCode?: TaskLedgerCompletionFailureReason }
-> {
+  principal: Principal | undefined,
+): Promise<TaskResultApplicationResult> {
   const { operationId, status, value, error } = result;
 
   const applied = await applyWorkerTaskResult(
@@ -212,14 +224,9 @@ async function applyTaskResult(
       ...(status !== 'completed' && error !== undefined ? { error } : {}),
     },
     result.workerId,
+    answerGuard(options, result, principal),
   );
-  if (!applied.ok) {
-    return {
-      ok: false,
-      reason: applied.reason,
-      ...(applied.reasonCode !== undefined ? { reasonCode: applied.reasonCode } : {}),
-    };
-  }
+  if (!applied.ok) return applied;
 
   releaseLongPollAttempt(context, applied.disposition, result.attemptToken, {
     operationId,
@@ -308,8 +315,9 @@ async function applyOversizedTaskResult(
   context: ServerContext,
   options: ServeOptions,
   result: ValidatedTaskResult,
+  principal: Principal | undefined,
   payloadError: NonNullable<ReturnType<typeof taskResultPayloadSizeError>>,
-): Promise<void> {
+): Promise<Response> {
   const rejected = await applyWorkerTaskResult(
     options,
     context.metricsCollector,
@@ -320,7 +328,9 @@ async function applyOversizedTaskResult(
       error: payloadError.message,
     },
     result.workerId,
+    answerGuard(options, result, principal),
   );
+  if (isUnchecked(rejected)) return respondToGuardedTask('unavailable', 'answer');
   // Release before the history write: a retry committed once the dead letter
   // is durable is dispatched at once, and is refused while the id is held.
   if (rejected.ok) {
@@ -341,11 +351,22 @@ async function applyOversizedTaskResult(
           reason: `${payloadError.message} — ${rejected.reason}`,
         },
   );
-  if (rejected.ok) return;
-  console.error(
-    `[weft] Failed to persist oversized task result rejection for task "${result.operationId}":`,
-    rejected.reason,
-  );
+  if (!rejected.ok) {
+    console.error(
+      `[weft] Failed to persist oversized task result rejection for task "${result.operationId}":`,
+      rejected.reason,
+    );
+  }
+  return payloadSizeExceededResponse(payloadError);
+}
+
+/**
+ * Whether the host's `taskCommitGuard` could not say if the answer may be accepted. It is answered
+ * with a 503 that names no submission, and leaves no record of its delivery: the worker keeps an
+ * answer that is rejected by neither, and sends it again.
+ */
+function isUnchecked(applied: TaskResultApplicationResult): boolean {
+  return !applied.ok && applied.guarded?.outcome === 'unavailable';
 }
 
 async function submitValidatedTaskResult(
@@ -353,6 +374,7 @@ async function submitValidatedTaskResult(
   options: ServeOptions,
   result: ValidatedTaskResult,
   queue: string,
+  principal: Principal | undefined,
 ): Promise<Response> {
   const record = decodeRemoteTaskRecord(
     await options.engine.storage.get(taskLedgerKey(result.operationId)),
@@ -379,11 +401,11 @@ async function submitValidatedTaskResult(
     context.payloadSizeMaxBytes,
   );
   if (payloadError !== null) {
-    await applyOversizedTaskResult(context, options, result, payloadError);
-    return payloadSizeExceededResponse(payloadError);
+    return applyOversizedTaskResult(context, options, result, principal, payloadError);
   }
 
-  const applied = await applyTaskResult(context, options, result);
+  const applied = await applyTaskResult(context, options, result, principal);
+  if (isUnchecked(applied)) return respondToGuardedTask('unavailable', 'answer');
   await recordLongPollDelivery(
     options,
     result,
@@ -442,5 +464,5 @@ export async function handleTaskResultRequest(
   if (validated instanceof Response) {
     return validated;
   }
-  return submitValidatedTaskResult(context, options, validated, queue);
+  return submitValidatedTaskResult(context, options, validated, queue, principal);
 }

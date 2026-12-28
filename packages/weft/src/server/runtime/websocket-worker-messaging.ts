@@ -43,6 +43,11 @@ export function closeWorkerSocket(ws: Socket<WebSocketData>, code: number, reaso
   }, 10);
 }
 
+/** Close the socket of a worker whose claim or answer the host's `taskCommitGuard` refused. */
+export function closeRefusedWorkerSocket(ws: Socket<WebSocketData>): void {
+  closeWorkerSocket(ws, WORKER_REGISTRATION_CLOSE_CODE, 'access_refused');
+}
+
 export function rejectRegistration(
   ws: Socket<WebSocketData>,
   code: RegisterErrorMessage['code'],

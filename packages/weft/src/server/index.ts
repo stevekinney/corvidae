@@ -51,6 +51,7 @@ import {
   registerStackDisposers,
   resolveNetworkConfig,
 } from './serve-internals.ts';
+import type { TaskCommitGuard } from './task-commit-guard.ts';
 import type { TaskQueueAuthorizer } from './task-queue-authorization.ts';
 import type { SchedulingPolicy } from './task-queue-types.ts';
 import { TaskQueue } from './task-queue.ts';
@@ -72,6 +73,11 @@ export {
   type EventBroadcastingHandle,
 } from './runtime/event-broadcasting.ts';
 
+export type {
+  TaskCommitDecision,
+  TaskCommitGuard,
+  TaskCommitRequest,
+} from './task-commit-guard.ts';
 export type {
   TaskQueueAuthorizationRequest,
   TaskQueueAuthorizer,
@@ -376,7 +382,7 @@ export interface ServeOptions {
    * manifest is validated and checked for deployment consistency and before
    * registry insertion. Defaults to `undefined`, which accepts every worker
    * that already passed authentication — the behavior before this option
-   * existed.
+   * existed. A promise is awaited, and one that rejects refuses the worker.
    */
   workerAdmissionPolicy?: WorkerAdmissionPolicy;
   /**
@@ -387,6 +393,8 @@ export interface ServeOptions {
    * admits every caller that holds the scope to every queue.
    */
   authorizeTaskQueue?: TaskQueueAuthorizer;
+  /** Gate on each claim and each answer, held in the same write. Unset asks nothing. */
+  taskCommitGuard?: TaskCommitGuard;
   /**
    * Per-run read gate, evaluated after the `workflows:read` scope check, for
    * the operations that read a run other than the one the caller named.

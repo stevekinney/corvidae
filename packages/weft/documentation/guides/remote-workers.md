@@ -439,6 +439,36 @@ The check runs at a WebSocket worker's upgrade and on every long-poll route: ses
 
 The option governs worker routes alone. An operator's own operations, such as listing or draining workers, keep their own scopes.
 
+### Access that can end while a worker is connected
+
+`authorizeTaskQueue` runs once for a WebSocket worker, so a worker whose access ends keeps its socket. When several servers share one storage, the access can also end at another server. Give `serve()` a `taskCommitGuard` to decide again at each claim of a task and at each answer to one.
+
+The guard returns storage conditions, and Weft writes the claim or the answer only while they hold. A change that lands between the guard's read and the write therefore defeats the write, which then reads and asks again or gives up.
+
+```typescript
+import type { TaskCommitGuard } from '@lostgradient/weft';
+import type { Storage } from '@lostgradient/storage';
+
+declare const storage: Storage;
+
+const taskCommitGuard: TaskCommitGuard = async ({ principal, queue }) => {
+  if (queue !== 'billing') return { status: 'accepted' };
+  if (principal.method === 'unauthenticated') return { status: 'refused' };
+  const key = `billing-workers:${principal.subject}`;
+  const expectedValue = await storage.get(key);
+  return expectedValue === null
+    ? { status: 'refused' }
+    : { status: 'accepted', conditions: [{ key, expectedValue }] };
+};
+```
+
+| The guard | A claim | An answer |
+| --- | --- | --- |
+| Refuses | The task stays queued. A WebSocket worker's socket closes, and a long-poll worker gets 403. | The answer is rejected, and a WebSocket worker's socket closes. The task stays leased until its lease ends, and is then offered again. |
+| Throws, because it couldn't read | The task stays queued and the socket stays open. A long-poll worker gets 503. | Nothing is written. A WebSocket worker hears nothing, and a long-poll worker gets 503 and sends the answer again. |
+
+The guard isn't asked about a repeat of an answer that was already accepted, or about a worker confirming a cancellation that's already recorded.
+
 ## The WorkerRegistry
 
 On the server side, `WorkerRegistry` tracks all connected workers and their state:

@@ -17,6 +17,9 @@ import {
   type SchedulingPolicy,
   type ServeOptions,
   type ServeRoutes,
+  type TaskCommitDecision,
+  type TaskCommitGuard,
+  type TaskCommitRequest,
   type TaskDispatch,
   type TaskQueueAuthorizationRequest,
   type TaskQueueAuthorizer,
@@ -108,6 +111,26 @@ const workerAdmissionPolicy: WorkerAdmissionPolicy = (request: WorkerAdmissionRe
 const authorizeTaskQueue: TaskQueueAuthorizer = ({ queue }: TaskQueueAuthorizationRequest) =>
   queue !== 'billing';
 
+// A policy may look its answer up. Nothing but a decision, or a promise of one, is an answer.
+const awaitedAdmissionPolicy: WorkerAdmissionPolicy = async (request) =>
+  workerAdmissionPolicy(request);
+void awaitedAdmissionPolicy;
+// @ts-expect-error a policy that returns nothing admits and refuses nobody.
+const undecidedAdmissionPolicy: WorkerAdmissionPolicy = async () => {};
+void undecidedAdmissionPolicy;
+
+// The guard and its request and decision are nameable from the same entry, and it may be a promise.
+const taskCommitGuard: TaskCommitGuard = async ({ operation, queue }: TaskCommitRequest) => {
+  const decision: TaskCommitDecision =
+    operation === 'claim' && queue === 'billing'
+      ? { status: 'accepted', conditions: [{ key: 'access', expectedValue: new Uint8Array() }] }
+      : { status: 'refused' };
+  return decision;
+};
+// @ts-expect-error a truthy answer is not a decision, as it is for `authorizeTaskQueue`.
+const booleanCommitGuard: TaskCommitGuard = () => true;
+void booleanCommitGuard;
+
 const fullyTypedServeOptions: ServeOptions = {
   host: bunServerHost,
   engine,
@@ -121,6 +144,7 @@ const fullyTypedServeOptions: ServeOptions = {
   prometheusExporter: reexportedExporter,
   workerAdmissionPolicy,
   authorizeTaskQueue,
+  taskCommitGuard,
 };
 void fullyTypedServeOptions;
 

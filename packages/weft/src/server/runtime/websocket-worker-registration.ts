@@ -426,13 +426,15 @@ export async function registerWorker(
   const queue = ws.data.queue ?? 'default';
 
   if (options.workerAdmissionPolicy !== undefined) {
-    const decision = evaluateWorkerAdmissionPolicy(options.workerAdmissionPolicy, {
+    const decision = await evaluateWorkerAdmissionPolicy(options.workerAdmissionPolicy, {
       principal: ws.data.principal,
       workerId: message.workerId,
       queue,
       manifest,
       transport: 'websocket',
     });
+    // The socket can close while the policy decides. There is nobody left to register or refuse.
+    if (ws.readyState !== WebSocket.OPEN) return;
     if (decision.status === 'rejected') {
       rejectAndRecordRegistration(
         context,

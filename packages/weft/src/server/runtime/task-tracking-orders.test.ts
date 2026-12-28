@@ -359,8 +359,8 @@ describe('a claim', () => {
     commit.resume();
 
     const claim = await claimed;
-    expect(claim).not.toBeNull();
-    expect(server.tracked()).toMatchObject({ run: 'new', attempt: claim?.attemptToken });
+    if (claim === null || typeof claim === 'string') throw new Error('the claim was lost');
+    expect(server.tracked()).toMatchObject({ run: 'new', attempt: claim.attemptToken });
   });
 
   it('of a polled hint that fails tracks nothing, and offers the task there is', async () => {

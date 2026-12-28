@@ -16,6 +16,7 @@ import {
 import { workerProtocolIncompatibleMessage } from '../../worker/worker-protocol-incompatible-error.ts';
 import type { ServeOptions } from '../index.ts';
 import type { WebSocketData } from '../json-rpc-websocket-runtime.ts';
+import { taskLedgerGuard } from '../task-commit-guard.ts';
 import { reportActivityHeartbeatAppliedForTesting } from './activity-heartbeat-test-hooks.ts';
 import type { ServerContext } from './context.ts';
 import { drainLongPollQueueInBackground } from './long-poll-drain.ts';
@@ -23,7 +24,10 @@ import { withRetry } from './retry.ts';
 import { currentTaskHold, endTracking, watchAttempt } from './task-holds.ts';
 import type { TaskLedgerCompletionInput } from './task-ledger-completion.ts';
 import { recordWorkerCapacitySaturationMetric } from './task-metrics.ts';
-import { applyWorkerTaskResult } from './task-result-application.ts';
+import {
+  applyWorkerTaskResult,
+  type TaskResultApplicationResult,
+} from './task-result-application.ts';
 import {
   authorizeTaskResultForCurrentAttempt,
   currentAttemptFromInFlightTask,
@@ -31,15 +35,19 @@ import {
   type TaskResultAuthorizationFailure,
 } from './task-result-authorization.ts';
 import {
-  recordTaskResultDelivery,
-  type TaskResultDeliveryAnswer,
-} from './task-result-delivery-recorder.ts';
-import {
   activityHeartbeatDetailsPayloadSizeError,
   taskResultPayloadSizeError,
 } from './task-result-resolution.ts';
+import {
+  recordWebSocketDelivery,
+  rejectTaskResult,
+  resolveTaskResultStatus,
+  sendTaskResultAck,
+  taskResultRejectionMessage,
+} from './websocket-task-result-replies.ts';
 import { WORKER_STREAM_RE } from './websocket-upgrade.ts';
 import {
+  closeRefusedWorkerSocket,
   rejectProtocolMessage,
   rejectRegistration,
   sendWorkerProtocolMessage,
@@ -51,47 +59,6 @@ function isWorkerConnection(pathname: string): boolean {
 }
 
 export { withRetry } from './retry.ts';
-
-/**
- * COR-230, acceptance criterion 13: a worker's `status: 'cancelled'`
- * `taskResult` is passed through as `'cancelled'`, distinctly from
- * `'failed'` — before COR-230 this folded into `'failed'` here, which is
- * exactly the generic-failure conflation criterion 13 exists to eliminate.
- * `commitTaskLedgerCompletion` decides from there whether the ledger has a
- * matching `Cancelling` record to resolve it against, or must normalize it
- * back to a failure itself (no cancellation was ever recorded).
- */
-function resolveTaskResultStatus(message: TaskResultMessage): 'completed' | 'failed' | 'cancelled' {
-  if (message.status === 'completed') return 'completed';
-  if (message.status === 'cancelled') return 'cancelled';
-  return 'failed';
-}
-
-/**
- * The `protocolError` text for a rejected `taskResult`, shared by
- * `onTaskResultMessage`'s fast path and its fallback (COR-233) so both
- * report the same wording for the same failure. `'unknown-operation'` only
- * ever reaches this from the fallback (the fast path branches on
- * `inFlightTask === undefined` before authorizing) and gets its own,
- * machine-distinguishable wording (COR-237): unlike `'stale-attempt'` and
- * `'worker-mismatch'`, which both read as "someone else (or no one right
- * now) holds this attempt", `'unknown-operation'` means no ledger record has
- * ever existed for this `operationId` at all — a fundamentally different
- * fact for a caller inspecting the rejection to act on.
- */
-function taskResultRejectionMessage(
-  reason: TaskResultAuthorizationFailure,
-  operationId: string,
-  workerId: string | undefined,
-): string {
-  if (reason === 'attempt-token-mismatch') {
-    return `taskResult for operation "${operationId}" rejected — stale attempt token`;
-  }
-  if (reason === 'unknown-operation') {
-    return `taskResult for operation "${operationId}" rejected — unknown operation`;
-  }
-  return `taskResult for operation "${operationId}" rejected — task not assigned to worker "${workerId ?? ''}"`;
-}
 
 /**
  * The `protocolError` text for a rejected `activityHeartbeat` (COR-230).
@@ -125,53 +92,80 @@ function activityHeartbeatRejectionMessage(
 }
 
 /**
- * Record how a `taskResult` was answered in the operation's delivery history
- * (COR-1366). Called after the answer has been sent, so the worker's ack is
- * never delayed by the diagnostics write.
+ * Submit an answer to the ledger. Returns `undefined` for one that the host's `taskCommitGuard` could
+ * not check: it gets no reply and leaves no record of its delivery, since either would end the task
+ * for a worker that may well still have access.
+ *
+ * An answer gives up its attempt's slot before it is committed. When the guard keeps the answer out,
+ * the attempt still holds its task in the ledger, so its lease is watched again from here.
  */
-function recordWebSocketDelivery(
+async function submitTaskResult(
+  context: ServerContext,
   options: ServeOptions,
+  ws: Socket<WebSocketData>,
   workerId: string | undefined,
-  message: TaskResultMessage,
-  answer: TaskResultDeliveryAnswer,
-): Promise<void> {
-  return recordTaskResultDelivery(
+  input: TaskLedgerCompletionInput,
+): Promise<TaskResultApplicationResult | undefined> {
+  const applied = await applyWorkerTaskResult(
     options,
-    {
-      operationId: message.operationId,
-      attemptToken: message.attemptToken,
-      transport: 'webSocket',
+    context.metricsCollector,
+    input,
+    workerId,
+    taskLedgerGuard(options, {
+      operation: 'answer',
+      principal: ws.data.principal,
       workerId,
-      submittedStatus: resolveTaskResultStatus(message),
-    },
-    answer,
+      transport: 'websocket',
+    }),
   );
+  if (applied.ok || applied.guarded === undefined) return applied;
+  const { outcome, record } = applied.guarded;
+  if (record?.state === 'leased') watchAttempt(context, record, record.leaseDeadline);
+  if (record?.state === 'cancelling') watchAttempt(context, record, record.cancellationDeadline);
+  return outcome === 'unavailable' ? undefined : applied;
 }
 
-/**
- * Hard-reject a `taskResult` with a correlated `protocolError` (protocol v7),
- * then record the rejection (COR-1366).
- */
-async function rejectTaskResult(
+/** Fail a task whose answer is too large to store, and tell its worker so. */
+async function rejectOversizedTaskResult(
+  context: ServerContext,
   options: ServeOptions,
   ws: Socket<WebSocketData>,
   workerId: string | undefined,
   message: TaskResultMessage,
-  rejectionCode: Extract<TaskResultDeliveryAnswer, { outcome: 'rejected' }>['rejectionCode'],
-  text: string,
+  payloadError: NonNullable<ReturnType<typeof taskResultPayloadSizeError>>,
 ): Promise<void> {
+  const { operationId, attemptToken } = message;
   sendWorkerProtocolMessage(ws, {
     type: 'protocolError',
     code: 'invalid_message',
-    message: text,
-    operationId: message.operationId,
-    attemptToken: message.attemptToken,
+    message: payloadError.message,
   });
+  const rejected = await submitTaskResult(context, options, ws, workerId, {
+    operationId,
+    attemptToken,
+    status: 'failed',
+    error: payloadError.message,
+  });
+  if (rejected === undefined) return;
+  if (rejected.ok) {
+    sendTaskResultAck(ws, operationId, attemptToken, rejected.disposition);
+    await recordWebSocketDelivery(options, workerId, message, {
+      outcome: 'acknowledged',
+      disposition: rejected.disposition,
+      oversizedPayload: true,
+    });
+    return;
+  }
   await recordWebSocketDelivery(options, workerId, message, {
     outcome: 'rejected',
-    rejectionCode,
-    reason: text,
+    rejectionCode: rejected.reasonCode ?? 'commit-rejected',
+    reason: `${payloadError.message} — ${rejected.reason}`,
   });
+  console.error(
+    `[weft] Failed to persist oversized task result rejection for task "${operationId}":`,
+    rejected.reason,
+  );
+  if (rejected.guarded !== undefined) closeRefusedWorkerSocket(ws);
 }
 
 /**
@@ -180,6 +174,9 @@ async function rejectTaskResult(
  * commit failure. Shared by `onTaskResultMessage`'s fast (in-flight) path and
  * its ledger-backed fallback path (COR-233) so both send identical
  * ack/error shapes.
+ *
+ * An answer that the host's `taskCommitGuard` refuses is rejected like any other and closes the
+ * socket.
  */
 async function commitAndAcknowledgeTaskResult(
   context: ServerContext,
@@ -199,50 +196,16 @@ async function commitAndAcknowledgeTaskResult(
   );
 
   if (payloadError !== null) {
-    sendWorkerProtocolMessage(ws, {
-      type: 'protocolError',
-      code: 'invalid_message',
-      message: payloadError.message,
-    });
-    const rejected = await applyWorkerTaskResult(
-      options,
-      context.metricsCollector,
-      {
-        operationId,
-        attemptToken: message.attemptToken,
-        status: 'failed',
-        error: payloadError.message,
-      },
-      workerId,
-    );
-    if (rejected.ok) {
-      sendTaskResultAck(ws, operationId, message.attemptToken, rejected.disposition);
-      await recordWebSocketDelivery(options, workerId, message, {
-        outcome: 'acknowledged',
-        disposition: rejected.disposition,
-        oversizedPayload: true,
-      });
-    } else {
-      await recordWebSocketDelivery(options, workerId, message, {
-        outcome: 'rejected',
-        rejectionCode: rejected.reasonCode ?? 'commit-rejected',
-        reason: `${payloadError.message} — ${rejected.reason}`,
-      });
-      console.error(
-        `[weft] Failed to persist oversized task result rejection for task "${operationId}":`,
-        rejected.reason,
-      );
-    }
-    return;
+    return rejectOversizedTaskResult(context, options, ws, workerId, message, payloadError);
   }
 
-  const input: TaskLedgerCompletionInput = {
+  const applied = await submitTaskResult(context, options, ws, workerId, {
     operationId,
     attemptToken: message.attemptToken,
     status: resolvedStatus,
     ...(message.status === 'completed' ? { value: message.value } : { error: message.error }),
-  };
-  const applied = await applyWorkerTaskResult(options, context.metricsCollector, input, workerId);
+  });
+  if (applied === undefined) return;
   if (applied.ok) {
     sendTaskResultAck(ws, operationId, message.attemptToken, applied.disposition);
     await recordWebSocketDelivery(options, workerId, message, {
@@ -269,6 +232,7 @@ async function commitAndAcknowledgeTaskResult(
       `[weft] Failed to commit task result for "${operationId}" through the durable ledger:`,
       applied.reason,
     );
+    if (applied.guarded !== undefined) closeRefusedWorkerSocket(ws);
   }
 }
 
@@ -423,23 +387,6 @@ function onTaskResultMessage(
       error,
     );
   });
-}
-
-/**
- * Acknowledge a worker's `taskResult` (COR-240, protocol v4). Sent only when
- * `commitTaskLedgerCompletion` produced an applied, duplicate, or
- * dead-lettered disposition — never for a hard rejection (unknown
- * operation, stale attempt, conflicting content, queued/newer attempt), which
- * the caller reports via a correlated `protocolError` instead (protocol v7,
- * see `commitAndAcknowledgeTaskResult`'s `else` branch).
- */
-function sendTaskResultAck(
-  ws: Socket<WebSocketData>,
-  operationId: string,
-  attemptToken: string,
-  disposition: 'applied' | 'duplicate' | 'dead-lettered',
-): void {
-  sendWorkerProtocolMessage(ws, { type: 'taskResultAck', operationId, attemptToken, disposition });
 }
 
 /**

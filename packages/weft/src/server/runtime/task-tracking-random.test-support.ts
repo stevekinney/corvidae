@@ -137,7 +137,7 @@ class World {
     const hint = await this.servers[index]!.pollHint();
     if (hint === null) return;
     const claim = await markTaskClaimedByLongPollWorker(context, options, hint);
-    if (claim === null) return;
+    if (claim === null || typeof claim === 'string') return;
     const { input, workflowExecutionToken } = hint;
     const { workerId, attemptToken } = claim;
     this.take({

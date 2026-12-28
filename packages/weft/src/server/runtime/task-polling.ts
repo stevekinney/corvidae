@@ -8,10 +8,14 @@ import {
   buildTaskAttemptTransitionEvent,
   digestAttemptToken,
 } from '../../core/task-ledger/task-attempt-runtime.ts';
-import { commitTaskLedgerTransition } from '../../core/task-ledger/task-ledger-runtime.ts';
+import {
+  commitTaskLedgerTransition,
+  type GuardedTask,
+} from '../../core/task-ledger/task-ledger-runtime.ts';
 import { claimQueued, renewAttemptLease } from '../../core/task-ledger/task-ledger-transitions.ts';
 import { decodeRemoteTaskRecord, taskLedgerKey } from '../../core/task-ledger/task-ledger.ts';
 import type { ServeOptions } from '../index.ts';
+import { respondToGuardedTask, taskLedgerGuard } from '../task-commit-guard.ts';
 import { refuseTaskQueue } from '../task-queue-authorization.ts';
 import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
@@ -54,13 +58,16 @@ export interface LongPollClaim {
  * manifest to build a `WorkerExecutionIdentity` from; the claim always omits
  * `executionIdentity` (see `RemoteTaskLeased.executionIdentity`'s doc
  * comment) rather than fabricate one.
+ *
+ * A claim that the host's `taskCommitGuard` did not let through returns why. The task stays queued.
  */
 export async function markTaskClaimedByLongPollWorker(
   context: ServerContext,
   options: ServeOptions,
   task: PendingTask,
   workerSessionId: string = `longpoll-${crypto.randomUUID().slice(0, 8)}`,
-): Promise<LongPollClaim | null> {
+  principal?: Principal,
+): Promise<LongPollClaim | GuardedTask['outcome'] | null> {
   const attemptToken = crypto.randomUUID();
   const visibilityTimeout = task.visibilityTimeout ?? DEFAULT_VISIBILITY_TIMEOUT;
   const attemptTokenDigest = digestAttemptToken(attemptToken);
@@ -122,6 +129,13 @@ export async function markTaskClaimedByLongPollWorker(
           claimedAt: now,
         }),
       ] as const,
+    undefined,
+    taskLedgerGuard(options, {
+      operation: 'claim',
+      principal,
+      workerId: workerSessionId,
+      transport: 'long-poll',
+    }),
   ).catch((error: unknown) => {
     endFailedClaim(context, options, operationId, hold);
     throw error;
@@ -131,7 +145,7 @@ export async function markTaskClaimedByLongPollWorker(
     // Whatever stopped the claim, the ID may hold a task that is ready: another run's, or this one
     // again. Does nothing otherwise.
     void offerQueuedTask(context, options, operationId);
-    return null;
+    return result.ok ? null : (result.guarded?.outcome ?? null);
   }
 
   recordTaskQueueLatencyMetric(context.metricsCollector, {
@@ -176,6 +190,16 @@ export async function markTaskClaimedByLongPollWorker(
       lastHeartbeatDetails: result.record.lastHeartbeatDetails,
     }),
   };
+}
+
+/**
+ * What a poll hears when its claim gave it no task. A stale match is answered as if nothing had
+ * matched, rather than handing out a task that the ledger disagrees the worker holds.
+ */
+export function respondToLostClaim(outcome: GuardedTask['outcome'] | null): Response {
+  return outcome === null
+    ? new Response(null, { status: 204 })
+    : respondToGuardedTask(outcome, 'claim');
 }
 
 export async function handleTaskPollRequest(
@@ -224,13 +248,14 @@ export async function handleTaskPollRequest(
 
   const task = await context.taskQueue.poll(queue, activities, timeout, request.signal);
   if (task !== null) {
-    const claim = await markTaskClaimedByLongPollWorker(context, options, task);
-    if (claim === null) {
-      // The in-memory match was stale by the time the durable claim ran —
-      // treat this poll as if nothing matched rather than handing out a
-      // task the ledger disagrees the worker actually holds.
-      return new Response(null, { status: 204 });
-    }
+    const claim = await markTaskClaimedByLongPollWorker(
+      context,
+      options,
+      task,
+      undefined,
+      principal,
+    );
+    if (claim === null || typeof claim === 'string') return respondToLostClaim(claim);
     return Response.json({
       ...task,
       workerId: claim.workerId,

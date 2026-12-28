@@ -26,6 +26,7 @@ import { buildWorkerExecutionIdentity } from '../../worker/manifest/execution-id
 import type { RoutingOptions } from '../../worker/registry.ts';
 import type { ServeOptions, TaskDispatch } from '../index.ts';
 import { evictOldestAffinityEntries } from '../runtime-helpers.ts';
+import { taskLedgerGuard } from '../task-commit-guard.ts';
 import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
 import {
@@ -56,6 +57,7 @@ import {
   recordTaskQueueLatencyMetric,
   recordWorkerCapacitySaturationMetric,
 } from './task-metrics.ts';
+import { closeRefusedWorkerSocket } from './websocket-worker-messaging.ts';
 
 const MAX_AFFINITY_ENTRIES = 10_000;
 const DEFAULT_VISIBILITY_TIMEOUT = 30_000;
@@ -362,16 +364,24 @@ async function selectAndReserveWorker(
             claimedAt: now,
           }),
         ] as const,
+      undefined,
+      options.taskCommitGuard &&
+        taskLedgerGuard(options, {
+          operation: 'claim',
+          principal: ws.data.principal,
+          workerId: worker.id,
+          transport: 'websocket',
+        }),
     );
   } catch (error) {
-    // Durable claim failed after the local reservation — release it and let
-    // the caller observe the failure rather than leaking capacity silently.
+    // Release the local reservation, and let the caller observe the failure.
     endFailedClaim(context, options, operationId, hold);
     throw error;
   }
 
   if (!result.ok) {
     endFailedClaim(context, options, operationId, hold);
+    if (result.guarded?.outcome === 'refused') closeRefusedWorkerSocket(ws);
     return 'not-dispatched';
   }
   if (!(await confirmClaim(context, options.engine.storage, hold, result.record))) {

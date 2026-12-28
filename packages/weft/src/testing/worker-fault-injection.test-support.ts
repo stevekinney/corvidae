@@ -38,6 +38,8 @@ export type CloseInfo = { code: number; reason: string };
 /** Options accepted by {@link connectFaultInjectingWorker}. */
 export type ConnectOptions = {
   url: string;
+  /** Sent with the handshake, for a server that authenticates. */
+  headers?: Readonly<Record<string, string>>;
   workerId?: string;
   onAnyInbound?: ServerToWorkerHandler;
   handshakeTimeoutMs?: number;
@@ -99,8 +101,7 @@ export async function connectFaultInjectingWorker(
   if (parsedUrl.protocol !== 'ws:') {
     throw new Error(`Unsupported protocol for fault-injecting worker: ${parsedUrl.protocol}`);
   }
-  const hostname = parsedUrl.hostname;
-  const port = Number(parsedUrl.port || 80);
+  const headers = { Host: parsedUrl.host, ...options.headers };
   const pathWithQuery = `${parsedUrl.pathname}${parsedUrl.search}`;
   const handshakeKey = generateHandshakeKey();
   const expectedAccept = await computeHandshakeAccept(handshakeKey);
@@ -130,12 +131,12 @@ export async function connectFaultInjectingWorker(
     };
 
     const connectPromise = Bun.connect({
-      hostname,
-      port,
+      hostname: parsedUrl.hostname,
+      port: Number(parsedUrl.port || 80),
       socket: {
         open(socket) {
           state.socket = socket;
-          sendHandshakeRequest(socket, pathWithQuery, hostname, port, handshakeKey);
+          sendHandshakeRequest(socket, pathWithQuery, handshakeKey, headers);
         },
         data(_socket, chunk) {
           if (!state.handshakeResolved) {
@@ -196,14 +197,13 @@ function createClientState(anyInbound: ServerToWorkerHandler | undefined): Clien
 function sendHandshakeRequest(
   socket: Socket,
   pathWithQuery: string,
-  hostname: string,
-  port: number,
   handshakeKey: string,
+  headers: Readonly<Record<string, string>>,
 ): void {
   socket.write(
     [
       `GET ${pathWithQuery} HTTP/1.1`,
-      `Host: ${hostname}:${port}`,
+      ...Object.entries(headers).map(([name, value]) => `${name}: ${value}`),
       'Upgrade: websocket',
       'Connection: Upgrade',
       `Sec-WebSocket-Key: ${handshakeKey}`,
