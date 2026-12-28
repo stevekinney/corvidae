@@ -4,7 +4,7 @@
 // stop Bun reading `.env` and `bunfig.toml` from the working directory, and `tsconfig.json` and
 // `jsconfig.json` from it and the folders above it, which could redirect the command, turn
 // certificate verification off or run other code.
-import { homedir, userInfo } from 'node:os';
+import { homedir } from 'node:os';
 
 import { openPage } from './browser.ts';
 import { endProcess, runCommandLine } from './command-line.ts';
@@ -57,7 +57,9 @@ const exitCode = await runCommandLine(Bun.argv.slice(2), {
   service: {
     platform: process.platform,
     userId: process.getuid?.() ?? -1,
-    accountHomeDirectory: () => userInfo().homedir,
+    // From the password database. Bun's `userInfo().homedir` is `HOME`, which would match itself.
+    accountHomeDirectory: () =>
+      Bun.spawnSync(['/usr/bin/id', '-P']).stdout.toString().split(':').at(-2) ?? '',
     program: Bun.main,
     findBun: () => Bun.which('bun'),
     launchctl: (argumentList) =>

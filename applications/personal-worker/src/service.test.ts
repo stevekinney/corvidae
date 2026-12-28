@@ -22,6 +22,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import type { CredentialInput } from './credential-input.ts';
 import { acquireGuard, type HeldGuard } from './instance-guard.ts';
 import { createPairingController, scopeId } from './pairing-controller.test-support.ts';
+import { agentStrings as entry, installedLayout } from './service.test-support.ts';
 import type { ServiceManager } from './service.ts';
 import {
   snapshot as everything,
@@ -83,18 +84,8 @@ function fakeLaunchd() {
   };
 }
 
-/** An installed candidate's layout, in folders whose names need escaping. */
-function installedProgram() {
-  const root = join(freshDirectory('service-program'), 'a program & more');
-  mkdirSync(join(root, 'dist'), { recursive: true });
-  mkdirSync(join(root, 'bin'));
-  writeFileSync(join(root, 'dist', 'corvidae-worker.js'), '');
-  writeFileSync(join(root, 'bin', 'corvidae-worker'), '#!/bin/sh\n', { mode: 0o755 });
-  return {
-    program: join(root, 'dist', 'corvidae-worker.js'),
-    executable: join(root, 'bin', 'corvidae-worker'),
-  };
-}
+const installedProgram = () =>
+  installedLayout(freshDirectory('service-program'), '', '#!/bin/sh\n');
 
 type Run = { code: number; output: string; errors: string };
 
@@ -178,19 +169,6 @@ function createWorld() {
 
 type World = ReturnType<typeof createWorld>;
 type Home = Awaited<ReturnType<World['home']>>;
-
-const decode = (text: string) =>
-  text.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
-
-/** The strings of one entry of the generated file. */
-function entry(plist: string, key: string): string[] {
-  const found = new RegExp(
-    `<key>${key}</key>\\s*(<string>[^<]*</string>|<array>[\\s\\S]*?</array>|<dict>[\\s\\S]*?</dict>)`,
-  ).exec(plist);
-  return [...(found?.[1] ?? '').matchAll(/<string>([^<]*)<\/string>/g)].map(([, text]) =>
-    decode(text!),
-  );
-}
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const modeOf = (path: string) => statSync(path).mode & 0o777;
