@@ -213,8 +213,8 @@ async function decide(host: Host, id: string, caller?: Caller): Promise<string |
   return answered.result?.decision ?? answered.error?.message ?? answered.error;
 }
 
-const deny = (host: Host, id: string, reason: string) =>
-  rpc(host, '/bureau/jsonrpc', 'bureau.reviews.resolve', { id, decision: 'deny', reason });
+const deny = (host: Host, id: string, reason: string, caller?: Caller) =>
+  rpc(host, '/bureau/jsonrpc', 'bureau.reviews.resolve', { id, decision: 'deny', reason }, caller);
 
 const pendingIds = async (host: Host): Promise<string[]> => {
   const pending = await host.bureau.reviews.listPending();
@@ -519,6 +519,22 @@ describe('a waiting call is canceled', () => {
     expect(charges).toEqual([]);
   });
 
+  test('by the host’s maintenance once the last A2A key has expired, with nobody answering', async () => {
+    const { charges, runtime, start } = await createHome();
+    const host = await start();
+    const key = await issueKey(host, { expiresAt: runtime.clock.now() + HOUR });
+    const { taskId } = await askOverA2A(host, key.secret);
+    await host.bureau.maintain();
+    expect(await stateOf(host, taskId)).toBe('input-required');
+    runtime.moveTo(2 * HOUR);
+
+    await host.bureau.maintain();
+
+    expect(await stateOf(host, taskId)).toBe('canceled');
+    expect(await pendingIds(host)).toEqual([]);
+    expect(charges).toEqual([]);
+  });
+
   test('at the next start when the last A2A key expired while the host was stopped', async () => {
     const { charges, runtime, start, stop } = await createHome();
     const first = await start();
@@ -681,8 +697,14 @@ describe('a waiting call stays', () => {
   });
 });
 
-/** A host whose workspace has an administrator and a member, and one A2A key issued before. */
-async function membersHome(scopes: readonly string[] = KEY_SCOPES[0]) {
+/**
+ * A host whose workspace has an administrator and a member, and one A2A key issued before, with
+ * `scopes`. A key of a member's holds `memberScopes`.
+ */
+async function membersHome(
+  scopes: readonly string[] = KEY_SCOPES[0],
+  memberScopes: readonly string[] = scopes,
+) {
   const people = await createBrowserSignIn(['system:read', 'reviews:read']);
   issuers.push(people);
   const home = await createHome();
@@ -717,7 +739,7 @@ async function membersHome(scopes: readonly string[] = KEY_SCOPES[0]) {
         resolveApiKeyPrincipal: async (presented) => {
           const subject = presented.replace(/-key$/, '');
           return presented !== subject && directory.has(subject)
-            ? principalFromApiKey({ subject, scopes: [...scopes] })
+            ? principalFromApiKey({ subject, scopes: [...memberScopes] })
             : null;
         },
       },
@@ -789,6 +811,75 @@ describe('on a host with an administrator and a member', () => {
     expect(await decidedReviews(host, await signIn('second'))).toEqual(decided);
     expect(await decidedReviews(host, await signIn('member'))).toEqual([]);
   });
+
+  for (const [what, sender, waits] of [
+    ['asks for approval once a key sends it more', 'service-key', true],
+    ['asks for none when its owner sends it more', 'admin', false],
+  ] as const) {
+    test(`a turn in a chat that allows everything ${what}`, async () => {
+      const { host, charges, signIn } = await membersHome(KEY_SCOPES[0], [
+        'bureau.contexts:read',
+        'bureau.contexts:write',
+        'bureau.reviews:read',
+        'bureau.reviews:resolve',
+      ]);
+      const admin = await signIn('admin');
+      const person = { principal: 'owner:admin', origin: { kind: 'chat' } } as const;
+      const greeted = await host.bureau.tasks.start('payer', 'Hello', person);
+      const { contextId } = greeted;
+      await waitUntil(async () => (await pendingIds(host)).length === 1, {
+        message: 'the first call to wait',
+      });
+      const [first] = await pendingIds(host);
+      expect((await deny(host, first!, 'Not yet', admin)).result.decision).toBe('deny');
+      await waitUntil(
+        async () =>
+          (await host.bureau.contexts.get(contextId))?.metadata['lastRunStatus'] === 'completed',
+        { message: 'the chat to be idle' },
+      );
+      const allowed = await host.bureau.contexts.steer(contextId, {
+        id: 'allow',
+        principal: 'owner:admin',
+        requestedValue: { target: 'permission-mode', override: 'allow-all' },
+      });
+      expect(allowed.outcome).toBe('accepted');
+
+      // The model waits, so what is sent reaches the turn while it works.
+      const answers = Promise.withResolvers<void>();
+      model.answers = answers.promise;
+      const asked = model.requests.length;
+      const { id } = await host.bureau.tasks.start('payer', 'Charge it', { ...person, contextId });
+      await waitUntil(() => model.requests.length > asked, { message: 'the turn to begin' });
+      const sent = await rpc(
+        host,
+        '/bureau/jsonrpc',
+        'bureau.contexts.input',
+        { contextId, input: { id: 'more-1', payload: 'And again' } },
+        sender === 'admin' ? admin : sender,
+      );
+      expect(sent.result?.outcome).toBe('admitted');
+      answers.resolve();
+
+      if (!waits) {
+        await waitUntil(async () => (await stateOf(host, id)) === 'completed', {
+          message: 'the turn to end',
+        });
+        expect(charges).toEqual([4242, 4242]);
+        expect(await pendingIds(host)).toEqual([]);
+        return;
+      }
+      await waitUntil(async () => (await pendingIds(host)).length > 0, {
+        message: 'the call to wait',
+      });
+      expect(charges).toEqual([]);
+      const [review] = await pendingIds(host);
+      for (const who of ['service-key', 'admin-key', 'member-key']) {
+        expect([who, await decide(host, review!, who)]).toEqual([who, 'NOT_FOUND']);
+      }
+      expect(await decide(host, review!, admin)).toBe('approve');
+      await waitUntil(() => charges.length > 0, { message: 'the approved call to run' });
+    });
+  }
 
   test('an administrator answers it only while holding the role', async () => {
     const { host, key, charges, directory, member, signIn } = await membersHome();

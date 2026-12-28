@@ -40,6 +40,7 @@ import { bureauFaultOf } from '../bureau-fault-policy.ts';
 import { contextArchivedFault } from './contexts-archive-operation.ts';
 import type { BureauContexts } from '../../bureau-types/contexts.ts';
 import type { BureauInternals } from '../../bureau-types/facade.ts';
+import { type SaysHowRunsBegin, starterOf } from '../../run-starter.ts';
 import { type BureauOwnershipHost, ownerOfPrincipal } from '../owner-predicate.ts';
 import {
   resourceNotFound,
@@ -49,7 +50,7 @@ import {
 
 /** What `bureau.contexts.input` reads from the handler's `host`. */
 export type BureauContextsInputOperationHost = BureauOwnershipHost & {
-  readonly contexts: Pick<BureauContexts, 'get' | 'input'> & {
+  readonly contexts: SaysHowRunsBegin<Pick<BureauContexts, 'get' | 'input'>, 'input'> & {
     readonly internals: Pick<BureauInternals, 'sessionStore'>;
   };
 };
@@ -191,6 +192,7 @@ export const contextsInputOperation = defineOperation<
       outcome = await host.contexts.input(contextId, {
         id: input.input.id,
         principal: owner,
+        startedBy: starterOf(principal),
         deliveryMode: 'steer',
         payload: input.input.payload as never,
       });

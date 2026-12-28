@@ -154,8 +154,9 @@ export interface BureauApprovals extends ApprovalGate {
   /**
    * Closes every waiting approval nobody may answer and cancels its task: those the authority says
    * are `'closed'`, and those of a run an API key began whose task is already canceled. A host calls
-   * it when it starts, and when what its authority reads has changed. Rejects, once every run has
-   * been tried, when one could not be closed.
+   * it when it starts, and when what its authority reads has changed; Bureau calls it in each
+   * maintenance pass, for a change another process on the same storage made. Rejects, once every run
+   * has been tried, when one could not be closed.
    */
   closeUnanswerable(): Promise<void>;
 }

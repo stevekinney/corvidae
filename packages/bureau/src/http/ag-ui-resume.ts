@@ -137,7 +137,10 @@ export type ResumeBureau = {
 } & {
   readonly contexts: Pick<BureauContexts, 'get'>;
 } & {
-  readonly internals: Pick<BureauInternals, 'approvals' | 'kv' | 'reviewPolicy' | 'taskRegistry'>;
+  readonly internals: Pick<
+    BureauInternals,
+    'approvals' | 'kv' | 'reviewPolicy' | 'runStarter' | 'taskRegistry'
+  >;
 } & Pick<Bureau, 'displayClock'>;
 
 export type ResumeContext = {
@@ -974,13 +977,13 @@ export function createResume(context: ResumeContext) {
   ): Promise<string> {
     const approvals = [...reviews.values()].filter((review) => review.kind === 'tool-approval');
     // A tool approval is the owner's alone, so the session is the caller's own.
-    const decided = await bureau.internals.taskRegistry.record(approvals[0]!.runId);
+    const startedBy = await bureau.internals.runStarter(approvals[0]!.runId);
     return startChatContinuation(bureau, {
       sessionId: request.threadId,
       runId: approvals[0]!.runId,
       agentName: request.agentName,
       owner: request.owner,
-      startedBy: decided?.startedBy,
+      startedBy,
       callIds: approvals.map((review) => review.approval.callId),
     });
   }

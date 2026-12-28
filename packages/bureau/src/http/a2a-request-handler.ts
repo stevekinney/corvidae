@@ -315,7 +315,10 @@ export type A2ABureau = Pick<
 } & {
   readonly reviews: Pick<BureauReviews, 'get'>;
 } & {
-  readonly contexts: Pick<BureauContexts, 'get' | 'input' | 'inputsDeliveredBy'>;
+  readonly contexts: SaysHowRunsBegin<
+    Pick<BureauContexts, 'get' | 'input' | 'inputsDeliveredBy'>,
+    'input'
+  >;
 } & {
   readonly internals: FormsAuditInternals & {
     readonly taskRegistry: Pick<
@@ -1420,6 +1423,7 @@ export function createBureauA2ARequestHandler(
     message: Message,
     view: TaskView,
     owner: Owner,
+    startedBy: RunStarter,
     deadline: number | undefined,
     command: Extract<ContinuationCommand, { path: 'input' }>,
     inbound: Inbound,
@@ -1432,6 +1436,7 @@ export function createBureauA2ARequestHandler(
       outcome = await bureau.contexts.input(view.contextId, {
         id: message.messageId,
         principal: owner,
+        startedBy,
         ...(stored === undefined || stored.incarnation === ''
           ? {}
           : { incarnation: stored.incarnation }),
@@ -1475,6 +1480,7 @@ export function createBureauA2ARequestHandler(
   async function currentInputResult(
     message: Message,
     owner: Owner,
+    startedBy: RunStarter,
     deadline: number | undefined,
     stored: A2ASendResult,
   ): Promise<A2ASendResult> {
@@ -1490,7 +1496,15 @@ export function createBureauA2ARequestHandler(
       if (command.path !== 'input') return stored;
       // The replay delivers the input it delivered, from the projection the first attempt recorded.
       const inbound = inboundOf(message, stored.inbound);
-      const outcome = await submitInput(message, view, owner, deadline, command, inbound);
+      const outcome = await submitInput(
+        message,
+        view,
+        owner,
+        startedBy,
+        deadline,
+        command,
+        inbound,
+      );
       return { ...stored, state: inputReceiptState(outcome.receipt.state) };
     } catch {
       // A task that has ended takes no input, so the mailbox cannot be asked again; its run's
@@ -1539,7 +1553,15 @@ export function createBureauA2ARequestHandler(
         );
       }
     } else {
-      const outcome = await submitInput(message, view, owner, deadline, command, inbound);
+      const outcome = await submitInput(
+        message,
+        view,
+        owner,
+        a2aStarterOf(principal),
+        deadline,
+        command,
+        inbound,
+      );
       onEffect();
       answered = { path: 'input', state: inputReceiptState(outcome.receipt.state) };
     }
@@ -1805,7 +1827,13 @@ export function createBureauA2ARequestHandler(
     if (located.state === 'retained' && located.entry.state === 'completed') {
       if (located.entry.payloadDigest !== digest) throw conflict(located.entry.result);
       return admitted(
-        await currentInputResult(message, owner, request.deadline, located.entry.result),
+        await currentInputResult(
+          message,
+          owner,
+          a2aStarterOf(user.principal),
+          request.deadline,
+          located.entry.result,
+        ),
       );
     }
     // A claim an earlier attempt left pending already took effect, or may have: it is finished
@@ -1973,7 +2001,13 @@ export function createBureauA2ARequestHandler(
     if (claimed.outcome === 'existing') await discardMine();
     if (claimed.outcome === 'existing' && claimed.entry.state === 'completed') {
       return admitted(
-        await currentInputResult(message, owner, request.deadline, claimed.entry.result),
+        await currentInputResult(
+          message,
+          owner,
+          a2aStarterOf(user.principal),
+          request.deadline,
+          claimed.entry.result,
+        ),
       );
     }
     const delivered: readonly AdmittedAsset[] = claimedAssets ?? [];

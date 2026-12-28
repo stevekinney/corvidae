@@ -23,10 +23,13 @@ import {
   isSessionInputTargetAddressable,
 } from '../session-input-durability';
 import { forEachOpenReceipt } from '../session-input-settlement';
+import type { RunStarter } from '../run-starter';
 import { serializeUnknownError } from '../serialization';
 
 /** The callables session input gates reads from elsewhere in `constructBureau`. */
 export interface SessionInputGatesPeers {
+  /** Records, before words from a key reach a run, that they came from one. */
+  readonly recordWords: (runId: string, from: RunStarter | undefined) => Promise<void>;
   /** Lists the live run ids of a session across the bureau. */
   readonly liveSessionRunIdsEverywhere: (
     sessionId: string,
@@ -176,6 +179,7 @@ export function createSessionInputGates<D extends AgentDefinitions>(
           chatIncarnationFrom(runtime.sessionStore, sessionId),
         );
       },
+      recordWords: (from) => peers.recordWords(runId, from),
       onError: (error) =>
         diagnose({
           level: 'error',

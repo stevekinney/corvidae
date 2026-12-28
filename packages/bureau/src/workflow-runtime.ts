@@ -976,6 +976,12 @@ export interface WorkflowRuntimeOptions {
     | undefined;
   /** How a run began, when a person did not begin it: an instance its tool starts began so too. */
   readonly runStarter?: ((runId: string) => Promise<RunStarter | undefined>) | undefined;
+  /**
+   * Records, before a signal reaches a waiting instance, that its payload came with a key. Absent,
+   * such a signal is not delivered.
+   */
+  readonly recordWords?:
+    ((runId: string, from: RunStarter | undefined) => Promise<void>) | undefined;
   /** `BureauOptions.generateWorkflowId`: a host's identifiers for the instances it starts. */
   readonly generateWorkflowId?: (() => string) | undefined;
   /** Whether a write leaves the editor the file had: a rename cutover rewriting a reference. */
@@ -3018,14 +3024,22 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     return handle;
   }
 
-  /** The tags of a start of `origin`: how it began is the caller's word, or its own run's record. */
+  /** Whose words a start or a signal of `origin` carries: the caller's say, or its own run's record. */
+  async function starterFrom(
+    given: RunStarter | undefined,
+    origin: TaskOrigin | undefined,
+  ): Promise<RunStarter | undefined> {
+    return (
+      given ?? (origin?.kind === 'agent-run' ? await options.runStarter?.(origin.runId) : undefined)
+    );
+  }
+
+  /** The tags of a start of `origin`, which say how it began. */
   async function starterTagsOf(
     given: RunStarter | undefined,
     origin: TaskOrigin | undefined,
   ): Promise<readonly string[]> {
-    const startedBy =
-      given ??
-      (origin?.kind === 'agent-run' ? await options.runStarter?.(origin.runId) : undefined);
+    const startedBy = await starterFrom(given, origin);
     return startedBy === undefined ? [] : [runStarterTag(startedBy)];
   }
 
@@ -3174,6 +3188,7 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     payload: unknown,
     signalId: string | undefined,
     sender: string | undefined,
+    from: RunStarter | undefined,
     maySignalRun?: (runId: string) => Promise<boolean>,
   ): Promise<string[]> {
     const delivered: string[] = [];
@@ -3199,6 +3214,13 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
           }
           // Read again, right before the delivery: the listing and the first read can be stale.
           if (!(await waitsAt(id))) continue;
+          if (from !== undefined) {
+            if (options.recordWords === undefined) {
+              throw new Error('nothing records that its payload came from an API key');
+            }
+            await options.recordWords(id, from);
+            if (!(await waitsAt(id))) continue;
+          }
           await engine.signal(id, name, payload, signalId === undefined ? undefined : { signalId });
           delivered.push(id);
         }
@@ -3908,6 +3930,7 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
         payloadSnapshot,
         signalId,
         sender,
+        await starterFrom(givenStarter, givenOrigin),
         async (runId) => {
           if (maySignalRun !== undefined && !(await maySignalRun(runId))) return false;
           if (options.workspace === undefined) return true;

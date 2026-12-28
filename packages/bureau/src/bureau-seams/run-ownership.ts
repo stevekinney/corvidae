@@ -129,13 +129,30 @@ export function createRunOwnership<D extends AgentDefinitions>(
       : ownerOrLocal(catalog.attribution.principal);
   }
 
+  const { keyWords } = core.runContributors;
+
   /**
-   * How run `runId` began, as its own record says: its task's, its claim's for one whose task is not
-   * admitted yet, or, for a workflow instance, the tag its start set or the schedule that fired it.
+   * Records, before words from a caller reach run or workflow instance `runId`, that they came from a
+   * key. It then counts as one a key began, and so does what it starts from there. Words from a
+   * person change nothing. Rejects when it could not be recorded, and the words are then not to be
+   * delivered.
+   *
+   * What the run is part of is not marked, since no run that another waits on takes words: an
+   * attempt of a goal and an agent step of a workflow ask no question and take no input.
+   */
+  async function recordWords(runId: string, from: RunStarter | undefined): Promise<void> {
+    if (from === 'api-key') await keyWords.record(runId);
+  }
+
+  /**
+   * How run `runId` began: `api-key` once it took words from a key, and else as its own record says:
+   * its task's, its claim's for one whose task is not admitted yet, or, for a workflow instance, the
+   * tag its start set, the schedule that fired it, or the instance it is part of or a fork of.
    * `undefined` for a run a person began and for one whose record does not say. Rejects when the
    * records cannot be read.
    */
   async function runStarter(runId: string): Promise<RunStarter | undefined> {
+    if (await keyWords.recorded(runId)) return 'api-key';
     const task = await core.tasks.record(runId);
     if (task !== undefined) return task.startedBy;
     const claim = await runtime.loadCatalogRunRecoveryRecord(runId);
@@ -147,9 +164,10 @@ export function createRunOwnership<D extends AgentDefinitions>(
     }
     const start = await startOfRun(runtime.durable.engine, instance);
     if (start.scheduleId === null) {
-      // An instance another instance started is part of that one.
-      return start.startedBy === undefined && instance.parentWorkflowId !== undefined
-        ? await runStarter(instance.parentWorkflowId)
+      // An instance another instance started is part of that one, and a fork goes on with its source.
+      const source = instance.parentWorkflowId ?? instance.forkedFrom?.workflowId;
+      return start.startedBy === undefined && source !== undefined
+        ? await runStarter(source)
         : start.startedBy;
     }
     const schedule = await storedScheduleRecord(start.scheduleId);
@@ -414,6 +432,7 @@ export function createRunOwnership<D extends AgentDefinitions>(
   return {
     attributionOf,
     runOwner,
+    recordWords,
     runStarter,
     starterOfOrigin,
     approvalRunOf,

@@ -66,6 +66,10 @@ export const dayForKeyRuns: ApprovalAuthority = async (run) =>
     ? { mayAnswer: (principal) => principal === person, lifetimeMilliseconds: DAY }
     : undefined;
 
+/** The same day for a key's run, answered by anyone the Bureau has already let through. */
+export const dayForManagers: ApprovalAuthority = async (run) =>
+  run.startedBy === 'api-key' ? { mayAnswer: () => true, lifetimeMilliseconds: DAY } : undefined;
+
 /** A member of a workspace, by the credential they present: a browser sign-in, or a key. */
 export function memberOf(
   actorId: string,
@@ -113,7 +117,11 @@ export const AGENT_KINDS: readonly AgentKind[] = ['code', 'file', 'plugin'];
  * The tool that asks before it runs, and records what it charged. With `asksAgain`, approving the
  * call once makes it ask for a second approval, as a policy that has changed since does.
  */
-export function chargeTool(charges: number[], asksAgain = false) {
+export function chargeTool(
+  charges: number[],
+  asksAgain = false,
+  beforeCharge?: (cents: number) => Promise<void>,
+) {
   let evaluations = 0;
   return createTool({
     name: 'charge-card',
@@ -135,6 +143,7 @@ export function chargeTool(charges: number[], asksAgain = false) {
         }
       : {}),
     async execute({ cents }) {
+      await beforeCharge?.(cents);
       charges.push(cents);
       return { charged: cents };
     },
@@ -182,6 +191,8 @@ export interface ApprovalWorldOptions {
   readonly generate?: GenerateFunction;
   /** See {@link chargeTool}. */
   readonly asksAgain?: boolean;
+  /** Awaited by a charge that runs, before it is recorded. */
+  readonly beforeCharge?: (cents: number) => Promise<void>;
   /** A store the test opened and closes; one in memory, with no durable event history, without it. */
   readonly storage?: Storage;
   readonly bureauOptions?: Partial<BureauOptions<AgentDefinitions>>;
@@ -213,7 +224,7 @@ export async function createApprovalWorld(options: ApprovalWorldOptions): Promis
   const runtime = movableRuntime();
   const storage = options.storage ?? new MemoryStorage();
   const generate = options.generate ?? chargesOnce();
-  const tool = chargeTool(charges, options.asksAgain);
+  const tool = chargeTool(charges, options.asksAgain, options.beforeCharge);
   const payer = () =>
     createAgent({
       name: 'payer',

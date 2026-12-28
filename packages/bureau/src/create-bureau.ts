@@ -2103,6 +2103,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     get runOwner() {
       return runOwner;
     },
+    get recordWords() {
+      return recordWords;
+    },
     get runStarter() {
       return runStarter;
     },
@@ -2466,7 +2469,13 @@ async function constructBureau<const D extends AgentDefinitions>(
       return releaseScheduledFire;
     },
     get sweepExpiredReviews() {
-      return sweepExpiredReviews;
+      // Each maintenance pass also closes the approvals that wait here and nobody may answer: another
+      // process on this storage may have changed who can, and nothing tells this one.
+      return async (now?: number) => {
+        const expired = await sweepExpiredReviews(now);
+        await approvals?.closeUnanswerable();
+        return expired;
+      };
     },
     get pruneStaleRunOwnership() {
       return pruneStaleRunOwnership;
@@ -2752,6 +2761,7 @@ async function constructBureau<const D extends AgentDefinitions>(
   const {
     attributionOf,
     runOwner,
+    recordWords,
     runStarter,
     starterOfOrigin,
     approvalRunOf,
@@ -3687,6 +3697,7 @@ async function constructBureau<const D extends AgentDefinitions>(
             // COR-3422 — who shaped each instance.
             contributors: runContributors,
             runStarter,
+            recordWords,
             generateWorkflowId: options.generateWorkflowId,
             diagnose: (message, cause) =>
               diagnose({
@@ -4967,6 +4978,7 @@ async function constructBureau<const D extends AgentDefinitions>(
       // COR-1596: a fire answered is no longer waiting, which whoever follows its task is told.
       await tasks.announceChanged(review.runId);
     },
+    recordWords,
     checkDelivery: (review, payload, decision) => refuseUnsealedSecrets(review, payload, decision),
     prepareDelivery: (review, payload, principal, decision) =>
       prepareHumanWaitDelivery(review, payload, principal, decision),

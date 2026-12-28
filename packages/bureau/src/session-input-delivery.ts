@@ -9,6 +9,7 @@ import {
 import type { ApplicationCommandClaim, Mailbox } from '@lostgradient/weft';
 import { createUnsupportedSchemaVersionError, CURRENT_SCHEMA_VERSION } from 'conversationalist';
 
+import { isRunStarter, type RunStarter } from './run-starter';
 import {
   decodeSessionInputKind,
   isRunTargetedSessionInput,
@@ -43,6 +44,11 @@ export interface SessionInputDeliveryOptions {
    * rejects.
    */
   readonly recordSender: (caller: string) => Promise<void>;
+  /**
+   * Records on the run that it takes words from a key, before it does. Rejects when it could not:
+   * the run is then given no input at this step.
+   */
+  readonly recordWords: (from: RunStarter) => Promise<void>;
 }
 
 /**
@@ -81,6 +87,9 @@ export function decodeSessionInputCommand(
       throw new TypeError(`A session input's ${field} must be a string when present.`);
     }
   }
+  if (persisted.startedBy !== undefined && !isRunStarter(persisted.startedBy)) {
+    throw new TypeError('A session input’s startedBy must be "api-key" or "a2a" when present.');
+  }
   // The persisted instant is the authority on expiry: the mailbox's deadline can trail it.
   if (
     nowMs !== undefined &&
@@ -93,6 +102,13 @@ export function decodeSessionInputCommand(
     payload: parseSessionInputPayload(persisted.payload),
     deliveryMode: decodeSessionInputKind(claim.receipt.kind),
   };
+}
+
+/** How the sender of a claimed input is recorded, once {@link decodeSessionInputCommand} took it. */
+function senderOf(claim: ApplicationCommandClaim): RunStarter | undefined {
+  return claim.payload.form === 'inline'
+    ? (claim.payload.value as PersistedSessionInput).startedBy
+    : undefined;
 }
 
 /**
@@ -119,17 +135,25 @@ export function createSessionInputDeliveryGate(
   const { sessionId, runId, incarnation, mailbox, deliveryStore, isOwnerLive } = options;
   /** The records of senders still being made, which the run's delivery waits for. */
   const recording: Promise<void>[] = [];
+  /** Who sent the inputs decoded so far, when not a person. Kept until the record is written. */
+  const senders = new Set<RunStarter>();
   return createMailboxSessionInputGate({
     mailbox,
     acceptHead: ({ kind, target }) => !isRunTargetedSessionInput(kind) || target === runId,
     decode: (claim) => {
       const input = decodeSessionInputCommand(claim, incarnation, options.now());
       recording.push(options.recordSender(claim.receipt.caller));
+      const sender = senderOf(claim);
+      if (sender !== undefined) senders.add(sender);
       return input;
     },
     deliveries: {
       claim: async (commandIds) => {
         await Promise.all(recording.splice(0));
+        for (const sender of senders) {
+          await options.recordWords(sender);
+          senders.delete(sender);
+        }
         return deliveryStore.claim(sessionId, runId, commandIds, isOwnerLive);
       },
     },

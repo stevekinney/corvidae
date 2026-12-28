@@ -45,6 +45,7 @@ import type {
   ReviewStatus,
   SessionPendingReview,
 } from '../bureau-types/reviews';
+import { type RunStarter, starterOf } from '../run-starter';
 import { type ApprovedCallAudit, isJsonObject } from '../approval-state-records';
 import type { BureauCore, ReviewAuditAttachment, ScheduledFireApprovalEnding } from './core';
 import type { BureauToolbox } from '../runtime-composition-types';
@@ -70,6 +71,8 @@ import { recoveredRequestContextFromMetadata } from '../session-request-context'
 
 /** The callables review resolution reads from elsewhere in `constructBureau`. */
 export interface ReviewResolutionPeers {
+  /** Records, before words from a key reach a run, that they came from one. */
+  readonly recordWords: (runId: string, from: RunStarter | undefined) => Promise<void>;
   /** Builds the peer recovery an approval records, when its tool is recoverable. */
   readonly peerRecoveryForApproval: (
     review: Extract<PendingReview, { kind: 'tool-approval' }>,
@@ -1122,9 +1125,10 @@ export function createReviewResolution<D extends AgentDefinitions>(
    */
   async function recordDecider(
     review: SessionPendingReview,
-    principal: string | undefined,
+    { principal, reviewer }: Pick<ResolveReviewInput, 'principal' | 'reviewer'>,
     chat: { readonly incarnation?: string | undefined } | undefined,
   ): Promise<void> {
+    if (reviewer !== undefined) await peers.recordWords(review.runId, starterOf(reviewer));
     const people = await core.runContributors.changeContribution(principal, review.runId);
     await core.runContributors.join(review.runId, people);
     if (chat === undefined) return;
@@ -1348,7 +1352,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
         (await fenceReviewRound(review, input, existingSession?.metadata, !afterCatchUp)) ===
         'retry';
       // A retry after a catch-up records on its second pass, which decides.
-      await recordDecider(review, input.principal, existingSession);
+      await recordDecider(review, input, existingSession);
     } catch (error) {
       resolvingReviewIds.delete(review.id);
       throw error;

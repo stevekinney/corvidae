@@ -3,6 +3,7 @@
  * what closes it. A person answers for work an API key began; the key does not.
  */
 import { createAgent } from '@lostgradient/operative';
+import { MemoryStorage, textValueStore } from '@lostgradient/storage';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
@@ -754,6 +755,29 @@ describe('a run nobody may answer', () => {
       expect(charges).toEqual([]);
     });
   }
+
+  it('is closed by maintenance when another Bureau on its storage ends who may answer', async () => {
+    const CUT_OFF = 'test-cut-off';
+    const storage = new MemoryStorage();
+    const shared = textValueStore(storage);
+    const authority: ApprovalAuthority = async (run) =>
+      (await shared.get(CUT_OFF)) === run.runId ? 'closed' : dayForKeyRuns(run);
+    const here = await world({ storage, authority });
+    const there = await world({ storage, authority });
+    const bureau = await here.open();
+    const refused = await approvalOf(bureau, await startAsKey(bureau));
+    const kept = await approvalOf(bureau, await startAsKey(bureau));
+    const other = await there.open();
+
+    await other.internals.kv!.set(CUT_OFF, refused.runId);
+    expect(await bureau.reviews.get(refused.id)).toMatchObject({ status: 'pending' });
+    await bureau.maintain();
+
+    expect(await bureau.reviews.get(refused.id)).toMatchObject({ status: 'canceled' });
+    expect(await bureau.tasks.get(refused.runId)).toMatchObject({ status: 'canceled' });
+    expect(await bureau.reviews.get(kept.id)).toMatchObject({ status: 'pending' });
+    expect(here.charges).toEqual([]);
+  });
 
   it('is closed when its task is canceled already and its review still waits', async () => {
     const { runtime, open } = await world();

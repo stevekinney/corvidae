@@ -68,7 +68,7 @@ export type ChatContinuationRequest = {
   readonly agentName: string;
   /** The chat's owner of record, who owns the continuation. */
   readonly owner: string;
-  /** How the decided run began, as its record says. */
+  /** How the decided run began, as `runStarter` answers it. */
   readonly startedBy: RunStarter | undefined;
   /** The calls whose decided outcome the conversation must hold before a run answers it. */
   readonly callIds: readonly string[];
@@ -155,7 +155,7 @@ export type ReviewContinuationBureau = {
   readonly tasks: Pick<BureauTasks, 'get' | 'start' | 'workflow'>;
   readonly contexts: Pick<BureauContexts, 'get'>;
   readonly reviews: Pick<BureauReviews, 'list' | 'pendingOf'>;
-  readonly internals: Pick<Bureau['internals'], 'kv' | 'taskRegistry'>;
+  readonly internals: Pick<Bureau['internals'], 'kv' | 'runStarter' | 'taskRegistry'>;
   readonly runtimeServices: Bureau['runtimeServices'];
 };
 
@@ -220,7 +220,7 @@ export function createReviewContinuation(bureau: ReviewContinuationBureau): Revi
       } catch {
         return { status: 'not-started', reason: NOT_STARTED_REASONS.threadBusy };
       }
-      const record = await bureau.internals.taskRegistry.record(decided.runId);
+      const startedBy = await bureau.internals.runStarter(decided.runId);
       // Admission alone decides. When it refuses, the same rule is asked again only to word the
       // reason: a newer read can change the words, never whether a run started.
       const admitted = await thread.admit(lease, session, () =>
@@ -231,7 +231,7 @@ export function createReviewContinuation(bureau: ReviewContinuationBureau): Revi
             runId: decided.runId,
             agentName,
             owner: task.owner,
-            startedBy: record?.startedBy,
+            startedBy,
             callIds: [decided.approval.callId],
           },
           session,

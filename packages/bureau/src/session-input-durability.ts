@@ -7,6 +7,7 @@ import {
   type SessionInputReceipt,
   type SessionInputState,
 } from '@lostgradient/operative';
+import type { RunStarter } from './run-starter';
 import { sha256HexSync } from '@lostgradient/cryptography';
 import type { CURRENT_SCHEMA_VERSION } from 'conversationalist';
 import { type ApplicationCommandReceipt, Mailbox } from '@lostgradient/weft';
@@ -493,6 +494,8 @@ export interface PersistedSessionInput {
   readonly payload: SessionInputPayload;
   readonly expiresAt?: string | undefined;
   readonly supersedes?: string | undefined;
+  /** `api-key` for words that came with an API key. The run that takes the input reads it here. */
+  readonly startedBy?: RunStarter | undefined;
 }
 
 function encodeSessionInputKind(

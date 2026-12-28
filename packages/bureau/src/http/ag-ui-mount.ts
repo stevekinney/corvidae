@@ -189,7 +189,7 @@ export type AgUiBureau = Pick<Bureau, 'addEventListener' | 'removeEventListener'
   } & { readonly reviews: Pick<BureauReviews, 'get' | 'resolve'> } & {
     readonly internals: Pick<
       BureauInternals,
-      'approvals' | 'hasDurableEngine' | 'kv' | 'reviewPolicy' | 'taskRegistry'
+      'approvals' | 'hasDurableEngine' | 'kv' | 'reviewPolicy' | 'runStarter' | 'taskRegistry'
     >;
   };
 

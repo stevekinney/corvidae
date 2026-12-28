@@ -45,21 +45,28 @@ import {
 } from './testing/goal-fixtures.test-support.ts';
 
 /**
- * Every call that starts work, or changes what a schedule or a goal starts later. `says` files hold
- * the methods through `SaysHowRunsBegin`, so a call that leaves `startedBy` out fails the type
- * check. The others have no request of a caller behind them, for the reason given.
+ * Every call that starts work, sends words to a run, or changes what a schedule or a goal starts
+ * later. `says` files hold the methods through `SaysHowRunsBegin`, so a call that leaves `startedBy`
+ * out fails the type check, however its options are written (`run-starter.test-d.ts`). The others
+ * have no request of a caller behind them, for the reason given. The starts of Interborough's host
+ * are listed in its `run-starts.test.ts`.
  */
 const STARTING_CALL =
-  /\b(?:(?:tasks|reviewedTasks|execution)\??\.start|workflows\??\.(?:start|signal)|goals\??\.(?:create|update)|schedules\??\.(?:create|createWorkflow|update|resume|unskip|runNow)|agents\??\.try|contexts\??\.(?:fork|resumeTurn))\(/g;
+  /\b(?:(?:tasks|reviewedTasks|execution)[?!]?\s*\.\s*start|workflows[?!]?\s*\.\s*(?:start|signal)|goals[?!]?\s*\.\s*(?:create|update)|schedules[?!]?\s*\.\s*(?:create|createWorkflow|update|resume|unskip|runNow)|agents[?!]?\s*\.\s*try|contexts[?!]?\s*\.\s*(?:fork|input|resumeTurn))\(/g;
 const STARTING_CALLS: Readonly<Record<string, { readonly count: number; readonly why: string }>> = {
+  'http/a2a-request-handler.ts': { count: 1, why: 'says: a message sent to a running task' },
   'http/ag-ui-mount.ts': { count: 1, why: 'says: a message sent to a chat' },
   'http/ag-ui-thread-admission.ts': { count: 1, why: 'says: a turn on an idle chat' },
   'http/create-bureau-handler.ts': {
-    count: 2,
+    count: 3,
     why: 'the host object passes the operation’s own request through',
   },
   'http/management/agent-definitions-operations.ts': { count: 1, why: 'says: a try of an agent' },
   'http/management/contexts-fork-operation.ts': { count: 1, why: 'says: a branch of a chat' },
+  'http/management/contexts-input-operation.ts': {
+    count: 1,
+    why: 'says: words for a running turn',
+  },
   'http/management/contexts-resume-turn-operation.ts': { count: 1, why: 'says: a resumed turn' },
   'http/management/goals-operations.ts': { count: 2, why: 'says: create and update' },
   'http/management/schedules-operations.ts': { count: 6, why: 'says: six writes of a schedule' },
@@ -407,6 +414,70 @@ describe('how a run began', () => {
     });
   }
 
+  for (const [whose, begins, sends, starter] of [
+    ['a key began', 'key', false, 'api-key'],
+    ['a person began', 'administrator', false, undefined],
+    ['a person began and a key sent more to', 'administrator', true, 'api-key'],
+  ] as const) {
+    it(`is kept for the run that goes on after a chat answers the approval of a run ${whose}`, async () => {
+      const goOn = Promise.withResolvers<void>();
+      const { bureau } = await open({
+        generate: async ({ conversation }) => {
+          await goOn.promise;
+          const messages = conversation.getMessages();
+          const said = messages.findLast((message) => message.role === 'user')?.content;
+          const asked = messages.some((message) => message.toolCall !== undefined);
+          if (asked || (sends && said !== 'Charge more')) {
+            return { content: 'Done.', toolCalls: [] };
+          }
+          const call = { id: 'charge-1', name: 'charge-card', arguments: { cents: 1 } };
+          return { content: 'Asking first.', toolCalls: [call] };
+        },
+      });
+      const served = serve(bureau);
+      const headers = { accept: 'text/event-stream' };
+      const path = '/ag-ui/agents/payer/run';
+      const started = await served.post(begins, path, agUiInput('thread-1', 'ag-ui-1'), headers);
+      void started.text().catch(() => undefined);
+      const runId = await theRun(bureau);
+      if (sends) {
+        const sent = await served.rpc('key', 'bureau.contexts.input', {
+          contextId: 'thread-1',
+          input: { id: 'more-1', payload: 'Charge more' },
+        });
+        expect(sent.error).toBeUndefined();
+      }
+      goOn.resolve();
+      const { id } = await theReview(bureau);
+      // The chat answers once the run has written what it asks into it.
+      await waitUntil(
+        async () => {
+          const chat = await bureau.contexts.get('thread-1');
+          return JSON.stringify(chat?.conversationHistory).includes('charge-1');
+        },
+        { message: 'the chat to hold the call' },
+      );
+
+      const resumed = await served.post(
+        'administrator',
+        path,
+        {
+          ...agUiInput('thread-1', 'ag-ui-2'),
+          messages: [],
+          resume: [{ interruptId: id, status: 'resolved', payload: { decision: 'approve' } }],
+        },
+        headers,
+      );
+
+      expect(resumed.status).toBe(200);
+      expect(await resumed.text()).toContain('RUN_FINISHED');
+      const page = await bureau.internals.taskRegistry.enumerate({ limit: 20, offset: 0 });
+      const next = page.tasks.filter((task) => task.id !== runId);
+      expect(next).toHaveLength(1);
+      expect(await bureau.internals.runStarter(next[0]!.id)).toBe(starter);
+    });
+  }
+
   it('is kept for a tool request a key makes, which a person reviews', async () => {
     const store = createProcessLocalApprovalStateStore();
     const adjust = createTool({
@@ -634,6 +705,20 @@ describe('a schedule', () => {
       expect(await marked(bureau, served, scheduleId)).toBe('api-key');
     });
 
+    it(`of ${kind} stays a key’s when a person writes what it is given after a key did`, async () => {
+      const { bureau, served } = await opened();
+      const scheduleId = await made(served, target);
+      const given = (text: string) => ({
+        spec: '30d',
+        ...(target === AGENT ? { input: text } : { workflowInput: { text } }),
+      });
+
+      await change(served, 'key', 'update', scheduleId, given('By a key'));
+      await change(served, 'administrator', 'update', scheduleId, given('By a person'));
+
+      expect(await marked(bureau, served, scheduleId)).toBe('api-key');
+    });
+
     it(`of ${kind} counts as a key’s once a key takes back a skip`, async () => {
       const { bureau, served } = await opened();
       const scheduleId = await made(served, target);
@@ -660,6 +745,17 @@ describe('a schedule', () => {
       expect(await marked(bureau, served, scheduleId)).toBeUndefined();
     });
   }
+
+  it('counts as a key’s once a key resumes it on a host with a workspace', async () => {
+    const { bureau } = await open();
+    const served = serve(bureau);
+    const scheduleId = await made(served, AGENT);
+    await change(served, 'administrator', 'pause', scheduleId);
+
+    await change(served, 'key', 'resume', scheduleId);
+
+    expect(await marked(bureau, served, scheduleId)).toBe('api-key');
+  });
 
   it('a key edits has its run counted as a key’s after the schedule is canceled', async () => {
     const { bureau, served } = await opened();
