@@ -1,0 +1,347 @@
+/**
+ * Orders of events, on one server or on two that share a store, after which a server used to go on
+ * tracking a task that was over (COR-3676): the new run's task, or the next attempt, then waited for
+ * a slot nothing would free. The rules that hold for a single claim, hint or cancel are here too.
+ */
+import { afterEach, describe, expect, it } from 'bun:test';
+
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import {
+  RemoteActivityCancellationRequestedEvent,
+  WorkflowCancelledEvent,
+} from '../../core/events.ts';
+import {
+  nameEndedRun,
+  tagWorkflowEventGeneration,
+} from '../../core/events/workflow-event-generation.ts';
+import type { ServeOptions } from '../index.ts';
+import { TaskQueue } from '../task-queue.ts';
+import { installRemoteActivityEventBridges } from './remote-activity-event-bridges.ts';
+import { minimalServerContext } from './server-context.test-support.ts';
+import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
+import { cancelTask, dispatchTaskImpl } from './task-dispatch.ts';
+import { currentTaskHold, endTrackingOfDroppedHints, trackHint } from './task-holds.ts';
+import { handleTaskHeartbeatRequest, markTaskClaimedByLongPollWorker } from './task-polling.ts';
+import {
+  reassignOrExpireTask,
+  reconcileOrphanedRecords,
+  scanExpiredTasks,
+} from './task-reconciliation.ts';
+import {
+  cancelling,
+  disposeServers,
+  holdBack,
+  leased,
+  NEW_DEADLINE,
+  newlyLeased,
+  NOTHING_TRACKED,
+  Pause,
+  queued,
+  Server,
+  TASK,
+} from './task-tracking.test-support.ts';
+import { cancelTasksOfCancelledRun } from './workflow-cancel-propagation.ts';
+
+afterEach(disposeServers);
+
+describe('a server whose Worker still holds a task that is over', () => {
+  /** Two servers on one store. The first one's Worker has the old run's task, whose lease ran out. */
+  async function holding() {
+    const first = new Server('socket');
+    const second = new Server('polling', first.storage);
+    await first.holdOldTask();
+    return { first, second };
+  }
+
+  const cases: Array<[string, (second: Server) => Promise<unknown>]> = [
+    [
+      'the task that another server gave back',
+      ({ context, options }) => reassignOrExpireTask(context, options, TASK, leased),
+    ],
+    [
+      'the task of a run that another server started again',
+      async (second) => {
+        await second.store(queued('middle'));
+        await second.offer();
+      },
+    ],
+  ];
+  for (const [what, takeOver] of cases) {
+    it(`lets go of all of it when it cancels ${what}, and offers the next run's task`, async () => {
+      const { first, second } = await holding();
+      await takeOver(second);
+
+      expect(await cancelTask(first.context, first.options, TASK)).toBe(true);
+      expect(first.tracked()).toEqual(NOTHING_TRACKED);
+
+      await first.store(queued('new'));
+      await first.offer();
+      await first.expectNewTaskSentOnce();
+    });
+  }
+
+  it('frees the slot at its sweep when another server gave the task back', async () => {
+    const { first } = await holding();
+    await first.store({ ...queued('old'), attempt: 2 });
+
+    await reconcileOrphanedRecords(first.context, first.options, () => {});
+
+    await waitUntil(() => first.sent.length > 0, { message: 'the next attempt to be sent' });
+    expect(first.sent).toMatchObject([{ attempt: 2 }]);
+  });
+});
+
+for (const [name, sweep] of [
+  ['reconciliation sweep', reconcileOrphanedRecords],
+  ['scan for expired tasks', scanExpiredTasks],
+] as const) {
+  it(`gives the next attempt to a free Worker when the ${name} meets a claim that still waits`, async () => {
+    const server = new Server('socket');
+    const { context, options } = server;
+    server.connectWorker('another-worker');
+    await server.store(queued('new'));
+    const commit = server.holdNextCommit('after');
+    const claimed = server.offer();
+    await commit.reached;
+
+    // The lease runs out before the claim hears that it was stored.
+    const first = await server.stored();
+    if (first?.state !== 'leased') throw new Error(`the task is ${first?.state}, not leased`);
+    await server.store({ ...first, leaseDeadline: 2_000 });
+    context.deadlineTracker.add({ operationId: TASK, deadline: 2_000 });
+    await sweep(context, options, () => {});
+    await waitUntil(() => server.sent.length > 0, { message: 'the next attempt to be sent' });
+    commit.resume();
+    await claimed;
+
+    expect(server.sent).toMatchObject([{ operationId: TASK, attempt: 2 }]);
+    const next = await server.stored();
+    if (next?.state !== 'leased') throw new Error(`the task is ${next?.state}, not leased`);
+    expect(server.tracked()).toMatchObject({
+      attempt: next.attemptToken,
+      deadline: next.leaseDeadline,
+    });
+    expect(context.registry.getAll().reduce((sum, worker) => sum + worker.inFlight, 0)).toBe(1);
+  });
+}
+
+it('offers the new task to an idle socket Worker wherever the old hint gets into the queue', async () => {
+  for (let turns = -20; turns < 20; turns++) {
+    const server = new Server();
+    const { context, options } = server;
+    await server.store(queued('old'));
+    // The old task is on its way to the queue, because no Worker was there to take it.
+    const read = server.holdNextRead();
+    const old = dispatchTaskImpl(context, options, taskDispatchFromLedgerRecord(queued('old')), {
+      redispatch: true,
+    });
+    await read.reached;
+    await server.store(queued('new'));
+    server.connectWorker();
+
+    const offered = holdBack(turns).then(() => server.offer());
+    await holdBack(-turns);
+    read.resume();
+    await Promise.all([old, offered]);
+
+    await server.expectNewTaskSentOnce();
+  }
+});
+
+describe('a claim', () => {
+  it('sends nothing to a socket Worker once its attempt is over, though its events waited', async () => {
+    const server = new Server('socket');
+    await server.store({ ...queued('old'), attempt: 2 });
+    // The event of a later attempt's claim reads the earlier attempts first.
+    const events = new Pause();
+    const scan = server.storage.scan.bind(server.storage);
+    server.storage.scan = async function* (prefix) {
+      await events.wait();
+      yield* scan(prefix);
+    };
+    const offered = server.offer();
+    await events.reached;
+    await server.restart();
+    events.resume();
+    await offered;
+
+    expect(server.sent).toEqual([]);
+    expect(server.tracked()).toMatchObject({ run: 'new', attempt: 'new-attempt' });
+  });
+
+  it('sends the input that the ledger has, whatever the dispatch brought', async () => {
+    const server = new Server('socket');
+    const { context, options } = server;
+    await server.store(queued('new'));
+
+    const dispatch = { ...taskDispatchFromLedgerRecord(queued('new')), input: 'outdated' };
+    expect(await dispatchTaskImpl(context, options, dispatch, { redispatch: true })).toBe(true);
+
+    await server.expectNewTaskSentOnce();
+  });
+
+  it('of a polled hint leaves alone a task that a Worker got meanwhile', async () => {
+    const server = new Server('socket');
+    await server.restart();
+    const before = server.tracked();
+
+    const { context, options } = server;
+    expect(await markTaskClaimedByLongPollWorker(context, options, server.hint('old'))).toBeNull();
+
+    expect(server.tracked()).toEqual(before);
+    expect(await server.stored()).toEqual(newlyLeased);
+  });
+
+  it('of a polled hint that fails tracks nothing, and offers the task there is', async () => {
+    const server = new Server();
+    const { context, options } = server;
+    const claim = async () => {
+      server.queueHint('old');
+      await server.pollHint();
+      return markTaskClaimedByLongPollWorker(context, options, server.hint('old'));
+    };
+    expect(await claim()).toBeNull();
+    expect(server.tracked()).toEqual(NOTHING_TRACKED);
+
+    await server.store(queued('new'));
+    expect(await claim()).toBeNull();
+    await waitUntil(() => context.taskQueue.pendingCount('default') === 1, {
+      message: 'the new task to be offered',
+    });
+    expect(context.taskQueue.peekPending('default')).toMatchObject([{ input: 'new' }]);
+  });
+});
+
+it('a hint that its queue drops takes its hold with it', async () => {
+  const context = {
+    ...minimalServerContext(),
+    taskQueue: new TaskQueue({ pendingTaskTimeToLive: 1 }),
+  };
+  endTrackingOfDroppedHints(context);
+  const hint = { ...new Server().hint('old'), enqueuedAt: 1 };
+  const queueIt = () =>
+    trackHint(context, hint, () => context.taskQueue.enqueue('default', { ...hint }));
+
+  expect(queueIt()).toBe(true);
+  expect(context.taskQueue.removeStale(0)).toHaveLength(1);
+  expect(currentTaskHold(context, TASK)).toBeUndefined();
+
+  expect(queueIt()).toBe(true);
+  await waitUntil(() => currentTaskHold(context, TASK) === undefined, {
+    message: 'the hint to wait out its time limit',
+  });
+  expect(context.taskQueue.isTracked(TASK)).toBe(false);
+});
+
+describe('an attempt past its deadline', () => {
+  for (const [state, record] of [
+    ['lease', leased],
+    ['cancellation', cancelling],
+  ] as const) {
+    it(`is tried again when the write that ends its ${state} fails`, async () => {
+      const server = new Server('socket');
+      const { context, options, storage } = server;
+      await server.holdOldTask(record);
+      const commit = storage.conditionalBatch.bind(storage);
+      storage.conditionalBatch = async () => false;
+
+      await scanExpiredTasks(context, options, () => {});
+      expect(server.tracked()).toMatchObject({ attempt: 'old-attempt', deadline: 2_000 });
+
+      storage.conditionalBatch = commit;
+      await scanExpiredTasks(context, options, () => {});
+      expect(server.tracked()).toEqual(NOTHING_TRACKED);
+    });
+  }
+});
+
+it('a heartbeat for an attempt that nothing tracks puts it under watch until its deadline', async () => {
+  const server = new Server();
+  const { context, options } = server;
+  await server.store({ ...leased, leaseDeadline: NEW_DEADLINE });
+
+  await handleTaskHeartbeatRequest(context, options, ...server.request('heartbeat', {}));
+
+  const stored = await server.stored();
+  if (stored?.state !== 'leased') throw new Error(`the task is ${stored?.state}, not leased`);
+  expect(server.tracked()).toEqual({
+    ...NOTHING_TRACKED,
+    run: 'old',
+    deadline: stored.leaseDeadline,
+  });
+});
+
+describe('the end of a run', () => {
+  const WORKFLOW = 'asked';
+
+  function cancelledEvent(run: string) {
+    const event = new WorkflowCancelledEvent(WORKFLOW);
+    nameEndedRun(event, run);
+    return event;
+  }
+
+  function index({ context }: Server) {
+    context.workflowOperations.set(WORKFLOW, new Set([TASK]));
+    context.operationToWorkflow.set(TASK, WORKFLOW);
+  }
+
+  it("cancels nothing of the run started since, whose index entry stays for that run's own end", async () => {
+    const server = new Server('socket');
+    const { context, options } = server;
+    await server.restart();
+    index(server);
+
+    cancelTasksOfCancelledRun(context, options, cancelledEvent('old'));
+    await holdBack(40);
+
+    expect(await server.stored()).toEqual(newlyLeased);
+    expect(context.operationToWorkflow.get(TASK)).toBe(WORKFLOW);
+    cancelTasksOfCancelledRun(context, options, cancelledEvent('new'));
+    await server.untilTaskIs('cancelling');
+    expect(context.operationToWorkflow.has(TASK)).toBe(false);
+  });
+
+  it("cancels a task that a host dispatched for the workflow without the run's name", async () => {
+    const server = new Server('socket');
+    const { workflowExecutionToken: _run, ...record } = queued('old');
+    await server.store(record);
+    await server.offer();
+    index(server);
+
+    cancelTasksOfCancelledRun(server.context, server.options, cancelledEvent('old'));
+
+    await server.untilTaskIs('cancelling');
+  });
+
+  describe('that asks for the cancellation of a pending Activity', () => {
+    async function ask(server: Server, run: string | undefined) {
+      const engine = Object.assign(new EventTarget(), { storage: server.storage });
+      const options = { engine, port: 0 } as unknown as ServeOptions;
+      const dispose = installRemoteActivityEventBridges(server.context, options);
+      const event = new RemoteActivityCancellationRequestedEvent(TASK, WORKFLOW);
+      engine.dispatchEvent(tagWorkflowEventGeneration(event, run));
+      await holdBack(40);
+      dispose();
+    }
+
+    it('cancels nothing of a run started since, when nothing is tracked for the old one', async () => {
+      const server = new Server();
+      await server.store(queued('new'));
+
+      await ask(server, 'old');
+
+      expect(await server.stored()).toEqual(queued('new'));
+    });
+
+    it('goes by what is tracked when the run has no name', async () => {
+      const server = new Server();
+      const { workflowExecutionToken: _run, ...hint } = server.hint('old');
+      trackHint(server.context, hint, () => true);
+      await server.store(queued('new'));
+
+      await ask(server, undefined);
+
+      expect(await server.stored()).toEqual(queued('new'));
+    });
+  });
+});

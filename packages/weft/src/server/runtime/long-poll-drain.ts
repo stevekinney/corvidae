@@ -20,17 +20,12 @@
  * @module server/runtime/long-poll-drain
  */
 
-import {
-  decodeRemoteTaskRecord,
-  taskLedgerKey,
-  type RemoteTaskRecord,
-} from '../../core/task-ledger/task-ledger.ts';
 import type { ServeOptions } from '../index.ts';
 import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
 import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
-import { dispatchTaskImpl, offerQueuedTask, offerQueuedTaskInBackground } from './task-dispatch.ts';
-import { currentTaskHold, holdLongPollHint } from './task-holds.ts';
+import { dispatchTaskImpl, offerQueuedTaskInBackground } from './task-dispatch.ts';
+import { currentTaskHold, endTracking, readTask, trackHint } from './task-holds.ts';
 import { recordTaskBacklogMetric } from './task-metrics.ts';
 
 /**
@@ -101,26 +96,19 @@ async function moveOneHint(
   if (withdrawn === undefined) return false;
   recordTaskBacklogMetric(context.metricsCollector, context.taskQueue);
 
-  const { operationId } = withdrawn.task;
+  const { operationId, workflowExecutionToken } = withdrawn.task;
+  endTracking(context, operationId, currentTaskHold(context, operationId));
   let dispatched = false;
   try {
-    const record = decodeRemoteTaskRecord(
-      await options.engine.storage.get(taskLedgerKey(operationId)),
-    );
+    const { record } = await readTask(context, options.engine.storage, operationId);
     // The ledger is the authority and the queue only a hint. A record that
     // is no longer `queued` was cancelled or claimed by another route, so
     // there is nothing left to deliver.
     if (record === null || record.state !== 'queued') return true;
-    if (record.workflowExecutionToken !== withdrawn.task.workflowExecutionToken) {
-      // A run started again under the same workflow ID replaced the task. Offer that one, and
-      // never put the old hint back.
-      skipped.add(operationId);
-      await offerQueuedTask(context, options, operationId);
-      return true;
-    }
     dispatched = await dispatchTaskImpl(context, options, taskDispatchFromLedgerRecord(record), {
       redispatch: true,
-      longPollFallback: false,
+      // The hint cannot go back for a task that has replaced its own.
+      longPollFallback: record.workflowExecutionToken !== workflowExecutionToken,
     });
   } catch (error) {
     console.error(`[weft] Failed to move long-poll task "${operationId}" to a worker:`, error);
@@ -129,39 +117,13 @@ async function moveOneHint(
 
   // The worker's room went to another dispatch first, the claim lost a race,
   // or the task is not claimable yet. The hint goes back where it was, and a
-  // later trigger retries it.
+  // later trigger retries it. The offer takes it off again if a run started
+  // again meanwhile has replaced its task.
   skipped.add(operationId);
-  if (await isOfReplacedRun(context, options, withdrawn.task)) {
-    offerQueuedTaskInBackground(context, options, operationId);
-    return true;
-  }
-  holdLongPollHint(context, withdrawn.task, () => context.taskQueue.restorePending(withdrawn));
+  trackHint(context, withdrawn.task, () => context.taskQueue.restorePending(withdrawn));
+  offerQueuedTaskInBackground(context, options, operationId);
   recordTaskBacklogMetric(context.metricsCollector, context.taskQueue);
   return true;
-}
-
-/**
- * Whether a run started again under the same workflow ID has `task`'s ID by now, in this server's
- * tracking or in the ledger. Its hint must not go back: it would keep the new task from its offer.
- */
-async function isOfReplacedRun(
-  context: ServerContext,
-  options: ServeOptions,
-  { operationId, workflowExecutionToken }: PendingTask,
-): Promise<boolean> {
-  let record: RemoteTaskRecord | null = null;
-  try {
-    record = decodeRemoteTaskRecord(await options.engine.storage.get(taskLedgerKey(operationId)));
-  } catch (error) {
-    console.error(`[weft] Failed to look up long-poll task "${operationId}" again:`, error);
-  }
-  const hold = currentTaskHold(context, operationId);
-  return [record, hold].some(
-    (current) =>
-      current !== null &&
-      current !== undefined &&
-      current.workflowExecutionToken !== workflowExecutionToken,
-  );
 }
 
 /**

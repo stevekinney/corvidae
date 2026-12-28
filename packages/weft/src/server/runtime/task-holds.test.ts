@@ -5,26 +5,13 @@
  */
 import { afterEach, describe, expect, it } from 'bun:test';
 
-import { MemoryStorage } from '@lostgradient/storage';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import type { RemoteTaskRecord } from '../../core/task-ledger/task-ledger-types.ts';
-import {
-  decodeRemoteTaskRecord,
-  encodeRemoteTaskRecord,
-  taskLedgerKey,
-} from '../../core/task-ledger/task-ledger.ts';
-import {
-  manifestForActivities,
-  TEST_ACCEPTED_MANIFEST_DIGEST,
-} from '../../worker/registry-fixtures.test-support.ts';
-import type { ServeOptions } from '../index.ts';
-import type { ServerContext } from './context.ts';
+import { encodeRemoteTaskRecord, taskLedgerKey } from '../../core/task-ledger/task-ledger.ts';
 import { drainLongPollQueue } from './long-poll-drain.ts';
-import { minimalServeOptions, minimalServerContext } from './server-context.test-support.ts';
 import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
-import { cancelTask, dispatchTaskImpl, offerQueuedTask } from './task-dispatch.ts';
-import { currentTaskHold, holdTask } from './task-holds.ts';
+import { cancelTask, dispatchTaskImpl } from './task-dispatch.ts';
 import { runTaskLedgerRecovery } from './task-ledger-recovery.ts';
 import { handleTaskHeartbeatRequest, markTaskClaimedByLongPollWorker } from './task-polling.ts';
 import {
@@ -33,211 +20,22 @@ import {
   scanExpiredTasks,
 } from './task-reconciliation.ts';
 import { handleTaskResultRequest } from './task-result-submission.ts';
+import {
+  cancelling,
+  disposeServers,
+  holdBack,
+  leased,
+  NEW_DEADLINE,
+  newlyLeased,
+  Pause,
+  queued,
+  Server,
+  TASK,
+  WORKER,
+} from './task-tracking.test-support.ts';
 import { runWorkerDisconnectRequeue } from './worker-disconnect-requeue.ts';
 
-const TASK = 'the-task';
-const ACTIVITY = 'test.echo';
-const WORKER = 'the-worker';
-const NEW_DEADLINE = Date.now() + 3_600_000;
-
-const base = {
-  recordVersion: 1,
-  operationId: TASK,
-  workflowType: 'test',
-  activityName: ACTIVITY,
-  queue: 'default',
-  headers: {},
-  visibilityTimeoutMilliseconds: 30_000,
-  createdAt: 1_000,
-  attempt: 1,
-  retryCount: 0,
-  requeueCount: 0,
-  firstQueuedAt: 1_000,
-  lastQueuedAt: 1_000,
-} as const;
-
-function queued(run: 'old' | 'middle' | 'new') {
-  return {
-    ...base,
-    input: run,
-    workflowExecutionToken: run,
-    generation: 0,
-    state: 'queued',
-    availableAt: 0,
-  } satisfies RemoteTaskRecord;
-}
-
-const leased = {
-  ...base,
-  input: 'old',
-  workflowExecutionToken: 'old',
-  generation: 1,
-  state: 'leased',
-  attemptToken: 'old-attempt',
-  workerSessionId: WORKER,
-  leaseDeadline: 2_000,
-  startedAt: 1_000,
-  lastHeartbeatAt: 1_000,
-} satisfies RemoteTaskRecord;
-
-const cancelling = {
-  ...leased,
-  state: 'cancelling',
-  cancellationReason: 'stop',
-  cancellationToken: 'cancellation',
-  cancellationRequestedAt: 1_000,
-  cancellationDeadline: 2_000,
-} as Extract<RemoteTaskRecord, { state: 'cancelling' }>;
-
-const contexts: ServerContext[] = [];
-afterEach(() => {
-  for (const context of contexts.splice(0)) context.taskQueue[Symbol.dispose]();
-});
-
-/** A point where one storage call stops until it is told to go on. */
-class Pause {
-  readonly #reached = Promise.withResolvers<void>();
-  readonly #resumed = Promise.withResolvers<void>();
-  readonly reached = this.#reached.promise;
-  readonly resume = this.#resumed.resolve;
-
-  wait(): Promise<void> {
-    this.#reached.resolve();
-    return this.#resumed.promise;
-  }
-}
-
-class Server {
-  readonly storage = new MemoryStorage();
-  readonly context = minimalServerContext();
-  readonly options: ServeOptions = minimalServeOptions(this.storage);
-  readonly sent: Array<{ input: unknown }> = [];
-
-  constructor(transport: 'socket' | 'polling' = 'polling') {
-    contexts.push(this.context);
-    if (transport === 'socket') this.connectWorker();
-  }
-
-  connectWorker(): void {
-    this.context.registry.register({
-      manifest: manifestForActivities([ACTIVITY]),
-      acceptedManifestDigest: TEST_ACCEPTED_MANIFEST_DIGEST,
-      id: WORKER,
-      queue: 'default',
-      activities: [ACTIVITY],
-      concurrency: 1,
-    });
-    const send = (message: string) => this.sent.push(JSON.parse(message));
-    this.context.workerSockets.set(WORKER, { send } as never);
-  }
-
-  store(record: RemoteTaskRecord): Promise<void> {
-    return this.storage.put(taskLedgerKey(TASK), encodeRemoteTaskRecord(record));
-  }
-
-  async stored(): Promise<RemoteTaskRecord | null> {
-    return decodeRemoteTaskRecord(await this.storage.get(taskLedgerKey(TASK)));
-  }
-
-  /** Track the old run's task as claimed. */
-  async holdOldTask(record: RemoteTaskRecord = leased): Promise<void> {
-    await this.store(record);
-    this.context.taskQueue.enqueue('default', this.hint('old'));
-    this.context.taskQueue.withdrawPending('default', () => true);
-    this.context.registry.assignTask(WORKER, TASK, 30_000, undefined, 'old-attempt');
-    this.context.deadlineTracker.add({ operationId: TASK, deadline: 2_000 });
-    holdTask(this.context, TASK, 'old');
-  }
-
-  hint(run: 'old' | 'new') {
-    return {
-      operationId: TASK,
-      activityName: ACTIVITY,
-      input: run,
-      attempt: 1,
-      workflowExecutionToken: run,
-    };
-  }
-
-  /** Put the new run's task under the ID and track it, as its enqueue does. */
-  readonly restart = async (): Promise<void> => {
-    const record = queued('new');
-    await this.store(record);
-    this.context.taskQueue.release(TASK);
-    this.context.registry.completeTask(TASK);
-    this.context.deadlineTracker.remove(TASK);
-    this.context.taskQueue.enqueue('default', this.hint('new'));
-    this.context.registry.assignTask(WORKER, TASK, 30_000, undefined, 'new-attempt');
-    this.context.deadlineTracker.add({ operationId: TASK, deadline: NEW_DEADLINE });
-    holdTask(this.context, TASK, 'new');
-  };
-
-  /** Restart right after the next commit that leaves the task in `state`. */
-  restartAfterCommit(state: RemoteTaskRecord['state']): void {
-    const commit = this.storage.conditionalBatch.bind(this.storage);
-    let restarted = false;
-    this.storage.conditionalBatch = async (conditions, operations) => {
-      const committed = await commit(conditions, operations);
-      const stored = await this.stored();
-      if (!restarted && committed && stored?.state === state) {
-        restarted = true;
-        await this.restart();
-      }
-      return committed;
-    };
-  }
-
-  /** Hold back the next read of the task: the bytes it returns are the ones stored when it began. */
-  holdNextRead(): Pause {
-    const pause = new Pause();
-    const read = this.storage.get.bind(this.storage);
-    let held = false;
-    this.storage.get = async (key) => {
-      if (held || key !== taskLedgerKey(TASK)) return read(key);
-      held = true;
-      const value = await read(key);
-      await pause.wait();
-      return value;
-    };
-    return pause;
-  }
-
-  /** Hold back the next commit, before it is applied or once it was, with its caller still waiting. */
-  holdNextCommit(when: 'before' | 'after'): Pause {
-    const pause = new Pause();
-    const commit = this.storage.conditionalBatch.bind(this.storage);
-    let held = false;
-    this.storage.conditionalBatch = async (conditions, operations) => {
-      if (held) return commit(conditions, operations);
-      held = true;
-      if (when === 'before') await pause.wait();
-      const committed = await commit(conditions, operations);
-      if (when === 'after') await pause.wait();
-      return committed;
-    };
-    return pause;
-  }
-
-  offer(): Promise<void> {
-    return offerQueuedTask(this.context, this.options, TASK);
-  }
-
-  tracked() {
-    return {
-      run: currentTaskHold(this.context, TASK)?.workflowExecutionToken,
-      queue: this.context.taskQueue.isTracked(TASK),
-      attempt: this.context.registry.getTask(TASK)?.attemptToken,
-      deadline: this.context.deadlineTracker.peekDeadline(),
-    };
-  }
-
-  request(path: 'heartbeat' | 'result', body: object): [Request, URL] {
-    const url = new URL(`http://localhost/v1/tasks/default/${path}`);
-    const headers = { 'content-type': 'application/json' };
-    const attempt = { operationId: TASK, workerId: WORKER, attemptToken: 'old-attempt', ...body };
-    return [new Request(url, { method: 'POST', headers, body: JSON.stringify(attempt) }), url];
-  }
-}
+afterEach(disposeServers);
 
 describe("a new run's task keeps its tracking", () => {
   const cases: Array<{
@@ -299,7 +97,7 @@ describe("a new run's task keeps its tracking", () => {
 
       await work(server);
 
-      expect(await server.stored()).toEqual(queued('new'));
+      expect(await server.stored()).toEqual(newlyLeased);
       expect(server.tracked()).toEqual({
         run: 'new',
         queue: true,
@@ -328,7 +126,7 @@ describe("the old run's task is not given out", () => {
   it('to a polling Worker when the new run starts right after the claim', async () => {
     const server = new Server();
     await server.store(queued('old'));
-    holdTask(server.context, TASK, 'old');
+    server.queueHint('old');
     server.restartAfterCommit('leased');
 
     const { context, options } = server;
@@ -356,8 +154,7 @@ describe("the old run's task is not given out", () => {
   it('by a drain, which sends the new one and does not put the old hint back', async () => {
     const server = new Server('socket');
     await server.store(queued('new'));
-    server.context.taskQueue.enqueue('default', server.hint('old'));
-    holdTask(server.context, TASK, 'old');
+    server.queueHint('old');
 
     await drainLongPollQueue(server.context, server.options, 'default');
 
@@ -368,8 +165,7 @@ describe("the old run's task is not given out", () => {
   it('by a drain whose claim loses to the restart', async () => {
     const server = new Server('socket');
     await server.store(queued('old'));
-    server.context.taskQueue.enqueue('default', server.hint('old'));
-    holdTask(server.context, TASK, 'old');
+    server.queueHint('old');
     const commit = server.storage.conditionalBatch.bind(server.storage);
     let restarted = false;
     server.storage.conditionalBatch = async (conditions, operations) => {
@@ -384,7 +180,7 @@ describe("the old run's task is not given out", () => {
 
     expect(server.sent).toEqual([]);
     expect(server.tracked()).toMatchObject({ run: 'new', attempt: 'new-attempt' });
-    expect(server.context.taskQueue.peekPending('default')).toMatchObject([{ input: 'new' }]);
+    expect(server.context.taskQueue.peekPending('default')).toEqual([]);
   });
 });
 
@@ -401,19 +197,7 @@ const readers: Array<{ name: string; look: (server: Server) => Promise<unknown> 
   },
 ];
 
-/** The new run's task went to the Worker once, and the server still tracks all of it. */
-async function expectNewTaskSentOnce(server: Server): Promise<void> {
-  await waitUntil(() => server.sent.length > 0, { message: 'the new task to be sent' });
-  expect(server.sent).toMatchObject([{ operationId: TASK, input: 'new' }]);
-  const stored = await server.stored();
-  if (stored?.state !== 'leased') throw new Error(`the new task is ${stored?.state}, not leased`);
-  expect(server.tracked()).toEqual({
-    run: 'new',
-    queue: false,
-    attempt: stored.attemptToken,
-    deadline: stored.leaseDeadline,
-  });
-}
+const expectNewTaskSentOnce = (server: Server) => server.expectNewTaskSentOnce();
 
 describe('a read that returns an older task than the one this server tracks by then', () => {
   for (const { name, look } of readers) {
@@ -514,11 +298,6 @@ const outdated: Record<string, RemoteTaskRecord> = {
   'a cancellation still under way': { ...cancelling, cancellationDeadline: NEW_DEADLINE },
   'a waiting task': queued('old'),
 };
-
-/** Give way for `count` microtasks. */
-async function holdBack(count: number): Promise<void> {
-  for (let turn = 0; turn < count; turn++) await Promise.resolve();
-}
 
 describe('a scan that got its bytes before the restart', () => {
   for (const [state, record] of Object.entries(outdated)) {
@@ -634,7 +413,7 @@ it('a lease whose Worker left during the claim is still given back at its deadli
   if (stored?.state !== 'leased') throw new Error(`the task is ${stored?.state}, not leased`);
   expect(server.sent).toEqual([]);
   expect(server.tracked()).toEqual({
-    run: undefined,
+    run: 'new',
     queue: false,
     attempt: undefined,
     deadline: stored.leaseDeadline,
@@ -645,8 +424,7 @@ it('a drain leaves a task to the dispatch that claims it meanwhile', async () =>
   const server = new Server('socket');
   const { context, options } = server;
   await server.store(queued('new'));
-  context.taskQueue.enqueue('default', server.hint('new'));
-  holdTask(context, TASK, 'new');
+  server.queueHint('new');
   const read = server.holdNextRead();
   const drained = drainLongPollQueue(context, options, 'default');
   await read.reached;
@@ -676,10 +454,7 @@ describe("the new run's task, met while this server still claims the old one", (
         const { context, options } = server;
         await server.store(queued('old'));
         const commit = server.holdNextCommit(when);
-        if (route === 'a drain') {
-          context.taskQueue.enqueue('default', server.hint('old'));
-          holdTask(context, TASK, 'old');
-        }
+        if (route === 'a drain') server.queueHint('old');
         const claimed =
           route === 'a drain'
             ? drainLongPollQueue(context, options, 'default')

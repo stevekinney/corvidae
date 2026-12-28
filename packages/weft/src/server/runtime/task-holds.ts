@@ -1,14 +1,11 @@
 /**
- * Which run each task this server tracks belongs to (COR-3676).
+ * The one owner of what this server tracks for a task (COR-3676): its hint in the long-poll queue,
+ * the slot of the Worker that has it, its deadline, and the hold that says whose they are. They begin
+ * in {@link trackTask} and end together in {@link endTracking}; nothing else touches them for a task.
  *
- * A run started again under the same ID mints the operation IDs its predecessor used, so an
- * operation ID alone does not say whose task the queue, the Worker's slot and the deadline heap are
- * tracking. The server notes the run beside the ID when it starts to track a task, and compares it
- * with the ledger record, which is the authority.
- *
- * A hold is compared by identity as well. Work that waits for storage takes the hold it began with
- * and, once it resumes, only touches this server's tracking while that hold is still the current one:
- * otherwise the ID has been given to another task meanwhile.
+ * An operation ID does not say whose task it is, because a run started again under the same ID mints
+ * the IDs its predecessor used. The hold names the run and the attempt, and the ledger record, which
+ * is the authority, says whether that is still the task under the ID ({@link readTask}).
  *
  * @module server/runtime/task-holds
  */
@@ -19,74 +16,160 @@ import {
   taskLedgerKey,
   type RemoteTaskRecord,
 } from '../../core/task-ledger/task-ledger.ts';
-import type { PendingTask } from '../task-queue-types.ts';
+import type { DeadlineEntry } from '../deadline-tracker.ts';
+import { onPendingTaskDropped } from '../task-queue-drops.ts';
+import type { PendingTask, TaskResult } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
 
-/** One stretch of tracking a task: from its reservation or its long-poll hint to its release. */
+/** What this server tracks an operation ID for. */
 export type TaskHold = {
   /** The run that enqueued the task; `undefined` for a task that names none. */
   readonly workflowExecutionToken?: string | undefined;
-  /** The claim that took the hold is under way, so its task may not be in the ledger yet. */
-  claiming?: boolean;
-  /** A read found another run's task during that claim, which must look again when it ends. */
-  questioned?: boolean;
+  /** The attempt a Worker has, or that this server watches for another; none for a waiting task. */
+  readonly attemptToken?: string;
+  /** The attempt's claim is under way, so it may not be in the ledger yet. */
+  readonly claiming?: boolean;
+  /** A read found another task during that claim, which must look again when it ends. */
+  questioned?: true;
 };
 
-/**
- * Note that this server now tracks `operationId` for the run with `workflowExecutionToken`. The
- * run's task must have been read from the ledger, unless the hold is `claiming` it.
- */
-export function holdTask(
-  context: ServerContext,
-  operationId: string,
-  workflowExecutionToken: string | undefined,
-  claiming = false,
-): TaskHold {
-  const hold: TaskHold = { workflowExecutionToken, claiming };
-  context.taskHolds.set(operationId, hold);
-  return hold;
-}
+/** One attempt at a task, as its ledger record names it. */
+type Attempt = {
+  readonly operationId: string;
+  readonly workflowExecutionToken?: string | undefined;
+  readonly attemptToken: string;
+};
 
-/**
- * Put a long-poll hint in the queue with `place`, which says whether it could, and track its task.
- * Refused while a Worker has the ID: a dispatch can have reserved it since the caller last looked,
- * and a hint would take the hold its claim is waiting to go on with.
- */
-export function holdLongPollHint(
-  context: ServerContext,
-  { operationId, workflowExecutionToken }: Pick<PendingTask, 'operationId'> & TaskHold,
-  place: () => boolean,
-): boolean {
-  if (context.registry.isAssigned(operationId) || !place()) return false;
-  holdTask(context, operationId, workflowExecutionToken);
-  return true;
-}
+/** The Worker's slot that an attempt takes. */
+type Slot = {
+  readonly workerId: string;
+  readonly visibilityTimeout: number;
+  readonly fairShareKey?: string | undefined;
+  readonly workflowRevision?: string | undefined;
+};
 
-/** The hold on `operationId`, to be given to {@link isTaskHeldBy} after an `await`. */
 export function currentTaskHold(context: ServerContext, operationId: string): TaskHold | undefined {
   return context.taskHolds.get(operationId);
 }
 
-/** Whether nothing else has taken `operationId` since `hold` was read. */
-export function isTaskHeldBy(
+/** Whether this server still tracks `attemptToken` under `operationId`. */
+export function isAttemptHeld(
   context: ServerContext,
-  operationId: string,
-  hold: TaskHold | undefined,
+  { operationId, attemptToken }: Omit<Attempt, 'workflowExecutionToken'>,
 ): boolean {
-  return context.taskHolds.get(operationId) === hold;
+  return currentTaskHold(context, operationId)?.attemptToken === attemptToken;
+}
+
+/** Track an attempt from here on, in the Worker's `slot` when this begins it, until `deadline`. */
+export function trackAttempt(
+  context: ServerContext,
+  { operationId, workflowExecutionToken, attemptToken }: Attempt,
+  { slot, deadline, claiming }: { slot?: Slot; deadline?: number; claiming?: boolean },
+): TaskHold {
+  if (slot !== undefined) {
+    const { workerId, visibilityTimeout, fairShareKey, workflowRevision } = slot;
+    context.registry.assignTask(
+      workerId,
+      operationId,
+      visibilityTimeout,
+      fairShareKey,
+      attemptToken,
+      workflowRevision,
+    );
+  }
+  context.deadlineTracker.remove(operationId);
+  if (deadline !== undefined) context.deadlineTracker.add({ operationId, deadline });
+  const hold = { workflowExecutionToken, attemptToken, ...(claiming && { claiming }) };
+  context.taskHolds.set(operationId, hold);
+  return hold;
+}
+
+/** Track a waiting task by the hint that `place` puts in the long-poll queue, and say if it did. */
+export function trackHint(
+  context: ServerContext,
+  { operationId, workflowExecutionToken }: PendingTask,
+  place: () => boolean,
+): boolean {
+  if (context.registry.isAssigned(operationId) || !place()) return false;
+  context.deadlineTracker.remove(operationId);
+  context.taskHolds.set(operationId, { workflowExecutionToken });
+  return true;
 }
 
 /**
- * Whether what this server tracks under `operationId` is still the stored task's that was read with
- * `hold`, so that work on that task may change or end the tracking. A claim under way is not in the
- * ledger yet, so no stored task owns its slot: the claim itself ends its hold.
+ * End all that `hold` stands for, and say whether it was still the one in place. `result` is an
+ * outcome to report to whoever put the task in the queue.
  */
-export function isTrackingOf(
+export function endTracking(
   context: ServerContext,
   operationId: string,
   hold: TaskHold | undefined,
+  result?: TaskResult,
 ): boolean {
-  return isTaskHeldBy(context, operationId, hold) && hold?.claiming !== true;
+  if (currentTaskHold(context, operationId) !== hold) return false;
+  context.taskHolds.delete(operationId);
+  context.registry?.completeTask(operationId);
+  context.deadlineTracker.remove(operationId);
+  if (result === undefined) context.taskQueue.release(operationId);
+  else context.taskQueue.complete(result);
+  return true;
+}
+
+/** {@link endTracking} for an attempt that is over, unless its ID is held for something else. */
+export function endAttempt(
+  context: ServerContext,
+  { operationId, attemptToken }: Omit<Attempt, 'workflowExecutionToken'>,
+  result?: TaskResult,
+): boolean {
+  const hold = currentTaskHold(context, operationId);
+  if (hold !== undefined && hold.attemptToken !== attemptToken) return false;
+  return endTracking(context, operationId, hold, result);
+}
+
+/**
+ * Look at the ledger again at `deadline`, unless the ID is held for something else. An attempt this
+ * server does not track, such as another server's, is watched from here on.
+ */
+export function watchAttempt(context: ServerContext, attempt: Attempt, deadline: number): void {
+  const { operationId, attemptToken } = attempt;
+  if (currentTaskHold(context, operationId) === undefined) {
+    trackAttempt(context, attempt, { deadline });
+  } else if (isAttemptHeld(context, { operationId, attemptToken })) {
+    context.deadlineTracker.add({ operationId, deadline });
+  }
+}
+
+/** Put back a deadline that a scan took and could not deal with, unless `hold` is over. */
+export function retryDeadline(
+  context: ServerContext,
+  entry: DeadlineEntry,
+  hold: TaskHold | undefined,
+): void {
+  if (currentTaskHold(context, entry.operationId) === hold) context.deadlineTracker.add(entry);
+}
+
+/** End the tracking of a hint that its queue drops because it waited too long. */
+export function endTrackingOfDroppedHints(context: ServerContext): void {
+  onPendingTaskDropped(context.taskQueue, (operationId) =>
+    endTracking(context, operationId, currentTaskHold(context, operationId)),
+  );
+}
+
+/** Whether `record` is the task that `hold` stands for, in the state it was held in. */
+export function isTaskHeldBy(hold: TaskHold, record: RemoteTaskRecord | null): boolean {
+  switch (record?.state) {
+    case 'queued':
+      return (
+        hold.attemptToken === undefined &&
+        hold.workflowExecutionToken === record.workflowExecutionToken
+      );
+    case 'leased':
+    case 'completing':
+    case 'cancelling':
+      return hold.attemptToken === record.attemptToken;
+    default:
+      return false;
+  }
 }
 
 /**
@@ -100,66 +183,52 @@ export function isOfAnotherRun(task: TaskHold, run: TaskHold): boolean {
   );
 }
 
-/** Forget who holds `operationId`, where the caller ends the tracking itself. */
-export function forgetTaskHold(context: ServerContext, operationId: string): void {
-  context.taskHolds.delete(operationId);
-}
-
-/** Track `operationId` until `deadline` instead, unless another task has taken it since `hold`. */
-export function moveTaskDeadline(
-  context: ServerContext,
-  operationId: string,
-  hold: TaskHold | undefined,
-  deadline: number,
-): void {
-  if (!isTrackingOf(context, operationId, hold)) return;
-  context.deadlineTracker.remove(operationId);
-  context.deadlineTracker.add({ operationId, deadline });
-}
-
 /**
- * A stored task and the hold it was checked against. Even the `await` of the read that returns them
- * gives way to other work, so whoever changes the task's tracking compares `hold` first.
- */
-export type TaskUnderHold = {
-  readonly record: RemoteTaskRecord | null;
-  readonly hold: TaskHold | undefined;
-};
-
-/**
- * Read the task stored under `operationId`, and let go of whatever this server still tracks there
- * for a run it replaced: its long-poll hint, the slot of the Worker that holds it, and its deadline.
- * That run is over, so nothing is left to finish; an answer the Worker still sends is refused by its
- * attempt token.
+ * Read the task stored under `operationId`, and end the tracking of whatever it replaced there: the
+ * task of an earlier run, or an attempt that another server gave back or settled. The hold that comes
+ * back is the stored task's own, or `undefined` when nothing is tracked for it.
  *
- * A record of another run only shows that the tracked task was replaced when that task was in the
- * ledger before the read began. Otherwise the record can be the older of the two:
- *
- * - the hold was taken, or its claim ended, during the read: the task is read again;
- * - the hold's claim is still under way: nothing is released and no record is returned.
- *   The claim is told, and once it ends it looks again itself ({@link TaskHold.questioned}).
+ * The record can also be the older of the two. When the hold was taken during the read, the task is
+ * read again. When its claim is still under way, only the claim can tell: nothing ends, no record is
+ * returned, and the claim looks again once it is over ({@link TaskHold.questioned}).
  */
-export async function readTaskReleasingAnotherRun(
+export async function readTask(
   context: ServerContext,
   storage: Pick<Storage, 'get'>,
   operationId: string,
-): Promise<TaskUnderHold> {
+): Promise<{ record: RemoteTaskRecord | null; hold: TaskHold | undefined }> {
   for (;;) {
     const before = currentTaskHold(context, operationId);
-    const wasInLedger = before?.claiming !== true;
     const record = decodeRemoteTaskRecord(await storage.get(taskLedgerKey(operationId)));
     const hold = currentTaskHold(context, operationId);
-    if (record === null || hold === undefined) return { record, hold };
-    if (hold.workflowExecutionToken === record.workflowExecutionToken) return { record, hold };
-    if (hold.claiming === true) {
+    if (hold === undefined || isTaskHeldBy(hold, record)) return { record, hold };
+    if (hold.claiming) {
       hold.questioned = true;
       return { record: null, hold };
     }
-    if (hold !== before || !wasInLedger) continue;
-    context.taskQueue.release(operationId);
-    context.registry.completeTask(operationId);
-    context.deadlineTracker.remove(operationId);
-    forgetTaskHold(context, operationId);
+    if (hold !== before) continue;
+    endTracking(context, operationId, hold);
     return { record, hold: undefined };
   }
+}
+
+/**
+ * Go on with a claim that the ledger has accepted, and say whether its attempt is still held. It is
+ * not when the lease ran out, the Worker left or a new run's task came before the claim heard back.
+ */
+export async function confirmClaim(
+  context: ServerContext,
+  storage: Pick<Storage, 'get'>,
+  hold: TaskHold,
+  attempt: Attempt & { readonly leaseDeadline: number },
+): Promise<boolean> {
+  const { operationId, leaseDeadline: deadline } = attempt;
+  if (currentTaskHold(context, operationId) !== hold) {
+    // The lease is in the ledger all the same, and may still have to run out.
+    watchAttempt(context, attempt, deadline);
+    return false;
+  }
+  trackAttempt(context, attempt, { deadline });
+  if (hold.questioned) await readTask(context, storage, operationId);
+  return isAttemptHeld(context, attempt);
 }

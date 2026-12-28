@@ -40,14 +40,15 @@ import {
 } from './task-dispatch-envelope.ts';
 import { assertDispatchTargetsFreshRevision } from './task-dispatch-revision.ts';
 import {
+  confirmClaim,
   currentTaskHold,
-  forgetTaskHold,
-  holdLongPollHint,
-  holdTask,
+  endTracking,
+  isAttemptHeld,
   isOfAnotherRun,
-  isTaskHeldBy,
-  isTrackingOf,
-  readTaskReleasingAnotherRun,
+  readTask,
+  trackAttempt,
+  trackHint,
+  watchAttempt,
   type TaskHold,
 } from './task-holds.ts';
 import {
@@ -184,11 +185,9 @@ function recordDispatchOutcome(context: ServerContext, task: TaskDispatch, worke
 function buildCreateThenClaimTransition(
   createInput: CreateQueuedInput,
   claimInput: Omit<ClaimQueuedInput, 'expectedGeneration'>,
-  onAnotherRun: () => void,
 ): (current: RemoteTaskRecord | null, now: number) => TaskLedgerTransitionResult<RemoteTaskLeased> {
   return (current, now) => {
     if (current !== null && !isTaskOfRun(current, createInput.workflowExecutionToken)) {
-      onAnotherRun();
       return {
         ok: false,
         reason: `operation "${createInput.operationId}" now belongs to another run`,
@@ -233,11 +232,22 @@ function bareActivityName(qualifiedActivityName: string): string {
 }
 
 /**
- * How one route took a task. `'another-run'` means that the ID may now belong to a run started again
- * under the same workflow ID: `task` is stale, nothing of it may be queued or sent, and the task now
- * stored is looked at instead.
+ * How one route took a task. `'superseded'` means that the ID may have another task by now, of a run
+ * started again under the same workflow ID or a later attempt: nothing of this one may be queued or
+ * sent, and the task now stored is looked at instead.
  */
-type DispatchOutcome = 'dispatched' | 'not-dispatched' | 'another-run';
+type DispatchOutcome = 'dispatched' | 'not-dispatched' | 'superseded';
+
+/** End a claim that the ledger refused or never got, and look at a task that was left for it. */
+export function endFailedClaim(
+  context: ServerContext,
+  options: ServeOptions,
+  operationId: string,
+  hold: TaskHold,
+): void {
+  endTracking(context, operationId, hold);
+  if (hold.questioned) offerQueuedTaskInBackground(context, options, operationId);
+}
 
 /**
  * Attempt to dispatch the task to a connected WebSocket worker.
@@ -282,23 +292,12 @@ async function selectAndReserveWorker(
   // attempt (no retry) — a lost CAS here means another actor already claimed
   // or cancelled this operationId, so retrying the same transition cannot
   // change the outcome; the caller falls back to the long-poll path instead.
-  context.registry.assignTask(
-    worker.id,
-    task.operationId,
-    visibilityTimeout,
-    task.fairShareKey,
-    attemptToken,
-    task.workflowRevision,
-  );
-  const hold = holdTask(context, task.operationId, task.workflowExecutionToken, true);
-  const releaseReservation = () => {
-    if (!isTaskHeldBy(context, task.operationId, hold)) return;
-    context.registry.releaseReservation(task.operationId);
-    forgetTaskHold(context, task.operationId);
-    // Another run's task was left waiting for this claim.
-    if (hold.questioned === true) offerQueuedTaskInBackground(context, options, task.operationId);
-  };
-  let anotherRun = false;
+  const { operationId, workflowExecutionToken, fairShareKey, workflowRevision } = task;
+  const attempt = { operationId, workflowExecutionToken, attemptToken };
+  const hold = trackAttempt(context, attempt, {
+    slot: { workerId: worker.id, visibilityTimeout, fairShareKey, workflowRevision },
+    claiming: true,
+  });
 
   // Computed once, before the commit, so a single attempt's digest is reused
   // for both the CAS's own retry loop (there is none here — a single
@@ -311,16 +310,12 @@ async function selectAndReserveWorker(
     result = await commitTaskLedgerTransition(
       options.engine.storage,
       task.operationId,
-      buildCreateThenClaimTransition(
-        createInput,
-        {
-          attemptToken,
-          workerSessionId: worker.id,
-          ...(executionIdentity !== undefined ? { executionIdentity } : {}),
-          leaseDurationMilliseconds: visibilityTimeout,
-        },
-        () => (anotherRun = true),
-      ),
+      buildCreateThenClaimTransition(createInput, {
+        attemptToken,
+        workerSessionId: worker.id,
+        ...(executionIdentity !== undefined ? { executionIdentity } : {}),
+        leaseDurationMilliseconds: visibilityTimeout,
+      }),
       1,
       revisionFenceConditions,
       // Acceptance criterion 1: every successful reservation produces a
@@ -350,30 +345,16 @@ async function selectAndReserveWorker(
   } catch (error) {
     // Durable claim failed after the local reservation — release it and let
     // the caller observe the failure rather than leaking capacity silently.
-    releaseReservation();
+    endFailedClaim(context, options, operationId, hold);
     throw error;
   }
 
   if (!result.ok) {
-    releaseReservation();
-    return anotherRun ? 'another-run' : 'not-dispatched';
+    endFailedClaim(context, options, operationId, hold);
+    return 'not-dispatched';
   }
-  hold.claiming = false;
-  const holdNow = currentTaskHold(context, task.operationId);
-  if (holdNow === hold || holdNow === undefined) {
-    // With no hold left, the Worker went away during the claim. Its lease still has to expire.
-    context.deadlineTracker.add({
-      operationId: task.operationId,
-      deadline: result.record.leaseDeadline,
-    });
-  }
-  // The task, or the Worker, is gone. What this server may track under the ID now is the new run's.
-  if (holdNow !== hold) return 'another-run';
-  if (hold.questioned === true) {
-    // Another run's task was seen while this one was being claimed. The claim is in the ledger now,
-    // so a fresh read tells whether that task was there before it or has replaced it since.
-    await readTaskReleasingAnotherRun(context, options.engine.storage, task.operationId);
-    if (!isTaskHeldBy(context, task.operationId, hold)) return 'another-run';
+  if (!(await confirmClaim(context, options.engine.storage, hold, result.record))) {
+    return 'superseded';
   }
 
   // COR-198: attempt-by-attempt worker transition, fired only after the
@@ -408,7 +389,7 @@ async function selectAndReserveWorker(
   }
 
   // The events above waited for storage.
-  if (!isTaskHeldBy(context, task.operationId, hold)) return 'another-run';
+  if (!isAttemptHeld(context, attempt)) return 'superseded';
   ws.send(
     JSON.stringify({
       type: 'task',
@@ -491,7 +472,7 @@ async function enqueueTaskForLongPoll(
   } else {
     return 'not-dispatched';
   }
-  if (!isTaskOfRun(queuedRecord, task.workflowExecutionToken)) return 'another-run';
+  if (!isTaskOfRun(queuedRecord, task.workflowExecutionToken)) return 'superseded';
 
   const hint: PendingTask = {
     operationId: task.operationId,
@@ -522,7 +503,7 @@ async function enqueueTaskForLongPoll(
     ...(task.headers ? { headers: task.headers } : {}),
     ...(resolvedPriority !== undefined ? { priority: resolvedPriority } : {}),
   };
-  const enqueued = holdLongPollHint(context, hint, () => context.taskQueue.enqueue(queue, hint));
+  const enqueued = trackHint(context, hint, () => context.taskQueue.enqueue(queue, hint));
   recordTaskBacklogMetric(context.metricsCollector, context.taskQueue);
   return enqueued ? 'dispatched' : 'not-dispatched';
 }
@@ -533,9 +514,9 @@ function isTaskOfRun(record: RemoteTaskRecord, workflowExecutionToken: string | 
 }
 
 /**
- * Offer the task now queued under `operationId`, unless this server already does. Whatever it still
- * tracks under the ID for another run is let go first, so a run started again under the same
- * workflow ID never waits for its predecessor's task (COR-3676).
+ * Offer the task now queued under `operationId`, unless this server already does. Whatever else it
+ * still tracks under the ID ends first, so a run started again under the same workflow ID never
+ * waits for its predecessor's task (COR-3676).
  */
 export async function offerQueuedTask(
   context: ServerContext,
@@ -545,15 +526,10 @@ export async function offerQueuedTask(
   // Recovery can track an older task than the one this would read before it ends.
   await awaitTaskLedgerRecoveryReady(context, operationId);
   if (context.stopping) return;
-  const { record } = await readTaskReleasingAnotherRun(
-    context,
-    options.engine.storage,
-    operationId,
-  );
-  if (record === null) return;
+  const { record, hold } = await readTask(context, options.engine.storage, operationId);
+  if (record === null || hold !== undefined) return;
   // A retry that is still backing off has its own timer.
   if (record.state !== 'queued' || record.availableAt > Date.now()) return;
-  if (context.registry.isAssigned(operationId) || context.taskQueue.isTracked(operationId)) return;
   await dispatchTaskImpl(context, options, taskDispatchFromLedgerRecord(record), {
     redispatch: true,
   });
@@ -624,20 +600,20 @@ export async function dispatchTaskImpl(
   const resolvedPriority = resolveTaskPriority(context, options, task);
 
   // Each task assigned to exactly one worker — reject duplicates.
-  if (!validateTaskEnvelope(context, task)) {
-    return false;
-  }
+  const isDuplicate = !validateTaskEnvelope(context, task);
 
   // Try WebSocket workers first (lowest latency).
-  let outcome = await selectAndReserveWorker(
-    context,
-    options,
-    task,
-    queue,
-    visibilityTimeout,
-    revisionFenceConditions,
-  );
-  if (outcome === 'not-dispatched' && longPollFallback) {
+  let outcome: DispatchOutcome = isDuplicate
+    ? 'not-dispatched'
+    : await selectAndReserveWorker(
+        context,
+        options,
+        task,
+        queue,
+        visibilityTimeout,
+        revisionFenceConditions,
+      );
+  if (!isDuplicate && outcome === 'not-dispatched' && longPollFallback) {
     // Fall back to long-poll task queue.
     outcome = await enqueueTaskForLongPoll(
       context,
@@ -649,8 +625,16 @@ export async function dispatchTaskImpl(
       revisionFenceConditions,
     );
   }
-  if (outcome === 'another-run') offerQueuedTaskInBackground(context, options, task.operationId);
-  return outcome === 'dispatched';
+  if (outcome === 'dispatched') return true;
+
+  // What holds the ID may be of a run that this one replaced, whose hint got into the queue first.
+  const hold = currentTaskHold(context, task.operationId);
+  const isHeldForAnotherRun =
+    hold !== undefined && hold.workflowExecutionToken !== task.workflowExecutionToken;
+  if (outcome === 'superseded' || isHeldForAnotherRun) {
+    offerQueuedTaskInBackground(context, options, task.operationId);
+  }
+  return false;
 }
 
 const DEFAULT_CANCELLATION_REASON = 'Task cancelled by operator';
@@ -746,24 +730,20 @@ export async function cancelTask(
   if (!result.ok) return false;
 
   if (result.record.state === 'terminal') {
-    // Queued-origin (criterion 9): no worker ever held this attempt, so none is notified.
-    // A claim it won over ends its own hold, with the slot it reserved.
-    if (isTrackingOf(context, operationId, hold)) {
-      context.taskQueue.release(operationId);
-      forgetTaskHold(context, operationId);
-    }
+    // Queued-origin (criterion 9): no worker ever held this attempt, so none is notified. What this
+    // server tracked can still be an earlier attempt that another server gave back or replaced.
+    endTracking(context, operationId, hold);
     await tellParkedWorkflow(options.engine, result.record);
     return true;
   }
-  // The run was started again before this resumed: the ID, its deadline and its Worker are its.
-  if (!isTaskHeldBy(context, operationId, hold)) return true;
 
   // Leased-origin (criterion 10): durable intent is already committed above.
   // Track the cancellation deadline in place of the visibility deadline this
   // operationId no longer has (it left `leased`), so `scanExpiredTasks` can
   // force-settle it if no cooperative result arrives in time.
-  context.deadlineTracker.remove(operationId);
-  context.deadlineTracker.add({ operationId, deadline: result.record.cancellationDeadline });
+  watchAttempt(context, result.record, result.record.cancellationDeadline);
+  // The run was started again before this resumed, and the ID and its Worker are its.
+  if (!isAttemptHeld(context, result.record)) return true;
 
   // Best-effort delivery — see this function's doc comment. A missing
   // in-flight entry or socket (long-poll worker, or a WebSocket worker

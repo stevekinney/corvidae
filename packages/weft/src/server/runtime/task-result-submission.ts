@@ -12,7 +12,6 @@ import {
 import type { ServeOptions } from '../index.ts';
 import type { ServerContext } from './context.ts';
 import { releaseLongPollAttempt } from './long-poll-release.ts';
-import { currentTaskHold } from './task-holds.ts';
 import type {
   TaskLedgerCompletionFailureReason,
   TaskResultDisposition,
@@ -227,7 +226,6 @@ async function applyTaskResult(
   | { ok: false; reason: string; reasonCode?: TaskLedgerCompletionFailureReason }
 > {
   const { operationId, status, value, error } = result;
-  const hold = currentTaskHold(context, operationId);
 
   const applied = await applyWorkerTaskResult(
     options,
@@ -249,7 +247,12 @@ async function applyTaskResult(
     };
   }
 
-  releaseLongPollAttempt(context, applied.disposition, { operationId, status, value, error }, hold);
+  releaseLongPollAttempt(context, applied.disposition, result.attemptToken, {
+    operationId,
+    status,
+    value,
+    error,
+  });
 
   return { ok: true, disposition: applied.disposition };
 }
@@ -333,7 +336,6 @@ async function applyOversizedTaskResult(
   result: ValidatedTaskResult,
   payloadError: NonNullable<ReturnType<typeof taskResultPayloadSizeError>>,
 ): Promise<void> {
-  const hold = currentTaskHold(context, result.operationId);
   const rejected = await applyWorkerTaskResult(
     options,
     context.metricsCollector,
@@ -348,12 +350,11 @@ async function applyOversizedTaskResult(
   // Release before the history write: a retry committed once the dead letter
   // is durable is dispatched at once, and is refused while the id is held.
   if (rejected.ok) {
-    releaseLongPollAttempt(
-      context,
-      rejected.disposition,
-      { operationId: result.operationId, status: 'failed', error: payloadError.message },
-      hold,
-    );
+    releaseLongPollAttempt(context, rejected.disposition, result.attemptToken, {
+      operationId: result.operationId,
+      status: 'failed',
+      error: payloadError.message,
+    });
   }
   await recordLongPollDelivery(
     options,
