@@ -4,7 +4,7 @@
  * window. The session and its controller are real; the streams are the Bureau's events, scripted.
  */
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import { ChatSessionState } from './chat-session.svelte.ts';
 
@@ -78,15 +78,22 @@ const busy = () =>
   );
 
 /** A page that reads `run` when it starts a run, and `again` when it joins the run afresh. */
-function openPage(run: ReturnType<typeof liveStream>, again?: ReturnType<typeof liveStream>) {
+function openPage(
+  run: ReturnType<typeof liveStream>,
+  again?: ReturnType<typeof liveStream>,
+  receipt: Promise<void> = Promise.resolve(),
+) {
   let opened = false;
-  restore ??= installFetchImplementation(async () =>
-    Response.json({
+  restore ??= installFetchImplementation(async (_input, init) => {
+    // Only a sent input waits for its receipt; the page's other calls answer at once.
+    const body = typeof init?.body === 'string' ? init.body : '';
+    if (body.includes('bureau.contexts.input')) await receipt;
+    return Response.json({
       jsonrpc: '2.0',
       id: 1,
       result: { outcome: 'admitted', receipt: { id: 'row', state: 'accepted' }, tasks: [] },
-    }),
-  );
+    });
+  });
   const asked: string[] = [];
   const session = new ChatSessionState({
     sessionId: THREAD,
@@ -166,29 +173,43 @@ describe('a message sent during a reply', () => {
     expect(page.drawn()).toEqual(['Start', 'First.', 'call', 'result', 'More', 'Second.']);
   });
 
-  test.each(['before', 'after'])(
-    'is drawn once, in its place, when the stream drops %s the delivery event',
-    async (when) => {
+  const receipts = [
+    'before the delivery event',
+    'between it and the answer',
+    'after the answer',
+    'after the run ends',
+  ];
+  test.each(
+    ['before', 'after'].flatMap((drop) => receipts.map((receipt) => [drop, receipt] as const)),
+  )(
+    'is drawn once, in its place, when the stream drops %s the delivery event and the receipt comes %s',
+    async (drop, receipt) => {
       const run = liveStream();
       const again = liveStream();
-      const page = openPage(run, again);
+      const owed = Promise.withResolvers<void>();
+      const page = openPage(run, again, owed.promise);
+      const delivery = spyOn(page.session.controller, 'markFollowUpsDelivered');
       const turn = page.session.controller.adapter
         .sendMessage({ role: 'user', content: 'Start' }, [])
         .catch(() => undefined);
       run.write(started, step(0), ...reply('r0', 'First.'), stepEnd(0));
       await page.shows('Start', 'First.');
-      await page.send('More');
+      const sent = page.send('More').catch(() => undefined);
       const start = row(page.idOf('Start'), 'user', 'Start');
       const more = row(page.idOf('More'), 'user', 'More');
       const first = row('r0', 'assistant', 'First.');
-      if (when === 'after') {
+      const receive = async () => {
+        owed.resolve();
+        await sent;
+      };
+      if (receipt === 'before the delivery event') await receive();
+      if (drop === 'after') {
         run.write(step(1), delivered(more.id));
         // A dropped stream loses what was not read yet, so the event is read first.
-        await waitUntil(
-          () =>
-            page.session.conversation.messages[more.id]?.metadata['_deliveryStatus'] === undefined,
-          { message: 'the delivery is read' },
-        );
+        await waitUntil(() => delivery.mock.calls.length === 1, {
+          message: 'the delivery is read',
+        });
+        if (receipt === 'between it and the answer') await receive();
       }
       run.drop();
       await turn;
@@ -196,19 +217,35 @@ describe('a message sent during a reply', () => {
       // The Bureau's thread holds the message once the step has taken it. The run still has it.
       again.write(
         started,
-        snapshot(...(when === 'after' ? [start, first, more] : [start, first])),
+        snapshot(...(drop === 'after' ? [start, first, more] : [start, first])),
         running,
       );
-      // Before the event, the page takes the dropped run for a failed one and sends the message as a
-      // turn of its own. The Bureau refuses that as busy, and the page joins the run by itself.
-      if (when === 'after') await page.session.reconnect();
-      again.write(snapshot(start, first, more, row('r1', 'assistant', 'Second.')), finished);
-      again.close();
+      // Before the event, a page with its receipt takes the dropped run for a failed one and sends
+      // the message as a turn of its own. The Bureau refuses that as busy, and the page joins the
+      // run by itself. Otherwise the test joins it.
+      const joinsByItself = drop === 'before' && receipt === 'before the delivery event';
+      if (!joinsByItself) await page.session.reconnect();
+      if (drop === 'before') {
+        // A stream resumed from its cursor replays the event the dropped one lost.
+        again.write(delivered(more.id));
+        await waitUntil(() => delivery.mock.calls.length === 1, {
+          message: 'the delivery is read',
+        });
+        if (receipt === 'between it and the answer') await receive();
+      }
+      again.write(snapshot(start, first, more, row('r1', 'assistant', 'Second.')));
       await page.shows('Start', 'First.', 'More', 'Second.');
+      if (receipt === 'after the answer') await receive();
+      again.write(finished);
+      again.close();
       await waitUntil(() => !page.session.streaming, { message: 'the run ends' });
+      if (receipt === 'after the run ends') await receive();
 
-      expect(page.drawn().filter((content) => content === 'More')).toHaveLength(1);
-      expect(page.drawn().slice(-2)).toEqual(['More', 'Second.']);
+      expect(page.drawn()).toEqual(['Start', 'First.', 'More', 'Second.']);
+      // Only the page that had its receipt and no delivery event asks to start a second turn.
+      expect(
+        page.asked.filter((request) => request.startsWith('POST') && request.endsWith('/run')),
+      ).toHaveLength(joinsByItself ? 2 : 1);
     },
   );
 
