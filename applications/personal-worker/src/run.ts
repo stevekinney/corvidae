@@ -503,7 +503,11 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
         writeError,
         'Interborough is too old to check this Worker. Update Interborough; this Worker will keep trying.\n',
       );
-      const requests = followed(binding, () => report.unknownPositions ?? 0, tooOld.say);
+      const requests = followed(
+        binding,
+        () => report.unknownPositions ?? 0,
+        () => tooOld.say(),
+      );
       const enrolled = {
         origin: controlPlane.origin,
         principal: paired.principalId,
