@@ -11,6 +11,7 @@ import type { ServerHandle } from '../host.ts';
 import type { ServeOptions } from '../index.ts';
 import { finalizeWebSocketUpgrade } from '../json-rpc-transport-helpers.ts';
 import type { WebSocketData } from '../json-rpc-websocket-runtime.ts';
+import { refuseTaskQueue } from '../task-queue-authorization.ts';
 import type { ServerContext } from './context.ts';
 
 export const WORKER_STREAM_RE = /^\/v1\/tasks\/([\w-]+)\/stream$/;
@@ -157,6 +158,16 @@ function upgradeScope(
   }
 }
 
+/** A Worker's `workerId` is unknown until it registers, where the admission policy decides on it. */
+function refuseWorkerQueue(
+  options: ServeOptions,
+  { connectionType, queue = 'default' }: Pick<WebSocketData, 'connectionType' | 'queue'>,
+  principal: WebSocketData['principal'],
+): Response | null {
+  if (connectionType !== 'worker') return null;
+  return refuseTaskQueue(options, { principal, queue, transport: 'websocket' });
+}
+
 export function handleWebSocketUpgrade(
   server: ServerHandle<WebSocketData>,
   context: ServerContext,
@@ -165,8 +176,6 @@ export function handleWebSocketUpgrade(
   url: URL,
   authContext?: AuthContext,
 ): Response | undefined | null {
-  void options;
-
   if (request.headers.get('upgrade') !== 'websocket') {
     return null;
   }
@@ -185,6 +194,9 @@ export function handleWebSocketUpgrade(
     return resolution.response;
   }
   const { principal } = resolution;
+
+  const refusal = refuseWorkerQueue(options, classification, principal);
+  if (refusal !== null) return refusal;
 
   const resumeFromParam = url.searchParams.get('resumeFrom');
   const resumeFromResult = parseOptionalSequenceCursor(

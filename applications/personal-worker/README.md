@@ -1,6 +1,6 @@
 # Personal Worker
 
-`@lostgradient/personal-worker` provides the `corvidae-worker` command. It creates an isolated installation home, reports its status, pairs the installation with one controller, connects a model account the provider permits on a person's own machine, and runs the paired Worker in the foreground for one approved model. It does not install a service. `pair`, `unpair` and `doctor --check-controller` reach the controller; `connect`, `models`, `refresh` and `disconnect` reach the provider and its sign-in issuer; `run` reaches the controller, the engine it is given, the provider and the issuer; nothing else uses the network. It runs on macOS and Linux.
+`@lostgradient/personal-worker` provides the `corvidae-worker` command. It creates an isolated installation home, reports its status, pairs the installation with one controller, connects a model account the provider permits on a person's own machine, and runs the paired Worker in the foreground for one approved model. It does not install a service. `pair`, `unpair` and `doctor --check-controller` reach the controller; `connect`, `models`, `refresh` and `disconnect` reach the provider and its sign-in issuer; `run` reaches the controller, the engine `--engine` names if there is one, the provider and the issuer; nothing else uses the network. It runs on macOS and Linux.
 
 From the corvidae root, after `bun install --frozen-lockfile`:
 
@@ -156,11 +156,21 @@ At a terminal, echo stays off from the first prompt until the command ends, and 
 `run` keeps the paired installation online as a Weft Worker until it is stopped. It hosts one Activity, `model.generate`, which sends one text prompt to one model over this machine's own connection and returns the text. The installation has to be paired, and the provider connected, first.
 
 ```sh
+corvidae-worker run --provider openai --model <model-id>
+```
+
+It connects to the Interborough it is paired with, on a queue that belongs to this installation alone, and proves who it is with its pairing key, so it asks for nothing. Interborough's Workers page then shows it as connected, with the model and who pays for it. The Worker tells Interborough the scope, the connection's name and revision, the provider, how it is billed and the model; no key, account or email address is sent. Interborough doesn't send it work yet.
+
+`--provider` and `--model` are your approval, for this run only: a task that names another connection, payer, model or any tool makes no provider request.
+
+To serve a Weft server that isn't Interborough, name its worker stream with `--engine`:
+
+```sh
 corvidae-worker run --engine wss://<engine-host>/v1/tasks/<queue>/stream --provider chatgpt --model <model-id>
 corvidae-worker run --engine wss://<engine-host>/v1/tasks/<queue>/stream --provider openai --model <model-id> --key-stdin < engine-key-file
 ```
 
-It asks for the engine key without echoing it, or reads it from `--key-stdin` or `--key-fd <n>`; `--timeout <seconds>` bounds that wait (default 120, at most 600). The key is held in memory for this run only. `--provider` and `--model` are your approval, also for this run only: a task that names another connection, payer, model or any tool makes no provider request. `--engine` takes `wss:`, or `ws:` for `localhost`, `127.0.0.1` and `[::1]`, with a `/v1/tasks/<queue>/stream` path and no credentials, query or fragment.
+It then asks for the engine key without echoing it, or reads it from `--key-stdin` or `--key-fd <n>`; `--timeout <seconds>` bounds that wait (default 120, at most 600). The key is held in memory for this run only. Those three flags need `--engine`, which takes `wss:`, or `ws:` for `localhost`, `127.0.0.1` and `[::1]`, with a `/v1/tasks/<queue>/stream` path and no credentials, query or fragment. Below, "the engine" is whichever of the two servers the Worker connects to.
 
 Standard output first names what a controller has to claim for a task, then says when the Worker starts and stops taking work, then has one line for each call:
 
@@ -190,9 +200,12 @@ A stop can also cut off a ChatGPT renewal. The task then fails as `unknown_outco
 
 ### Messages while it runs
 
+`Not ready.` on standard output, with nothing on standard error, means the Worker can't reach the controller or the controller can't confirm the pairing now, for example while Interborough restarts. The Worker keeps trying. If it lasts, `doctor --check-controller` in another terminal says why.
+
 | Message on standard error | Meaning |
 | --- | --- |
 | `Cannot register with the engine; retrying.` | The engine is unreachable or refused the key. Tasks stay queued. Check the address and the key; a new key needs a new start. |
+| `Cannot register with Interborough; retrying.` | Interborough confirms the pairing but the connection failed. The Worker keeps trying. If it lasts, run `doctor --check-controller`. |
 | `Connection blocked. Stop, run connect, then run again.` | The provider rejected the sign-in or the key. Later tasks are refused until you do as it says. |
 | `Cannot write receipts.jsonl; the next run writes the missing receipts.` | The file cannot be written, for example because the disk is full. Calls go on. Said once until a receipt is written again. |
 | `Cannot write live.json; doctor cannot report this Worker.` | The record cannot be written. The Worker goes on. Said once until the record is written again. |

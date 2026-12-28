@@ -12,19 +12,17 @@ import { commitTaskLedgerTransition } from '../../core/task-ledger/task-ledger-r
 import { claimQueued, renewAttemptLease } from '../../core/task-ledger/task-ledger-transitions.ts';
 import { decodeRemoteTaskRecord, taskLedgerKey } from '../../core/task-ledger/task-ledger.ts';
 import type { ServeOptions } from '../index.ts';
+import { refuseTaskQueue } from '../task-queue-authorization.ts';
 import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
 import { recordTaskBacklogMetric, recordTaskQueueLatencyMetric } from './task-metrics.ts';
+import { readAuthorizedTaskBody } from './task-request-body.ts';
 import {
   authorizeTaskResultForCurrentAttempt,
   currentAttemptFromLedgerRecord,
 } from './task-result-authorization.ts';
 import { activityHeartbeatDetailsPayloadSizeError } from './task-result-resolution.ts';
-import {
-  authorizeWorkerPrincipal,
-  awaitTaskLedgerRecovery,
-  parseTaskResultBody,
-} from './task-result-submission.ts';
+import { authorizeWorkerPrincipal, awaitTaskLedgerRecovery } from './task-result-submission.ts';
 
 const TASK_POLL_RE = /^\/v1\/tasks\/([\w-]+)$/;
 const TASK_HEARTBEAT_RE = /^\/v1\/tasks\/([\w-]+)\/heartbeat$/;
@@ -197,10 +195,13 @@ export async function handleTaskPollRequest(
   const authorizationResponse = authorizeWorkerPrincipal(principal);
   if (authorizationResponse !== null) return authorizationResponse;
 
+  const queue = decodeURIComponent(pollMatch[1]);
+  const queueRefusal = refuseTaskQueue(options, { principal, queue, transport: 'long-poll' });
+  if (queueRefusal !== null) return queueRefusal;
+
   const recoveryResponse = await awaitTaskLedgerRecovery(context);
   if (recoveryResponse !== null) return recoveryResponse;
 
-  const queue = decodeURIComponent(pollMatch[1]);
   const activities = url.searchParams.getAll('activity');
   if (activities.length === 0) {
     return Response.json(
@@ -325,16 +326,8 @@ export async function handleTaskHeartbeatRequest(
   const recoveryResponse = await awaitTaskLedgerRecovery(context);
   if (recoveryResponse !== null) return recoveryResponse;
 
-  const body = await parseTaskResultBody(
-    request,
-    options.maxRequestBodyBytes !== undefined ? { maxBodyBytes: options.maxRequestBodyBytes } : {},
-  );
-  if (body instanceof Response) {
-    return body;
-  }
-  if (body === null) {
-    return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
-  }
+  const body = await readAuthorizedTaskBody(options, request, principal, queue);
+  if (body instanceof Response) return body;
 
   const validated = validateTaskHeartbeatBody(body);
   if (validated instanceof Response) {

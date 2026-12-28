@@ -183,7 +183,7 @@ describe('DeploymentVersionsView — actions', () => {
       ['build-a', 'Build billing/build-a is still referenced by 2 pieces of work'],
       ['build-b', 'Build billing/build-b is the current build of its routing pointer'],
       ['build-c', 'Build billing/build-c is the ramping build of its routing pointer'],
-      ['build-d', 'Build billing/build-d is ready, so it is not draining. Drain it first'],
+      ['build-d', "this build isn't draining. Drain it first."],
     ] as const) {
       const target = row(container, buildId);
       expect(within(target).getByRole('button', { name: 'Remove' }).hasAttribute('disabled')).toBe(

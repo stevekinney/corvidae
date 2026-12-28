@@ -9,6 +9,7 @@ import {
   type RemoteWorkerCapabilities,
 } from '../../worker/protocol.ts';
 import type { ServeOptions } from '../index.ts';
+import { refuseTaskQueue } from '../task-queue-authorization.ts';
 import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
 import {
@@ -22,12 +23,13 @@ import {
   MAX_POLL_TIMEOUT,
   type LongPollClaim,
 } from './task-polling.ts';
+import { parseTaskResultBody } from './task-request-body.ts';
 import {
   authorizeWorkerPrincipal,
   awaitTaskLedgerRecovery,
   handleTaskResultRequest,
-  parseTaskResultBody,
 } from './task-result-submission.ts';
+import { evaluateWorkerAdmissionPolicy } from './websocket-registration-admission.ts';
 import {
   authorizeWorkerSessionAccess,
   generateWorkerSessionCredential,
@@ -184,6 +186,10 @@ async function registerWorkerSession(
   if (registration.manifest.protocolVersion !== REMOTE_WORKER_PROTOCOL_VERSION) {
     return Response.json({ error: 'Unsupported worker protocol version' }, { status: 400 });
   }
+  // Made before the checks, which decide on it as they decide on a WebSocket worker's own.
+  const sessionId = crypto.randomUUID();
+  const refusal = refuseWorkerSession(options, registration, principal, sessionId);
+  if (refusal !== null) return refusal;
   const consistency = context.registry.checkDeploymentConsistency(
     registration.manifest.deployment.name,
     registration.manifest.deployment.buildId,
@@ -195,15 +201,53 @@ async function registerWorkerSession(
       { status: 409 },
     );
   }
-  return acceptWorkerSession(context, registration, principal);
+  return acceptWorkerSession(context, registration, principal, sessionId);
+}
+
+/** The host's two checks on a registration, before anything records its deployment. */
+function refuseWorkerSession(
+  options: ServeOptions,
+  { queue, manifest }: ValidatedWorkerSessionRegistration,
+  principal: Principal | undefined,
+  workerId: string,
+): Response | null {
+  const queueRefusal = refuseSessionQueue(options, principal, queue, workerId);
+  if (queueRefusal !== null) return queueRefusal;
+  if (options.workerAdmissionPolicy === undefined) return null;
+  const decision = evaluateWorkerAdmissionPolicy(options.workerAdmissionPolicy, {
+    principal,
+    workerId,
+    queue,
+    manifest,
+    transport: 'long-poll',
+  });
+  if (decision.status === 'accepted') return null;
+  return Response.json(
+    {
+      error: 'Worker registration rejected',
+      code: 'registration_rejected',
+      reason: decision.reason,
+    },
+    { status: 403 },
+  );
+}
+
+/** Asked at the registration and again on each call, which a host may have stopped admitting. */
+function refuseSessionQueue(
+  options: ServeOptions,
+  principal: Principal | undefined,
+  queue: string,
+  workerId: string,
+): Response | null {
+  return refuseTaskQueue(options, { principal, queue, workerId, transport: 'long-poll' });
 }
 
 async function acceptWorkerSession(
   context: ServerContext,
   registration: ValidatedWorkerSessionRegistration,
   principal: Principal | undefined,
+  sessionId: string,
 ): Promise<Response> {
-  const sessionId = crypto.randomUUID();
   const credential = generateWorkerSessionCredential();
   const acceptedManifestDigest = await digestCanonicalWorkerManifest(registration.canonicalJson);
   const recording = await recordDeploymentVersion(
@@ -290,6 +334,8 @@ async function handleWorkerSessionTaskRequest(
   });
   if (!access.ok) return access.response;
   const { session } = access;
+  const refusal = refuseSessionQueue(options, principal, session.queue, sessionId);
+  if (refusal !== null) return refusal;
   context.registry.heartbeat(sessionId);
   context.longPollWorkerSessions.set(sessionId, { ...session, lastHeartbeatAt: Date.now() });
   const timeout = pollTimeoutFromUrl(url);
@@ -374,6 +420,8 @@ async function handleWorkerSessionHeartbeatRequest(
   });
   if (!access.ok) return access.response;
   const { session } = access;
+  const refusal = refuseSessionQueue(options, principal, session.queue, sessionId);
+  if (refusal !== null) return refusal;
   context.registry.heartbeat(sessionId);
   const body = await parseTaskResultBody(request);
   if (body instanceof Response) return body;

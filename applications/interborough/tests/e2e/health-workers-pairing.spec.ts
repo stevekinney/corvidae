@@ -7,16 +7,18 @@
  * are off, `takePairing` takes the code off the page as it reads it, and no locator or expectation
  * is ever given it, because a failure prints what it was given.
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { inheritedEnvironment } from '~/scripts/environment-configuration.ts';
-import { E2E_FLEET_WORKER_ID, E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { E2E_FLEET_WORKER_ID, E2E_PLUGIN_PAGES_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import {
   openPairingState,
@@ -29,39 +31,81 @@ import { readBoxes } from './read-boxes.ts';
 test.use({ trace: 'off', video: 'off', screenshot: 'off' });
 
 const command = fileURLToPath(new URL('../../../personal-worker/src/main.ts', import.meta.url));
+const commandWithoutProvider = fileURLToPath(
+  new URL('../../../personal-worker/src/run-entry.test-support.ts', import.meta.url),
+);
 
 /** A Worker of its own: a home and a user directory that hold nothing of this machine's. */
 async function installWorker() {
   const directory = await mkdtemp(join(tmpdir(), 'interborough-e2e-worker-'));
   await mkdir(join(directory, 'user'));
 
-  /** Runs the shipped command. `input` goes to standard input and is never on a command line. */
-  function run(argumentList: readonly string[], input?: string) {
-    return new Promise<{ exit: number | null; output: string; errors: string }>(
+  /** Starts the command. `input` goes to standard input and is never on a command line. */
+  function begin(program: readonly string[], input?: string) {
+    const child = spawn('bun', [...program, '--home', join(directory, 'home')], {
+      cwd: directory,
+      env: {
+        PATH: inheritedEnvironment()['PATH'],
+        HOME: join(directory, 'user'),
+        TMPDIR: directory,
+      },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let output = '';
+    let errors = '';
+    child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
+    child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()));
+    const ended = new Promise<{ exit: number | null; output: string; errors: string }>(
       (resolve, reject) => {
-        const child = spawn('bun', [command, ...argumentList, '--home', join(directory, 'home')], {
-          cwd: directory,
-          env: {
-            PATH: inheritedEnvironment()['PATH'],
-            HOME: join(directory, 'user'),
-            TMPDIR: directory,
-          },
-          stdio: ['pipe', 'pipe', 'pipe'],
-        });
-        let output = '';
-        let errors = '';
-        child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
-        child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()));
         child.on('error', reject);
         child.on('close', (exit) => resolve({ exit, output, errors }));
-        child.stdin.end(input ?? '');
       },
     );
+    child.stdin.end(input ?? '');
+    return { child, ended, output: () => output };
+  }
+
+  const run = (argumentList: readonly string[], input?: string) =>
+    begin([command, ...argumentList], input).ended;
+
+  /**
+   * Connects a provider key and serves with it until `stop`, asking no real provider: the command is
+   * the shipped one but for the provider, which is a stand-in on loopback.
+   */
+  async function start() {
+    const provider = createServer((_request, response) => {
+      response.setHeader('content-type', 'application/json');
+      response.end(
+        JSON.stringify({
+          object: 'list',
+          data: [{ id: 'key-model', object: 'model', created: 1, owned_by: 'test' }],
+        }),
+      );
+    });
+    await new Promise<void>((resolve) => provider.listen(0, '127.0.0.1', resolve));
+    const { port } = provider.address() as AddressInfo;
+    const program = [commandWithoutProvider, `http://127.0.0.1:${String(port)}`];
+    const named = ['--provider', 'openai'];
+    const connected = await begin(
+      [...program, 'connect', ...named, '--key-stdin'],
+      'sk-synthetic-KEY-JOURNEY-000000000000\n',
+    ).ended;
+    expect(connected).toMatchObject({ exit: 0 });
+    const serving = begin([...program, 'run', ...named, '--model', 'key-model']);
+    await expect.poll(serving.output).toContain('\nReady.\n');
+    return {
+      async stop() {
+        serving.child.kill('SIGTERM');
+        expect(await serving.ended).toMatchObject({ exit: 0 });
+        provider.close();
+      },
+    };
   }
 
   expect(await run(['init'])).toMatchObject({ exit: 0 });
   return {
     run,
+    start,
     /** Pairs with what the page shows. Answers the exit code and what was printed, never the code. */
     async pair({ origin, scope, code }: Awaited<ReturnType<typeof takePairing>>) {
       const { exit, output, errors } = await run(
@@ -75,6 +119,32 @@ async function installWorker() {
 }
 
 const dialog = (page: Page) => page.getByRole('dialog');
+
+/** The card of a paired Worker's own deployment, in the Deployments tab. */
+const deploymentCard = (page: Page, name: string, installationId: string) =>
+  page.getByRole('region', {
+    name: `${name}, corvidae-personal-worker.${installationId}`,
+    exact: true,
+  });
+
+/**
+ * `heading` has the focus and keeps it, near the top of the page. A navigation that ends after the
+ * focus moved can take it away again some frames later, so one look is not enough.
+ */
+async function landsOn(heading: Locator): Promise<void> {
+  await expect(heading).toBeFocused();
+  const kept = await heading.evaluate(async (element) => {
+    for (let frame = 0; frame < 30; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      if (document.activeElement !== element) return false;
+    }
+    return true;
+  });
+  expect(kept, 'the heading keeps the focus').toBe(true);
+  const box = (await heading.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(52);
+  expect(box.y).toBeLessThan(300);
+}
 
 /**
  * Takes the pairing off the page: reads it and blacks the code out of what is drawn in the same
@@ -172,7 +242,8 @@ test.describe('personal worker enrollment', () => {
       const rows = pairedSection(page).locator('[data-worker]', { hasText: 'Pairing journey' });
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText(installationId);
-      await expect(rows).toContainText('Paired');
+      await expect(rows).toContainText('Offline');
+      await expect(rows).toContainText('Never connected');
 
       await rows.getByRole('button', { name: /^Remove access/ }).click();
       const confirm = dialog(page).getByRole('button', { name: 'Remove access' });
@@ -259,18 +330,140 @@ test.describe('personal worker enrollment', () => {
     const before = { summary: await summary.textContent(), rows: await rows.count() };
 
     const worker = await installWorker();
+    let running: Awaited<ReturnType<typeof worker.start>> | undefined;
     try {
       const paired = await worker.pair(await showCode(page, E2E_FLEET_WORKER_ID));
       expect(paired.exit).toBe(0);
       await expect(dialog(page).getByText('Worker paired')).toBeVisible();
       await dialog(page).getByRole('button', { name: 'Done' }).click();
+      const row = pairedSection(page).locator('[data-worker]', { hasText: E2E_FLEET_WORKER_ID });
+      await expect(row).toHaveCount(1);
+      const installationId = (await row.getAttribute('data-worker'))!;
+
+      // It runs, and shows once: in its own section, and not among the connected ones (COR-3273).
+      running = await worker.start();
       await page.reload();
-      await expect(
-        pairedSection(page).locator('[data-worker]', { hasText: E2E_FLEET_WORKER_ID }),
-      ).toHaveCount(1);
+      await expect(row).toContainText('Connected');
+      await expect(row).toContainText('key-model on your OpenAI API key');
+      await expect(row).toHaveCount(1);
       await expect(summary).toHaveText(before.summary ?? '');
       await expect(rows).toHaveCount(before.rows);
+
+      // Its build counts it, because a build in use must not look like one that can be removed.
+      await page.goto('/health/workers?tab=deployments');
+      const deployment = deploymentCard(page, E2E_FLEET_WORKER_ID, installationId);
+      await expect(
+        deployment.getByRole('heading', { level: 3, name: E2E_FLEET_WORKER_ID, exact: true }),
+      ).toBeVisible();
+      await expect(deployment).toContainText('Paired Worker. See it in Paired Workers, above.');
+      await expect(deployment.getByRole('row').last()).toContainText('1 worker, 0/1 in flight');
+
+      await running.stop();
+      await page.goto('/health/workers');
+      await expect(row).toContainText('Offline');
+      await expect(row).toContainText('Last seen');
+      await expect(rows).toHaveCount(before.rows);
     } finally {
+      await running?.stop();
+      await worker.remove();
+    }
+  });
+});
+
+test.describe('personal worker enrollment, with no other Worker', () => {
+  // A host of its own, where nothing else ever connects a Worker or opens this page.
+  test.use({ baseURL: E2E_PLUGIN_PAGES_URL });
+
+  test('an operator drains the only Worker, reloads the page and resumes it', async ({
+    page,
+    checkA11y,
+  }) => {
+    const worker = await installWorker();
+    let running: Awaited<ReturnType<typeof worker.start>> | undefined;
+    try {
+      await page.goto('/health/workers');
+      await expect(page.getByRole('button', { name: 'Pair a Worker' })).toBeVisible();
+      await expect(page.getByTestId('workers-advanced')).toHaveCount(0);
+      expect(await worker.pair(await showCode(page, 'Studio laptop'))).toMatchObject({ exit: 0 });
+      await expect(dialog(page).getByText('Worker paired')).toBeVisible();
+      await dialog(page).getByRole('button', { name: 'Done' }).click();
+      const row = pairedSection(page).locator('[data-worker]', { hasText: 'Studio laptop' });
+      const installationId = (await row.getAttribute('data-worker'))!;
+      running = await worker.start();
+
+      await page.goto('/health/workers?tab=deployments');
+      const onlyInside = page.getByText('All work runs inside Interborough');
+      await expect(onlyInside).toBeVisible();
+      await expect(row).toContainText('Connected');
+      const deployment = deploymentCard(page, 'Studio laptop', installationId);
+      await deployment.getByRole('button', { name: 'Drain' }).click();
+      await dialog(page).getByRole('button', { name: 'Drain build' }).click();
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(deployment.getByRole('row').last()).toContainText('Draining');
+
+      await page.goto('/health/workers');
+      await page.reload();
+      await expect(onlyInside).toBeVisible();
+      await expect(row).toContainText('It takes no new work until an operator resumes it.');
+      await checkA11y('workers—the only Worker is drained');
+
+      // However the page got here, the button lands on the card and stays there, and one Back leaves.
+      await resizeAndSettle(page, { width: 1280, height: 900 });
+      const advanced = page.getByTestId('workers-advanced').locator('summary').first();
+      const opens = async (before: string) => {
+        await row.getByRole('button', { name: /^Open deployment/ }).press('Enter');
+        await expect(page).toHaveURL(/[?&]deployment=/);
+        await landsOn(deployment.getByRole('heading', { level: 3 }));
+        await page.goBack();
+        await expect(page).toHaveURL(new URL(before, E2E_PLUGIN_PAGES_URL).href);
+      };
+      await page.goto('/health/workers');
+      await opens('/health/workers');
+      await opens('/health/workers');
+      const tab = '/health/workers?tab=deployments';
+      await page.goto(tab);
+      await expect(deployment).toBeVisible();
+      await opens(tab);
+      await page.goto(tab);
+      await expect(deployment).toBeVisible();
+      await advanced.click();
+      await expect(deployment).toHaveCount(0);
+      await opens(tab);
+
+      // Asked for again at the same address, it adds nothing for Back to step through.
+      await page.goto(tab);
+      for (let press = 0; press < 3; press += 1) {
+        await row.getByRole('button', { name: /^Open deployment/ }).press('Enter');
+        await landsOn(deployment.getByRole('heading', { level: 3 }));
+      }
+      await checkA11y('workers—its deployment');
+      await page.goBack();
+      await expect(page).toHaveURL(new URL(tab, E2E_PLUGIN_PAGES_URL).href);
+
+      // By keyboard to Resume, which comes wholly into view: its focus ring is clear of the table's
+      // 24-pixel fade.
+      const resume = deployment.getByRole('button', { name: 'Resume' });
+      await deployment.getByRole('button', { name: 'Drain' }).focus();
+      await page.keyboard.press('Tab');
+      await expect(resume).toBeFocused();
+      const { button, table } = await readBoxes(page, {
+        button: resume,
+        table: deployment.locator('.cinder-table-scroll'),
+      });
+      expect(table.x + table.width - (button.x + button.width)).toBeGreaterThanOrEqual(28);
+      await page.keyboard.press('Enter');
+      await expect(deployment.getByRole('row').last()).not.toContainText('Draining');
+      await page.reload();
+      await expect(row).toContainText('Connected');
+      await expect(row.getByRole('button', { name: /^Open deployment/ })).toHaveCount(0);
+
+      // It stays in reach once the Worker has gone.
+      await running.stop();
+      await page.reload();
+      await expect(row).toContainText('Offline');
+      await expect(deployment.getByRole('button', { name: 'Resume' })).toBeEnabled();
+    } finally {
+      await running?.stop();
       await worker.remove();
     }
   });

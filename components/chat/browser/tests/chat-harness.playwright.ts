@@ -429,6 +429,40 @@ async function renderedBox(locator: Locator, label: string) {
   return box;
 }
 
+/**
+ * The boxes of several elements as they are at one moment (COR-3677). The chat scrolls a new message
+ * into view, so boxes read by separate calls can differ by the distance scrolled between them. As
+ * with `boundingBox()`, an element that paints no box gives `null`.
+ */
+async function boxesAtOneMoment<Locators extends Locator[]>(...locators: Locators) {
+  const elements = await Promise.all(locators.map((locator) => locator.elementHandle()));
+  const boxes = await locators[0]!.page().evaluate(
+    (targets) =>
+      targets.map((target) => {
+        if (target === null || target.getClientRects().length === 0) return null;
+        const { x, y, width, height } = target.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    elements as (ElementHandle<HTMLElement | SVGElement> | null)[],
+  );
+  return boxes as { [Index in keyof Locators]: Awaited<ReturnType<Locator['boundingBox']>> };
+}
+
+/** `renderedBox` for elements that are compared with each other, all read at one moment. */
+async function renderedBoxesAtOneMoment<Locators extends Locator[]>(...locators: Locators) {
+  const boxes = await boxesAtOneMoment(...locators);
+  expect(boxes as unknown[], 'every compared element must have a rendered box').not.toContain(null);
+  return boxes as {
+    [Index in keyof Locators]: NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>;
+  };
+}
+
+/** How far an element's top is below a container's, both read at one moment. */
+async function offsetFromTop(locator: Locator, container: Locator): Promise<number> {
+  const [box, containerBox] = await boxesAtOneMoment(locator, container);
+  return (box?.y ?? 0) - (containerBox?.y ?? 0);
+}
+
 function expectContainedWithin(
   child: NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>,
   parent: NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>,
@@ -888,13 +922,13 @@ async function expectSingleImageGeometry(
   },
   expected: { maxWidth: number; maxHeight: number; ratio: number },
 ): Promise<void> {
-  const [bubbleBox, attachmentsBox, figureBox, buttonBox, imageBox] = await Promise.all([
-    locators.bubble.boundingBox(),
-    locators.attachments.boundingBox(),
-    locators.figure.boundingBox(),
-    locators.button.boundingBox(),
-    locators.image.boundingBox(),
-  ]);
+  const [bubbleBox, attachmentsBox, figureBox, buttonBox, imageBox] = await boxesAtOneMoment(
+    locators.bubble,
+    locators.attachments,
+    locators.figure,
+    locators.button,
+    locators.image,
+  );
   expect(bubbleBox, 'message bubble must have a rendered box').not.toBeNull();
   expect(attachmentsBox, 'attachment group must have a rendered box').not.toBeNull();
   expect(figureBox, 'single image figure must have a rendered box').not.toBeNull();
@@ -2697,12 +2731,12 @@ test.describe('chat harness — message metadata', () => {
         await expect(timestamp).toBeVisible();
         await captureHarnessScreenshot(page, testInfo, `metadata-${colorScheme}`);
 
-        const [messageBox, metadataBox, receiptBox, bodyBox] = await Promise.all([
-          renderedBox(wrapper.locator('.chat-message'), 'metadata message bubble'),
-          renderedBox(metadata, 'metadata row'),
-          renderedBox(receipt, 'read receipt'),
-          renderedBox(wrapper.locator('.chat-message-body'), 'message body'),
-        ]);
+        const [messageBox, metadataBox, receiptBox, bodyBox] = await renderedBoxesAtOneMoment(
+          wrapper.locator('.chat-message'),
+          metadata,
+          receipt,
+          wrapper.locator('.chat-message-body'),
+        );
         expect(metadataBox.y).toBeGreaterThanOrEqual(messageBox.y + messageBox.height - 1);
         expect(receiptBox.y).toBeGreaterThanOrEqual(messageBox.y + messageBox.height - 1);
         expect(receiptBox.y).toBeGreaterThanOrEqual(metadataBox.y - 1);
@@ -2802,10 +2836,10 @@ test.describe('chat harness — copy, edit, retry', () => {
       await expect(stableUserMessage.locator('.chat-message-edit-textarea')).toBeVisible();
       await expect(stableUserMessage.locator('.chat-message-copy')).toHaveCount(0);
       await expect(stableUserMessage.locator('.chat-message-edit-button')).toHaveCount(0);
-      const [textareaBox, bubbleBox] = await Promise.all([
-        renderedBox(stableUserMessage.locator('.chat-message-edit-textarea'), 'edit textarea'),
-        renderedBox(stableUserMessage, 'editing message bubble'),
-      ]);
+      const [textareaBox, bubbleBox] = await renderedBoxesAtOneMoment(
+        stableUserMessage.locator('.chat-message-edit-textarea'),
+        stableUserMessage,
+      );
       expect(textareaBox.width).toBeGreaterThanOrEqual(bubbleBox.width - 32);
 
       for (const button of [
@@ -2886,8 +2920,7 @@ test.describe('chat harness — scroll, unread, jump', () => {
           return anchorBox !== null && timelineBox !== null;
         })
         .toBe(true);
-      const before = await anchor.boundingBox();
-      const beforeTimeline = await timeline.boundingBox();
+      const [before, beforeTimeline] = await boxesAtOneMoment(anchor, timeline);
       expect(before).not.toBeNull();
       expect(beforeTimeline).not.toBeNull();
       const beforeOffset = (before?.y ?? 0) - (beforeTimeline?.y ?? 0);
@@ -2896,11 +2929,7 @@ test.describe('chat harness — scroll, unread, jump', () => {
       await expectLoggedEvent(harness, 'onloadhistory');
       await expect(anchor).toBeVisible();
       await expect
-        .poll(async () => {
-          const after = await anchor.boundingBox();
-          const afterTimeline = await timeline.boundingBox();
-          return Math.abs((after?.y ?? 0) - (afterTimeline?.y ?? 0) - beforeOffset);
-        })
+        .poll(async () => Math.abs((await offsetFromTop(anchor, timeline)) - beforeOffset))
         .toBeLessThan(48);
       await expect
         .poll(async () => timeline.evaluate((element) => element.scrollTop))
@@ -2944,8 +2973,7 @@ test.describe('chat harness — scroll, unread, jump', () => {
       await harness.locator('[data-testid="scroll-top"]').click();
       await expect.poll(async () => timeline.evaluate((element) => element.scrollTop)).toBe(0);
       await page.waitForTimeout(150);
-      const parked = await anchor.boundingBox();
-      const parkedTimeline = await timeline.boundingBox();
+      const [parked, parkedTimeline] = await boxesAtOneMoment(anchor, timeline);
       expect(parked).not.toBeNull();
       expect(parkedTimeline).not.toBeNull();
       const parkedOffset = (parked?.y ?? 0) - (parkedTimeline?.y ?? 0);
@@ -2999,8 +3027,7 @@ test.describe('chat harness — scroll, unread, jump', () => {
 
       // The transcript parked at the old top: the content that was visible
       // there is exactly where it was, with the prepended block above it.
-      const after = await anchor.boundingBox();
-      const afterTimeline = await timeline.boundingBox();
+      const [after, afterTimeline] = await boxesAtOneMoment(anchor, timeline);
       expect(after).not.toBeNull();
       expect(afterTimeline).not.toBeNull();
       expect(Math.abs((after?.y ?? 0) - (afterTimeline?.y ?? 0) - parkedOffset)).toBeLessThan(3);
@@ -3039,8 +3066,7 @@ test.describe('chat harness — scroll, unread, jump', () => {
       await expect
         .poll(async () => timeline.evaluate((element) => element.scrollTop))
         .toBeGreaterThan(0);
-      const moved = await anchor.boundingBox();
-      const movedTimeline = await timeline.boundingBox();
+      const [moved, movedTimeline] = await boxesAtOneMoment(anchor, timeline);
       expect(moved).not.toBeNull();
       expect(movedTimeline).not.toBeNull();
       const movedOffset = (moved?.y ?? 0) - (movedTimeline?.y ?? 0);
@@ -3048,11 +3074,7 @@ test.describe('chat harness — scroll, unread, jump', () => {
       await resolveHistory.dispatchEvent('click');
       await expectLoggedEvent(harness, 'onloadhistory');
       await expect
-        .poll(async () => {
-          const after = await anchor.boundingBox();
-          const afterTimeline = await timeline.boundingBox();
-          return Math.abs((after?.y ?? 0) - (afterTimeline?.y ?? 0) - movedOffset);
-        })
+        .poll(async () => Math.abs((await offsetFromTop(anchor, timeline)) - movedOffset))
         .toBeLessThan(2);
       await expect(timeline).not.toHaveAttribute('data-cinder-history-restoring');
       await expect
@@ -3226,8 +3248,7 @@ test.describe('chat harness — scroll, unread, jump', () => {
           return anchorBox !== null && timelineBox !== null;
         })
         .toBe(true);
-      const before = await anchor.boundingBox();
-      const beforeTimeline = await timeline.boundingBox();
+      const [before, beforeTimeline] = await boxesAtOneMoment(anchor, timeline);
       expect(before).not.toBeNull();
       expect(beforeTimeline).not.toBeNull();
       const beforeOffset = (before?.y ?? 0) - (beforeTimeline?.y ?? 0);
@@ -3259,11 +3280,7 @@ test.describe('chat harness — scroll, unread, jump', () => {
           }),
       );
       await expect
-        .poll(async () => {
-          const after = await anchor.boundingBox();
-          const afterTimeline = await timeline.boundingBox();
-          return Math.abs((after?.y ?? 0) - (afterTimeline?.y ?? 0) - beforeOffset);
-        })
+        .poll(async () => Math.abs((await offsetFromTop(anchor, timeline)) - beforeOffset))
         .toBeLessThan(2);
     } finally {
       await dispose();
@@ -3987,10 +4004,7 @@ test.describe('chat harness — composer acceptance matrix', () => {
       const maximize = harness.locator('.message-attachment-button').last();
       const overlay = maximize.locator('.message-attachment-maximize');
       await expect(overlay).toBeVisible();
-      const [buttonBox, overlayBox] = await Promise.all([
-        maximize.boundingBox(),
-        overlay.boundingBox(),
-      ]);
+      const [buttonBox, overlayBox] = await boxesAtOneMoment(maximize, overlay);
       expect(buttonBox).not.toBeNull();
       expect(overlayBox).not.toBeNull();
       // The overlay is a decorative, painted-compact glyph; the whole attachment button is the
