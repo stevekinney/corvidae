@@ -660,6 +660,21 @@ describe('a schedule', () => {
       expect(await marked(bureau, served, scheduleId)).toBeUndefined();
     });
   }
+
+  it('a key edits has its run counted as a key’s after the schedule is canceled', async () => {
+    const { bureau, served } = await opened();
+    const scheduleId = await made(served, WORKFLOW);
+    await change(served, 'key', 'update', scheduleId, { spec: '20d' });
+    const started = await served.rpc('administrator', 'bureau.schedules.runnow', { scheduleId });
+    const instance: string = started.result.taskId;
+    expect(await bureau.internals.runStarter(instance)).toBe('api-key');
+
+    await change(served, 'administrator', 'cancel', scheduleId);
+
+    // Its later steps begin as the instance does.
+    expect(await bureau.internals.runStarter(instance)).toBe('api-key');
+    expect(await bureau.internals.runStarter(await theRun(bureau))).toBe('api-key');
+  });
 });
 
 describe('a goal', () => {
