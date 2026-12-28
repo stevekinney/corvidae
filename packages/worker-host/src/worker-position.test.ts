@@ -182,10 +182,10 @@ describe('open', () => {
     const opening = installation.host().open();
     await asking.entered;
     expect(installation.control.faults.counts.get('observe')).toBeGreaterThan(0);
-    expect((await installation.record()).session).toBe(0);
+    expect(await installation.record()).toMatchObject({ session: 0 });
     asking.release();
     expect(await opening).toMatchObject({ ok: true });
-    expect((await installation.record()).session).toBe(1);
+    expect(await installation.record()).toMatchObject({ session: 1 });
   });
 
   test('presents nothing for a binding the controller does not call active', async () => {

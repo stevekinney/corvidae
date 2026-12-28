@@ -875,11 +875,11 @@ export function createWorkerBinding(
       const outcome = await presentPosition(controller, request, credential);
       if (outcome === 'accepted') return undefined;
       if (outcome === 'unusable') return 'inconclusive';
-      const now = await position.read();
+      const latest = await position.read();
       // Gone with its binding: nothing is known of what is stored now.
-      if (now === undefined) return 'inconclusive';
-      if (now.position.marker === held.position.marker) return 'old_copy';
-      held = now;
+      if (latest === undefined) return 'inconclusive';
+      if (latest.position.marker === held.position.marker) return 'old_copy';
+      held = latest;
     }
     return 'inconclusive';
   }
