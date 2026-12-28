@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3663",
+  "branch": "steve/cor-3663-old-copy",
+  "checkedAt": "c4199b96acf9d88e3703b826191481040f76a519",
+  "briefVersion": "4ceb0484bf94",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-position.test.ts 'the stored row'; worker-pairing.test.ts; the exact path lists in host-route-policy.test.ts and worker-enrollment.test.ts, exit 0. Two read-counting helpers now count the enrollment row only; no expectation changed"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "worker-position.test.ts 'open', and 'a heartbeat under way while the position moves leaves the session open'; the exact run texts in worker-old-copy.integration.test.ts, exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-position.test.ts 'a paid call', exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.test.ts 'COR-3663: where a Worker’s home stands', with 'two hosts on one storage never accept two markers for one count', exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.test.ts, host-route-policy.test.ts and audit-wording.test.ts, exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "worker-old-copy.integration.test.ts: one test or more for each row marked Test, exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "worker-old-copy.integration.test.ts 'a copy restored after a call was cut off never repeats it, and pairing again works', exit 0; it fails when refusals are ignored in the source"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "The same test as AC7, exit 0"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "worker-old-copy.integration.test.ts 'a copy from before a revocation does not bring the pairing back', exit 0"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "worker-old-copy.integration.test.ts 'doctor reports each position and changes nothing' and 'an Interborough without the path leaves run up and unready, and is named once'; worker-upgrade.test.ts 'a newer position', exit 0"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "applications/personal-worker/README.md 'Restoring an old copy of a home' and 'Pairing files and the controller protocol'; applications/interborough/README.md. Read at review"
+    }
+  ]
+}
