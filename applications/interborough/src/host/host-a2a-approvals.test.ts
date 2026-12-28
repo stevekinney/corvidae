@@ -830,7 +830,7 @@ describe('on a host with an administrator and a member', () => {
     ['asks for none when its owner sends it more', 'admin', false],
   ] as const) {
     test(`a turn in a chat that allows everything ${what}`, async () => {
-      const { host, charges, signIn } = await membersHome(KEY_SCOPES[0], [
+      const { host, charges, directory, member, signIn } = await membersHome(KEY_SCOPES[0], [
         'bureau.contexts:read',
         'bureau.contexts:write',
         'bureau.reviews:read',
@@ -886,8 +886,32 @@ describe('on a host with an administrator and a member', () => {
       for (const who of ['service-key', 'admin-key', 'member-key']) {
         expect([who, await decide(host, review, who)]).toEqual([who, 'NOT_FOUND']);
       }
-      expect(await decide(host, review, admin)).toBe('approve');
+
+      // Another administrator may answer it and can't open the chat, whose title nothing tells them.
+      directory.set('second', member('second', true));
+      const second = await signIn('second');
+      const ask = (who: Caller, method: string, params: object) =>
+        rpc(host, '/bureau/jsonrpc', method, params, who);
+      const title = 'Refund order 4471';
+      const renamed = await ask(admin, 'bureau.contexts.rename', { contextId, title });
+      expect(renamed.error).toBeUndefined();
+      const theirs = await ask(admin, 'bureau.contexts.get', { contextId });
+      expect(JSON.stringify(theirs)).toContain(title);
+      const refused = await ask(second, 'bureau.contexts.get', { contextId });
+      expect(refused.error.data.httpStatus).toBe(404);
+      expect(JSON.stringify(refused)).not.toContain(title);
+      const readBySecond = async (status: string) => {
+        const listed = await ask(second, 'bureau.reviews.list', { status });
+        const read = await ask(second, 'bureau.reviews.get', { id: review });
+        expect(JSON.stringify([listed, read])).not.toContain(title);
+        const found = listed.result.reviews.find((one: Json) => one.id === review);
+        return [found.caller, read.result.caller];
+      };
+      expect(await readBySecond('pending')).toEqual([{ chat: true }, { chat: true }]);
+
+      expect(await decide(host, review, second)).toBe('approve');
       await waitUntil(() => charges.length > 0, { message: 'the approved call to run' });
+      expect(await readBySecond('resolved')).toEqual([{ chat: true }, { chat: true }]);
     });
   }
 

@@ -20,7 +20,9 @@ import {
   type ApprovalWorld,
   type ApprovalWorldOptions,
   createApprovalWorld,
+  DAY,
   dayForManagers,
+  HOUR,
   memberOf,
   serveCallers,
 } from './testing/expired-reviews.test-support.ts';
@@ -417,6 +419,59 @@ describe('input sent to a running turn', () => {
     expect(await bureau.contexts.inputsDeliveredBy(second.id, first.contextId)).toEqual(['more-1']);
     expect(await starterOf(bureau, second.id)).toBe('api-key');
   });
+});
+
+describe('the review of a chat', () => {
+  const byKey = { principal: owner, startedBy: 'api-key', origin: { kind: 'chat' } } as const;
+  for (const [which, begin] of [
+    [
+      'a person began and a key wrote in',
+      async (bureau: Bureau<AgentDefinitions>, served: Served, working: Promise<void>) => {
+        const turn = await turnAllowingEverything(bureau, served);
+        await working;
+        await sendInput(served, 'key', turn.contextId, 'Charge 99');
+        return turn;
+      },
+    ],
+    [
+      'a key began',
+      async (bureau: Bureau<AgentDefinitions>) => bureau.tasks.start('payer', 'Charge 99', byKey),
+    ],
+  ] as const) {
+    it(`that ${which} says it is a chat’s, and its agent reads why a call is denied`, async () => {
+      const agent = chargesWhatItIsTold();
+      const { world, bureau, served } = await open({
+        generate: agent.generate,
+        bureauOptions: { retention: { tasks: { olderThan: HOUR } } },
+      });
+      const turn = await begin(bureau, served, agent.working);
+      agent.goOn();
+      const review = await askedBefore(bureau, turn.id);
+      const read = await served.rpc('administrator', 'bureau.reviews.get', { id: review.id });
+      expect(read.result.caller).toEqual({ chat: true });
+
+      const denied = await served.rpc('administrator', 'bureau.reviews.resolve', {
+        id: review.id,
+        decision: 'deny',
+        reason: 'Not that card',
+      });
+
+      expect(denied.result.continuation.status).toBe('started');
+      await settled(bureau, denied.result.continuation.runId);
+      expect(await holds(bureau, turn.contextId, 'Not that card')).toBe(true);
+      const callerOnceDecided = async () => {
+        const params = { status: 'resolved' };
+        const { result } = await served.rpc('administrator', 'bureau.reviews.list', params);
+        return result.reviews.find((one: { id: string }) => one.id === review.id)?.caller;
+      };
+      expect(await callerOnceDecided()).toEqual({ chat: true });
+      // The decision keeps it once the run's own record is gone.
+      world.runtime.moveTo(DAY);
+      await bureau.maintain();
+      expect(await bureau.internals.taskRegistry.record(turn.id)).toBeUndefined();
+      expect(await callerOnceDecided()).toEqual({ chat: true });
+    });
+  }
 });
 
 describe('an answer to a question the agent asks', () => {

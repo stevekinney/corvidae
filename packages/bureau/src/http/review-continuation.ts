@@ -32,6 +32,7 @@ import type { BureauContexts } from '../bureau-types/contexts.ts';
 import type { BureauReviews, PendingToolApprovalReview } from '../bureau-types/reviews.ts';
 import type { BureauTasks } from '../bureau-types/tasks.ts';
 import type { RunStarter, SaysHowRunsBegin } from '../run-starter.ts';
+import { isChatOrigin } from '../task-origin.ts';
 import { releaseQuietly } from './ag-ui-lease.ts';
 import { readSessionOwnedBy } from './ag-ui-session-owner.ts';
 import { createThreadAdmission, type ThreadAdmission } from './ag-ui-thread-admission.ts';
@@ -189,7 +190,7 @@ export function createReviewContinuation(bureau: ReviewContinuationBureau): Revi
   };
   return async (decided) => {
     const task = await bureau.tasks.get(decided.runId).catch(() => undefined);
-    if (task === undefined || task.origin?.kind !== 'chat') return { status: 'not-chat' };
+    if (task === undefined || !isChatOrigin(task.origin)) return { status: 'not-chat' };
     // The reviews of the run a person can still be asked, as the chat's own resume reads them: this
     // process's, and the waits a run another process holds is parked on.
     let current: Awaited<ReturnType<BureauReviews['pendingOf']>>;

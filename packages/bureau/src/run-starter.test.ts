@@ -355,7 +355,9 @@ describe('how a run began', () => {
         const { id } = await theReview(bureau);
         const read = await served.rpc('administrator', 'bureau.reviews.get', { id });
         expect(read.result).toMatchObject({ id });
-        expect(read.result.caller).toEqual(starter === undefined ? undefined : {});
+        // An AG-UI run is a chat's, and the review of one a caller began says so.
+        const caller = what === 'an AG-UI run' ? { chat: true } : {};
+        expect(read.result.caller).toEqual(starter === undefined ? undefined : caller);
       });
     }
   }
@@ -780,7 +782,7 @@ describe('a schedule', () => {
   it('counts as a key’s once a key resumes it on a host with a workspace', async () => {
     const workspace = {
       workspaceId: 'workspace',
-      resolveMembership: async ({ subject }: { readonly subject: string }) =>
+      resolveMembership: async ({ subject }: Pick<AuthenticatedPrincipal, 'subject'>) =>
         (subject === 'service' ? callers.key : callers.administrator).workspace ?? null,
       resolveOwnerMembership: async () => callers.administrator.workspace ?? null,
     };

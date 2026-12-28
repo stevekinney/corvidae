@@ -113,6 +113,8 @@ export type BureauReviewsOperationHost = {
   readonly approvals?: BureauInternals['approvals'];
   /** How a run began, which a review of one a person did not begin carries as `caller`. */
   readonly runStarter?: BureauInternals['runStarter'];
+  /** Whether a run is a chat's, which `caller` says. */
+  readonly isChatRun?: (runId: string) => Promise<boolean>;
   /** What the workspace's directory says of an owner, whose name a decided review is shown with. */
   readonly resolveWorkspaceOwner?: (
     owner: string,
@@ -242,9 +244,15 @@ const reviewCommonFields = {
   resolution: bureauResolutionSchema.optional(),
   /**
    * Present when an API key or an A2A caller began the review's run, itself or through a goal, a
-   * schedule or a workflow it made; absent for a run a person began. It names no one.
+   * schedule or a workflow it made, and when the run took text from an API key; absent for any other
+   * run a person began. It names no one.
    */
-  caller: z.object({}).optional(),
+  caller: z
+    .object({
+      /** Present when the run is a chat's. Whether the caller may read that chat is the chat's to say. */
+      chat: z.literal(true).optional(),
+    })
+    .optional(),
 };
 
 const operationSchema = z.discriminatedUnion('kind', [
@@ -853,6 +861,19 @@ async function starterOfPending(
   }
 }
 
+/** Whether a review's run is a chat's, as its decision kept it or else as the run's record says. */
+async function isOfChatRun(
+  host: BureauReviewsOperationHost,
+  review: PendingReview & ReviewResolutionFields,
+): Promise<boolean> {
+  if (review.inChat === true) return true;
+  try {
+    return (await host.isChatRun?.(review.runId)) === true;
+  } catch {
+    return false;
+  }
+}
+
 async function mayReadPolicy(
   host: BureauReviewsOperationHost,
   principal: Principal,
@@ -888,7 +909,9 @@ async function projectAuthorizedReview(
   startedBy: RunStarter | undefined,
 ): Promise<z.input<typeof bureauReviewSchema>> {
   const projected = projectReview(review);
-  if (startedBy !== undefined) projected.caller = {};
+  if (startedBy !== undefined) {
+    projected.caller = (await isOfChatRun(host, review)) ? { chat: true } : {};
+  }
   // A run an API key began keeps no permission past the call it asks about.
   if (
     projected.kind === 'human-wait' &&
@@ -1150,6 +1173,7 @@ function reviewOfResolved(resolved: ResolvedReview): PendingReview & ReviewResol
       ? {}
       : { decisionSurface: resolved.decisionSurface }),
     ...startedByField(resolved.startedBy),
+    ...(resolved.inChat === true ? { inChat: true } : {}),
   };
 }
 

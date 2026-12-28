@@ -91,6 +91,7 @@ import { isReservedOwnerSubject } from '../owner-of-record.ts';
 import { runFailureStateOf } from '../run-failure-read.ts';
 import { readRunVerdicts } from '../run-failure-verdicts.ts';
 import type { SaysHowRunsBegin } from '../run-starter.ts';
+import { isChatOrigin } from '../task-origin.ts';
 import { type AgUiOptions, createAgUiMount } from './ag-ui-mount.ts';
 import { forA2ACallers } from './a2a-caller-view.ts';
 import { type BureauA2AMountOptions, createBureauA2AMount } from './a2a-mount.ts';
@@ -1483,6 +1484,8 @@ export function buildBureauHandlerHost(
       : { reviewPolicy: bureau.internals.reviewPolicy }),
     ...(bureau.internals.approvals === undefined ? {} : { approvals: bureau.internals.approvals }),
     runStarter: (runId) => bureau.internals.runStarter(runId),
+    isChatRun: async (runId) =>
+      isChatOrigin((await bureau.internals.taskRegistry.record(runId))?.origin),
     reviewedProvenance: bureau.internals.reviewedProvenance,
     reviewedRunState: bureau.internals.reviewedRunState,
     displayClock: bureau.displayClock,

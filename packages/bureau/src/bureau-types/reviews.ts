@@ -364,6 +364,8 @@ export interface ReviewResolutionFields {
   decisionSurface?: ApprovalDecisionSurface;
   /** How its run began, when the decision's record keeps it (see {@link ResolvedReview.startedBy}). */
   startedBy?: RunStarter;
+  /** Present when the decision's record says its run is a chat's (see {@link ResolvedReview.inChat}). */
+  inChat?: true;
 }
 /**
  * A review once a person has decided it (COR-1828): the review as it was asked, who decided it,
@@ -407,6 +409,8 @@ export interface ResolvedReview {
    * person began.
    */
   readonly startedBy?: RunStarter | undefined;
+  /** Present when the review's run is a chat's, so it is still known once the run's record is gone. */
+  readonly inChat?: true | undefined;
 }
 /**
  * The reviews of a Bureau: the queue of parked runs awaiting a human decision, and the

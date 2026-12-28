@@ -14,6 +14,7 @@ import type {
   PendingReview,
   ResolveReviewInput,
   ResolveReviewResult,
+  ResolvedReview,
   ReviewResolutionFields,
   ReviewStatus,
   SessionPendingReview,
@@ -62,6 +63,7 @@ import type { SessionAgentRun } from '../runtime-composition-types';
 import { AGENT_SCHEDULE_WORKFLOW_TYPE } from '../workflow-schedule';
 import { CHILD_APPROVAL_ID_PREFIX } from '../child-approvals';
 import { startedByField, type RunStarter } from '../run-starter';
+import { isChatOrigin } from '../task-origin';
 
 /** The callables review records reads from elsewhere in `constructBureau`. */
 export interface ReviewRecordsPeers {
@@ -482,7 +484,12 @@ export function createReviewRecords<D extends AgentDefinitions>(
     const decided = resolvedReviewOfAudit(payload, decidedAt);
     if (decided === undefined) return;
     // Kept with the decision, so it is still known once the run's own record is gone.
-    const resolved = { ...decided, ...startedByField(await peers.runStarter(payload.runId)) };
+    const task = await core.tasks.record(payload.runId);
+    const resolved: ResolvedReview = {
+      ...decided,
+      ...startedByField(await peers.runStarter(payload.runId)),
+      ...(isChatOrigin(task?.origin) ? { inChat: true } : {}),
+    };
     if (await core.resolvedReviewStore.record(resolved)) return;
     // A record already held is the same decision replayed, unless another decision won the review.
     const held = await core.resolvedReviewStore.get(resolved.review.id);
@@ -1186,6 +1193,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
         ...(found.secretRefs === undefined ? {} : { secretRefs: found.secretRefs }),
         ...(found.decisionSurface === undefined ? {} : { decisionSurface: found.decisionSurface }),
         ...startedByField(found.startedBy),
+        ...(found.inChat === true ? { inChat: true } : {}),
       };
     };
     if (!core.auditTrailInstance) return recorded();
@@ -1233,6 +1241,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
         ? {}
         : { decisionSurface: decision.decisionSurface }),
       ...startedByField(own?.startedBy),
+      ...(own?.inChat === true ? { inChat: true } : {}),
     };
   }
 
