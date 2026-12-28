@@ -1,24 +1,24 @@
 {
   "issue": "COR-3673",
   "branch": "steve/cor-3673-anchored-panels",
-  "checkedAt": "2c981a0a95e3cf1537413ad03e3fb449c837bbf5",
+  "checkedAt": "8b6e21b04d3e69febe4006cf1fe2c47090922481",
   "briefVersion": "196f0a088790",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "anchored-panel-placement.playwright.ts, 'a long popover stays in one place': 13 rows pass; 10 fail on main."
+      "evidence": "anchored-panel-placement.playwright.ts, 'a long popover stays in one place'."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "Sweep of 6912 popover and tooltip cases: none moves, leaves the screen or covers its trigger. Amendment points 1 to 4: 'stays with its trigger as its dialog scrolls', 'typing in a list leaves its field clear', 'a speed dial holds still on the screen' and 'a tall panel near the top stays beside its trigger' pass; the unfixed head fails 74 of the 166 cases."
+      "evidence": "Same spec, amendment points 1 to 5 and 7 to 8: scrolling dialogs, typing in lists, 'a <list> on a low screen shows its options' (every list, with and without a footer, page, Modal and Drawer, 640x200, 844x200, 390x170), 'a docked picker narrowed to one option', the speed dial and tall panel cases."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "Same spec, 'every control of a calendar can be pressed' at 320, 390 and 1280. Days are narrower than the touch target at 320px; a calendar with room on neither side covers its field."
+      "evidence": "Same spec, 'every control of a calendar can be pressed' at 320, 390 and 1280. Days are narrower than the touch target at 320px."
     },
     {
       "id": "AC4",
@@ -33,12 +33,12 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "Every difference from main is listed in the pull request; 269 sweep cases that were fine on main differ, 6110 settle the same."
+      "evidence": "The pull request lists every difference from main, ContextMenu near the page edge, Autocomplete and the docked sheet included."
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "Six entries under 0.44.0 describe the final behavior; the other entries are unchanged."
+      "evidence": "The 0.44.0 entries describe the final behavior."
     }
   ]
 }
