@@ -149,7 +149,7 @@ import {
 } from './a2a-input-forms.ts';
 import { createTaskReader } from './a2a-task-reader.ts';
 import { ownerOfPrincipal } from './owner-predicate.ts';
-import { type RunStarter, starterOf } from '../run-starter.ts';
+import { type RunStarter, type SaysHowRunsBegin, starterOf } from '../run-starter.ts';
 
 /** The version of the A2A send command's contract, part of every ledger identity. */
 export const A2A_SEND_OPERATION_VERSION = 'bureau.a2a.send.v1';
@@ -308,7 +308,10 @@ export type A2ABureau = Pick<
 > & {
   /** Present when the caller does not see its tasks' approvals (`forA2ACallers`). */
   readonly heldTasks?: HeldTasks | undefined;
-  readonly tasks: Pick<BureauTasks, 'detail' | 'receipt' | 'events' | 'subscribeEvents' | 'start'>;
+  readonly tasks: SaysHowRunsBegin<
+    Pick<BureauTasks, 'detail' | 'receipt' | 'events' | 'subscribeEvents' | 'start'>,
+    'start'
+  >;
 } & {
   readonly reviews: Pick<BureauReviews, 'get'>;
 } & {

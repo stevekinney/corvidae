@@ -315,6 +315,13 @@ export interface ScheduleRevisionGuard {
    * actor's principal and panel on its entry.
    */
   readonly actor?: ScheduleActor | undefined;
+  /**
+   * How the change is made, when a person does not make it ({@link RunStarter}). An update, a resume
+   * and an unskip decide what later runs, or when, so the schedule keeps it, whoever changes the
+   * schedule afterward, and each of its later runs carries it. Keeping it is a write of its own for
+   * a resume and an unskip, which advances the `revision` once more. No other call records it.
+   */
+  readonly startedBy?: RunStarter | undefined;
 }
 /**
  * What {@link BureauSchedules.update} changes. Omitted `description`, `overlap`, `agentName`,

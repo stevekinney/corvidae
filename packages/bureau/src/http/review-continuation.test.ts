@@ -919,6 +919,7 @@ describe('a decision through bureau.reviews.resolve and the turns other doors st
           threadId: 'thread-1',
           input: 'Refund the shipping too.',
           principal: 'anonymous:local',
+          startedBy: undefined,
         });
         await harness.generate.reached('second-turn');
         await waitUntil(async () => {
@@ -961,6 +962,7 @@ describe('a decision through bureau.reviews.resolve and the turns other doors st
           threadId: 'thread-1',
           input: 'Refund the shipping too.',
           principal: 'anonymous:local',
+          startedBy: undefined,
         });
         await waitForTaskState(harness.bureau, second.id);
         continuation.release();
@@ -1013,6 +1015,7 @@ describe('a decision through bureau.reviews.resolve and the turns other doors st
               threadId: 'thread-1',
               input: 'Are you there?',
               principal: 'anonymous:local',
+              startedBy: undefined,
             }),
           ),
         ).toMatchObject({ code: 'CONFLICT' });

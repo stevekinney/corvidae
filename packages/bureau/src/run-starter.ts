@@ -26,6 +26,24 @@ export function starterOf(principal: Pick<Principal, 'method'>): 'api-key' | und
   return principal.method === 'api-key' ? 'api-key' : undefined;
 }
 
+/**
+ * `Members` whose `Methods` must say how the work they start, or change for later, begins, in the
+ * last argument each takes. A call that leaves `startedBy` out fails the type check, and
+ * `undefined` says a person. Every door that acts for a caller reaches those methods through it.
+ */
+export type SaysHowRunsBegin<Members, Methods extends keyof Members> = Omit<Members, Methods> & {
+  readonly [Name in Methods]: Members[Name] extends (...given: infer Given) => infer Answer
+    ? Required<Given> extends [...infer Before, infer Last]
+      ? (
+          ...given: [
+            ...Before,
+            Omit<Last, 'startedBy'> & { readonly startedBy: RunStarter | undefined },
+          ]
+        ) => Answer
+      : never
+    : never;
+};
+
 /** `startedBy` as an object field, for a record that leaves it out when a person began the run. */
 export function startedByField(startedBy: RunStarter | undefined): { startedBy?: RunStarter } {
   return startedBy === undefined ? {} : { startedBy };

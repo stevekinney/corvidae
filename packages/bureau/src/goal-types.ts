@@ -397,6 +397,11 @@ export interface BureauGoalUpdateRequest<TName extends string = string> {
    * nobody can name leaves those attempts not fully known.
    */
   readonly editedBy?: string | undefined;
+  /**
+   * How the change is made, when a person does not make it ({@link RunStarter}). A goal it changes
+   * keeps it, whoever changes the goal afterward, and each attempt opened from then on carries it.
+   */
+  readonly startedBy?: RunStarter | undefined;
 }
 
 /** Why `update()` refused a request. Nothing was written. */

@@ -2470,7 +2470,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
           principal: apiPrincipal,
           log,
           // A message sent through the API takes the admission Chat's own send takes.
-          startTurn: (input) => startIdleTurn(bureau, input),
+          // These routes take no API key: every caller is the local person.
+          startTurn: (input) => startIdleTurn(bureau, { ...input, startedBy: undefined }),
         },
         refuse,
       ),

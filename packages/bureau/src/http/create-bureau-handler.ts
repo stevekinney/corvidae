@@ -90,6 +90,7 @@ import {
 import { isReservedOwnerSubject } from '../owner-of-record.ts';
 import { runFailureStateOf } from '../run-failure-read.ts';
 import { readRunVerdicts } from '../run-failure-verdicts.ts';
+import type { SaysHowRunsBegin } from '../run-starter.ts';
 import { type AgUiOptions, createAgUiMount } from './ag-ui-mount.ts';
 import { forA2ACallers } from './a2a-caller-view.ts';
 import { type BureauA2AMountOptions, createBureauA2AMount } from './a2a-mount.ts';
@@ -483,7 +484,7 @@ type AgentDescription = { readonly name: string; readonly description?: string |
 
 /** What every operation `createBureauHandler` serves reads from `host`. */
 export type BureauHandlerHost = {
-  readonly reviewedTasks: Pick<BureauTasks, 'start'>;
+  readonly reviewedTasks: SaysHowRunsBegin<Pick<BureauTasks, 'start'>, 'start'>;
   readonly reviewedRunState: BureauInternals['reviewedRunState'];
 } & WithheldAgentsHost &
   BureauEventsOperationHost &

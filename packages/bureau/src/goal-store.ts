@@ -46,6 +46,7 @@ import {
 import type { ConditionalTextValueStore } from '@lostgradient/storage';
 
 import { canonicalJson } from './canonical-json';
+import { type RunStarter, startedByField } from './run-starter';
 import type { ValidatorFileDefinition } from './validator-file';
 
 import {
@@ -202,6 +203,8 @@ export interface GoalConfigurationPatch {
   readonly validatorDefinition?: ValidatorFileDefinition | undefined;
   /** How many attempts the goal may make in all, the ones it has made included. */
   readonly maximumAttempts?: number | undefined;
+  /** How the change is made, when a person does not make it. The goal keeps the first it is given. */
+  readonly startedBy?: RunStarter | undefined;
 }
 
 /** Why the store refused a {@link GoalConfigurationPatch}. Nothing was written. */
@@ -820,6 +823,7 @@ function evaluateConfigurationUpdate(
     ...(nextDefinition === undefined ? {} : { validatorDefinition: nextDefinition }),
     bounds: { ...bounds, maximumAttempts },
     attempts,
+    ...startedByField(current.startedBy ?? patch.startedBy),
     updatedAt: now,
   };
   return isGoalState(next) ? { outcome: 'write', next } : refuse('invalid-record');

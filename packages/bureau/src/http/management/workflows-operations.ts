@@ -64,7 +64,7 @@ import {
 } from '../../workflow-run-retry.ts';
 import type { BureauScope } from '../bureau-scopes.ts';
 import { type BureauOwnershipHost, ownerOfPrincipal } from '../owner-predicate.ts';
-import { startedByField, starterOf } from '../../run-starter.ts';
+import { type SaysHowRunsBegin, starterOf } from '../../run-starter.ts';
 import {
   DEFAULT_PAGE_LIMIT,
   pageFields,
@@ -78,7 +78,7 @@ import type { BureauDryRunHost } from './dry-run-references.ts';
 
 /** What the workflow operations read from the handler's `host`. */
 export type BureauWorkflowsOperationHost = BureauOwnershipHost & {
-  readonly workflows: BureauWorkflows | undefined;
+  readonly workflows: SaysHowRunsBegin<BureauWorkflows, 'start' | 'signal'> | undefined;
   /** The durable engine's live concurrency snapshot, absent when this Bureau has no durable engine. */
   readonly workflowConcurrency: () =>
     { readonly max: number; readonly running: readonly string[] } | undefined;
@@ -362,7 +362,9 @@ function unsupported(): OperationFault {
   };
 }
 
-function workflowsOf(host: BureauWorkflowsOperationHost): BureauWorkflows {
+function workflowsOf(
+  host: BureauWorkflowsOperationHost,
+): NonNullable<BureauWorkflowsOperationHost['workflows']> {
   if (host.workflows === undefined) throw unsupported();
   return host.workflows;
 }
@@ -403,7 +405,7 @@ function workflowsFor(
   operatorScope: BureauScope,
   resource: 'workflow' | 'run',
   identifier: string,
-): BureauWorkflows {
+): NonNullable<BureauWorkflowsOperationHost['workflows']> {
   if (!mayAccessWorkflows(host, principal, operatorScope))
     throw resourceNotFound(resource, identifier);
   return workflowsOf(host);
@@ -684,7 +686,7 @@ function defineGuardedWrite(
   summary: string,
   description: string,
   run: (
-    workflows: BureauWorkflows,
+    workflows: Pick<BureauWorkflows, 'pause' | 'resume'>,
     id: string,
     guard: { readonly expectedHash: string; readonly actor: string | undefined },
   ) => Promise<z.infer<typeof writeResultSchema>>,
@@ -1634,7 +1636,7 @@ export const workflowsStartOperation = defineOperation<
         input: input.input,
         // v1 has one user: a caller with no owner string of its own starts it as the deployment's.
         owner,
-        ...startedByField(starterOf(principal)),
+        startedBy: starterOf(principal),
         surface: input.surface,
         ...(input.idempotencyKey === undefined
           ? {}
@@ -1776,6 +1778,7 @@ export const workflowsSignalOperation = defineOperation<
         signalId: input.signalId,
         // COR-3422: recorded on what the signal reaches, and no instance's owner.
         sender: principal.method === 'unauthenticated' ? undefined : ownerOfPrincipal(principal),
+        startedBy: starterOf(principal),
         ...(principal.method === 'unauthenticated' || principal.workspace === undefined
           ? {}
           : {

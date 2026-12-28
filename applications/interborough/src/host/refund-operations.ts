@@ -219,6 +219,7 @@ export function reviewedRefundContribution(options: {
           },
           {
             principal: refund.owner,
+            startedBy: refund.startedBy,
             requestContext: await host.requestContext(refund),
             reservation: { runId: start.runId, sessionId: start.sessionId, fence: start.fence },
           },
@@ -472,6 +473,7 @@ export function refundOperations(
           order: input.orderId,
           amount: input.cents,
           toolRevision: REFUND_TOOL_REVISION,
+          ...(principal.method === 'api-key' ? { startedBy: principal.method } : {}),
         });
       } catch (error) {
         if (error instanceof Error && error.message === 'Conflict') {

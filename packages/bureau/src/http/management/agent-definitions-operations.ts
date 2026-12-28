@@ -87,7 +87,7 @@ import { mayAccessAgents } from '../agent-access.ts';
 import { bureauFaultOf } from '../bureau-fault-policy.ts';
 import type { BureauScope } from '../bureau-scopes.ts';
 import { ownerOfPrincipal, type BureauOwnershipHost } from '../owner-predicate.ts';
-import { startedByField, starterOf } from '../../run-starter.ts';
+import { type SaysHowRunsBegin, starterOf } from '../../run-starter.ts';
 import {
   agentOverridesOutputSchema,
   auditOverrideWrite,
@@ -145,24 +145,27 @@ export interface AgentDefinitionAuditDetail {
 export type BureauAgentDefinitionsOperationHost = BureauOwnershipHost &
   ModelVisibilityHost & {
     readonly agentDefinitions: {
-      readonly agents: Pick<
-        BureauAgents<AgentDefinitions>,
-        | 'list'
-        | 'detail'
-        | 'tools'
-        | 'revisions'
-        | 'versions'
-        | 'overrides'
-        | 'create'
-        | 'update'
-        | 'addReference'
-        | 'rename'
-        | 'delete'
-        | 'duplicate'
-        | 'try'
-        | 'disable'
-        | 'canDisable'
-        | 'enable'
+      readonly agents: SaysHowRunsBegin<
+        Pick<
+          BureauAgents<AgentDefinitions>,
+          | 'list'
+          | 'detail'
+          | 'tools'
+          | 'revisions'
+          | 'versions'
+          | 'overrides'
+          | 'create'
+          | 'update'
+          | 'addReference'
+          | 'rename'
+          | 'delete'
+          | 'duplicate'
+          | 'try'
+          | 'disable'
+          | 'canDisable'
+          | 'enable'
+        >,
+        'try'
       >;
       /** Whether an agent that can run answers over A2A (`a2a-opt-in.ts`). */
       readonly optsIntoA2A: (listing: AgentListing) => boolean;
@@ -1608,7 +1611,7 @@ export const agentsTryOperation = defineOperation<
       });
       return await definitions.agents.try(definitionOf(input.definition), input.message, {
         ...(owner === undefined ? {} : { principal: owner }),
-        ...startedByField(starterOf(principal)),
+        startedBy: starterOf(principal),
       });
     } catch (error) {
       return tryFaultOf(error);

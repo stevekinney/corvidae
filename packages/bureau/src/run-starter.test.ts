@@ -3,26 +3,104 @@
  * runs they start. The key in these tests has the administrator's own owner, so only what the start
  * recorded can tell the two apart.
  */
+import { type AuthenticatedPrincipal, principalFromApiKey } from '@lostgradient/backchannel';
+import type { GenerateFunction } from '@lostgradient/operative';
 import { waitUntil } from '@lostgradient/testing/wait-until';
+import {
+  approvalOnlyPolicy,
+  createProcessLocalApprovalStateStore,
+  createTool,
+  createToolbox,
+} from 'armorer';
 import { afterEach, describe, expect, it } from 'bun:test';
+import { readdirSync, readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { z } from 'zod';
 
 import type { AgentDefinitions } from './agent-catalog.ts';
 import type { Bureau } from './bureau-types/facade.ts';
 import { workflowFileDirectory } from './sources/workflow-file-directory.ts';
+import { KNOWN_MODEL } from './testing/agent-file-fixtures.test-support.ts';
+import { reviewedToolOperations } from './tool-operations.ts';
 import {
   approvalOf,
   type ApprovalWorld,
+  type ApprovalWorldOptions,
+  chargesOnce,
   createApprovalWorld,
   DAY,
   decide,
   memberOf,
+  person,
   serveCallers,
 } from './testing/expired-reviews.test-support.ts';
 import { workflowFileText } from './testing/workflow-file-fixtures.test-support.ts';
-import { CHECK, createCheckValidator } from './testing/goal-fixtures.test-support.ts';
+import {
+  CHECK,
+  createCheckValidator,
+  goalStatus,
+  TERMINAL_STATUSES,
+} from './testing/goal-fixtures.test-support.ts';
+
+/**
+ * Every call that starts work, or changes what a schedule or a goal starts later. `says` files hold
+ * the methods through `SaysHowRunsBegin`, so a call that leaves `startedBy` out fails the type
+ * check. The others have no request of a caller behind them, for the reason given.
+ */
+const STARTING_CALL =
+  /\b(?:(?:tasks|reviewedTasks|execution)\??\.start|workflows\??\.(?:start|signal)|goals\??\.(?:create|update)|schedules\??\.(?:create|createWorkflow|update|resume|unskip|runNow)|agents\??\.try|contexts\??\.(?:fork|resumeTurn))\(/g;
+const STARTING_CALLS: Readonly<Record<string, { readonly count: number; readonly why: string }>> = {
+  'http/ag-ui-mount.ts': { count: 1, why: 'says: a message sent to a chat' },
+  'http/ag-ui-thread-admission.ts': { count: 1, why: 'says: a turn on an idle chat' },
+  'http/create-bureau-handler.ts': {
+    count: 2,
+    why: 'the host object passes the operation’s own request through',
+  },
+  'http/management/agent-definitions-operations.ts': { count: 1, why: 'says: a try of an agent' },
+  'http/management/contexts-fork-operation.ts': { count: 1, why: 'says: a branch of a chat' },
+  'http/management/contexts-resume-turn-operation.ts': { count: 1, why: 'says: a resumed turn' },
+  'http/management/goals-operations.ts': { count: 2, why: 'says: create and update' },
+  'http/management/schedules-operations.ts': { count: 6, why: 'says: six writes of a schedule' },
+  'http/management/workflows-operations.ts': { count: 2, why: 'says: a start and a signal' },
+  'http/review-continuation.ts': {
+    count: 1,
+    why: 'says: what the run whose review is decided says',
+  },
+  'tool-operations.ts': { count: 2, why: 'says: a reviewed tool call, asked for or reserved' },
+  'hooks/create-hooks.ts': { count: 1, why: 'an event starts it' },
+  'plugins/plugin-registry.ts': { count: 2, why: 'the code of a plugin starts it' },
+  'tasks/engine-tasks.ts': { count: 1, why: 'an engine that asks for its own approvals runs it' },
+  'weft-execution-driver.ts': { count: 1, why: 'a run handed over by such an engine' },
+  'workflow-runtime.ts': { count: 1, why: 'the test start passes its own request on' },
+  'workflow-tools.ts': {
+    count: 2,
+    why: 'an agent’s tool: the origin names its run, whose own record is read',
+  },
+};
+
+function startingCallsIn(directory: string): Record<string, number> {
+  const found: Record<string, number> = {};
+  for (const file of readdirSync(directory, { recursive: true, encoding: 'utf8' })) {
+    if (!file.endsWith('.ts') || /\.(?:test|bench|test-support|test-d|d)\.ts$/.test(file)) continue;
+    // `temporal/` starts the engine's own workflows, which carry what they are handed.
+    if (/^(?:test|testing|temporal)\//.test(file)) continue;
+    const source = readFileSync(join(directory, file), 'utf8').replaceAll(
+      /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm,
+      '',
+    );
+    const count = source.match(STARTING_CALL)?.length ?? 0;
+    if (count > 0) found[file] = count;
+  }
+  return found;
+}
+
+it('every place that starts work is listed, with what says how it begins', () => {
+  expect(startingCallsIn(import.meta.dir)).toEqual(
+    Object.fromEntries(Object.entries(STARTING_CALLS).map(([file, { count }]) => [file, count])),
+  );
+});
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -33,6 +111,14 @@ const owner = 'owner:admin';
 const callers = {
   key: memberOf('service', { method: 'api-key', owner, manages: true }),
   administrator: memberOf('admin', { owner, manages: true }),
+};
+/** The same two on a host with no workspace, which alone schedules workflows. */
+const callersWithoutWorkspace: typeof callers = {
+  key: principalFromApiKey({
+    subject: 'service',
+    scopes: ['bureau.schedules:read', 'bureau.schedules:write', 'bureau.workflows:write'],
+  }),
+  administrator: person as AuthenticatedPrincipal,
 };
 type Who = keyof typeof callers;
 type Served = ReturnType<typeof serveCallers>;
@@ -47,7 +133,7 @@ const agUiInput = (threadId: string, runId: string) => ({
   forwardedProps: {},
 });
 
-/** Each way a caller begins work, and whether the run is the caller's own start or one it caused. */
+/** Each way a caller begins work. A try, which is on no list of tasks, answers its run's id. */
 const STARTS: Readonly<Record<string, (served: Served, who: Who) => Promise<unknown>>> = {
   'an A2A message': async (served, who) =>
     served.post(
@@ -97,9 +183,46 @@ const STARTS: Readonly<Record<string, (served: Served, who: Who) => Promise<unkn
     const started = await served.rpc(who, 'bureau.workflows.start', { id: 'digest' });
     expect(started.error).toBeUndefined();
   },
+  'a workflow that a signal starts': async (served, who) => {
+    const signaled = await served.rpc(who, 'bureau.workflows.signal', { name: 'go' });
+    expect(signaled.result.started).toHaveLength(1);
+  },
+  'a run of a schedule the administrator made, asked for ahead of its time': async (
+    served,
+    who,
+  ) => {
+    const created = await served.rpc('administrator', 'bureau.schedules.create', {
+      agentName: 'payer',
+      spec: '30d',
+      input: 'Charge it',
+    });
+    const { id: scheduleId } = created.result;
+    const started = await served.rpc(who, 'bureau.schedules.runnow', { scheduleId });
+    expect(started.result.outcome).toBe('started');
+  },
+  'a try of an agent': async (served, who) => {
+    const tried = await served.rpc(who, 'bureau.agents.try', {
+      definition: { model: KNOWN_MODEL, tools: ['charge-card'], instructions: 'Charge.' },
+      message: 'Charge it',
+    });
+    expect(tried.error).toBeUndefined();
+    return tried.result.taskId;
+  },
 };
 
-async function open(): Promise<{ world: ApprovalWorld; bureau: Bureau<AgentDefinitions> }> {
+/** Charges as {@link chargesOnce} does, and lets a message that says otherwise pass uncharged. */
+const chargesWhenAsked = (): GenerateFunction => {
+  const charge = chargesOnce();
+  return async (context) => {
+    const asked = context.conversation.getMessages().findLast((message) => message.role === 'user');
+    return asked?.content === 'Hello' ? { content: 'Hello.', toolCalls: [] } : charge(context);
+  };
+};
+
+/** `kind: 'file'` is an agent whose tools a chat's permission mode covers. */
+async function open(
+  options: Pick<ApprovalWorldOptions, 'generate' | 'kind' | 'bureauOptions'> = {},
+): Promise<{ world: ApprovalWorld; bureau: Bureau<AgentDefinitions> }> {
   const directory = await mkdtemp(join(tmpdir(), 'bureau-run-starter-'));
   cleanups.push(() => rm(directory, { recursive: true, force: true }));
   const workflows = join(directory, 'workflows');
@@ -114,25 +237,38 @@ async function open(): Promise<{ world: ApprovalWorld; bureau: Bureau<AgentDefin
       ],
     }),
   );
+  await writeFile(
+    join(workflows, 'on-go.json'),
+    workflowFileText('on-go', {
+      agent: 'payer',
+      trigger: { kind: 'signal', name: 'go' },
+      steps: [
+        { kind: 'activity', handler: 'agent', input: { agent: 'payer', message: 'Charge it' } },
+      ],
+    }),
+  );
   const world = await createApprovalWorld({
+    kind: options.kind ?? 'code',
     authority: async (run) =>
       run.startedBy === undefined
         ? undefined
         : { mayAnswer: () => true, lifetimeMilliseconds: DAY },
+    ...(options.generate === undefined ? {} : { generate: options.generate }),
     bureauOptions: {
       validators: [createCheckValidator()],
       workflowSource: workflowFileDirectory(workflows, { watch: false }),
+      ...options.bureauOptions,
     },
   });
   cleanups.push(() => world.dispose());
   return { world, bureau: await world.open() };
 }
 
-const serve = (bureau: Bureau<AgentDefinitions>): Served =>
-  serveCallers(bureau, callers, {
-    publicUrl: 'http://localhost',
-    a2aAgents: ['payer'],
-  });
+const serve = (
+  bureau: Bureau<AgentDefinitions>,
+  as: typeof callers = callers,
+  a2aAgents: readonly string[] = [],
+): Served => serveCallers(bureau, as, { publicUrl: 'http://localhost', a2aAgents });
 
 /** The one review waiting, once a run asks. */
 async function theReview(bureau: Bureau<AgentDefinitions>) {
@@ -171,11 +307,12 @@ describe('how a run began', () => {
     ] as const) {
       it(`is kept for ${what} the ${who} began`, async () => {
         const { bureau } = await open();
-        const served = serve(bureau);
+        const served = serve(bureau, callers, ['payer']);
 
-        await start(served, who);
+        const started = await start(served, who);
+        const runId = typeof started === 'string' ? started : await theRun(bureau);
 
-        expect(await bureau.internals.runStarter(await theRun(bureau))).toBe(starter);
+        expect(await bureau.internals.runStarter(runId)).toBe(starter);
         if (!ASKS_IN_REVIEWS.has(what)) return;
         const { id } = await theReview(bureau);
         const read = await served.rpc('administrator', 'bureau.reviews.get', { id });
@@ -205,6 +342,150 @@ describe('how a run began', () => {
     expect(await bureau.internals.runStarter(theirs.id)).toBeUndefined();
   });
 
+  for (const [who, starter] of [
+    ['key', 'api-key'],
+    ['administrator', undefined],
+  ] as const) {
+    it(`is kept for a stopped turn the ${who} resumes`, async () => {
+      const generate = chargesWhenAsked();
+      const { bureau } = await open({
+        kind: 'file',
+        generate: async (context) => {
+          const { ids, messages } = context.conversation.current;
+          const last = ids.at(-1) ?? '';
+          if (last.endsWith(':continuation')) return { content: 'Done.', toolCalls: [] };
+          // The turn charges, and fails before it says so.
+          if (messages[last]?.toolResult !== undefined) throw new Error('the model failed');
+          return generate(context);
+        },
+      });
+      const served = serve(bureau);
+      const contextId = await chatAllowingEverything(bureau, served);
+      const { id: failed } = await bureau.tasks.start('payer', 'Charge it', {
+        principal: owner,
+        contextId,
+      });
+      await waitUntil(
+        async () => {
+          const session = await bureau.contexts.get(contextId);
+          const record = await bureau.internals.taskRegistry.record(failed);
+          return record?.settled !== undefined && session?.metadata['lastRunId'] === failed;
+        },
+        { message: 'the turn to fail' },
+      );
+
+      const { result, error } = await served.rpc(who, 'bureau.contexts.resumeturn', {
+        contextId,
+        commandId: 'resume-1',
+        runId: failed,
+      });
+
+      expect(error).toBeUndefined();
+      expect(await bureau.internals.runStarter(result.runId)).toBe(starter);
+    });
+
+    it(`is kept for the run that goes on after a review of a run the ${who} began`, async () => {
+      const { bureau } = await open();
+      const served = serve(bureau);
+      const response = await served.post(
+        who,
+        '/ag-ui/agents/payer/run',
+        agUiInput('thread-1', 'ag-ui-1'),
+        { accept: 'text/event-stream' },
+      );
+      void response.text().catch(() => undefined);
+      const { id } = await theReview(bureau);
+
+      const decided = await served.rpc('administrator', 'bureau.reviews.resolve', {
+        id,
+        decision: 'approve',
+      });
+
+      expect(decided.result.continuation.status).toBe('started');
+      const { runId } = decided.result.continuation;
+      expect(await bureau.internals.runStarter(runId)).toBe(starter);
+    });
+  }
+
+  it('is kept for a tool request a key makes, which a person reviews', async () => {
+    const store = createProcessLocalApprovalStateStore();
+    const adjust = createTool({
+      namespace: 'inventory',
+      name: 'adjust',
+      version: '1.0.0',
+      description: 'Adjust stock',
+      input: z.strictObject({ intentId: z.string(), itemId: z.string() }),
+      policy: approvalOnlyPolicy(() => ({ decision: 'approval', reason: 'Review it' })),
+      execute: async ({ itemId }) => ({ itemId }),
+    });
+    const reviewed = reviewedToolOperations(
+      createToolbox([adjust], {
+        approvalSecret: 'reviewed-secret',
+        approvalStateStore: store,
+        approvalPolicy: { mode: 'always' },
+      }),
+      [
+        {
+          tool: adjust.id,
+          agent: 'inventory-adjust',
+          request: 'inventory.adjust.request',
+          get: 'inventory.adjust.get',
+          intentId: 'intentId',
+          outputSchema: z.strictObject({ itemId: z.string() }),
+          effectSchema: z.strictObject({ kind: z.literal('inventory') }),
+          intents: {
+            prepare: async ({ runId }) => ({ intentId: runId, itemId: 'one' }),
+            readRun: async () => ({ itemId: 'one' }),
+            read: async () => ({ itemId: 'one' }),
+            effect: async () => ({ kind: 'inventory' }),
+          },
+          access: {
+            requestScopes: ['inventory:write'],
+            readScopes: ['inventory:read'],
+            mayRead: () => true,
+            mayDecide: () => true,
+          },
+          mcpExposable: false,
+        },
+      ],
+      {
+        approvalStateStore: store,
+        requestContext: () => ({
+          authority: {
+            principalId: 'requester',
+            tenantId: 'fixture',
+            ownerId: 'fixture',
+            capabilities: [],
+            authorizationRevision: '1',
+          },
+        }),
+      },
+    );
+    const { bureau } = await open({
+      bureauOptions: {
+        agents: reviewed.agents,
+        reviewPolicy: reviewed.reviewPolicy,
+        requestAuthorityValidator: () => true,
+      },
+    });
+    const served = serveCallers(
+      bureau,
+      { key: principalFromApiKey({ subject: 'service', scopes: ['inventory:write'] }) },
+      { operations: reviewed.operations },
+    );
+
+    const requested = await served.rpc('key', 'inventory.adjust.request', {
+      commandId: 'one',
+      itemId: 'one',
+    });
+
+    expect(requested.error).toBeUndefined();
+    const { runId } = await theReview(bureau);
+    // The record says it, and not only the key's owner, which could say it too.
+    const record = await bureau.internals.taskRegistry.record(runId);
+    expect(record?.startedBy).toBe('api-key');
+  });
+
   it('is there when the Bureau stops right after the start', async () => {
     const { world, bureau } = await open();
     const { id } = await bureau.tasks.start('payer', 'Charge it', {
@@ -218,4 +499,234 @@ describe('how a run began', () => {
     const record = await reopened.internals.taskRegistry.record(id);
     expect(record?.startedBy).toBe('api-key');
   });
+});
+
+/** A chat of the administrator's that is set to allow everything. */
+async function chatAllowingEverything(
+  bureau: Bureau<AgentDefinitions>,
+  served: Served,
+): Promise<string> {
+  const greeted = await bureau.tasks.start('payer', 'Hello', { principal: owner });
+  await greeted.result();
+  await allowEverything(served, greeted.contextId);
+  return greeted.contextId;
+}
+
+async function allowEverything(served: Served, contextId: string): Promise<void> {
+  const steered = await served.rpc('administrator', 'bureau.contexts.steer', {
+    contextId,
+    commandId: 'allow',
+    permissionMode: 'allow-all',
+  });
+  expect(steered).toMatchObject({ result: { outcome: 'accepted' } });
+}
+
+describe('a schedule', () => {
+  const WORKFLOW = { workflowType: 'digest', workflowInput: null, spec: '30d' };
+  const AGENT = { agentName: 'payer', input: 'Charge it', spec: '30d' };
+
+  async function opened() {
+    const { bureau } = await open();
+    return { bureau, served: serve(bureau, callersWithoutWorkspace, ['payer']) };
+  }
+
+  /** Makes a schedule as the administrator, and answers its id. */
+  async function made(served: Served, target: object): Promise<string> {
+    const created = await served.rpc('administrator', 'bureau.schedules.create', target);
+    expect(created.error).toBeUndefined();
+    return created.result.id;
+  }
+
+  /** Calls a schedule operation as `who` at the schedule's current revision. */
+  async function change(
+    served: Served,
+    who: Who,
+    operation: string,
+    scheduleId: string,
+    input: object = {},
+  ) {
+    const read = await served.rpc(who, 'bureau.schedules.get', { scheduleId });
+    const answered = await served.rpc(who, `bureau.schedules.${operation}`, {
+      scheduleId,
+      expectedRevision: read.result.revision,
+      ...input,
+    });
+    expect(answered.error).toBeUndefined();
+    return read.result;
+  }
+
+  /** How a run of the schedule begins when the administrator asks for one, which adds no mark. */
+  async function marked(bureau: Bureau<AgentDefinitions>, served: Served, scheduleId: string) {
+    const started = await served.rpc('administrator', 'bureau.schedules.runnow', { scheduleId });
+    expect(started.result.outcome).toBe('started');
+    return bureau.internals.runStarter(await theRun(bureau));
+  }
+
+  for (const [who, asks] of [
+    ['key', true],
+    ['administrator', false],
+  ] as const) {
+    it(`the ${who} edits ${asks ? 'asks' : 'does not ask'} in a chat that allows everything`, async () => {
+      const { world, bureau } = await open({ kind: 'file', generate: chargesWhenAsked() });
+      const served = serve(bureau);
+      const sessionId = await chatAllowingEverything(bureau, served);
+      const scheduleId = await made(served, { ...AGENT, input: 'Hello', sessionId });
+
+      await change(served, who, 'update', scheduleId, { input: 'Charge it', spec: '1s' });
+
+      await waitUntil(() => world.charges.length + bureau.reviews.list().length > 0, {
+        message: 'the charge, or the approval',
+      });
+      if (!asks) {
+        expect(bureau.reviews.list()).toEqual([]);
+        return;
+      }
+      expect(world.charges).toEqual([]);
+      const { runId } = await theReview(bureau);
+      expect(await bureau.internals.runStarter(runId)).toBe('api-key');
+    });
+  }
+
+  for (const [what, target, input] of [
+    ['the text of an agent’s runs', AGENT, { spec: '30d', input: 'Charge again' }],
+    ['when an agent runs', AGENT, { spec: '20d' }],
+    ['when a workflow runs', WORKFLOW, { spec: '20d' }],
+    ['what a workflow is given', WORKFLOW, { spec: '30d', workflowInput: { a: 1 } }],
+    ['an agent to a workflow', AGENT, { ...WORKFLOW }],
+    ['a workflow to an agent', WORKFLOW, { ...AGENT }],
+  ] as const) {
+    it(`counts as a key’s once a key changes ${what}, whoever edits it afterward`, async () => {
+      const { bureau, served } = await opened();
+      const scheduleId = await made(served, target);
+
+      await change(served, 'key', 'update', scheduleId, input);
+      await change(served, 'administrator', 'update', scheduleId, {
+        spec: '10d',
+        description: 'Mine',
+      });
+
+      expect(await marked(bureau, served, scheduleId)).toBe('api-key');
+    });
+
+    it(`stays a person’s when the administrator changes ${what}`, async () => {
+      const { bureau, served } = await opened();
+      const scheduleId = await made(served, target);
+
+      await change(served, 'administrator', 'update', scheduleId, input);
+
+      expect(await marked(bureau, served, scheduleId)).toBeUndefined();
+    });
+  }
+
+  for (const [kind, target] of [
+    ['an agent', AGENT],
+    ['a workflow', WORKFLOW],
+  ] as const) {
+    it(`of ${kind} counts as a key’s once a key resumes it, and keeps its cadence`, async () => {
+      const { bureau, served } = await opened();
+      const scheduleId = await made(served, target);
+      const before = await change(served, 'administrator', 'pause', scheduleId);
+
+      await change(served, 'key', 'resume', scheduleId);
+
+      const after = await served.rpc('administrator', 'bureau.schedules.get', { scheduleId });
+      expect(after.result).toMatchObject({ status: 'active', intervalMs: before.intervalMs });
+      expect(await marked(bureau, served, scheduleId)).toBe('api-key');
+    });
+
+    it(`of ${kind} counts as a key’s once a key takes back a skip`, async () => {
+      const { bureau, served } = await opened();
+      const scheduleId = await made(served, target);
+      const read = await served.rpc('administrator', 'bureau.schedules.get', { scheduleId });
+      const occurrence = read.result.nextFireAt;
+      await change(served, 'administrator', 'skipnext', scheduleId);
+
+      await change(served, 'key', 'unskip', scheduleId, { occurrence });
+
+      const after = await served.rpc('administrator', 'bureau.schedules.get', { scheduleId });
+      expect(after.result).toMatchObject({ nextFireAt: occurrence, skippedOccurrences: [] });
+      expect(await marked(bureau, served, scheduleId)).toBe('api-key');
+    });
+
+    it(`of ${kind} stays a person’s when a key reads, skips and pauses it`, async () => {
+      const { bureau, served } = await opened();
+      const scheduleId = await made(served, target);
+
+      await served.rpc('key', 'bureau.schedules.list', {});
+      await change(served, 'key', 'skipnext', scheduleId);
+      await change(served, 'key', 'pause', scheduleId);
+      await change(served, 'administrator', 'resume', scheduleId);
+
+      expect(await marked(bureau, served, scheduleId)).toBeUndefined();
+    });
+  }
+});
+
+describe('a goal', () => {
+  for (const [who, starter] of [
+    ['key', 'api-key'],
+    ['administrator', undefined],
+  ] as const) {
+    it(`the ${who} edits has its later attempts begun by ${starter === undefined ? 'a person' : 'a key'}`, async () => {
+      // The first attempt has ended and its check waits, so the goal's chat is there to set.
+      const checking = Promise.withResolvers<void>();
+      const edited = Promise.withResolvers<void>();
+      const { world, bureau } = await open({
+        kind: 'file',
+        generate: chargesWhenAsked(),
+        bureauOptions: {
+          validators: [
+            createCheckValidator({
+              before: async () => {
+                checking.resolve();
+                await edited.promise;
+              },
+            }),
+          ],
+        },
+      });
+      const served = serve(bureau);
+      const created = await served.rpc('administrator', 'bureau.goals.create', {
+        agentName: 'payer',
+        prompt: 'Hello',
+        identity: { name: 'goal', version: '1' },
+        validator: CHECK,
+        bounds: { maximumAttempts: 3, maximumTotalSteps: 10 },
+        retryPolicy: { retryOn: ['validator-fail-retryable'] },
+        idempotencyKey: 'goal-1',
+      });
+      const { goalRunId } = created.result.goal;
+      await checking.promise;
+      const attempt = await theRun(bureau);
+      const checked = await bureau.goals.get(goalRunId);
+      await allowEverything(served, checked!.attempts[0]!.sessionId);
+
+      const edit = async (editor: Who, change: object) => {
+        const read = await served.rpc(editor, 'bureau.goals.get', { goalRunId });
+        const answered = await served.rpc(editor, 'bureau.goals.update', {
+          goalRunId,
+          expectedRevision: read.result.revision,
+          ...change,
+        });
+        expect(answered.result.outcome).toBe('updated');
+      };
+      await edit(who, { prompt: 'Charge it' });
+      await edit('administrator', { maximumAttempts: 2 });
+      edited.resolve();
+
+      await waitUntil(
+        async () => {
+          const status = await goalStatus(bureau, goalRunId);
+          return TERMINAL_STATUSES.some((terminal) => terminal === status);
+        },
+        { message: 'the goal to end' },
+      );
+      const goal = await bureau.goals.get(goalRunId);
+      const second = goal!.attempts[1]!.runId;
+      expect(await bureau.internals.runStarter(second)).toBe(starter);
+      // The attempt that was running when the goal changed is still the administrator's.
+      expect(await bureau.internals.runStarter(attempt)).toBeUndefined();
+      expect(world.charges).toEqual([]);
+    });
+  }
 });

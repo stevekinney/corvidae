@@ -125,6 +125,7 @@ describe('a message to an archived chat through another door', () => {
             threadId: THREAD,
             input: 'Refund the shipping too.',
             principal: 'api-key:alice',
+            startedBy: 'api-key',
           }),
         );
 
@@ -137,6 +138,7 @@ describe('a message to an archived chat through another door', () => {
           threadId: THREAD,
           input: 'Refund the shipping too.',
           principal: 'api-key:alice',
+          startedBy: 'api-key',
         });
         await waitForTaskState(harness.bureau, second.id);
       },
