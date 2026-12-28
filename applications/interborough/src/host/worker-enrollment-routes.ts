@@ -16,7 +16,10 @@ import {
 } from '@lostgradient/backchannel/worker-contracts';
 import { z } from 'zod';
 
+import { installationOfQueue, personalQueue } from '~/src/lib/personal-queue.ts';
+import { workerSocketRelayData, type WebSocketRelayData } from './engine-proxy.ts';
 import type { Destination, MachineKey, WorkerEnrollment } from './worker-enrollment.ts';
+import type { WorkerPresence } from './worker-presence.ts';
 
 const MAXIMUM_BODY_BYTES = 16 * 1024;
 const MAXIMUM_CODE_LENGTH = 512;
@@ -94,6 +97,64 @@ function machineKey(request: Request): MachineKey | undefined {
   return secret === undefined || !KEY_SECRET.test(secret) || !keyId.success
     ? undefined
     : { keyId: keyId.data, secret };
+}
+
+/** The path of a Worker's stream, by either of the engine's prefixes. */
+const WORKER_STREAM = /^(?:\/api)?\/v1\/tasks\/([^/]+)\/stream$/;
+
+type Upgrader = {
+  upgrade(request: Request, options: { data: WebSocketRelayData }): boolean;
+};
+
+/**
+ * A paired Worker's own socket (COR-3273). `undefined` from the outer call is a request for something
+ * else, which the engine relay answers. Every refusal is the same one, so none says which check
+ * failed; the Worker keeps trying, which is how one refused while the directory was away gets in.
+ */
+export function workerConnection(
+  enrollment: Pick<WorkerEnrollment, 'connecting'>,
+  presence: Pick<WorkerPresence, 'attempt'>,
+) {
+  const connect = async (
+    request: Request,
+    installationId: string,
+    listener: Upgrader,
+    upstream: string,
+  ): Promise<Response | undefined> => {
+    const { admit, watch } = presence.attempt(installationId);
+    try {
+      const key = machineKey(request);
+      const origin = `http://${request.headers.get('host')}`;
+      const scopeId =
+        key === undefined ? undefined : await enrollment.connecting(installationId, origin, key);
+      const relayKey = scopeId === undefined ? undefined : admit(scopeId);
+      if (relayKey !== undefined) {
+        const data = workerSocketRelayData(
+          upstream,
+          personalQueue(installationId),
+          relayKey,
+          watch,
+        );
+        if (listener.upgrade(request, { data })) return undefined;
+      }
+    } catch {
+      // Storage or the directory did not answer.
+    }
+    watch.closed();
+    return new Response('This Worker cannot connect.', { status: 403, headers });
+  };
+
+  return (
+    request: Request,
+    listener: Upgrader,
+    upstream: string,
+  ): Promise<Response | undefined> | undefined => {
+    const queue = WORKER_STREAM.exec(new URL(request.url).pathname)?.[1];
+    const installationId = queue === undefined ? undefined : installationOfQueue(queue);
+    return installationId === undefined
+      ? undefined
+      : connect(request, installationId, listener, upstream);
+  };
 }
 
 /** The three routes over `enrollment`, keyed as `Bun.serve` takes them. */

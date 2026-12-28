@@ -419,6 +419,22 @@ If a `sticky` preference is provided (useful for cache locality), the registry c
 
 Workers inside the server's reconnect grace window are temporarily excluded from routing by `serve()` so new tasks prefer eligible peers instead of landing on a socket that just closed. The grace window is configured with `serve({ workerReconnectGracePeriodMs })`; it defaults to `2000` ms, is clamped to `0..5000`, and `0` disables the grace path for immediate requeue behavior. Use `100` only for low-latency test or embedded scenarios. Use `5000` for cloud or load-balancer deployments where replacement workers commonly need several seconds to reconnect.
 
+## Restricting who may use a queue
+
+A caller that holds `workers:write` may use every queue. To keep a queue for some callers, give `serve()` an `authorizeTaskQueue` function. It answers `true` to admit a caller. `false`, a throw, or any other value refuses with 403, before a task is read or changed.
+
+```typescript
+import type { TaskQueueAuthorizer } from '@lostgradient/weft';
+
+const authorizeTaskQueue: TaskQueueAuthorizer = ({ principal, queue }) =>
+  queue !== 'billing' ||
+  (principal.method !== 'unauthenticated' && principal.subject === 'billing-worker');
+```
+
+The check runs at a WebSocket worker's upgrade and on every long-poll route: session, poll, heartbeat, and result. Its input names the `transport` and, when the request states one, the `workerId`. A WebSocket worker states its `workerId` only when it registers, so `authorizeTaskQueue` sees none and `workerAdmissionPolicy` decides on it. A long-poll session goes through both, and its `workerId` is the session ID the server just made.
+
+The option governs worker routes alone. An operator's own operations, such as listing or draining workers, keep their own scopes.
+
 ## The WorkerRegistry
 
 On the server side, `WorkerRegistry` tracks all connected workers and their state:

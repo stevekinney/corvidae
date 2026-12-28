@@ -304,6 +304,84 @@ test('the relay closes the client socket with 1011 when the engine connection fa
   expect(closed.reason).toBe('Upstream WebSocket error');
 });
 
+test('nothing crosses either way once the host has closed a Worker’s socket (COR-3273)', async () => {
+  const received: string[] = [];
+  const engine: { socket?: Bun.ServerWebSocket<UpstreamData>; closed?: true } = {};
+  const upstream = startUpstream({
+    fetch: (request, server) =>
+      server.upgrade(request, { data: { headers: request.headers } })
+        ? undefined
+        : new Response('Expected a WebSocket upgrade', { status: 426 }),
+    websocket: {
+      open: (socket) => void (engine.socket = socket),
+      message: (_socket, message) => void received.push(String(message)),
+      close: () => void (engine.closed = true),
+    },
+  });
+  const told: string[] = [];
+  let closeSocket = (): void => {};
+  const data = webSocketRelayData(new Request('http://127.0.0.1/jsonrpc'), upstream, KEY, {
+    opened: (close) => (closeSocket = close),
+    registered: (workerId) => told.push(workerId),
+    closed: () => {},
+  })!;
+  // The caller's side as it is while its last frames are still on their way.
+  const sent: unknown[] = [];
+  const client = {
+    data,
+    send: (message: unknown) => sent.push(message),
+    terminate: () => {},
+    close: () => {},
+  } as unknown as Bun.ServerWebSocket<WebSocketRelayData>;
+  const { open, message } = webSocketRelayHandlers;
+  await open!(client);
+  const socket = await waitFor(() => engine.socket);
+  await message!(client, 'before');
+  await waitFor(() => received[0]);
+  socket.send('before');
+  await waitFor(() => sent[0]);
+
+  closeSocket();
+  await message!(client, 'late');
+  socket.send('{"type":"registerAck","workerId":"late"}');
+  await waitFor(() => engine.closed);
+  expect(received).toEqual(['before']);
+  expect(sent).toEqual(['before']);
+  expect(told).toEqual([]);
+});
+
+test('Weft’s side is not opened for a socket the host closes as it opens (COR-3273)', async () => {
+  let asked = 0;
+  const upstream = startUpstream({
+    fetch(request, server) {
+      asked += 1;
+      return server.upgrade(request, { data: { headers: request.headers } })
+        ? undefined
+        : new Response();
+    },
+  });
+  const opening = async (opened: (close: () => void) => void) => {
+    const data = webSocketRelayData(new Request('http://127.0.0.1/jsonrpc'), upstream, KEY, {
+      opened,
+      registered: () => {},
+      closed: () => {},
+    })!;
+    const client = { data, send: () => {}, terminate: () => {}, close: () => {} };
+    await webSocketRelayHandlers.open!(
+      client as unknown as Bun.ServerWebSocket<WebSocketRelayData>,
+    );
+    return data;
+  };
+  const refused = await opening((close) => close());
+  expect(refused.socket).toBeUndefined();
+  // One that stays open does reach Weft, and it is the only one that did.
+  let closeSocket = (): void => {};
+  const admitted = await opening((close) => (closeSocket = close));
+  await waitFor(() => (admitted.upstreamOpen ? true : undefined));
+  closeSocket();
+  expect(asked).toBe(1);
+});
+
 test('the relay refuses to upgrade a path the engine does not own', () => {
   const request = new Request('http://127.0.0.1/runs', { headers: { upgrade: 'websocket' } });
 

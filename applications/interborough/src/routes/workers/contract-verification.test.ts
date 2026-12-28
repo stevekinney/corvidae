@@ -270,6 +270,13 @@ describe('verificationCommands', () => {
     });
   });
 
+  test('a period in a deployment name is part of the name, not a file extension', () => {
+    const deploymentName = 'corvidae-personal-worker.3f1c9a52-7d40-4b8e-9c11-5a2e6b7d8f90';
+    expect(verificationCommands({ deploymentName, buildId: '0.0.0-5d1c0b7e9a42' })).toMatchObject({
+      manifestFile: `${deploymentName}-0.0.0-5d1c0b7e9a42.manifest.json`,
+    });
+  });
+
   test('falls back to placeholder file names when nothing is known', () => {
     const commands = verificationCommands({});
     expect(commands.codegen).toBe('weft codegen --from registry.json --out weft-registry.d.ts');

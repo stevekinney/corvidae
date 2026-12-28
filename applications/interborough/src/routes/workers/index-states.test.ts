@@ -85,7 +85,7 @@ describe('Workers route with no connected worker (rows 78c to 78e)', () => {
     // 2026-11-19).
     expect(view.queryByRole('heading', { level: 2, name: 'Workers' })).toBeNull();
     expect(view.queryByTestId('workers-summary')).toBeNull();
-    expect(view.getByText(copy.empty.wholeDescription)).not.toBeNull();
+    expect(view.getByText(copy.empty.description)).not.toBeNull();
     expect(workersTabs(view).length).toBe(0);
     expect(view.queryByText('Total workers')).toBeNull();
     expect(view.queryByLabelText('Live')).toBeNull();

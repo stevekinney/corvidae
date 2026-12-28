@@ -28,6 +28,8 @@ import {
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
+import type { WorkerPresence, WorkerPresenceView } from './worker-presence.ts';
+
 /** Every stored enrollment row starts with this. The application manages the prefix. */
 export const WORKER_ENROLLMENT_PREFIX = 'interborough:worker-enrollment:';
 
@@ -125,6 +127,8 @@ type EnrolledWorker = {
   readonly generation: number;
   readonly origin: string;
   readonly responsibleActorId: string;
+  /** Of an `active` Worker alone. */
+  readonly presence?: WorkerPresenceView;
 };
 
 type CodeStanding =
@@ -138,6 +142,8 @@ type WorkerEnrollmentOptions = {
   /** Whether a member is a current administrator of this workspace. */
   readonly standing: (member: EnrollmentMember) => Promise<Standing>;
   readonly audit: (event: EnrollmentEvent) => Promise<void>;
+  /** The open sockets of paired Workers, which a change to a record closes. */
+  readonly presence: Pick<WorkerPresence, 'reserve' | 'disconnect' | 'read'>;
 };
 
 const member = z.strictObject({ owner: z.string().min(1), actorId: z.string().min(1) });
@@ -239,7 +245,7 @@ type ExchangeCommand = Extract<WorkerPairingCommand, { kind: 'claim' | 'rotate' 
 
 /** Enrollment over one storage: what an administrator does, and what a Worker asks. */
 export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
-  const { storage, now } = options;
+  const { storage, now, presence } = options;
 
   async function read<Row>(key: string, schema: z.ZodType<Row>): Promise<Held<Row> | undefined> {
     let bytes: Uint8Array | null;
@@ -293,6 +299,23 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
       return await storageConditionalBatch(storage, conditions, operations, deadline);
     } catch {
       throw new EnrollmentUnavailableError();
+    }
+  }
+
+  /**
+   * A write that changes which key opens an installation's socket. Unless it certainly wrote nothing,
+   * every socket and attempt under the old record is closed before the caller is answered.
+   */
+  async function writeAccess(
+    installationId: string,
+    ...parameters: Parameters<typeof write>
+  ): Promise<boolean> {
+    let written = true;
+    try {
+      written = await write(...parameters);
+      return written;
+    } finally {
+      if (written) presence.disconnect(installationId);
     }
   }
 
@@ -419,14 +442,54 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
   async function list(): Promise<EnrolledWorker[]> {
     const at = now();
     const pairings = await readAll(pairingPrefix, pairingRow);
-    return pairings.map(({ row }) => ({
-      installationId: row.record.installationId,
-      label: row.label,
-      state: listedState(row.record, at),
-      generation: row.record.generation,
-      origin: row.record.origin,
-      responsibleActorId: row.responsible.actorId,
-    }));
+    let presenceOf: Awaited<ReturnType<WorkerPresence['read']>>;
+    try {
+      presenceOf = await presence.read();
+    } catch {
+      throw new EnrollmentUnavailableError();
+    }
+    return pairings.map(({ row }) => {
+      const { installationId, generation, origin } = row.record;
+      const state = listedState(row.record, at);
+      return {
+        installationId,
+        label: row.label,
+        state,
+        generation,
+        origin,
+        responsibleActorId: row.responsible.actorId,
+        ...(state === 'active' ? { presence: presenceOf(installationId) } : {}),
+      };
+    });
+  }
+
+  /**
+   * The scope of the Worker whose own socket this is: its key proves an `active` record at the origin
+   * it pinned, and whoever paired it is still an administrator. `undefined` for anyone else.
+   */
+  async function connecting(
+    installationId: string,
+    origin: string,
+    key: MachineKey,
+  ): Promise<string | undefined> {
+    const scopeId = await scope();
+    if (scopeId === undefined) return undefined;
+    const held = await read(pairingKey(installationId), pairingRow);
+    if (
+      held === undefined ||
+      !provedBy(held.row, key) ||
+      !sameDestination(held.row.record, { scopeId, installationId, origin }) ||
+      held.row.record.state !== 'active' ||
+      (await options.standing(held.row.responsible)) !== 'administrator'
+    )
+      return undefined;
+    return scopeId;
+  }
+
+  /** Keeps every stored installation's identifier for it. A damaged row still names one. */
+  async function reserveStored(): Promise<void> {
+    for await (const [key] of storage.scan(pairingPrefix))
+      presence.reserve(key.slice(pairingPrefix.length));
   }
 
   /**
@@ -440,7 +503,11 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
   ): Promise<void> {
     let held = await read(pairingKey(installationId), pairingRow);
     while (held !== undefined) {
-      if (held.row.record.state === 'revoked') return;
+      if (held.row.record.state === 'revoked') {
+        // Another host over this storage may have revoked it, or this one without learning so.
+        presence.disconnect(installationId);
+        return;
+      }
       const { record } = held.row;
       const { scopeId, origin, ownerId, generation } = record;
       const planned = decideWorkerPairing(
@@ -460,7 +527,8 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
         updatedAt: at,
         revoked: { by: caller, at, count },
       };
-      const written = await write(
+      const written = await writeAccess(
+        installationId,
         [
           { key: held.key, expectedValue: held.bytes },
           // Two revocations never take the same place.
@@ -618,7 +686,10 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
         updatedAt: at,
         ...(held?.row.revoked === undefined ? {} : { revoked: held.row.revoked }),
       };
-      const committed = await write(
+      // Before the row exists, so nobody registers the identifier between the two.
+      presence.reserve(installationId);
+      const committed = await writeAccess(
+        installationId,
         [
           { key: issued.key, expectedValue: issued.bytes },
           { key: pairing, expectedValue: held?.bytes ?? null },
@@ -654,6 +725,9 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     const { scopeId, installationId, origin } = command;
     const destination = { scopeId, installationId, origin };
     const refused = { ok: false, reason: 'refused' } as const;
+    // A claim changes no key, and nothing connects before it.
+    const replace: typeof write = (...parameters) =>
+      command.kind === 'rotate' ? writeAccess(installationId, ...parameters) : write(...parameters);
     if ((await scope()) !== scopeId) return refused;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const held = await read(pairingKey(installationId), pairingRow);
@@ -681,7 +755,7 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
         {
           load: async () => ({ revision: held.key, record }),
           commit: (_binding, _revision, next, _authority, validBefore) =>
-            write(
+            replace(
               [{ key: held.key, expectedValue: held.bytes }],
               [
                 put(held.key, {
@@ -732,6 +806,8 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     observe,
     start,
     exchange,
+    connecting,
+    reserveStored,
   };
 }
 

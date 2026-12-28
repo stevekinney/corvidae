@@ -186,6 +186,18 @@ describe('a fleet event', () => {
     expect(entry.tier).toBe('warning');
   });
 
+  test('a worker that connected says its queue, unless that is a paired Worker’s own', () => {
+    const connected = (queue: string) =>
+      fleetEntry(frame({ kind: 'worker:connected', payload: { workerId: 'w', queue } }));
+    expect(connected('default')).toMatchObject({
+      title: 'Worker connected',
+      body: 'Queue default',
+    });
+    const paired = connected('worker-aaaaaaaa-1111-4111-8111-111111111111');
+    expect(paired.title).toBe('Worker connected');
+    expect(lineTwoText(paired)).toBeUndefined();
+  });
+
   test('a kind with no rule reads as an unclaimed kind does, in plain words', () => {
     const entry = fleetEntry(frame({ kind: 'realm:state-changed', payload: {} }));
     expect(entry).toMatchObject({

@@ -87,7 +87,7 @@ export function removalBlockedReason(
   const label = `${version.deploymentName}/${version.buildId}`;
   if (version.state === 'removed') return `Build ${label} is already removed.`;
   if (version.state !== 'draining') {
-    return `Build ${label} is ${version.state}, so it is not draining. Drain it first; only a draining build can be removed.`;
+    return "this build isn't draining. Drain it first.";
   }
   if (version.executionReferences > 0) {
     const count = version.executionReferences;
@@ -99,8 +99,8 @@ export function removalBlockedReason(
   }
   if (fleet.workers > 0) {
     return fleet.workers === 1
-      ? `1 connected worker still reports build ${label}. Drain it and let it disconnect first.`
-      : `${fleet.workers} connected workers still report build ${label}. Drain them and let them disconnect first.`;
+      ? '1 connected Worker still uses this build. Drain it and let it disconnect first.'
+      : `${fleet.workers} connected Workers still use this build. Drain them and let them disconnect first.`;
   }
   return undefined;
 }
