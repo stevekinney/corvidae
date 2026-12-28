@@ -261,7 +261,7 @@ const CONTROLS: Record<ControlCaseId, Control> = {
 };
 
 /** The JSON the form posts when its Submit is pressed. */
-async function send(page: Page, form: Locator, posts: string[]): Promise<unknown> {
+async function send(form: Locator, posts: string[]): Promise<unknown> {
   await submitOf(form).click();
   await expect.poll(() => posts.length).toBeGreaterThan(0);
   expect(posts).toHaveLength(1);
@@ -286,7 +286,7 @@ for (const entry of CONTROL_CASES) {
       await ready(page, form);
       const shown = await control.shown(form);
       expect(shown).toEqual(formValue(entry));
-      expect(await send(page, form, posts)).toEqual(formValue(entry));
+      expect(await send(form, posts)).toEqual(formValue(entry));
     });
 
     test('answered before the script, shows and sends the answer', async ({ page }) => {
@@ -298,7 +298,7 @@ for (const entry of CONTROL_CASES) {
       release();
       await ready(page, form);
       expect(await control.shown(form)).toEqual(control.changed);
-      expect(await send(page, form, posts)).toEqual(control.changed);
+      expect(await send(form, posts)).toEqual(control.changed);
     });
 
     for (const way of ['a reload', 'Back'] as const) {
@@ -319,7 +319,7 @@ for (const entry of CONTROL_CASES) {
         const shown = await control.shown(form);
         // A browser brings the answer back or serves the field afresh, and nothing else.
         expect([control.changed, formValue(entry)]).toContainEqual(shown);
-        expect(await send(page, form, posts)).toEqual(shown);
+        expect(await send(form, posts)).toEqual(shown);
       });
     }
   });
