@@ -5,11 +5,14 @@
  */
 import {
   applyWorkerPairing,
+  decideWorkerPosition,
   observeWorkerPairing,
+  WorkerPositionRequestSchema,
   type WorkerPairingAuthority,
   type WorkerPairingCommand,
   type WorkerPairingRecord,
   type WorkerPairingStore,
+  type WorkerPositionRequest,
 } from '@lostgradient/backchannel/worker-contracts';
 import type { EnrollmentRecord, WorkerCredential } from '@lostgradient/worker-host';
 
@@ -43,6 +46,11 @@ type Code = { kind: CodeKind; expiresAt: number; used: boolean };
 
 export function createPairingController(clock: () => number = Date.now) {
   const bindings = new Map<string, { revision: number; record: WorkerPairingRecord }>();
+  /** The last position accepted from each installation's home. */
+  const positions = new Map<
+    string,
+    Pick<WorkerPositionRequest, 'attemptId' | 'count' | 'marker'>
+  >();
   const keys = new Map<string, string>();
   const codes = new Map<string, Code>();
   const commands: WorkerPairingCommand[] = [];
@@ -140,6 +148,7 @@ export function createPairingController(clock: () => number = Date.now) {
     }
     if (value.kind === 'start') {
       keys.set(credential!.keyId, credential!.secret);
+      positions.delete(installationId);
       await confirm(installationId);
     }
     return { ok: true };
@@ -168,6 +177,16 @@ export function createPairingController(clock: () => number = Date.now) {
     };
   }
 
+  /** Judges where a home stands by the shared rule. */
+  function position(request: WorkerPositionRequest, credential: WorkerCredential | undefined) {
+    const { installationId, attemptId, count, marker, mode } = request;
+    if (observe(request, credential)?.status.state !== 'active') return undefined;
+    const decision = decideWorkerPosition(positions.get(installationId), request);
+    if (decision === 'moved' && mode === 'take')
+      positions.set(installationId, { attemptId, count, marker });
+    return { accepted: decision !== 'refused' };
+  }
+
   async function handle(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
     const text = await request.text();
@@ -185,6 +204,10 @@ export function createPairingController(clock: () => number = Date.now) {
       const view = observe(body as Destination & { attemptId: string }, credential);
       return view ? Response.json(view) : new Response(null, { status: 404 });
     }
+    if (path === controllerPaths.position) {
+      const judged = position(WorkerPositionRequestSchema.parse(body), credential);
+      return judged ? Response.json(judged) : new Response(null, { status: 404 });
+    }
     if (path === controllerPaths.command) {
       const value = body['command'] as WorkerPairingCommand;
       commands.push(value);
@@ -197,6 +220,7 @@ export function createPairingController(clock: () => number = Date.now) {
   return {
     handle,
     bindings,
+    positions,
     codes,
     commands,
     requests,
