@@ -12,11 +12,13 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import * as client from 'openid-client';
 import { z } from 'zod';
 
 import { startHost, type Host, type HostOptions } from './host.ts';
-import { createSyntheticIssuer } from './server-integration/synthetic-issuer.test-support.ts';
+import {
+  createBrowserSignIn,
+  SHARED_ORIGIN,
+} from './server-integration/browser-sign-in.test-support.ts';
 import { writeProviderHome } from './stub-provider.ts';
 
 const HOUR = 60 * 60 * 1000;
@@ -26,17 +28,14 @@ type Json = any;
 
 const directories: string[] = [];
 const hosts = new Set<Host>();
-const issuers: { stop(force: boolean): unknown }[] = [];
-
-/** The origin people sign in at on a host with members. */
-const SHARED_ORIGIN = 'https://settings.example';
+const issuers: { stop(): unknown }[] = [];
 
 afterEach(async () => {
   model.requests = [];
   model.answers = Promise.resolve();
   for (const host of hosts) await host.close();
   hosts.clear();
-  for (const issuer of issuers.splice(0)) await issuer.stop(true);
+  for (const issuer of issuers.splice(0)) await issuer.stop();
   for (const directory of directories.splice(0)) {
     await rm(directory, { recursive: true, force: true });
   }
@@ -684,8 +683,8 @@ describe('a waiting call stays', () => {
 
 /** A host whose workspace has an administrator and a member, and one A2A key issued before. */
 async function membersHome(scopes: readonly string[] = KEY_SCOPES[0]) {
-  const { issuer, provider, setSubject } = await createSyntheticIssuer();
-  issuers.push(provider);
+  const people = await createBrowserSignIn(['system:read', 'reviews:read']);
+  issuers.push(people);
   const home = await createHome();
   const alone = await home.start();
   const key = await issueKey(alone, { scopes });
@@ -729,43 +728,12 @@ async function membersHome(scopes: readonly string[] = KEY_SCOPES[0]) {
           [...directory.values()].find((entry) => entry.owner === owner) ?? null,
       },
     },
-    sharedBrowserSignIn: {
-      origin: SHARED_ORIGIN,
-      provider: client.discovery(
-        new URL(issuer),
-        'interborough',
-        { client_secret: 'secret' },
-        undefined,
-        { execute: [client.allowInsecureRequests, client.enableNonRepudiationChecks] },
-      ),
-      resolveAccount: async (identity) => (identity.issuer === issuer ? identity.subject : null),
-      scopes: async () => ['system:read', 'reviews:read'],
-      oauth: {
-        resourcePath: '/bureau/mcp',
-        scopes: ['reviews:read'],
-        startingScopes: ['reviews:read'],
-        scopeDescriptions: { 'reviews:read': 'Read reviews' },
-        delegableScopes: async () => ['reviews:read'],
-        operationScopes: { 'bureau.tasks.get': 'reviews:read' },
-      },
-    },
+    sharedBrowserSignIn: people.options,
   });
   /** The session of `actorId`, through the issuer's own sign-in. */
-  const signIn = async (actorId: string): Promise<Caller> => {
-    setSubject(actorId);
-    const send = (path: string, headers: Record<string, string> = {}) =>
-      fetch(new URL(path, host.url), {
-        redirect: 'manual',
-        headers: { ...headers, host: new URL(SHARED_ORIGIN).host },
-      });
-    const cookieOf = (response: Response) => response.headers.getSetCookie()[0]!.split(';')[0]!;
-    const started = await send('/auth/sign-in');
-    const authorized = await fetch(started.headers.get('location')!, { redirect: 'manual' });
-    const callback = new URL(authorized.headers.get('location')!);
-    const finished = await send(callback.pathname + callback.search, { cookie: cookieOf(started) });
-    expect(finished.status).toBe(303);
-    return { cookie: cookieOf(finished) };
-  };
+  const signIn = async (actorId: string): Promise<Caller> => ({
+    cookie: await people.signIn(host.url, actorId),
+  });
   return { ...home, host, key, directory, member, signIn };
 }
 
