@@ -1,19 +1,19 @@
 {
   "issue": "COR-3656",
   "branch": "steve/cor-3656-native-disclosure",
-  "checkedAt": "138030909d",
+  "checkedAt": "b0269c7a67",
   "briefVersion": "a7b05bc9adb1",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "New spec, unhydrated and script-on cases pass; the sampled cases fail on main."
+      "evidence": "Region spec, unhydrated and script-on cases pass; the sampled cases fail on main."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "New spec: every input row shows once the input is open, with no Show all."
+      "evidence": "Region spec: every input row shows once the input is open, with no Show all."
     },
     {
       "id": "AC3",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "No trigger or region box moves at 1280, 390, 320 or 320 with 200% text. The ApprovalCard article still shrinks 80px at 320/200% on main and head, from fitNoteLabel compacting Add note."
+      "evidence": "No trigger or region box moves at 1280, 390, 320 or 320 with 200% text. ApprovalCard's 80px at 320/200% is the accepted exception (COR-3639)."
     },
     {
       "id": "AC5",
@@ -32,8 +32,8 @@
     },
     {
       "id": "AC6",
-      "status": "needs-decision",
-      "evidence": "Behavior cases pass. An open StackedListItem row Tabs trigger, details, line two while it draws trigger, line two, details; main agrees."
+      "status": "met-on-branch",
+      "evidence": "Behavior cases pass; a row now Tabs in the order it draws."
     },
     {
       "id": "AC7",
@@ -43,17 +43,22 @@
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "Exemptions removed; reachable() measures a closed summary by opening it; contract 522 passed."
+      "evidence": "Exemptions removed; the check opens a closed details of the same component and measures; contract 522 passed."
     },
     {
       "id": "AC9",
-      "status": "needs-decision",
-      "evidence": "Existing tests pass. The ErrorState phone-padding and width-query assertions are outside the accepted edit kinds; listed in the pull request."
+      "status": "met-on-branch",
+      "evidence": "Existing tests edited as accepted and listed in the pull request; the ErrorState assertions were accepted by amendment 2."
     },
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "Band cases: title 0px at 320 and 57px at 390 on main, pass on head; captures viewed."
+      "evidence": "Band cases pass on head and fail on main; captures viewed."
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-disclosure-order spec: DOM, Tab and screen order agree, closed and open, LTR and RTL, with and without script, in three engines."
     }
   ]
 }
