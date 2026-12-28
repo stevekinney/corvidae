@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { MemoryStorage, type BatchOperation } from '@lostgradient/storage';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { bunServerHost } from '../bun-host.ts';
+import { taskAttemptPrefix } from '../core/task-ledger/task-attempt-keys.ts';
 import {
   decodeRemoteTaskRecord,
   taskLedgerKey,
@@ -71,6 +72,13 @@ async function open(storage: MemoryStorage) {
 
 async function record(storage: MemoryStorage): Promise<RemoteTaskRecord | null> {
   return decodeRemoteTaskRecord(await storage.get(LEDGER_KEY));
+}
+
+/** The task's record and its attempts, which hold its input, result and deadline. */
+async function taskRows(storage: MemoryStorage) {
+  const rows = [await storage.get(LEDGER_KEY)];
+  for await (const [, value] of storage.scan(taskAttemptPrefix(TASK))) rows.push(value);
+  return rows;
 }
 
 /** Start a run and wait until its task is in the ledger. */
@@ -300,10 +308,11 @@ for (const how of ['start-new', 'purgeById'] as const) {
             let worker: Awaited<ReturnType<typeof connect>> | undefined;
             let release = () => {};
             let late: Promise<boolean> | undefined;
+            let old: Task | undefined;
             await start(only, 'old');
             if (became !== 'waiting') {
               worker = await connect(only, transport, 'one');
-              const old = await worker.take();
+              old = await worker.take();
               expect(old.input).toBe('old');
               if (became === 'being answered') {
                 const held = holdWrite(storage, 'completing');
@@ -321,11 +330,12 @@ for (const how of ['start-new', 'purgeById'] as const) {
             // The Worker has room for one task: taking this one shows the old one's slot is free.
             const task = await worker.take();
             expect(task.input).toBe('new');
-            const claimed = await storage.get(LEDGER_KEY);
+            const claimed = await taskRows(storage);
 
+            // An answer to the old task is refused, and changes no row of the new one.
             release();
-            if (late !== undefined) expect(await late).toBe(false);
-            expect(await storage.get(LEDGER_KEY)).toEqual(claimed);
+            if (old !== undefined) expect(await (late ?? worker.answer(old, 'late'))).toBe(false);
+            expect(await taskRows(storage)).toEqual(claimed);
             expect(
               only.server.registry.isAssignedToAttempt(TASK, worker.id, task.attemptToken),
             ).toBe(true);
