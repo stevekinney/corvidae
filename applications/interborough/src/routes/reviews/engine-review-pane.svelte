@@ -88,7 +88,7 @@
     <div class="ib-review-resolution" data-testid="review-resolution">
       <p class="ib-review-resolution__line">
         <Badge variant="neutral" size="sm">{resolutionLabel(review)}</Badge>
-        <span>{REVIEWS_COPY.by} {decidedByName(resolution.decidedBy, viewer)}</span>
+        <span>{REVIEWS_COPY.by} {decidedByName(resolution, viewer)}</span>
         <RelativeTime date={resolution.decidedAt} />
       </p>
       {#if resolution.reason !== undefined && resolution.reason !== ''}

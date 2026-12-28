@@ -202,6 +202,25 @@ describe('an approval a remote agent asks for', () => {
     );
   });
 
+  test('names who else approved it, and shows no identifier', async () => {
+    const { container } = await openReview(
+      approval(HOUR, {
+        caller: {},
+        status: 'approved',
+        resolution: {
+          decision: 'approve',
+          decidedBy: 'owner:priya',
+          decidedByName: 'Priya',
+          decidedAt: NOW - MINUTE,
+        },
+      }),
+      1280,
+      'done',
+    );
+    expect(textOf(paneOf(container))).toContain('Approved by Priya');
+    expect(container.textContent).not.toContain('owner:priya');
+  });
+
   test('says only that the note was saved, once approved', async () => {
     const { container } = await openReview(
       approval(HOUR, {

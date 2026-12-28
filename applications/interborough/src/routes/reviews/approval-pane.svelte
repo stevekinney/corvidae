@@ -176,10 +176,7 @@
     ...(resolution === undefined
       ? {}
       : {
-          decidedBy: decidedByName(
-            resolution.decidedBy,
-            principalStore.principal?.subject ?? undefined,
-          ),
+          decidedBy: decidedByName(resolution, principalStore.principal?.subject ?? undefined),
           decidedAt: resolution.decidedAt,
           ...(resolution.reason === undefined ? {} : { decisionNote: resolution.reason }),
         }),

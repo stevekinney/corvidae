@@ -254,6 +254,20 @@ describe('Home', () => {
     expect(within(rows[1]!).getByRole('link', { name: 'Review' })).not.toBeNull();
   });
 
+  test('says which waiting review a remote agent asks for', async () => {
+    const world = sampleHomeWorld();
+    world.world.reviews = world.world.reviews.map((review) =>
+      review.kind === 'tool-approval' ? { ...review, caller: {} } : review,
+    );
+    const { container } = await open(world);
+    const card = cardOf(container, 'Needs you');
+    await waitFor(() => expect(within(card).getAllByRole('listitem')).toHaveLength(2));
+    const said = within(card)
+      .getAllByRole('listitem')
+      .map((row) => row.textContent?.includes('Approval Asked by a remote agent'));
+    expect(said).toEqual([false, true]);
+  });
+
   // COR-2329: the page said "needs you" three times, the Spotlight over a section titled "Needs you".
   test('titles the list with the Spotlight: the link to Reviews sits beside it and the list draws no heading', async () => {
     const { container, getByTestId } = await open();

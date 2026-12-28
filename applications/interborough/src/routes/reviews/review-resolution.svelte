@@ -27,7 +27,7 @@
     {#if resolution !== undefined}
       <span
         >{REVIEWS_COPY.by}
-        {decidedByName(resolution.decidedBy, principalStore.principal?.subject ?? undefined)}</span
+        {decidedByName(resolution, principalStore.principal?.subject ?? undefined)}</span
       >
       <RelativeTime date={resolution.decidedAt} />
     {/if}

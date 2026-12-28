@@ -43,10 +43,19 @@ export const REVIEWS_COPY = {
   cantBeUndone: 'can’t be undone',
   /** The placeholder of the note field on an approval. */
   notePlaceholder: 'Add a note',
-  /** Said in place of a review that left the queue while it was open: the agent moved on. */
+  /** Said in place of a review that left the queue while it was open. */
   noLongerWaiting: {
-    message: 'No longer waiting. The agent already moved on, so nothing is needed from you.',
+    message: 'No longer waiting. It was answered or canceled, so you don’t need to do anything.',
     next: 'Next review',
+  },
+  /** What a decision that may not have landed says to do. */
+  decisionUnconfirmed:
+    'The decision could not be confirmed. Refresh the review before trying again.',
+  /** Who decided a review, when it is not the viewer and the workspace's directory has no name. */
+  decider: {
+    apiKey: 'an API key',
+    interborough: 'Interborough',
+    unnamed: 'someone else',
   },
   /** The words a decision is announced with, politely, once it has landed. */
   announced: {
@@ -142,6 +151,7 @@ export const REVIEWS_COPY = {
     needsChanges: 'Changes requested',
     answered: 'Answered',
     expired: 'Expired',
+    canceled: 'Canceled',
     closed: 'Closed',
   },
   approvalClosed: {

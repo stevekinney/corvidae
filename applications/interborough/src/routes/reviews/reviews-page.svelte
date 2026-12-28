@@ -30,6 +30,7 @@
   import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
   import {
     isReviewNoLongerWaiting,
+    isReviewNotFound,
     listChatAccessRequests,
     resolveChatAccessRequest,
     resolveBureauReview,
@@ -297,6 +298,23 @@
     void refreshObservedReviews(waitingQuery.refetch, doneQuery.refetch);
   }
 
+  /**
+   * The Bureau did not return `review`. The waiting list is read again: a review it does not hold is
+   * no longer waiting, and one it still holds is a failure, said without the Bureau's words, which
+   * name the review by its identifier.
+   */
+  async function missing(
+    review: { readonly source: 'bureau'; readonly id: string },
+    title: string,
+  ): Promise<void> {
+    await refreshObservedReviews(waitingQuery.refetch);
+    if (!waiting.some((item) => item.key === inboxKey(review))) gone(review);
+    else {
+      const message = REVIEWS_COPY.decisionUnconfirmed;
+      outcome = { reviewId: review.id, tone: 'danger', title, message };
+    }
+  }
+
   function submitDecision(
     reviewId: string,
     submission: ReviewDecisionSubmission,
@@ -367,15 +385,15 @@
       outcome = { reviewId: seen.id, tone: 'warning', ...REVIEWS_COPY.roundChanged };
     else if (result === 'superseded')
       outcome = { reviewId: seen.id, tone: 'warning', title: REVIEWS_COPY.superseded, message: '' };
+    else if (isReviewNotFound(error))
+      void missing({ source: 'bureau', id: seen.id }, REVIEWS_COPY.approvalFailed[decision]);
     else if (result === 'failed' || result === 'unknown-after-dispatch')
       outcome = {
         reviewId: seen.id,
         tone: 'danger',
         title: REVIEWS_COPY.approvalFailed[decision],
         message:
-          error instanceof HttpClientError
-            ? error.message
-            : 'The decision could not be confirmed. Refresh the review before trying again.',
+          error instanceof HttpClientError ? error.message : REVIEWS_COPY.decisionUnconfirmed,
       };
   }
 
@@ -402,6 +420,8 @@
       host.invalidate(['bureau.reviews.list']);
     } catch (error) {
       if (isReviewNoLongerWaiting(error)) gone(review);
+      else if (isReviewNotFound(error))
+        await missing(review, REVIEWS_COPY.approvalFailed[decision]);
       else
         outcome = {
           reviewId: review.id,
@@ -442,6 +462,10 @@
           // Answered already, by someone else or because the agent moved on: said in its place.
           if (isReviewNoLongerWaiting(error)) {
             gone(review);
+            return;
+          }
+          if (isReviewNotFound(error)) {
+            void missing(review, REVIEWS_COPY.answerFailed);
             return;
           }
           // A refusal that names fields is shown on them; any other failure is the message beside the question.

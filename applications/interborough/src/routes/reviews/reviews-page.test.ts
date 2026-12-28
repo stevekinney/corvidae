@@ -1529,7 +1529,8 @@ describe('an engine review', () => {
 describe('the Done tab', () => {
   const resolution = (decision: 'approve' | 'deny', at: number) => ({
     decision,
-    decidedBy: 'steve',
+    decidedBy: 'owner:steve',
+    decidedByName: 'Steve',
     decidedAt: at,
     ...(decision === 'deny' ? { reason: 'Wrong customer.' } : {}),
   });
@@ -1651,7 +1652,7 @@ describe('the Done tab', () => {
     await findByText('Wrong customer.', { exact: true });
     const resolved = container.querySelector('.cinder-approval-card__outcome');
     expect(resolved?.textContent).toContain('Denied');
-    expect(resolved?.textContent).toContain('steve');
+    expect(resolved?.textContent).toContain('Denied by Steve');
     expect(queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(queryByRole('button', { name: 'Deny' })).toBeNull();
     expect(container.textContent).toContain('Refund');

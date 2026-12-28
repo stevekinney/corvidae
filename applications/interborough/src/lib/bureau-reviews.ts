@@ -8,6 +8,7 @@ import { HttpClientError } from '@lostgradient/weft/client';
 
 import type { CATALOG_OPERATION_BEHAVIORS, CatalogOperations } from '@lostgradient/bureau-sdk';
 import { bureauClient, type BureauOutput, type WithUndefined } from './bureau-api.ts';
+import { classifyFault } from './faults.ts';
 
 type ReviewConflictReason =
   (typeof CATALOG_OPERATION_BEHAVIORS)['bureau.reviews.resolve']['behavior']['conflictReasons'][number];
@@ -197,6 +198,11 @@ export function isReviewNoLongerWaiting(error: unknown): boolean {
   if (!(error instanceof HttpClientError)) return false;
   const reason: unknown = error.data?.['reason'];
   return reason === REVIEW_ALREADY_RESOLVED;
+}
+
+/** Whether the Bureau did not return the review: see {@link isReviewNoLongerWaiting} for what that may mean. */
+export function isReviewNotFound(error: unknown): boolean {
+  return classifyFault(error)?.kind === 'not-found';
 }
 
 /**

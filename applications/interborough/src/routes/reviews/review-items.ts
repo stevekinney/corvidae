@@ -201,6 +201,8 @@ export function resolutionLabel(review: ListedReview): string {
       return REVIEWS_COPY.decided.rejected;
     case 'expired':
       return REVIEWS_COPY.decided.expired;
+    case 'canceled':
+      return REVIEWS_COPY.decided.canceled;
     default:
       return REVIEWS_COPY.decided.closed;
   }
@@ -216,10 +218,19 @@ export function resolutionTone(review: ListedReview): 'success' | 'neutral' {
 
 /**
  * Who decided a review, as a person says it: "you" when it was the caller, or the Interborough's one
- * local principal (`anonymous:local`), and the identifier otherwise.
+ * local principal (`anonymous:local`), and otherwise the name the workspace's directory gives. One
+ * it has no name for is said by what it is, never by its identifier.
  */
-export function decidedByName(decidedBy: string, viewer: string | undefined): string {
-  return decidedBy === viewer || decidedBy.startsWith('anonymous:') ? REVIEWS_COPY.you : decidedBy;
+export function decidedByName(
+  resolution: { readonly decidedBy: string; readonly decidedByName?: string | undefined },
+  viewer: string | undefined,
+): string {
+  const { decidedBy, decidedByName: name } = resolution;
+  if (decidedBy === viewer || decidedBy.startsWith('anonymous:')) return REVIEWS_COPY.you;
+  if (name !== undefined) return name;
+  if (decidedBy.startsWith('api-key:')) return REVIEWS_COPY.decider.apiKey;
+  if (decidedBy.startsWith('system:')) return REVIEWS_COPY.decider.interborough;
+  return REVIEWS_COPY.decider.unnamed;
 }
 
 /**
@@ -229,8 +240,8 @@ export function decidedByName(decidedBy: string, viewer: string | undefined): st
 export function resolutionWord(review: ListedReview, viewer: string | undefined): string {
   const word = resolutionLabel(review);
   const decidedBy = review.resolution?.decidedBy;
-  const closedByBureau =
-    word === REVIEWS_COPY.decided.closed || word === REVIEWS_COPY.decided.expired;
+  const { closed, expired, canceled } = REVIEWS_COPY.decided;
+  const closedByBureau = word === closed || word === expired || word === canceled;
   if (viewer === undefined || decidedBy !== viewer || closedByBureau) {
     return word;
   }

@@ -284,11 +284,15 @@
     if (outcome !== undefined) untrack(() => (advancingKey = null));
   });
 
-  /** The titles of the reviews the list has held, so one that left can still be named. */
-  const titles = new SvelteMap<string, string>();
+  /** The reviews the list has held, each where it last was, so one that left can stay a moment and be named. */
+  const seen = new SvelteMap<string, { readonly item: InboxItem; readonly index: number }>();
   $effect(() => {
-    for (const item of items) titles.set(item.key, reviewTitle(item.review));
+    for (const [index, item] of items.entries()) seen.set(item.key, { item, index });
   });
+  function titleOf(key: string): string {
+    const place = seen.get(key);
+    return place === undefined ? '' : reviewTitle(place.item.review);
+  }
 
   /**
    * Whether the open review left the waiting list without this page deciding it: the agent moved on,
@@ -308,11 +312,11 @@
    */
   function linger(key: string): void {
     if (lingering.has(key) || departed.has(key)) return;
-    const index = lastListed.findIndex((item) => item.key === key);
-    const item = lastListed[index] ?? visible.find((candidate) => candidate.key === key);
-    if (item === undefined) return;
     if (advancingKey === key) advancingKey = null;
-    lingering.set(key, { item, index: Math.max(0, index) });
+    // The list may have let go of it already, while the decision that found it gone was on its way.
+    const place = seen.get(key);
+    if (place === undefined) return;
+    lingering.set(key, place);
     lingerTimers.set(
       key,
       // poll-reason: timer
@@ -322,7 +326,7 @@
         // Still listed by the Bureau: it is waiting after all, and stays.
         if (items.some((candidate) => candidate.key === key)) return;
         departed.add(key);
-        announcement = REVIEWS_COPY.announce(REVIEWS_COPY.announced.gone, titles.get(key) ?? '');
+        announcement = REVIEWS_COPY.announce(REVIEWS_COPY.announced.gone, titleOf(key));
       }, NO_LONGER_WAITING_LINGER_MILLISECONDS),
     );
   }
@@ -383,7 +387,7 @@
     // One that lingers is announced as it leaves the list.
     if (lingering.has(key) || departed.has(key)) return;
     untrack(() => {
-      announcement = REVIEWS_COPY.announce(REVIEWS_COPY.announced.gone, titles.get(key) ?? '');
+      announcement = REVIEWS_COPY.announce(REVIEWS_COPY.announced.gone, titleOf(key));
     });
   });
 
