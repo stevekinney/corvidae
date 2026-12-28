@@ -1,12 +1,7 @@
-import {
-  storageKeys,
-  type ConditionalBatchCondition,
-  type Storage as WeftStorage,
-} from '@lostgradient/storage';
+import { type ConditionalBatchCondition, type Storage as WeftStorage } from '@lostgradient/storage';
 import { asyncActivityTokenPrefix } from '../task-ledger/awaited-task.ts';
-import { taskAttemptPrefix } from '../task-ledger/task-attempt-keys.ts';
+import { taskHistoryKeys } from '../task-ledger/task-history-keys.ts';
 import { taskLedgerKey } from '../task-ledger/task-ledger.ts';
-import { taskResultDeliveryKey } from '../task-ledger/task-result-delivery.ts';
 import { readStoredTask, reportUnreadableTask } from '../task-ledger/unreadable-task-record.ts';
 
 /**
@@ -40,10 +35,7 @@ export async function addTaskRecordDeleteKeys(
     const { record } = stored;
     if (record.workflowId !== workflowId) continue;
     deleteKeys.add(key);
-    deleteKeys.add(taskResultDeliveryKey(record.operationId));
-    for await (const attemptKey of storageKeys(storage, taskAttemptPrefix(record.operationId))) {
-      deleteKeys.add(attemptKey);
-    }
+    for (const row of await taskHistoryKeys(storage, record.operationId)) deleteKeys.add(row);
     if (record.state !== 'terminal') conditions.push({ key, expectedValue: value });
   }
   return conditions;

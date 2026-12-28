@@ -15,7 +15,11 @@ import { readWorkflowWorkerBinding } from '../../worker/versioning-policy.ts';
 import { isJSONValue } from '../json.ts';
 import { PersistedDataCorruptError } from '../persisted-data-incompatible-error.ts';
 import type { RemoteActivityBroker, RemoteActivityTaskRequest } from '../remote-activity-broker.ts';
-import { commitTaskLedgerTransition } from '../task-ledger/task-ledger-runtime.ts';
+import { taskHistoryKeys } from '../task-ledger/task-history-keys.ts';
+import {
+  commitTaskLedgerTransition,
+  type ReplaceableTask,
+} from '../task-ledger/task-ledger-runtime.ts';
 import { createQueued, type CreateQueuedInput } from '../task-ledger/task-ledger-transitions.ts';
 import { REMOTE_TASK_RECORD_VERSION, taskLedgerKey } from '../task-ledger/task-ledger.ts';
 import { readStoredTask, reportUnreadableTask } from '../task-ledger/unreadable-task-record.ts';
@@ -87,7 +91,7 @@ export class EngineOwnedRemoteActivityBroker implements RemoteActivityBroker {
   }
 
   /**
-   * Read what is at `key`, distinguishing "no record" from "bytes present but
+   * Read what is stored for `operationId`, distinguishing "no record" from "bytes present but
    * undecodable". Absence means "safe to create". Bytes that cannot be read do
    * not: they may be this very task, enqueued before a crash and perhaps run,
    * so replacing them could run the Activity twice (COR-219). `first` is there
@@ -95,13 +99,14 @@ export class EngineOwnedRemoteActivityBroker implements RemoteActivityBroker {
    * be compared in the write that replaces them, with `first` as a condition.
    */
   async #readExistingOrThrowIfMalformed(
-    key: string,
+    operationId: string,
     first?: ConditionalBatchCondition,
   ): Promise<{
     exists: boolean;
-    unreadableBytes?: Uint8Array;
+    replaceable?: ReplaceableTask;
     conditions: ConditionalBatchCondition[];
   }> {
+    const key = taskLedgerKey(operationId);
     const rawExisting = await this.#ledgerStorage.get(key);
     if (rawExisting === null) return { exists: false, conditions: [] };
     const stored = readStoredTask(rawExisting);
@@ -112,12 +117,15 @@ export class EngineOwnedRemoteActivityBroker implements RemoteActivityBroker {
         : 'A new run needs its key for the first time, so its task replaces the damaged one.';
     reportUnreadableTask(this.#ledgerStorage, key, consequence, stored.cause);
     if (first === undefined) throw new PersistedDataCorruptError(key);
-    return { exists: false, unreadableBytes: rawExisting, conditions: [first] };
+    const historyKeys = () => taskHistoryKeys(this.#ledgerStorage, operationId);
+    return {
+      exists: false,
+      replaceable: { bytes: rawExisting, historyKeys },
+      conditions: [first],
+    };
   }
 
   async enqueue(request: RemoteActivityTaskRequest): Promise<void> {
-    const key = taskLedgerKey(request.operationId);
-
     // Idempotent replay guard: a workflow re-executing `ctx.run()` after a
     // crash/recovery derives the SAME deterministic token
     // (`deriveAsyncActivityToken`) and calls `enqueue` again. The first
@@ -126,7 +134,7 @@ export class EngineOwnedRemoteActivityBroker implements RemoteActivityBroker {
     // malformed existing record (bytes present, undecodable) is neither
     // absent nor a legitimate replay target — surface it instead.
     const existing = await this.#readExistingOrThrowIfMalformed(
-      key,
+      request.operationId,
       firstEnqueueCondition(request),
     );
     if (existing.exists) return;
@@ -192,7 +200,7 @@ export class EngineOwnedRemoteActivityBroker implements RemoteActivityBroker {
       1,
       existing.conditions,
       undefined,
-      existing.unreadableBytes,
+      existing.replaceable,
     );
 
     if (!result.ok && result.removedBuild !== undefined) {
@@ -213,7 +221,7 @@ export class EngineOwnedRemoteActivityBroker implements RemoteActivityBroker {
       // guard above rather than failing the activity attempt. Same malformed
       // distinction applies here: a corrupt record must surface, not vanish
       // into a generic CAS-loss message.
-      const raced = await this.#readExistingOrThrowIfMalformed(key);
+      const raced = await this.#readExistingOrThrowIfMalformed(request.operationId);
       if (raced.exists) return;
       throw new Error(
         `Failed to durably enqueue remote activity task "${request.operationId}": ${result.reason}`,

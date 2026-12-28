@@ -12,7 +12,9 @@ import { activity, Engine, workflow } from '../../index.ts';
 import { serve } from '../../server/index.ts';
 import { KEYS } from '../../storage/keys.ts';
 import { encode } from '../codec.ts';
+import { taskAttemptKey } from '../task-ledger/task-attempt-keys.ts';
 import { taskLedgerKey } from '../task-ledger/task-ledger.ts';
+import { taskResultDeliveryKey } from '../task-ledger/task-result-delivery.ts';
 import { readStoredTask } from '../task-ledger/unreadable-task-record.ts';
 
 const RUN = 'asked';
@@ -72,6 +74,17 @@ async function enqueued(storage: MemoryStorage, input: string): Promise<void> {
     return record?.input === input;
   };
   await waitUntil(isStored, { message: `the task of the run given "${input}"` });
+}
+
+/** Another task, whose operation ID begins with the whole of {@link TASK}. */
+const NEIGHBOR = `${TASK}0`;
+const HISTORY = encode('history');
+
+/** Store a row for one attempt of the task and one for its deliveries, and give back their keys. */
+async function seedHistory(storage: MemoryStorage, operationId: string): Promise<string[]> {
+  const keys = [taskAttemptKey(operationId, 'digest'), taskResultDeliveryKey(operationId)];
+  for (const key of keys) await storage.put(key, HISTORY);
+  return keys;
 }
 
 /** The error the run ends with, once it has. */
@@ -160,6 +173,91 @@ for (const [kind, damaged] of Object.entries(damages)) {
         expect(reports()).toBe(1);
       });
     }
+
+    it('leaves none of its history to the task that replaces it, and all of another task’s', async () => {
+      const storage = new MemoryStorage();
+      const engine = open(storage);
+      const server = serve({
+        host: bunServerHost,
+        engine,
+        port: 0,
+        unauthenticatedAccess: 'allow',
+      });
+      cleanups.push(() => server.stop());
+      await server.ready;
+      const read = async (path: string) => {
+        const response = await fetch(new URL(`/api/v1/tasks/detail/${path}`, server.url));
+        return (await response.json()) as { attempts?: unknown[]; deliveries?: unknown[] };
+      };
+      const answer = async (attemptToken: string, workerId: string) => {
+        const response = await fetch(new URL('/v1/tasks/default/result', server.url), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            operationId: TASK,
+            workerId,
+            attemptToken,
+            status: 'completed',
+            value: 'late',
+          }),
+        });
+        return response.status;
+      };
+
+      await engine.start('greeting', 'old', { id: RUN });
+      await enqueued(storage, 'old');
+      const poll = new URL('/v1/tasks/default?activity=greeting.greet&timeout=0', server.url);
+      let claim: { attemptToken: string; workerId: string } | undefined;
+      await waitUntil(
+        async () => {
+          const response = await fetch(poll);
+          if (response.status === 200) claim = (await response.json()) as typeof claim;
+          return claim !== undefined;
+        },
+        { message: 'the old task to be claimed' },
+      );
+      const { attemptToken, workerId } = claim!;
+      expect(await answer(attemptToken, 'someone-else')).toBe(403);
+      const task = encodeURIComponent(TASK);
+      const before = await read(task);
+      expect(before.attempts).toHaveLength(1);
+      const deliveredBefore = await read(`${task}/deliveries`);
+      expect(deliveredBefore.deliveries).toHaveLength(1);
+      const neighbors = await seedHistory(storage, NEIGHBOR);
+
+      await engine.cancel(RUN);
+      await storage.put(LEDGER_KEY, damaged);
+      await engine.start('greeting', 'new', { id: RUN, onTerminalConflict: 'start-new' });
+      await enqueued(storage, 'new');
+
+      expect(await answer(attemptToken, workerId)).toBe(403);
+      const details = await read(task);
+      expect(details).toMatchObject({ attempts: [] });
+      const deliveries = await read(`${task}/deliveries`);
+      expect(deliveries).toMatchObject({ deliveries: [] });
+      for (const key of neighbors) expect(await storage.get(key)).toEqual(HISTORY);
+    });
+
+    it('keeps its history when the write that would replace it is refused', async () => {
+      const storage = new MemoryStorage();
+      const engine = open(storage);
+      await storage.put(LEDGER_KEY, damaged);
+      const history = await seedHistory(storage, TASK);
+      const later = encode({ state: 'damaged later' });
+      const commit = storage.conditionalBatch.bind(storage);
+      storage.conditionalBatch = async (conditions, operations) => {
+        if (operations.some((operation) => operation.key === LEDGER_KEY)) {
+          await storage.put(LEDGER_KEY, later);
+        }
+        return commit(conditions, operations);
+      };
+
+      await engine.start('greeting', 'new', { id: RUN });
+
+      expect(await failure(engine)).toContain(LEDGER_KEY);
+      expect(await storage.get(LEDGER_KEY)).toEqual(later);
+      for (const key of history) expect(await storage.get(key)).toEqual(HISTORY);
+    });
 
     it('is kept when other damaged bytes take its place before the write', async () => {
       const storage = new MemoryStorage();
