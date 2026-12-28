@@ -133,11 +133,13 @@ async function orders(page: Page, block: string) {
   return { dom, screen, tab };
 }
 
-/** Opens every `<details>` in the block by its own summary, as a person does. */
+/**
+ * Opens every `<details>` in the block by its own summary, from the keyboard: the page scrolls
+ * smoothly, and with script off Chromium can wait for ever for a click's target to hold still.
+ */
 async function openAll(page: Page, block: string): Promise<void> {
   const summaries = page.getByTestId(block).locator('summary');
-  for (const summary of await summaries.all()) await summary.click();
-  await page.mouse.move(0, 0);
+  for (const summary of await summaries.all()) await summary.press('Enter');
 }
 
 for (const javaScript of [false, true]) {
@@ -185,7 +187,7 @@ test("a row's trigger is named by the one label it draws", async ({ browser }) =
         const show = block === 'timeline' ? 'Show each' : 'Show';
         await expect(summary).toHaveAccessibleName(new RegExp(show));
         await expect(summary).not.toHaveAccessibleName(/Hide/u);
-        await summary.click();
+        await summary.press('Enter');
         await expect(summary).toHaveAccessibleName(/Hide/u);
         await expect(summary).not.toHaveAccessibleName(/Show/u);
       }
