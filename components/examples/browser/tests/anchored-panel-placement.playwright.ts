@@ -69,37 +69,31 @@ async function paintedBoxes(page: Page, selector: string): Promise<string[]> {
   );
 }
 
+// Right to left, the trigger at the physical left is the one aligned to the end. A trigger exactly
+// at the centre overflows both sides equally, so which way it goes turns on a fraction of a pixel.
 const moving = [
-  { width: 768, align: 'near-center', placement: 'left' },
-  { width: 900, align: 'near-center', placement: 'left' },
-  { width: 1024, align: 'near-center', placement: 'left' },
-  { width: 768, align: 'center', placement: 'left' },
-  { width: 1280, align: 'start', placement: 'left' },
-  { width: 768, align: 'near-center', placement: 'bottom-end' },
-  { width: 800, align: 'near-center', placement: 'bottom-end' },
-  { width: 768, align: 'center', placement: 'bottom-end' },
-  { width: 800, align: 'center', placement: 'bottom-end' },
+  { width: 768, align: 'near-center', placement: 'left', dir: 'ltr' },
+  { width: 900, align: 'near-center', placement: 'left', dir: 'ltr' },
+  { width: 1024, align: 'near-center', placement: 'left', dir: 'ltr' },
+  { width: 1280, align: 'start', placement: 'left', dir: 'ltr' },
+  { width: 1280, align: 'start', placement: 'left-start', dir: 'ltr' },
+  { width: 1280, align: 'end', placement: 'left', dir: 'rtl' },
+  { width: 1280, align: 'end', placement: 'left-end', dir: 'rtl' },
+  { width: 768, align: 'near-center', placement: 'bottom-end', dir: 'ltr' },
+  { width: 768, align: 'near-center', placement: 'top-end', dir: 'ltr' },
+  { width: 800, align: 'near-center', placement: 'bottom-end', dir: 'ltr' },
+  { width: 768, align: 'center', placement: 'left', dir: 'ltr' },
+  { width: 768, align: 'center', placement: 'bottom-end', dir: 'ltr' },
+  { width: 800, align: 'center', placement: 'bottom-end', dir: 'ltr' },
 ] as const;
 
-for (const { width, ...chosen } of moving) {
-  for (const dir of ['ltr', 'rtl'] as const) {
-    // Right to left mirrors the layout, so the physical side mirrors with it.
-    const placement =
-      dir === 'ltr' ? chosen.placement : chosen.placement === 'left' ? 'right' : chosen.placement;
-
-    test(`a long popover stays in one place: ${placement}, ${chosen.align}, ${dir}, ${width}px`, async ({
-      page,
-    }) => {
-      await openPanel(page, width, {
-        kind: 'popover',
-        surface: 'modal',
-        align: chosen.align,
-        placement,
-        dir,
-      });
-      expect(await paintedBoxes(page, '.cinder-popover')).toHaveLength(1);
-    });
-  }
+for (const { width, align, placement, dir } of moving) {
+  test(`a long popover stays in one place: ${placement}, ${align}, ${dir}, ${width}px`, async ({
+    page,
+  }) => {
+    await openPanel(page, width, { kind: 'popover', surface: 'modal', align, placement, dir });
+    expect(await paintedBoxes(page, '.cinder-popover')).toHaveLength(1);
+  });
 }
 
 for (const surface of ['modal', 'drawer'] as const) {
