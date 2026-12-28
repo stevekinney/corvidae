@@ -588,6 +588,48 @@ describe('the list of agents, and the agent editor', () => {
     expect(queryByText(AGENT_EDITOR_COPY.invalidBadge)).toBeNull();
   });
 
+  test('lists an agent whose payer Codex does not use as one that needs setup, not as a broken file (COR-3265)', async () => {
+    const message = 'This agent is set to use your ChatGPT plan, but Codex isn’t using it now.';
+    const agents = [
+      { id: 'notes', issues: [{ path: 'codex.billing', message }] },
+      // Another thing that needs setup, whose file does need a look.
+      { id: 'tools', issues: [{ path: 'tools', message: 'Its plugin is disabled.' }] },
+    ];
+    restore = bureau(
+      {
+        'bureau.agents.list': () => ({ agents: [AGENT] }),
+        'bureau.agents.definitions.list': () => ({
+          agents: agents.map(({ id, issues }) => ({
+            ...INVALID_LISTING,
+            id,
+            name: `Agent ${id}`,
+            problem: { code: 'needs-setup', message, issues },
+          })),
+          nextOffset: null,
+        }),
+      },
+      hostPaths,
+    ).restore;
+    landAt('/agents');
+    const { container, findByText, getByRole } = mount(AgentList);
+
+    await findByText('Agents that need setup');
+    const row = container.querySelector('[data-agent="notes"]');
+    expect(row?.querySelector('.cinder-badge')?.textContent?.trim()).toBe('Codex needs setup');
+    expect(row?.textContent).toContain(message);
+    expect(row?.textContent).not.toMatch(/invalid|fix|reload|needs-setup|codex\.billing/i);
+    expect(row?.querySelector('a')?.getAttribute('href')).toBe('/agents/notes/edit');
+    expect(container.querySelector('[data-agent="tools"]')?.textContent).toContain(
+      AGENT_EDITOR_COPY.invalidBadge,
+    );
+
+    await fireEvent.input(getByRole('searchbox'), { target: { value: 'agent notes' } });
+    await waitFor(() =>
+      expect(container.querySelector('[data-agent="tools"]') === null).toBe(true),
+    );
+    expect(container.querySelector('[data-agent="notes"]')).not.toBeNull();
+  });
+
   test('shows an invalid agent file with its error and its path, and a way to its editor', async () => {
     const served = bureau(
       {

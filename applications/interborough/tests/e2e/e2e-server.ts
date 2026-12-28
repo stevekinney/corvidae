@@ -56,6 +56,7 @@ import {
 } from './access-provider.ts';
 import { createBarrier, createBarrierAgents } from './barrier-agent.ts';
 import { startCodexChatHost } from './codex-chat-host.ts';
+import { startFakePlan } from './codex-chat-plan.ts';
 import { CODEX_DELEGATION_AGENT, codexDelegationAgent } from './codex-delegation-agent.ts';
 import { startConnectHost, type ConnectHost } from './connect-host.ts';
 import {
@@ -829,6 +830,20 @@ const [
 // host holds its runs on a barrier of its own, under `/journey`.
 let codexChatHost: ReturnType<typeof startCodexChatHost> | undefined;
 let codexRestartHost: ReturnType<typeof startCodexChatHost> | undefined;
+let codexPlanHost: Promise<Awaited<ReturnType<typeof startCodexChatHost>>> | undefined;
+
+/** A Codex host signed in to a fake ChatGPT plan, with a key saved beside it (COR-3265). */
+async function startCodexPlanHost() {
+  const fake = await startFakePlan();
+  try {
+    const started = await startCodexChatHost(buildDirectory, false, fake.plan);
+    const close = started.close.bind(started);
+    return Object.assign(started, { close: () => close().finally(() => fake.close()) });
+  } catch (error) {
+    await fake.close();
+    throw error;
+  }
+}
 let cancellationRequests = 0;
 let qualificationReleased = false;
 let qualificationStarted = false;
@@ -869,6 +884,13 @@ const barrierControl = Bun.serve({
       GET: async () => {
         codexChatHost ??= startCodexChatHost(buildDirectory);
         const { url, workspace } = await codexChatHost;
+        return Response.json({ origin: url.origin, workspace });
+      },
+    },
+    '/codex-chat/on-plan': {
+      GET: async () => {
+        codexPlanHost ??= startCodexPlanHost();
+        const { url, workspace } = await codexPlanHost;
         return Response.json({ origin: url.origin, workspace });
       },
     },
@@ -983,6 +1005,10 @@ reportStartupPhase('all-fixtures-ready');
 async function shutDown(): Promise<void> {
   await barrierControl.stop(true);
   await codexChatHost?.then(
+    (started) => started.close(),
+    () => undefined,
+  );
+  await codexPlanHost?.then(
     (started) => started.close(),
     () => undefined,
   );

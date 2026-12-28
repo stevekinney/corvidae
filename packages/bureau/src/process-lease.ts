@@ -240,9 +240,16 @@ export interface SettleAbandonedTasksOptions {
   readonly recoverExternal?: (
     record: TaskRecord,
     lease: { readonly key: string; readonly expected: string | null },
-  ) => Promise<'recovered' | 'lost-race' | 'not-applicable'>;
+  ) => Promise<ExternalRecovery>;
   readonly diagnose: (message: string, cause?: unknown) => void;
 }
+
+/**
+ * What came of rejoining an external task. `refused` is one that must not go on (COR-3265), with
+ * what its task says about it.
+ */
+export type ExternalRecovery =
+  'recovered' | 'lost-race' | 'not-applicable' | { readonly refused: string };
 
 /** What one sweep found. */
 export interface AbandonedTaskSweep {
@@ -295,6 +302,7 @@ export async function settleAbandonedTasks(
     }
     try {
       const lease = { key: processLeaseKey(owner), expected: reading.raw };
+      let message = 'The process that was running this task stopped before it finished.';
       if (record.externalCheckpoint !== undefined && options.recoverExternal !== undefined) {
         const recovered = await options.recoverExternal(record, lease);
         if (recovered === 'recovered') {
@@ -306,12 +314,13 @@ export async function settleAbandonedTasks(
           lookAgainAt = Math.min(lookAgainAt ?? retryAt, retryAt);
           continue;
         }
+        if (typeof recovered === 'object') message = recovered.refused;
       }
       const wrote = await options.settleAbandoned(record.taskId, owner, lease, {
         at: options.nowISO(),
         status: 'failed',
         finishReason: TASK_OWNER_LOST_FINISH_REASON,
-        message: 'The process that was running this task stopped before it finished.',
+        message,
       });
       if (wrote === 'written') {
         settled.push(record.taskId);

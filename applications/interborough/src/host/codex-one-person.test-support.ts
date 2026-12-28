@@ -14,7 +14,7 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
 import { spyOn } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -82,6 +82,25 @@ export async function withEmptyHome<Result>(body: () => Promise<Result>): Promis
     }
     await rm(empty, { recursive: true, force: true });
   }
+}
+
+/** Signs the running host in with ChatGPT, through the issuer's fake, and waits until Codex uses it. */
+export async function signInToPlan(
+  home: Awaited<ReturnType<typeof createCodexHome>>,
+  issuer: { authorize(url: URL): string | URLSearchParams },
+): Promise<void> {
+  const begun = await home.request('administrator', 'POST', '/host/chatgpt/sign-in');
+  const { authorizationUrl } = JSON.parse(begun.text) as { authorizationUrl: string };
+  const url = new URL(authorizationUrl);
+  const redirect = new URL(url.searchParams.get('redirect_uri') ?? '');
+  await fetch(`${redirect.origin}${redirect.pathname}?${String(issuer.authorize(url))}`);
+  await waitUntil(
+    async () => {
+      const { text } = await home.request('administrator', 'GET', '/host/codex');
+      return text.includes('"billing":"plan-token"');
+    },
+    { message: 'Codex to use the plan' },
+  );
 }
 
 /** The delegate agent's model: it hands each message to Codex once, then answers. */
@@ -468,6 +487,17 @@ export async function openCodexHome(root: string, workspaceId: string) {
         if (scheduled.error !== undefined)
           throw new Error(`${id} was not scheduled: ${JSON.stringify(scheduled.error)}`);
       }
+    },
+    /**
+     * Has the file of the agent that runs on Codex name `payer`, or none (COR-3265). A saved agent
+     * keeps the payer it was made with, so moving it to another is an edit.
+     */
+    async namePayer(payer: 'plan' | 'api-key' | undefined): Promise<void> {
+      const file = join(home, 'agents', `${DIRECT_AGENT}.md`);
+      const text = await readFile(file, 'utf8');
+      const without = text.replace(/^\s+billing: .*\n/mu, '');
+      const named = without.replace(/^codex:\n/mu, `$&  billing: ${payer}\n`);
+      await writeFile(file, payer === undefined ? without : named);
     },
     /** Every command the stand-in was started with, and the `CODEX_HOME` it was given. */
     commands: () => linesOf(logs.commandLog),

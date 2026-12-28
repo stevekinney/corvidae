@@ -501,6 +501,21 @@ export const AGENT_EDITOR_COPY = {
   },
   /** Over the host's own reason, for an agent this kind of host never runs (COR-3660). */
   unavailableHereTitle: 'This agent is unavailable on this install',
+  /** An agent whose payer Codex isn't using now (COR-3265): the host's own message follows the title. */
+  codexSetup: {
+    title: 'Codex needs setup',
+    action: 'Open model settings',
+    /** Said after the host's message on the form for a copy, which can be saved all the same. */
+    copy: 'You can still save this copy, but it can’t run until then.',
+  },
+  /** Who pays for a Codex agent, by what its file names (COR-3265). */
+  codexPayer: {
+    names: { plan: 'your ChatGPT plan', 'api-key': 'your OpenAI API key' },
+    /** Under the model field of a new agent. */
+    models: (payer: string): string => `The models Codex can run, on ${payer}.`,
+    /** The read-only line of a saved agent. */
+    saved: (payer: string): string => `Codex runs this agent on ${payer}.`,
+  },
   invalid: {
     title: 'This agent’s file is invalid',
     description: 'Interborough cannot run it until the file is fixed. Edit the file, then reload.',
@@ -598,6 +613,8 @@ export const AGENTS_COPY = {
   invalidListLabel: 'Agent files with a problem',
   /** The heading and accessible name of the agents this kind of host never runs (COR-3660). */
   unavailableHereLabel: 'Unavailable on this install',
+  /** The heading and accessible name of the agents that run once Codex is set up (COR-3265). */
+  needSetupLabel: 'Agents that need setup',
   /** The Memory tab with the agent's memory count; `more` is true when pages of it are unread. */
   memoryWithCount: (shown: number, more: boolean): string => `Memory ${shown}${more ? '+' : ''}`,
   fileVersion: 'File version',

@@ -95,6 +95,8 @@ const scene = await withEmptyHome(async () => {
       delegated: await usageOf(home, DELEGATE_AGENT, 'key-delegated'),
     };
     await home.stop();
+    // The agent keeps the key it was made on until a person moves it (COR-3265).
+    await home.namePayer('plan');
     const issuer = await createFakeIssuer({ now: () => Date.now() });
     await home.start('one-person', {
       chatgptPlan: {
