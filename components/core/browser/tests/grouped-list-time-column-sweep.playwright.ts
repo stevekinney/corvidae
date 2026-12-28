@@ -45,157 +45,175 @@ for (const [size] of SIZES) {
           ...document.querySelectorAll<HTMLElement>('.sweep:not([data-testid^="skeleton"])'),
         ];
         const found = new Map<string, string[]>();
+        // All the boxes are on one page, so a read after a write lays out all of them. Each width
+        // therefore writes to every box before reading any: the time then grows with the widths,
+        // never with the boxes times their words (COR-3674).
+        const cases = boxes.map((box) => {
+          const list = box.querySelector('ul')!;
+          const row = list.querySelector('li')!;
+          const title = row.querySelector<HTMLElement>('.cinder-grouped-list-item__title')!;
+          // A word is measured alone on one line, so one already broken counts in full.
+          const words: Range[] = [];
+          const probes: HTMLSpanElement[] = [];
+          const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            for (const match of node.textContent!.matchAll(/\S+/g)) {
+              const range = document.createRange();
+              range.setStart(node, match.index);
+              range.setEnd(node, match.index + match[0].length);
+              words.push(range);
+              const probe = document.createElement('span');
+              probe.textContent = match[0];
+              probe.style.cssText = 'position: absolute; white-space: nowrap';
+              probes.push(probe);
+            }
+          }
+          return {
+            name: box.dataset['testid']!,
+            list,
+            row,
+            title,
+            words,
+            probes,
+            lead: row.querySelector('.cinder-grouped-list-item__lead')!,
+            content: row.querySelector('.cinder-grouped-list-item__content')!,
+            heading: row.querySelector('.cinder-grouped-list-item__heading')!,
+            meta: row.querySelector<HTMLElement>('.cinder-grouped-list-item__meta')!,
+            action: row.querySelector('.cinder-grouped-list-item__action'),
+            eyebrow: row.querySelector('.cinder-grouped-list-item__suggested'),
+          };
+        });
+        const titles = cases.map((item) => item.title);
+        const values = cases.map((item) => item.meta);
+        const oneLine = (elements: HTMLElement[]) => {
+          for (const element of elements) {
+            element.style.cssText =
+              'flex: none; inline-size: max-content; min-inline-size: 0; max-inline-size: none; white-space: nowrap';
+          }
+          const taken = elements.map((element) => element.getBoundingClientRect().width);
+          for (const element of elements) element.style.cssText = '';
+          return taken;
+        };
+        const longestWords = () => {
+          for (const item of cases) item.title.append(...item.probes);
+          const longest = cases.map((item) =>
+            Math.max(0, ...item.probes.map((probe) => probe.getBoundingClientRect().width)),
+          );
+          for (const item of cases) for (const probe of item.probes) probe.remove();
+          return longest;
+        };
         for (const width of widths) {
           for (const box of boxes) box.style.inlineSize = `${width}px`;
-          for (const box of boxes) {
-            const name = box.dataset['testid']!;
+          // Everything that depends on no probe or one-line style is read first.
+          const floor = 5 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+          const readings = cases.map((item) => {
+            const { list, row, title, lead, content, heading, meta, action, eyebrow } = item;
+            const scrolls = list.scrollWidth !== list.clientWidth;
+            const bounds = row.getBoundingClientRect();
+            const passesEnd = [...row.querySelectorAll('*')].some((element) => {
+              const rect = element.getBoundingClientRect();
+              return (
+                rect.width > 0 && (rect.right > bounds.right + 0.5 || rect.left < bounds.left - 0.5)
+              );
+            });
+            const column = lead.getBoundingClientRect();
+            const leavesColumn = [...lead.querySelectorAll('*')].some((element) => {
+              const rect = element.getBoundingClientRect();
+              return (
+                rect.width > 0 && (rect.left < column.left - 0.5 || rect.right > column.right + 0.5)
+              );
+            });
+            let overSuggested = false;
+            if (action !== null && eyebrow !== null) {
+              const one = action.getBoundingClientRect();
+              const two = eyebrow.getBoundingClientRect();
+              overSuggested =
+                one.left < two.right - 0.5 &&
+                two.left < one.right - 0.5 &&
+                one.top < two.bottom - 0.5 &&
+                two.top < one.bottom - 0.5;
+            }
+            const contentStyle = getComputedStyle(content);
+            const nameBox = title.getBoundingClientRect();
+            return {
+              scrolls,
+              passesEnd,
+              leavesColumn,
+              overSuggested,
+              room:
+                content.clientWidth -
+                Number.parseFloat(contentStyle.paddingLeft) -
+                Number.parseFloat(contentStyle.paddingRight),
+              space: heading.getBoundingClientRect().width,
+              gap: Number.parseFloat(getComputedStyle(heading).columnGap),
+              nameBox,
+              line: Number.parseFloat(getComputedStyle(title).lineHeight),
+              metaTop: meta.getBoundingClientRect().top,
+              metaTops: [...meta.children].map((part) => part.getBoundingClientRect().top),
+              windowTops: [
+                ...lead.querySelectorAll('.cinder-grouped-list-item__lead-window-part'),
+              ].map((part) => part.getBoundingClientRect().top),
+              brokenWords: item.words.filter((range) => range.getClientRects().length > 1).length,
+              actionTop: action?.getBoundingClientRect().top,
+            };
+          });
+          // Then each thing that needs a style of its own, for every box together.
+          const longest = longestWords();
+          const titleLines = oneLine(titles);
+          const valueLines = plain ? oneLine(values) : [];
+          for (const [index, item] of cases.entries()) {
+            const { name, action } = item;
+            const read = readings[index]!;
+            const longestWord = longest[index]!;
             const fail = (problem: string) =>
               found.set(`${problem}: ${name}`, [
                 ...(found.get(`${problem}: ${name}`) ?? []),
                 String(width),
               ]);
-            const list = box.querySelector('ul')!;
-            const row = list.querySelector('li')!;
-            if (list.scrollWidth !== list.clientWidth) fail('list scrolls');
-            const bounds = row.getBoundingClientRect();
-            if (
-              [...row.querySelectorAll('*')].some((element) => {
-                const rect = element.getBoundingClientRect();
-                return (
-                  rect.width > 0 &&
-                  (rect.right > bounds.right + 0.5 || rect.left < bounds.left - 0.5)
-                );
-              })
-            )
-              fail('passes the row end');
+            const { space, nameBox, metaTop } = read;
+            if (read.scrolls) fail('list scrolls');
+            if (read.passesEnd) fail('passes the row end');
             // The time stays inside its column, so it never runs under the leading slot.
-            const lead = row.querySelector('.cinder-grouped-list-item__lead')!;
-            const column = lead.getBoundingClientRect();
-            if (
-              [...lead.querySelectorAll('*')].some((element) => {
-                const rect = element.getBoundingClientRect();
-                return (
-                  rect.width > 0 &&
-                  (rect.left < column.left - 0.5 || rect.right > column.right + 0.5)
-                );
-              })
-            )
-              fail('time leaves its column');
-            const button = row.querySelector('.cinder-grouped-list-item__action');
-            const eyebrow = row.querySelector('.cinder-grouped-list-item__suggested');
-            if (button !== null && eyebrow !== null) {
-              const one = button.getBoundingClientRect();
-              const two = eyebrow.getBoundingClientRect();
-              if (
-                one.left < two.right - 0.5 &&
-                two.left < one.right - 0.5 &&
-                one.top < two.bottom - 0.5 &&
-                two.top < one.bottom - 0.5
-              )
-                fail('button over Suggested');
-            }
-            const oneLine = (element: HTMLElement) => {
-              element.style.cssText =
-                'flex: none; inline-size: max-content; min-inline-size: 0; max-inline-size: none; white-space: nowrap';
-              const { width: taken } = element.getBoundingClientRect();
-              element.style.cssText = '';
-              return taken;
-            };
-            const longestWord = (element: Element) => {
-              const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-              let longest = 0;
-              for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-                for (const match of node.textContent!.matchAll(/\S+/g)) {
-                  // Measured alone on one line, so a word already broken counts in full.
-                  const probe = document.createElement('span');
-                  probe.textContent = match[0];
-                  probe.style.cssText = 'position: absolute; white-space: nowrap';
-                  element.append(probe);
-                  longest = Math.max(longest, probe.getBoundingClientRect().width);
-                  probe.remove();
-                }
-              }
-              return longest;
-            };
+            if (read.leavesColumn) fail('time leaves its column');
+            if (read.overSuggested) fail('button over Suggested');
             // Beside its value a name keeps 5rem, or all of itself when that is less, so a name of
             // short words never shrinks to one of them.
-            const floor =
-              5 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-            {
-              const text = row.querySelector<HTMLElement>('.cinder-grouped-list-item__title')!;
-              const box = text.getBoundingClientRect();
-              const value = row.querySelector('.cinder-grouped-list-item__meta')!;
-              if (
-                value.getBoundingClientRect().top < box.bottom - 1 &&
-                box.width < Math.min(floor, oneLine(text)) - 0.5
-              )
-                fail('name crushed beside its value');
-            }
+            if (
+              metaTop < nameBox.bottom - 1 &&
+              nameBox.width < Math.min(floor, titleLines[index]!) - 0.5
+            )
+              fail('name crushed beside its value');
             // Enlarged, a name keeps its longest word whole where its row can hold it, and
             // beside a button it still gets 6rem.
             if (!plain) {
-              const content = row.querySelector('.cinder-grouped-list-item__content')!;
-              const style = getComputedStyle(content);
-              const room =
-                content.clientWidth -
-                Number.parseFloat(style.paddingLeft) -
-                Number.parseFloat(style.paddingRight);
-              const heading = row.querySelector('.cinder-grouped-list-item__heading')!;
-              const held = heading.getBoundingClientRect().width;
-              const text = row.querySelector<HTMLElement>('.cinder-grouped-list-item__title')!;
-              const taken = text.getBoundingClientRect().width;
-              if (button !== null && held < Math.min(6 * 32, room) - 0.5) fail('name is a sliver');
-              if (taken < Math.min(held, longestWord(text)) - 0.5)
+              if (action !== null && space < Math.min(6 * 32, read.room) - 0.5)
+                fail('name is a sliver');
+              if (nameBox.width < Math.min(space, longestWord) - 0.5)
                 fail('name narrower than a word');
               continue;
             }
             // At the default text size a short window is on one line.
-            if (!name.includes(' long')) {
-              const tops = [
-                ...lead.querySelectorAll('.cinder-grouped-list-item__lead-window-part'),
-              ].map((part) => part.getBoundingClientRect().top);
-              if (new Set(tops).size > 1) fail('short window splits');
-            }
+            if (!name.includes(' long') && new Set(read.windowTops).size > 1)
+              fail('short window splits');
             // At the default text size there is room for every word of an ordinary name.
-            const title = row.querySelector('.cinder-grouped-list-item__title')!;
             // The age and value share the name's first line wherever its longest word, or 5rem if
             // that is more, fits beside them, and otherwise move under it together.
-            const heading = row.querySelector('.cinder-grouped-list-item__heading')!;
-            const meta = row.querySelector<HTMLElement>('.cinder-grouped-list-item__meta')!;
-            const space = heading.getBoundingClientRect().width;
             const needed =
-              Math.min(space, Math.max(longestWord(title), floor)) +
-              Number.parseFloat(getComputedStyle(heading).columnGap) +
-              oneLine(meta);
-            const nameBox = title.getBoundingClientRect();
-            const metaTop = meta.getBoundingClientRect().top;
+              Math.min(space, Math.max(longestWord, floor)) + read.gap + valueLines[index]!;
             if (needed <= space - 0.5) {
-              const line = Number.parseFloat(getComputedStyle(title).lineHeight);
-              if (metaTop >= nameBox.top + line) fail('value off the name line');
+              if (metaTop >= nameBox.top + read.line) fail('value off the name line');
             } else if (needed > space + 0.5) {
               // Together means on one line, wherever the column can hold the two on one.
-              const tops = [...meta.children].map((part) => part.getBoundingClientRect().top);
-              const apart = Math.max(...tops) - Math.min(...tops) > 6;
-              if (metaTop < nameBox.bottom - 1 || (apart && oneLine(meta) <= space))
+              const apart = Math.max(...read.metaTops) - Math.min(...read.metaTops) > 6;
+              if (metaTop < nameBox.bottom - 1 || (apart && valueLines[index]! <= space))
                 fail('value not under the name together');
             }
-            const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
-            for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-              for (const match of node.textContent!.matchAll(/\S+/g)) {
-                const range = document.createRange();
-                range.setStart(node, match.index);
-                range.setEnd(node, match.index + match[0].length);
-                // Only a word wider than the whole text column may break: no row holds it.
-                if (range.getClientRects().length > 1 && longestWord(title) <= space)
-                  fail('breaks a word');
-              }
+            // Only a word wider than the whole text column may break: no row holds it.
+            for (let word = 0; longestWord <= space && word < read.brokenWords; word += 1) {
+              fail('breaks a word');
             }
             // A single button stays beside the name.
-            const action = row.querySelector('.cinder-grouped-list-item__action');
-            if (
-              action !== null &&
-              action.getBoundingClientRect().top >= title.getBoundingClientRect().bottom
-            )
+            if (read.actionTop !== undefined && read.actionTop >= nameBox.bottom)
               fail('button under the name');
           }
         }

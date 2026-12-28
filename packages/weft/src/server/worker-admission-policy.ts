@@ -34,6 +34,8 @@ export type WorkerAdmissionRequest = Readonly<{
   queue: string;
   /** The manifest already validated by `parseWorkerManifest()`. */
   manifest: WorkerManifest;
+  /** How the worker connects. A long-poll worker's `workerId` is the session ID the server made. */
+  transport: 'websocket' | 'long-poll';
 }>;
 
 /**

@@ -83,6 +83,13 @@ describe('provenance filter parsing', () => {
     expect(hasProvenanceFilters({ workerId: 'x' })).toBe(true);
   });
 
+  test('a paired Worker’s deployment name survives the address, period and all (COR-3273)', () => {
+    const deploymentName = 'corvidae-personal-worker.3f1c9a52-7d40-4b8e-9c11-5a2e6b7d8f90';
+    const params = writeProvenanceFilters(new URLSearchParams(), { deploymentName });
+    const { searchParams } = new URL(`http://localhost/health/workers?${params.toString()}`);
+    expect(readProvenanceFilters(searchParams)).toEqual({ deploymentName });
+  });
+
   test('deep-links a worker with the list tab pattern', () => {
     expect(workerDeepLink('wkr 1')).toBe('/health/workers?worker=wkr+1');
   });

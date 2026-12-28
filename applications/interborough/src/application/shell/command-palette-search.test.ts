@@ -97,6 +97,8 @@ function fakeClient(calls: { schedules: number }): HttpClient {
       'weft.workers.list': async () => ({
         items: [
           { id: 'nightly-worker', queue: 'default' },
+          // A paired Worker's session, which the Workers page lists by its pairing instead.
+          { id: 'nightly-paired', queue: 'worker-3f1c9a52-7d40-4b8e-9c11-5a2e6b7d8f90' },
           { id: 'other-worker', queue: 'default' },
         ],
       }),

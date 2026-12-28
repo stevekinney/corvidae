@@ -350,6 +350,7 @@ import { toolSourceRoutes } from './tool-source-routes.ts';
 import { TOOL_SOURCE_SECRET_PREFIX } from './tool-source-vault.ts';
 import { TRIGGER_ROUTE, triggerRoutes } from './trigger-routes.ts';
 import { createHostWorkerEnrollment } from './worker-enrollment-operations.ts';
+import type { WorkerPresence } from './worker-presence.ts';
 import { createWorkspaceSecrets } from './workspace-secrets.ts';
 
 /** The application name Bungalow keys the state directory, `INTERBOROUGH_HOME`, and lock on. */
@@ -2263,7 +2264,10 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       now: clock.now,
       auditTrail: () => held.bureau?.internals.auditTrail,
       pairingOrigin: () => (hosted === undefined ? hostOrigin : undefined),
+      registry: () => held.server?.registry,
     });
+    held.workers = workers.presence;
+    await workers.reserveStored();
     const publicRoutes = {
       ...workers.routes,
       ...sharedBrowserRoutes(
@@ -2577,6 +2581,12 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
           return documents.unclaimed(documentRequest);
         }
         const { url, key } = await upstream;
+        // A paired Worker's own socket (COR-3273): its key is its authority, as on the pairing
+        // paths, so it needs no deployment operator and answers this host's own address alone.
+        if (isWebSocketUpgrade(request) && refuseMachine(request) === undefined) {
+          const connecting = workers.connect(request, listener, url);
+          if (connecting !== undefined) return connecting;
+        }
         // `/jsonrpc` answers a Bureau method or `rpc.discover` itself (COR-2269), each catalog behind
         // its own gate: Weft's operations need the deployment operator, as the relay's do, and
         // Bureau's need only what `/bureau/jsonrpc` asks.
@@ -2598,8 +2608,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         }
         const denied = await authority.authorize(request, 'deployment-operator');
         if (denied !== undefined) return denied;
-        if (request.headers.get('upgrade')?.toLowerCase() === 'websocket') {
-          const data = webSocketRelayData(request, url, key);
+        if (isWebSocketUpgrade(request)) {
+          const data = webSocketRelayData(request, url, key, workers.presence.ordinaryWatch());
           if (data !== undefined && listener.upgrade(request, { data })) return undefined;
           return new Response('WebSocket upgrade failed', { status: 500 });
         }
@@ -2707,7 +2717,10 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       clock: clock.now,
       hostname: LOOPBACK,
       port: 0,
-      auth: createLocalAuthentication(key),
+      auth: createLocalAuthentication(key, workers.presence.principalOf),
+      // Who may use a paired Worker's queue or its identifier (COR-3273).
+      authorizeTaskQueue: workers.presence.authorizeTaskQueue,
+      workerAdmissionPolicy: workers.presence.workerAdmissionPolicy,
       // Signs the worker start-override previews an operator spends on a terminal run's restart.
       // Derived from this process's key, so a restart of the host invalidates every outstanding
       // token, which is the safe direction, and nothing secret is written to disk.
@@ -2896,6 +2909,8 @@ type Held = {
   /** Stops canceling calls nobody may answer, and resolves once none is being canceled. */
   stopWatchingApprovals?: () => Promise<void>;
   publicServer?: Bun.Server<HostSocketData>;
+  /** The sockets of paired Workers. */
+  workers?: WorkerPresence;
   devReload?: DevReload;
   closing?: Promise<void>;
 };
@@ -2935,6 +2950,8 @@ async function teardown(held: Held): Promise<void> {
   await step(held.devReload && (() => held.devReload?.close()));
   await step(held.privateServer && (() => held.privateServer?.dispose()));
   await step(held.publicServer && (() => held.publicServer?.stop(true)));
+  // Records when each paired Worker was last seen, while storage is still open.
+  await step(held.workers && (() => held.workers?.close()));
   await step(held.documentCandidate && (() => held.documentCandidate?.dispose()));
   await step(held.server && (() => held.server?.stop()));
   await step(held.pushDelivery && (() => held.pushDelivery?.stop()));

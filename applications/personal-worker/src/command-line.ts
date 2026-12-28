@@ -129,10 +129,11 @@ Flags:
   --check-controller Also ask the paired controller, once, whether the pairing still stands
                      (doctor).
   --provider <name>  chatgpt or openai (connect, models, refresh, disconnect, run).
-  --key-stdin        Read the OpenAI API key (connect) or the engine key (run) from standard
-                     input.
-  --key-fd <n>       Read that key from inherited descriptor n (connect, run).
-  --engine <address> The engine's worker stream: wss://<host>/v1/tasks/<queue>/stream (run).
+  --key-stdin        Read the OpenAI API key (connect) or the engine key (run --engine) from
+                     standard input.
+  --key-fd <n>       Read that key from inherited descriptor n (connect, run --engine).
+  --engine <address> Serve this engine, not the Interborough this Worker is paired with. Its
+                     worker stream: wss://<host>/v1/tasks/<queue>/stream (run).
   --model <id>       The one model this process may call. Naming it approves it until the
                      Worker stops (run).
   --share            Opt in to exporting the capability summary (capability).
@@ -143,7 +144,7 @@ Flags:
   --code-fd <n>      Read the one-use code from inherited descriptor n (pair, unpair).
   --yes              Approve the printed pairing without asking (pair).
   --timeout <secs>   How long to wait for the code, confirmation, key or browser sign-in,
-                     default 120 (pair, unpair, connect, run).
+                     default 120 (pair, unpair, connect, run --engine).
   --forget-unrevoked Pair elsewhere though the last controller never confirmed revocation, and may
                      still accept this installation (pair).
   -h, --help        Show this help.

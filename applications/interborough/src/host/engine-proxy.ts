@@ -72,11 +72,16 @@ export function isEngineRequestPath(pathname: string): boolean {
  * Weft's authentication for the private listener: one key, held by the relay, that stands for the
  * local caller with every Weft scope. Any other key, and no key, is refused.
  *
+ * `workerOf` answers the paired Worker another key of the relay's own stands for (COR-3273).
+ *
  * The audit trail keeps the refusals. Every request the relay forwards is admitted by
  * construction, so a line for each of them would only bury the one request that reached the
  * private port without the key.
  */
-export function createLocalAuthentication(key: string): AuthConfig {
+export function createLocalAuthentication(
+  key: string,
+  workerOf: (presented: string) => AuthenticatedPrincipal | null = () => null,
+): AuthConfig {
   const principal = (): AuthenticatedPrincipal =>
     principalFromApiKey({ subject: LOCAL_SUBJECT, scopes: [...AUTHORIZATION_SCOPES] });
   return {
@@ -84,7 +89,7 @@ export function createLocalAuthentication(key: string): AuthConfig {
       if (event.outcome === 'failure') defaultAuthAuditSink(event);
     },
     resolveApiKeyPrincipal: async (presented) =>
-      timingSafeEqualText(presented, key) ? principal() : null,
+      timingSafeEqualText(presented, key) ? principal() : workerOf(presented),
   };
 }
 
@@ -179,6 +184,20 @@ export type WebSocketRelayData = {
   pending: RelayedMessage[];
   socket?: WebSocket;
   upstreamOpen: boolean;
+  /** Told what a Worker's socket does (COR-3273). Every relayed engine socket may be a Worker's. */
+  watch?: WorkerStreamWatch;
+  /** The host closed the socket itself, so Weft's side isn't opened. If it was, it is closed too. */
+  terminated?: boolean;
+};
+
+/** What the relay tells the owner of a Worker's socket, and how that owner closes it. */
+export type WorkerStreamWatch = {
+  /** The caller's side is open and Weft's is not yet. `close` drops both sides at once. */
+  readonly opened: (close: () => void) => void;
+  /** Weft accepted the Worker's registration, under `workerId`. */
+  readonly registered: (workerId: string) => void;
+  /** One side closed. It may be told more than once. */
+  readonly closed: () => void;
 };
 
 /** The data for relaying `request`'s upgrade to `upstream`, or `undefined` for a path the relay does not own. */
@@ -186,6 +205,7 @@ export function webSocketRelayData(
   request: Request,
   upstream: string,
   key: string,
+  watch?: WorkerStreamWatch,
 ): WebSocketRelayData | undefined {
   const url = new URL(request.url);
   if (!isEngineRequestPath(url.pathname)) return undefined;
@@ -197,6 +217,29 @@ export function webSocketRelayData(
     headers: upstreamHeaders(request, key),
     pending: [],
     upstreamOpen: false,
+    ...(watch === undefined ? {} : { watch }),
+  };
+}
+
+/**
+ * The data for relaying a paired Worker's own socket. Nothing the caller sent goes upstream, its
+ * address and headers included: Weft is told the queue, and a key that stands for this Worker.
+ */
+export function workerSocketRelayData(
+  upstream: string,
+  queue: string,
+  key: string,
+  watch: WorkerStreamWatch,
+): WebSocketRelayData {
+  const target = new URL(`/v1/tasks/${queue}/stream`, upstream);
+  target.protocol = target.protocol === 'https:' ? 'wss:' : 'ws:';
+  return {
+    plane: 'engine',
+    upstream: target.toString(),
+    headers: new Headers({ 'x-api-key': key }),
+    pending: [],
+    upstreamOpen: false,
+    watch,
   };
 }
 
@@ -222,9 +265,24 @@ function openUpstreamSocket(data: WebSocketRelayData): WebSocket {
   return socket;
 }
 
+/** The Worker a frame from Weft says it registered. No other frame is parsed. */
+function registeredWorker(frame: unknown): string | undefined {
+  if (typeof frame !== 'string' || !frame.startsWith('{"type":"registerAck"')) return undefined;
+  const message: unknown = JSON.parse(frame);
+  const workerId: unknown = Reflect.get(Object(message), 'workerId');
+  return typeof workerId === 'string' ? workerId : undefined;
+}
+
 /** The handlers `Bun.serve` needs to relay each upgraded socket to Weft's server. */
 export const webSocketRelayHandlers: Bun.WebSocketHandler<WebSocketRelayData> = {
   open(client) {
+    const { data } = client;
+    data.watch?.opened(() => {
+      data.terminated = true;
+      client.terminate();
+      data.socket?.close();
+    });
+    if (data.terminated === true) return;
     const upstreamSocket = openUpstreamSocket(client.data);
     client.data.socket = upstreamSocket;
     upstreamSocket.addEventListener('open', () => {
@@ -232,8 +290,16 @@ export const webSocketRelayHandlers: Bun.WebSocketHandler<WebSocketRelayData> = 
       for (const message of client.data.pending) upstreamSocket.send(message);
       client.data.pending = [];
     });
-    upstreamSocket.addEventListener('message', (event) => client.send(event.data));
-    upstreamSocket.addEventListener('close', (event) => client.close(event.code, event.reason));
+    upstreamSocket.addEventListener('message', (event) => {
+      const registered = data.watch === undefined ? undefined : registeredWorker(event.data);
+      // Before the Worker hears of it, so what it reads next already counts it.
+      if (registered !== undefined) data.watch?.registered(registered);
+      client.send(event.data);
+    });
+    upstreamSocket.addEventListener('close', (event) => {
+      data.watch?.closed();
+      client.close(event.code, event.reason);
+    });
     upstreamSocket.addEventListener('error', () => client.close(1011, 'Upstream WebSocket error'));
   },
   message(client, message) {
@@ -242,6 +308,7 @@ export const webSocketRelayHandlers: Bun.WebSocketHandler<WebSocketRelayData> = 
     else client.data.pending.push(relayed);
   },
   close(client) {
+    client.data.watch?.closed();
     client.data.socket?.close();
   },
 };

@@ -2,8 +2,8 @@
   /**
    * The "Paired Workers" section of the Workers page (COR-3264): the Workers a person paired with
    * Interborough on its own computer, the dialog that pairs one, and the confirmation that ends
-   * one's access. It draws the host's enrollment records and says nothing of presence, because no
-   * record of one says anything about it.
+   * one's access. It draws the host's enrollment records, and whether each Worker that has access is
+   * connected, as the host said when the list was last read (COR-3273).
    *
    * It keeps its own reads rather than the page's queries. Each `list` is numbered as it is asked
    * for and an answer is drawn only when no newer one has been, and none asked for before an access
@@ -28,11 +28,13 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import PairWorkerDialog from './pair-worker-dialog.svelte';
   import {
+    anyOffline,
     browserClock,
     confirmationText,
     isForbidden,
     LIST_POLL_MILLISECONDS,
     listEnrolledWorkers,
+    OPEN_DEPLOYMENT_ACTION,
     pairedListCopy,
     pairedWorkerRows,
     REMOVE_ACCESS_ACTION,
@@ -43,7 +45,13 @@
     type PairingClock,
   } from './paired-workers-data.ts';
   import ShownCommand from './shown-command.svelte';
-  import { PAIRED_WORKER_COPY, UNPAIR_COMMAND } from './worker-copy.ts';
+  import {
+    CONNECT_COMMAND,
+    MODEL_BLANK,
+    PAIRED_WORKER_COPY,
+    START_COMMAND,
+    UNPAIR_COMMAND,
+  } from './worker-copy.ts';
   import WorkersEmpty from './workers-empty.svelte';
 
   interface Props {
@@ -57,9 +65,19 @@
     readonly above?: 'loading' | 'empty' | 'other';
     /** Set by the section, for the page to know which of the two draws what. */
     standing?: PairedStanding;
+    /** Set by the section, to what it last read. The section never reads it back. */
+    records?: readonly EnrolledWorker[] | undefined;
+    /** Opens the deployment of the Worker with this installation ID, for a person who may operate it. */
+    readonly onOpenDeployment?: ((installationId: string) => void) | undefined;
   }
 
-  let { clock = browserClock, above = 'other', standing = $bindable('reading') }: Props = $props();
+  let {
+    clock = browserClock,
+    above = 'other',
+    standing = $bindable('reading'),
+    records = $bindable(),
+    onOpenDeployment,
+  }: Props = $props();
 
   const copy = PAIRED_WORKER_COPY;
 
@@ -112,6 +130,7 @@
   // Before the page is drawn, so it never draws the layout of the answer before.
   $effect.pre(() => {
     standing = shows;
+    records = workers;
   });
 
   const rows = $derived(
@@ -120,6 +139,9 @@
       canWrite
         ? { id: REMOVE_ACCESS_ACTION, label: copy.removeAccess, destructive: true, icon: ban }
         : undefined,
+      onOpenDeployment === undefined
+        ? undefined
+        : { id: OPEN_DEPLOYMENT_ACTION, label: copy.openDeployment },
     ),
   );
 
@@ -303,7 +325,7 @@
   <section bind:this={section} class="ib-paired-workers" aria-label={copy.title}>
     <SectionHeading
       title={copy.title}
-      description={above === 'empty' ? copy.descriptionUnderEmpty : copy.description}
+      description={copy.description}
       {...canWrite && workers !== undefined && workers.length > 0 ? { actions: pairButton } : {}}
     />
 
@@ -339,7 +361,10 @@
           workers={rows}
           copy={pairedListCopy}
           unreportedVisible={false}
-          onAction={(installationId) => openRemoval(installationId)}
+          onAction={(installationId, action) =>
+            action === OPEN_DEPLOYMENT_ACTION
+              ? onOpenDeployment?.(installationId)
+              : openRemoval(installationId)}
           {...canWrite
             ? {
                 emptyDescription: copy.emptyDescription,
@@ -349,6 +374,15 @@
         />
       {:else if trouble === undefined}
         <Skeleton variant="grouped" rows={2} delay={300} label={copy.loading} />
+      {/if}
+      {#if anyOffline(workers ?? [])}
+        <Text class="ib-paired-workers__note">
+          To start an offline Worker, open a terminal on Interborough's computer. The first time,
+          from your Corvidae folder, run <ShownCommand command={CONNECT_COMMAND} /> to add your OpenAI
+          API key. Then run <ShownCommand command={START_COMMAND} /> with a model's name in place of
+          <Text variant="code">{MODEL_BLANK}</Text>. For a ChatGPT plan, change
+          <Text variant="code">openai</Text> to <Text variant="code">chatgpt</Text> in both.
+        </Text>
       {/if}
       {#if !canWrite}<Text class="ib-paired-workers__note">{copy.readOnly}</Text>{/if}
     {/if}
