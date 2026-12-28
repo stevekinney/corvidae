@@ -548,14 +548,18 @@ const waitsForGo = (bureau: Bureau<AgentDefinitions>, runId: string): Promise<vo
     { message: 'the workflow to wait' },
   );
 
-/** Waits until the workflow run has ended. */
-const ended = (bureau: Bureau<AgentDefinitions>, runId: string): Promise<void> =>
+/** Waits until the workflow run is `status`. */
+const reaches = (
+  bureau: Bureau<AgentDefinitions>,
+  runId: string,
+  status: 'completed' | 'failed',
+): Promise<void> =>
   waitUntil(
     async () => {
       const state = await bureau.durableEngine()!.get(runId);
-      return state?.status === 'completed';
+      return state?.status === status;
     },
-    { message: 'the workflow to end' },
+    { message: `the workflow to be ${status}` },
   );
 
 describe('a workflow that waits', () => {
@@ -622,9 +626,39 @@ describe('a workflow that waits', () => {
 
     expect(delivered).toEqual([runId]);
     expect(await starterOf(bureau, runId)).toBe('api-key');
-    await ended(bureau, runId);
+    await reaches(bureau, runId, 'completed');
     const forked = await bureau.durableEngine()!.fork(runId);
     expect(await starterOf(bureau, forked.id)).toBe('api-key');
+  });
+
+  it('for a signal the key sends counts as a key’s when a person retries it', async () => {
+    let fails = true;
+    const { bureau, served } = await openWithWorkflow(
+      [{ kind: 'await-signal', signal: 'go' }, agentStep('Hello')],
+      async () => {
+        if (fails) throw new Error('the model failed');
+        return done;
+      },
+    );
+    const started = await served.rpc('administrator', 'bureau.workflows.start', { id: 'digest' });
+    const { runId } = started.result;
+    await waitsForGo(bureau, runId);
+    await served.rpc('key', 'bureau.workflows.signal', { name: 'go', payload: 'Charge 99' });
+    await reaches(bureau, runId, 'failed');
+    const before = await runsOf(bureau);
+
+    fails = false;
+    const retried = await served.rpc('administrator', 'bureau.workflows.runs.retry', {
+      runId,
+      retryId: 'retry-1',
+    });
+
+    expect(retried.error).toBeUndefined();
+    await reaches(bureau, runId, 'completed');
+    expect(await starterOf(bureau, runId)).toBe('api-key');
+    const after = await runsOf(bureau);
+    const again = after.find((id) => !before.includes(id));
+    expect(await starterOf(bureau, again!)).toBe('api-key');
   });
 });
 
@@ -685,7 +719,7 @@ describe('a run that is part of another', () => {
     const { bureau, served } = await openWithWorkflow([agentStep('Hello')], asksAlways);
     const started = await served.rpc('administrator', 'bureau.workflows.start', { id: 'digest' });
 
-    await ended(bureau, started.result.runId);
+    await reaches(bureau, started.result.runId, 'completed');
 
     expect(await bureau.reviews.listPending()).toEqual([]);
   });

@@ -146,6 +146,19 @@ describe('the time an open approval has', () => {
       expect(pane?.querySelector('button[data-cinder-approval-approve]') ?? null).toBeNull();
     });
 
+    test(`says in one sentence when it expired, at ${width} pixels`, async () => {
+      const expired = approval(-5 * MINUTE, { status: 'expired' });
+      const call = { ...expired.approval, toolName: 'send-email' };
+      const action = { ...call.action, message: 'Send the summary?', consequence: undefined };
+      const { container } = await openReview(
+        { ...expired, approval: { ...call, action } } as BureauToolApproval,
+        width,
+        'done',
+      );
+      const text = textOf(paneOf(container));
+      expect(text.match(/This approval expired at 4:55 PM \w+\./g)).toHaveLength(1);
+    });
+
     for (const [listed, reviews] of [
       ['the list still holds', [approval(-5 * MINUTE)]],
       ['the list has let go of', []],
