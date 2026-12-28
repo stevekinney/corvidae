@@ -56,6 +56,8 @@ export type Claim = {
   readonly buildId?: string;
   /** What it can do. */
   readonly activities?: readonly string[];
+  /** What each of them does. Without one, each answers at once. */
+  readonly execute?: () => Promise<unknown>;
   /** Sent as it is, in place of what the rest of the claim describes. */
   readonly manifest?: WorkerManifest;
 };
@@ -81,7 +83,9 @@ export function program(world: World, claim: Claim): RemoteWorker {
     workflows: {
       probe: {
         name: 'probe',
-        activities: Object.fromEntries(activities.map((activity) => [activity, async () => 1])),
+        activities: Object.fromEntries(
+          activities.map((activity) => [activity, claim.execute ?? (async () => 1)]),
+        ),
       },
     },
     ...(claim.manifest === undefined ? {} : { manifest: claim.manifest }),
