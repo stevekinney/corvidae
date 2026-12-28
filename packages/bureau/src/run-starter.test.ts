@@ -778,8 +778,14 @@ describe('a schedule', () => {
   }
 
   it('counts as a key’s once a key resumes it on a host with a workspace', async () => {
-    const { bureau } = await open();
-    const served = serve(bureau);
+    const workspace = {
+      workspaceId: 'workspace',
+      resolveMembership: async ({ subject }: { readonly subject: string }) =>
+        (subject === 'service' ? callers.key : callers.administrator).workspace ?? null,
+      resolveOwnerMembership: async () => callers.administrator.workspace ?? null,
+    };
+    const { bureau } = await open({ bureauOptions: { workspace } });
+    const served = serveCallers(bureau, callers, { publicUrl: 'http://localhost', workspace });
     const scheduleId = await made(served, AGENT);
     await change(served, 'administrator', 'pause', scheduleId);
 
