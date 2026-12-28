@@ -22,8 +22,8 @@ import type { ServerContext } from './context.ts';
 import { drainLongPollQueue } from './long-poll-drain.ts';
 import { minimalServeOptions, minimalServerContext } from './server-context.test-support.ts';
 import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
-import { cancelTask, dispatchTaskImpl } from './task-dispatch.ts';
-import { currentTaskHold, holdTask, releaseTaskOfAnotherRun } from './task-holds.ts';
+import { cancelTask, dispatchTaskImpl, offerQueuedTask } from './task-dispatch.ts';
+import { currentTaskHold, holdTask } from './task-holds.ts';
 import { handleTaskHeartbeatRequest, markTaskClaimedByLongPollWorker } from './task-polling.ts';
 import {
   reassignOrExpireTask,
@@ -53,7 +53,7 @@ const base = {
   lastQueuedAt: 1_000,
 } as const;
 
-function queued(run: 'old' | 'new') {
+function queued(run: 'old' | 'middle' | 'new') {
   return {
     ...base,
     input: run,
@@ -82,6 +82,19 @@ afterEach(() => {
   for (const context of contexts.splice(0)) context.taskQueue[Symbol.dispose]();
 });
 
+/** A point where one storage call stops until it is told to go on. */
+class Pause {
+  readonly #reached = Promise.withResolvers<void>();
+  readonly #resumed = Promise.withResolvers<void>();
+  readonly reached = this.#reached.promise;
+  readonly resume = this.#resumed.resolve;
+
+  wait(): Promise<void> {
+    this.#reached.resolve();
+    return this.#resumed.promise;
+  }
+}
+
 class Server {
   readonly storage = new MemoryStorage();
   readonly context = minimalServerContext();
@@ -90,7 +103,10 @@ class Server {
 
   constructor(transport: 'socket' | 'polling' = 'polling') {
     contexts.push(this.context);
-    if (transport === 'polling') return;
+    if (transport === 'socket') this.connectWorker();
+  }
+
+  connectWorker(): void {
     this.context.registry.register({
       manifest: manifestForActivities([ACTIVITY]),
       acceptedManifestDigest: TEST_ACCEPTED_MANIFEST_DIGEST,
@@ -135,7 +151,9 @@ class Server {
   readonly restart = async (): Promise<void> => {
     const record = queued('new');
     await this.store(record);
-    releaseTaskOfAnotherRun(this.context, record);
+    this.context.taskQueue.release(TASK);
+    this.context.registry.completeTask(TASK);
+    this.context.deadlineTracker.remove(TASK);
     this.context.taskQueue.enqueue('default', this.hint('new'));
     this.context.registry.assignTask(WORKER, TASK, 30_000, undefined, 'new-attempt');
     this.context.deadlineTracker.add({ operationId: TASK, deadline: NEW_DEADLINE });
@@ -155,6 +173,41 @@ class Server {
       }
       return committed;
     };
+  }
+
+  /** Hold back the next read of the task: the bytes it returns are the ones stored when it began. */
+  holdNextRead(): Pause {
+    const pause = new Pause();
+    const read = this.storage.get.bind(this.storage);
+    let held = false;
+    this.storage.get = async (key) => {
+      if (held || key !== taskLedgerKey(TASK)) return read(key);
+      held = true;
+      const value = await read(key);
+      await pause.wait();
+      return value;
+    };
+    return pause;
+  }
+
+  /** Hold back the next commit, before it is applied or once it was, with its caller still waiting. */
+  holdNextCommit(when: 'before' | 'after'): Pause {
+    const pause = new Pause();
+    const commit = this.storage.conditionalBatch.bind(this.storage);
+    let held = false;
+    this.storage.conditionalBatch = async (conditions, operations) => {
+      if (held) return commit(conditions, operations);
+      held = true;
+      if (when === 'before') await pause.wait();
+      const committed = await commit(conditions, operations);
+      if (when === 'after') await pause.wait();
+      return committed;
+    };
+    return pause;
+  }
+
+  offer(): Promise<void> {
+    return offerQueuedTask(this.context, this.options, TASK);
   }
 
   tracked() {
@@ -329,6 +382,210 @@ describe("the old run's task is not given out", () => {
     expect(server.sent).toEqual([]);
     expect(server.tracked()).toMatchObject({ run: 'new', attempt: 'new-attempt' });
     expect(server.context.taskQueue.peekPending('default')).toMatchObject([{ input: 'new' }]);
+  });
+});
+
+/** Everything that reads the task to see whether another run has it, as each caller does. */
+const readers: Array<{ name: string; look: (server: Server) => Promise<unknown> }> = [
+  { name: 'an offer', look: (server) => server.offer() },
+  {
+    name: 'the scan for expired tasks',
+    look: ({ context, options }) => scanExpiredTasks(context, options, () => {}),
+  },
+  {
+    name: 'the reconciliation sweep',
+    look: ({ context, options }) => reconcileOrphanedRecords(context, options, () => {}),
+  },
+];
+
+/** The new run's task went to the Worker once, and the server still tracks all of it. */
+async function expectNewTaskSentOnce(server: Server): Promise<void> {
+  await waitUntil(() => server.sent.length > 0, { message: 'the new task to be sent' });
+  expect(server.sent).toMatchObject([{ operationId: TASK, input: 'new' }]);
+  const stored = await server.stored();
+  if (stored?.state !== 'leased') throw new Error(`the new task is ${stored?.state}, not leased`);
+  expect(server.tracked()).toEqual({
+    run: 'new',
+    queue: false,
+    attempt: stored.attemptToken,
+    deadline: stored.leaseDeadline,
+  });
+}
+
+describe('a read that returns an older task than the one this server tracks by then', () => {
+  for (const { name, look } of readers) {
+    it(`leaves the new task to its Worker, when ${name} began before its claim`, async () => {
+      const server = new Server('socket');
+      await server.holdOldTask();
+      await server.store(queued('middle'));
+      const read = server.holdNextRead();
+      const looked = look(server);
+      await read.reached;
+
+      await server.store(queued('new'));
+      const commit = server.holdNextCommit('after');
+      const offered = server.offer();
+      await commit.reached;
+      read.resume();
+      // Only the claim can tell which task is stored, so the reader has nothing left to wait for.
+      await looked;
+      commit.resume();
+      await offered;
+
+      await expectNewTaskSentOnce(server);
+    });
+
+    it(`leaves the new task in the long-poll queue, when ${name} began before it got there`, async () => {
+      const server = new Server();
+      await server.holdOldTask();
+      await server.store(queued('middle'));
+      const read = server.holdNextRead();
+      const looked = look(server);
+      await read.reached;
+
+      await server.store(queued('new'));
+      await server.offer();
+      expect(server.context.taskQueue.isTracked(TASK)).toBe(true);
+      read.resume();
+      await looked;
+
+      expect(server.context.taskQueue.peekPending('default')).toMatchObject([{ input: 'new' }]);
+      const { context, options } = server;
+      const claim = await markTaskClaimedByLongPollWorker(context, options, server.hint('new'));
+      expect(claim).not.toBeNull();
+      const stored = await server.stored();
+      if (stored?.state !== 'leased') throw new Error(`the new task is ${stored?.state}`);
+      expect(server.tracked()).toEqual({
+        run: 'new',
+        queue: true,
+        attempt: claim!.attemptToken,
+        deadline: stored.leaseDeadline,
+      });
+    });
+
+    for (const when of ['before', 'after'] as const) {
+      it(`leaves the new task to its Worker, when ${name} began after its reservation and ends ${when} its claim commits`, async () => {
+        const server = new Server('socket');
+        const { context, options } = server;
+        await server.store(queued('old'));
+        // A host dispatches the new run's task. Its reservation comes first, then the claim's read.
+        const read = server.storage.get.bind(server.storage);
+        const claimRead = new Pause();
+        let first = true;
+        server.storage.get = async (key) => {
+          if (first && key === taskLedgerKey(TASK)) {
+            first = false;
+            await claimRead.wait();
+          }
+          return read(key);
+        };
+        const dispatch = taskDispatchFromLedgerRecord(queued('new'));
+        const dispatched = dispatchTaskImpl(context, options, dispatch);
+        await claimRead.reached;
+        expect(server.tracked().run).toBe('new');
+
+        context.deadlineTracker.add({ operationId: TASK, deadline: 2_000 });
+        const oldRead = server.holdNextRead();
+        const looked = look(server);
+        await oldRead.reached;
+        await server.storage.delete(taskLedgerKey(TASK));
+        const commit = server.holdNextCommit(when);
+        claimRead.resume();
+        await commit.reached;
+        oldRead.resume();
+        await looked;
+        commit.resume();
+
+        expect(await dispatched).toBe(true);
+        await expectNewTaskSentOnce(server);
+      });
+    }
+  }
+});
+
+describe("the new run's task, met while this server still claims the old one", () => {
+  for (const when of ['before', 'after'] as const) {
+    for (const route of ['a dispatch', 'a drain'] as const) {
+      it(`is sent alone, when it comes ${when} the claim of ${route} commits`, async () => {
+        const server = new Server('socket');
+        const { context, options } = server;
+        await server.store(queued('old'));
+        const commit = server.holdNextCommit(when);
+        if (route === 'a drain') {
+          context.taskQueue.enqueue('default', server.hint('old'));
+          holdTask(context, TASK, 'old');
+        }
+        const claimed =
+          route === 'a drain'
+            ? drainLongPollQueue(context, options, 'default')
+            : dispatchTaskImpl(context, options, taskDispatchFromLedgerRecord(queued('old')), {
+                redispatch: true,
+              });
+        await commit.reached;
+
+        // The offer cannot tell the claim's own task from one that replaced it, and leaves both.
+        await server.store(queued('new'));
+        await server.offer();
+        commit.resume();
+        await claimed;
+
+        await expectNewTaskSentOnce(server);
+      });
+    }
+  }
+
+  it('keeps its Worker when the old one was on its way to the long-poll queue', async () => {
+    const server = new Server();
+    const { context, options } = server;
+    await server.store(queued('old'));
+    const read = server.holdNextRead();
+    const dispatch = taskDispatchFromLedgerRecord(queued('old'));
+    const queuedOld = dispatchTaskImpl(context, options, dispatch, { redispatch: true });
+    await read.reached;
+
+    await server.store(queued('new'));
+    server.connectWorker();
+    const commit = server.holdNextCommit('after');
+    const offered = server.offer();
+    await commit.reached;
+    read.resume();
+    expect(await queuedOld).toBe(false);
+    commit.resume();
+    await offered;
+
+    await expectNewTaskSentOnce(server);
+  });
+
+  it('is sent when the claim of the old one fails', async () => {
+    const server = new Server('socket');
+    const { context, options, storage } = server;
+    await server.store(queued('old'));
+    const commit = storage.conditionalBatch.bind(storage);
+    let failed = false;
+    storage.conditionalBatch = async (conditions, operations) => {
+      if (failed) return commit(conditions, operations);
+      failed = true;
+      await server.store(queued('new'));
+      await server.offer();
+      throw new Error('the store is away');
+    };
+
+    const dispatch = taskDispatchFromLedgerRecord(queued('old'));
+    await expect(
+      dispatchTaskImpl(context, options, dispatch, { redispatch: true }),
+    ).rejects.toThrow('the store is away');
+
+    await expectNewTaskSentOnce(server);
+  });
+
+  it('is sent at once when nothing is under way for the old one', async () => {
+    const server = new Server('socket');
+    await server.holdOldTask();
+    await server.store(queued('new'));
+
+    await server.offer();
+
+    await expectNewTaskSentOnce(server);
   });
 });
 

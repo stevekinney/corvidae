@@ -20,12 +20,16 @@
  * @module server/runtime/long-poll-drain
  */
 
-import { decodeRemoteTaskRecord, taskLedgerKey } from '../../core/task-ledger/task-ledger.ts';
+import {
+  decodeRemoteTaskRecord,
+  taskLedgerKey,
+  type RemoteTaskRecord,
+} from '../../core/task-ledger/task-ledger.ts';
 import type { ServeOptions } from '../index.ts';
 import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
 import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
-import { dispatchTaskImpl, offerQueuedTask } from './task-dispatch.ts';
+import { dispatchTaskImpl, offerQueuedTask, offerQueuedTaskInBackground } from './task-dispatch.ts';
 import { currentTaskHold, holdTask } from './task-holds.ts';
 import { recordTaskBacklogMetric } from './task-metrics.ts';
 
@@ -126,19 +130,40 @@ async function moveOneHint(
   // The worker's room went to another dispatch first, the claim lost a race,
   // or the task is not claimable yet. The hint goes back where it was, and a
   // later trigger retries it.
-  const { workflowExecutionToken } = withdrawn.task;
-  const hold = currentTaskHold(context, operationId);
-  if (hold !== undefined && hold.workflowExecutionToken !== workflowExecutionToken) {
-    // A run started again meanwhile has the ID, and this server already tracks its task.
-    skipped.add(operationId);
+  skipped.add(operationId);
+  if (await isOfReplacedRun(context, options, withdrawn.task)) {
+    offerQueuedTaskInBackground(context, options, operationId);
     return true;
   }
   if (context.taskQueue.restorePending(withdrawn)) {
-    holdTask(context, operationId, workflowExecutionToken);
+    holdTask(context, operationId, withdrawn.task.workflowExecutionToken);
   }
   recordTaskBacklogMetric(context.metricsCollector, context.taskQueue);
-  skipped.add(operationId);
   return true;
+}
+
+/**
+ * Whether a run started again under the same workflow ID has `task`'s ID by now, in this server's
+ * tracking or in the ledger. Its hint must not go back: it would keep the new task from its offer.
+ */
+async function isOfReplacedRun(
+  context: ServerContext,
+  options: ServeOptions,
+  { operationId, workflowExecutionToken }: PendingTask,
+): Promise<boolean> {
+  let record: RemoteTaskRecord | null = null;
+  try {
+    record = decodeRemoteTaskRecord(await options.engine.storage.get(taskLedgerKey(operationId)));
+  } catch (error) {
+    console.error(`[weft] Failed to look up long-poll task "${operationId}" again:`, error);
+  }
+  const hold = currentTaskHold(context, operationId);
+  return [record, hold].some(
+    (current) =>
+      current !== null &&
+      current !== undefined &&
+      current.workflowExecutionToken !== workflowExecutionToken,
+  );
 }
 
 /**

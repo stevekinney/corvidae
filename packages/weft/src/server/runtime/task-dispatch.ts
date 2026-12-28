@@ -44,7 +44,7 @@ import {
   holdTask,
   isOfAnotherRun,
   isTaskHeldBy,
-  releaseTaskOfAnotherRun,
+  readTaskReleasingAnotherRun,
   type TaskHold,
 } from './task-holds.ts';
 import {
@@ -286,11 +286,13 @@ async function selectAndReserveWorker(
     attemptToken,
     task.workflowRevision,
   );
-  const hold = holdTask(context, task.operationId, task.workflowExecutionToken);
+  const hold = holdTask(context, task.operationId, task.workflowExecutionToken, true);
   const releaseReservation = () => {
     if (!isTaskHeldBy(context, task.operationId, hold)) return;
     context.registry.releaseReservation(task.operationId);
     forgetTaskHold(context, task.operationId);
+    // Another run's task was left waiting for this claim.
+    if (hold.questioned === true) offerQueuedTaskInBackground(context, options, task.operationId);
   };
   let anotherRun = false;
 
@@ -352,6 +354,7 @@ async function selectAndReserveWorker(
     releaseReservation();
     return anotherRun ? 'another-run' : 'not-dispatched';
   }
+  hold.claiming = false;
   // The run ended and was started again before this resumed: its task is gone, and what this server
   // tracks under the ID is the new run's.
   if (!isTaskHeldBy(context, task.operationId, hold)) return 'another-run';
@@ -360,6 +363,12 @@ async function selectAndReserveWorker(
     operationId: task.operationId,
     deadline: result.record.leaseDeadline,
   });
+  if (hold.questioned === true) {
+    // Another run's task was seen while this one was being claimed. The claim is in the ledger now,
+    // so a fresh read tells whether that task was there before it or has replaced it since.
+    await readTaskReleasingAnotherRun(context, options.engine.storage, task.operationId);
+    if (!isTaskHeldBy(context, task.operationId, hold)) return 'another-run';
+  }
 
   // COR-198: attempt-by-attempt worker transition, fired only after the
   // durable claim above actually committed.
@@ -477,6 +486,8 @@ async function enqueueTaskForLongPoll(
     return 'not-dispatched';
   }
   if (!isTaskOfRun(queuedRecord, task.workflowExecutionToken)) return 'another-run';
+  // Another dispatch can have taken the ID since `dispatchTaskImpl` looked. The hold is its own then.
+  if (!validateTaskEnvelope(context, task)) return 'not-dispatched';
 
   const enqueued = context.taskQueue.enqueue(queue, {
     operationId: task.operationId,
@@ -528,11 +539,8 @@ export async function offerQueuedTask(
   operationId: string,
 ): Promise<void> {
   if (context.stopping) return;
-  const record = decodeRemoteTaskRecord(
-    await options.engine.storage.get(taskLedgerKey(operationId)),
-  );
+  const record = await readTaskReleasingAnotherRun(context, options.engine.storage, operationId);
   if (record === null) return;
-  releaseTaskOfAnotherRun(context, record);
   // A retry that is still backing off has its own timer.
   if (record.state !== 'queued' || record.availableAt > Date.now()) return;
   if (context.registry.isAssigned(operationId) || context.taskQueue.isTracked(operationId)) return;

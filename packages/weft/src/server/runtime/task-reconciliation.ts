@@ -17,7 +17,6 @@ import {
 } from '../../core/task-ledger/task-ledger-transitions.ts';
 import {
   decodeRemoteTaskRecord,
-  taskLedgerKey,
   type RemoteTaskLeased,
   type RemoteTaskQueued,
   type RemoteTaskRecord,
@@ -37,7 +36,7 @@ import {
   currentTaskHold,
   forgetTaskHold,
   isTaskHeldBy,
-  releaseTaskOfAnotherRun,
+  readTaskReleasingAnotherRun,
 } from './task-holds.ts';
 import {
   isTaskHeartbeatStaleForMetrics,
@@ -291,11 +290,12 @@ export async function scanExpiredTasks(
       }
       context.processingOperations.add(operationId);
       try {
-        const decoded = decodeRemoteTaskRecord(
-          await options.engine.storage.get(taskLedgerKey(operationId)),
+        // When the deadline was for a task another run has replaced since, this frees its slot.
+        const decoded = await readTaskReleasingAnotherRun(
+          context,
+          options.engine.storage,
+          operationId,
         );
-        // The deadline was for a task another run has replaced since: its slot is free.
-        if (decoded !== null) releaseTaskOfAnotherRun(context, decoded);
         const hold = currentTaskHold(context, operationId);
 
         // COR-230, acceptance criterion 15: a `cancelling` record whose
@@ -404,11 +404,7 @@ async function releaseIfOfAnotherRun(
   if (hold === undefined || hold.workflowExecutionToken === scanned.workflowExecutionToken) {
     return scanned;
   }
-  const current = decodeRemoteTaskRecord(
-    await options.engine.storage.get(taskLedgerKey(scanned.operationId)),
-  );
-  if (current !== null) releaseTaskOfAnotherRun(context, current);
-  return current;
+  return readTaskReleasingAnotherRun(context, options.engine.storage, scanned.operationId);
 }
 
 /**
