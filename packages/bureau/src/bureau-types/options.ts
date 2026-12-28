@@ -34,6 +34,8 @@ import type {
 import type { Storage, TextValueStore } from '@lostgradient/storage';
 import type {
   AlertingOptions,
+  AnyWorkflowDefinition,
+  Interceptor,
   ObservabilityOptions,
   WorkflowLogRecord,
   WorkerDeploymentCatalog,
@@ -943,6 +945,22 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * only when a durable engine is composed.
    */
   durableGuardrails?: DurableGuardrailsConfiguration;
+  /**
+   * COR-3668 — the durable workflow that makes one model call, for a host whose Workers call the
+   * models. The engine registers its definition as the reserved type `model`, adds its interceptor
+   * at construction, and enqueues its Activities, and no other type's, for a Worker to run. All of
+   * that is in place before recovery begins, and recovery resumes a `model` workflow, waiting or
+   * running, instead of cancelling it. Nothing starts one through Bureau: it cannot be scheduled or
+   * started by name, does not count toward {@link DurableGuardrailsConfiguration.maxConcurrentRuns},
+   * and has no task record. Left out, `model` stays reserved and unregistered, and every Activity
+   * runs on this host. Has effect only when a durable engine is composed.
+   */
+  modelWorkflow?: {
+    /** Registered as `model`. */
+    readonly definition: AnyWorkflowDefinition;
+    /** Added to the engine at construction. */
+    readonly interceptor: Interceptor;
+  };
   /**
    * Alert rules the durable engine evaluates against its own metrics (Weft's built-in alerting),
    * such as a `storage.size` rule over the storage size the engine reports every minute. What is

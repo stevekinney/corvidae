@@ -7,27 +7,33 @@ import { trackPurgeWrite } from './purge-write-tracking.ts';
 import { decodeWorkflowState, isTerminalWorkflowStatus } from './validation.ts';
 
 /**
- * Commit the purge batch. `false` means the workflow record moved after it was
- * read (a replacement committed, or another purge removed it), which is a skip;
- * a lost precondition on anything else is a genuine lost race and throws.
+ * Commit the purge batch. `'superseded'` means the workflow record moved after it was
+ * read (a replacement committed, or another purge removed it), which is a skip.
+ * `'task-moved'` means only one of the run's tasks did ({@link taskConditions}, a Worker
+ * claiming it, say), so the delete set may miss a row and must be collected again. A lost
+ * precondition on anything else is a genuine lost race and throws.
  */
 export async function commitPurgeOrExplainLoss(
   internals: EngineInternals,
   workflowId: string,
   operations: BatchOperation[],
   conditions: ConditionalBatchCondition[],
+  taskConditions: readonly ConditionalBatchCondition[],
   observedWorkflowBytes: Uint8Array | null,
-): Promise<boolean> {
+): Promise<'purged' | 'superseded' | 'task-moved'> {
   const committed = await commitFencedEngineWriteAllowingPreconditionFailure(
     internals,
     null,
     operations,
-    conditions,
+    [...conditions, ...taskConditions],
     (write) => trackPurgeWrite(internals, write),
   );
-  if (committed) return true;
+  if (committed) return 'purged';
   const currentWorkflowBytes = await internals.storage.get(KEYS.workflow(workflowId));
-  if (!bytesEqual(currentWorkflowBytes, observedWorkflowBytes)) return false;
+  if (!bytesEqual(currentWorkflowBytes, observedWorkflowBytes)) return 'superseded';
+  for (const { key, expectedValue } of taskConditions) {
+    if (!bytesEqual(await internals.storage.get(key), expectedValue)) return 'task-moved';
+  }
   throw new Error(`Purge commit for workflow "${workflowId}" lost its precondition.`);
 }
 

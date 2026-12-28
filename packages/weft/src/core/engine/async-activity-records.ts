@@ -21,6 +21,7 @@ import { KEYS } from '../../storage/keys.ts';
 import { decode, encode } from '../codec.ts';
 import { ActivityAsyncPendingEvent } from '../events.ts';
 import { tagWorkflowEventGeneration } from '../events/workflow-event-generation.ts';
+import { asyncActivityTokenPrefix } from '../task-ledger/awaited-task.ts';
 import type {
   OperationOutcome,
   PendingAsyncActivityInfo,
@@ -29,10 +30,9 @@ import type {
 } from '../types.ts';
 import { isUpstreamHttpFailure } from '../upstream-http-failure.ts';
 import { recordedCancellationReason } from './async-activity-cancellation.ts';
-import { commitFencedEngineWrite } from './fenced-write.ts';
 import type { EngineInternals } from './internals.ts';
+import { commitWhileRunIsLive } from './live-run-write.ts';
 
-const ASYNC_ACTIVITY_TOKEN_PREFIX = 'async-act:v1';
 const PENDING_ASYNC_ACTIVITY_CURSOR_PREFIX = 'pending-async:v1:';
 
 export const DEFAULT_PENDING_ASYNC_ACTIVITY_LIMIT = 50;
@@ -330,7 +330,7 @@ export function deriveAsyncActivityToken(
   step: number | string,
   attempt: number,
 ): string {
-  return `${ASYNC_ACTIVITY_TOKEN_PREFIX}:${workflowId}:${step}:${attempt}`;
+  return `${asyncActivityTokenPrefix(workflowId)}${step}:${attempt}`;
 }
 
 function buildPersistPendingAsyncActivityOperation(pending: PendingAsyncActivity): BatchOperation {
@@ -419,22 +419,28 @@ export function buildAsyncActivityAcknowledgementOperations(
  * token is already registered (e.g. because `recoverPendingAsyncActivities` loaded
  * it before the workflow replayed and re-deferred), the durable record is
  * refreshed but the event is NOT re-emitted, preventing duplicate side-effects
- * (e.g. re-sending a webhook notification) on replay.
+ * (e.g. re-sending a webhook notification) on replay. `false` when the run of a remote activity
+ * had already ended, which registers nothing.
  */
 export async function registerPendingAsyncActivity(
   internals: EngineInternals,
   pending: PendingAsyncActivity,
-): Promise<void> {
+): Promise<boolean> {
   const alreadyRegistered = internals.pendingAsyncActivities.has(pending.token);
   internals.pendingAsyncActivities.set(pending.token, pending);
-  await commitFencedEngineWrite(
+  const registered = await commitWhileRunIsLive(
     internals,
-    pending.workflowId,
+    pending,
     [buildPersistPendingAsyncActivityOperation(pending)],
-    [],
     () =>
       new Error(`Async activity registration for token "${pending.token}" lost its precondition.`),
   );
+  if (!registered) {
+    if (internals.pendingAsyncActivities.get(pending.token) === pending) {
+      internals.pendingAsyncActivities.delete(pending.token);
+    }
+    return false;
+  }
   if (!alreadyRegistered) {
     internals.engine.dispatchEvent(
       tagWorkflowEventGeneration(
@@ -449,6 +455,7 @@ export async function registerPendingAsyncActivity(
       ),
     );
   }
+  return true;
 }
 
 /**

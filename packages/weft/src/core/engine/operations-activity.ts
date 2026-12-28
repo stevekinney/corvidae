@@ -37,6 +37,7 @@ import {
 } from './checkpoint-side-effects.ts';
 import { currentExecutionAttempt, type ExecutionAttempt } from './execution-attempts.ts';
 import type { EngineInternals } from './internals.ts';
+import { runsActivitiesRemotely } from './remote-activity-routing.ts';
 import type { SpeculativeExecutionState } from './speculative-execution-state.ts';
 import { callActivityFunction } from './state-utilities.ts';
 import {
@@ -241,6 +242,8 @@ function invokeRemoteActivity(
   // (`EngineOwnedRemoteActivityBroker`'s `defaults.visibilityTimeoutMilliseconds`) —
   // `undefined` here just means "use the broker's default," not "no timeout".
   const visibilityTimeoutMilliseconds = parsePerAttemptTimeoutMs(operation.options?.['timeout']);
+  // The call's own queue; without one the broker uses the engine's, then `default`.
+  const queue = operation.options?.['queue'];
   const deferral = new AsyncActivityDeferral(token, () =>
     broker.enqueue({
       operationId: token,
@@ -249,6 +252,7 @@ function invokeRemoteActivity(
       activityName,
       input,
       headers: Object.fromEntries(headers),
+      ...(typeof queue === 'string' ? { queue } : {}),
       ...(visibilityTimeoutMilliseconds !== undefined ? { visibilityTimeoutMilliseconds } : {}),
       ...(workflowExecutionToken !== undefined ? { workflowExecutionToken } : {}),
     }),
@@ -333,12 +337,11 @@ export async function executeActivity(
   const activityAttemptToken = activityContext.activityAttemptToken;
 
   // Build the leaf executor: remote dispatch, a local worker pool, or inline.
-  // `remoteActivityBroker` is non-`null` if and only if `activityExecution.mode
-  // === 'remote'` (set once, at construction, by `createRemoteActivityBroker`)
-  // — this is a mode discriminant, not a generic "is some dispatcher
-  // configured" check, so remote unavailability can never silently fall
-  // through to a different mode (acceptance criterion 9).
-  const isRemoteMode = Boolean(internals.remoteActivityBroker) && allowRemoteDispatch;
+  // Whether this one is remote is settled at construction (`activityExecution`'s
+  // `mode` and `workflowTypes`), never by whether a worker is there, so remote
+  // unavailability can never silently fall through to a different mode
+  // (acceptance criterion 9).
+  const isRemoteMode = allowRemoteDispatch && runsActivitiesRemotely(internals, workflowId);
   const invokeActivityImplementation: (
     activityName: string,
     input: unknown,
