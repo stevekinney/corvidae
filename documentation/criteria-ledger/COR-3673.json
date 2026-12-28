@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3673",
+  "branch": "steve/cor-3673-anchored-panels",
+  "checkedAt": "93f630b1b54f54e85124829aef7b294662b64d7c",
+  "briefVersion": "196f0a088790",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "anchored-panel-placement.playwright.ts, 'a long popover stays in one place': 10 of the 13 rows fail on 5f1bd644d9, all pass on the branch. The 3 exact-centre rows are ties that happen to hold still there."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Sweep on a Sprite, 6912 popover and tooltip cases per tree: 17 move and 516 leave the screen on main; none moves, leaves the screen or covers its trigger on the branch."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Same spec, 'every control of a calendar can be pressed', with touch at 320x640 and 390x640. Days are narrower than the touch target at 320px, and a calendar with room on neither side covers its field."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Same spec, 'with no room beside its trigger goes above or below', popover and tooltip on the page, in a Modal and in a Drawer at 320 and 390px."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Same spec, 'a hover card opened in a modal or drawer is painted above it'; fails on main."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Sweep compared with main: 6110 settle the same; 269 that were fine on main differ, listed in the pull request: squeezed panels are now full width, and side panels inside the 8px inset now go below."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "The #2102 entry under 0.44.0 is still true; four entries added after it."
+    }
+  ]
+}
