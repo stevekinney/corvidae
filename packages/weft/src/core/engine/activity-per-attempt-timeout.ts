@@ -4,6 +4,7 @@ import {
   parsePerAttemptTimeoutMs,
 } from '../context/activity-schedule-to-close.ts';
 import type { EngineInternals } from './internals.ts';
+import { runsActivitiesRemotely } from './remote-activity-routing.ts';
 
 type ActivityOperation = Extract<ContextOperationRequest, { type: 'activity' }>;
 
@@ -43,7 +44,7 @@ export function resolvePerAttemptTimeout(
   // engine's local await, so racing a local deadline against it would orphan
   // the eventual result.
   const isOutOfProcessMode =
-    Boolean(internals.activityWorkerDispatcher) || Boolean(internals.remoteActivityBroker);
+    Boolean(internals.activityWorkerDispatcher) || runsActivitiesRemotely(internals, workflowId);
   const perAttemptTimeoutMs = isOutOfProcessMode
     ? undefined
     : parsePerAttemptTimeoutMs(operation.options?.['timeout']);

@@ -17,7 +17,11 @@ import { GOALS_COPY } from '~/src/application/copy/goals.ts';
 import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { RETRY_LABEL } from '~/src/application/copy/views.ts';
 import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
-import { goalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import {
+  goalAttemptFixture,
+  goalFixture,
+  taskFixture,
+} from '~/src/lib/bureau-fixtures.test-support.ts';
 import type { Goal } from '~/src/lib/bureau-goals.ts';
 import {
   installBureauStub,
@@ -195,6 +199,46 @@ describe('the goals', () => {
 
     await waitFor(() => expect(rows(view.container)).toHaveLength(3));
     expect(segment(view, 'All', 3)).not.toBeNull();
+  });
+
+  test('say a goal’s cost with the marks its attempts’ tasks record (COR-3266)', async () => {
+    const goal = goalFixture('goal-costs', {
+      identity: { name: 'Say what it cost', version: '1' },
+      attempts: [goalAttemptFixture('costs-a0', { usage: { steps: 1, tokens: 1, costUsd: 0.5 } })],
+    });
+    stub = installBureauStub({
+      'bureau.agents.list': () => ({ agents: AGENTS }),
+      'bureau.goals.list': () => ({ goals: [goal], nextOffset: null }),
+      'bureau.tasks.list': () => ({
+        tasks: [
+          taskFixture({
+            id: 'costs-a0',
+            usage: {
+              promptTokens: 1,
+              completionTokens: 1,
+              totalTokens: 2,
+              costUsd: 0.5,
+              costBasis: 'estimated',
+              costIncomplete: true,
+            },
+          }),
+        ],
+        nextPageToken: null,
+      }),
+    });
+    landAt('/goals');
+    const view = render(RouteOutletHarness, {
+      props: {
+        client: new HttpClient({ baseUrl: 'http://localhost/api' }),
+        scopes: AUTHORIZATION_SCOPES,
+      },
+    } as never);
+
+    await waitFor(() =>
+      expect(view.container.querySelector('[data-testid="goal-cost"]')?.textContent).toBe(
+        'At least $0.50 (estimated)',
+      ),
+    );
   });
 
   test('count a running goal under Running, whatever its attempt waits for, in a day of its own', async () => {

@@ -32,6 +32,7 @@ import { StartIdempotencyRaceLostError } from './start-commit-errors.ts';
 import { tagStartConditions, type TaggedStartCondition } from './start-condition-tags.ts';
 import { identityFromStartOperations } from './start-identity.ts';
 import { attributeLostStartPreconditionOrRetry } from './start-precondition-attribution.ts';
+import { displacedRunDeletes, type TerminalRunPurge } from './start-terminal-conflict-purge.ts';
 
 /**
  * Builds the id-dependent operations and compare-and-swap preconditions for an
@@ -261,27 +262,18 @@ async function hasStartConditionConflict(
 }
 
 /**
- * Re-check specifically the `'catalog-entry'`-tagged condition (see
- * {@link buildCatalogEntryStartPrecondition}) against live storage, to
- * disambiguate a lost CAS caused by a concurrent revision removal from an
- * idempotency or workflow-concurrency conflict. Checked AFTER
- * {@link hasStartPreconditionConflict} in `buildAndCommitStartBatch` — a
- * same-idempotency-key winner takes priority when both are somehow true,
- * since resolving to the existing run is more useful to the caller than a
- * removal error.
+ * The displaced run's rows, collected again when one of its tasks moved on, or `undefined` when
+ * none did. A finished run gets no new task, so this ends, and it takes none of the admission
+ * attempts.
  */
-async function hasCatalogEntryConflict(
+async function collectMovedTasksAgain(
   internals: EngineInternals,
   conditions: TaggedStartCondition[],
-): Promise<boolean> {
-  for (const entry of conditions) {
-    if (entry.source !== 'catalog-entry') continue;
-    const currentValue = await internals.storage.get(entry.condition.key);
-    if (!storageValuesEqual(currentValue, entry.condition.expectedValue)) {
-      return true;
-    }
-  }
-  return false;
+  purge: TerminalRunPurge | undefined,
+): Promise<TerminalRunPurge | undefined> {
+  if (purge === undefined) return undefined;
+  const moved = await hasStartConditionConflict(internals, conditions, ['displaced-task']);
+  return moved ? purge.collectAgain() : undefined;
 }
 
 function mergeAdditionalStartOperations(
@@ -299,13 +291,13 @@ function mergeAdditionalStartOperations(
  * the row exists for every id ever started with a caller-supplied id and a
  * purge can skip ids that only ever ran under a generated UUID. Empty for a
  * generated id (no condition) and for a `'start-new'` restart, whose
- * `purgeDeleteOperations` already carry the bump.
+ * `terminalRunPurge` already carries the bump.
  */
 function buildExplicitCreateGenerationOperations(
   context: StartBatchContext,
 ): BatchOperation[] | undefined {
   const condition = context.duplicateIdGenerationCondition;
-  if (condition === undefined || context.purgeDeleteOperations !== undefined) return undefined;
+  if (condition === undefined || context.terminalRunPurge !== undefined) return undefined;
   return [buildWorkflowGenerationBumpOperation(context.workflowId, condition.expectedValue)];
 }
 
@@ -324,7 +316,7 @@ export type StartBatchContext = {
     (() => Promise<WorkflowConcurrencyStartOperations | undefined>) | undefined;
   callbacks: LifecycleCallbacks;
   /** Terminal replacement deletes, prepended so purge-and-create stay atomic. */
-  purgeDeleteOperations: BatchOperation[] | undefined;
+  terminalRunPurge: TerminalRunPurge | undefined;
   /**
    * Compare-and-swap precondition making the caller-supplied-id duplicate check
    * atomic with this commit (WFT-152). Built by `resolveTerminalConflictForRestart`
@@ -360,6 +352,7 @@ export async function buildAndCommitStartBatch(
       ? 1
       : WORKFLOW_CONCURRENCY_ADMISSION_MAX_ATTEMPTS;
   let lastWorkflowConcurrencyStateKey: string | undefined;
+  let { terminalRunPurge } = context;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const idempotent = buildIdempotentStartOperations?.(workflowId, state);
@@ -401,13 +394,14 @@ export async function buildAndCommitStartBatch(
         mergeAdditionalStartOperations(idempotent?.operations, workflowConcurrency?.operations),
       ),
       context.callbacks,
-      context.purgeDeleteOperations,
+      displacedRunDeletes(terminalRunPurge),
       serializedCheckpoint,
     );
     const conditions = tagStartConditions({
       idempotency: idempotent?.conditions,
       duplicateId: context.duplicateIdCondition,
       duplicateIdGeneration: context.duplicateIdGenerationCondition,
+      displacedRun: terminalRunPurge,
       workflowConcurrency: workflowConcurrency?.conditions,
       workerStartOverride: context.additionalStartConditions,
       catalogEntry: catalogEntryPrecondition,
@@ -422,7 +416,7 @@ export async function buildAndCommitStartBatch(
     const claimFold = isDelayedStart
       ? undefined
       : await prepareWorkflowClaimFold(internals, workflowId, {
-          replaceExistingClaim: context.purgeDeleteOperations !== undefined,
+          replaceExistingClaim: terminalRunPurge !== undefined,
         });
 
     const outcome = await persistStartBatch(
@@ -474,13 +468,21 @@ export async function buildAndCommitStartBatch(
     if (await hasStartConditionConflict(internals, conditions, ['start-precondition'])) {
       throw new StartIdempotencyRaceLostError();
     }
-    if (await hasCatalogEntryConflict(internals, conditions)) {
+    // After the idempotency check: when both are true, resolving to the run that won is more useful
+    // to the caller than a removal error.
+    if (await hasStartConditionConflict(internals, conditions, ['catalog-entry'])) {
       throw new WorkflowRevisionUnavailableError(state.type, state.revision, 'not-installed');
     }
     // The build this run binds to was removed: say so, before the fallback below names a duplicate.
     await throwIfStartLostToRemoval(internals.storage, state);
     if (outcome === 'claim-lost') {
       return throwWorkflowClaimUnavailable(internals, workflowId);
+    }
+    const collectedAgain = await collectMovedTasksAgain(internals, conditions, terminalRunPurge);
+    if (collectedAgain !== undefined) {
+      terminalRunPurge = collectedAgain;
+      attempt -= 1;
+      continue;
     }
     await attributeLostStartPreconditionOrRetry(
       workflowId,

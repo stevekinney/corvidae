@@ -266,7 +266,7 @@ export async function prepareWorkflow(
     );
     const persistedWorkflowStartHeaders = selectPersistedWorkflowStartHeaders(workflowStartHeaders);
 
-    const purgeDeleteOperations =
+    const terminalRunPurge =
       terminalRunToPurge !== null
         ? await prepareTerminalRunPurge(
             internals,
@@ -307,7 +307,7 @@ export async function prepareWorkflow(
                   workflowConcurrency,
                 ),
         callbacks,
-        purgeDeleteOperations,
+        terminalRunPurge,
         duplicateIdCondition,
         duplicateIdGenerationCondition,
       },

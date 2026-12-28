@@ -30,7 +30,7 @@ import {
 } from '~/src/lib/bureau-tasks.ts';
 import { chatgptRunFailureTitle } from '~/src/lib/chatgpt-run-failure.ts';
 import { calendarDay, clockTime, dateLine, waitingFor, zoneLabel } from '~/src/lib/format/clock.ts';
-import { attemptsCost, type AttemptsCost } from '~/src/lib/format/cost.ts';
+import { attemptsCost, costPartOf, type AttemptsCost } from '~/src/lib/format/cost.ts';
 import { chatSessionPath, goalPath } from '~/src/lib/identifier-paths.ts';
 import { oneLine } from '~/src/lib/one-line.ts';
 import { scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
@@ -569,7 +569,7 @@ function taskRow(
     startedAt,
     updatedAt,
     durationMs: isTerminalState(task.status) ? Math.max(0, updatedAt - startedAt) : null,
-    cost: attemptsCost([{ usage: { costUsd: task.usage?.costUsd ?? null } }]),
+    cost: task.usage == null ? null : attemptsCost([{ usage: task.usage }]),
     attempt: null,
     checkNotMet: false,
     workflowType: workflow?.type ?? null,
@@ -656,7 +656,7 @@ const INSTANCE_STATUS_ORDER: readonly TaskState[] = [
  * cost, partial when a step has none, and `null` when none has one.
  */
 function stepsCost(steps: readonly RunRow[]): AttemptsCost | null {
-  return attemptsCost(steps.map((step) => ({ usage: { costUsd: step.cost?.costUsd ?? null } })));
+  return attemptsCost(steps.map((step) => ({ usage: costPartOf(step.cost) })));
 }
 
 /** One instance of a workflow file, from the rows of its steps: the run a person started. */
@@ -797,7 +797,48 @@ export function runListRows(
   );
 }
 
-/** Whether a row holds the words searched for, in its title, its agent or its summary. */
+/** What the steps of one workflow run used, cost and billed, from the tasks read for it. */
+export type InstanceUsage = {
+  /** The cost its row in the Runs list shows. */
+  readonly cost: AttemptsCost | null;
+  /** The tokens of the steps that have a record, or `undefined` when none has. */
+  readonly tokens: number | undefined;
+  readonly tokensUnstated: boolean;
+  /** Each source a step's record names, once. */
+  readonly billing: NonNullable<TaskView['usage']>['billing'];
+};
+
+/**
+ * One workflow run's figures, made as the Runs list makes its row: the Run page asks with the run's
+ * steps (and its own task, when the Bureau lists one). `tasks` are as the Bureau served them to the
+ * caller, so a sum holds nothing they may not read. `undefined` when the tasks hold no such run.
+ */
+export function instanceUsage(
+  runId: string,
+  tasks: readonly TaskView[],
+): InstanceUsage | undefined {
+  const rows = buildRunRows({ tasks, goals: [], chats: [] });
+  const row = runListRows(rows).find((candidate) => candidate.id === runId);
+  if (row === undefined) return undefined;
+  const steps = new Set(
+    rows
+      .filter((step) => step.origin.kind === 'parent' && step.origin.parentRunId === runId)
+      .map((step) => step.id),
+  );
+  const records = tasks.flatMap((task) =>
+    steps.has(task.id) && task.usage != null ? [task.usage] : [],
+  );
+  const billing = [...new Set(records.flatMap((usage) => usage.billing ?? []))].toSorted();
+  return {
+    cost: row.cost ?? null,
+    tokens:
+      records.length === 0 ? undefined : records.reduce((sum, usage) => sum + usage.totalTokens, 0),
+    tokensUnstated: records.some((usage) => usage.tokensUnstated === true),
+    billing: billing.length === 0 ? undefined : billing,
+  };
+}
+
+/** Whether a row holds the words searched for,in its title, its agent or its summary. */
 function matchesSearch(
   row: RunRow,
   search: string,
