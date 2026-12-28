@@ -15,6 +15,7 @@ import { scheduleDetailPath } from '~/src/lib/router.svelte.ts';
 import type { StatusWord } from '~/src/lib/status.ts';
 import {
   amountOf,
+  isRefusedOldCopy,
   LONG_TARGET_CHARACTERS,
   reviewIdOf,
   summaryOf,
@@ -264,6 +265,11 @@ export function detailOf(event: AuditEvent, lookups: AuditLookups, now: number):
                 value: { kind: 'link', text: event.target, href },
               },
         );
+      }
+      if (isRefusedOldCopy(record)) {
+        facts.push(textFact(AUDIT_COPY.fact.effect, AUDIT_COPY.oldCopyEffect));
+        facts.push(textFact(AUDIT_COPY.fact.whatToDo, AUDIT_COPY.oldCopyWhatToDo));
+        links.push({ label: AUDIT_COPY.links.workers, href: '/health/workers' });
       }
     }
   }

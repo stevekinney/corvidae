@@ -17,6 +17,8 @@ import { RemoteWorker } from '@lostgradient/weft';
 import { createWorkerHost, type WorkerControlLink } from '@lostgradient/worker-host';
 import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
 
+import type { AuditRecord } from '~/src/lib/bureau-audit.ts';
+import { describeRecord, NO_LOOKUPS } from '~/src/routes/audit/audit-events.ts';
 import {
   closeHostedFixtures,
   PUBLIC_ORIGIN,
@@ -47,7 +49,7 @@ import {
   type WorldOptions,
 } from './worker-enrollment.test-support.ts';
 import { createWorkerEnrollment } from './worker-enrollment.ts';
-import { pairedPeer, queueOf, upgradeAnswer } from './worker-presence.test-support.ts';
+import { INSTALLS, pairedPeer, queueOf, upgradeAnswer } from './worker-presence.test-support.ts';
 import { provisionA2aKey } from './workspace-home.test-support.ts';
 
 const FIVE_MINUTES = 5 * 60 * 1000;
@@ -2009,6 +2011,148 @@ describe('AC8 await gaps: the storage deadline', () => {
   });
 });
 
+/** What `bureau.audit.query` answers one caller about Workers, oldest first. */
+async function readAudit(world: World, headers: Record<string, string>, format?: 'jsonl') {
+  const types = [
+    'worker.code-created',
+    'worker.code-cancelled',
+    'worker.paired',
+    'worker.rotated',
+    'worker.revoked',
+    'worker.refused',
+  ];
+  const response = await fetch(new URL('/bureau/jsonrpc', world.host().url), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'bureau.audit.query',
+      params: {
+        types,
+        limit: 100,
+        includeTotal: true,
+        ...(format === undefined ? {} : { format }),
+      },
+    }),
+  });
+  const text = await response.text();
+  const result = response.ok
+    ? (JSON.parse(text) as { result?: { records?: AuditRecord[]; total?: number } }).result
+    : undefined;
+  return { status: response.status, text, records: result?.records, total: result?.total };
+}
+
+describe.each(INSTALLS)('COR-3663: Worker events on the audit page, on $install', (row) => {
+  let a2aKey = '';
+  const members = row.actor === 'admin';
+  const world = shared({
+    ...row.options,
+    prepare: async (home) => {
+      a2aKey = await provisionA2aKey(home);
+    },
+  });
+
+  test('an administrator reads what the real routes wrote, and nobody else does', async () => {
+    const { actor } = row;
+    const owner = members ? 'team:admin' : 'anonymous:local';
+    const cancelled = await world().code(actor);
+    await world().operation(actor, 'pairing.cancel', { codeId: cancelled.codeId });
+    const issued = await world().code(actor);
+    const client = peer(world(), issued.scopeId);
+    await client.pair(issued.code);
+    const firstKey = client.key;
+    const stands = { count: 1, marker: crypto.randomUUID() };
+    const behind = { count: 1, marker: crypto.randomUUID() };
+    expect(await pluck(client.position(stands), 'json')).toEqual({ accepted: true });
+    expect(await pluck(client.position(behind), 'json')).toEqual({ accepted: false });
+    const nextKey = newKey();
+    expect(await pluck(client.rotate(nextKey), 'json')).toEqual({ ok: true });
+    expect(await pluck(world().revoke(client.installationId, actor), 'fault')).toBeUndefined();
+
+    const { installationId } = client;
+    const about = `worker:${installationId}`;
+    // The whole of every record: a field added to one fails here.
+    const expected = [
+      ['worker.code-created', `worker-code:${cancelled.codeId}`, { reason: 'requested' }],
+      ['worker.code-cancelled', `worker-code:${cancelled.codeId}`, { reason: 'requested' }],
+      ['worker.code-created', `worker-code:${issued.codeId}`, { reason: 'requested' }],
+      ['worker.paired', about, { installationId, reason: 'code' }],
+      ['worker.refused', about, { installationId, reason: 'old_copy' }],
+      ['worker.rotated', about, { installationId, reason: 'key' }],
+      ['worker.revoked', about, { installationId, reason: 'administrator' }],
+    ].map(([type, resource, detail]) => ({
+      sequence: expect.any(Number),
+      timestamp: expect.any(String),
+      type,
+      resource,
+      principal: owner,
+      detail,
+    }));
+    const administrators: Record<string, string>[] = members
+      ? [{ 'x-api-key': 'admin' }, { 'x-api-key': 'other-admin' }]
+      : [{}];
+    const record = (await world().record(installationId))!;
+    const secrets = [
+      cancelled.code,
+      issued.code,
+      firstKey.secret,
+      firstKey.keyId,
+      nextKey.secret,
+      nextKey.keyId,
+      SECRET_MARKER,
+      record.keyDigest,
+      client.attemptId,
+      stands.marker,
+      behind.marker,
+    ];
+    for (const headers of administrators) {
+      const read = await readAudit(world(), headers);
+      expect(read.records).toEqual(expected);
+      expect(read.total).toBe(expected.length);
+      const exported = await readAudit(world(), headers, 'jsonl');
+      for (const secret of secrets) {
+        expect(read.text).not.toContain(secret);
+        expect(exported.text).not.toContain(secret);
+      }
+    }
+
+    const others: [string, Record<string, string>][] = [
+      ['a Worker’s own key', proof(nextKey)],
+      ['an unknown key', { 'x-api-key': 'never-issued' }],
+      ['the A2A key', { 'x-api-key': a2aKey }],
+      ['the A2A key as a bearer', { authorization: `Bearer ${a2aKey}` }],
+      ...(members
+        ? ([
+            ['no credential', {}],
+            ['a member', { 'x-api-key': 'bob' }],
+            ['a service', { 'x-api-key': 'robot' }],
+          ] satisfies [string, Record<string, string>][])
+        : []),
+    ];
+    for (const [who, headers] of others) {
+      const read = await readAudit(world(), headers);
+      expect(read.records ?? [], who).toEqual([]);
+      expect(read.total ?? 0, who).toBe(0);
+      expect(read.text, who).not.toContain(installationId);
+      expect(read.text, who).not.toContain(issued.codeId);
+    }
+    expect(await pluck(readAudit(world(), { 'x-api-key': 'bob' }), 'status')).toBe(
+      members ? 200 : 401,
+    );
+
+    // The page words what an administrator was answered, not what a test made up.
+    const { records } = await readAudit(world(), administrators[0]!);
+    const refusal = records!.find(({ type }) => type === 'worker.refused');
+    const event = describeRecord(refusal!, NO_LOOKUPS);
+    expect(event).toMatchObject({
+      action: 'Refused a Worker’s old copy',
+      target: `Worker ${installationId.slice(0, 8)}`,
+      title: 'Interborough refused a Worker’s old copy',
+    });
+  });
+});
+
 describe('COR-3663: where a Worker’s home stands', () => {
   const world = shared();
   const at = (count: number, marker: string = crypto.randomUUID()) => ({ count, marker });
@@ -2164,6 +2308,16 @@ describe('COR-3663: where a Worker’s home stands', () => {
     ]) {
       notFound(await machine(world(), 'position', { ...body, ...other }, proof(client.key)));
     }
+    // Told consistently of its other spelling, the host still knows the pairing by one origin.
+    const spelled = `localhost:${world().port()}`;
+    notFound(
+      await machine(
+        world(),
+        'position',
+        { ...body, origin: `http://${spelled}` },
+        { ...proof(client.key), host: spelled },
+      ),
+    );
     expect(await kept(world(), key)).toBeNull();
     await world().revoke(client.installationId);
     expect(await pluck(client.position(at(1)), 'status')).toBe(404);

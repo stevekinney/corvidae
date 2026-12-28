@@ -106,16 +106,38 @@ describe('the words of each kind of record', () => {
     }
   });
 
-  test('a refused older copy of a Worker’s home says so, and its title names the Worker', () => {
-    const installationId = '0b8f2c1e-0000-4000-8000-000000000001';
-    const detail = { installationId, reason: 'old_copy' };
-    const event = worded({ type: 'worker.refused', principal: 'team:admin', detail });
-    expect([event.actor.name, event.action, event.target, event.title]).toEqual([
-      'Interborough',
-      'Refused an old copy of',
-      'Worker 0b8f2c1e',
-      'Interborough refused an old copy of Worker 0b8f2c1e',
-    ]);
+  // `worker-enrollment.test.ts` words a refusal the real host wrote and answered.
+  test('a refused older copy says what it did, what to do and where, and no other refusal does', () => {
+    const resource = 'worker:0b8f2c1e-0000-4000-8000-000000000001';
+    const pane = (reason: string) => {
+      const event = worded({ type: 'worker.refused', resource, detail: { reason } });
+      const { facts, links } = detailOf(event, LOOKUPS, event.at);
+      return {
+        title: event.title,
+        facts: facts.map(({ term, value }) => [term, 'text' in value ? value.text : undefined]),
+        links,
+      };
+    };
+    expect(pane('old_copy')).toEqual({
+      title: 'Interborough refused a Worker’s old copy',
+      facts: [
+        ['About', 'Worker 0b8f2c1e'],
+        [
+          'Effect',
+          'This copy is behind the Worker’s last run, so it was stopped before it could pay for a call twice.',
+        ],
+        [
+          'What to do',
+          'If this Worker is still running somewhere else, nothing. If not, remove its access, then follow the steps in its terminal to pair it again.',
+        ],
+      ],
+      links: [{ label: 'Open Workers', href: '/health/workers' }],
+    });
+    expect(pane('code_used')).toEqual({
+      title: 'Interborough refused a Worker',
+      facts: [['About', 'Worker 0b8f2c1e']],
+      links: [],
+    });
   });
 
   test('missed runs are counted, and one is singular', () => {

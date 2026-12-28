@@ -282,9 +282,13 @@ function settingsTarget(record: AuditRecord): string {
     : `${names.slice(0, 2).join(', ')} and ${String(names.length - 2)} more`;
 }
 
+/** Whether the host refused a Worker's home as an older copy (COR-3663). */
+export const isRefusedOldCopy = (record: AuditRecord): boolean =>
+  record.type === 'worker.refused' && text(record, 'reason') === 'old_copy';
+
 /** A record about one enrolled Worker, told apart by the start of its installation identifier. */
 function workerWording(record: AuditRecord, action: string): Wording {
-  const installationId = text(record, 'installationId') ?? splitResource(record.resource).id;
+  const installationId = text(record, 'installationId') ?? record.resource.replace(/^worker:/, '');
   return { action, target: AUDIT_EVENT_COPY.workerTarget(installationId) };
 }
 
@@ -481,13 +485,11 @@ function wordingOf(
       return workerWording(record, copy.changedWorkerKey);
     case 'worker.revoked':
       return workerWording(record, copy.revokedWorker);
-    case 'worker.refused': {
-      if (text(record, 'reason') !== 'old_copy') return workerWording(record, copy.refusedWorker);
-      const worded = workerWording(record, copy.refusedOldCopy);
-      // The pane shows its title apart from the target, so the sentence ends with it here.
-      const sentence = `${lowerFirst(worded.action)} ${worded.target}`;
-      return { ...worded, title: `${copy.host} ${sentence}` };
-    }
+    case 'worker.refused':
+      return workerWording(
+        record,
+        isRefusedOldCopy(record) ? copy.refusedOldCopy : copy.refusedWorker,
+      );
     default:
       return undefined;
   }
