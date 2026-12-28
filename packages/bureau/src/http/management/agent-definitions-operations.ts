@@ -80,6 +80,7 @@ import {
   type AgentFileDefinition,
   type AgentFileDefinitionInput,
 } from '../../agent-file.ts';
+import type { AgentFileCreateOptions } from '../../agent-file-writer.ts';
 import { auditTrailAgentOwnerId } from '../../audit-trail.ts';
 import type { BureauAgents } from '../../bureau-types/tasks.ts';
 import { TOOL_APPROVAL_MODES } from '../../tool-approval.ts';
@@ -784,7 +785,33 @@ async function audit(
   });
 }
 
-const createInput = z.object({ id: agentIdentifier, definition: definitionInputSchema });
+const createInput = z.object({
+  id: agentIdentifier,
+  definition: definitionInputSchema,
+  /** Never stored. A source the caller cannot read is answered exactly as one that does not exist. */
+  copyOf: agentIdentifier
+    .optional()
+    .describe(
+      'The identifier of the agent this definition is a copy of, which is not stored. A copy of a Codex agent that keeps its `codex.billing` is saved while Codex uses the other payer. A source that is missing, that the caller cannot read, or that names another `billing` changes nothing.',
+    ),
+});
+
+/**
+ * COR-3265 — the source of a copy as the writer takes it, or nothing for one the caller could not
+ * read through `bureau.agents.definitions.get`: the create then answers as for a missing one, so it
+ * never says that an agent exists or who pays for it.
+ */
+async function readableSource(
+  host: BureauAgentDefinitionsOperationHost,
+  principal: Principal,
+  copyOf: string | undefined,
+): Promise<Pick<AgentFileCreateOptions, 'copyOf' | 'hides'>> {
+  if (copyOf === undefined || !mayAccess(host, principal, 'bureau.agents:read')) return {};
+  // A code agent's own definition is what a read answers, never a same-named file beside it.
+  const listed = host.agentDefinitions.agents.list().find((listing) => listing.id === copyOf);
+  if (listed?.source !== 'file') return {};
+  return { copyOf, hides: await host.hiddenModels(principal) };
+}
 
 export const agentDefinitionsCreateOperation = defineOperation<
   typeof createInput,
@@ -796,7 +823,7 @@ export const agentDefinitionsCreateOperation = defineOperation<
   mcpExposable: false,
   summary: 'Create an agent definition',
   description:
-    'Writes a new agent file for `id`, the agent’s identifier: a lowercase letter or digit, then lowercase letters, digits, and hyphens, ending in a letter or digit. A caller derives it from the agent’s name; the name is only a label. `definition` is the file’s frontmatter (`name`, `description`, `model` written `<provider>/<model-or-alias>`, `effort`, `tools`, `card`, `a2a`, `limits`, `retry`, `compaction`, `references`, `guardrails`, `escalations`, `interceptors`, `approvals`) and its body (`instructions`). A new agent does not opt into A2A unless `a2a` is `true`. The file is written to a temporary file and renamed into place, and the agent is in the catalog before the call returns. Requires `bureau.agents:write` unless the caller owns the deployment’s agents. A taken identifier, including the key of a code-defined agent, is a `Conflict`; a definition that would not load is `Unprocessable`, and nothing is written. A `model` or `models` entry that the `modelPolicy` deployment or Bureau layer forbids is `Unprocessable` with the reason `model-policy-denied`, its issue naming `model` or `models.<index>`. An `effort` the `model` does not support (a tier outside its portable tiers) is `Unprocessable` with the reason `effort-not-supported`, its issue naming `effort`.',
+    'Writes a new agent file for `id`, the agent’s identifier: a lowercase letter or digit, then lowercase letters, digits, and hyphens, ending in a letter or digit. A caller derives it from the agent’s name; the name is only a label. `definition` is the file’s frontmatter (`name`, `description`, `model` written `<provider>/<model-or-alias>`, `effort`, `tools`, `card`, `a2a`, `limits`, `retry`, `compaction`, `references`, `guardrails`, `escalations`, `interceptors`, `approvals`) and its body (`instructions`). A new agent does not opt into A2A unless `a2a` is `true`. A Codex agent whose `codex` names no `billing` is written with the payer Codex uses now (`plan` or `api-key`); one that names a payer Codex does not use is `Unprocessable` with the reason `needs-setup`, unless it is the payer the agent named by `copyOf` already has. The file is written to a temporary file and renamed into place, and the agent is in the catalog before the call returns. Requires `bureau.agents:write` unless the caller owns the deployment’s agents. A taken identifier, including the key of a code-defined agent, is a `Conflict`; a definition that would not load is `Unprocessable`, and nothing is written. A `model` or `models` entry that the `modelPolicy` deployment or Bureau layer forbids is `Unprocessable` with the reason `model-policy-denied`, its issue naming `model` or `models.<index>`. An `effort` the `model` does not support (a tier outside its portable tiers) is `Unprocessable` with the reason `effort-not-supported`, its issue naming `effort`.',
   destructive: true,
   tags: ['Agents'],
   inputSchema: createInput,
@@ -818,6 +845,7 @@ export const agentDefinitionsCreateOperation = defineOperation<
       await refuseHiddenModel(host, principal, input.definition.model);
       const result = await definitions.agents.create(input.id, definitionOf(input.definition), {
         savedBy: ownerOfPrincipal(principal),
+        ...(await readableSource(host, principal, input.copyOf)),
       });
       await audit(host, principal, 'agent.created', result);
       return result;
@@ -965,7 +993,7 @@ export const agentDefinitionsUpdateOperation = defineOperation<
   mcpExposable: false,
   summary: 'Replace an agent definition',
   description:
-    'Replaces the agent file for `id` with `definition`, if it still hashes to `expectedHash` (the `hash` a read returned). Frontmatter keys Bureau does not know stay in the file, and an omitted `effort`, `skills`, `a2a`, `limits`, `retry`, `compaction`, `references`, `guardrails`, `escalations`, `interceptors` or `approvals` keeps the file’s value, and a `limits` that omits `steps`, `cost` or `tools` keeps that limit (`null` removes any but `a2a`). An `effort` the `model` does not support, including a kept one after a change of `model`, is refused `Unprocessable` with the reason `effort-not-supported`. A `skills` entry the file does not already list must be a skill the deployment can grant: one from a source it does not trust, or one its catalog lacks, is refused `Unprocessable` with the reason `skill-not-grantable`. A `model` or `models` entry the `modelPolicy` deployment or Bureau layer forbids is refused `Unprocessable` with the reason `model-policy-denied`, though the file already names it: an update that keeps a model the policy has since come to forbid is refused, and one that changes it saves. A `definition` that omits `models` removes the file’s list, as omitting `tools` removes its tools. A file that changed since is a `StaleRevision` fault whose `currentRevision` is the hash now on disk, and nothing is written. A definition that changes nothing writes nothing and returns the same hash. A run in progress keeps the definition it started with. Requires `bureau.agents:write` unless the caller owns the deployment’s agents; anyone else is answered `NotFound`, as is an update of a code-defined key, before any file is read.',
+    'Replaces the agent file for `id` with `definition`, if it still hashes to `expectedHash` (the `hash` a read returned). Frontmatter keys Bureau does not know stay in the file, and an omitted `effort`, `skills`, `a2a`, `limits`, `retry`, `compaction`, `references`, `guardrails`, `escalations`, `interceptors` or `approvals` keeps the file’s value, and a `limits` that omits `steps`, `cost` or `tools` keeps that limit (`null` removes any but `a2a`). An omitted `codex` keeps the file’s, and a `codex` that omits `billing` keeps the file’s payer; a changed `billing` that is not the payer Codex uses now is refused `Unprocessable` with the reason `needs-setup`, while a kept one is saved. An `effort` the `model` does not support, including a kept one after a change of `model`, is refused `Unprocessable` with the reason `effort-not-supported`. A `skills` entry the file does not already list must be a skill the deployment can grant: one from a source it does not trust, or one its catalog lacks, is refused `Unprocessable` with the reason `skill-not-grantable`. A `model` or `models` entry the `modelPolicy` deployment or Bureau layer forbids is refused `Unprocessable` with the reason `model-policy-denied`, though the file already names it: an update that keeps a model the policy has since come to forbid is refused, and one that changes it saves. A `definition` that omits `models` removes the file’s list, as omitting `tools` removes its tools. A file that changed since is a `StaleRevision` fault whose `currentRevision` is the hash now on disk, and nothing is written. A definition that changes nothing writes nothing and returns the same hash. A run in progress keeps the definition it started with. Requires `bureau.agents:write` unless the caller owns the deployment’s agents; anyone else is answered `NotFound`, as is an update of a code-defined key, before any file is read.',
   destructive: true,
   tags: ['Agents'],
   inputSchema: updateInput,

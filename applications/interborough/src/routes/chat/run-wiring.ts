@@ -1119,6 +1119,8 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
   /** The start the mount has not answered, so a retry of the same request is the same run. */
   let unanswered: { readonly fingerprint: string; readonly runId: string } | undefined;
   let attached: AsyncGenerator<unknown> | undefined;
+  /** Ends the read of the attached run, so that a Stop need not wait for the run's next event. */
+  let attachedReader = new AbortController();
   let lastAttachCursor: string | undefined;
   let attachGeneration = 0;
   let detached = false;
@@ -1647,7 +1649,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     const attachedStream = attached;
     attached = undefined;
     // Only a start has a fetch of its own for a Stop to wait on; an attach reads a stream the page
-    // opened earlier, under a signal of its own.
+    // opened earlier, whose run already has a name, so a Stop lets go of it at once.
     let gate: FirstEventGate | undefined;
     let opened: { events: AsyncIterable<unknown>; answerRowIds: ReadonlySet<string> };
     if (attachedStream === undefined) {
@@ -1660,6 +1662,10 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       }
       opened = start;
     } else {
+      const reader = attachedReader;
+      const letGo = () => reader.abort();
+      if (request.signal.aborted) letGo();
+      else request.signal.addEventListener('abort', letGo, { once: true });
       opened = { events: attachedStream, answerRowIds: new Set() };
     }
     const generation = ++transportGeneration;
@@ -1712,6 +1718,12 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     },
     async attach(threadId, signal) {
       const current = ++attachGeneration;
+      // One signal of the reader's own, ended by the caller's too. Safari collects the signal
+      // `AbortSignal.any` makes once nothing else holds it, and then ending either ends no read.
+      const reader = new AbortController();
+      attachedReader = reader;
+      if (signal?.aborted) reader.abort(signal.reason);
+      signal?.addEventListener('abort', () => reader.abort(signal.reason), { once: true });
       const events = readEvents(
         () =>
           send(`${AG_UI_PATH}/threads/${encodeURIComponent(threadId)}/run`, {
@@ -1719,7 +1731,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
               accept: 'text/event-stream',
               ...(lastAttachCursor === undefined ? {} : { 'Last-Event-ID': lastAttachCursor }),
             },
-            ...(signal === undefined ? {} : { signal }),
+            signal: reader.signal,
           }),
         {
           onCursor: (cursor) => {

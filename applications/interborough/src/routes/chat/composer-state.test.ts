@@ -84,6 +84,22 @@ describe('a blocked composer', () => {
     ).toEqual({ kind: 'blocked', reason: 'Not here.', tone: 'info' });
   });
 
+  test('warns that the agent needs setup first (COR-3265), with where to do it before New chat', () => {
+    const setup = { label: 'Open model settings', href: '/settings/models' };
+    const refused = { reason: 'Sign in.', newChat: true, setup };
+    expect(composerStatusOf(facts({ noProvider: true, refused }))).toEqual({
+      kind: 'blocked',
+      reason: 'Sign in.',
+      action: setup,
+      link: { label: 'New chat', href: '/chats/new' },
+    });
+    expect(composerStatusOf(facts({ refused: { ...refused, newChat: false } }))).toEqual({
+      kind: 'blocked',
+      reason: 'Sign in.',
+      action: setup,
+    });
+  });
+
   test('says no agent can create workflows once, with a link to Agents', () => {
     expect(
       composerStatusOf(facts({ noWorkflowAgent: true, agentsHref: '/agents', noProvider: true })),

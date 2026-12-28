@@ -63,9 +63,11 @@
      * the host has not said. None connected blocks the composer; one connected is "Provider connected".
      */
     providers: readonly { readonly connected: boolean }[] | undefined;
+    /** Codex isn't using the account this agent names, so no connected provider answers it (COR-3265). */
+    payerMissing?: boolean;
   }
 
-  let { editor, open = $bindable(), placement, providers }: Props = $props();
+  let { editor, open = $bindable(), placement, providers, payerMissing = false }: Props = $props();
 
   const copy = AGENT_EDITOR_COPY.try;
   const connection = getConnection();
@@ -83,7 +85,7 @@
     providers !== undefined && !providers.some((provider) => provider.connected),
   );
   const providerConnected = $derived(
-    providers !== undefined && providers.some((provider) => provider.connected),
+    !payerMissing && providers !== undefined && providers.some((provider) => provider.connected),
   );
   const composerStatus = $derived(
     composerStatusOf({

@@ -417,6 +417,14 @@ export function createMaintenance<D extends AgentDefinitions>(
         return status === 'running' || status === 'aborting';
       },
       durableState: async (reference) => {
+        // COR-3265: an external run is on no engine. Its task says whether it still runs, here or in
+        // another process, or waits to be rejoined.
+        const task = await core.tasks.record(reference.runId);
+        if (task?.external === true) {
+          return task.settled === undefined
+            ? { kind: 'active' }
+            : { kind: 'ended', at: task.settled.at };
+        }
         // Without a durable engine nothing outlives the process, so a reference from before this
         // Bureau was built belongs to a run no one can resume.
         if (!runtime.durable) {
