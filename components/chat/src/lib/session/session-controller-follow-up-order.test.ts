@@ -7,6 +7,13 @@ import {
 } from './session-controller-run-input-test-support.ts';
 import type { ChatStreamEvent } from './stream-event-codec.ts';
 
+/** A frame as the test writes it, before the stream numbers it. */
+type Frame = ChatStreamEvent extends infer Event
+  ? Event extends ChatStreamEvent
+    ? Omit<Event, 'wireVersion' | 'sequence'>
+    : never
+  : never;
+
 /** A turn's stream the test writes to frame by frame, as a run does. */
 function liveStream() {
   const queued: ChatStreamEvent[] = [];
@@ -27,10 +34,14 @@ function liveStream() {
   };
   return {
     events,
-    async write(...frames: ChatStreamEvent[]): Promise<void> {
+    async write(...frames: Frame[]): Promise<void> {
       // Step frames are part of the versioned envelope, which numbers every frame.
       queued.push(
-        ...frames.map((frame) => ({ ...frame, wireVersion: 2 as const, sequence: sequence++ })),
+        ...frames.map(
+          (frame) =>
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the envelope is what a frame lacks
+            ({ ...frame, wireVersion: 2, sequence: sequence++ }) as ChatStreamEvent,
+        ),
       );
       signal();
       await settle();
@@ -43,17 +54,17 @@ function liveStream() {
   };
 }
 
-const step = (index: number, text?: string): ChatStreamEvent[] => [
+const step = (index: number, text?: string): Frame[] => [
   { type: 'assistant.step.started', step: index, messageId: `reply-${index}` },
   ...(text === undefined
     ? []
     : ([
         { type: 'text', text },
         { type: 'assistant.step.completed', step: index, messageId: `reply-${index}` },
-      ] satisfies ChatStreamEvent[])),
+      ] satisfies Frame[])),
 ];
-const call: ChatStreamEvent = { type: 'tool_call', id: 'call', name: 'read', arguments: {} };
-const result: ChatStreamEvent = {
+const call: Frame = { type: 'tool_call', id: 'call', name: 'read', arguments: {} };
+const result: Frame = {
   type: 'tool_result',
   callId: 'call',
   outcome: 'success',

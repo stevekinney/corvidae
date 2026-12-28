@@ -333,7 +333,10 @@ export type ChatSessionController = {
    * The host's word that its run took these follow-ups (by row id) into the
    * conversation, as when its server announces the step that took them. Each
    * row reads as a sent message from then on, Remove no longer applies, and the
-   * run's end does not resend it. Ids the controller is not holding are ignored.
+   * run's end does not resend it. Unless an answer is already being drawn, the
+   * rows also move after everything drawn so far, ahead of the answer to them,
+   * so call this before the first frame of the step that took them. Ids the
+   * controller is not holding are ignored.
    */
   markFollowUpsDelivered: (messageIds: Iterable<string>) => void;
   /**

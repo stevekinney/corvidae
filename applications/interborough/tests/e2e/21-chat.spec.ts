@@ -73,13 +73,11 @@ async function idleBarrierSession(
   return threadId;
 }
 
-/** The transcript's text, so the order of what it shows can be asserted. */
+/**
+ * The transcript's text, so the order of what it shows can be asserted. Take every position from
+ * one read: the header's lines go as a run ends, which moves everything below them (COR-3678).
+ */
 const transcript = (page: Page) => page.locator('[data-session]');
-
-async function indexIn(page: Page, text: string): Promise<number> {
-  const content = (await transcript(page).textContent()) ?? '';
-  return content.indexOf(text);
-}
 
 test.describe('a session', () => {
   test('answers a message and shows the header once', async ({ page, request }) => {
@@ -300,8 +298,10 @@ test.describe('a follow-up sent while the run is going', () => {
     await releaseBarrier(request);
 
     await expect(conversation(page).getByText(FOLLOW_UP_REPLY)).toBeVisible();
-    expect(await indexIn(page, FIRST_REPLY)).toBeLessThan(await indexIn(page, 'Also this'));
-    expect(await indexIn(page, 'Also this')).toBeLessThan(await indexIn(page, FOLLOW_UP_REPLY));
+    // The seeding turn said the same first reply, so the run's own is the last one.
+    const content = (await transcript(page).textContent()) ?? '';
+    expect(content.lastIndexOf(FIRST_REPLY)).toBeLessThan(content.indexOf('Also this'));
+    expect(content.indexOf('Also this')).toBeLessThan(content.indexOf(FOLLOW_UP_REPLY));
     await expect(conversation(page).getByText('Also this')).toHaveCount(1);
   });
 
@@ -324,7 +324,7 @@ test.describe('a follow-up sent while the run is going', () => {
     await expect(conversation(page).getByText(FIRST_REPLY)).toHaveCount(3);
     await expect(conversation(page).getByText('Also this')).toHaveCount(1);
     const content = (await transcript(page).textContent()) ?? '';
-    expect(await indexIn(page, 'Also this')).toBeLessThan(content.lastIndexOf(FIRST_REPLY));
+    expect(content.indexOf('Also this')).toBeLessThan(content.lastIndexOf(FIRST_REPLY));
   });
 
   test('is marked failed with a retry when this client stopped the run, and retrying sends it as a turn', async ({
