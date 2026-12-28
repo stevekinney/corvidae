@@ -38,6 +38,9 @@
     readonly workers: readonly WorkerSummary[];
     /** The pairing records, to say whose a deployment is, or `undefined` until they are read. */
     readonly pairedWorkers?: readonly EnrolledWorker[] | undefined;
+    /** The deployment a person asked for by name, whose heading takes focus once. */
+    readonly requested?: string | undefined;
+    readonly onRequestMet?: (() => void) | undefined;
     readonly adminGate: ScopeGate;
     readonly now: number;
     readonly onSetRouting: (deploymentName: string) => void;
@@ -55,6 +58,8 @@
     overviews,
     workers,
     pairedWorkers,
+    requested,
+    onRequestMet,
     adminGate,
     now,
     onSetRouting,
@@ -63,6 +68,21 @@
     onResume,
     onRemove,
   }: DeploymentVersionsViewProps = $props();
+
+  let list = $state<HTMLElement>();
+  // Once, and for a deployment that isn't listed too, so a later answer never moves the focus of a
+  // person who has gone on.
+  $effect(() => {
+    if (requested === undefined) return;
+    const heading = [...(list?.children ?? [])]
+      .find((card) => card instanceof HTMLElement && card.dataset['deployment'] === requested)
+      ?.querySelector<HTMLElement>('h3');
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+    onRequestMet?.();
+  });
 
   const ROLE_LABEL = { current: 'Current', ramping: 'Ramping', none: '' } as const;
 </script>
@@ -75,18 +95,23 @@
     description="No worker has registered a deployment build with this server yet. Builds appear here once a worker with a deploymentName and buildId connects."
   />
 {:else}
-  <div class="weft-deployments">
+  <div class="weft-deployments" bind:this={list}>
     {#each overviews as overview, index (overview.deploymentName)}
       {@const routing = overview.routing}
       {@const visible = overview.versions.filter((version) => version.state !== 'removed')}
       {@const removed = overview.versions.length - visible.length}
       {const owner = $derived(deploymentOwner(overview.deploymentName, pairedWorkers))}
-      <section class="weft-workers-panel weft-deployment" aria-label={overview.deploymentName}>
+      {const named = $derived(owner !== undefined && owner.name !== '')}
+      <section
+        class="weft-workers-panel weft-deployment"
+        data-deployment={overview.deploymentName}
+        aria-label={named ? `${owner?.name}, ${overview.deploymentName}` : overview.deploymentName}
+      >
         <div class="weft-deployment__bar">
           <SectionHeading
             level={3}
-            title={overview.deploymentName}
-            {...owner === undefined ? {} : { description: owner }}
+            title={owner?.name || overview.deploymentName}
+            {...owner === undefined ? {} : { description: owner.standing }}
           >
             {#snippet actions()}
               {#if adminGate.disabled}
@@ -107,6 +132,9 @@
         </div>
 
         <div class="weft-deployment__body">
+          {#if named}
+            <p class="weft-workers-mono weft-deployment__name">{overview.deploymentName}</p>
+          {/if}
           {#if routing === null}
             <EmptyState
               kind="first-use"

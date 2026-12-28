@@ -185,8 +185,9 @@ export function confirmationText(installationId: string): string {
   return installationId.slice(0, 8);
 }
 
-/** The action a row offers. */
+/** The actions a row offers. */
 export const REMOVE_ACCESS_ACTION = 'remove-access';
+export const OPEN_DEPLOYMENT_ACTION = 'open-deployment';
 
 /**
  * The words of the shared list that this section says its own way. The list draws no time a row
@@ -207,13 +208,21 @@ const tone = {
 
 /**
  * The rows, working ones first. `removeAccess` is the action each Worker that still has access
- * offers; without it the rows offer none. A row leaves out where the Worker is, which is said once
- * above the list, and says when it was last seen only of one that has access and isn't connected.
+ * offers, and `openDeployment` the one of each that waits for an operator; a row offers neither that
+ * isn't given. A row leaves out where the Worker is, which is said once above the list, and says
+ * when it was last seen only of one that has access and isn't connected.
  */
 export function pairedWorkerRows(
   workers: readonly EnrolledWorker[],
   removeAccess: WorkerAction | undefined,
+  openDeployment?: WorkerAction,
 ): WorkerPresentation[] {
+  const actionsOf = ({ state, presence }: EnrolledWorker): WorkerAction[] => [
+    ...(openDeployment !== undefined && state === 'active' && presence?.state === 'draining'
+      ? [openDeployment]
+      : []),
+    ...(removeAccess !== undefined && state !== 'revoked' ? [removeAccess] : []),
+  ];
   return workers
     .toSorted(
       (one, other) =>
@@ -225,9 +234,7 @@ export function pairedWorkerRows(
       id: worker.installationId,
       name: worker.label,
       ...rowStanding(worker),
-      ...(removeAccess === undefined || worker.state === 'revoked'
-        ? {}
-        : { actions: [removeAccess] }),
+      actions: actionsOf(worker),
     }));
 }
 
@@ -263,19 +270,36 @@ export function anyOffline(workers: readonly EnrolledWorker[]): boolean {
 }
 
 /**
- * Whose deployment this is, in the words of the pairing records, or `undefined` for one that is no
- * paired Worker's own, and until the records are read.
+ * Whether a paired Worker may have left a deployment behind: it has connected, or its access is gone,
+ * after which nothing in its record says whether it ever did. Weft's own list can't answer this,
+ * because a server that restarts forgets its sessions and keeps their deployments.
+ */
+export function anyDeployed(workers: readonly EnrolledWorker[]): boolean {
+  return workers.some(
+    ({ state, presence }) =>
+      state === 'revoked' ||
+      (presence !== undefined &&
+        (presence.state !== 'offline' || presence.lastSeenAt !== undefined)),
+  );
+}
+
+/**
+ * Whose deployment this is, by the pairing records: the Worker's name, blank when there is none to
+ * show, and whether it is still paired. `undefined` for a deployment that is no paired Worker's own,
+ * and until the records are read.
  */
 export function deploymentOwner(
   deploymentName: string,
   workers: readonly EnrolledWorker[] | undefined,
-): string | undefined {
+): { readonly name: string; readonly standing: string } | undefined {
   const installationId = installationOfDeployment(deploymentName);
   if (installationId === undefined || workers === undefined) return undefined;
   const words = PAIRED_WORKER_COPY.deployment;
   const owner = workers.find((worker) => worker.installationId === installationId);
-  if (owner === undefined || owner.label === '') return words.unknown;
-  return owner.state === 'revoked' ? words.removed(owner.label) : words.paired(owner.label);
+  return {
+    name: owner?.label.trim() ?? '',
+    standing: owner === undefined || owner.state === 'revoked' ? words.removed : words.paired,
+  };
 }
 
 const list = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });

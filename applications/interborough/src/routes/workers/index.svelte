@@ -47,6 +47,7 @@
   import { getClient } from '~/src/lib/client.ts';
   import { combinePages } from '~/src/lib/combine-pages.ts';
   import { faultTreatment } from '~/src/lib/faults.ts';
+  import { personalDeployment } from '~/src/lib/personal-queue.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import {
@@ -96,7 +97,7 @@
   import type { WorkerManifestDiagnostics } from './worker-manifest-diagnostics.ts';
   import WorkerDiagnosticsSection from './worker-diagnostics-section.svelte';
   import WorkersEmpty from './workers-empty.svelte';
-  import type { EnrolledWorker, PairedStanding } from './paired-workers-data.ts';
+  import { anyDeployed, type EnrolledWorker, type PairedStanding } from './paired-workers-data.ts';
   import PairedWorkersSection from './paired-workers-section.svelte';
   import WorkersLiveStatus from './workers-live-status.svelte';
   import {
@@ -668,6 +669,29 @@
   const settling = $derived(
     !locked && !loadStopped && (fleetSettling || (inProcessOnly && paired === 'reading')),
   );
+  // The sentence is about ordinary Workers alone. A paired Worker has a deployment that an operator
+  // drains and resumes, so Advanced goes by it too, or a drained one could never be resumed.
+  const advancedShown = $derived(
+    !locked &&
+      !fleetSettling &&
+      (!inProcessOnly ||
+        (workersQuery.data !== undefined &&
+          workersQuery.data.whole.items.length + workersQuery.data.whole.deployments.length > 0) ||
+        anyDeployed(pairedWorkers ?? [])),
+  );
+  /** The deployment asked for by name, until the Deployments tab has moved to it. */
+  let requestedDeployment = $state<string | undefined>(
+    router.search.get('deployment') ?? undefined,
+  );
+  function openDeployment(installationId: string): void {
+    const deployment = personalDeployment(installationId);
+    router.navigate(
+      `/health/workers?${new URLSearchParams({ tab: 'deployments', deployment }).toString()}`,
+    );
+    // The address may be the one that is open already, with Advanced closed since.
+    advancedOpen = true;
+    requestedDeployment = deployment;
+  }
   const fleetError = $derived(workersQuery.error ?? null);
   const queuesError = $derived(queuesQuery.error ?? null);
   const diagnosticsLoading = $derived(diagnosticsTabQuery.isPending);
@@ -771,10 +795,11 @@
         above={settling ? 'loading' : inProcessOnly && !locked ? 'empty' : 'other'}
         bind:standing={paired}
         bind:records={pairedWorkers}
+        onOpenDeployment={advancedShown && !adminGate.disabled ? openDeployment : undefined}
       />
     {/key}
 
-    {#if !locked && !fleetSettling && !inProcessOnly}
+    {#if advancedShown}
       <Collapsible
         lazy
         open={advancedOpen}
@@ -792,9 +817,7 @@
         {/snippet}
         {#if advancedOpen}
           <div class="ib-workers-advanced__body">
-            {#if !inProcessOnly}
-              <WorkersLiveStatus {locked} longPollWorkers={longPollWorkerCount} />
-            {/if}
+            <WorkersLiveStatus {locked} longPollWorkers={longPollWorkerCount} />
             {#if openWorker !== undefined}
               <WorkerTechnicalDetails
                 worker={openWorker}
@@ -812,7 +835,7 @@
               >
                 {#snippet deployment(deploymentName)}
                   <DeploymentsPanel
-                    workers={workersQuery.data?.everyWorker ?? []}
+                    workers={workersQuery.data?.whole.items ?? []}
                     {deploymentName}
                   />
                 {/snippet}
@@ -948,7 +971,12 @@
               </TabPanel>
 
               <TabPanel lazy value="deployments">
-                <DeploymentsPanel workers={workersQuery.data?.everyWorker ?? []} {pairedWorkers} />
+                <DeploymentsPanel
+                  workers={workersQuery.data?.whole.items ?? []}
+                  {pairedWorkers}
+                  requested={requestedDeployment}
+                  onRequestMet={() => (requestedDeployment = undefined)}
+                />
               </TabPanel>
 
               <TabPanel lazy value="conformance">

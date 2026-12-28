@@ -186,8 +186,11 @@ const onPersonalQueue = ({ queue }: { readonly queue: string }) =>
 
 /** What the page draws of the fleet. */
 type WorkersPageFleet = WorkersListOutput & {
-  /** Paired Workers too, for what goes by who is really connected: whether a build is in use. */
-  readonly everyWorker: WorkersListOutput['items'];
+  /**
+   * As Weft lists it, paired Workers too, for what goes by who is really there: whether a build is in
+   * use, and whether there is anything to operate.
+   */
+  readonly whole: WorkersListOutput;
 };
 
 /**
@@ -200,7 +203,7 @@ const fleetOfPage = (fleet: WorkersListOutput): WorkersPageFleet => ({
   deployments: fleet.deployments.filter(
     ({ deploymentName }) => installationOfDeployment(deploymentName ?? '') === undefined,
   ),
-  everyWorker: fleet.items,
+  whole: fleet,
 });
 
 /** The queues without a paired Worker's own, unless one has a task on it to show. */

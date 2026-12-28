@@ -735,6 +735,10 @@
   overflow-wrap: anywhere;
 }
 
+.weft-deployment__name {
+  margin: 0;
+}
+
 .weft-deployment__note,
 .weft-bucket-explainer__answer {
   margin: 0;

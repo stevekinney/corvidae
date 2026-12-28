@@ -99,8 +99,8 @@ export function removalBlockedReason(
   }
   if (fleet.workers > 0) {
     return fleet.workers === 1
-      ? `1 connected worker still reports build ${label}. Drain it and let it disconnect first.`
-      : `${fleet.workers} connected workers still report build ${label}. Drain them and let them disconnect first.`;
+      ? '1 connected Worker still uses this build. Drain it and let it disconnect first.'
+      : `${fleet.workers} connected Workers still use this build. Drain them and let them disconnect first.`;
   }
   return undefined;
 }

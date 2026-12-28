@@ -224,10 +224,10 @@ export const PAIRED_WORKER_COPY = {
     "Programs you paired on Interborough's computer. Interborough doesn't send them work yet.",
   /** Under the heading of a deployment that is one Worker's own, by whether it is still paired. */
   deployment: {
-    paired: (name: string): string => `${name} runs this. See it in Paired Workers, above.`,
-    removed: (name: string): string => `${name} ran this. No longer paired.`,
-    unknown: 'No longer paired.',
+    paired: 'Paired Worker. See it in Paired Workers, above.',
+    removed: 'No longer paired.',
   },
+  openDeployment: 'Open deployment',
   pair: 'Pair a Worker',
   removeAccess: 'Remove access',
   tryAgain: 'Try again',

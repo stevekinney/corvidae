@@ -23,39 +23,45 @@
 
 <section class="weft-workers-panel weft-verification-commands" aria-labelledby={headingId}>
   <h3 id={headingId} class="weft-workers-panel__title">Verify from the command line</h3>
-  <p class="weft-verification-commands__note">
-    Save the registry snapshot as <code>{commands.registryFile}</code> and the worker manifest as
-    <code>{commands.manifestFile}</code>, then run either command. <code>weft worker verify</code>
-    also checks each activity's contract hash.
-  </p>
+  <div class="weft-verification-commands__body">
+    <p class="weft-verification-commands__note">
+      Save the registry snapshot as <code>{commands.registryFile}</code> and the worker manifest as
+      <code>{commands.manifestFile}</code>, then run either command. <code>weft worker verify</code>
+      also checks each activity's contract hash.
+    </p>
 
-  <div class="weft-verification-commands__row">
-    <span class="weft-verification-commands__label">Generate registry types</span>
-    <CopyButton
-      value={commands.codegen}
-      label="Copy weft codegen command"
-      copiedLabel="weft codegen command copied"
-    />
-  </div>
-  <pre class="weft-verification-commands__command"><code>{commands.codegen}</code></pre>
+    <div class="weft-verification-commands__row">
+      <span class="weft-verification-commands__label">Generate registry types</span>
+      <CopyButton
+        value={commands.codegen}
+        label="Copy weft codegen command"
+        copiedLabel="weft codegen command copied"
+      />
+    </div>
+    <pre class="weft-verification-commands__command"><code>{commands.codegen}</code></pre>
 
-  <div class="weft-verification-commands__row">
-    <span class="weft-verification-commands__label">Verify the worker manifest</span>
-    <CopyButton
-      value={commands.workerVerify}
-      label="Copy weft worker verify command"
-      copiedLabel="weft worker verify command copied"
-    />
+    <div class="weft-verification-commands__row">
+      <span class="weft-verification-commands__label">Verify the worker manifest</span>
+      <CopyButton
+        value={commands.workerVerify}
+        label="Copy weft worker verify command"
+        copiedLabel="weft worker verify command copied"
+      />
+    </div>
+    <pre class="weft-verification-commands__command"><code>{commands.workerVerify}</code></pre>
   </div>
-  <pre class="weft-verification-commands__command"><code>{commands.workerVerify}</code></pre>
 </section>
 
 <style>
   .weft-verification-commands {
+    min-width: 0;
+  }
+
+  .weft-verification-commands__body {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    min-width: 0;
+    gap: var(--cinder-space-2);
+    padding: var(--cinder-density-pad-block) var(--cinder-density-pad-inline);
   }
 
   .weft-verification-commands__note {

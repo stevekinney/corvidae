@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { inheritedEnvironment } from '~/scripts/environment-configuration.ts';
-import { E2E_FLEET_WORKER_ID, E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { E2E_FLEET_WORKER_ID, E2E_PLUGIN_PAGES_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import {
   openPairingState,
@@ -119,6 +119,13 @@ async function installWorker() {
 }
 
 const dialog = (page: Page) => page.getByRole('dialog');
+
+/** The card of a paired Worker's own deployment, in the Deployments tab. */
+const deploymentCard = (page: Page, name: string, installationId: string) =>
+  page.getByRole('region', {
+    name: `${name}, corvidae-personal-worker.${installationId}`,
+    exact: true,
+  });
 
 /**
  * Takes the pairing off the page: reads it and blacks the code out of what is drawn in the same
@@ -325,13 +332,11 @@ test.describe('personal worker enrollment', () => {
 
       // Its build counts it, because a build in use must not look like one that can be removed.
       await page.goto('/health/workers?tab=deployments');
-      const deployment = page.getByRole('region', {
-        name: `corvidae-personal-worker.${installationId}`,
-        exact: true,
-      });
-      await expect(deployment).toContainText(
-        `${E2E_FLEET_WORKER_ID} runs this. See it in Paired Workers, above.`,
-      );
+      const deployment = deploymentCard(page, E2E_FLEET_WORKER_ID, installationId);
+      await expect(
+        deployment.getByRole('heading', { level: 3, name: E2E_FLEET_WORKER_ID, exact: true }),
+      ).toBeVisible();
+      await expect(deployment).toContainText('Paired Worker. See it in Paired Workers, above.');
       await expect(deployment.getByRole('row').last()).toContainText('1 worker, 0/1 in flight');
 
       await running.stop();
@@ -339,6 +344,64 @@ test.describe('personal worker enrollment', () => {
       await expect(row).toContainText('Offline');
       await expect(row).toContainText('Last seen');
       await expect(rows).toHaveCount(before.rows);
+    } finally {
+      await running?.stop();
+      await worker.remove();
+    }
+  });
+});
+
+test.describe('personal worker enrollment, with no other Worker', () => {
+  // A host of its own, where nothing else ever connects a Worker or opens this page.
+  test.use({ baseURL: E2E_PLUGIN_PAGES_URL });
+
+  test('an operator drains the only Worker, reloads the page and resumes it', async ({
+    page,
+    checkA11y,
+  }) => {
+    const worker = await installWorker();
+    let running: Awaited<ReturnType<typeof worker.start>> | undefined;
+    try {
+      await page.goto('/health/workers');
+      await expect(page.getByRole('button', { name: 'Pair a Worker' })).toBeVisible();
+      await expect(page.getByTestId('workers-advanced')).toHaveCount(0);
+      expect(await worker.pair(await showCode(page, 'Studio laptop'))).toMatchObject({ exit: 0 });
+      await expect(dialog(page).getByText('Worker paired')).toBeVisible();
+      await dialog(page).getByRole('button', { name: 'Done' }).click();
+      const row = pairedSection(page).locator('[data-worker]', { hasText: 'Studio laptop' });
+      const installationId = (await row.getAttribute('data-worker'))!;
+      running = await worker.start();
+
+      await page.goto('/health/workers?tab=deployments');
+      const onlyInside = page.getByText('All work runs inside Interborough');
+      await expect(onlyInside).toBeVisible();
+      await expect(row).toContainText('Connected');
+      const deployment = deploymentCard(page, 'Studio laptop', installationId);
+      await deployment.getByRole('button', { name: 'Drain' }).click();
+      await dialog(page).getByRole('button', { name: 'Drain build' }).click();
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(deployment.getByRole('row').last()).toContainText('Draining');
+
+      await page.goto('/health/workers');
+      await page.reload();
+      await expect(onlyInside).toBeVisible();
+      await expect(row).toContainText('It takes no new work until an operator resumes it.');
+      await checkA11y('workers—the only Worker is drained');
+      await row.getByRole('button', { name: /^Open deployment/ }).click();
+      await expect(deployment.getByRole('heading', { level: 3 })).toBeFocused();
+      await expect(deployment.getByRole('heading', { level: 3 })).toBeInViewport();
+      await checkA11y('workers—its deployment');
+      await deployment.getByRole('button', { name: 'Resume' }).click();
+      await expect(deployment.getByRole('row').last()).not.toContainText('Draining');
+      await page.reload();
+      await expect(row).toContainText('Connected');
+      await expect(row.getByRole('button', { name: /^Open deployment/ })).toHaveCount(0);
+
+      // It stays in reach once the Worker has gone.
+      await running.stop();
+      await page.reload();
+      await expect(row).toContainText('Offline');
+      await expect(deployment.getByRole('button', { name: 'Resume' })).toBeEnabled();
     } finally {
       await running?.stop();
       await worker.remove();

@@ -34,6 +34,7 @@
     isForbidden,
     LIST_POLL_MILLISECONDS,
     listEnrolledWorkers,
+    OPEN_DEPLOYMENT_ACTION,
     pairedListCopy,
     pairedWorkerRows,
     REMOVE_ACCESS_ACTION,
@@ -66,6 +67,8 @@
     standing?: PairedStanding;
     /** Set by the section, to what it last read. The section never reads it back. */
     records?: readonly EnrolledWorker[] | undefined;
+    /** Opens the deployment of the Worker with this installation ID, for a person who may operate it. */
+    readonly onOpenDeployment?: ((installationId: string) => void) | undefined;
   }
 
   let {
@@ -73,6 +76,7 @@
     above = 'other',
     standing = $bindable('reading'),
     records = $bindable(),
+    onOpenDeployment,
   }: Props = $props();
 
   const copy = PAIRED_WORKER_COPY;
@@ -135,6 +139,9 @@
       canWrite
         ? { id: REMOVE_ACCESS_ACTION, label: copy.removeAccess, destructive: true, icon: ban }
         : undefined,
+      onOpenDeployment === undefined
+        ? undefined
+        : { id: OPEN_DEPLOYMENT_ACTION, label: copy.openDeployment },
     ),
   );
 
@@ -354,7 +361,10 @@
           workers={rows}
           copy={pairedListCopy}
           unreportedVisible={false}
-          onAction={(installationId) => openRemoval(installationId)}
+          onAction={(installationId, action) =>
+            action === OPEN_DEPLOYMENT_ACTION
+              ? onOpenDeployment?.(installationId)
+              : openRemoval(installationId)}
           {...canWrite
             ? {
                 emptyDescription: copy.emptyDescription,

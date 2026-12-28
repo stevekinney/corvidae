@@ -120,9 +120,14 @@ describe('removalBlockedReason', () => {
   });
 
   test('refuses a build whose workers are still connected', () => {
-    expect(
-      removalBlockedReason(drained('build-c'), pointer, { ...NO_FLEET, workers: 2 }),
-    ).toContain('2 connected workers still report build billing/build-c');
+    const refusal = (workers: number) =>
+      removalBlockedReason(drained('build-c'), pointer, { ...NO_FLEET, workers });
+    expect(refusal(1)).toBe(
+      '1 connected Worker still uses this build. Drain it and let it disconnect first.',
+    );
+    expect(refusal(2)).toBe(
+      '2 connected Workers still use this build. Drain them and let them disconnect first.',
+    );
   });
 
   test('refuses an already removed build, and never cites capacity as a reason either way', () => {

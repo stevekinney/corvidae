@@ -48,6 +48,9 @@
     readonly workers: readonly WorkerSummary[];
     /** The pairing records, to say whose a deployment is, or `undefined` until they are read. */
     readonly pairedWorkers?: readonly EnrolledWorker[] | undefined;
+    /** The deployment a person asked for by name, whose heading takes focus once. */
+    readonly requested?: string | undefined;
+    readonly onRequestMet?: (() => void) | undefined;
     /** Shows only this deployment, when given. */
     readonly deploymentName?: string;
     /** Reference instant for relative times; defaults to render time. */
@@ -57,6 +60,8 @@
   let {
     workers,
     pairedWorkers,
+    requested,
+    onRequestMet,
     deploymentName: onlyDeployment,
     now = Date.now(),
   }: DeploymentsPanelProps = $props();
@@ -183,6 +188,8 @@
       {overviews}
       {workers}
       {pairedWorkers}
+      {requested}
+      {onRequestMet}
       {adminGate}
       {now}
       onSetRouting={(deploymentName) => openRouting({ kind: 'setrouting', deploymentName })}
