@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3678",
+  "branch": "steve/cor-3678-chat-order",
+  "checkedAt": "7f1af39bf8241f188cf82eaca3db430418426b8f",
+  "briefVersion": "07eddc38b898",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Recorded in the pull request body; the worker may not write Linear, so the coordinator copies it to the issue. Browser-test path: never wrong (40/40 probe runs on main 2da332f7ab); 7/20 failures were two reads (679 then 614). Tool-running and missed-step-boundary paths were wrong until the run ended, shown by session tests failing on unchanged source, not seen in a browser. Test defect: no single commit, two reads since #371; chat defect since follow-ups were added (#344)."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "components/chat session-controller-follow-up-order.test.ts; README section 'Where a follow-up stands'."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Controller: session-controller-follow-up-order.test.ts. Interborough chat-session-follow-up-order.svelte.test.ts: four receipt timings times a drop before and after the delivery event, tool result, reload, second window."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "The same tests assert the whole drawn list, so each message is drawn once."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Second-window session test; no event change."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "One read, lastIndexOf; 50/50 on a Sprite at 54b4f59727, no wait, retry or limit added."
+    }
+  ]
+}
