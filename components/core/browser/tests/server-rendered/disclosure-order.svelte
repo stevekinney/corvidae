@@ -73,6 +73,7 @@
     why="The customer asked for a refund."
     operation={{ kind: 'other', argsPreview: { orderId: 4471, amount: '$42.00' } }}
     idempotencyKey="order-1"
+    policyVersion="policy-2026-06"
     state="pending"
     requestedAt="2026-11-02T10:38:00.000Z"
     now={new Date('2026-11-02T10:42:00.000Z')}
