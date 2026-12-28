@@ -1,7 +1,7 @@
 {
   "issue": "COR-3663",
   "branch": "steve/cor-3663-old-copy",
-  "checkedAt": "c4199b96acf9d88e3703b826191481040f76a519",
+  "checkedAt": "7a9dd32c2217893cb5349e50d55be4ba3ad4a989",
   "briefVersion": "4ceb0484bf94",
   "status": "READY",
   "criteria": [
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "worker-enrollment.test.ts, host-route-policy.test.ts and audit-wording.test.ts, exit 0"
+      "evidence": "As amended (points 12, 13 and 15). worker-enrollment.test.ts 'COR-3663: Worker events on the audit page', on both kinds of install, reads what the real routes wrote through bureau.audit.query; it was empty for every administrator before the change. audit-log-contract.test.ts, audit-wording.test.ts, host-route-policy.test.ts and catalog-consumer-inventory.slow.test.ts, exit 0"
     },
     {
       "id": "AC6",
@@ -53,7 +53,7 @@
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "worker-old-copy.integration.test.ts 'doctor reports each position and changes nothing' and 'an Interborough without the path leaves run up and unready, and is named once'; worker-upgrade.test.ts 'a newer position', exit 0"
+      "evidence": "worker-old-copy.integration.test.ts 'doctor reports each position and changes nothing' and 'an Interborough without the path leaves run up and unready, and is named once'; as amended (point 14), 'an Interborough that loses the path under a running Worker is named once' and 'access removed between the two checks is told as a revocation, at start and in a call'; worker-upgrade.test.ts 'a newer position', exit 0"
     },
     {
       "id": "AC11",
