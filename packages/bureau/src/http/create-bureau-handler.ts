@@ -1484,8 +1484,10 @@ export function buildBureauHandlerHost(
       : { reviewPolicy: bureau.internals.reviewPolicy }),
     ...(bureau.internals.approvals === undefined ? {} : { approvals: bureau.internals.approvals }),
     runStarter: (runId) => bureau.internals.runStarter(runId),
-    isChatRun: async (runId) =>
-      isChatOrigin((await bureau.internals.taskRegistry.record(runId))?.origin),
+    isChatRun: async (runId) => {
+      const record = await bureau.internals.taskRegistry.record(runId);
+      return isChatOrigin(record?.origin);
+    },
     reviewedProvenance: bureau.internals.reviewedProvenance,
     reviewedRunState: bureau.internals.reviewedRunState,
     displayClock: bureau.displayClock,

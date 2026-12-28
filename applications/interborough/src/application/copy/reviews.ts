@@ -16,18 +16,34 @@ export const REVIEWS_COPY = {
   /** The bands the Done list is grouped under, before the day's date. */
   day: { today: 'Today', yesterday: 'Yesterday' },
   /** The two bands of the Waiting list, drawn only when it holds both. */
-  asker: { own: 'From your work', remote: 'From remote agents' },
-  /** On a row's second line, when a remote caller began the run. */
-  askedByRemoteAgent: 'Asked by a remote agent',
-  /** What an open approval says differently when a remote caller began the run. */
-  remoteAgent: {
-    /** Over its heading, in place of `toolApproval`. */
-    toolApproval: 'Tool approval for a remote agent',
+  asker: { own: 'From your work', outside: 'From remote agents and API keys' },
+  /**
+   * What a review says of who else is behind it: a remote caller, whose run it is, or an API key,
+   * whose text is in the chat the run belongs to.
+   */
+  outside: {
+    remoteAgent: {
+      /** On a row's second line, in Reviews and on Home. */
+      fact: 'Asked by a remote agent',
+      /** Over an open approval's heading, in place of `toolApproval`. */
+      toolApproval: 'Tool approval for a remote agent',
+      /** In the source line, after the agent and in place of its chat. */
+      source: 'for a remote agent',
+    },
+    chat: {
+      fact: 'Includes text from an API key',
+      toolApproval: 'Tool approval that includes text from an API key',
+      /** In the source line, after the chat. */
+      source: 'with text from an API key',
+    },
+  },
+  /** Where the note goes on an approval a remote caller's run asks for: its agent waits for them. */
+  remoteAgentNote: {
     /** Under the note field. */
-    noteDescription:
+    description:
       'Saved with your decision. If you deny, the agent reads it only if the remote agent writes again.',
     /** After the note of a denial. */
-    noteRead: 'The agent reads it if the remote agent writes again.',
+    read: 'The agent reads it if the remote agent writes again.',
   },
   /** On a row, in place of its age, with less than an hour left. */
   expiresIn: (left: string): string => `Expires in ${left}`,
@@ -47,6 +63,8 @@ export const REVIEWS_COPY = {
   noLongerWaiting: {
     message:
       'No longer waiting. It was answered or canceled, or it expired, so you don’t need to do anything.',
+    /** In place of `message` when its time ran out while the page was open: "3:33 AM UTC". */
+    expired: (time: string): string => `It expired at ${time}, so you don’t need to do anything.`,
     next: 'Next review',
   },
   /** What a decision that may not have landed says to do. */
@@ -131,8 +149,8 @@ export const REVIEWS_COPY = {
   source: {
     askedBy: 'Asked by',
     in: 'in',
-    /** After the agent, in place of its chat, when a remote caller began the run. */
-    forRemoteAgent: 'for a remote agent',
+    /** After the agent, for a chat the viewer can't open, whose title they are not told. */
+    inAChat: 'in a chat',
     /** Before how long it has waited, as a duration: "waiting 4 min" (rows 25f, 26o). */
     waiting: 'waiting',
     askedAt: 'asked',

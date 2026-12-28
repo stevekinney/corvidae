@@ -3,9 +3,9 @@
    * Home's Needs you list: the reviews waiting on you (approvals, questions and workflow reviews,
    * the ones Reviews lists and its badge counts), oldest first, as one Cinder `GroupedList`, each row
    * ending in a secondary button that opens it in Reviews: Answer for a question, Review for the
-   * rest. The subtitle says what kind of review it is first, then whether a remote agent asks for it, then the agent, then whether the call
-   * can be undone, then how long it has waited. More than Home lists ends the list in one more row,
-   * a link to Reviews.
+   * rest. The subtitle says what kind of review it is first, then whether a remote agent asks for it
+   * or an API key's text is in it, then the agent, then whether the call can be undone, then how long
+   * it has waited. More than Home lists ends the list in one more row, a link to Reviews.
    *
    * The Spotlight above ("2 need you", `home-focus.svelte`) is this list's title, with the link to
    * Reviews beside it, so the list draws no heading of its own and the page says "needs you" once;
@@ -24,7 +24,6 @@
   import { createQuery } from '@tanstack/svelte-query';
 
   import { HOME_COPY } from '~/src/application/copy/home.ts';
-  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
   import { getAgentCatalog } from '~/src/lib/agent-definitions.ts';
   import RowFacts from '~/src/lib/row-facts.svelte';
   import { waitedFor } from '~/src/lib/format/clock.ts';
@@ -88,7 +87,7 @@
             <RowFacts
               facts={[
                 row.kind,
-                ...(row.remote ? [REVIEWS_COPY.askedByRemoteAgent] : []),
+                ...(row.outside === undefined ? [] : [row.outside]),
                 ...(row.agent === undefined ? [] : [row.agent]),
                 ...(row.dangerous ? [copy.dangerous] : []),
                 ...(row.cantBeUndone ? [copy.cantBeUndone] : []),

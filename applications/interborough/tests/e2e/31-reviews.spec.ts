@@ -1742,7 +1742,9 @@ test('/reviews says a remote agent asked, after the rest, and links neither its 
       await page.goto('/reviews');
       await expect(rowOf(page, mine)).toBeVisible();
       await expect(rowOf(page, mine)).not.toContainText('remote agent');
-      const group = page.locator('.cinder-data-list-group', { hasText: 'From remote agents' });
+      const group = page.locator('.cinder-data-list-group', {
+        hasText: 'From remote agents and API keys',
+      });
       await expect(group.locator(`[data-review-row="bureau:${remote.id}"]`)).toHaveCount(1);
       await expect(group.locator(`[data-review-row="bureau:${mine.id}"]`)).toHaveCount(0);
       // The words are whole: nothing cuts them, and they stay inside their row.

@@ -4,7 +4,9 @@
    * workflow, and since when. Each part is a link: the agent to its page, the chat (or the run, for
    * a question that has no chat) to where it is, and the time to the run it belongs to. A review
    * that was decided says when it was asked rather than that it is waiting. One whose run a remote
-   * caller began says so in place of the chat and links neither: both belong to that caller.
+   * caller began says so in place of the chat and links neither: both belong to that caller. One of
+   * a chat that has text from an API key says that after the chat, which it names and links once it
+   * is read: a viewer who can't open it is told "in a chat", and no title.
    */
   import { RelativeTime, humanizeIdentifier } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
@@ -21,7 +23,7 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import { workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
-  import { isFromRemoteAgent } from './review-items.ts';
+  import { outsideAskerOf } from './review-items.ts';
 
   interface ReviewSourceProps {
     readonly review: ListedReview;
@@ -35,9 +37,9 @@
 
   const router = reviewsNavigation();
   const displayName = useAgentDisplayName();
-  const remote = $derived(isFromRemoteAgent(review));
+  const asker = $derived(outsideAskerOf(review));
   const sessionId = $derived(
-    review.kind === 'engine-review' || remote ? undefined : review.sessionId,
+    review.kind === 'engine-review' || asker === 'remoteAgent' ? undefined : review.sessionId,
   );
 
   const chat = createQuery(
@@ -50,6 +52,8 @@
     undefined,
   );
 
+  /** Whether the chat and the run are the viewer's to open, which only a chat that was read says. */
+  const opens = $derived(asker === undefined || (asker === 'chat' && chat.data !== undefined));
   const agent = $derived(
     review.kind === 'engine-review' ? undefined : (review.agentName ?? undefined),
   );
@@ -70,23 +74,21 @@
   });
 </script>
 
-{#snippet forRemoteAgent()}<span class="ib-review-source__remote"
-    >{REVIEWS_COPY.source.forRemoteAgent}</span
-  >{/snippet}
+{#snippet behind()}{#if asker !== undefined}<span class="ib-review-source__outside"
+      >{REVIEWS_COPY.outside[asker].source}</span
+    >{/if}{/snippet}
 
 {#snippet when()}
   <span>
     {#if waiting}
       <!-- How long it has waited, as a duration: "waiting 4 min" (rows 25f, 26o). -->
       {REVIEWS_COPY.source.waiting}
-      {#if remote}{waitingFor(review.requestedAt, now)}{:else}<a href={router.href(runPath)}
-          >{waitingFor(review.requestedAt, now)}</a
-        >{/if}
+      {#if opens}<a href={router.href(runPath)}>{waitingFor(review.requestedAt, now)}</a
+        >{:else}{waitingFor(review.requestedAt, now)}{/if}
     {:else}
       {REVIEWS_COPY.source.askedAt}
-      {#if remote}<RelativeTime date={review.requestedAt} />{:else}<a href={router.href(runPath)}
-          ><RelativeTime date={review.requestedAt} /></a
-        >{/if}
+      {#if opens}<a href={router.href(runPath)}><RelativeTime date={review.requestedAt} /></a
+        >{:else}<RelativeTime date={review.requestedAt} />{/if}
     {/if}
   </span>
 {/snippet}
@@ -96,10 +98,9 @@
   <p class="ib-review-source ib-fact-line" data-testid="review-source">
     <span>
       {REVIEWS_COPY.source.askedBy}
-      {#if remote}{workflowName(review.workflowName)}
-        {@render forRemoteAgent()}{:else}<a href={router.href(runPath)}
-          >{workflowName(review.workflowName)}</a
-        >{/if}
+      {#if opens}<a href={router.href(runPath)}>{workflowName(review.workflowName)}</a
+        >{:else}{workflowName(review.workflowName)}
+        {@render behind()}{/if}
     </span>
     {#if review.step !== undefined}<span>{REVIEWS_COPY.source.step(review.step)}</span>{/if}
     {@render when()}
@@ -119,11 +120,11 @@
             : REVIEWS_COPY.unknownAgent}</span
         >
       {/if}
-      {#if remote}{@render forRemoteAgent()}{:else}{REVIEWS_COPY.source.in}
-        <a href={router.href(place.path)}
-          >{#if 'identifier' in place}<code class="ib-identifier">{place.label}</code
-            >{:else}{place.label}{/if}</a
-        >{/if}
+      {#if asker === 'remoteAgent'}{@render behind()}{:else}{#if opens}{REVIEWS_COPY.source.in}
+          <a href={router.href(place.path)}
+            >{#if 'identifier' in place}<code class="ib-identifier">{place.label}</code
+              >{:else}{place.label}{/if}</a
+          >{:else}{REVIEWS_COPY.source.inAChat}{/if}{#if asker === 'chat'}, {@render behind()}{/if}{/if}
     </span>
     {@render when()}
   </p>

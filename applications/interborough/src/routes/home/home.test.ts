@@ -255,19 +255,27 @@ describe('Home', () => {
     expect(within(rows[1]!).getByRole('link', { name: 'Review' })).not.toBeNull();
   });
 
-  test('says which waiting review a remote agent asks for', async () => {
-    const world = sampleHomeWorld();
-    world.world.reviews = world.world.reviews.map((review) =>
-      review.kind === 'tool-approval' ? { ...review, caller: {} } : review,
-    );
-    const { container } = await open(world);
-    const card = cardOf(container, 'Needs you');
-    await waitFor(() => expect(within(card).getAllByRole('listitem')).toHaveLength(2));
-    const said = within(card)
-      .getAllByRole('listitem')
-      .map((row) => row.textContent?.includes('Approval Asked by a remote agent'));
-    expect(said).toEqual([false, true]);
-  });
+  // A chat's row says the same to who can open the chat and who can't, whoever started the chat.
+  for (const [which, caller, words] of [
+    ['a remote agent asks for', {}, 'Asked by a remote agent'],
+    ['has an API key’s text in its chat', { chat: true }, 'Includes text from an API key'],
+  ] as const) {
+    test(`says which waiting review ${which}, and names no chat`, async () => {
+      const world = sampleHomeWorld();
+      world.world.reviews = world.world.reviews.map((review) =>
+        review.kind === 'tool-approval' ? { ...review, caller } : review,
+      );
+      const { container } = await open(world);
+      const card = cardOf(container, 'Needs you');
+      await waitFor(() => expect(within(card).getAllByRole('listitem')).toHaveLength(2));
+      const said = within(card)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent?.replaceAll(/\s+/g, ' ').trim());
+      expect(said[0]).not.toContain(words);
+      expect(said[1]).toContain(`Approval ${words} Tool runner Dangerous 4 min ago`);
+      expect(within(card).queryByRole('link', { name: /chat/i })).toBeNull();
+    });
+  }
 
   test('neither counts nor lists an approval whose time is up', async () => {
     const world = sampleHomeWorld();

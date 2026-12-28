@@ -44,7 +44,7 @@ import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
 import { scheduleDetailPath } from '~/src/lib/router.svelte.ts';
 import {
   inboxKey,
-  isFromRemoteAgent,
+  outsideAskerOf,
   reviewPath,
   reviewTitle,
 } from '~/src/routes/reviews/review-items.ts';
@@ -148,9 +148,10 @@ function reviewEntry(
   chats: ReadonlyMap<string, string | null>,
   display: AgentDisplayName,
 ): NotificationEntry {
-  // The chat of a run a remote caller began belongs to that caller, so its item opens the review.
-  const remote = isFromRemoteAgent(review);
-  const sessionId = remote ? undefined : review.sessionId;
+  // One that a remote caller or an API key is behind opens the review, which says so, and names no
+  // chat: it may be one the viewer can't open.
+  const outside = outsideAskerOf(review) !== undefined;
+  const sessionId = outside ? undefined : review.sessionId;
   const approval = review.kind === 'tool-approval';
   const agent = agentOf(review.agentName, display);
   return {
@@ -168,9 +169,9 @@ function reviewEntry(
     title: reviewTitle(review),
     detail: NOTIFICATION_COPY.waiting(approval ? 'approval' : 'answer', agent),
     agent,
-    ...(remote ? {} : { chat: chatTitle(chats, sessionId) }),
+    ...(outside ? {} : { chat: chatTitle(chats, sessionId) }),
     ...(sessionId === undefined ? {} : { sessionId }),
-    href: remote
+    href: outside
       ? reviewPath(inboxKey(review))
       : sessionId === undefined
         ? '/reviews'
@@ -312,9 +313,9 @@ function standsForChat(left: BureauReview, right: BureauReview): number {
   );
 }
 
-/** The chat of the person's that `review` waits in: none for a run with no session or a remote caller's. */
+/** The chat of the person's that `review` waits in: none for a run with no session, or one with an outside asker. */
 function ownChatOf(review: BureauReview): string | undefined {
-  return isFromRemoteAgent(review) ? undefined : review.sessionId;
+  return outsideAskerOf(review) === undefined ? review.sessionId : undefined;
 }
 
 /** One review per chat: reviews that wait in no chat of the person's each stand alone. */

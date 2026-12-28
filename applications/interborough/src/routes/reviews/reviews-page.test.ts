@@ -293,7 +293,7 @@ describe('the reviews page', () => {
       await waitFor(() => expect(rows(container).length).toBe(3));
       expect(bands(container)).toEqual([
         ['From your work', [`bureau:${APPROVAL.id}`, `bureau:${QUESTION.id}`]],
-        ['From remote agents', [`bureau:${remote.id}`]],
+        ['From remote agents and API keys', [`bureau:${remote.id}`]],
       ]);
       const reached = new Set<string | null | undefined>();
       rows(container)[0]!.focus();
@@ -303,6 +303,20 @@ describe('the reviews page', () => {
         reached.add(document.activeElement?.getAttribute('data-review-row'));
       }
       expect([...reached].slice(-2)).toEqual([`bureau:${QUESTION.id}`, `bureau:${remote.id}`]);
+    });
+
+    test('lists a chat with text from a key in the same band', async () => {
+      const chat = { ...remote, id: 'approval:chat:1', caller: { chat: true } } as const;
+      const { container } = open({ reviews: [remote, chat, APPROVAL] });
+      await waitFor(() => expect(rows(container).length).toBe(3));
+      const listed = bands(container);
+      expect(listed.map(([label]) => label)).toEqual([
+        'From your work',
+        'From remote agents and API keys',
+      ]);
+      expect(new Set(listed[1]?.[1])).toEqual(
+        new Set([`bureau:${remote.id}`, 'bureau:approval:chat:1']),
+      );
     });
 
     test('draws no heading over one kind alone', async () => {

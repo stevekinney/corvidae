@@ -33,7 +33,7 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
   import { approvalQuestion, argumentEntries, declaredSummary } from '~/src/lib/tool-text.ts';
-  import { decidedByName, isFromRemoteAgent, stillWaits } from './review-items.ts';
+  import { decidedByName, outsideAskerOf, stillWaits } from './review-items.ts';
   import ReviewSource from './review-source.svelte';
   import type { ReviewOutcome } from './review-outcome.ts';
 
@@ -144,6 +144,7 @@
         ? REVIEWS_COPY.approvalClosed.expiredRefund
         : undefined,
   );
+  const asker = $derived(outsideAskerOf(review));
   const resolution = $derived(review.resolution);
   const appearance = $derived({
     headingLevel: 2 as const,
@@ -159,12 +160,13 @@
     },
     ...(action?.consequence === undefined ? {} : { consequence: action.consequence }),
     ...(action?.expiresAt === undefined ? {} : { expiresAt: action.expiresAt }),
-    // Its agent goes on only once the caller writes again, and reads a denial's note then.
-    ...(isFromRemoteAgent(review)
+    ...(asker === undefined ? {} : { eyebrow: REVIEWS_COPY.outside[asker].toolApproval }),
+    // Its agent goes on only once the caller writes again, and reads a denial's note then. A chat's
+    // goes on with the decision, so the card's own words for the note hold there.
+    ...(asker === 'remoteAgent'
       ? {
-          eyebrow: REVIEWS_COPY.remoteAgent.toolApproval,
-          noteDescription: REVIEWS_COPY.remoteAgent.noteDescription,
-          ...(state === 'denied' ? { decisionNoteCaption: REVIEWS_COPY.remoteAgent.noteRead } : {}),
+          noteDescription: REVIEWS_COPY.remoteAgentNote.description,
+          ...(state === 'denied' ? { decisionNoteCaption: REVIEWS_COPY.remoteAgentNote.read } : {}),
         }
       : {}),
     ...(actions.canRemember ? { rememberScope: CHAT_COPY.approval.rememberScope } : {}),

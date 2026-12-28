@@ -21,6 +21,8 @@
     EdgeToEdgeList,
     formatCompactAge,
     formatDateTime,
+    formatTimeOfDay,
+    formatTimeZoneLabel,
     Link,
     ListDetail,
     LoadMore,
@@ -63,8 +65,9 @@
   import {
     NO_LONGER_WAITING_LINGER_MILLISECONDS,
     deadlineOf,
-    isFromRemoteAgent,
     neighbourKey,
+    outsideAskerOf,
+    outsideFactOf,
     ownFirst,
     resolutionTone,
     resolutionWord,
@@ -249,11 +252,11 @@
     // One put back by its place stays among its own kind, so each band is drawn once.
     return mode === 'waiting' ? ownFirst(listed) : listed;
   });
-  /** Whether Waiting holds both a remote caller's reviews and others, and so names each band. */
+  /** Whether Waiting holds both reviews with an outside asker and others, and so names each band. */
   const bothAskers = $derived(
     mode === 'waiting' &&
-      visible.some(({ review }) => isFromRemoteAgent(review)) &&
-      visible.some(({ review }) => !isFromRemoteAgent(review)),
+      visible.some(({ review }) => outsideAskerOf(review) !== undefined) &&
+      visible.some(({ review }) => outsideAskerOf(review) === undefined),
   );
   $effect(() => {
     const listed = new Set(items.map((item) => item.key));
@@ -334,10 +337,31 @@
     lingerTimers.clear();
   });
 
+  /** When each review's time ran out, for those that left the list by it while the page was open. */
+  const ranOutAt = new SvelteMap<string, number>();
+  /** What the place of the open review says once it no longer waits: when it expired, if that is why. */
+  const goneMessage = $derived.by(() => {
+    const at = selectedKey === null ? undefined : ranOutAt.get(selectedKey);
+    if (at === undefined) return REVIEWS_COPY.noLongerWaiting.message;
+    // The two formatters the approval card says an expiry with.
+    return REVIEWS_COPY.noLongerWaiting.expired(
+      `${formatTimeOfDay(at)} ${formatTimeZoneLabel(at)}`,
+    );
+  });
+
   // The open review left the list without this page deciding it: it lingers before it goes.
   $effect(() => {
     const listed = items;
     untrack(() => {
+      if (mode === 'waiting' && phase === 'ready') {
+        const now = Date.now();
+        for (const { key, review } of lastListed) {
+          if (lingering.has(key) || listed.some((item) => item.key === key)) continue;
+          const deadline = deadlineOf(review);
+          if (deadline !== undefined && deadline <= now) ranOutAt.set(key, deadline);
+          else ranOutAt.delete(key);
+        }
+      }
       const key = selectedKey;
       if (
         mode === 'waiting' &&
@@ -587,7 +611,7 @@
 
   /** The band a waiting review is listed under when both kinds wait. */
   function askerGroup(item: InboxItem): DataListGroup {
-    const asker = isFromRemoteAgent(item.review) ? 'remote' : 'own';
+    const asker = outsideAskerOf(item.review) === undefined ? 'own' : 'outside';
     return { key: asker, label: REVIEWS_COPY.asker[asker] };
   }
 
@@ -620,7 +644,7 @@
   <div class="ib-review-gone" data-testid="review-gone">
     <p class="ib-review-gone__message">
       <Check aria-hidden="true" size={18} />
-      <span>{REVIEWS_COPY.noLongerWaiting.message}</span>
+      <span>{goneMessage}</span>
     </p>
     <Button variant="primary" onclick={openNext} label={REVIEWS_COPY.noLongerWaiting.next} />
   </div>
@@ -719,16 +743,17 @@
                 agent === undefined ? undefined : agentLabel(displayName(agent), undefined)}
               {@const line = reviewLineTwo(item.review, undefined)}
               {@const from = line.from ?? agentName}
+              {@const outside = outsideFactOf(item.review)}
               <!-- The agent's name takes the ellipsis; the irreversible consequence stays separate. -->
               <span
                 class="ib-review-row__kind"
-                class:ib-review-row__kind--remote={isFromRemoteAgent(item.review)}
+                class:ib-review-row__kind--outside={outside !== undefined}
               >
                 <span class="ib-review-row__from"
                   ><RowFacts
                     facts={[
                       line.kind,
-                      ...(isFromRemoteAgent(item.review) ? [REVIEWS_COPY.askedByRemoteAgent] : []),
+                      ...(outside === undefined ? [] : [outside]),
                       ...(from === undefined ? [] : [from]),
                     ]}
                     prose

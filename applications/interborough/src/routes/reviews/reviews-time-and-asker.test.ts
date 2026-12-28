@@ -5,6 +5,7 @@
  */
 import { stubPrototypeMethod } from '@lostgradient/testing';
 import { HttpClient } from '@lostgradient/weft';
+import type { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, render, within } from '@testing-library/svelte';
 import { afterEach, beforeAll, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { Window } from 'happy-dom';
@@ -30,6 +31,8 @@ const LIFETIME = 24 * HOUR;
 
 let stub: BureauWorldStub | undefined;
 let restoreMeasure: (() => void) | undefined;
+/** The queries of the page that is open. */
+let queries: QueryClient | undefined;
 
 beforeAll(async () => {
   await import('./index.svelte');
@@ -90,6 +93,7 @@ function openAddress(
     props: {
       client: new HttpClient({ baseUrl: 'http://localhost/api' }),
       scopes: AUTHORIZATION_SCOPES,
+      onQueryClient: (client: QueryClient) => (queries = client),
     },
   } as never);
 }
@@ -114,6 +118,10 @@ const lineOf = (container: Element): string =>
   textOf(container.querySelector('.cinder-approval-card__detail-context')).toLowerCase();
 const paneOf = (container: Element): Element | null =>
   container.querySelector('.ib-reviews__detail [data-kind="tool-approval"]');
+const goneIn = (container: Element): string =>
+  textOf(container.querySelector('[data-testid="review-gone"]'));
+/** What the place of an approval says that had an hour and 30 seconds left at {@link NOW}. */
+const RAN_OUT = 'It expired at 6:00 PM UTC, so you don’t need to do anything.';
 const rowOf = (container: Element): Element | null => container.querySelector('[data-review-row]');
 /** Whether the Waiting segment counts `count`. */
 const counts = (container: HTMLElement, count: number): boolean =>
@@ -201,14 +209,27 @@ describe('the time an open approval has', () => {
     expect(rowOf(container)?.querySelector('.ib-review-row__expires') ?? null).toBeNull();
     expect(rowOf(container)?.querySelector('[data-cinder-status="neutral"]')).not.toBeNull();
     expect(paneOf(container)).toBeNull();
-    expect(textOf(container.querySelector('[data-testid="review-gone"]'))).toContain(
-      'or it expired',
-    );
+    expect(goneIn(container)).toStartWith(RAN_OUT);
 
     jest.advanceTimersByTime(NO_LONGER_WAITING_LINGER_MILLISECONDS);
     await until(() => expect(container.querySelectorAll('[data-review-row]')).toHaveLength(1));
     expect(textOf(rowOf(container))).toContain('Waiting on you');
     expect(counts(container, 1)).toBe(true);
+    expect(goneIn(container)).toStartWith(RAN_OUT);
+  });
+
+  test('does not say that one answered elsewhere expired, also once its time runs out', async () => {
+    const answered = approval(MINUTE);
+    const later = approval(5 * HOUR, { id: 'approval:run-later:call-1', runId: 'run-later' });
+    const { container } = await openReview(answered, 1280, 'waiting', [later]);
+    stub?.on('bureau.reviews.list', () => ({ reviews: [later], nextPageToken: null, total: 1 }));
+    void queries?.invalidateQueries();
+    const message = 'No longer waiting. It was answered or canceled, or it expired,';
+    await until(() => expect(goneIn(container)).toStartWith(message));
+
+    jest.advanceTimersByTime(2 * MINUTE);
+    await until(() => expect(container.querySelectorAll('[data-review-row]')).toHaveLength(1));
+    expect(goneIn(container)).toStartWith(message);
   });
 });
 
@@ -236,14 +257,16 @@ describe('an approval a remote agent asks for', () => {
   test('is labeled so, and its sentence sets those words apart', async () => {
     const { container } = await openReview(approval(HOUR, { caller: {} }));
     expect(label(container)).toBe('Tool approval for a remote agent');
-    expect(textOf(container.querySelector('.ib-review-source__remote'))).toBe('for a remote agent');
+    expect(textOf(container.querySelector('.ib-review-source__outside'))).toBe(
+      'for a remote agent',
+    );
     expect(textOf(paneOf(container))).toContain(FORM);
   });
 
   test('is a tool approval alone when a person began the run', async () => {
     const { container } = await openReview(approval(HOUR));
     expect(label(container)).toBe('Tool approval');
-    expect(container.querySelector('.ib-review-source__remote')).toBeNull();
+    expect(container.querySelector('.ib-review-source__outside')).toBeNull();
     expect(textOf(paneOf(container))).toContain(
       'Saved with your decision. If you deny, the agent reads it as the reason.',
     );

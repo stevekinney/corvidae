@@ -30,7 +30,7 @@ import {
   type ChatStatusWord,
 } from '~/src/routes/chat/session-groups.ts';
 import {
-  isFromRemoteAgent,
+  outsideFactOf,
   reviewPath,
   reviewTitle,
   waitingItems,
@@ -60,8 +60,8 @@ export interface NeedsYouRow {
   readonly dangerous: boolean;
   /** Whether the approval itself says the call can't be undone; a dangerous tool alone does not. */
   readonly cantBeUndone: boolean;
-  /** Whether a remote caller began the run that asks; those rows come after the others. */
-  readonly remote: boolean;
+  /** What it says of who else is behind it, as Reviews does; those rows come after the others. */
+  readonly outside: string | undefined;
   /** When it was asked, in epoch milliseconds. */
   readonly requestedAt: number;
   /** The button: Answer for a question, Review for anything else. */
@@ -77,8 +77,8 @@ export interface NeedsYouContext {
 }
 
 /**
- * The reviews waiting on you as rows, oldest first, with those a remote caller's work asks for after
- * the others, so they never push one of yours off Home. Only a pending review waits, and the engine's
+ * The reviews waiting on you as rows, oldest first, with those a remote caller or an API key is
+ * behind after the others, so they never push one of yours off Home. Only a pending review waits, and the engine's
  * workflow reviews are among them, as they are in Reviews and in the count.
  */
 export function needsYouRows(
@@ -96,7 +96,7 @@ export function needsYouRows(
           agent: undefined,
           dangerous: false,
           cantBeUndone: false,
-          remote: isFromRemoteAgent(review),
+          outside: outsideFactOf(review),
           requestedAt: review.requestedAt,
           action: copy.review,
           href: reviewPath(key),
@@ -118,7 +118,7 @@ export function needsYouRows(
           toolName !== undefined &&
           approvalRisk(tierOfTool(toolName, context.tools), action?.risk) === 'high',
         cantBeUndone: action?.irreversible === true,
-        remote: isFromRemoteAgent(review),
+        outside: outsideFactOf(review),
         requestedAt: review.requestedAt,
         action: isQuestion ? copy.answer : copy.review,
         href: reviewPath(key),
@@ -126,7 +126,8 @@ export function needsYouRows(
     })
     .toSorted(
       (left, right) =>
-        Number(left.remote) - Number(right.remote) || left.requestedAt - right.requestedAt,
+        Number(left.outside !== undefined) - Number(right.outside !== undefined) ||
+        left.requestedAt - right.requestedAt,
     );
 }
 

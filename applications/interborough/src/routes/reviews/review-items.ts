@@ -3,7 +3,7 @@
  * approvals and questions and the engine's workflow reviews together. An item is one of them with a
  * key that is unique across the sources, for selection and keyed rendering. The server orders the
  * list (waiting: the longest first; decided: the latest decision first), and this keeps its order,
- * except that the waiting reviews a remote caller's work asks for come after the others.
+ * except that the waiting reviews a remote caller or an API key is behind come after the others.
  */
 import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
 import type { ListedReview } from '~/src/lib/bureau-reviews.ts';
@@ -36,9 +36,21 @@ function toItem(review: ListedReview): InboxItem {
   return { key: inboxKey(review), review };
 }
 
-/** Whether an API key or an A2A caller began the run a review belongs to, which the Bureau says. */
-export function isFromRemoteAgent(review: ListedReview): boolean {
-  return review.caller !== undefined;
+/**
+ * Who else is behind a review, which the Bureau says with `caller`: a remote caller, whose run it
+ * is, or an API key, whose text is in the chat its run belongs to. `undefined` for a person's alone.
+ */
+export function outsideAskerOf(
+  review: ListedReview,
+): keyof typeof REVIEWS_COPY.outside | undefined {
+  if (review.caller === undefined) return undefined;
+  return review.kind !== 'engine-review' && review.caller.chat === true ? 'chat' : 'remoteAgent';
+}
+
+/** What a review's row says of who else is behind it, in Reviews and on Home. */
+export function outsideFactOf(review: ListedReview): string | undefined {
+  const asker = outsideAskerOf(review);
+  return asker === undefined ? undefined : REVIEWS_COPY.outside[asker].fact;
 }
 
 /** When a waiting approval stops being answerable, in epoch milliseconds; `undefined` for no limit. */
@@ -56,18 +68,15 @@ export function stillWaits(review: ListedReview, now: number): boolean {
   return review.status === 'pending' && (deadline === undefined || deadline > now);
 }
 
-/** `items` with a remote caller's after the others, each half in the order given. */
+/** `items` with those that have an {@link outsideAskerOf} after the others, each half in the order given. */
 export function ownFirst(items: readonly InboxItem[]): InboxItem[] {
   return [
-    ...items.filter(({ review }) => !isFromRemoteAgent(review)),
-    ...items.filter(({ review }) => isFromRemoteAgent(review)),
+    ...items.filter(({ review }) => outsideAskerOf(review) === undefined),
+    ...items.filter(({ review }) => outsideAskerOf(review) !== undefined),
   ];
 }
 
-/**
- * The reviews still waiting, each once: a remote caller's after the others, and otherwise in the
- * order the list gave them.
- */
+/** The reviews still waiting, each once, {@link ownFirst} and otherwise in the order the list gave them. */
 export function waitingItems(reviews: readonly ListedReview[]): InboxItem[] {
   const seen = new Set<string>();
   const items: InboxItem[] = [];
