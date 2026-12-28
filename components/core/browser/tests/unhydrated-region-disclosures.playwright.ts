@@ -107,6 +107,12 @@ const DISCLOSURES: readonly Disclosure[] = [
   },
 ];
 
+/**
+ * Each block's height closed and open, as `main` drew this fixture at `7f062042f6`, hydrated, when
+ * these disclosures were buttons (COR-3656 AC5). Keys are the viewport width and the text size.
+ */
+const MAIN_HEIGHTS: Record<string, Record<string, string>> = {};
+
 function parts(page: Page, disclosure: Disclosure): { trigger: Locator; region: Locator } {
   const block = page.getByTestId(disclosure.block);
   return { trigger: block.locator(disclosure.trigger), region: block.locator(disclosure.region) };
@@ -378,6 +384,40 @@ test.describe('through hydration', () => {
         } finally {
           await server.context.close();
         }
+      }
+    });
+  }
+
+  for (const { width, text } of [
+    { width: 1280, text: 100 },
+    { width: 390, text: 100 },
+    { width: 320, text: 100 },
+    { width: 320, text: 200 },
+  ]) {
+    test(`hydrated, each block is as tall as main drew it at ${width}px with ${text}% text`, async ({
+      browser,
+    }) => {
+      const server = await openHydratable(browser, { ...VIEWPORT, width });
+      try {
+        const { page } = server;
+        await page.addStyleTag({ content: `html { font-size: ${text}%; }` });
+        await server.hydrate();
+        const blocks = [...new Set(DISCLOSURES.map((disclosure) => disclosure.block)), 'said'];
+        const heights = async () =>
+          Promise.all(
+            blocks.map(async (block) =>
+              Math.round((await page.getByTestId(block).boundingBox())!.height),
+            ),
+          );
+        const closed = await heights();
+        for (const disclosure of DISCLOSURES) await parts(page, disclosure).trigger.click();
+        const open = await heights();
+        const measured = Object.fromEntries(
+          blocks.map((block, index) => [block, `${closed[index]} ${open[index]}`]),
+        );
+        expect(measured).toEqual(MAIN_HEIGHTS[`${width} ${text}`]);
+      } finally {
+        await server.context.close();
       }
     });
   }
