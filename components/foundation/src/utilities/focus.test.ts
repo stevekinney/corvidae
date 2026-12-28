@@ -152,6 +152,22 @@ describe('restoreFocusNearLater and a focused body', () => {
     await frames();
     expect(document.activeElement).toBe(body);
 
+    let visibility = 'visible';
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => visibility,
+    });
+    restoreFocusNearLater(path);
+    visibility = 'hidden';
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(listening.size).toBe(0);
+    restoreFocusNearLater(path);
+    expect(listening.size).toBe(0);
+    visibility = 'visible';
+    await frames();
+    expect(document.activeElement).toBe(body);
+    Reflect.deleteProperty(document, 'visibilityState');
+
     restoreFocusNearLater(path);
     await frames();
     expect(listening.size).toBe(0);

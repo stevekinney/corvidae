@@ -166,25 +166,33 @@ export function canTakeFocus(element: HTMLElement): boolean {
  * {@link restoreFocusNear} once the page has had its turn. A page often names a better place after
  * a close, and only if focus is still on the body, so this waits out its handlers, its `tick()`
  * and the frame after: it then finds that place taken and leaves it. A page that puts focus on the
- * body meanwhile, as a router does on a new page, means it to stay there.
+ * body meanwhile, as a router does on a new page, means it to stay there. A hidden tab draws no
+ * frames to wait out, so there focus stays where the close left it.
  */
 export function restoreFocusNearLater(
   path: readonly HTMLElement[],
   leaving: HTMLElement | null = null,
 ): void {
-  if (typeof requestAnimationFrame === 'undefined') return;
+  if (typeof requestAnimationFrame === 'undefined' || document.visibilityState === 'hidden') return;
   const { body } = document;
   let frame = 0;
-  const chosen = (event: FocusEvent): void => {
-    if (event.target !== body) return;
+  const stop = (): void => {
     cancelAnimationFrame(frame);
     body.removeEventListener('focusin', chosen);
+    document.removeEventListener('visibilitychange', hidden);
+  };
+  const chosen = (event: FocusEvent): void => {
+    if (event.target === body) stop();
+  };
+  const hidden = (): void => {
+    if (document.visibilityState === 'hidden') stop();
   };
   body.addEventListener('focusin', chosen);
+  document.addEventListener('visibilitychange', hidden);
   // Two frames: a frame the page asked for in the same task runs before the second.
   frame = requestAnimationFrame(() => {
     frame = requestAnimationFrame(() => {
-      body.removeEventListener('focusin', chosen);
+      stop();
       restoreFocusNear(path, leaving);
     });
   });

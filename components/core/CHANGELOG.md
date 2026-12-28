@@ -3,7 +3,7 @@
 ## 0.44.0
 
 - One press of Escape closes one layer. A `Popover` inside a `Modal` or `Drawer` closes on the first press and the dialog on the second, where one press closed both. So does a focused toast.
-- A `Modal` or `Drawer` whose opener is gone when it closes, such as after a delete, leaves focus on the nearest element that was around the opener, not on the page's body. It waits two frames, past `onExitComplete`, and does so only if focus is still on the body and nothing put it there meanwhile, so a page that names a better place keeps it, and so does a router that focuses the body of a new page. Point `triggerRef` at another element before closing to choose it. After a keyboard delete that element shows its focus ring, inside its edge (with `trackInputModality` installed).
+- A `Modal` or `Drawer` whose opener is gone when it closes, such as after a delete, leaves focus on the nearest element that was around the opener, not on the page's body. It waits two frames, past `onExitComplete`, and does so only if focus is still on the body and nothing put it there meanwhile, so a page that names a better place keeps it, and so does a router that focuses the body of a new page. In a hidden tab it does nothing. Point `triggerRef` at another element before closing to choose it. After a keyboard delete that element shows its focus ring, inside its edge (with `trackInputModality` installed).
 - A wrapped `StatusDot` label keeps its dot on the first line.
 - `CodeBlock`, `TerminalOutput`, the `Terminal` search excerpt and inline `code` read left to right on a right-to-left page. A code block's header bar still follows the page; floating Copy stays at the code's right edge.
 - `@lostgradient/cinder/icons` exports `LocateFixed`.
