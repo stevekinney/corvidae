@@ -204,6 +204,25 @@ describe('who answers an approval', () => {
     expect(child.answers).toEqual(['approve']);
   });
 
+  for (const [who, principal] of [
+    ['no verified principal', undefined],
+    ['a principal nobody identified', { method: 'unauthenticated' }],
+  ] as const) {
+    it(`is not a caller with ${who}, for a person’s own run or where anyone answers`, async () => {
+      for (const authority of [async () => undefined, async () => ({ mayAnswer: () => true })]) {
+        const { charges, open } = await world({ authority });
+        const bureau = await open();
+        const run = await bureau.tasks.start('payer', 'Charge it');
+        const review = await approvalOf(bureau, run.id);
+
+        expect(await refusalOf(decide(bureau, review.id, principal))).toBe('NOT_FOUND');
+
+        expect(charges).toEqual([]);
+        expect(await bureau.reviews.get(review.id)).toMatchObject({ status: 'pending' });
+      }
+    });
+  }
+
   it('is never a key for a person’s own run either', async () => {
     const { charges, open } = await world();
     const bureau = await open();

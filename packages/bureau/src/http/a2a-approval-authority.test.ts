@@ -5,13 +5,17 @@
 import type { AuthenticatedPrincipal } from '@lostgradient/backchannel';
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import { type GenerateFunction, stopWhen } from '@lostgradient/operative';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import type { AgentDefinitions } from '../agent-catalog.ts';
 import type { ApprovalAuthority } from '../approval-authority.ts';
 import type { Bureau } from '../bureau-types/facade.ts';
+import { digestCommandPayload } from '../command-ledger.ts';
 import { INTERACTIVE_SURFACE_CONTRACT_VERSION } from '../interactive-surface/types.ts';
+import { createTasksRespondLedger } from '../run-request-validation.ts';
+import { TASKS_RESPOND_OPERATION_VERSION } from '../tasks/respond-to-task.ts';
 import { createSqliteStorageFixture } from '../test/storage-fixtures.ts';
 import {
   apiKey,
@@ -467,6 +471,37 @@ describe('a decision sent over A2A', () => {
       expect(served.bureau.reviews.list().map((each) => each.id)).toEqual([review]);
     });
   }
+
+  it('decides nothing when it repeats a command that named the approval', async () => {
+    // The caller is the run's own owner, whom nothing but the message's own path stops.
+    const served = await serve({ authority: async () => undefined });
+    const { bureau } = served;
+    const run = await bureau.tasks.start('payer', 'Charge it');
+    const review = await approvalOf(bureau, run.id);
+    const command = { taskId: run.id, messageId: 'cut-short', decision: 'approve' as const };
+    // The first attempt claimed the command in the Bureau's own ledger and ended there.
+    await createTasksRespondLedger(bureau.internals.kv, bureau.runtimeServices).claim(
+      {
+        callerId: 'anonymous:local',
+        target: run.id,
+        requestId: command.messageId,
+        operationVersion: TASKS_RESPOND_OPERATION_VERSION,
+      },
+      digestCommandPayload({ decision: 'approve' }),
+      { reviewId: review.id },
+    );
+    const owner = { principal: 'anonymous:local', reviewer: person };
+
+    const refused = await rejectionOf(
+      bureau.tasks.respond({ ...command, ...owner, questionsOnly: true }),
+    );
+
+    expect(refused).toMatchObject({ code: 'CONFLICT' });
+    expect(served.world.charges).toEqual([]);
+    // The same command takes the approval on the path that may decide one.
+    await bureau.tasks.respond({ ...command, ...owner });
+    expect(served.world.charges).toEqual([4242]);
+  });
 
   it('decides nothing beside a question, by call id or by a child’s signal', async () => {
     const served = await serve({ generate: asksFirst() });
