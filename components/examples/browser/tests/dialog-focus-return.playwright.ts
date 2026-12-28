@@ -9,9 +9,6 @@ async function activate(page: Page, target: Locator, input: 'mouse' | 'keyboard'
 }
 
 async function openAndCloseThePalette(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  });
   await page.keyboard.press('Control+k');
   const palette = page.getByRole('dialog', { name: 'Commands' });
   await expect(palette).toBeVisible();

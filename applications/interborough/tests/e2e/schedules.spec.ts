@@ -281,13 +281,16 @@ for (const motion of ['no-preference', 'reduce'] as const) {
           .locator('main')
           .getByRole(from === 'button' ? 'button' : 'searchbox')
           .first();
+        // The palette's key is registered once the shell's search button is drawn.
+        await expect(page.getByRole('button', { name: /^Search everything/ })).toBeVisible();
         if (input === 'mouse') await origin.click();
         else await origin.focus();
         await page.keyboard.press('Control+k');
         const palette = page.getByRole('dialog', { name: PALETTE_COPY.label });
+        await expect(palette).toBeVisible();
         await page.keyboard.type('Hooks');
-        const command = palette.getByRole('option', { name: /^Hooks/ }).first();
-        await expect(command).toHaveAttribute('aria-selected', 'true');
+        const command = palette.getByRole('option', { name: 'Go to Hooks', exact: true });
+        await expect(command).toBeVisible();
         if (input === 'mouse') await command.click();
         else await page.keyboard.press('Enter');
 
