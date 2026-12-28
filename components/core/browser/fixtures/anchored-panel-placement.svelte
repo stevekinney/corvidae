@@ -1,12 +1,16 @@
 <script lang="ts">
   import {
     Button,
+    Combobox,
     DatePicker,
     DateRangeField,
     Drawer,
     HoverCard,
     Modal,
+    MultiSelect,
     Popover,
+    Select,
+    SpeedDial,
     Tooltip,
   } from '@lostgradient/cinder';
 
@@ -17,11 +21,21 @@
   const surface = query.get('surface') ?? 'page';
   const align = query.get('align') ?? 'center';
   const placement = (query.get('placement') ?? 'bottom') as 'bottom';
+  // Content after the trigger, so that whatever it is in can be scrolled.
+  const scrollable = query.get('scrollable') === 'yes';
   const words =
     query.get('text') === 'short'
       ? 'Open late.'
-      : 'Open from noon until late every day of the week, and until midnight on Fridays.';
+      : query.get('text') === 'tall'
+        ? 'Open late every day. '.repeat(24)
+        : 'Open from noon until late every day of the week, and until midnight on Fridays.';
   document.documentElement.dir = query.get('dir') ?? 'ltr';
+
+  const options = Array.from({ length: 30 }, (_, index) => ({
+    value: `option-${String(index + 1)}`,
+    label: `Option number ${String(index + 1)}`,
+  }));
+  const items = options.map(({ value, label }) => ({ id: value, label }));
 
   let shown = $state(surface === 'page');
   let open = $state(false);
@@ -45,16 +59,37 @@
         {#snippet trigger()}<Button variant="secondary" label="Show hours" />{/snippet}
         <p>{words}</p>
       </HoverCard>
+    {:else if kind === 'speed-dial'}
+      <SpeedDial direction={placement as unknown as 'left'} aria-label="Quick actions">
+        {#snippet trigger()}+{/snippet}
+        {#each ['Create', 'Upload', 'Share it', 'Archive'] as label (label)}
+          <SpeedDial.Action {label} onclick={() => {}}>{label.charAt(0)}</SpeedDial.Action>
+        {/each}
+      </SpeedDial>
     {:else}
       <div class="field">
         {#if kind === 'date-picker'}
           <DatePicker id="day" label="Day" value="2026-03-18" />
-        {:else}
+        {:else if kind === 'date-range'}
           <DateRangeField id="stay" label="Stay" />
+        {:else if kind === 'combobox' || kind === 'picker'}
+          <Combobox
+            id="choice"
+            label="Choice"
+            presentation={kind === 'picker' ? 'picker' : 'input'}
+            {options}
+          />
+        {:else if kind === 'multi-select'}
+          <MultiSelect id="choices" label="Choices" {items} selectedIds={[]} />
+        {:else}
+          <Select id="pick" label="Pick" presentation="listbox" {options} />
         {/if}
       </div>
     {/if}
   </div>
+  {#if scrollable}
+    <div class="more"></div>
+  {/if}
 {/snippet}
 
 {#if surface === 'page'}
@@ -93,8 +128,17 @@
     justify-content: flex-end;
   }
 
+  /* Near the top, where a tall panel beside its trigger does not fit centred on it. */
+  .row[data-align='top'] {
+    padding-block: var(--cinder-space-4) calc(var(--cinder-space-4) * 10);
+  }
+
   .field {
     inline-size: calc(var(--cinder-space-4) * 18);
     max-inline-size: 100%;
+  }
+
+  .more {
+    block-size: calc(var(--cinder-space-4) * 60);
   }
 </style>

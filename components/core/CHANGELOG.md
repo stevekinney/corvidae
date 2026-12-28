@@ -39,9 +39,11 @@
 - `SessionList` lists where a person is signed in, marks the current session, and ends one session or all the others through forms.
 - A popover, tooltip or other anchored panel in a `Modal` or `Drawer` is placed right the first time. Its first position was off by the dialog's own offset until a second pass moved it.
 - A popover no longer jumps between two places for as long as it is open. It is now as wide as its content, up to its cap, wherever it lands, so one near an edge is no longer squeezed narrow.
-- A `left` or `right` popover or tooltip that fits on neither side, as on a phone, goes below or above its trigger instead of running off the screen.
+- A `left` or `right` popover or tooltip that fits on neither side, as on a phone, goes below or above its trigger instead of running off the screen. One that is too tall to centre on its trigger stays beside it and is moved onto the screen.
 - A `HoverCard` in a `Modal` or `Drawer` is shown above it, not behind it.
-- A `DatePicker` or `DateRangeField` calendar in a `Modal` or `Drawer` on a phone stays on the screen. Where it fits neither below nor above its field, it covers the field. On a touch screen its days no longer spill out of the panel; on a 320px screen they are a little narrower than the touch target.
+- A `DatePicker` or `DateRangeField` calendar in a `Modal` or `Drawer` on a phone stays on the screen. Where it fits neither below nor above its field, it covers the field, and it still leaves the screen with the field when the dialog scrolls. On a touch screen its days no longer spill out of the panel; on a 320px screen they are a little narrower than the touch target.
+- An open `Combobox`, `MultiSelect` or `Select` list is no taller than the room on its side of the field, and scrolls inside it, instead of running off the screen.
+- A `SpeedDial` that fans `left` or `right` chooses its side and shape once, when it opens or the window changes size. Where neither side has room its actions stand in a column below or above the trigger, on the screen, with round buttons.
 
 ## 0.43.0
 
