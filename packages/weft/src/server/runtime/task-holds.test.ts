@@ -25,6 +25,7 @@ import { minimalServeOptions, minimalServerContext } from './server-context.test
 import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
 import { cancelTask, dispatchTaskImpl, offerQueuedTask } from './task-dispatch.ts';
 import { currentTaskHold, holdTask } from './task-holds.ts';
+import { runTaskLedgerRecovery } from './task-ledger-recovery.ts';
 import { handleTaskHeartbeatRequest, markTaskClaimedByLongPollWorker } from './task-polling.ts';
 import {
   reassignOrExpireTask,
@@ -514,6 +515,11 @@ const outdated: Record<string, RemoteTaskRecord> = {
   'a waiting task': queued('old'),
 };
 
+/** Give way for `count` microtasks. */
+async function holdBack(count: number): Promise<void> {
+  for (let turn = 0; turn < count; turn++) await Promise.resolve();
+}
+
 describe('a scan that got its bytes before the restart', () => {
   for (const [state, record] of Object.entries(outdated)) {
     for (const scan of ['the reconciliation sweep', 'the scan for expired tasks'] as const) {
@@ -521,9 +527,6 @@ describe('a scan that got its bytes before the restart', () => {
         // Either the claim or the scan is held back by a number of microtasks, so that the claim
         // takes its hold in every gap of the scan. The scan alone is too short for a claim to reach
         // its reservation within it.
-        const holdBack = async (count: number) => {
-          for (let turn = 0; turn < count; turn++) await Promise.resolve();
-        };
         for (let turns = -40; turns < 40; turns++) {
           const server = new Server('socket');
           const { context, options, storage } = server;
@@ -572,6 +575,28 @@ describe('a scan that got its bytes before the restart', () => {
       });
     }
   }
+});
+
+it('a new task offered while startup recovery still reads the old one is sent once it ends', async () => {
+  const server = new Server('socket');
+  const { context, options, storage } = server;
+  const bytes = encodeRemoteTaskRecord({ ...leased, leaseDeadline: NEW_DEADLINE });
+  const scan = new Pause();
+  storage.scan = async function* () {
+    await scan.wait();
+    yield [taskLedgerKey(TASK), bytes];
+  };
+  const ready = runTaskLedgerRecovery(context, options);
+  Object.assign(context, { taskLedgerRecovery: { ready } });
+  await scan.reached;
+  await server.store(queued('new'));
+  const offered = server.offer();
+  // The offer has done all it can before recovery ends.
+  await holdBack(40);
+  scan.resume();
+  await offered;
+
+  await expectNewTaskSentOnce(server);
 });
 
 it('a cancel that wins over a claim leaves the claim to free its slot', async () => {

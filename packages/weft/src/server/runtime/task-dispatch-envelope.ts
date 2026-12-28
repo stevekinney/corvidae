@@ -33,13 +33,13 @@ import type { ServerContext } from './context.ts';
  */
 export async function awaitTaskLedgerRecoveryReady(
   context: ServerContext,
-  task: TaskDispatch,
+  operationId: string,
 ): Promise<void> {
   try {
     await context.taskLedgerRecovery.ready;
   } catch (error) {
     throw new Error(
-      `Cannot dispatch task "${task.operationId}" — startup task-ledger recovery failed: ${error instanceof Error ? error.message : String(error)}`,
+      `Cannot dispatch task "${operationId}" — startup task-ledger recovery failed: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     );
   }

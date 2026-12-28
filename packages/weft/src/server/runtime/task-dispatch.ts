@@ -542,6 +542,8 @@ export async function offerQueuedTask(
   options: ServeOptions,
   operationId: string,
 ): Promise<void> {
+  // Recovery can track an older task than the one this would read before it ends.
+  await awaitTaskLedgerRecoveryReady(context, operationId);
   if (context.stopping) return;
   const { record } = await readTaskReleasingAnotherRun(
     context,
@@ -589,7 +591,7 @@ export async function dispatchTaskImpl(
     longPollFallback?: boolean;
   } = {},
 ): Promise<boolean> {
-  await awaitTaskLedgerRecoveryReady(context, task);
+  await awaitTaskLedgerRecoveryReady(context, task.operationId);
   assertFreshDispatchOperationIdAdmissible(task, redispatch);
   if (!task.workflowType) {
     throw new Error(
