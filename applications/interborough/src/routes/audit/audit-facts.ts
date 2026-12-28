@@ -15,6 +15,7 @@ import { scheduleDetailPath } from '~/src/lib/router.svelte.ts';
 import type { StatusWord } from '~/src/lib/status.ts';
 import {
   amountOf,
+  isRefusedOldCopy,
   LONG_TARGET_CHARACTERS,
   reviewIdOf,
   summaryOf,
@@ -130,8 +131,9 @@ export function detailOf(event: AuditEvent, lookups: AuditLookups, now: number):
   const review = lookups.reviews.get(reviewIdOf(record) ?? '');
   const sessionId = text(event, 'sessionId') ?? review?.sessionId;
   const chatTitle = sessionId === undefined ? undefined : lookups.chatTitles.get(sessionId);
+  // An administrator's code pairs a Worker, but the pairing finishes in a terminal.
   const context =
-    event.actor.kind === 'you'
+    event.actor.kind === 'you' && record.type !== 'worker.paired'
       ? AUDIT_COPY.fromThisBrowser
       : chatTitle !== undefined && chatTitle !== null && event.actor.kind === 'agent'
         ? AUDIT_COPY.inTheChat(chatTitle)
@@ -264,6 +266,11 @@ export function detailOf(event: AuditEvent, lookups: AuditLookups, now: number):
                 value: { kind: 'link', text: event.target, href },
               },
         );
+      }
+      if (isRefusedOldCopy(record)) {
+        facts.push(textFact(AUDIT_COPY.fact.effect, AUDIT_COPY.oldCopyEffect));
+        facts.push(textFact(AUDIT_COPY.fact.whatToDo, AUDIT_COPY.oldCopyWhatToDo));
+        links.push({ label: AUDIT_COPY.links.workers, href: '/health/workers' });
       }
     }
   }

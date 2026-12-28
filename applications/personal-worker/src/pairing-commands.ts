@@ -235,6 +235,13 @@ const controllerRefusals: Record<ControllerRefusal, string> = {
   refused: 'The controller refused the request.',
 };
 
+/** The way back for a home whose position the controller cannot accept, access first. */
+const pairAgain =
+  "In Interborough, remove this Worker's access. Then run `unpair`, and `pair` with a new code.";
+
+/** `invalid_record` of the home's position row. That of the enrollment is in {@link bindingRefusals}. */
+export const positionDamaged = `This home's record of its position is damaged. ${pairAgain}`;
+
 export const bindingRefusals: Record<WorkerBindingCode, string> = {
   already_bound: 'This installation is already paired.',
   awaiting_confirmation:
@@ -249,6 +256,7 @@ export const bindingRefusals: Record<WorkerBindingCode, string> = {
   expired: 'The pairing attempt expired. Get a new code and run pair again.',
   invalid_record: 'The stored enrollment record is not valid. It was left as it is.',
   not_bound: 'This installation is not paired.',
+  old_copy: `This home is an older copy: the same Worker has run since it was made, and starting it could pay for a call twice. ${pairAgain}`,
   principal_changed: 'The controller now reports a different owner. Run unpair, then pair again.',
   revoked: 'The controller revoked this installation. Run unpair, then pair again.',
   secret_unavailable: 'The local secret store could not be read or written.',
