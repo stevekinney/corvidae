@@ -38,6 +38,7 @@
  */
 
 import type { Storage } from '@lostgradient/storage';
+import type { OwnerSideActivityPollTarget } from './owner-side-activity-poll.ts';
 import type { OwnerSideSignalPollTarget, ParkedSignalWait } from './owner-side-signal-poll.ts';
 import type { OwnerSideUpdatePollTarget } from './owner-side-update-poll.ts';
 import { bootstrapOwnershipGates } from './ownership-mode-marker.ts';
@@ -83,6 +84,12 @@ export type WorkflowLeaseOwnershipBootstrapOptions = {
    * `setTimeout(0)` drain the receiving engine fires.
    */
   updatePollTarget?: OwnerSideUpdatePollTarget;
+  /**
+   * Optional owner-side activity-poll target (COR-3679), from
+   * `createOwnerSideActivityPollTarget`. Omitted leaves `result.activityPoll`
+   * `undefined` on every pass.
+   */
+  activityPollTarget?: OwnerSideActivityPollTarget;
   /**
    * Invoked after this engine reclaims a stranded claim, to actually drive the
    * workflow. Taking the claim only moves durable ownership keys; without this
@@ -388,6 +395,9 @@ export async function bootstrapWorkflowLeaseOwnership(
     ...(options.updatePollTarget === undefined
       ? {}
       : { updatePollTarget: options.updatePollTarget }),
+    ...(options.activityPollTarget === undefined
+      ? {}
+      : { activityPollTarget: options.activityPollTarget }),
     getNow: options.getNow,
     intervalMs: options.claimRenewIntervalMs,
     onPassComplete: (result) => {
