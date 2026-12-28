@@ -82,10 +82,10 @@ async function taskRows(storage: MemoryStorage) {
 }
 
 /** Start a run and wait until its task is in the ledger. */
-async function start({ engine, storage }: Server, input: string) {
+async function start({ engine, storage }: Server, input: string, how?: Restart) {
   const handle = await engine.start('greeting', input, {
     id: RUN,
-    onTerminalConflict: 'start-new',
+    ...(how === 'start-new' ? { onTerminalConflict: how } : {}),
   });
   const outcome = handle.result().then(
     (value) => ({ value }),
@@ -105,7 +105,7 @@ async function start({ engine, storage }: Server, input: string) {
 async function restart(server: Server, how: Restart) {
   await server.engine.cancel(RUN);
   if (how === 'purgeById') expect(await server.engine.purgeById(RUN)).toBe(true);
-  return start(server, 'new');
+  return start(server, 'new', how);
 }
 
 /** A Worker that speaks the raw protocol and has room for one task. */
@@ -234,7 +234,7 @@ for (const how of ['start-new', 'purgeById'] as const) {
         beforeRead(only.storage, read, async () => {
           await canceled.promise;
           if (how === 'purgeById') expect(await only.engine.purgeById(RUN)).toBe(true);
-          again.resolve(await start(only, 'new'));
+          again.resolve(await start(only, 'new', how));
         });
 
         await only.engine.cancel(RUN);

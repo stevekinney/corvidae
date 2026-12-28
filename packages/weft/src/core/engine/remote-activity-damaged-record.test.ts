@@ -20,6 +20,11 @@ const TASK = `async-act:v1:${RUN}:0:1`;
 const LEDGER_KEY = taskLedgerKey(TASK);
 const TOKEN_KEY = KEYS.asyncActivity(RUN, TASK);
 
+/** The speculation takes step 0, and its branch starts at step 1. */
+const SPECULATED = `async-act:v1:${RUN}:1:1`;
+const SPECULATED_KEY = taskLedgerKey(SPECULATED);
+const SPECULATED_TOKEN = KEYS.asyncActivity(RUN, SPECULATED);
+
 const damages = {
   'of the wrong shape': encode({ state: 'queued' }),
   'cut short': encode({ state: 'queued', input: 'a longer value' }).slice(0, 12),
@@ -97,6 +102,41 @@ function afterNextRead(storage: MemoryStorage, during: () => Promise<unknown>): 
   };
 }
 
+// A branch that rolls back gives its step to the next call, which then has the same operation ID. The
+// next call is a first enqueue only because the branch's call stored nothing under it.
+it('is not enqueued by a call in a speculative branch, whose step the next call takes', async () => {
+  const storage = new MemoryStorage();
+  const engine = open(storage);
+  const greet = activity({ name: 'greet', execute: async (input: string) => input });
+  let left: Array<Uint8Array | null> | undefined;
+  engine.register(
+    workflow({ name: 'speculating' })
+      .activities({ greet })
+      .execute(async function* (context) {
+        try {
+          yield* context.speculate(async function* (branch) {
+            return yield* branch.run(greet, 'speculated');
+          });
+        } catch {
+          left = await Promise.all([storage.get(SPECULATED_KEY), storage.get(SPECULATED_TOKEN)]);
+        }
+        return yield* context.run(greet, 'next');
+      }),
+  );
+
+  await engine.start('speculating', undefined, { id: RUN });
+
+  await waitUntil(
+    async () => {
+      const bytes = await storage.get(SPECULATED_KEY);
+      const stored = bytes === null ? undefined : readStoredTask(bytes);
+      return stored?.readable === true && stored.record.input === 'next';
+    },
+    { message: "the next call's task to take the branch's operation ID" },
+  );
+  expect(left).toEqual([null, null]);
+});
+
 for (const [kind, damaged] of Object.entries(damages)) {
   describe(`a task record ${kind}`, () => {
     for (const how of ['start-new', 'purgeById'] as const) {
@@ -108,8 +148,12 @@ for (const [kind, damaged] of Object.entries(damages)) {
         await engine.cancel(RUN);
         await storage.put(LEDGER_KEY, damaged);
 
-        if (how === 'purgeById') expect(await engine.purgeById(RUN)).toBe(true);
-        await engine.start('greeting', 'new', { id: RUN, onTerminalConflict: 'start-new' });
+        if (how === 'purgeById') {
+          expect(await engine.purgeById(RUN)).toBe(true);
+          await engine.start('greeting', 'new', { id: RUN });
+        } else {
+          await engine.start('greeting', 'new', { id: RUN, onTerminalConflict: how });
+        }
         await enqueued(storage, 'new');
 
         expect(await task(storage)).toMatchObject({ state: 'queued', attempt: 1 });

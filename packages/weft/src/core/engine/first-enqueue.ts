@@ -11,6 +11,11 @@
  * - the token is still the one that was stored then, checked in the batch that replaces the record,
  *   so nothing took the run over or answered the call in between.
  *
+ * The second says nothing once an answer has taken the token, so the proof also needs that no call
+ * reaches the same operation ID twice in one attempt. Top-level steps only go up, and every resume
+ * begins a new attempt. A speculative branch does hand its steps back when it rolls back, but a call
+ * inside one enqueues nothing: only a top-level call does.
+ *
  * It is kept beside the request, which is a public type that a host's own broker receives. A request
  * without proof, a copied one included, replaces nothing.
  *

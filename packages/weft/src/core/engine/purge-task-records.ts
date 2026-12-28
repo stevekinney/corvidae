@@ -33,7 +33,7 @@ export async function addTaskRecordDeleteKeys(
     const stored = readStoredTask(value);
     if (!stored.readable) {
       const consequence =
-        'A purge left it where it is, because nothing says which workflow it belongs to.';
+        'A purge does not remove it, because nothing says which workflow it belongs to.';
       reportUnreadableTask(storage, key, consequence, stored.cause);
       continue;
     }
