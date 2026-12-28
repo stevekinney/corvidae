@@ -1,7 +1,7 @@
 {
   "issue": "COR-3672",
   "branch": "steve/cinder-submit-and-segments",
-  "checkedAt": "0ed0e2b5453c481b318a5f0a055e9e07e9400dce",
+  "checkedAt": "501a61ee0a6043f3160c96d222d9f043a18861c4",
   "briefVersion": "1653e1923111",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "Same spec: every answer given before the script (text, password, date, JSON, number, unit, select, checkbox, switch) is shown and posted, the cursor stays, and what Back restores is what is sent."
+      "evidence": "unhydrated-schema-form-controls.playwright.ts runs every field kind untouched, answered early, reloaded and gone back to in three engines; buttons and chips take nothing until mount."
     },
     {
       "id": "AC5",

@@ -1,7 +1,7 @@
 {
   "issue": "COR-3666",
   "branch": "steve/cinder-submit-and-segments",
-  "checkedAt": "0ed0e2b5453c481b318a5f0a055e9e07e9400dce",
+  "checkedAt": "501a61ee0a6043f3160c96d222d9f043a18861c4",
   "briefVersion": "28b613247c72",
   "status": "READY",
   "criteria": [
@@ -43,7 +43,7 @@
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "schema-form.playwright.ts: 84 runs, 28 in each of Chromium 153.0.8010.12, Firefox 155.0 and WebKit 26.6, all pass."
+      "evidence": "At c147a8778e, schema-form.playwright.ts: 84 runs, 28 in each of Chromium 153.0.8010.12, Firefox 155.0 and WebKit 26.6, all pass."
     }
   ]
 }
