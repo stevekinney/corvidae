@@ -229,6 +229,49 @@ test.describe('hydration', () => {
     }
   });
 
+  test('an auto row keeps its height, and the slides in view stay in view and usable', async ({
+    page,
+  }) => {
+    const hydrate = await openHydratable(page);
+    const row = viewport(page, 'automatic');
+    const height = async () => (await boxOf(row)).height - (await scrollbarRoom(row));
+    const before = await height();
+
+    await hydrate();
+
+    expect(await height()).toBeCloseTo(before, 0);
+    const slides = carousel(page, 'automatic').locator('.cinder-carousel__slide');
+    await expect(slides.and(page.locator('[data-cinder-collapsed], [inert]'))).toHaveCount(0);
+    await expect(slide(page, 'automatic', 1)).toBeInViewport();
+    const link = carousel(page, 'automatic').getByRole('link', { name: 'Open Two' });
+    await row.focus();
+    await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+  });
+
+  test('a focused slide is ringed inside its edge, and the row takes its focus at mount', async ({
+    page,
+  }) => {
+    const hydrate = await openHydratable(page);
+    const focused = slide(page, 'single', 1);
+    await viewport(page, 'single').focus();
+    // Firefox focuses a scrolling slide by itself; the others are told to, to reach the same state.
+    await focused.evaluate((element: HTMLElement) => {
+      element.tabIndex = -1;
+      element.focus();
+    });
+    await expect(focused).toBeFocused();
+    await expect(focused).toHaveCSS('outline-style', 'solid');
+    expect(
+      await focused.evaluate((element) => parseFloat(getComputedStyle(element).outlineOffset)),
+    ).toBeLessThan(0);
+
+    await hydrate();
+
+    await expect(viewport(page, 'single')).toBeFocused();
+    await expect(carousel(page, 'single').getByTestId('index')).toHaveText('1');
+  });
+
   test('a row scrolled to another slide keeps it and reports it once', async ({ page }) => {
     const hydrate = await openHydratable(page);
     const row = viewport(page, 'single');
@@ -273,6 +316,17 @@ test.describe('hydration', () => {
     await expect(tabs(page).getByTestId('selections')).toHaveText('["summary"]');
     await expect(tabs(page).getByText('Summary panel.')).toBeVisible();
     await expect(tabs(page).getByText('Editor panel.')).toBeHidden();
+  });
+
+  test('forced colors keeps a hovered tab in the button colour', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    const hydrate = await openHydratable(page);
+    await hydrate();
+    const colour = (name: string) =>
+      tab(page, name).evaluate((element) => getComputedStyle(element).color);
+    const idle = await colour('Summary');
+    await tab(page, 'Diff').hover();
+    await expect.poll(() => colour('Diff')).toBe(idle);
   });
 
   test('tabs have one stop, arrows, Enter and Space, and leave the address alone', async ({

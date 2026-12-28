@@ -47,6 +47,13 @@
     </SegmentedControl>
   </div>
 
+  <div data-testid="plan">
+    <SegmentedControl id="plan" label="Plan" name="plan" value="old">
+      <Segment value="old" disabled>Old</Segment>
+      <Segment value="new">New</Segment>
+    </SegmentedControl>
+  </div>
+
   <div data-testid="unnamed">
     <SegmentedControl id="unnamed" label="Unnamed" value="list">
       <Segment value="list">List</Segment>

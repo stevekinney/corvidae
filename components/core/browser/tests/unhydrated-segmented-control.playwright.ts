@@ -33,6 +33,7 @@ const DESKTOP = { width: 1280, height: 900 };
 const UNEDITED = [
   ['view', 'list'],
   ['days', 'mon'],
+  ['plan', 'old'],
   ['then', 'Send a webhook'],
   ['otherwise', 'Send a webhook'],
 ];
@@ -142,6 +143,25 @@ for (const javaScriptEnabled of [false, true]) {
       );
     });
 
+    test('the focus ring stays as the arrows move between radios', async ({ page }) => {
+      const shadowOf = (value: string) =>
+        option(page, 'view', value).evaluate((element) => getComputedStyle(element).boxShadow);
+      await page.keyboard.press('Tab');
+      await expect(control(page, 'view').getByRole('radio', { name: 'List' })).toBeFocused();
+      const ringed = await shadowOf('list');
+      await page.keyboard.press('ArrowRight');
+      await page.mouse.move(0, 0);
+      await expect.poll(() => shadowOf('board')).toBe(ringed);
+    });
+
+    test('a disabled option that is chosen posts, and cannot be chosen again', async ({ page }) => {
+      await option(page, 'plan', 'new').click();
+      await option(page, 'plan', 'old').click({ force: true });
+      expect(sorted(await submit(page))).toEqual(
+        sorted([...UNEDITED.filter(([name]) => name !== 'plan'), ['plan', 'new']]),
+      );
+    });
+
     test('the chosen option looks chosen and focus shows', async ({ page }) => {
       const list = option(page, 'view', 'list');
       const board = option(page, 'view', 'board');
@@ -177,7 +197,7 @@ test.describe('hydration', () => {
 
   const boxes = async (page: Page) => {
     const found: unknown[] = [];
-    for (const testId of ['view', 'unnamed', 'days', 'locked']) {
+    for (const testId of ['view', 'unnamed', 'days', 'locked', 'plan']) {
       found.push(await control(page, testId).boundingBox());
       for (const item of await control(page, testId).locator('[data-cinder-segment-value]').all()) {
         found.push(await item.boundingBox());
@@ -214,10 +234,35 @@ test.describe('hydration', () => {
       sorted([
         ['view', 'board'],
         ['days', 'wed'],
+        ['plan', 'old'],
         ['then', 'Notify me'],
         ['otherwise', 'Start a workflow'],
       ]),
     );
+  });
+
+  test('forced colors draws a chosen option the same before and after mount', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    const hydrate = await openHydratable(page);
+    const drawn = () =>
+      Promise.all(
+        (
+          [
+            ['view', 'list'],
+            ['locked', 'on'],
+            ['plan', 'old'],
+          ] as const
+        ).map(([testId, value]) =>
+          option(page, testId, value).evaluate((element) => {
+            const style = getComputedStyle(element);
+            return [style.color, style.backgroundColor, style.outlineStyle, style.outlineColor];
+          }),
+        ),
+      );
+    const before = await drawn();
+    await hydrate();
+    await page.mouse.move(0, 0);
+    await expect.poll(drawn).toEqual(before);
   });
 
   test('keeps an empty set and focus', async ({ page }) => {
