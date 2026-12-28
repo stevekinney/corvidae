@@ -192,6 +192,9 @@ export class EngineOwnedRemoteActivityBroker implements RemoteActivityBroker {
         result.removedBuild.buildId,
       );
     }
+    // The run ended, or its answer came, while this enqueue was under way (COR-3668). Nobody is
+    // left to run the Activity for, and nobody to tell that it failed.
+    if (!result.ok && result.unawaited === true) return;
     if (!result.ok) {
       // Lost a create race to a concurrent writer for this exact operationId
       // (another process, or a duplicate concurrent replay) — the record now

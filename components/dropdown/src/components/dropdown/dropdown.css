@@ -50,7 +50,7 @@
 
   /* On a coarse pointer the trigger paints at a Button's painted height, as a Button beside it does,
      and reaches 44px through a positioned pseudo-element that takes no layout space: the raised
-     `--cinder-button-height-md` would otherwise draw it 44px tall in a row of 32px buttons. A fine
+     `--cinder-control-height-md` would otherwise draw it 44px tall in a row of 32px buttons. A fine
      pointer keeps the rule above unchanged. `min()` keeps a trigger already 44px or more from
      shrinking its own region. A trigger drawn as a Button has the Button's own painted height and
      hit area. */

@@ -256,6 +256,14 @@
     font-size: max(var(--cinder-button-font-size-sm), var(--cinder-text-sm));
   }
 
+  /* On a touch screen the small Button height token holds the painted 28px, so the cell's 44px
+     comes from the control step. A taller height the page set still holds. */
+  @media (pointer: coarse) {
+    .cinder-choice-grid-item[data-cinder-size='sm'] {
+      min-block-size: max(var(--cinder-button-height-sm), var(--cinder-control-height-sm), 2.25rem);
+    }
+  }
+
   @media (any-pointer: coarse) {
     /* Painted at its own size; the 44px target is a hit area that takes no layout space, so a row
      * under 44px (a card or a compact cell alike) still reaches a finger without growing. */

@@ -14,9 +14,9 @@ import {
 } from '@lostgradient/chat';
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
-import { COST_COPY } from '~/src/application/copy/cost.ts';
+import { COST_COPY, USAGE_COPY } from '~/src/application/copy/cost.ts';
 import type { TaskStep } from '~/src/lib/bureau-tasks.ts';
-import { formatCost } from '~/src/lib/format/cost.ts';
+import { billingSourceWords, runCostText, tokenCountWords } from '~/src/lib/format/cost.ts';
 import type { RunUsage } from './run-wiring.ts';
 
 const COPY = CHAT_COPY.replyDetails;
@@ -39,6 +39,7 @@ export const REPLY_DETAILS_LABELS: ChatReplyDetailsLabels = {
   usage: COPY.usage,
   usageNote: COPY.usageNote,
   cost: COST_COPY.label,
+  billingSource: USAGE_COPY.billingSource,
 };
 
 /** The Bureau names the assistant row of a run's step `<runId>:step:<n>`. */
@@ -63,16 +64,18 @@ export function usageEntries(
 ): readonly { readonly kind: string; readonly tokens: string }[] {
   if (usage === undefined) return [];
   const kinds = COPY.usageKinds;
+  const words = (count: number): string =>
+    tokenCountWords(count, usage.tokensUnstated === true, formatTokens(count));
   return [
     ...(usage.inputTokens === undefined
       ? []
-      : [{ kind: kinds.input, tokens: formatTokens(usage.inputTokens) }]),
+      : [{ kind: kinds.input, tokens: words(usage.inputTokens) }]),
     ...(usage.outputTokens === undefined
       ? []
-      : [{ kind: kinds.output, tokens: formatTokens(usage.outputTokens) }]),
+      : [{ kind: kinds.output, tokens: words(usage.outputTokens) }]),
     ...(usage.totalTokens === undefined
       ? []
-      : [{ kind: kinds.total, tokens: formatTokens(usage.totalTokens) }]),
+      : [{ kind: kinds.total, tokens: words(usage.totalTokens) }]),
   ];
 }
 
@@ -124,6 +127,7 @@ export function replyDetailsOf(
             ),
           },
     usage: usageEntries(usage),
-    cost: formatCost(usage?.costUsd),
+    cost: runCostText(usage),
+    billingSources: billingSourceWords(usage?.billing),
   };
 }
