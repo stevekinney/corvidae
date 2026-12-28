@@ -32,11 +32,11 @@ import {
 import { activity, Engine, workflow } from '../../index.ts';
 import { manifestForActivities } from '../../worker/registry-fixtures.test-support.ts';
 import { minimalServeOptions, minimalServerContext } from './server-context.test-support.ts';
+import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
 import {
   reassignOrExpireTask,
   reconcileOrphanedRecords,
   scanExpiredTasks,
-  taskDispatchFromLedgerRecord,
 } from './task-reconciliation.ts';
 
 const NOOP_CLEANUP = (): void => {};

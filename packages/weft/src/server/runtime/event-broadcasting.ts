@@ -23,8 +23,8 @@ import {
   TOKEN_EVENT_TYPE,
 } from './client-visible-events.ts';
 import type { ServerContext } from './context.ts';
-import { cancelTask } from './task-dispatch.ts';
 import { withRetry } from './websocket-worker.ts';
+import { cancelTasksOfCancelledRun } from './workflow-cancel-propagation.ts';
 
 function workflowChannelPath(workflowId: string, connectionType: 'watch' | 'stream'): string {
   return `/v1/workflows/${encodeURIComponent(workflowId)}/${connectionType}`;
@@ -114,26 +114,7 @@ export function registerWorkflowEventLifecycle(
   const cancelPropagationController = new AbortController();
   engine.addEventListener(
     WorkflowCancelledEvent.type,
-    (event) => {
-      const workflowId = getWorkflowIdFromEvent(event);
-      if (!workflowId) return;
-
-      const operationIds = context.workflowOperations.get(workflowId);
-      if (!operationIds || operationIds.size === 0) return;
-
-      for (const operationId of operationIds) {
-        void cancelTask(context, options, operationId, 'Workflow cancelled').catch((error) => {
-          console.error(
-            `[weft] Failed to propagate workflow cancellation to task "${operationId}":`,
-            error,
-          );
-        });
-        context.operationToWorkflow.delete(operationId);
-      }
-
-      // Clean up the reverse index entry now that all operations are cancelled.
-      context.workflowOperations.delete(workflowId);
-    },
+    (event) => cancelTasksOfCancelledRun(context, options, event),
     { signal: cancelPropagationController.signal },
   );
 

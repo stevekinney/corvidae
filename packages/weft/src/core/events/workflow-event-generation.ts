@@ -35,3 +35,19 @@ export function tagWorkflowEventGeneration<TEvent extends Event>(
 export function getWorkflowEventGeneration(event: Event): string | undefined {
   return eventGenerations.get(event);
 }
+
+/**
+ * The run a terminal event is about, for one that is delivered even after a `start-new`
+ * replacement took the ID and so cannot be tagged above.
+ */
+const endedRuns = new WeakMap<Event, string>();
+
+/** Record that `event` is about the end of the run with `workflowExecutionToken`. */
+export function nameEndedRun(event: Event, workflowExecutionToken: string | undefined): void {
+  if (workflowExecutionToken !== undefined) endedRuns.set(event, workflowExecutionToken);
+}
+
+/** The run whose end `event` is about, or `undefined` when its emitter named none. */
+export function getEndedRun(event: Event): string | undefined {
+  return endedRuns.get(event);
+}

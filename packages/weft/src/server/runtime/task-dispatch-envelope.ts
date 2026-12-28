@@ -18,6 +18,7 @@ import {
   isValidOperationId,
   isValidWorkflowRevision,
   REMOTE_TASK_RECORD_VERSION,
+  type RemoteTaskBase,
 } from '../../core/task-ledger/task-ledger.ts';
 import type { TaskDispatch } from '../index.ts';
 import type { ServerContext } from './context.ts';
@@ -32,13 +33,13 @@ import type { ServerContext } from './context.ts';
  */
 export async function awaitTaskLedgerRecoveryReady(
   context: ServerContext,
-  task: TaskDispatch,
+  operationId: string,
 ): Promise<void> {
   try {
     await context.taskLedgerRecovery.ready;
   } catch (error) {
     throw new Error(
-      `Cannot dispatch task "${task.operationId}" — startup task-ledger recovery failed: ${error instanceof Error ? error.message : String(error)}`,
+      `Cannot dispatch task "${operationId}" — startup task-ledger recovery failed: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     );
   }
@@ -90,6 +91,49 @@ function buildOptionalCreateQueuedFields(task: TaskDispatch): Partial<CreateQueu
     ...(task.sticky && task.workflowId !== undefined ? { stickyWorkflowId: task.workflowId } : {}),
     ...(task.retryPolicy !== undefined ? { retryPolicy: task.retryPolicy } : {}),
   };
+}
+
+/**
+ * Reconstruct the `TaskDispatch` a fresh dispatch of this operation would
+ * have used, from the durable envelope alone. Shared by expired-lease
+ * redispatch (`reassignOrExpireTask`), startup recovery's
+ * `queued`-record redispatch (`task-ledger-recovery.ts`), and every other
+ * path that hands a record back to `dispatchTaskImpl` with no original
+ * caller-supplied `TaskDispatch` still in memory. Every `RemoteTaskBase` field
+ * `buildRoutingOptions`/`resolveTaskPriority` read at dispatch time
+ * (`priority`, `fairShareKey`, sticky affinity) must round-trip here too, or
+ * a requeued or recovered task silently loses its original routing intent.
+ */
+export function taskDispatchFromLedgerRecord(record: RemoteTaskBase): TaskDispatch {
+  const taskDispatch: TaskDispatch = {
+    operationId: record.operationId,
+    activityName: record.activityName,
+    workflowType: record.workflowType,
+    input: record.input,
+    queue: record.queue,
+    visibilityTimeout: record.visibilityTimeoutMilliseconds,
+    workflowExecutionToken: record.workflowExecutionToken,
+    workflowRevision: record.workflowRevision,
+  };
+  if (record.workflowId !== undefined) {
+    taskDispatch.workflowId = record.workflowId;
+  }
+  if (record.retryPolicy !== undefined) {
+    taskDispatch.retryPolicy = record.retryPolicy;
+  }
+  if (Object.keys(record.headers).length > 0) {
+    taskDispatch.headers = record.headers;
+  }
+  if (record.priority !== undefined) {
+    taskDispatch.priority = record.priority;
+  }
+  if (record.fairShareKey !== undefined) {
+    taskDispatch.fairShareKey = record.fairShareKey;
+  }
+  if (record.stickyWorkflowId !== undefined) {
+    taskDispatch.sticky = true;
+  }
+  return taskDispatch;
 }
 
 /** The durable envelope every fresh dispatch would create if no ledger record exists yet. */

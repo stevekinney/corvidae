@@ -9,6 +9,7 @@ import {
   minimalServeOptions,
   minimalServerContext,
 } from './runtime/server-context.test-support.ts';
+import { currentTaskHold, trackHint } from './runtime/task-holds.ts';
 import { MAX_POLL_TIMEOUT } from './runtime/task-polling.ts';
 import {
   assertAuthenticationPosture,
@@ -500,6 +501,27 @@ describe('buildServerContext task queue policy', () => {
     await context.taskLedgerRecovery.ready;
     return context.taskQueue.schedulingPolicy;
   }
+
+  it('stops tracking a waiting task that the queue drops', async () => {
+    using engine = new Engine({ storage: new MemoryStorage() });
+    const configuration = resolveNetworkConfig({
+      engine,
+      port: 0,
+      unauthenticatedAccess: 'allow',
+      trustedHosts: ['localhost'],
+    });
+    const context = buildServerContext(
+      configuration.serverOptions,
+      configuration.serverMetricsCollector,
+    );
+    using queue = context.taskQueue;
+    const hint = { operationId: 'op-1', activityName: 'test.echo', input: null, enqueuedAt: 1 };
+    expect(trackHint(context, hint, () => queue.enqueue('default', hint))).toBe(true);
+
+    expect(queue.removeStale(0)).toEqual([hint]);
+
+    expect(currentTaskHold(context, 'op-1')).toBeUndefined();
+  });
 
   it('builds the task queue with the configured scheduling policy', async () => {
     expect(await schedulingPolicyFor('fifo')).toBe('fifo');
