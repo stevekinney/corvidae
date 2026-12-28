@@ -234,12 +234,6 @@
     gap: var(--cinder-space-1);
   }
 
-  /* Never less than the filter and one row: on a screen with less room than that, the panel runs
-     past the edge rather than become a sliver. */
-  .cinder-multi-select__panel:not([data-cinder-sheet='docked']) {
-    --_cinder-anchored-floor: calc(var(--cinder-touch-target-min) * 2 + var(--cinder-space-3));
-  }
-
   /* Docked below the sheet breakpoint the list has left its trigger, so it reads as a sheet: the
      same grabber, label and scrim a Combobox's or a Popover's docked sheet has. The scrim is a
      shadow spread past the viewport, which paints no hit area, so focus stays on the trigger and

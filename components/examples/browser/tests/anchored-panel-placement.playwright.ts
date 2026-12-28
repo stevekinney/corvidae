@@ -20,7 +20,17 @@ const lists = {
 type List = keyof typeof lists;
 
 type Query = {
-  kind: 'popover' | 'tooltip' | 'hover-card' | 'date-picker' | 'date-range' | 'speed-dial' | List;
+  kind:
+    | 'popover'
+    | 'tooltip'
+    | 'hover-card'
+    | 'date-picker'
+    | 'date-range'
+    | 'speed-dial'
+    | 'autocomplete'
+    | List;
+  footer?: 'yes';
+  room?: 'tight';
   surface: 'page' | 'modal' | 'drawer';
   align: 'start' | 'near-center' | 'center' | 'end' | 'top';
   placement: string;
@@ -38,6 +48,7 @@ const calendarButtons = {
 function triggerOf(page: Page, kind: Query['kind']) {
   if (kind in lists) return page.locator(lists[kind as List].field);
   if (kind === 'speed-dial') return page.locator('.cinder-speed-dial__trigger button');
+  if (kind === 'autocomplete') return page.locator('.field input');
   const name = kind in calendarButtons ? calendarButtons[kind as 'date-picker'] : 'Show hours';
   return page.getByRole('button', { name, exact: true });
 }
@@ -436,3 +447,84 @@ for (const width of widths) {
     expect(distance).toBeLessThanOrEqual(16);
   });
 }
+
+/** Whether an element is on the screen whole: nothing cuts off or covers its top or bottom. */
+async function isSeen(option: Locator): Promise<boolean> {
+  return option.evaluate((element) => {
+    const { x, y, width, height, right, bottom } = element.getBoundingClientRect();
+    if (x < 0 || y < 0 || right > window.innerWidth + 0.5 || bottom > window.innerHeight + 0.5) {
+      return false;
+    }
+    return [y + 2, y + height / 2, bottom - 2].every((height) => {
+      const painted = document.elementFromPoint(x + width / 2, height);
+      return painted !== null && element.contains(painted);
+    });
+  });
+}
+
+// However little room there is, an open list shows an option, the arrow keys keep the one they are
+// on in view and the last one can be reached, whatever stands around the options.
+const opened = [
+  { kind: 'combobox', footer: undefined },
+  { kind: 'combobox', footer: 'yes' },
+  { kind: 'picker', footer: undefined },
+  { kind: 'picker', footer: 'yes' },
+  { kind: 'select', footer: undefined },
+  { kind: 'select', footer: 'yes' },
+  { kind: 'multi-select', footer: undefined },
+  { kind: 'autocomplete', footer: undefined },
+] as const;
+
+for (const { kind, footer } of opened) {
+  for (const surface of ['page', 'modal', 'drawer'] as const) {
+    for (const [width, height] of [
+      [640, 200],
+      [844, 200],
+      [390, 170],
+    ] as const) {
+      const described = footer ? `${kind} with a footer` : kind;
+      test(`a ${described} on a low screen shows its options: ${surface}, ${width}x${height}`, async ({
+        page,
+      }) => {
+        const query = { kind, surface, align: 'center', room: 'tight' } as const;
+        const extra = footer ? { footer } : {};
+        await openPanel(page, width, { ...query, ...extra, placement: 'bottom' }, height);
+        if (kind === 'autocomplete') await page.keyboard.type('Op');
+        const selector =
+          kind === 'autocomplete' ? '.cinder-autocomplete__panel' : lists[kind].panel;
+        const panel = page.locator(selector);
+        await expect(panel).toBeVisible();
+        await paintedBoxes(page, selector);
+        const options = panel.getByRole('option');
+        await expect(options).toHaveCount(30);
+        const seen = async () => {
+          for (const option of await options.all()) if (await isSeen(option)) return true;
+          return false;
+        };
+        expect(await seen(), 'an option on opening').toBe(true);
+        for (let press = 0; press < 6; press += 1) await page.keyboard.press('ArrowDown');
+        await paintedBoxes(page, selector);
+        const active = panel.locator('[role="option"][data-cinder-active]');
+        expect(await isSeen(active), 'the active option').toBe(true);
+        // A pointer resting on the list would take the active row back as it scrolls under it.
+        await page.mouse.move(0, 0);
+        const last = options.last();
+        await last.evaluate((element) => element.scrollIntoView({ block: 'nearest' }));
+        await paintedBoxes(page, selector);
+        expect(await isSeen(last), 'the last option').toBe(true);
+      });
+    }
+  }
+}
+
+test('an autocomplete with many matches in a dialog keeps its first ones on the screen', async ({
+  page,
+}) => {
+  const query = { kind: 'autocomplete', surface: 'modal', align: 'center' } as const;
+  await openPanel(page, 1280, { ...query, placement: 'bottom' });
+  await page.keyboard.type('Op');
+  const panel = page.locator('.cinder-autocomplete__panel');
+  await expect(panel).toBeVisible();
+  expect(await paintedBoxes(page, '.cinder-autocomplete__panel')).toHaveLength(1);
+  expect(await isSeen(panel.getByRole('option').first())).toBe(true);
+});

@@ -50,6 +50,8 @@ export type AnchoredOverlayOptions = {
 
 const FITS_AVAILABLE_SPACE_CLASS = 'cinder-anchored-fits-space';
 const COVERS_ANCHOR_CLASS = 'cinder-anchored-covers-anchor';
+const COVERS_WHEN_CRAMPED_CLASS = 'cinder-anchored-covers-when-cramped';
+const SCROLLER_CLASS = 'cinder-anchored-scroller';
 const DEFAULT_PLACEMENT: Placement = 'bottom-start';
 const DEFAULT_OFFSET = 8;
 const DEFAULT_SHIFT_PADDING = 8;
@@ -134,6 +136,27 @@ function getArrowStyle(data: { x?: number; y?: number } | undefined) {
   return [data.x != null ? `left: ${data.x}px;` : '', data.y != null ? `top: ${data.y}px;` : '']
     .filter(Boolean)
     .join(' ');
+}
+
+/**
+ * The smallest height a list's panel may have: one option in the part of it that scrolls, and
+ * whatever stands around that part (a search field, a label, a footer). It is measured, so it holds
+ * whatever a panel puts there. The panel has to be uncapped while it is asked.
+ */
+export function getAnchoredOverlayListFloor(panel: HTMLElement): number {
+  const scroller = panel.querySelector<HTMLElement>(`.${SCROLLER_CLASS}`) ?? panel;
+  const option = Math.max(
+    0,
+    ...Array.from(
+      scroller.querySelectorAll<HTMLElement>('[role="option"]'),
+      (element) => element.offsetHeight,
+    ),
+  );
+  if (scroller !== panel) return option + panel.offsetHeight - scroller.offsetHeight;
+  // The panel scrolls itself, so only its own edges stand around the options.
+  const { paddingTop, paddingBottom } = getComputedStyle(panel);
+  const padding = (Number.parseFloat(paddingTop) || 0) + (Number.parseFloat(paddingBottom) || 0);
+  return option + padding + (panel.offsetHeight - panel.clientHeight);
 }
 
 function reportAnchoredOverlaySetupError(error: unknown): void {
@@ -310,9 +333,11 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
     const arrowPadding = options.arrowPadding?.() ?? DEFAULT_ARROW_PADDING;
     const arrow = options.arrow?.();
     const arrowVisible = options.arrowVisible?.() ?? Boolean(arrow);
-    // Two classes a component puts on a panel it cannot pass options for, because Popover draws it:
-    // a list shrinks to the room it has, and a calendar may cover its trigger in a dialog.
+    // Classes a component puts on a panel it cannot pass options for, because Popover draws it: a
+    // list shrinks to the room it has, a calendar may cover its trigger in a dialog, and a list
+    // whose trigger is not what filters it may cover that trigger when nothing else shows an option.
     const fitsAvailableSpace = panel.classList.contains(FITS_AVAILABLE_SPACE_CLASS);
+    const coversWhenCramped = panel.classList.contains(COVERS_WHEN_CRAMPED_CLASS);
     const coversAnchor =
       panel.classList.contains(COVERS_ANCHOR_CLASS) && panel.closest('dialog') !== null;
     const sizeEnabled = fitsAvailableSpace || (options.size?.() ?? false);
@@ -343,6 +368,8 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
       const updatePosition = async () => {
         if (cancelled) return;
         const currentGeneration = ++generation;
+        // Whether the room on this side is less than one option and what stands around it.
+        let cramped = false;
         if (!sizeEnabled) {
           availableHeightStyle = '';
           panel.style.removeProperty('max-block-size');
@@ -375,10 +402,24 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
                   return;
                 writeWhileMeasuring(panel, () => {
                   if (fitsAvailableSpace) {
-                    // The floor its stylesheet names goes on the cap, so a short list keeps
-                    // its own height.
-                    availableHeightStyle = `max(var(--_cinder-anchored-floor, 0px), ${getAnchoredOverlayAvailableHeightStyle(availableHeight)})`;
+                    const scroller = panel.querySelector(`.${SCROLLER_CLASS}`) ?? panel;
+                    const { scrollTop } = scroller;
+                    panel.style.maxBlockSize = 'none';
+                    const floor = getAnchoredOverlayListFloor(panel);
+                    // A sheet takes its height from its stylesheet, which never sees the style
+                    // written here, so the floor goes on what holds the list inside it.
+                    const holder = scroller.parentElement;
+                    if (panel.hasAttribute('data-cinder-sheet') && holder && holder !== panel) {
+                      holder.style.minBlockSize = `${getAnchoredOverlayListFloor(holder)}px`;
+                    }
+                    cramped = floor > availableHeight;
+                    panel.toggleAttribute('data-cinder-cramped', cramped);
+                    // The floor goes on the cap, so a short list keeps its own height.
+                    availableHeightStyle = getAnchoredOverlayAvailableHeightStyle(
+                      Math.max(floor, availableHeight),
+                    );
                     panel.style.maxBlockSize = availableHeightStyle;
+                    scroller.scrollTop = scrollTop;
                     return;
                   }
                   availableHeightStyle = applyAnchoredOverlayMaxBlockSize(
@@ -394,14 +435,18 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         // A dialog cannot be scrolled to a calendar that fits neither above nor below its field,
         // so that one covers the field and stays whole. The limiter keeps it touching the field,
         // so it leaves the screen with it when the dialog scrolls.
-        const coverAnchor = coversAnchor && /^(top|bottom)/.test(activePlacement);
-        middleware.push(
-          shift({
+        const shiftOptions = () => {
+          const coverAnchor =
+            (coversAnchor || (coversWhenCramped && cramped)) &&
+            /^(top|bottom)/.test(activePlacement);
+          return {
             ...getAnchoredOverlayCollisionOptions(boundary, shiftPadding),
             crossAxis: shiftCrossAxis || coverAnchor,
             ...(coverAnchor && !shiftCrossAxis ? { limiter: limitShift({ mainAxis: false }) } : {}),
-          }),
-        );
+          };
+        };
+        // Read late where it turns on the room `size` found just before.
+        middleware.push(shift(coversWhenCramped ? shiftOptions : shiftOptions()));
         if (arrowVisible && arrow) {
           middleware.push(arrowMiddleware({ element: arrow, padding: arrowPadding }));
         }
@@ -474,6 +519,7 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
       // Before anything else changes the style, so the measuring one is still recognised.
       stopMeasuring(panel);
       panel.style.removeProperty('max-block-size');
+      panel.removeAttribute('data-cinder-cramped');
       positionReady = false;
       positionStyle = '';
       availableHeightStyle = '';

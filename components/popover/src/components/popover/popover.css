@@ -31,9 +31,12 @@
   .cinder-popover.cinder-anchored-fits-space:not([data-cinder-sheet]) {
     display: flex;
     flex-direction: column;
-    /* Never less than one row: on a screen with less room than that, the list runs past the edge
-       rather than become a sliver that no option can be read in. */
-    --_cinder-anchored-floor: calc(var(--cinder-touch-target-min) + var(--cinder-space-3));
+  }
+
+  /* A list's sheet on a screen too short for an option and what stands around it scrolls, so the
+     list keeps the option and nothing is cut off. */
+  .cinder-popover.cinder-anchored-fits-space[data-cinder-sheet='docked'] {
+    overflow-y: auto;
   }
 
   .cinder-popover:focus-visible {

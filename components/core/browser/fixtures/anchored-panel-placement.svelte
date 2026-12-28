@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    Autocomplete,
     Button,
     Combobox,
     DatePicker,
@@ -36,13 +37,20 @@
     label: `Option number ${String(index + 1)}`,
   }));
   const items = options.map(({ value, label }) => ({ id: value, label }));
+  const withFooter = query.get('footer') === 'yes';
+  // The field about halfway down a screen with little height, with or without a dialog around it.
+  const tight = query.get('room') === 'tight';
 
   let shown = $state(surface === 'page');
   let open = $state(false);
 </script>
 
+{#snippet footer()}
+  <a href="#choices">Manage the choices</a>
+{/snippet}
+
 {#snippet panel()}
-  <div class="row" data-align={align}>
+  <div class="row" data-align={align} data-room={tight ? surface : undefined}>
     {#if kind === 'popover'}
       <Popover bind:open {placement} label="Hours" focusManagement="preserve">
         {#snippet trigger()}<Button
@@ -80,11 +88,20 @@
             label="Choice"
             presentation={kind === 'picker' ? 'picker' : 'input'}
             {options}
+            {...withFooter ? { footer } : {}}
           />
         {:else if kind === 'multi-select'}
           <MultiSelect id="choices" label="Choices" {items} selectedIds={[]} />
+        {:else if kind === 'autocomplete'}
+          <Autocomplete id="find" label="Find" suggestionSource={() => options} />
         {:else}
-          <Select id="pick" label="Pick" presentation="listbox" {options} />
+          <Select
+            id="pick"
+            label="Pick"
+            presentation="listbox"
+            {options}
+            {...withFooter ? { footer } : {}}
+          />
         {/if}
       </div>
     {/if}
@@ -133,6 +150,15 @@
   /* Near the top, where a tall panel beside its trigger does not fit centred on it. */
   .row[data-align='top'] {
     padding-block: var(--cinder-space-4) calc(var(--cinder-space-4) * 10);
+  }
+
+  .row[data-room='page'] {
+    padding-block: calc(var(--cinder-space-4) * 5) calc(var(--cinder-space-4) * 10);
+  }
+
+  .row[data-room='modal'],
+  .row[data-room='drawer'] {
+    padding-block: var(--cinder-space-4);
   }
 
   .field {

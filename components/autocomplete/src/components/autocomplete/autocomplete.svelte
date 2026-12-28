@@ -172,6 +172,12 @@
     return pushEscapeHandler(handleEscape);
   });
 
+  // The panel scrolls, so the arrow keys bring the row they land on into view.
+  $effect(() => {
+    if (!open || !activeDescendant) return;
+    document.getElementById(activeDescendant)?.scrollIntoView({ block: 'nearest' });
+  });
+
   $effect(() => {
     const query = value;
     const source = suggestionSource;
@@ -477,7 +483,7 @@
   closeOnEscape={false}
   widthMode="match-anchor"
   sheetBelow={false}
-  class="cinder-autocomplete__panel"
+  class="cinder-autocomplete__panel cinder-anchored-fits-space"
 >
   {#if loading}
     <div
