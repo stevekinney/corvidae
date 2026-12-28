@@ -251,8 +251,8 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
       : transport === 'websocket' && owns(principal, queue);
 
   /**
-   * On its own queue a paired Worker is itself, in its own deployment. Everyone else has neither its
-   * identifier nor any deployment name of that form.
+   * On its own queue a paired Worker is itself, in its own deployment, with a build an operator can
+   * read. Everyone else has neither its identifier nor any deployment name of that form.
    */
   const workerAdmissionPolicy: WorkerAdmissionPolicy = ({
     principal,
@@ -262,7 +262,7 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
     transport,
   }) => {
     const installationId = installationOfQueue(queue);
-    const deployment = manifest.deployment.name;
+    const { name: deployment, buildId, artifactDigest } = manifest.deployment;
     const admitted =
       installationId === undefined
         ? !known.has(workerId.toLowerCase()) &&
@@ -272,7 +272,8 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
           principal !== undefined &&
           owns(principal, queue) &&
           workerId === installationId &&
-          deployment === personalDeployment(installationId);
+          deployment === personalDeployment(installationId) &&
+          [buildId, artifactDigest].every((words) => text.safeParse(words).success);
     return admitted
       ? { status: 'accepted' }
       : { status: 'rejected', reason: 'This Worker cannot register here.' };

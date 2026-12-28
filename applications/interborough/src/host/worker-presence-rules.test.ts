@@ -53,9 +53,10 @@ describe('the queue check', () => {
       expect(allowed(principal, queueOf(OWN))).toBe(false);
   });
 
-  test('an ordinary queue takes no paired Worker', () => {
+  test('an ordinary queue takes no paired Worker, nor anyone with the name of one', () => {
     expect(allowed(ordinary, 'default')).toBe(true);
-    expect(allowed(paired(OWN), 'default')).toBe(false);
+    for (const principal of [paired(OWN), namesake])
+      expect(allowed(principal, 'default')).toBe(false);
   });
 });
 
@@ -63,8 +64,13 @@ describe('the registration check', () => {
   const { presence } = presenceOver();
   presence.reserve(OWN.toUpperCase());
 
-  function admitted(request: Partial<WorkerAdmissionRequest>, deployment: string): boolean {
-    const manifest = { deployment: { name: deployment } } as WorkerAdmissionRequest['manifest'];
+  function admitted(
+    request: Partial<WorkerAdmissionRequest>,
+    name: string,
+    build: { buildId?: string; artifactDigest?: string } = {},
+  ): boolean {
+    const deployment = { name, buildId: '0.0.0', artifactDigest: 'sha256:0', ...build };
+    const manifest = { deployment } as WorkerAdmissionRequest['manifest'];
     const itself: WorkerAdmissionRequest = {
       principal: paired(OWN),
       queue: queueOf(OWN),
@@ -86,11 +92,21 @@ describe('the registration check', () => {
       expect(admitted({}, deployment)).toBe(false);
   });
 
+  test('on a Worker’s queue: a build that is plain text of at most 256 characters', () => {
+    const own = deploymentOf(OWN);
+    expect(admitted({}, own, { buildId: 'b'.repeat(256) })).toBe(true);
+    // A line break, a control, a direction override, too long, and nothing at all.
+    for (const words of ['a\nb', 'a\u0000b', 'a\u202Eb', 'b'.repeat(257), ''])
+      for (const build of [{ buildId: words }, { artifactDigest: words }])
+        expect(admitted({}, own, build)).toBe(false);
+  });
+
   test('on another queue: nobody paired, no identifier of one and no deployment of one', () => {
     const other = { principal: ordinary, queue: 'default', workerId: 'anyone' };
     expect(admitted(other, 'corvidae-personal-worker')).toBe(true);
     expect(admitted({ ...other, principal: undefined }, 'corvidae-personal-worker')).toBe(true);
-    expect(admitted({ ...other, principal: paired(OTHER) }, 'other')).toBe(false);
+    for (const principal of [paired(OTHER), namesake])
+      expect(admitted({ ...other, principal }, 'other')).toBe(false);
     expect(admitted({ ...other, workerId: OWN }, 'other')).toBe(false);
     for (const deployment of [deploymentOf(OWN), deploymentOf(OTHER).toUpperCase()])
       expect(admitted(other, deployment)).toBe(false);

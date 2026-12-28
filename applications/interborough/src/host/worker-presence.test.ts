@@ -613,6 +613,17 @@ describe('the most a Worker may announce', () => {
     expect(await presenceOf(world, own)).toMatchObject({ state: 'connected', connections: [] });
   });
 
+  test('a build ID with a line break, a control or a direction character is refused', async () => {
+    await using world = await createWorld({ solo: true });
+    const own = await pairedPeer(world, 'local');
+    for (const buildId of ['0.0\n0', '0.0\u00000', '0.0\u202E0', 'b'.repeat(257)])
+      await refused(world, { ...itself(own), buildId });
+    expect(await presenceOf(world, own)).toEqual({ state: 'offline', connections: [] });
+    using worker = program(world, { ...itself(own), buildId: 'b'.repeat(256) });
+    await worker.connect();
+    expect(await presenceOf(world, own)).toMatchObject({ state: 'connected' });
+  });
+
   test('an Activity name with a control or direction character is refused', async () => {
     await using world = await createWorld({ solo: true });
     const own = await pairedPeer(world, 'local');

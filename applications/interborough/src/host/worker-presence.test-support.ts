@@ -52,6 +52,8 @@ export type Claim = {
   readonly capabilities?: unknown;
   /** The name it announces. Without one, the name its queue asks for. */
   readonly deploymentName?: string;
+  /** The build it announces. Without one, a build named by what it can do. */
+  readonly buildId?: string;
   /** What it can do. */
   readonly activities?: readonly string[];
   /** Sent as it is, in place of what the rest of the claim describes. */
@@ -75,7 +77,7 @@ export function program(world: World, claim: Claim): RemoteWorker {
     serverUrl: `ws://127.0.0.1:${world.port()}${claim.api === true ? '/api' : ''}/v1/tasks/${claim.queue}/stream`,
     workerId: claim.workerId,
     deploymentName: claim.deploymentName ?? ownDeployment,
-    buildId: `0.0.0-${activities.join('-')}`,
+    buildId: claim.buildId ?? `0.0.0-${activities.join('-')}`,
     workflows: {
       probe: {
         name: 'probe',
