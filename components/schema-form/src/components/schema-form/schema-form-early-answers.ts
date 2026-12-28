@@ -42,6 +42,9 @@ function checkedAgain(box: HTMLInputElement): EarlyAnswer {
     if (box.type === 'radio' && !checked) return;
     box.checked = !checked;
     box.click();
+    // A switch takes a served answer as its own as it hydrates, so the first press undoes it and
+    // is refused; the second lands on the answer and reports it.
+    if (box.checked !== checked) box.click();
     box.checked = checked;
   };
 }

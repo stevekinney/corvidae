@@ -138,15 +138,24 @@ for (const javaScriptEnabled of [false, true]) {
       });
     }
 
-    test('a link in a later slide takes focus with Tab', async ({ page }) => {
+    test('a link in a later slide takes focus with Tab', async ({ page, browserName }) => {
       await viewport(page, 'single').focus();
       await page.keyboard.press('Tab');
+      // Firefox makes a box that scrolls a stop of its own, and the second slide is one.
+      if (browserName === 'firefox') {
+        await expect(slide(page, 'single', 1)).toBeFocused();
+        await page.keyboard.press('Tab');
+      }
       await expect(carousel(page, 'single').getByRole('link', { name: 'Open Two' })).toBeFocused();
       await expect(slide(page, 'single', 1)).toBeInViewport();
     });
 
-    test('the viewport shows its native scrollbar', async ({ page }) => {
+    test('the viewport shows its native scrollbar', async ({ page, browserName }) => {
       for (const name of ['single', 'multiple', 'automatic']) {
+        // The one rule that hides it matches a viewport without this attribute.
+        await expect(viewport(page, name)).toHaveAttribute('data-cinder-unhydrated');
+        // Headless Firefox computes `none` for every box, one set to `auto` included.
+        if (browserName === 'firefox') continue;
         await expect(viewport(page, name)).toHaveCSS('scrollbar-width', 'auto');
       }
     });
@@ -169,12 +178,13 @@ for (const javaScriptEnabled of [false, true]) {
     });
 
     test('a tab with a panel is a link to it, and one without is not', async ({ page }) => {
+      // By selector: headless Firefox never answers a property read with JavaScript off.
+      await expect(tabs(page).getByRole('tab')).toHaveCount(5);
+      await expect(tabs(page).locator('a[role="tab"]')).toHaveCount(5);
       for (const name of ['Editor', 'Diff', 'Summary']) {
-        await expect(tab(page, name)).toHaveJSProperty('tagName', 'A');
         await expect(tab(page, name)).toHaveAttribute('href', `#panel-${name.toLowerCase()}`);
       }
       for (const name of ['No panel', 'Closed']) {
-        await expect(tab(page, name)).toHaveJSProperty('tagName', 'A');
         await expect(tab(page, name)).not.toHaveAttribute('href');
       }
     });
@@ -361,18 +371,25 @@ test.describe('hydration', () => {
     expect(new URL(page.url()).hash).toBe('');
   });
 
-  test('a click with a modifier key follows the link', async ({ page, context }) => {
+  test('a click with a modifier key is left to the browser', async ({ page }) => {
     const hydrate = await openHydratable(page);
     await hydrate();
-    // A route on the page does not reach the page it opens, which would go to the network.
-    await context.route(new URL(PATH, FIXTURE_ORIGIN).href, (route) =>
-      route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Opened</title>' }),
+    // Read the click after every handler of the component has had it, then stop it: a headless
+    // Chromium can open the background tab and never report it, so no tab is opened here.
+    await page.evaluate(() =>
+      window.addEventListener(
+        'click',
+        (event) => {
+          document.body.dataset['leftToBrowser'] = String(!event.defaultPrevented);
+          event.preventDefault();
+        },
+        { once: true },
+      ),
     );
 
-    const opened = context.waitForEvent('page');
+    await expect(tab(page, 'Diff')).toHaveAttribute('href', '#panel-diff');
     await tab(page, 'Diff').click({ modifiers: ['ControlOrMeta'] });
-    const popup = await opened;
-    await popup.waitForURL(/#panel-diff$/);
+    await expect(page.locator('body')).toHaveAttribute('data-left-to-browser', 'true');
     await expect(tab(page, 'Editor')).toHaveAttribute('aria-selected', 'true');
   });
 });

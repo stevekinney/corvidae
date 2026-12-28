@@ -45,7 +45,7 @@ Pass `issues` to show problems the host found with a submitted value, such as a 
 
 ## Without a script
 
-`SchemaForm` needs JavaScript to submit, because the script is what collects the answers. In server HTML its Submit is `disabled`, so neither a click nor Enter in a field sends the form, and it is enabled when the form mounts. What a person typed before then is kept. With JavaScript off the form can be read but not submitted. A form mounted only in the browser is never held this way.
+`SchemaForm` needs JavaScript to submit, because the script is what collects the answers. In server HTML its Submit is `disabled`, so neither a click nor Enter in a field sends the form, and it is enabled when the form mounts. What a person answered before then is kept and sent: typed text, checkboxes, switches, radios and selects. The same holds for what a browser puts back after Back or a reload. A validator that cannot load says so in the form's alert. With JavaScript off the form can be read but not submitted. A form mounted only in the browser is never held this way.
 
 With `submitVisible={false}` the server HTML holds a hidden disabled button for the same reason. A button of your own outside the form, tied to it with `form`, is yours to disable until your script runs.
 
