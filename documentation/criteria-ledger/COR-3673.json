@@ -1,9 +1,9 @@
 {
   "issue": "COR-3673",
   "branch": "steve/cor-3673-anchored-panels",
-  "checkedAt": "ca1f153bee8a2d67cdd6a0b886508f0b8560b788",
+  "checkedAt": "2c981a0a95e3cf1537413ad03e3fb449c837bbf5",
   "briefVersion": "196f0a088790",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
