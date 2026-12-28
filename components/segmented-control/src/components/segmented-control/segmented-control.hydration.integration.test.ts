@@ -62,6 +62,28 @@ describe('SegmentedControl before its script runs', () => {
     expect(servedEntries(html.held)).toEqual([]);
   });
 
+  test('only a multiple choice holds its chosen disabled option inert', () => {
+    const inertOf = (markup: string) => {
+      const container = document.createElement('div');
+      container.innerHTML = markup;
+      return container.querySelector('input[value="old"]')?.hasAttribute('inert');
+    };
+    expect(inertOf(html.several)).toBe(true);
+    expect(inertOf(html.plan)).toBe(false);
+  });
+
+  test('a value with no option is kept when another option of a multiple choice changes', async () => {
+    const result = hydrateServerHtml(Fixture, html.orphan, served.orphan, (container) => {
+      container.querySelector<HTMLInputElement>('input[value="tue"]')?.click();
+    });
+    try {
+      await tick();
+      expect(sent(result.container).sort()).toEqual(['legacy', 'mon', 'tue']);
+    } finally {
+      await result.cleanup();
+    }
+  });
+
   test('a chosen value with no option is kept', async () => {
     const result = hydrateServerHtml(Fixture, html.orphan, served.orphan);
     try {

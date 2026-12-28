@@ -84,9 +84,11 @@
   );
 
   const multiple = $derived(context.selectionMode === 'multiple');
-  // A chosen option that is disabled still submits with no script, so its input is inert, not
-  // disabled. A disabled control submits nothing.
+  // A chosen option that is disabled still submits with no script, so its input stays enabled. A
+  // disabled control submits nothing.
   const lockedChoice = $derived(effectiveDisabled && isSelected);
+  // A checkbox of a multiple choice is inert then. A radio is not: it is its group's one tab stop.
+  const heldInert = $derived(lockedChoice && multiple);
   /** A tab is a link to its panel, so a page with no script reaches it. */
   const tabHref = $derived(
     controls !== undefined && !effectiveDisabled ? `#${controls}` : undefined,
@@ -261,9 +263,9 @@
       value={buttonValue}
       checked={isSelected}
       disabled={context.controlDisabled || (effectiveDisabled && !lockedChoice)}
-      inert={context.mounted || lockedChoice}
+      inert={context.mounted || heldInert}
       aria-hidden={context.mounted ? 'true' : undefined}
-      tabindex={context.mounted || lockedChoice ? -1 : undefined}
+      tabindex={context.mounted || heldInert ? -1 : undefined}
     />
     {@render content()}
   </label>

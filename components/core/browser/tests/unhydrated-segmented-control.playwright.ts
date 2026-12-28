@@ -163,6 +163,13 @@ for (const javaScriptEnabled of [false, true]) {
       );
     });
 
+    test('Tab reaches a control whose chosen option is disabled', async ({ page }) => {
+      // The control between them is disabled, so this is the next stop.
+      await control(page, 'days').getByRole('checkbox', { name: 'Wednesday' }).focus();
+      await page.keyboard.press('Tab');
+      await expect(control(page, 'plan').getByRole('radio', { name: 'Old' })).toBeFocused();
+    });
+
     test('the chosen option looks chosen and focus shows', async ({ page }) => {
       const list = option(page, 'view', 'list');
       const board = option(page, 'view', 'board');
