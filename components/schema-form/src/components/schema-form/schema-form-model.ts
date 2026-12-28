@@ -9,24 +9,27 @@ export type JsonSchemaObject = Record<string, unknown>;
  * used to fall back to a raw JSON textarea (or a generic array/object editor); the narrow schema
  * rule that selects each one is documented in the README.
  */
-export type SchemaFormFieldKind =
-  | 'string'
-  | 'number'
-  | 'integer'
-  | 'boolean'
-  | 'enum'
-  | 'enumArray'
-  | 'tags'
-  | 'record'
-  | 'choice'
-  | 'array'
-  | 'object'
-  | 'json'
+export const SCHEMA_FORM_FIELD_KINDS = [
+  'string',
+  'number',
+  'integer',
+  'boolean',
+  'enum',
+  'enumArray',
+  'tags',
+  'record',
+  'choice',
+  'array',
+  'object',
+  'json',
   /**
    * A string marked `secret: true`: a reference to a saved secret, `{ "$secret": key }`, chosen from
    * the host's list of keys. It never holds a value, so no text control is drawn for it.
    */
-  | 'secret';
+  'secret',
+] as const;
+
+export type SchemaFormFieldKind = (typeof SCHEMA_FORM_FIELD_KINDS)[number];
 
 export type SchemaFormOption = {
   label: string;
