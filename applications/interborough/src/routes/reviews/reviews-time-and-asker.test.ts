@@ -5,7 +5,7 @@
  */
 import { stubPrototypeMethod } from '@lostgradient/testing';
 import { HttpClient } from '@lostgradient/weft';
-import { cleanup, render } from '@testing-library/svelte';
+import { cleanup, render, within } from '@testing-library/svelte';
 import { afterEach, beforeAll, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
@@ -16,9 +16,10 @@ import {
   installBureauWorld,
   type BureauWorldStub,
 } from '~/src/lib/bureau-world.test-support.ts';
-import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
+import { until } from '~/src/lib/fake-timers.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { NO_LONGER_WAITING_LINGER_MILLISECONDS } from './review-items.ts';
 import Harness from './reviews-shell.test-harness.svelte';
 
 const NOW = new Date('2026-11-04T17:00:00.000Z').getTime();
@@ -65,24 +66,42 @@ function approval(left: number, overrides: Partial<BureauToolApproval> = {}): Bu
   };
 }
 
-/** Opens `review` with the page `width` wide; ListDetail measures itself and happy-dom has no layout. */
-async function openReview(review: BureauToolApproval, width = 1280, tab = 'waiting') {
+/**
+ * Opens the address of `review` while the Bureau holds `reviews`, with the page `width` wide;
+ * ListDetail measures itself and happy-dom has no layout.
+ */
+function openAddress(
+  review: BureauToolApproval,
+  reviews: BureauToolApproval[],
+  width: number,
+  tab = 'waiting',
+) {
   restoreMeasure = stubPrototypeMethod(
     HTMLElement.prototype,
     'getBoundingClientRect',
     () =>
       ({ width, height: 800, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 800 }) as DOMRect,
   );
-  stub = installBureauWorld(emptyBureauWorld({ reviews: [review] }));
+  stub = installBureauWorld(emptyBureauWorld({ reviews }));
   router.navigate(`/reviews?tab=${tab}&review=${encodeURIComponent(`bureau:${review.id}`)}`, {
     replace: true,
   });
-  const view = render(Harness, {
+  return render(Harness, {
     props: {
       client: new HttpClient({ baseUrl: 'http://localhost/api' }),
       scopes: AUTHORIZATION_SCOPES,
     },
   } as never);
+}
+
+/** Opens `review`, beside `others`, and waits until its pane is drawn. */
+async function openReview(
+  review: BureauToolApproval,
+  width = 1280,
+  tab = 'waiting',
+  others: BureauToolApproval[] = [],
+) {
+  const view = openAddress(review, [review, ...others], width, tab);
   await until(() =>
     expect(view.container.querySelector(`[data-review="${review.id}"]`)).not.toBeNull(),
   );
@@ -96,6 +115,11 @@ const lineOf = (container: Element): string =>
 const paneOf = (container: Element): Element | null =>
   container.querySelector('.ib-reviews__detail [data-kind="tool-approval"]');
 const rowOf = (container: Element): Element | null => container.querySelector('[data-review-row]');
+/** Whether the Waiting segment counts `count`. */
+const counts = (container: HTMLElement, count: number): boolean =>
+  within(container).queryByRole('radio', {
+    name: new RegExp(`^Waiting\\s*,\\s*${String(count)}$`),
+  }) !== null;
 
 describe('the time an open approval has', () => {
   for (const width of [320, 1280]) {
@@ -111,20 +135,39 @@ describe('the time an open approval has', () => {
     }
 
     test(`says once when it expired, and not that it waits, at ${width} pixels`, async () => {
-      const { container } = await openReview(approval(-5 * MINUTE), width);
+      const expired = approval(-5 * MINUTE, { status: 'expired' });
+      const { container } = await openReview(expired, width, 'done');
       const pane = paneOf(container);
       const text = textOf(pane);
       expect(text).toContain('Expired');
-      expect(text.match(/expired at \d/g)).toHaveLength(1);
-      expect(pane?.querySelector('.chat-approval-time') ?? null).toBeNull();
+      expect(text).toEndWith('Nothing was refunded. 4:55 PM');
       expect(text.toLowerCase()).not.toContain('waiting');
       expect(text).not.toContain('Expires');
       expect(pane?.querySelector('button[data-cinder-approval-approve]') ?? null).toBeNull();
     });
+
+    for (const [listed, reviews] of [
+      ['the list still holds', [approval(-5 * MINUTE)]],
+      ['the list has let go of', []],
+    ] as const) {
+      test(`says at its address what became of one ${listed}, at ${width} pixels`, async () => {
+        const { container } = openAddress(approval(-5 * MINUTE), [...reviews], width);
+        await until(() =>
+          expect(textOf(container.querySelector('[data-testid="review-gone"]'))).toContain(
+            'No longer waiting. It was answered or canceled, or it expired, so you don’t need to do anything.',
+          ),
+        );
+        expect(rowOf(container)).toBeNull();
+        expect(paneOf(container)).toBeNull();
+      });
+    }
   }
 
-  test('counts both while the page is open, through its end', async () => {
-    const { container } = await openReview(approval(HOUR + 30 * SECOND));
+  test('counts both while the page is open, and at its end leaves the list and its count', async () => {
+    const { container } = await openReview(approval(HOUR + 30 * SECOND), 1280, 'waiting', [
+      approval(5 * HOUR, { id: 'approval:run-later:call-1', runId: 'run-later' }),
+    ]);
+    expect(counts(container, 2)).toBe(true);
     expect(lineOf(container)).toContain('waiting 22 h expires in 1 h');
     expect(textOf(rowOf(container))).toContain('22 h');
 
@@ -134,14 +177,25 @@ describe('the time an open approval has', () => {
     await until(() => expect(lineOf(container)).toContain('waiting 23 h expires in 59 min'));
     expect(textOf(rowOf(container))).toContain('Expires in 59 min');
 
-    // The clock sets its next turn as each one lands, so the last turn comes after the jump.
-    jest.advanceTimersByTime(HOUR);
-    await settle();
-    jest.advanceTimersByTime(SECOND);
-    await until(() => expect(textOf(rowOf(container))).toContain('Expired'));
+    jest.advanceTimersByTime(HOUR - 30 * SECOND);
+    // The Bureau still lists it, and the page does not count it.
+    await until(() => expect(counts(container, 1)).toBe(true));
+    // Nor does the badge in the navigation, which reads the same list.
+    expect(within(container).getByRole('link', { name: 'Reviews, 1 need you' })).not.toBeNull();
+    // Its row stays a moment, muted, with no countdown, and its place says what became of it.
+    expect(textOf(rowOf(container))).toContain('No longer waiting');
     expect(textOf(rowOf(container))).not.toContain('Waiting on you');
-    expect(lineOf(container)).not.toContain('waiting');
-    expect(lineOf(container)).not.toContain('expires');
+    expect(rowOf(container)?.querySelector('.ib-review-row__expires') ?? null).toBeNull();
+    expect(rowOf(container)?.querySelector('[data-cinder-status="neutral"]')).not.toBeNull();
+    expect(paneOf(container)).toBeNull();
+    expect(textOf(container.querySelector('[data-testid="review-gone"]'))).toContain(
+      'or it expired',
+    );
+
+    jest.advanceTimersByTime(NO_LONGER_WAITING_LINGER_MILLISECONDS);
+    await until(() => expect(container.querySelectorAll('[data-review-row]')).toHaveLength(1));
+    expect(textOf(rowOf(container))).toContain('Waiting on you');
+    expect(counts(container, 1)).toBe(true);
   });
 });
 
@@ -162,7 +216,7 @@ describe('a row of the waiting list', () => {
 
 describe('an approval a remote agent asks for', () => {
   const FORM =
-    'Saved with your decision. After a denial, the agent reads it only if the caller writes again.';
+    'Saved with your decision. If you deny, the agent reads it only if the remote agent writes again.';
   const label = (container: Element): string =>
     textOf(container.querySelector('.cinder-approval-card__detail-eyebrow'));
 
@@ -198,7 +252,7 @@ describe('an approval a remote agent asks for', () => {
       'done',
     );
     expect(textOf(paneOf(container))).toContain(
-      'Wholesale order. The agent reads it if the caller writes again.',
+      'Wholesale order. The agent reads it if the remote agent writes again.',
     );
   });
 

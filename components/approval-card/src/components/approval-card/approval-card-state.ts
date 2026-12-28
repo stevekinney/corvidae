@@ -92,13 +92,13 @@ function resolveComparisonTime(currentTime: number | undefined): number {
 }
 
 /**
- * Says when an approval expired: "This approval expired at 10:15 AM CST, the time its request
- * set." The zone is the viewer's, so the time reads the way the viewer's clock does.
+ * Says when an approval expired: "This approval expired at 10:15 AM CST." The zone is the
+ * viewer's, so the time reads the way the viewer's clock does.
  */
 export function describeExpiry(expirationTimestamp: number): string {
   const time = formatTimeOfDay(expirationTimestamp);
   const zone = formatTimeZoneLabel(expirationTimestamp);
-  return `This approval expired at ${time}${zone === '' ? '' : ` ${zone}`}, the time its request set.`;
+  return `This approval expired at ${time}${zone === '' ? '' : ` ${zone}`}.`;
 }
 
 /** Parses an ISO expiration timestamp, returning undefined for invalid input. */

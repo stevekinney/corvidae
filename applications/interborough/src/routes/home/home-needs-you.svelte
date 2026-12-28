@@ -31,6 +31,7 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { waitingReviewsQuery } from '~/src/routes/reviews/reviews-data.ts';
+  import { useStillWaiting } from '~/src/routes/reviews/still-waiting.svelte.ts';
   import { useMinuteClock } from './home-clock.svelte.ts';
   import HomeCard from './home-card.svelte';
   import HomeCardError from './home-card-error.svelte';
@@ -49,8 +50,9 @@
     retry: false,
   }));
 
+  const stillWaiting = useStillWaiting(() => reviews.data);
   const rows = $derived(
-    needsYouRows(reviews.data ?? [], { agents: agents.data, tools: catalog.data?.tools }),
+    needsYouRows(stillWaiting() ?? [], { agents: agents.data, tools: catalog.data?.tools }),
   );
   const shown = $derived(rows.slice(0, NEEDS_YOU_ROW_LIMIT));
 </script>

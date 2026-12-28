@@ -25,9 +25,9 @@ export const REVIEWS_COPY = {
     toolApproval: 'Tool approval for a remote agent',
     /** Under the note field. */
     noteDescription:
-      'Saved with your decision. After a denial, the agent reads it only if the caller writes again.',
+      'Saved with your decision. If you deny, the agent reads it only if the remote agent writes again.',
     /** After the note of a denial. */
-    noteRead: 'The agent reads it if the caller writes again.',
+    noteRead: 'The agent reads it if the remote agent writes again.',
   },
   /** On a row, in place of its age, with less than an hour left. */
   expiresIn: (left: string): string => `Expires in ${left}`,
@@ -45,7 +45,8 @@ export const REVIEWS_COPY = {
   notePlaceholder: 'Add a note',
   /** Said in place of a review that left the queue while it was open. */
   noLongerWaiting: {
-    message: 'No longer waiting. It was answered or canceled, so you don’t need to do anything.',
+    message:
+      'No longer waiting. It was answered or canceled, or it expired, so you don’t need to do anything.',
     next: 'Next review',
   },
   /** What a decision that may not have landed says to do. */

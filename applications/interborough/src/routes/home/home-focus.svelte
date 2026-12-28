@@ -20,15 +20,16 @@
   import QuietLine from '~/src/lib/quiet-line.svelte';
   import { router } from '~/src/lib/router.svelte.ts';
   import { waitingReviewsQuery } from '~/src/routes/reviews/reviews-data.ts';
+  import { useStillWaiting } from '~/src/routes/reviews/still-waiting.svelte.ts';
   import { needsYouRows } from './home-rows.ts';
 
   const reviews = waitingReviewsQuery();
 
-  const waiting = $derived(
-    reviews.data === undefined
-      ? undefined
-      : needsYouRows(reviews.data, { agents: undefined, tools: undefined }).length,
-  );
+  const stillWaiting = useStillWaiting(() => reviews.data);
+  const waiting = $derived.by(() => {
+    const listed = stillWaiting();
+    return listed && needsYouRows(listed, { agents: undefined, tools: undefined }).length;
+  });
 </script>
 
 <!-- When the read fails nothing is drawn here, so the page's layout gives the place no gap. -->

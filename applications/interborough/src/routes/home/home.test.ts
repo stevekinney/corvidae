@@ -22,6 +22,7 @@ import {
 import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
 
+import { HOME_COPY } from '~/src/application/copy/home.ts';
 import { FIRST_RUN_SAID_HELLO_KEY } from '~/src/application/first-run.ts';
 import {
   contextFixture,
@@ -266,6 +267,24 @@ describe('Home', () => {
       .getAllByRole('listitem')
       .map((row) => row.textContent?.includes('Approval Asked by a remote agent'));
     expect(said).toEqual([false, true]);
+  });
+
+  test('neither counts nor lists an approval whose time is up', async () => {
+    const world = sampleHomeWorld();
+    world.world.reviews = world.world.reviews.map((review) => {
+      if (review.kind !== 'tool-approval' || review.approval.action.type !== 'approval')
+        return review;
+      const expiresAt = new Date(HOME_NOW - 1_000).toISOString();
+      const action = { ...review.approval.action, expiresAt };
+      return { ...review, approval: { ...review.approval, action } };
+    });
+    const { container, getByTestId } = await open(world);
+    await waitFor(() =>
+      expect(getByTestId('home-spotlight').textContent).toContain(HOME_COPY.needsYou.spotlight(1)),
+    );
+    await waitFor(() =>
+      expect(within(cardOf(container, 'Needs you')).getAllByRole('listitem')).toHaveLength(1),
+    );
   });
 
   // COR-2329: the page said "needs you" three times, the Spotlight over a section titled "Needs you".

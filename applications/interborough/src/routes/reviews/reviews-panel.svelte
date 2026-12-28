@@ -70,7 +70,6 @@
     resolutionWord,
     reviewLineTwo,
     reviewTitle,
-    stillWaits,
     type InboxItem,
   } from './review-items.ts';
   import type { ReviewOutcome } from './review-outcome.ts';
@@ -706,12 +705,10 @@
                   status={resolutionTone(item.review)}
                   label={resolutionWord(item.review, viewer)}
                 />
+              {:else if lingering.has(item.key)}
+                <StatusDot status="neutral" label={REVIEWS_COPY.announced.gone} />
               {:else}
-                {#if stillWaits(item.review, displayedAt)}
-                  <StatusDot word={REVIEWS_COPY.listLabel.waiting} />
-                {:else}
-                  <StatusDot status="neutral" label={REVIEWS_COPY.decided.expired} />
-                {/if}
+                <StatusDot word={REVIEWS_COPY.listLabel.waiting} />
               {/if}
             {/snippet}
             {#snippet title()}<span class="ib-review-row__title">{reviewTitle(item.review)}</span
@@ -740,7 +737,7 @@
               </span>
             {/snippet}
             {#snippet time()}
-              {@const deadline = deadlineOf(item.review)}
+              {@const deadline = lingering.has(item.key) ? undefined : deadlineOf(item.review)}
               {@const left =
                 deadline === undefined ? undefined : lastHourLeft(deadline, displayedAt)}
               {#if mode === 'done'}
@@ -748,8 +745,6 @@
                 <time datetime={new Date(decidedAt).toISOString()}
                   >{clockTime(decidedAt, zone)}</time
                 >
-              {:else if deadline !== undefined && deadline <= displayedAt}
-                <time datetime={new Date(deadline).toISOString()}>{clockTime(deadline, zone)}</time>
               {:else if left !== undefined && deadline !== undefined}
                 <time
                   class="ib-review-row__expires"

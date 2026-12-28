@@ -55,6 +55,7 @@
     waitingReviewsQueryKey,
   } from './reviews-data.ts';
   import ReviewsPanel from './reviews-panel.svelte';
+  import { useStillWaiting } from './still-waiting.svelte.ts';
 
   const router = reviewsNavigation();
   const TABS = ['waiting', 'done'] as const;
@@ -237,7 +238,8 @@
     }
   }
 
-  const waiting = $derived(waitingItems(waitingQuery.data ?? []));
+  const stillWaiting = useStillWaiting(() => waitingQuery.data);
+  const waiting = $derived(waitingItems(stillWaiting() ?? []));
   // A review decided while a later page was being read can come on two pages, so the pages are
   // joined through `combinePages`, which lists each once.
   const done = $derived(

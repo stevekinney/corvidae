@@ -177,7 +177,7 @@ describe('a review that left while it was open', () => {
 
       await until(() => expect(getByTestId('review-gone')).not.toBeNull());
       expect(getByTestId('review-gone').textContent).toContain(
-        'No longer waiting. It was answered or canceled, so you don’t need to do anything.',
+        'No longer waiting. It was answered or canceled, or it expired, so you don’t need to do anything.',
       );
       expect(queryByRole('button', { name: 'Approve' })).toBeNull();
       expect(queryByRole('button', { name: 'Deny' })).toBeNull();

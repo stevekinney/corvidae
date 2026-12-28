@@ -1839,7 +1839,7 @@ for (const [settled, settle] of [
 
       const gone = page.getByTestId('review-gone');
       await expect(gone).toContainText(
-        'No longer waiting. It was answered or canceled, so you don’t need to do anything.',
+        'No longer waiting. It was answered or canceled, or it expired, so you don’t need to do anything.',
       );
       await expect(page.getByRole('button', { name: 'Deny', exact: true })).toHaveCount(0);
       await expect(page.getByRole('main')).not.toContainText(review.id);
