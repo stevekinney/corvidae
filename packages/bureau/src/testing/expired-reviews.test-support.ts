@@ -217,7 +217,7 @@ export async function createApprovalWorld(options: ApprovalWorldOptions): Promis
   if (kind === 'file') {
     await writeFile(
       join(agents, 'payer.md'),
-      agentFileText({ name: 'Payer', model: KNOWN_MODEL, tools: '[charge-card]' }),
+      agentFileText({ name: 'Payer', model: KNOWN_MODEL, tools: '[charge-card]', a2a: 'true' }),
     );
   }
   const charges: number[] = [];

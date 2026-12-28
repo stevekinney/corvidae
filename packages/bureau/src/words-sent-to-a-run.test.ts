@@ -193,7 +193,7 @@ class RefusingStorage extends MemoryStorage {
 }
 
 describe('input sent to a running turn', () => {
-  for (const transport of ['rpc', 'mcp'] as const) {
+  for (const transport of ['rpc', 'mcp', 'a2a'] as const) {
     it(`by a key over ${transport} has the turn ask for what follows`, async () => {
       const agent = chargesWhatItIsTold();
       const { world, bureau, served } = await open({ generate: agent.generate });
@@ -201,9 +201,19 @@ describe('input sent to a running turn', () => {
       await agent.working;
       expect(world.charges).toEqual([1]);
 
-      const input = { contextId, input: { id: 'more-1', payload: 'Charge 99' } };
-      const sent = await served[transport]('key', 'bureau.contexts.input', input);
-      expect(JSON.stringify(sent)).toContain('admitted');
+      if (transport === 'a2a') {
+        const parts = [{ text: 'Charge 99' }];
+        const message = { messageId: 'more-1', role: 'ROLE_USER', taskId: id, contextId, parts };
+        const params = { message, configuration: { returnImmediately: true } };
+        const body = { jsonrpc: '2.0', id: 1, method: 'SendMessage', params };
+        const { post } = serveCallers(bureau, callers, { publicUrl: 'http://localhost' });
+        const response = await post('key', '/a2a/payer', body, { 'A2A-Version': '1.0' });
+        expect(await response.json()).toMatchObject({ result: { task: { id } } });
+      } else {
+        const input = { contextId, input: { id: 'more-1', payload: 'Charge 99' } };
+        const sent = await served[transport]('key', 'bureau.contexts.input', input);
+        expect(JSON.stringify(sent)).toContain('admitted');
+      }
       agent.goOn();
 
       const review = await askedBefore(bureau, id);
@@ -540,9 +550,13 @@ const waitsForGo = (bureau: Bureau<AgentDefinitions>, runId: string): Promise<vo
 
 /** Waits until the workflow run has ended. */
 const ended = (bureau: Bureau<AgentDefinitions>, runId: string): Promise<void> =>
-  waitUntil(async () => (await bureau.durableEngine()!.get(runId))?.status === 'completed', {
-    message: 'the workflow to end',
-  });
+  waitUntil(
+    async () => {
+      const state = await bureau.durableEngine()!.get(runId);
+      return state?.status === 'completed';
+    },
+    { message: 'the workflow to end' },
+  );
 
 describe('a workflow that waits', () => {
   for (const [what, step] of [

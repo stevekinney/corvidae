@@ -6,6 +6,7 @@ import {
 } from '@lostgradient/operative';
 import { type ApplicationCommandClaim } from '@lostgradient/weft';
 import { textValueStore, MemoryStorage } from '@lostgradient/storage';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, it } from 'bun:test';
 import { CURRENT_SCHEMA_VERSION, createConversationHistory } from 'conversationalist';
 
@@ -371,7 +372,8 @@ describe('session input delivery gate (COR-1476)', () => {
       recorded.push(from);
     });
 
-    await expect(gate.claimPending()).rejects.toThrow('the store does not answer');
+    const failure = await rejectionOf(gate.claimPending());
+    expect(failure).toMatchObject({ message: 'the store does not answer' });
     expect(JSON.stringify(await fixture.deliveryStore.read(SESSION_ID))).not.toContain('run-1');
     expect(recorded).toEqual([]);
 

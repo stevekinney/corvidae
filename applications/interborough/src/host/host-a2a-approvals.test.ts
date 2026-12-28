@@ -221,6 +221,19 @@ const pendingIds = async (host: Host): Promise<string[]> => {
   return pending.map(({ id }) => id);
 };
 
+/** Waits for a call to wait, and answers with its review. */
+async function firstPending(host: Host): Promise<string> {
+  let ids: string[] = [];
+  await waitUntil(
+    async () => {
+      ids = await pendingIds(host);
+      return ids.length > 0;
+    },
+    { message: 'a call to wait' },
+  );
+  return ids[0]!;
+}
+
 /** What Done lists for `caller`: each review's id, how it ended, and the name of who decided it. */
 async function decidedReviews(host: Host, caller?: Caller): Promise<Json[]> {
   const params = { status: 'resolved' };
@@ -827,14 +840,14 @@ describe('on a host with an administrator and a member', () => {
       const person = { principal: 'owner:admin', origin: { kind: 'chat' } } as const;
       const greeted = await host.bureau.tasks.start('payer', 'Hello', person);
       const { contextId } = greeted;
-      await waitUntil(async () => (await pendingIds(host)).length === 1, {
-        message: 'the first call to wait',
-      });
-      const [first] = await pendingIds(host);
-      expect((await deny(host, first!, 'Not yet', admin)).result.decision).toBe('deny');
+      const first = await firstPending(host);
+      const denied = await deny(host, first, 'Not yet', admin);
+      expect(denied.result.decision).toBe('deny');
       await waitUntil(
-        async () =>
-          (await host.bureau.contexts.get(contextId))?.metadata['lastRunStatus'] === 'completed',
+        async () => {
+          const chat = await host.bureau.contexts.get(contextId);
+          return chat?.metadata['lastRunStatus'] === 'completed';
+        },
         { message: 'the chat to be idle' },
       );
       const allowed = await host.bureau.contexts.steer(contextId, {
@@ -868,15 +881,12 @@ describe('on a host with an administrator and a member', () => {
         expect(await pendingIds(host)).toEqual([]);
         return;
       }
-      await waitUntil(async () => (await pendingIds(host)).length > 0, {
-        message: 'the call to wait',
-      });
+      const review = await firstPending(host);
       expect(charges).toEqual([]);
-      const [review] = await pendingIds(host);
       for (const who of ['service-key', 'admin-key', 'member-key']) {
-        expect([who, await decide(host, review!, who)]).toEqual([who, 'NOT_FOUND']);
+        expect([who, await decide(host, review, who)]).toEqual([who, 'NOT_FOUND']);
       }
-      expect(await decide(host, review!, admin)).toBe('approve');
+      expect(await decide(host, review, admin)).toBe('approve');
       await waitUntil(() => charges.length > 0, { message: 'the approved call to run' });
     });
   }

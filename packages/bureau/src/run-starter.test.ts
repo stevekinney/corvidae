@@ -20,7 +20,10 @@ import { join } from 'node:path';
 import { z } from 'zod';
 
 import type { AgentDefinitions } from './agent-catalog.ts';
+import type { BureauContexts, ContextInputRequest } from './bureau-types/contexts.ts';
 import type { Bureau } from './bureau-types/facade.ts';
+import type { BureauTasks, StartTaskOptions } from './bureau-types/tasks.ts';
+import type { SaysHowRunsBegin } from './run-starter.ts';
 import { workflowFileDirectory } from './sources/workflow-file-directory.ts';
 import { KNOWN_MODEL } from './testing/agent-file-fixtures.test-support.ts';
 import { reviewedToolOperations } from './tool-operations.ts';
@@ -47,7 +50,7 @@ import {
 /**
  * Every call that starts work, sends words to a run, or changes what a schedule or a goal starts
  * later. `says` files hold the methods through `SaysHowRunsBegin`, so a call that leaves `startedBy`
- * out fails the type check, however its options are written (`run-starter.test-d.ts`). The others
+ * out fails the type check, however its options are written (`leavesItOut`). The others
  * have no request of a caller behind them, for the reason given. The starts of Interborough's host
  * are listed in its `run-starts.test.ts`.
  */
@@ -107,6 +110,34 @@ it('every place that starts work is listed, with what says how it begins', () =>
   expect(startingCallsIn(import.meta.dir)).toEqual(
     Object.fromEntries(Object.entries(STARTING_CALLS).map(([file, { count }]) => [file, count])),
   );
+});
+
+/**
+ * Never called: the type check reads it. Each call leaves out how the work begins, and fails, with
+ * its options written in the call, spread into it or kept in a variable.
+ */
+const leavesItOut = (
+  tasks: SaysHowRunsBegin<Pick<BureauTasks, 'start'>, 'start'>,
+  contexts: SaysHowRunsBegin<Pick<BureauContexts, 'input'>, 'input'>,
+  options: StartTaskOptions,
+  request: ContextInputRequest,
+): void => {
+  // @ts-expect-error: no options.
+  void tasks.start('payer', 'Hello');
+  // @ts-expect-error: options written in the call.
+  void tasks.start('payer', 'Hello', { principal: 'owner' });
+  // @ts-expect-error: options in a variable.
+  void tasks.start('payer', 'Hello', options);
+  // @ts-expect-error: options spread into the call.
+  void tasks.start('payer', 'Hello', { ...options });
+  // @ts-expect-error: a request in a variable.
+  void contexts.input('chat', request);
+  void tasks.start('payer', 'Hello', { ...options, startedBy: undefined });
+  void contexts.input('chat', { ...request, startedBy: 'api-key' });
+};
+
+it('a start that leaves out how it begins fails the type check, however its options are written', () => {
+  expect(leavesItOut).toBeFunction();
 });
 
 const cleanups: Array<() => Promise<void>> = [];
