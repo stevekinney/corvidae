@@ -10,17 +10,19 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   statSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { CredentialInput } from './credential-input.ts';
 import { acquireGuard, type HeldGuard } from './instance-guard.ts';
+import { accountHomeFrom } from './launch-agent.ts';
 import { createPairingController, scopeId } from './pairing-controller.test-support.ts';
 import { agentStrings as entry, installedLayout } from './service.test-support.ts';
 import type { ServiceManager } from './service.ts';
@@ -556,6 +558,185 @@ describe('AC4: a file changed while the old agent drains', () => {
     expect(result.errors).toContain(home.file);
     expect(read(home.file)).toBe('<plist/>\n');
     expect(world.launchd.changes()).toEqual(['bootstrap', 'bootout']);
+  });
+});
+
+describe('a service folder that is a link reaches into no other home', () => {
+  test.each([
+    ['install', ['install', '--provider', 'openai', '--model', 'other-model']],
+    ['stop', ['stop']],
+    ['restart', ['restart']],
+    ['remove', ['remove']],
+  ])('%s refuses before it unloads, writes or deletes', async (_name, argumentList) => {
+    const world = createWorld();
+    const first = await world.home();
+    const second = await world.home();
+    await world.service(['install', ...withEngine], first.path);
+    await world.service(['install', ...withEngine], second.path);
+    // The second home's folder is moved aside, and a link to the first's takes its place.
+    renameSync(second.service, join(second.path, 'service.aside'));
+    symlinkSync(first.service, second.service);
+    // Its file equals the copy read through the link, so ownership alone would let it through.
+    writeFileSync(second.file, read(join(first.service, 'agent.plist')));
+    const before = [snapshot(first.path), snapshot(second.path), snapshot(world.userHome)];
+    const calls = world.launchd.changes();
+
+    for (const dry of [[], ['--dry-run']]) {
+      const result = await world.service([...argumentList, ...dry], second.path);
+      expect(result.code).toBe(3);
+      expect(result.errors).toContain(`${second.service} is not a directory`);
+    }
+
+    expect([snapshot(first.path), snapshot(second.path), snapshot(world.userHome)]).toEqual(before);
+    expect(world.launchd.changes()).toEqual(calls);
+    expect([...world.launchd.loaded].toSorted()).toEqual([first.label, second.label].toSorted());
+  });
+});
+
+describe('what install changes, refuses and says', () => {
+  test('a reinstall without --engine deletes the key', async () => {
+    const world = createWorld();
+    const home = await world.home();
+    await world.service(['install', ...withEngine], home.path);
+    expect(present(home.keyFile)).toBe(true);
+    expect(await world.service(['install', ...values], home.path)).toMatchObject({ code: 0 });
+    expect(present(home.keyFile)).toBe(false);
+    expect(present(`${home.keyFile}.tmp`)).toBe(false);
+  });
+
+  test.each([
+    ['LaunchAgents', (world: World) => world.agents],
+    ['Library', (world: World) => dirname(world.agents)],
+  ])('a %s folder that cannot be written is named, and nothing is left', async (_name, folder) => {
+    const world = createWorld();
+    const home = await world.home();
+    mkdirSync(world.agents, { recursive: true });
+    const before = snapshot(home.path);
+    chmodSync(folder(world), 0o500);
+    let result;
+    try {
+      result = await world.service(['install', ...withEngine], home.path);
+    } finally {
+      chmodSync(folder(world), 0o700);
+    }
+    expect(result.code).toBe(3);
+    expect(result.errors).toContain(`${folder(world)} cannot be written`);
+    expect(result.errors).toContain('write access');
+    expect(snapshot(home.path)).toEqual(before);
+    expect(readdirSync(dirname(world.agents))).toEqual(['LaunchAgents']);
+    expect(readdirSync(world.agents)).toEqual([]);
+    expect(world.launchd.changes()).toEqual([]);
+  });
+
+  test('a folder that cannot be written leaves the loaded agent running', async () => {
+    const world = createWorld();
+    const home = await world.home();
+    await world.service(['install', ...withEngine], home.path);
+    const before = [snapshot(home.path), snapshot(world.userHome)];
+    chmodSync(world.agents, 0o500);
+    let result;
+    try {
+      result = await world.service(['install', ...values], home.path);
+    } finally {
+      chmodSync(world.agents, 0o755);
+    }
+    expect(result.code).toBe(3);
+    expect(world.launchd.changes()).toEqual(['bootstrap']);
+    expect([snapshot(home.path), snapshot(world.userHome)]).toEqual(before);
+  });
+
+  test.each([
+    [['install']],
+    [['install', '--provider', 'openai']],
+    [['install', '--model', 'key-model']],
+    [['install', ...values, '--key-stdin']],
+    [['install', ...values, '--engine', 'http://engine.example.test']],
+    [['install', ...values, '--engine', ENGINE]],
+    [['install', '--provider', 'openai', '--model', 'no spaces']],
+  ])('%j is refused in words for install, not for run', async (argumentList) => {
+    const world = createWorld();
+    const home = await world.home({ paired: false, connected: false });
+    const result = await world.service(argumentList, home.path);
+    expect(result.code).toBe(64);
+    expect(result.errors).not.toMatch(/\brun needs\b|corvidae-worker run\b/);
+  });
+
+  test('a home reached through a link is named by its real path, so either installs it', async () => {
+    const world = createWorld();
+    const home = await world.home();
+    const link = join(freshDirectory('service-link'), 'way');
+    symlinkSync(dirname(home.path), link);
+    const linked = join(link, basename(home.path));
+
+    expect(await world.service(['install', ...values], linked)).toMatchObject({ code: 0 });
+    expect(entry(read(home.file), 'ProgramArguments')).toContain(home.path);
+    const again = await world.service(['install', ...values], home.path);
+
+    expect(again.output).toContain('Unchanged');
+    expect(world.launchd.changes()).toEqual(['bootstrap']);
+  });
+
+  test.each([[true], [false]])(
+    'the same values close a widened key file again (loaded: %p)',
+    async (loaded) => {
+      const world = createWorld();
+      const home = await world.home();
+      await world.service(['install', ...withEngine], home.path);
+      if (!loaded) await world.service(['stop'], home.path);
+      chmodSync(home.keyFile, 0o644);
+      expect(await world.service(['install', ...withEngine], home.path)).toMatchObject({ code: 0 });
+      expect(modeOf(home.keyFile)).toBe(0o600);
+    },
+  );
+
+  test('stop says it unloaded an agent whose file is gone', async () => {
+    const world = createWorld();
+    const home = await world.home();
+    await world.service(['install', ...values], home.path);
+    unlinkSync(home.file);
+    const result = await world.service(['stop'], home.path);
+    expect(result.output).toContain(`Unloaded ${home.label}`);
+    expect(world.launchd.loaded.size).toBe(0);
+  });
+
+  test('a wait for a held home says what it waits for, once', async () => {
+    const world = createWorld();
+    const home = await world.home();
+    await world.service(['install', ...values], home.path);
+    const guard = await acquireGuard(join(home.path, 'instance.lock'));
+    const result = await world.service(['restart'], home.path);
+    await guard.release();
+    expect(result.output.split(`Waiting for process ${process.pid}`)).toHaveLength(2);
+  });
+
+  test('the account’s home is read from its entry in the password database', async () => {
+    const world = createWorld();
+    const home = await world.home();
+    const answer = `someone:********:501:20::0:0:Some One:${world.userHome}:/bin/zsh\n`;
+    const result = await world.service(['install', ...values], home.path, {
+      manager: { accountHomeDirectory: () => accountHomeFrom(() => answer) },
+    });
+    expect(result).toMatchObject({ code: 0 });
+  });
+
+  test.each([
+    [''],
+    ['id: illegal option -- P\n'],
+    ['someone:*:501:20::0:0:Some One:/Users/someone\n'],
+    ['someone:*:501:20::0:0:Some One:relative:/bin/zsh\n'],
+    ['someone:*:501:20::0:0:Some One::/bin/zsh\n'],
+    ['a:*:1:1::0:0:A:/a:/bin/sh\nb:*:2:2::0:0:B:/b:/bin/sh\n'],
+  ])('a malformed answer (%j) is refused, and nothing is written', async (answer) => {
+    const world = createWorld();
+    const home = await world.home();
+    const before = snapshot(home.path);
+    const result = await world.service(['install', ...values], home.path, {
+      manager: { accountHomeDirectory: () => accountHomeFrom(() => answer) },
+    });
+    expect(result.code).toBe(3);
+    expect(result.errors).toContain('/usr/bin/id -P');
+    expect(snapshot(home.path)).toEqual(before);
+    expect(existsSync(world.agents)).toBe(false);
   });
 });
 

@@ -12,6 +12,21 @@ const exitTimeOutSeconds = 45;
 /** `077` in decimal, because a property list takes no octal. */
 const umask = 63;
 
+/**
+ * The home folder in this account's entry of the password database, as `id -P` prints it:
+ * `name:password:uid:gid:class:change:expire:comment:home:shell`. launchd reads agents from it.
+ */
+export function accountHomeFrom(read: () => string): string {
+  const [line, ...others] = read().trimEnd().split('\n');
+  const fields = line?.split(':') ?? [];
+  const home = fields[8];
+  if (others.length > 0 || fields.length !== 10 || home?.startsWith('/') !== true)
+    throw new CommandFailure(
+      'This account’s home folder could not be read from /usr/bin/id -P, so nothing was changed.',
+    );
+  return home;
+}
+
 /** The installation's identifier stays the same when the home is paired again. */
 export const agentLabel = (installationId: string): string =>
   `com.lostgradient.corvidae-worker.${installationId}`;

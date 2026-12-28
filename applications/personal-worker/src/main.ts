@@ -15,6 +15,7 @@ import {
   readHomeEnvironment,
 } from './environment-configuration.ts';
 import { inspectPath } from './host-profile.ts';
+import { accountHomeFrom } from './launch-agent.ts';
 
 bypassProxyForLoopback();
 
@@ -59,7 +60,7 @@ const exitCode = await runCommandLine(Bun.argv.slice(2), {
     userId: process.getuid?.() ?? -1,
     // From the password database. Bun's `userInfo().homedir` is `HOME`, which would match itself.
     accountHomeDirectory: () =>
-      Bun.spawnSync(['/usr/bin/id', '-P']).stdout.toString().split(':').at(-2) ?? '',
+      accountHomeFrom(() => Bun.spawnSync(['/usr/bin/id', '-P']).stdout.toString()),
     program: Bun.main,
     findBun: () => Bun.which('bun'),
     launchctl: (argumentList) =>

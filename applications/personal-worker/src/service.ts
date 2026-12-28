@@ -8,8 +8,10 @@
  * equal.
  */
 import {
+  accessSync,
   chmodSync,
   closeSync,
+  constants,
   fsyncSync,
   linkSync,
   lstatSync,
@@ -123,7 +125,21 @@ function ownership(agent: Agent): 'absent' | 'owned' | 'foreign' {
   return text !== undefined && text === textAt(agent.paths.copy) ? 'owned' : 'foreign';
 }
 
+/**
+ * A link where the service folder belongs leads into another home, whose copy and key this home
+ * would then read, replace and delete.
+ */
+function requireOwnFolder(agent: Agent): void {
+  const { service } = agent.paths;
+  if (entryAt(service)?.isDirectory() === false)
+    throw refuse(
+      `${service} is not a directory, so nothing was touched. Move it aside and run the command again.`,
+    );
+}
+
+/** What every command that changes something asks first, and again before each thing it changes. */
 function requireOwned(agent: Agent): 'absent' | 'owned' {
+  requireOwnFolder(agent);
   const found = ownership(agent);
   if (found === 'foreign')
     throw refuse(
@@ -177,6 +193,11 @@ async function holderAfterUnload(agent: Agent): Promise<number | undefined> {
     const guard = await guardState(agent);
     if (guard.state !== 'running') return undefined;
     if (poll === polls) return guard.pid;
+    // Nothing here tells the agent's own last moments from a foreground Worker, so it is said.
+    if (poll === 0)
+      agent.context.writeOutput(
+        `Waiting for process ${guard.pid} to let go of the home. If it is a foreground Worker, stop it.\n`,
+      );
     await agent.context.manager.wait(pollMilliseconds);
   }
 }
@@ -297,9 +318,7 @@ function dryRun(agent: Agent, text: string | undefined, calls: readonly string[]
 /** The home's service folder, which only its owner can open. */
 function makeServiceFolder(agent: Agent): void {
   const { service } = agent.paths;
-  const entry = entryAt(service);
-  if (entry !== undefined && !entry.isDirectory()) throw refuse(`${service} is not a directory.`);
-  if (entry !== undefined) return;
+  if (entryAt(service) !== undefined) return;
   mkdirSync(service, { mode: 0o700 });
   chmodSync(service, 0o700);
   wrote(agent);
@@ -337,6 +356,33 @@ function publish(agent: Agent, text: string): void {
   }
   wrote(agent);
   removeFile(agent, staged);
+}
+
+/**
+ * Refuses before the agent is unloaded or anything written when the file could not be put in place:
+ * it is staged in `Library` and linked into `LaunchAgents`.
+ */
+function requireWritable(agent: Agent): void {
+  const { agents } = agent.paths;
+  for (const folder of [dirname(agents), agents]) {
+    if (entryAt(folder) === undefined) continue;
+    try {
+      accessSync(folder, constants.W_OK | constants.X_OK);
+    } catch {
+      throw refuse(
+        `${folder} cannot be written, so nothing was changed. Give yourself write access to it (ls -ld shows who owns it), then run service install again.`,
+      );
+    }
+  }
+}
+
+/** Closes a key file that was opened to others since it was written. */
+function restrictKey(agent: Agent): void {
+  const { engineKey } = agent.paths;
+  const entry = entryAt(engineKey);
+  if (entry?.isFile() !== true || (entry.mode & 0o777) === 0o600) return;
+  chmodSync(engineKey, 0o600);
+  wrote(agent);
 }
 
 /** The order is the copy, the key and then the file, after the old file has gone. */
@@ -403,6 +449,7 @@ async function install(agent: Agent, settings: WorkerSettings): Promise<number> 
       found === 'owned' &&
       textAt(paths.file) === text &&
       textAt(paths.engineKey) === (engineKey === undefined ? undefined : `${engineKey}\n`);
+    if (unchanged) restrictKey(agent);
     if (unchanged && loaded) {
       writeOutput(`Unchanged: ${label} is installed and loaded.\n`);
       return exitCodes.ok;
@@ -411,6 +458,7 @@ async function install(agent: Agent, settings: WorkerSettings): Promise<number> 
       const guard = await guardState(agent);
       if (guard.state === 'running') throw refuse(heldMessage(guard.pid));
     }
+    if (!unchanged) requireWritable(agent);
     writeOutput(
       engineKey === undefined
         ? `Your approval of ${provider} and ${model} now lasts until you run corvidae-worker service remove.\n`
@@ -460,11 +508,14 @@ async function stop(agent: Agent): Promise<number> {
     return dryRun(agent, textAt(paths.file), [describeCall(calls.bootout)]);
   return alone(agent, async () => {
     const found = requireOwned(agent);
-    if (await isLoaded(agent)) await unload(agent);
+    const loaded = await isLoaded(agent);
+    if (loaded) await unload(agent);
     context.writeOutput(
       found === 'owned'
         ? `Stopped ${label} until your next sign-in. To end it for good, run corvidae-worker service remove.\n`
-        : 'No service is installed.\n',
+        : loaded
+          ? `Unloaded ${label}; its file was already gone, so it does not start again.\n`
+          : 'No service is installed.\n',
     );
     return exitCodes.ok;
   });
@@ -509,9 +560,7 @@ async function remove(agent: Agent): Promise<number> {
     // The key goes first of what the folder holds.
     removeFile(agent, `${paths.engineKey}.tmp`);
     removeFile(agent, paths.engineKey);
-    const folder = entryAt(paths.service);
-    if (folder !== undefined) {
-      if (!folder.isDirectory()) throw refuse(`${paths.service} is not a directory.`);
+    if (entryAt(paths.service) !== undefined) {
       rmSync(paths.service, { recursive: true });
       wrote(agent);
     }
@@ -541,9 +590,11 @@ function requireServiceManager(context: ServiceContext): string {
 export async function runServiceCommand(context: ServiceContext): Promise<number> {
   const userHome = requireServiceManager(context);
   const settings = context.command === 'service install' ? settingsOf(context) : undefined;
-  const { home, installation } = context.installed();
+  const { installation } = context.installed();
+  // The real path, so the same home named through a link is the same service.
+  const { home } = installation;
   const label = agentLabel(installation.installationId);
-  const paths = agentPaths(userHome, installation.home, label);
+  const paths = agentPaths(userHome, home, label);
   const calls = launchctlCalls({ userId: context.manager.userId, label, file: paths.file });
   const agent: Agent = { context, home, installation, label, paths, calls };
   switch (context.command) {

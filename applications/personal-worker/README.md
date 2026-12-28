@@ -1,6 +1,6 @@
 # Personal Worker
 
-`@lostgradient/personal-worker` provides the `corvidae-worker` command. It creates an isolated installation home, reports its status, pairs the installation with one controller, connects a model account the provider permits on a person's own machine, and runs the paired Worker in the foreground for one approved model. It does not install a service. `pair`, `unpair` and `doctor --check-controller` reach the controller; `connect`, `models`, `refresh` and `disconnect` reach the provider and its sign-in issuer; `run` reaches the controller, the engine `--engine` names if there is one, the provider and the issuer; nothing else uses the network. It runs on macOS and Linux.
+`@lostgradient/personal-worker` provides the `corvidae-worker` command. It creates an isolated installation home, reports its status, pairs the installation with one controller, connects a model account the provider permits on a person's own machine, and runs the paired Worker in the foreground for one approved model, or on macOS has launchd [keep it running](#running-as-a-service). `pair`, `unpair` and `doctor --check-controller` reach the controller; `connect`, `models`, `refresh` and `disconnect` reach the provider and its sign-in issuer; `run` reaches the controller, the engine `--engine` names if there is one, the provider and the issuer; nothing else uses the network. It runs on macOS and Linux.
 
 From the corvidae root, after `bun install --frozen-lockfile`:
 
@@ -47,8 +47,9 @@ It needs [Bun](https://bun.sh) on `PATH`, at least the version its `engines.bun`
 | `disconnect`     | Removes a connection and its credential.                      | Yes           |
 | `capability`     | Prints the capability summary, once the owner has opted in.   | With a flag   |
 | `run`            | Starts the paired Worker here and serves one approved model.  | Yes           |
+| `service`        | [Installs, inspects and removes](#running-as-a-service) it.   | Except status |
 
-`--home <path>` (or `--home=<path>`) chooses the installation home. `--json` applies to `status`, `doctor`, `pairing status`, `unpair`, `connections`, `models` and `disconnect`. Only `pair`, `unpair`, `connect` and `run` prompt or read standard input. Prompts, confirmations and error messages go to standard error. Errors may name the home path, including one given by `--home` or `CORVIDAE_WORKER_HOME`, and the paired controller's origin. An unrecognized flag is named back when it is a single letter (`-x`) or a long flag of lowercase letters and hyphens (`--like-this`). A flag's value, a positional argument, a code and a file's contents are never repeated.
+`--home <path>` (or `--home=<path>`) chooses the installation home. `--json` applies to `status`, `doctor`, `pairing status`, `unpair`, `connections`, `models` and `disconnect`. Only `pair`, `unpair`, `connect`, `run` and `service install` prompt or read standard input. Prompts, confirmations and error messages go to standard error. Errors may name the home path, including one given by `--home` or `CORVIDAE_WORKER_HOME`, and the paired controller's origin. An unrecognized flag is named back when it is a single letter (`-x`) or a long flag of lowercase letters and hyphens (`--like-this`). A flag's value, a positional argument, a code and a file's contents are never repeated.
 
 ## Diagnosing
 
