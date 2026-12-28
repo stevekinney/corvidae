@@ -237,7 +237,7 @@
   /* Never less than the filter and one row: on a screen with less room than that, the panel runs
      past the edge rather than become a sliver. */
   .cinder-multi-select__panel:not([data-cinder-sheet='docked']) {
-    min-block-size: calc(var(--cinder-touch-target-min) * 2 + var(--cinder-space-3));
+    --_cinder-anchored-floor: calc(var(--cinder-touch-target-min) * 2 + var(--cinder-space-3));
   }
 
   /* Docked below the sheet breakpoint the list has left its trigger, so it reads as a sheet: the

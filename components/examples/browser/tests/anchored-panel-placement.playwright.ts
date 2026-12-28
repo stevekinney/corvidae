@@ -27,6 +27,7 @@ type Query = {
   dir?: 'ltr' | 'rtl';
   text?: 'short' | 'long' | 'tall';
   scrollable?: 'yes';
+  options?: '1';
 };
 
 const calendarButtons = {
@@ -330,6 +331,21 @@ for (const kind of Object.keys(lists) as List[]) {
       });
     }
   }
+}
+
+// The least a list's panel is kept at on a short screen does not make a short list any taller.
+for (const kind of Object.keys(lists) as List[]) {
+  test(`a ${kind} with one option is no taller than it`, async ({ page }) => {
+    const query = { kind, surface: 'modal', align: 'center', options: '1' } as const;
+    await openPanel(page, 1280, { ...query, placement: 'bottom' });
+    const panel = page.locator(lists[kind].panel);
+    await expect(panel).toBeVisible();
+    await paintedBoxes(page, lists[kind].panel);
+    const list = (await panel.boundingBox())!;
+    const option = (await panel.getByRole('option').boundingBox())!;
+    // The panel's own padding and border under the last row are 9px.
+    expect(list.y + list.height - (option.y + option.height)).toBeLessThanOrEqual(10);
+  });
 }
 
 for (const placement of ['up', 'down', 'left', 'right'] as const) {

@@ -33,7 +33,7 @@
     flex-direction: column;
     /* Never less than one row: on a screen with less room than that, the list runs past the edge
        rather than become a sliver that no option can be read in. */
-    min-block-size: calc(var(--cinder-touch-target-min) + var(--cinder-space-3));
+    --_cinder-anchored-floor: calc(var(--cinder-touch-target-min) + var(--cinder-space-3));
   }
 
   .cinder-popover:focus-visible {

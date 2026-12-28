@@ -316,8 +316,7 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
     const coversAnchor =
       panel.classList.contains(COVERS_ANCHOR_CLASS) && panel.closest('dialog') !== null;
     const sizeEnabled = fitsAvailableSpace || (options.size?.() ?? false);
-    const sizeMaxBlockSize =
-      options.sizeMaxBlockSize?.() ?? (fitsAvailableSpace ? '100vh' : '100%');
+    const sizeMaxBlockSize = options.sizeMaxBlockSize?.() ?? '100%';
     const widthMode = options.widthMode?.() ?? 'content';
     const strategyOverride = options.strategy?.();
     const boundary = options.boundary?.() ?? undefined;
@@ -375,6 +374,13 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
                 if (!isAnchoredOverlayWriteCurrent(currentGeneration, generation, cancelled))
                   return;
                 writeWhileMeasuring(panel, () => {
+                  if (fitsAvailableSpace) {
+                    // The floor its stylesheet names goes on the cap, so a short list keeps
+                    // its own height.
+                    availableHeightStyle = `max(var(--_cinder-anchored-floor, 0px), ${getAnchoredOverlayAvailableHeightStyle(availableHeight)})`;
+                    panel.style.maxBlockSize = availableHeightStyle;
+                    return;
+                  }
                   availableHeightStyle = applyAnchoredOverlayMaxBlockSize(
                     panel,
                     availableHeight,

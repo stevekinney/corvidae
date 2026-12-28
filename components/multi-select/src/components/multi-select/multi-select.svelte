@@ -163,9 +163,6 @@
     placement: () => (direction === 'up' ? 'top-start' : 'bottom-start'),
     offset: () => 4,
     widthMode: () => 'match-anchor',
-    // The list shrinks to the room on its side of the field and scrolls there.
-    size: () => true,
-    sizeMaxBlockSize: () => '100vh',
   });
   const panelPortalAttachment = createPortalAttachment({
     // Escaping to `document.body` unconditionally would render the panel BEHIND a
@@ -636,7 +633,7 @@
         {@attach mounted && !nativePopover ? panelPortalAttachment : undefined}
         id={panelId}
         popover={!mounted ? 'auto' : nativePopover ? 'manual' : undefined}
-        class="cinder-_floating-surface cinder-multi-select__panel"
+        class="cinder-_floating-surface cinder-multi-select__panel cinder-anchored-fits-space"
         data-cinder-direction={direction}
         data-cinder-placement={open ? anchoredOverlay.resolvedPlacement : undefined}
         data-cinder-position-ready={open ? anchoredOverlay.positionReady : undefined}

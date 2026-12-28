@@ -31,7 +31,7 @@
         : 'Open from noon until late every day of the week, and until midnight on Fridays.';
   document.documentElement.dir = query.get('dir') ?? 'ltr';
 
-  const options = Array.from({ length: 30 }, (_, index) => ({
+  const options = Array.from({ length: Number(query.get('options') ?? 30) }, (_, index) => ({
     value: `option-${String(index + 1)}`,
     label: `Option number ${String(index + 1)}`,
   }));
