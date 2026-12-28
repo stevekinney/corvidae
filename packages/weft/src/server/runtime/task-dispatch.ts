@@ -26,6 +26,7 @@ import { buildWorkerExecutionIdentity } from '../../worker/manifest/execution-id
 import type { RoutingOptions } from '../../worker/registry.ts';
 import type { ServeOptions, TaskDispatch } from '../index.ts';
 import { evictOldestAffinityEntries } from '../runtime-helpers.ts';
+import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
 import {
   buildTerminalResolutionWrites,
@@ -41,6 +42,7 @@ import { assertDispatchTargetsFreshRevision } from './task-dispatch-revision.ts'
 import {
   currentTaskHold,
   forgetTaskHold,
+  holdLongPollHint,
   holdTask,
   isOfAnotherRun,
   isTaskHeldBy,
@@ -230,8 +232,9 @@ function bareActivityName(qualifiedActivityName: string): string {
 }
 
 /**
- * How one route took a task. `'another-run'` means that the ID now belongs to a run started again
- * under the same workflow ID: `task` is stale, and nothing of it may be queued or sent.
+ * How one route took a task. `'another-run'` means that the ID may now belong to a run started again
+ * under the same workflow ID: `task` is stale, nothing of it may be queued or sent, and the task now
+ * stored is looked at instead.
  */
 type DispatchOutcome = 'dispatched' | 'not-dispatched' | 'another-run';
 
@@ -355,14 +358,16 @@ async function selectAndReserveWorker(
     return anotherRun ? 'another-run' : 'not-dispatched';
   }
   hold.claiming = false;
-  // The run ended and was started again before this resumed: its task is gone, and what this server
-  // tracks under the ID is the new run's.
-  if (!isTaskHeldBy(context, task.operationId, hold)) return 'another-run';
-
-  context.deadlineTracker.add({
-    operationId: task.operationId,
-    deadline: result.record.leaseDeadline,
-  });
+  const holdNow = currentTaskHold(context, task.operationId);
+  if (holdNow === hold || holdNow === undefined) {
+    // With no hold left, the Worker went away during the claim. Its lease still has to expire.
+    context.deadlineTracker.add({
+      operationId: task.operationId,
+      deadline: result.record.leaseDeadline,
+    });
+  }
+  // The task, or the Worker, is gone. What this server may track under the ID now is the new run's.
+  if (holdNow !== hold) return 'another-run';
   if (hold.questioned === true) {
     // Another run's task was seen while this one was being claimed. The claim is in the ledger now,
     // so a fresh read tells whether that task was there before it or has replaced it since.
@@ -486,10 +491,8 @@ async function enqueueTaskForLongPoll(
     return 'not-dispatched';
   }
   if (!isTaskOfRun(queuedRecord, task.workflowExecutionToken)) return 'another-run';
-  // Another dispatch can have taken the ID since `dispatchTaskImpl` looked. The hold is its own then.
-  if (!validateTaskEnvelope(context, task)) return 'not-dispatched';
 
-  const enqueued = context.taskQueue.enqueue(queue, {
+  const hint: PendingTask = {
     operationId: task.operationId,
     activityName: task.activityName,
     input: task.input,
@@ -517,8 +520,8 @@ async function enqueueTaskForLongPoll(
     // so this cosmetic field is dropped rather than narrowed unsafely.
     ...(task.headers ? { headers: task.headers } : {}),
     ...(resolvedPriority !== undefined ? { priority: resolvedPriority } : {}),
-  });
-  if (enqueued) holdTask(context, task.operationId, task.workflowExecutionToken);
+  };
+  const enqueued = holdLongPollHint(context, hint, () => context.taskQueue.enqueue(queue, hint));
   recordTaskBacklogMetric(context.metricsCollector, context.taskQueue);
   return enqueued ? 'dispatched' : 'not-dispatched';
 }

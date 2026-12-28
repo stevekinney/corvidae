@@ -19,6 +19,7 @@ import {
   taskLedgerKey,
   type RemoteTaskRecord,
 } from '../../core/task-ledger/task-ledger.ts';
+import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
 
 /** One stretch of tracking a task: from its reservation or its long-poll hint to its release. */
@@ -44,6 +45,21 @@ export function holdTask(
   const hold: TaskHold = { workflowExecutionToken, claiming };
   context.taskHolds.set(operationId, hold);
   return hold;
+}
+
+/**
+ * Put a long-poll hint in the queue with `place`, which says whether it could, and track its task.
+ * Refused while a Worker has the ID: a dispatch can have reserved it since the caller last looked,
+ * and a hint would take the hold its claim is waiting to go on with.
+ */
+export function holdLongPollHint(
+  context: ServerContext,
+  { operationId, workflowExecutionToken }: Pick<PendingTask, 'operationId'> & TaskHold,
+  place: () => boolean,
+): boolean {
+  if (context.registry.isAssigned(operationId) || !place()) return false;
+  holdTask(context, operationId, workflowExecutionToken);
+  return true;
 }
 
 /** The hold on `operationId`, to be given to {@link isTaskHeldBy} after an `await`. */

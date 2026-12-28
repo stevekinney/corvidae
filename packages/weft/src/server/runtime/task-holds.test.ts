@@ -32,6 +32,7 @@ import {
   scanExpiredTasks,
 } from './task-reconciliation.ts';
 import { handleTaskResultRequest } from './task-result-submission.ts';
+import { runWorkerDisconnectRequeue } from './worker-disconnect-requeue.ts';
 
 const TASK = 'the-task';
 const ACTIVITY = 'test.echo';
@@ -502,6 +503,55 @@ describe('a read that returns an older task than the one this server tracks by t
       });
     }
   }
+});
+
+it('a lease whose Worker left during the claim is still given back at its deadline', async () => {
+  const server = new Server('socket');
+  const { context, options } = server;
+  await server.store(queued('new'));
+  const commit = server.holdNextCommit('before');
+  const offered = server.offer();
+  await commit.reached;
+  await runWorkerDisconnectRequeue(context, options, WORKER, () => {});
+  commit.resume();
+  await offered;
+
+  const stored = await server.stored();
+  if (stored?.state !== 'leased') throw new Error(`the task is ${stored?.state}, not leased`);
+  expect(server.sent).toEqual([]);
+  expect(server.tracked()).toEqual({
+    run: undefined,
+    queue: false,
+    attempt: undefined,
+    deadline: stored.leaseDeadline,
+  });
+});
+
+it('a drain leaves a task to the dispatch that claims it meanwhile', async () => {
+  const server = new Server('socket');
+  const { context, options } = server;
+  await server.store(queued('new'));
+  context.taskQueue.enqueue('default', server.hint('new'));
+  holdTask(context, TASK, 'new');
+  const read = server.holdNextRead();
+  const drained = drainLongPollQueue(context, options, 'default');
+  await read.reached;
+
+  // The drain took the hint off the queue, so nothing keeps a sweep from dispatching the task.
+  const commit = server.holdNextCommit('after');
+  const dispatched = dispatchTaskImpl(
+    context,
+    options,
+    taskDispatchFromLedgerRecord(queued('new')),
+    { redispatch: true },
+  );
+  await commit.reached;
+  read.resume();
+  await drained;
+  commit.resume();
+
+  expect(await dispatched).toBe(true);
+  await expectNewTaskSentOnce(server);
 });
 
 describe("the new run's task, met while this server still claims the old one", () => {

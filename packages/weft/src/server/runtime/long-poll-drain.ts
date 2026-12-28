@@ -30,7 +30,7 @@ import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
 import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
 import { dispatchTaskImpl, offerQueuedTask, offerQueuedTaskInBackground } from './task-dispatch.ts';
-import { currentTaskHold, holdTask } from './task-holds.ts';
+import { currentTaskHold, holdLongPollHint } from './task-holds.ts';
 import { recordTaskBacklogMetric } from './task-metrics.ts';
 
 /**
@@ -135,9 +135,7 @@ async function moveOneHint(
     offerQueuedTaskInBackground(context, options, operationId);
     return true;
   }
-  if (context.taskQueue.restorePending(withdrawn)) {
-    holdTask(context, operationId, withdrawn.task.workflowExecutionToken);
-  }
+  holdLongPollHint(context, withdrawn.task, () => context.taskQueue.restorePending(withdrawn));
   recordTaskBacklogMetric(context.metricsCollector, context.taskQueue);
   return true;
 }
