@@ -199,7 +199,7 @@ test('fully composed host captures its routes and its engine discovery catalog',
         admission: 'trigger-receive',
         resourceClass: 'deployment-operator',
       },
-      ...['command', 'generation', 'observe'].map((name) => ({
+      ...['command', 'generation', 'observe', 'position'].map((name) => ({
         key: `POST /worker-pairing/v1/${name}`,
         admission: 'worker-pairing' as const,
         resourceClass: 'deployment-operator' as const,

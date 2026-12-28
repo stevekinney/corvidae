@@ -70,6 +70,7 @@ export const reportSchema = z.strictObject({
     'revoked',
     'replaced',
     'owner_changed',
+    'old_copy',
     'not_recognized',
     'unreachable',
     'inconclusive',

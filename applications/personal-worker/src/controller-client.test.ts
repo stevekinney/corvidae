@@ -62,6 +62,30 @@ describe('the controller client', () => {
     expect(await made.requests[0]!.json()).toMatchObject({ replacement: { secret: 'next' } });
   });
 
+  test('proves who presents a position, and reports only a 404 as unknown', async () => {
+    let answer = () => Response.json({ accepted: false });
+    const made = client(() => answer());
+    const request = {
+      ...destination,
+      attemptId: scopeId,
+      count: 3,
+      marker: scopeId,
+      mode: 'take',
+    } as const;
+    expect(await made.controller.position(request, credential)).toEqual({ accepted: false });
+    expect(made.report.unknownPositions).toBeUndefined();
+    const [sent] = made.requests;
+    expect(sent!.url).toBe(`${origin}/worker-pairing/v1/position`);
+    expect(await sent!.json()).toEqual(request);
+    expect(sent!.headers.get('authorization')).toBe(`Bearer ${credential.secret}`);
+    answer = () => new Response(null, { status: 404 });
+    expect(await made.controller.position(request, credential)).toBeUndefined();
+    expect(made.report.unknownPositions).toBe(1);
+    answer = () => new Response(null, { status: 503 });
+    expect(await made.controller.position(request, credential).catch(() => 'threw')).toBe('threw');
+    expect(made.report.unknownPositions).toBe(1);
+  });
+
   test('bounds every request and ends its deadline', async () => {
     const made = client(() => Response.json({ generation: 4 }));
     expect(await made.controller.readGeneration(destination)).toBe(4);

@@ -132,10 +132,24 @@ const DETAIL_ALLOWLIST: readonly string[] = [
  * characters, which the session summary cuts it to) and how many messages it held, so the log can
  * still say which chat was deleted once the chat is gone. Every other event's `title` or
  * `messageCount` is dropped as before.
+ *
+ * A Worker enrollment record (COR-3663) keeps the installation it is about and why, which the host
+ * writes from a closed list of words. It holds no code, key or key identifier. On a review
+ * `reason` is a person's note, so it is never passed for every event.
  */
 const EVENT_DETAIL_ALLOWLIST: Readonly<Record<string, readonly string[]>> = {
   'session.deleted': ['title', 'messageCount'],
+  'worker.code-created': ['reason'],
+  'worker.code-cancelled': ['reason'],
+  'worker.paired': ['installationId', 'reason'],
+  'worker.rotated': ['installationId', 'reason'],
+  'worker.revoked': ['installationId', 'reason'],
+  'worker.refused': ['installationId', 'reason'],
 };
+
+/** The fields only this event type passes. */
+const fieldsOfEvent = (type: string): readonly string[] =>
+  Object.hasOwn(EVENT_DETAIL_ALLOWLIST, type) ? EVENT_DETAIL_ALLOWLIST[type]! : [];
 
 /** A scalar the projection keeps: a string cut to the limit, a number, or a boolean. */
 function scalarOf(value: unknown): string | number | boolean | undefined {
@@ -177,10 +191,7 @@ function detailOf(detail: unknown, type: string): AuditQueryRecord['detail'] {
     ...Object.fromEntries(Object.entries(detail).filter(([, value]) => value !== undefined)),
   };
   const projected: Record<string, string | number | boolean> = {};
-  const allowed = Object.hasOwn(EVENT_DETAIL_ALLOWLIST, type)
-    ? [...DETAIL_ALLOWLIST, ...EVENT_DETAIL_ALLOWLIST[type]!]
-    : DETAIL_ALLOWLIST;
-  for (const key of allowed) {
+  for (const key of [...DETAIL_ALLOWLIST, ...fieldsOfEvent(type)]) {
     const value = Object.hasOwn(source, key) ? scalarOf(source[key]) : undefined;
     if (value !== undefined) projected[key] = value;
   }
@@ -212,6 +223,13 @@ const SHARED_CONFIGURATION_EVENTS: Readonly<Record<string, string>> = {
   'tool.source.authorized': 'tool-source:',
   'tool.source.tools-configured': 'tool-source:',
   'plugin.configured': 'plugin:',
+  // COR-3663: a Worker is the workspace's, so its records have no owner.
+  'worker.code-created': 'worker-code:',
+  'worker.code-cancelled': 'worker-code:',
+  'worker.paired': 'worker:',
+  'worker.rotated': 'worker:',
+  'worker.revoked': 'worker:',
+  'worker.refused': 'worker:',
 };
 
 const SHARED_CONFIGURATION_FIELDS = new Set([
@@ -239,14 +257,14 @@ function isSharedConfiguration(record: AuditRecord): boolean {
 
 function sharedConfigurationView(record: AuditRecord): AuditQueryRecord {
   const view = viewOf(record);
+  const ofEvent = fieldsOfEvent(record.type);
   const detail =
     typeof record.detail === 'object' && record.detail !== null
       ? Object.fromEntries(
           Object.entries(record.detail).flatMap(([key, value]) => {
             const scalar = scalarOf(value);
-            return SHARED_CONFIGURATION_FIELDS.has(key) && scalar !== undefined
-              ? [[key, scalar]]
-              : [];
+            const passes = SHARED_CONFIGURATION_FIELDS.has(key) || ofEvent.includes(key);
+            return passes && scalar !== undefined ? [[key, scalar]] : [];
           }),
         )
       : {};
