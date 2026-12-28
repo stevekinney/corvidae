@@ -1,5 +1,5 @@
 /**
- * The three machine paths a Worker calls (COR-3247), as `personal-worker`'s controller client speaks
+ * The four machine paths a Worker calls (COR-3247, COR-3663), as `personal-worker`'s controller client speaks
  * them. No workspace credential is read here: the listener's loopback guard admits the request
  * (`host-route-policy.ts`), and then a one-use code or the record's own key is the authority.
  *
@@ -12,6 +12,7 @@
 import {
   parseWorkerPairingCommand,
   parseWorkerPairingCommandText,
+  WorkerPositionRequestSchema,
   type WorkerPairingCommand,
 } from '@lostgradient/backchannel/worker-contracts';
 import { z } from 'zod';
@@ -157,7 +158,7 @@ export function workerConnection(
   };
 }
 
-/** The three routes over `enrollment`, keyed as `Bun.serve` takes them. */
+/** The four routes over `enrollment`, keyed as `Bun.serve` takes them. */
 export function workerEnrollmentRoutes(enrollment: WorkerEnrollment) {
   const route = (handle: (request: Request) => Promise<Response>) => ({
     POST: async (request: Request): Promise<Response> => {
@@ -184,6 +185,17 @@ export function workerEnrollmentRoutes(enrollment: WorkerEnrollment) {
     const { attemptId, ...destination } = sent;
     const view = await enrollment.observe(destination, attemptId, key);
     return view === undefined ? empty(404) : answer(view);
+  }
+
+  async function position(request: Request): Promise<Response> {
+    const sent = await parsedBody(request, WorkerPositionRequestSchema);
+    const key = machineKey(request);
+    if (sent === undefined || key === undefined || !contractual(sent)) return malformed();
+    if (!reachedAs(request, sent.origin)) return empty(404);
+    const { origin, scopeId, installationId, attemptId, mode, ...presented } = sent;
+    const destination = { origin, scopeId, installationId };
+    const judged = await enrollment.position(destination, attemptId, key, presented, mode);
+    return judged === undefined ? empty(404) : answer(judged);
   }
 
   async function exchange(
@@ -224,5 +236,6 @@ export function workerEnrollmentRoutes(enrollment: WorkerEnrollment) {
     '/worker-pairing/v1/generation': route(generation),
     '/worker-pairing/v1/observe': route(observe),
     '/worker-pairing/v1/command': route(commanded),
+    '/worker-pairing/v1/position': route(position),
   };
 }

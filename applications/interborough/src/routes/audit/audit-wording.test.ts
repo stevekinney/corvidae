@@ -91,7 +91,7 @@ describe('the words of each kind of record', () => {
       ['worker.code-cancelled', 'you', 'Canceled a Worker pairing code', 'Pairing code', 'deleted'],
       ['worker.paired', 'you', 'Paired a Worker', 'Worker 0b8f2c1e', 'other'],
       ['worker.rotated', 'host', 'Changed a Worker’s key', 'Worker 0b8f2c1e', 'edited'],
-      ['worker.revoked', 'you', 'Revoked a Worker', 'Worker 0b8f2c1e', 'removed'],
+      ['worker.revoked', 'you', 'Removed a Worker’s access', 'Worker 0b8f2c1e', 'removed'],
       ['worker.refused', 'host', 'Refused a Worker', 'Worker 0b8f2c1e', 'other'],
     ];
     for (const [type, actor, action, target, kind] of kinds) {
@@ -104,6 +104,55 @@ describe('the words of each kind of record', () => {
         kind,
       ]);
     }
+  });
+
+  test('removing access was done in this browser, and pairing, which ends in a terminal, was not', () => {
+    const pane = (type: string) => {
+      const event = worded({ type, detail: { installationId: 'w-1' } });
+      return [event.title, detailOf(event, LOOKUPS, event.at).whenLine];
+    };
+    expect(pane('worker.revoked')).toEqual([
+      'You removed a Worker’s access',
+      expect.stringMatching(/, from this browser$/),
+    ]);
+    expect(pane('worker.paired')).toEqual([
+      'You paired a Worker',
+      expect.not.stringContaining('from this browser'),
+    ]);
+  });
+
+  // `worker-enrollment.test.ts` words a refusal the real host wrote and answered.
+  test('a refused older copy says what it did, what to do and where, and no other refusal does', () => {
+    const resource = 'worker:0b8f2c1e-0000-4000-8000-000000000001';
+    const pane = (reason: string) => {
+      const event = worded({ type: 'worker.refused', resource, detail: { reason } });
+      const { facts, links } = detailOf(event, LOOKUPS, event.at);
+      return {
+        title: event.title,
+        facts: facts.map(({ term, value }) => [term, 'text' in value ? value.text : undefined]),
+        links,
+      };
+    };
+    expect(pane('old_copy')).toEqual({
+      title: 'Interborough refused a Worker’s old copy',
+      facts: [
+        ['About', 'Worker 0b8f2c1e'],
+        [
+          'Effect',
+          'This Worker’s folder is older than its last run, as after restoring a backup. It was stopped before it could pay for a call twice.',
+        ],
+        [
+          'What to do',
+          'Nothing, if this Worker is still running somewhere else. If it isn’t, remove its access, then follow the steps in its terminal to pair it again.',
+        ],
+      ],
+      links: [{ label: 'Open Workers', href: '/health/workers' }],
+    });
+    expect(pane('code_used')).toEqual({
+      title: 'Interborough refused a Worker',
+      facts: [['About', 'Worker 0b8f2c1e']],
+      links: [],
+    });
   });
 
   test('missed runs are counted, and one is singular', () => {

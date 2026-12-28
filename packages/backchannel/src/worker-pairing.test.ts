@@ -4,11 +4,14 @@ import {
   applyWorkerPairing,
   authorizeWorkerPairing,
   decideWorkerPairing,
+  decideWorkerPosition,
   observeWorkerPairing,
   parseWorkerPairingCommand,
   parseWorkerPairingCommandText,
   WORKER_PAIRING_LIFETIME_MS,
   WorkerPairingStatusSchema,
+  WorkerPositionAnswerSchema,
+  WorkerPositionRequestSchema,
   type WorkerPairingRecord,
   type WorkerPairingStore,
 } from '@lostgradient/backchannel/worker-contracts';
@@ -210,5 +213,43 @@ describe('the portable pairing exchange', () => {
     const renewal = applied(decideWorkerPairing(revoked, renewedAttempt, renewalActor, now));
     expect(renewal).toMatchObject({ generation: 3, state: 'pending' });
     expect(authorizeWorkerPairing(renewal, renewalActor, 3)).toBe(false);
+  });
+});
+
+describe('where a Worker’s home stands', () => {
+  const position = { count: 3, marker: unrelated };
+  const request = { ...destination, attemptId, ...position, mode: 'take' } as const;
+
+  test('the request and the answer are strict', () => {
+    for (const accepted of [request, { ...request, mode: 'compare' as const, count: 1 }])
+      expect(WorkerPositionRequestSchema.parse(accepted)).toEqual(accepted);
+    for (const changed of [
+      { count: 0 },
+      { count: 1.5 },
+      { count: Number.MAX_SAFE_INTEGER + 1 },
+      { count: '3' },
+      { marker: 'm' },
+      { mode: 'ask' },
+      { mode: undefined },
+      { attemptId: undefined },
+      { origin: 'http://control.example.test' },
+      { version: 1 },
+    ])
+      expect(WorkerPositionRequestSchema.safeParse({ ...request, ...changed }).success).toBe(false);
+    expect(WorkerPositionAnswerSchema.safeParse({ accepted: true }).success).toBe(true);
+    for (const answer of [{}, { accepted: 'true' }, { accepted: true, count: 1 }, null])
+      expect(WorkerPositionAnswerSchema.safeParse(answer).success).toBe(false);
+  });
+
+  test.each([
+    ['nothing is held', undefined, 'moved'],
+    ['another attempt is held, however high', { attemptId: unrelated, count: 9 }, 'moved'],
+    ['a lower count is held', { count: 2, marker: scopeId }, 'moved'],
+    ['the same count and marker are held', {}, 'same'],
+    ['the same count with another marker is held', { marker: scopeId }, 'refused'],
+    ['a higher count is held', { count: 4 }, 'refused'],
+  ] as const)('when %s', (_name, held, decision) => {
+    const stored = held && { attemptId, ...position, ...held };
+    expect(decideWorkerPosition(stored, { attemptId, ...position })).toBe(decision);
   });
 });

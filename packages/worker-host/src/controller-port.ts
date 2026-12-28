@@ -1,6 +1,8 @@
 import {
   WorkerPairingStatusSchema,
+  WorkerPositionAnswerSchema,
   type WorkerPairingCommand,
+  type WorkerPositionRequest,
 } from '@lostgradient/backchannel/worker-contracts';
 import { z } from 'zod';
 
@@ -55,6 +57,23 @@ export async function sendCommand(
 ): Promise<boolean> {
   const answer = await port('controller_unavailable', () => controller.send(command, proof));
   return (ownData(answer) as { ok?: unknown } | null | undefined)?.ok === true;
+}
+
+/**
+ * Presents a position. `unusable` is an answer that says neither: the controller has no such
+ * question, no active binding for this attempt, or did not answer in the contract's shape.
+ */
+export async function presentPosition(
+  controller: WorkerController,
+  request: WorkerPositionRequest,
+  credential: WorkerCredential,
+): Promise<'accepted' | 'refused' | 'unusable'> {
+  const answer = await port('controller_unavailable', () =>
+    controller.position(request, credential),
+  );
+  const parsed = WorkerPositionAnswerSchema.safeParse(ownData(answer));
+  if (!parsed.success) return 'unusable';
+  return parsed.data.accepted ? 'accepted' : 'refused';
 }
 
 export type ActiveJudgement =

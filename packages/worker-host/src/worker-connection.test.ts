@@ -36,6 +36,7 @@ import {
   type WorkerProviderCall,
 } from './worker-connection.ts';
 import {
+  acceptingEveryPosition,
   admit,
   approving,
   barrier,
@@ -101,8 +102,10 @@ function memoryCredentialStore() {
 
 /** Model-call records in memory, an identity for every operation and a sink that keeps nothing. */
 function modelCalls() {
+  const storage = new MemoryStorage();
   return {
-    storage: new MemoryStorage(),
+    storage,
+    record: acceptingEveryPosition(storage),
     identity: (operationId: string) => ({
       run: { kind: 'agent-run' as const, scope: 'scope', id: operationId },
     }),

@@ -66,7 +66,13 @@ export const AUDIT_COPY = {
     run: 'Run',
     about: 'About',
     detail: 'Details',
+    whatToDo: 'What to do',
   },
+  /** A Worker's home restored from an older copy: what the refusal did, and what is left to do. */
+  oldCopyEffect:
+    'This Worker’s folder is older than its last run, as after restoring a backup. It was stopped before it could pay for a call twice.',
+  oldCopyWhatToDo:
+    'Nothing, if this Worker is still running somewhere else. If it isn’t, remove its access, then follow the steps in its terminal to pair it again.',
   /** What removing a provider's key does, which is the same whichever provider it was. */
   providerRemovedEffect: 'Agents that use a model can’t run until a provider is connected',
   riskDangerous: 'Dangerous',
@@ -101,6 +107,7 @@ export const AUDIT_COPY = {
     schedule: 'Open schedule',
     workflow: 'Open workflow',
     storage: 'Open storage',
+    workers: 'Open Workers',
   },
   copyAsJson: 'Copy as JSON',
   copiedAsJson: 'Copied as JSON',
@@ -253,8 +260,9 @@ export const AUDIT_EVENT_COPY = {
   canceledWorkerCode: 'Canceled a Worker pairing code',
   pairedWorker: 'Paired a Worker',
   changedWorkerKey: 'Changed a Worker’s key',
-  revokedWorker: 'Revoked a Worker',
+  revokedWorker: 'Removed a Worker’s access',
   refusedWorker: 'Refused a Worker',
+  refusedOldCopy: 'Refused a Worker’s old copy',
   workerCodeTarget: 'Pairing code',
   workerTarget: (installationId: string): string => `Worker ${installationId.slice(0, 8)}`,
   /** An event the page has no sentence for: the record's own type, in words. */
