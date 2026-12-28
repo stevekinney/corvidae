@@ -1718,8 +1718,12 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     },
     async attach(threadId, signal) {
       const current = ++attachGeneration;
+      // One signal of the reader's own, ended by the caller's too. Safari collects the signal
+      // `AbortSignal.any` makes once nothing else holds it, and then ending either ends no read.
       const reader = new AbortController();
       attachedReader = reader;
+      if (signal?.aborted) reader.abort(signal.reason);
+      signal?.addEventListener('abort', () => reader.abort(signal.reason), { once: true });
       const events = readEvents(
         () =>
           send(`${AG_UI_PATH}/threads/${encodeURIComponent(threadId)}/run`, {
@@ -1727,7 +1731,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
               accept: 'text/event-stream',
               ...(lastAttachCursor === undefined ? {} : { 'Last-Event-ID': lastAttachCursor }),
             },
-            signal: signal === undefined ? reader.signal : AbortSignal.any([signal, reader.signal]),
+            signal: reader.signal,
           }),
         {
           onCursor: (cursor) => {
