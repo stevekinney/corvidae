@@ -435,7 +435,7 @@ describe('Approvals.dc.html A2: a reversible approval offers why', () => {
       'mutating',
     );
     landAt('/chats/session-1');
-    const { container, findByRole } = mount();
+    const { container } = mount();
     await send(container, 'Refund it');
 
     const why = await findDisclosure(container, /Why the agent wants to do this/);

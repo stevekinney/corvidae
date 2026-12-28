@@ -241,7 +241,7 @@ describe('ScheduleDetail', () => {
     try {
       // Each mount reads the rows the engine persisted, as a page reload does.
       for (let mount = 0; mount < 2; mount += 1) {
-        const { findByRole, findByTestId, findByText, unmount } = render(ScheduleDetailHarness, {
+        const { findByTestId, findByText, unmount } = render(ScheduleDetailHarness, {
           props: { client, id: 'missed-probe' },
         });
 

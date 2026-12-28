@@ -338,7 +338,7 @@ describe('the details of a schedule', () => {
 
 describe('the past runs of a schedule', () => {
   test('fold the fires an agent run missed into one band below Now, which opens to each with why and how many', async () => {
-    const { findByRole, findByText } = open(`/schedules/${AGENT_SCHEDULE}`, {
+    const { findByText } = open(`/schedules/${AGENT_SCHEDULE}`, {
       missedFires: {
         [AGENT_SCHEDULE]: [
           { occurrence: Date.parse('2030-01-01T09:00:00.000Z'), reason: 'late', count: 1 },

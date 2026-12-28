@@ -250,7 +250,7 @@ describe('the missed runs (rows 72i, 73l and 73m)', () => {
   }));
 
   test('are one band that says why once, and opens to when each was missed and nothing else', async () => {
-    const { container, findByRole, findByText } = render(ScheduleRunsHarness, {
+    const { container, findByText } = render(ScheduleRunsHarness, {
       props: {
         client: client({
           missed: MISSED,
