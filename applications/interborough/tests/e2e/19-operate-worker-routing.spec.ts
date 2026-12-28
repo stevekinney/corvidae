@@ -136,9 +136,7 @@ test('an operator sets routing, rolls back, promotes, then drains and resumes on
   ).toBeDisabled();
   await expect(
     buildRow(page, E2E_CURRENT_BUILD_ID).getByText(
-      new RegExp(
-        `Cannot remove: Build ${E2E_LEDGER_DEPLOYMENT_NAME}/${E2E_CURRENT_BUILD_ID} is ready, so it is not draining. Drain it first`,
-      ),
+      "Cannot remove: this build isn't draining. Drain it first.",
     ),
   ).toBeVisible();
 

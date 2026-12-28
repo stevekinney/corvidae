@@ -92,7 +92,7 @@ describe('removalBlockedReason', () => {
 
   test('tells a build that is not draining to drain it first, before anything else', () => {
     expect(removalBlockedReason(version('build-c'), pointer, NO_FLEET)).toBe(
-      'Build billing/build-c is ready, so it is not draining. Drain it first; only a draining build can be removed.',
+      "this build isn't draining. Drain it first.",
     );
     // Even a referenced, routed build with workers: the drain is the first step.
     expect(

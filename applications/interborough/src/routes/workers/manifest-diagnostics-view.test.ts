@@ -55,22 +55,22 @@ describe('ManifestDiagnosticsView', () => {
     expect(getByText('Consistent, routing eligible')).not.toBeNull();
   });
 
-  test('marks what is not plain text in what a refused program sent (COR-3273)', () => {
-    const { getByRole } = render(ManifestDiagnosticsView, {
-      props: {
-        diagnostics: [],
-        rejections: [
-          {
-            code: 'registration_rejected',
-            rejectedAt: 1,
-            workerId: 'w\u202E1',
-            queue: 'q\u00001',
-            deploymentName: 'd\u20661',
-            buildId: '0.0\n0',
-          },
-        ],
-      },
+  test('marks what is not plain text in what a refused program sent, and says so (COR-3273)', async () => {
+    const plain = { code: 'registration_rejected', rejectedAt: 1, buildId: '0.0.0' } as const;
+    const legend = '\uFFFD marks a hidden or control character the program sent.';
+    const { getByRole, getByText, queryByText, rerender } = render(ManifestDiagnosticsView, {
+      props: { diagnostics: [], rejections: [plain] },
     });
+    expect(queryByText(legend)).toBeNull();
+    const marked = {
+      ...plain,
+      workerId: 'w\u202E1',
+      queue: 'q\u00001',
+      deploymentName: 'd\u20661',
+      buildId: '0.0\n0',
+    };
+    await rerender({ diagnostics: [], rejections: [marked] });
+    expect(getByText(legend)).not.toBeNull();
     const row = getByRole('row', { name: /0\.0/ });
     const cells = [...row.querySelectorAll('td')].map((cell) => cell.textContent?.trim());
     expect(cells.slice(1, 4)).toEqual(['w\uFFFD1', 'q\uFFFD1', 'd\uFFFD1, 0.0\uFFFD0']);

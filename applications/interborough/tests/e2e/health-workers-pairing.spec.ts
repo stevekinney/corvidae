@@ -7,7 +7,7 @@
  * are off, `takePairing` takes the code off the page as it reads it, and no locator or expectation
  * is ever given it, because a failure prints what it was given.
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -126,6 +126,25 @@ const deploymentCard = (page: Page, name: string, installationId: string) =>
     name: `${name}, corvidae-personal-worker.${installationId}`,
     exact: true,
   });
+
+/**
+ * `heading` has the focus and keeps it, near the top of the page. A navigation that ends after the
+ * focus moved can take it away again some frames later, so one look is not enough.
+ */
+async function landsOn(heading: Locator): Promise<void> {
+  await expect(heading).toBeFocused();
+  const kept = await heading.evaluate(async (element) => {
+    for (let frame = 0; frame < 30; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      if (document.activeElement !== element) return false;
+    }
+    return true;
+  });
+  expect(kept, 'the heading keeps the focus').toBe(true);
+  const box = (await heading.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(52);
+  expect(box.y).toBeLessThan(300);
+}
 
 /**
  * Takes the pairing off the page: reads it and blacks the code out of what is drawn in the same
@@ -387,11 +406,51 @@ test.describe('personal worker enrollment, with no other Worker', () => {
       await expect(onlyInside).toBeVisible();
       await expect(row).toContainText('It takes no new work until an operator resumes it.');
       await checkA11y('workers—the only Worker is drained');
-      await row.getByRole('button', { name: /^Open deployment/ }).click();
-      await expect(deployment.getByRole('heading', { level: 3 })).toBeFocused();
-      await expect(deployment.getByRole('heading', { level: 3 })).toBeInViewport();
+
+      // However the page got here, the button lands on the card and stays there, and one Back leaves.
+      await resizeAndSettle(page, { width: 1280, height: 900 });
+      const advanced = page.getByTestId('workers-advanced').getByRole('button').first();
+      const opens = async (before: string) => {
+        await row.getByRole('button', { name: /^Open deployment/ }).press('Enter');
+        await expect(page).toHaveURL(/[?&]deployment=/);
+        await landsOn(deployment.getByRole('heading', { level: 3 }));
+        await page.goBack();
+        await expect(page).toHaveURL(new URL(before, E2E_PLUGIN_PAGES_URL).href);
+      };
+      await page.goto('/health/workers');
+      await opens('/health/workers');
+      await opens('/health/workers');
+      const tab = '/health/workers?tab=deployments';
+      await page.goto(tab);
+      await expect(deployment).toBeVisible();
+      await opens(tab);
+      await page.goto(tab);
+      await expect(deployment).toBeVisible();
+      await advanced.click();
+      await expect(deployment).toHaveCount(0);
+      await opens(tab);
+
+      // Asked for again at the same address, it adds nothing for Back to step through.
+      await page.goto(tab);
+      for (let press = 0; press < 3; press += 1) {
+        await row.getByRole('button', { name: /^Open deployment/ }).press('Enter');
+        await landsOn(deployment.getByRole('heading', { level: 3 }));
+      }
       await checkA11y('workers—its deployment');
-      await deployment.getByRole('button', { name: 'Resume' }).click();
+      await page.goBack();
+      await expect(page).toHaveURL(new URL(tab, E2E_PLUGIN_PAGES_URL).href);
+
+      // By keyboard to Resume, which the table brings wholly into view with its focus ring.
+      const resume = deployment.getByRole('button', { name: 'Resume' });
+      await deployment.getByRole('button', { name: 'Drain' }).focus();
+      await page.keyboard.press('Tab');
+      await expect(resume).toBeFocused();
+      const { button, table } = await readBoxes(page, {
+        button: resume,
+        table: deployment.locator('.cinder-table-scroll'),
+      });
+      expect(table.x + table.width - (button.x + button.width)).toBeGreaterThanOrEqual(8);
+      await page.keyboard.press('Enter');
       await expect(deployment.getByRole('row').last()).not.toContainText('Draining');
       await page.reload();
       await expect(row).toContainText('Connected');

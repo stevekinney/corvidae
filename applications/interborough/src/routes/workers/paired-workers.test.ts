@@ -570,9 +570,12 @@ describe('a paired Worker that is running', () => {
       await page.queryClient.invalidateQueries();
       await settle();
       expect(document.activeElement).not.toBe(heading);
+      // It is the same address, so Back has nothing new to step through.
+      const entries = window.history.length;
       await fireEvent.click(open());
       await settle();
       expect(document.activeElement).toBe(within(card()!).getByRole('heading', { level: 3 }));
+      expect(window.history.length).toBe(entries);
     });
 
     test('someone who may not operate it is offered neither, and may still look', async () => {
