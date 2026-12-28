@@ -91,7 +91,7 @@ describe('the words of each kind of record', () => {
       ['worker.code-cancelled', 'you', 'Canceled a Worker pairing code', 'Pairing code', 'deleted'],
       ['worker.paired', 'you', 'Paired a Worker', 'Worker 0b8f2c1e', 'other'],
       ['worker.rotated', 'host', 'Changed a Worker’s key', 'Worker 0b8f2c1e', 'edited'],
-      ['worker.revoked', 'you', 'Revoked a Worker', 'Worker 0b8f2c1e', 'removed'],
+      ['worker.revoked', 'you', 'Removed a Worker’s access', 'Worker 0b8f2c1e', 'removed'],
       ['worker.refused', 'host', 'Refused a Worker', 'Worker 0b8f2c1e', 'other'],
     ];
     for (const [type, actor, action, target, kind] of kinds) {
@@ -104,6 +104,21 @@ describe('the words of each kind of record', () => {
         kind,
       ]);
     }
+  });
+
+  test('removing access was done in this browser, and pairing, which ends in a terminal, was not', () => {
+    const pane = (type: string) => {
+      const event = worded({ type, detail: { installationId: 'w-1' } });
+      return [event.title, detailOf(event, LOOKUPS, event.at).whenLine];
+    };
+    expect(pane('worker.revoked')).toEqual([
+      'You removed a Worker’s access',
+      expect.stringMatching(/, from this browser$/),
+    ]);
+    expect(pane('worker.paired')).toEqual([
+      'You paired a Worker',
+      expect.not.stringContaining('from this browser'),
+    ]);
   });
 
   // `worker-enrollment.test.ts` words a refusal the real host wrote and answered.
@@ -124,11 +139,11 @@ describe('the words of each kind of record', () => {
         ['About', 'Worker 0b8f2c1e'],
         [
           'Effect',
-          'This copy is behind the Worker’s last run, so it was stopped before it could pay for a call twice.',
+          'This Worker’s folder is older than its last run, as after restoring a backup. It was stopped before it could pay for a call twice.',
         ],
         [
           'What to do',
-          'If this Worker is still running somewhere else, nothing. If not, remove its access, then follow the steps in its terminal to pair it again.',
+          'Nothing, if this Worker is still running somewhere else. If it isn’t, remove its access, then follow the steps in its terminal to pair it again.',
         ],
       ],
       links: [{ label: 'Open Workers', href: '/health/workers' }],

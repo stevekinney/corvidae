@@ -131,8 +131,9 @@ export function detailOf(event: AuditEvent, lookups: AuditLookups, now: number):
   const review = lookups.reviews.get(reviewIdOf(record) ?? '');
   const sessionId = text(event, 'sessionId') ?? review?.sessionId;
   const chatTitle = sessionId === undefined ? undefined : lookups.chatTitles.get(sessionId);
+  // An administrator's code pairs a Worker, but the pairing finishes in a terminal.
   const context =
-    event.actor.kind === 'you'
+    event.actor.kind === 'you' && record.type !== 'worker.paired'
       ? AUDIT_COPY.fromThisBrowser
       : chatTitle !== undefined && chatTitle !== null && event.actor.kind === 'agent'
         ? AUDIT_COPY.inTheChat(chatTitle)

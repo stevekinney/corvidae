@@ -70,9 +70,9 @@ export const AUDIT_COPY = {
   },
   /** A Worker's home restored from an older copy: what the refusal did, and what is left to do. */
   oldCopyEffect:
-    'This copy is behind the Worker’s last run, so it was stopped before it could pay for a call twice.',
+    'This Worker’s folder is older than its last run, as after restoring a backup. It was stopped before it could pay for a call twice.',
   oldCopyWhatToDo:
-    'If this Worker is still running somewhere else, nothing. If not, remove its access, then follow the steps in its terminal to pair it again.',
+    'Nothing, if this Worker is still running somewhere else. If it isn’t, remove its access, then follow the steps in its terminal to pair it again.',
   /** What removing a provider's key does, which is the same whichever provider it was. */
   providerRemovedEffect: 'Agents that use a model can’t run until a provider is connected',
   riskDangerous: 'Dangerous',
@@ -260,7 +260,7 @@ export const AUDIT_EVENT_COPY = {
   canceledWorkerCode: 'Canceled a Worker pairing code',
   pairedWorker: 'Paired a Worker',
   changedWorkerKey: 'Changed a Worker’s key',
-  revokedWorker: 'Revoked a Worker',
+  revokedWorker: 'Removed a Worker’s access',
   refusedWorker: 'Refused a Worker',
   refusedOldCopy: 'Refused a Worker’s old copy',
   workerCodeTarget: 'Pairing code',
