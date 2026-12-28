@@ -29400,7 +29400,12 @@
                       },
                       "caller": {
                         "additionalProperties": false,
-                        "properties": {},
+                        "properties": {
+                          "chat": {
+                            "const": true,
+                            "type": "boolean"
+                          }
+                        },
                         "type": "object"
                       },
                       "effect": {
@@ -29564,7 +29569,12 @@
                       },
                       "caller": {
                         "additionalProperties": false,
-                        "properties": {},
+                        "properties": {
+                          "chat": {
+                            "const": true,
+                            "type": "boolean"
+                          }
+                        },
                         "type": "object"
                       },
                       "child": {
@@ -30187,7 +30197,12 @@
                 },
                 "caller": {
                   "additionalProperties": false,
-                  "properties": {},
+                  "properties": {
+                    "chat": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
                   "type": "object"
                 },
                 "effect": {
@@ -30351,7 +30366,12 @@
                 },
                 "caller": {
                   "additionalProperties": false,
-                  "properties": {},
+                  "properties": {
+                    "chat": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
                   "type": "object"
                 },
                 "child": {

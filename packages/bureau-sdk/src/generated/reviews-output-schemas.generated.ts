@@ -89,7 +89,11 @@ export const reviewsOutputSchemas = {
             required: ['callId', 'toolName', 'arguments', 'action'],
             type: 'object',
           },
-          caller: { additionalProperties: false, properties: {}, type: 'object' },
+          caller: {
+            additionalProperties: false,
+            properties: { chat: { const: true, type: 'boolean' } },
+            type: 'object',
+          },
           effect: {
             additionalProperties: false,
             properties: {
@@ -170,7 +174,11 @@ export const reviewsOutputSchemas = {
         properties: {
           ageMilliseconds: { type: 'number' },
           agentName: { type: 'string' },
-          caller: { additionalProperties: false, properties: {}, type: 'object' },
+          caller: {
+            additionalProperties: false,
+            properties: { chat: { const: true, type: 'boolean' } },
+            type: 'object',
+          },
           child: {
             additionalProperties: false,
             properties: {
@@ -377,7 +385,11 @@ export const reviewsOutputSchemas = {
                   required: ['callId', 'toolName', 'arguments', 'action'],
                   type: 'object',
                 },
-                caller: { additionalProperties: false, properties: {}, type: 'object' },
+                caller: {
+                  additionalProperties: false,
+                  properties: { chat: { const: true, type: 'boolean' } },
+                  type: 'object',
+                },
                 effect: {
                   additionalProperties: false,
                   properties: {
@@ -458,7 +470,11 @@ export const reviewsOutputSchemas = {
               properties: {
                 ageMilliseconds: { type: 'number' },
                 agentName: { type: 'string' },
-                caller: { additionalProperties: false, properties: {}, type: 'object' },
+                caller: {
+                  additionalProperties: false,
+                  properties: { chat: { const: true, type: 'boolean' } },
+                  type: 'object',
+                },
                 child: {
                   additionalProperties: false,
                   properties: {
@@ -750,7 +766,11 @@ export const reviewsOutputSchemas = {
                   required: ['callId', 'toolName', 'arguments', 'action'],
                   type: 'object',
                 },
-                caller: { additionalProperties: false, properties: {}, type: 'object' },
+                caller: {
+                  additionalProperties: false,
+                  properties: { chat: { const: true, type: 'boolean' } },
+                  type: 'object',
+                },
                 effect: {
                   additionalProperties: false,
                   properties: {
@@ -830,7 +850,11 @@ export const reviewsOutputSchemas = {
               properties: {
                 ageMilliseconds: { type: 'number' },
                 agentName: { type: 'string' },
-                caller: { additionalProperties: false, properties: {}, type: 'object' },
+                caller: {
+                  additionalProperties: false,
+                  properties: { chat: { const: true, type: 'boolean' } },
+                  type: 'object',
+                },
                 child: {
                   additionalProperties: false,
                   properties: {
