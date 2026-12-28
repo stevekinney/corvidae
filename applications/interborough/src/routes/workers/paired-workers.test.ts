@@ -3,12 +3,13 @@
  * criterion. The tables these cases follow are in "COR-3264: outcomes and evidence".
  */
 import { cleanup, fireEvent, within } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
 import { router } from '~/src/lib/router.svelte.ts';
-import { ScriptedFetch } from '~/src/lib/workers-route.test-support.ts';
-import { routeHappyPaths, worker } from './index-actions.test-support.ts';
+import { openAdvanced, ScriptedFetch } from '~/src/lib/workers-route.test-support.ts';
+import { diagnosticsBody, version } from './deployments-test-support.test-support.ts';
+import { deployment, queue, routeHappyPaths, worker } from './index-actions.test-support.ts';
 import WorkersRoute from './index.svelte';
 import type { EnrolledWorker } from './paired-workers-data.ts';
 import {
@@ -46,6 +47,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  setSystemTime();
   cleanup();
   await settle();
   host.restore();
@@ -212,7 +214,7 @@ describe('AC2: the rows', () => {
   });
 
   test.each([
-    [SECOND, 'Paired', 'neutral', 1],
+    [SECOND, 'Offline Start it on its computer to use it Never connected', 'neutral', 1],
     ['b', 'Finishing setup Waiting for the pair command to finish', 'pending', 1],
     ['c', "Setup didn't finish Pair it again with a new code", 'warning', 1],
     ['d', 'Access removed', 'neutral', 0],
@@ -230,6 +232,385 @@ describe('AC2: the rows', () => {
       expect(button.querySelector('svg')).not.toBeNull();
     }
     expect(page.text(page.section)).not.toMatch(/Connected|Disconnected|Draining/);
+  });
+});
+
+/** What the row of `id` says under its name, and the tone of its dot. */
+function said(page: Page, id: string) {
+  const row = page.section.querySelector<HTMLElement>(`[data-worker="${id}"]`)!;
+  return {
+    words: page.text(row.querySelector<HTMLElement>('.cinder-grouped-list-item__subtitle')),
+    tone: row.querySelector('.cinder-status-dot')?.getAttribute('data-cinder-status'),
+  };
+}
+
+/** COR-3273, AC11, by its table "What the row says". */
+describe('whether a paired Worker is connected', () => {
+  const key = { id: 'openai', provider: 'openai', billing: 'api-key', models: ['gpt-5'] };
+  const plan = { id: 'chatgpt', provider: 'chatgpt', billing: 'plan', models: ['gpt-5', 'o3'] };
+  const connected = (connections: (typeof key)[] = [key]) =>
+    ({ state: 'connected', lastSeenAt: 1_700_000_000_000, connections }) as const;
+
+  test.each([
+    ['its models and who pays', connected(), 'Connected gpt-5 on your OpenAI API key', 'success'],
+    ['a plan', connected([plan]), 'Connected gpt-5 and o3 on your ChatGPT plan', 'success'],
+    [
+      'a provider this page has no words for',
+      connected([{ ...key, provider: 'elsewhere' }]),
+      'Connected gpt-5',
+      'success',
+    ],
+    ['a Worker that said nothing readable', connected([]), 'Connected', 'success'],
+    [
+      'an operator drained it',
+      { ...connected(), state: 'draining' },
+      'Draining It takes no new work until an operator resumes it.',
+      'neutral',
+    ],
+    [
+      'never seen',
+      { state: 'offline', connections: [] },
+      'Offline Start it on its computer to use it Never connected',
+      'neutral',
+    ],
+  ] as const)('%s', async (_name, presence, words, tone) => {
+    const page = await open([
+      enrolled({ presence: { ...presence, connections: [...presence.connections] } }),
+    ]);
+    expect(said(page, FIRST)).toEqual({ words, tone });
+    expect(page.text(page.section)).toContain("Interborough doesn't send them work yet.");
+  });
+
+  test('seen before: when that was', async () => {
+    // At noon, because three hours ago is "yesterday" early in the day.
+    setSystemTime(Date.UTC(2026, 0, 5, 12));
+    const lastSeenAt = Date.now() - 3 * 60 * 60_000;
+    const page = await open([
+      enrolled({ presence: { state: 'offline', lastSeenAt, connections: [key] } }),
+    ]);
+    expect(said(page, FIRST)).toEqual({
+      words: 'Offline Start it on its computer to use it Last seen 3 h ago',
+      tone: 'neutral',
+    });
+  });
+
+  test('a Worker whose access is gone says that alone', async () => {
+    const page = await open([enrolled({ state: 'revoked', presence: connected() })]);
+    expect(said(page, FIRST).words).toBe('Access removed');
+  });
+
+  test('a start and a stop show at the next read, each Worker of one name its own', async () => {
+    const offline = { state: 'offline', connections: [] } as { state: 'offline'; connections: [] };
+    const two = (first: EnrolledWorker['presence']) => [
+      enrolled({ presence: first }),
+      enrolled({ installationId: SECOND, presence: offline }),
+    ];
+    const page = await open(two(offline));
+    expect(said(page, FIRST).words).toStartWith('Offline');
+    host.workers = two(connected());
+    await clock.pass(30_000);
+    expect(said(page, FIRST).words).toBe('Connected gpt-5 on your OpenAI API key');
+    expect(said(page, SECOND).words).toStartWith('Offline');
+    host.workers = two({ ...offline, lastSeenAt: Date.now() });
+    await clock.pass(30_000);
+    expect(said(page, FIRST).words).toStartWith('Offline');
+    expect(said(page, FIRST).words).toContain('Last seen');
+  });
+});
+
+describe('how to start an offline Worker', () => {
+  const START =
+    "To start an offline Worker, open a terminal on Interborough's computer. The first time, from your Corvidae folder, run ./applications/personal-worker/src/main.ts connect --provider openai to add your OpenAI API key. Then run ./applications/personal-worker/src/main.ts run --provider openai --model <model-id> with a model's name in place of <model-id>. For a ChatGPT plan, change openai to chatgpt in both.";
+  const offline = {
+    state: 'offline' as const,
+    connections: [{ provider: 'openai', billing: 'api-key', models: ['x; echo pasted'] }],
+  };
+
+  test('is said once while any Worker that has access is offline', async () => {
+    const page = await open([
+      enrolled({ presence: { ...offline, state: 'connected' } }),
+      enrolled({ installationId: SECOND, state: 'revoked' }),
+    ]);
+    expect(page.text(page.section)).not.toContain('To start an offline Worker');
+    host.workers = [
+      enrolled({ presence: offline }),
+      enrolled({ installationId: SECOND, presence: offline }),
+    ];
+    await clock.pass(30_000);
+    expect(page.text(page.section).split(START)).toHaveLength(2);
+    // What a Worker says of itself is never in a command to paste.
+    expect(page.text(page.section)).not.toContain('echo pasted');
+  });
+});
+
+/** COR-3273, AC12. */
+describe('a paired Worker that is running', () => {
+  const ITS_DEPLOYMENT = `corvidae-personal-worker.${FIRST}`;
+  const session = worker({
+    id: FIRST,
+    queue: `worker-${FIRST}`,
+    deploymentName: ITS_DEPLOYMENT,
+  });
+  const reported = deployment({ deploymentName: ITS_DEPLOYMENT });
+  const itsQueue = queue({ queue: `worker-${FIRST}` });
+  const presence = { state: 'connected', connections: [] } as {
+    state: 'connected';
+    connections: [];
+  };
+
+  test('is in its own section and nowhere among the connected workers', async () => {
+    host.workers = [enrolled({ presence })];
+    routeHappyPaths(fleet, { workers: [worker()], queues: [queue()] });
+    const alone = new Page(clock, WorkersRoute);
+    await settle();
+    const before = alone.text(alone.view.getByTestId('workers-summary'));
+    cleanup();
+
+    routeHappyPaths(fleet, {
+      workers: [worker(), session],
+      deployments: [deployment(), reported],
+      queues: [queue(), itsQueue],
+    });
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    expect(page.text(page.view.getByTestId('workers-summary'))).toBe(before);
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-worker-row]')];
+    expect(rows.map((row) => row.dataset['workerRow'])).toEqual(['wkr_1']);
+    expect(page.section.querySelectorAll('[data-worker]')).toHaveLength(1);
+    expect(said(page, FIRST).words).toBe('Connected');
+    expect(page.text(document.body)).not.toContain(`worker-${FIRST}`);
+  });
+
+  test('leaves the page as empty of connected workers as it was', async () => {
+    host.workers = [enrolled({ presence })];
+    routeHappyPaths(fleet, { workers: [session], deployments: [reported], queues: [itsQueue] });
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    expect(emptyState(page).dataset['state']).toBe('empty');
+    expect(page.section.querySelectorAll('[data-worker]')).toHaveLength(1);
+  });
+
+  /** Answers for each of `deployments` with one draining build of its own. */
+  function routeBuilds(deployments: readonly string[]): void {
+    const builds = deployments.map((deploymentName) =>
+      version('its-build', { deploymentName, state: 'draining' }),
+    );
+    fleet.routeJsonRpcMethodBy('weft.worker.deployments.diagnostics', ({ deploymentName: one }) =>
+      diagnosticsBody(
+        builds.filter(({ deploymentName }) => one === undefined || deploymentName === one),
+        null,
+      ),
+    );
+  }
+
+  /** The Deployments tab, where each of `deployments` has one draining build of its own. */
+  async function deploymentsTab(deployments: readonly string[]) {
+    router.navigate('/health/workers?tab=deployments', { replace: true });
+    routeHappyPaths(fleet, {
+      workers: [{ ...session, buildId: 'its-build', inFlight: 0 }],
+      deployments: [reported],
+      queues: [queue()],
+    });
+    routeBuilds(deployments);
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    await openAdvanced(page.view);
+    await settle();
+    /** What a card says: its accessible name, its heading, the line below and its first body line. */
+    const card = (deploymentName: string) => {
+      const region = document.querySelector<HTMLElement>(`[data-deployment="${deploymentName}"]`)!;
+      return {
+        named: region.getAttribute('aria-label'),
+        heading: page.text(within(region).getByRole('heading', { level: 3 })),
+        line: page.text(region.querySelector<HTMLElement>('.cinder-section-heading__description')),
+        first: page.text(
+          region.querySelector<HTMLElement>('.weft-deployment__body')!
+            .firstElementChild as HTMLElement,
+        ),
+      };
+    };
+    return { page, card, region: (name: string) => page.view.getByRole('region', { name }) };
+  }
+
+  test('counts on its build in the Deployments tab, which cannot be removed under it', async () => {
+    host.workers = [enrolled({ presence })];
+    const { page, region } = await deploymentsTab([ITS_DEPLOYMENT]);
+    const row = within(region(`Studio laptop, ${ITS_DEPLOYMENT}`)).getByRole('row', {
+      name: /its-build/,
+    });
+    expect(page.text(row)).toContain('1 worker, 0/4 in flight');
+    expect(page.text(row)).toContain(
+      'Cannot remove: 1 connected Worker still uses this build. Drain it and let it disconnect first.',
+    );
+    expect(within(row).getByRole<HTMLButtonElement>('button', { name: 'Remove' }).disabled).toBe(
+      true,
+    );
+  });
+
+  test('AC16: heads the card of its deployment, by its pairing and never by what it announced', async () => {
+    const [unknown, nameless] = [crypto.randomUUID(), crypto.randomUUID()];
+    const own = (installationId: string) => `corvidae-personal-worker.${installationId}`;
+    const third = crypto.randomUUID();
+    host.workers = [
+      enrolled({ presence }),
+      // Two of one name are told apart by the deployment, which each card says.
+      enrolled({ installationId: SECOND, presence }),
+      enrolled({ installationId: third, label: 'Old desktop', state: 'revoked' }),
+      enrolled({ installationId: nameless, label: '' }),
+    ];
+    const { page, card } = await deploymentsTab([
+      ...[FIRST, SECOND, third, unknown, nameless].map(own),
+      'corvidae-personal-worker',
+    ]);
+    const line = 'Paired Worker. See it in Paired Workers, above.';
+    for (const installationId of [FIRST, SECOND])
+      expect(card(own(installationId))).toEqual({
+        named: `Studio laptop, ${own(installationId)}`,
+        heading: 'Studio laptop',
+        line,
+        first: own(installationId),
+      });
+    expect(card(own(third))).toEqual({
+      named: `Old desktop, ${own(third)}`,
+      heading: 'Old desktop',
+      line: 'No longer paired.',
+      first: own(third),
+    });
+    // With no name to show, the deployment's own name stays the heading and is said once.
+    for (const [name, words] of [
+      [own(unknown), 'No longer paired.'],
+      [own(nameless), line],
+      ['corvidae-personal-worker', ''],
+    ] as const) {
+      const { first, ...said } = card(name);
+      expect(said).toEqual({ named: name, heading: name, line: words });
+      expect(first).not.toBe(name);
+    }
+    // Its access goes while the tab is open.
+    await page.openRemoval(FIRST);
+    await page.confirmRemoval(FIRST);
+    expect(card(own(FIRST))).toMatchObject({ heading: 'Studio laptop', line: 'No longer paired.' });
+  });
+
+  test('is not called unpaired while nobody can say', async () => {
+    host.refuse('list', 403);
+    const { card } = await deploymentsTab([ITS_DEPLOYMENT]);
+    expect(card(ITS_DEPLOYMENT)).toMatchObject({ heading: ITS_DEPLOYMENT, line: '' });
+  });
+
+  describe('AC17: with no other Worker, an operator still reaches its deployment', () => {
+    const gone = { ...session, disconnectedAt: 1, buildId: 'its-build' };
+    const draining: EnrolledWorker['presence'] = { state: 'draining', connections: [] };
+    const offline: EnrolledWorker['presence'] = {
+      state: 'offline',
+      lastSeenAt: 1,
+      connections: [],
+    };
+    const DRAINED = 'It takes no new work until an operator resumes it.';
+    /** What the page draws with these records, and this in Weft's own list. */
+    async function alone(records: EnrolledWorker[], sessions: (typeof session)[], tab = '') {
+      host.workers = records;
+      router.navigate(`/health/workers${tab}`, { replace: true });
+      routeHappyPaths(fleet, { workers: sessions, deployments: [], queues: [] });
+      routeBuilds([ITS_DEPLOYMENT]);
+      const page = new Page(clock, WorkersRoute);
+      await settle();
+      return page;
+    }
+    const card = () => document.querySelector<HTMLElement>(`[data-deployment="${ITS_DEPLOYMENT}"]`);
+
+    test.each([
+      ['connected', enrolled({ presence }), [session]],
+      ['drained', enrolled({ presence: draining }), [session]],
+      ['offline', enrolled({ presence: offline }), [gone]],
+      // A host that restarted has forgotten its sessions, and still has its builds.
+      ['offline since the host restarted', enrolled({ presence: offline }), []],
+      ['removed', enrolled({ state: 'revoked' }), [gone]],
+      ['removed, since the host restarted', enrolled({ state: 'revoked' }), []],
+    ] as const)('%s', async (_name, record, sessions) => {
+      const page = await alone([record], [...sessions], '?tab=deployments');
+      expect(page.text(emptyState(page))).toContain('All work runs inside Interborough');
+      expect(page.view.queryByTestId('workers-summary')).toBeNull();
+      for (const name of ['Resume', 'Drain'])
+        expect(within(card()!).getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(
+          false,
+        );
+      cleanup();
+
+      // Without the address, it is there and closed.
+      const closed = await alone([record], [...sessions]);
+      expect(closed.view.getByTestId('workers-advanced')).not.toBeNull();
+      expect(card()).toBeNull();
+    });
+
+    test.each([
+      ['nobody is paired', []],
+      ['the one that is paired has never connected', [enrolled()]],
+    ])('Advanced stays hidden while %s', async (_name, records) => {
+      const page = await alone(records, [], '?tab=deployments');
+      expect(page.view.queryByTestId('workers-advanced')).toBeNull();
+    });
+
+    test('its row opens the deployment that an operator has to resume', async () => {
+      const page = await alone([enrolled({ presence: draining })], [session]);
+      expect(said(page, FIRST).words).toContain(DRAINED);
+      const open = () =>
+        within(page.section).getByRole('button', {
+          name: `Open deployment, Studio laptop, ${FIRST}`,
+        });
+      await fireEvent.click(open());
+      await settle();
+      expect(`${window.location.pathname}${window.location.search}`).toBe(
+        `/health/workers?tab=deployments&deployment=${ITS_DEPLOYMENT}`,
+      );
+      const heading = within(card()!).getByRole('heading', { level: 3 });
+      expect(document.activeElement).toBe(heading);
+      // A later answer does not take the person back to it, and asking again does.
+      heading.blur();
+      await page.queryClient.invalidateQueries();
+      await settle();
+      expect(document.activeElement).not.toBe(heading);
+      // It is the same address, so Back has nothing new to step through.
+      const entries = window.history.length;
+      await fireEvent.click(open());
+      await settle();
+      expect(document.activeElement).toBe(within(card()!).getByRole('heading', { level: 3 }));
+      expect(window.history.length).toBe(entries);
+    });
+
+    test('someone who may not operate it is offered neither, and may still look', async () => {
+      const page = await alone([enrolled({ presence: draining })], [session], '?tab=deployments');
+      page.store.denyScope('system:admin');
+      await settle();
+      expect(said(page, FIRST).words).toContain(DRAINED);
+      expect(page.buttonsIn(page.section).join()).not.toContain('Open deployment');
+      const inCard = within(card()!);
+      expect(inCard.getByRole<HTMLButtonElement>('button', { name: 'Drain' }).disabled).toBe(true);
+      expect(inCard.queryByRole('button', { name: 'Resume' })).toBeNull();
+    });
+
+    test('a Worker that is not drained has nothing to open', async () => {
+      const page = await alone([enrolled({ presence })], [session]);
+      expect(page.buttonsIn(page.section).join()).not.toContain('Open deployment');
+    });
+  });
+
+  test('keeps in the lists what is not its own', async () => {
+    router.navigate('/health/workers?tab=queues', { replace: true });
+    routeHappyPaths(fleet, {
+      workers: [session, worker({ id: 'other', deploymentName: 'corvidae-personal-worker' })],
+      deployments: [reported],
+      // A task waits on the second Worker's queue, and nothing is on the first one's.
+      queues: [itsQueue, queue({ queue: `worker-${SECOND}`, backlog: 1 }), queue()],
+    });
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-worker-row]')];
+    expect(rows.map((row) => row.dataset['workerRow'])).toEqual(['other']);
+    const queues = page.text(page.view.getByRole('tabpanel', { name: 'Task queues' }));
+    expect(queues).toContain(`worker-${SECOND}`);
+    expect(queues).toContain('default');
+    expect(queues).not.toContain(`worker-${FIRST}`);
   });
 });
 
@@ -1327,16 +1708,17 @@ describe('AC13: the Weft workers', () => {
     const page = new Page(clock, WorkersRoute);
     await settle();
     const empty = emptyState(page);
-    expect(page.text(empty)).toContain(
-      'Work runs inside Interborough. Connect a worker to run it elsewhere.',
+    expect(page.text(empty)).toStartWith(
+      'All work runs inside Interborough Connect a worker to run it elsewhere.',
     );
+    expect(page.text(document.body)).not.toContain('No workers connected');
     expect(page.text(empty)).not.toContain('You can also pair one');
     expect(secondaryButtons(page, empty)).toEqual([
       expect.stringContaining('How to connect a worker'),
     ]);
     expect(empty.querySelector('[data-list-empty]')).toBeNull();
     expect(page.text(page.section)).toContain(
-      "Interborough doesn't send them work yet; to run work elsewhere, connect a worker above.",
+      "Programs you paired on Interborough's computer. Interborough doesn't send them work yet.",
     );
   });
 });
@@ -1413,7 +1795,10 @@ describe('a page with no Workers at all', () => {
     host.refuse('list', 500);
     const page = new Page(clock, WorkersRoute);
     await settle();
-    expect(page.view.getAllByRole('heading', { name: 'No workers connected' })).toHaveLength(1);
+    expect(
+      page.view.getAllByRole('heading', { name: 'All work runs inside Interborough' }),
+    ).toHaveLength(1);
+    expect(page.text(document.body)).not.toContain('No workers connected');
     expect(emptyState(page).querySelector('[data-list-empty]')).toBeNull();
     expect(page.text(page.section)).toContain("Couldn't load paired Workers.");
     host.usual('list');

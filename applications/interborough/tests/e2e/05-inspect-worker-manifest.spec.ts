@@ -10,7 +10,7 @@ test('operator inspects a server-accepted canonical worker manifest', async ({
 
   // A worker is connected, so the page is the full fleet view and not its empty state.
   await expect(page.getByRole('tablist', { name: 'Workers views' })).toBeVisible();
-  await expect(page.getByText('No workers connected')).toHaveCount(0);
+  await expect(page.getByTestId('workers-state')).toHaveCount(0);
 
   const workerRow = page.locator('[data-worker-row="e2e-fleet-worker-1"]');
   await expect(workerRow).toBeVisible();

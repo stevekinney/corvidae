@@ -431,6 +431,7 @@ export async function registerWorker(
       workerId: message.workerId,
       queue,
       manifest,
+      transport: 'websocket',
     });
     if (decision.status === 'rejected') {
       rejectAndRecordRegistration(
