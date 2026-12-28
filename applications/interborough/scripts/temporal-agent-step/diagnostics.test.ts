@@ -135,6 +135,40 @@ test('keeps the same refusal once the server is ready', () => {
   ).toEqual({ startup: '', worker: unhealthyFrontend, teardown: unhealthyFrontend });
 });
 
+// The line as the server logged it in CI: its own worker dialled before the frontend was up.
+const earlyWorkerDial =
+  'time=2026-12-27T22:47:09.242 level=WARN msg="error creating sdk client" service=worker error="failed reaching server: Frontend is not healthy yet"';
+
+test('recognizes the server’s own worker dialling before the frontend is healthy', () => {
+  expect(
+    temporalDiagnostics(
+      [earlyWorkerDial, earlyWorkerDial].join('\n') +
+        developmentServerReady +
+        closingDevelopmentServer,
+    ),
+  ).toEqual({ startup: '', worker: '', teardown: '' });
+});
+
+test('keeps the same worker dial warning once the server is ready', () => {
+  expect(
+    temporalDiagnostics(
+      developmentServerReady + earlyWorkerDial + closingDevelopmentServer + earlyWorkerDial,
+    ),
+  ).toEqual({ startup: '', worker: earlyWorkerDial, teardown: earlyWorkerDial });
+});
+
+test.each([
+  ['level', 'level=WARN', 'level=ERROR'],
+  ['message', 'error creating sdk client', 'error creating sdk worker'],
+  ['service', 'service=worker', 'service=history'],
+  ['error', 'Frontend is not healthy yet', 'connection refused'],
+])('keeps a startup dial warning with another %s', (_field, expected, other) => {
+  const line = earlyWorkerDial.replace(expected, other);
+  expect(
+    temporalDiagnostics(line + developmentServerReady + closingDevelopmentServer),
+  ).toMatchObject({ startup: line });
+});
+
 test.each([
   ['operation', 'operation=GetSystemInfo', 'operation=DescribeNamespace'],
   ['code', 'grpc_code=Unavailable', 'grpc_code=Internal'],
