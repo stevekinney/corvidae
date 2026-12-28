@@ -51,7 +51,9 @@
   <span
     class="ib-goal-row__cost"
     data-testid="goal-cost"
-    title={row.cost?.partial === true ? COST_COPY.partialNote : COST_COPY.label}>{cost}</span
+    title={row.cost?.partial === true && row.cost.costUsd !== null
+      ? COST_COPY.partialNote
+      : COST_COPY.label}>{cost}</span
   >
 {/snippet}
 <!-- A phone's third and fourth lines: the check ends in an ellipsis, then the optional cost stays

@@ -196,7 +196,9 @@
     font-size: var(--cinder-text-sm);
   }
 
+  /* Every value stays in the values column: a term can have more than one. */
   .cinder-chat-reply-details__usage dd {
+    grid-column: 2;
     margin: 0;
     font-variant-numeric: tabular-nums;
   }

@@ -3,6 +3,7 @@ import type { ParallelBranchSlot } from '../context/parallel-cache-entry.ts';
 import type { WorkflowTimelineEntry, WorkflowTimelineOperationDetail } from '../types.ts';
 import { stagedCoordinatorCompletion } from './file-workflow-completion-events.ts';
 import type { EngineInternals } from './internals.ts';
+import { runsActivitiesRemotely } from './remote-activity-routing.ts';
 import { takeSettledSteps } from './settled-step-sink.ts';
 import { getTimelineOperationLabel, summarizeTimelineValue } from './state-utilities.ts';
 import {
@@ -105,11 +106,11 @@ export function captureActivityCompletionReceipts(
   if (COORDINATOR_OPERATION_TYPES.has(operation.type)) {
     return captureBranchCompletionReceipts(internals, workflowId);
   }
-  // A remote-mode engine dispatches every activity to a worker, and
-  // `task-result-application.ts` reports its completion under the task
+  // A workflow whose activities are remote dispatches them to a worker, and
+  // `task-result-application.ts` reports their completion under the task
   // ledger's operation id, the one its `activity:started` carried. Reporting
   // the committed checkpoint here too would publish a second completion.
-  if (internals.remoteActivityBroker || operation.type !== 'activity') return [];
+  if (operation.type !== 'activity' || runsActivitiesRemotely(internals, workflowId)) return [];
   const pending = internals.pendingTimelineEntries.get(workflowId);
   if (
     pending?.entry.operationType !== 'activity' ||

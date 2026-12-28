@@ -138,7 +138,7 @@
     ) {
     left: calc(
       var(--_cinder-list-detail-list-width, 0px) - var(--cinder-button-height-sm) -
-        var(--cinder-space-1)
+        var(--_cinder-list-detail-handle-gap, var(--cinder-space-1))
     );
   }
   .cinder-list-detail:not([data-cinder-list-collapsed])
@@ -147,8 +147,33 @@
     ) {
     right: calc(
       var(--_cinder-list-detail-list-width, 0px) - var(--cinder-button-height-sm) -
-        var(--cinder-space-1)
+        var(--_cinder-list-detail-handle-gap, var(--cinder-space-1))
     );
+  }
+
+  /* A finger reaches the handle and the divider through targets larger than what is drawn. The
+   * handle stands off the line by as far as its 44px target overhangs it, and a hairline more, so a
+   * tap or a drag on the line is the divider's even where it sits on a fraction of a pixel. The
+   * divider's target keeps the midpoint and runs a further 44px down the line, clear of the
+   * handle's, as far as a short pane allows. */
+  @media (any-pointer: coarse) {
+    .cinder-list-detail:not([data-cinder-list-collapsed]) {
+      --_cinder-list-detail-handle-gap: max(
+        var(--cinder-space-1),
+        (var(--cinder-touch-target-min) - var(--cinder-button-height-sm)) / 2 +
+          var(--cinder-border-width)
+      );
+    }
+
+    .cinder-list-detail:not([data-cinder-list-collapsed])
+      .cinder-list-detail__panels
+      > .cinder-resizable-panels__handle[data-cinder-orientation='horizontal']::after {
+      block-size: min(
+        calc(2 * var(--cinder-touch-target-min)),
+        calc(50% + var(--cinder-touch-target-min) / 2)
+      );
+      transform: translate(-50%, calc(var(--cinder-touch-target-min) / -2));
+    }
   }
 
   /* One above the other the divider is the list's bottom edge: the handle sits above it, centred. */
@@ -197,7 +222,9 @@
       /* Private, shared with the rows and heading bands this region holds: they read it, nothing
          outside Cinder sets or reads it. */
       --_cinder-list-detail-handle-inset: calc(
-        var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3)
+        var(--cinder-button-height-sm) +
+          var(--_cinder-list-detail-handle-gap, var(--cinder-space-1)) + var(--cinder-space-1) -
+          var(--cinder-space-3)
       );
     }
   }
@@ -232,7 +259,9 @@
       )
       .cinder-list-detail__rows {
       --_cinder-list-detail-handle-inset: calc(
-        var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3)
+        var(--cinder-button-height-sm) +
+          var(--_cinder-list-detail-handle-gap, var(--cinder-space-1)) + var(--cinder-space-1) -
+          var(--cinder-space-3)
       );
     }
   }

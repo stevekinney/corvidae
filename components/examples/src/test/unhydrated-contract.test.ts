@@ -294,13 +294,16 @@ describe('words outside a closed <details>', () => {
           region.removeAttribute('data-restyle');
         }
       };
-      for (const write of ['setAttribute', 'removeAttribute'] as const) {
-        const original = element[write].bind(element) as (...values: string[]) => void;
-        element[write] = (...values: string[]) => {
-          original(...values);
-          restyle();
-        };
-      }
+      const setAttribute = element.setAttribute.bind(element);
+      const removeAttribute = element.removeAttribute.bind(element);
+      element.setAttribute = (name, value) => {
+        setAttribute(name, value);
+        restyle();
+      };
+      element.removeAttribute = (name) => {
+        removeAttribute(name);
+        restyle();
+      };
     }
     const details = judgeDocument(
       {

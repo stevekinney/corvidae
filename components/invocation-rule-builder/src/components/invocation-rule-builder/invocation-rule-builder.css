@@ -7,6 +7,12 @@
     --_cinder-painted-height-md: var(--cinder-control-height-md);
   }
 
+  @media (any-pointer: coarse) {
+    .cinder-invocation-rule-builder__editor .cinder-button.button-size-medium {
+      --_cinder-button-height: max(var(--cinder-button-height-md), var(--cinder-control-height-md));
+    }
+  }
+
   .cinder-invocation-rule-builder {
     display: flex;
     flex-direction: column;

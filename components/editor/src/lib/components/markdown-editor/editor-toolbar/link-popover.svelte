@@ -346,9 +346,9 @@
   }
 
   /* The small Button height on a fine pointer (matches the sm Buttons in the
-   * footer, so header and footer share one row height). On a touch screen that
-   * token rises to 44px, so the face is held at 2rem there and the 44px WCAG 2.2 AA
-   * target comes from a hit area that takes no layout. */
+   * footer, so header and footer share one row height). On a touch screen the
+   * face is held at 2rem and the 44px WCAG 2.2 AA target comes from a hit area
+   * that takes no layout. */
   .link-popover-close {
     display: flex;
     align-items: center;

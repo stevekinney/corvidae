@@ -5,9 +5,9 @@
  * compact (24 to 36px) and reaches 44px through a hit area that takes no layout: Cinder's Button
  * does it itself, and a bare control does it with a pseudo-element that sets `inset`. A style
  * that sizes a control with `--cinder-touch-target-min` paints the whole 44px instead. So does
- * one that sizes a painted face with `--cinder-button-height-*`, because those tokens rise to the
- * touch-target minimum on a coarse pointer (COR-2289 found an icon drawn taller than its row that
- * way).
+ * one that sizes a painted face with `--cinder-button-height-*`, because a page or a theme may set
+ * those tokens, to the touch-target minimum or past it, and they hold on a coarse pointer (COR-2289
+ * found an icon drawn taller than its row when they rose there).
  *
  * The scan reads every stylesheet and Svelte component outside Cinder, which owns the tokens and
  * the hit-area rule. It reports a `width`, `height`, `inline-size` or `block-size` declaration
@@ -142,7 +142,7 @@ async function main(): Promise<void> {
 
   process.stderr.write(
     'check-touch-target-sizing - a style sizes a control with --cinder-touch-target-min or\n' +
-      '--cinder-button-height-*, which paints it 44px tall on a touch screen. Paint the control\n' +
+      '--cinder-button-height-*, which can paint it 44px tall on a touch screen. Paint the control\n' +
       'compact and reach 44px with a hit area that takes no layout: use a Cinder Button, or a\n' +
       'pseudo-element positioned with `inset`.\n\n',
   );
