@@ -250,10 +250,13 @@ export type Finished = { code: number; output: string; errors: string };
 
 /**
  * One controller, one provider, one engine and one installation, with all that was ever printed.
- * `program` is the entry the installation's commands start.
+ * `program` is the entry the installation's commands start, and `clock` is the controller's.
  */
-export async function createWorld({ program = entry }: { program?: string } = {}) {
-  const controller = createPairingController();
+export async function createWorld({
+  program = entry,
+  clock,
+}: { program?: string; clock?: () => number } = {}) {
+  const controller = createPairingController(clock);
   const world = await createProviderWorld();
   const requests: { credential: string; body: { model: string; stream?: boolean } }[] = [];
   const state = {
@@ -305,9 +308,10 @@ export async function createWorld({ program = entry }: { program?: string } = {}
 
   function start(
     argumentList: readonly string[],
-    options: { input?: string | ReadableStream; keyFile?: string } = {},
+    options: { input?: string | ReadableStream; keyFile?: string; home?: string } = {},
   ) {
-    const command = [process.execPath, program, address, ...argumentList, '--home', home];
+    const at = options.home ?? home;
+    const command = [process.execPath, program, address, ...argumentList, '--home', at];
     const child = spawnWithHangGuard(
       options.keyFile === undefined
         ? command
@@ -362,9 +366,13 @@ export async function createWorld({ program = entry }: { program?: string } = {}
     '--model',
     modelOf[provider],
   ];
-  const run = (provider: Provider, options: { key?: string; engine?: string } = {}) =>
+  const run = (
+    provider: Provider,
+    options: { key?: string; engine?: string; home?: string } = {},
+  ) =>
     start([...runArguments(provider, options.engine), '--key-stdin'], {
       input: `${options.key ?? ENGINE_KEY}\n`,
+      ...(options.home === undefined ? {} : { home: options.home }),
     });
   /** `run`, once it takes work. */
   async function ready(provider: Provider) {
@@ -458,7 +466,11 @@ export type World = Awaited<ReturnType<typeof createWorld>>;
 
 /** A world that is paired and has connected each of `connected`. */
 export async function readyWorld(...connected: Provider[]) {
-  const world = await createWorld();
+  return prepared(await createWorld(), ...connected);
+}
+
+/** Pairs `world` and connects each of `connected`. */
+export async function prepared(world: World, ...connected: Provider[]): Promise<World> {
   await world.pair();
   for (const provider of connected)
     expect(await world.connect(provider)).toMatchObject({ code: 0 });

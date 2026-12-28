@@ -23,7 +23,9 @@ The host side of one personal Worker installation. It enrolls the installation w
 - `rotate()` replaces the machine key and generation. A retry sends the same replacement key.
 - `unpair()` removes the binding and local secrets, and reports whether the controller confirmed revocation. It revokes only a generation an admitted binding reached or the controller shows as this host's key.
 - `status()` reports the binding without key handles or secret references.
-- `check()` asks the controller once whether an active binding still stands, and writes nothing: a reported revocation is not recorded, and discarded secrets and an unfinished rotation are left. It answers `current`, `expired`, `revoked` (only at the recorded generation), `replaced`, `owner_changed`, `not_recognized`, `unreachable` or `inconclusive`. A binding that is not active, is rotating or has lost its secret is refused and nothing is sent.
+- `recordCall(conditions, operations)` writes a model call's record with the home's next [position](#the-position) in one batch, presents that position and answers `ok` once the controller has accepted it. Calls are presented one at a time.
+- `open()` and `recordCall()` answer `old_copy` when the controller refuses the position: this storage is an older copy of a home that has run since. The session closes, and only pairing again helps. A position record that is damaged answers `invalid_record`, and a newer one `unsupported_version`.
+- `check()` asks the controller once whether an active binding still stands, and writes nothing: a reported revocation is not recorded, and discarded secrets and an unfinished rotation are left. It answers `current`, `expired`, `revoked` (only at the recorded generation), `replaced`, `owner_changed`, `not_recognized`, `old_copy`, `unreachable` or `inconclusive`. For a binding the controller calls current it also asks about the stored [position](#the-position), and asks again, three times at most, while a running Worker moves it. A binding that is not active, is rotating or has lost its secret is refused and nothing is sent.
 
 Every operation returns a closed code and is safe to call again. Replacing the control plane or principal needs `unpair()` and then a new, approved enrollment.
 
@@ -66,6 +68,7 @@ This machine makes a model call at most once for each step of a workflow, whiche
 | Port | What it must do |
 | --- | --- |
 | `storage` | The binding's adapter: it survives process death and has `conditionalBatch`. |
+| `record(conditions, operations)` | The binding's `recordCall`. The call is sent only after it answers `ok`. |
 | `identity(operationId)` | The agent Run or execution the operation belongs to, which a Weft task does not say. |
 | `publish(event)` | Accepts the one `SemanticEventV2` model event of a call. Resolving means it is kept. |
 
@@ -103,7 +106,7 @@ Each call that reached `send` publishes one model event once `send` settles, eve
 - Weft's `Task cancelled` (a server shutdown longer than `disconnectTimeoutMs`) is still the client's own report. A retry of it sends nothing here and answers `ambiguous`, so a policy that lists it only saves the attempt.
 - `attempt` also rises when a held or waiting task is requeued, so another installation can answer `ambiguous` for a call that was never sent.
 - A machine that sends, dies and never returns leaves the task `queued`, and nobody is told.
-- Restoring the Worker's storage from an older copy loses marks. When the records share the binding's storage, losing it loses the enrollment too, so the claim no longer matches.
+- Restoring the Worker's storage from an older copy loses marks. The [position](#the-position) lets the controller refuse such a copy, but not one restored together with the controller from one backup, nor one that opens before the healthy storage does after a pairing or a restore of the controller alone. When the records share the binding's storage, losing it loses the enrollment too, so the claim no longer matches.
 - A workflow ID reused after a purge repeats its steps, so it reads as a redelivery or a retry and is answered without a call.
 - Records grow without bound.
 - A storage adapter that survives process death need not survive power loss: the Bun SQLite adapter's default journal settings can lose its newest writes then.
@@ -185,3 +188,7 @@ A model call has its own record, under `worker-host:model-call:<operationId>`, a
 Beside it is the step's marker, under `worker-host:model-step:<step>`, where the step is Weft's `operationId` without its attempt and any other identifier is a step of its own. It is a persisted format too: `{"version":1,"operationId":"…"}`, naming the attempt that holds the step. The record and the marker are written in one conditional batch that requires both to be absent, and a call refused before its send removes both in one batch or neither. Whatever is stored under the key holds the step, so another attempt sends nothing and answers `ambiguous`.
 
 `unpairedRevocation` holds what the last completed unpair learned (`confirmed` or `unconfirmed`), so a retry reports it. It is removed when a new binding becomes active, and when an attempt starts with another control plane, so it is never read as being about that one. A host that must keep it refuses to enroll elsewhere first.
+
+### The position
+
+How far a home has come is its own record, under `worker-host:position`: `{"version":1,"count":…,"marker":"…"}`, a count that rises by one with each model call and a random marker. The first `open()` makes it, and `unpair()` deletes it. The controller keeps the last position it accepted. It accepts a higher count, or the same count with the same marker, and refuses anything else. `open()` presents the stored position before it admits a session, and `recordCall` presents each new one before the call is sent. A position without an answer is presented again before the next one is made, so a process that dies or a lost answer never puts a healthy home behind. A power cut can, if the storage loses its newest writes in one.

@@ -4,11 +4,12 @@ import type {
   WorkerHeartbeat,
   WorkerPairingCommand,
   WorkerPairingStatus,
+  WorkerPositionRequest,
   WorkerRefusal,
   WorkerRegistrationRequest,
 } from '@lostgradient/backchannel/worker-contracts';
 import type { RuntimeTimers } from '@lostgradient/lifecycle';
-import type { Storage } from '@lostgradient/storage';
+import type { BatchOperation, ConditionalBatchCondition, Storage } from '@lostgradient/storage';
 
 /** A machine credential. `keyId` is a public handle; `secret` never leaves the two ports below. */
 export type WorkerCredential = Readonly<{ keyId: string; secret: string }>;
@@ -57,6 +58,14 @@ export type WorkerController = Readonly<{
     command: WorkerPairingCommand,
     proof: Readonly<{ credential?: WorkerCredential; replacement?: WorkerCredential }>,
   ): Promise<Readonly<{ ok: boolean }>>;
+  /**
+   * Presents where this home stands, proved as `observe` is. `undefined` is a controller that has
+   * no such question, or no active binding for this credential's attempt.
+   */
+  position(
+    request: WorkerPositionRequest,
+    credential: WorkerCredential,
+  ): Promise<Readonly<{ accepted: boolean }> | undefined>;
 }>;
 
 export type WorkerBindingConfiguration = Readonly<{
@@ -96,6 +105,8 @@ export type WorkerBindingCode =
   | 'expired'
   | 'invalid_record'
   | 'not_bound'
+  /** The controller has seen this home move on since: it is a copy from before that. */
+  | 'old_copy'
   | 'principal_changed'
   | 'revoked'
   | 'secret_unavailable'
@@ -130,8 +141,9 @@ export type WorkerUnpairResult =
  * What the controller says of an active binding, from one read that writes nothing. `current` still
  * holds; `expired` holds but its grant has passed; `revoked` is a revocation of this generation;
  * `replaced` is a newer generation; `owner_changed` is another principal; `not_recognized` is no
- * answer for this key and attempt; `unreachable` is no usable response; and `inconclusive` is a
- * response that decides nothing about this binding.
+ * answer for this key and attempt; `old_copy` is a home the controller has seen move on since it was
+ * made; `unreachable` is no usable response; and `inconclusive` is a response that decides nothing
+ * about this binding.
  */
 export type WorkerControllerCheck =
   | WorkerBindingRefusal
@@ -144,9 +156,24 @@ export type WorkerControllerCheck =
         | 'replaced'
         | 'owner_changed'
         | 'not_recognized'
+        | 'old_copy'
         | 'unreachable'
         | 'inconclusive';
     }>;
+
+/**
+ * Whether a paid call may be made. Only `ok` allows it: the call's record and the home's next
+ * position are on disk, and the controller has accepted that position. `conflict` is a condition
+ * that no longer held, with nothing written, and `storage_unavailable` a write whose outcome is
+ * unknown. After any other code the record may be there, and the call must not be made.
+ */
+export type WorkerCallRecording = Readonly<{ ok: true }> | WorkerBindingRefusal;
+
+/** Writes `operations` if every condition holds, with the home's next position, and presents it. */
+export type WorkerCallRecorder = (
+  conditions: readonly ConditionalBatchCondition[],
+  operations: readonly BatchOperation[],
+) => Promise<WorkerCallRecording>;
 
 export type WorkerBindingStatus =
   | WorkerBindingRefusal
