@@ -4,6 +4,7 @@ import { ActivityStartedEvent } from '../events.ts';
 import { tagWorkflowEventGeneration } from '../events/workflow-event-generation.ts';
 import type { ComposedActivityInterceptor, ComposedWorkflowInterceptor } from '../interceptor.ts';
 import { assertPayloadWithinLimit } from '../payload-size.ts';
+import type { RemoteActivityTaskRequest } from '../remote-activity-broker.ts';
 import type { ActivityContext, ActivityVerificationResult, OperationOutcome } from '../types.ts';
 import { attachUpstreamFailure } from '../upstream-http-failure.ts';
 import {
@@ -36,6 +37,7 @@ import {
   stageOperationSideEffects,
 } from './checkpoint-side-effects.ts';
 import { currentExecutionAttempt, type ExecutionAttempt } from './execution-attempts.ts';
+import { markFirstEnqueue } from './first-enqueue.ts';
 import type { EngineInternals } from './internals.ts';
 import { runsActivitiesRemotely } from './remote-activity-routing.ts';
 import type { SpeculativeExecutionState } from './speculative-execution-state.ts';
@@ -244,8 +246,8 @@ function invokeRemoteActivity(
   const visibilityTimeoutMilliseconds = parsePerAttemptTimeoutMs(operation.options?.['timeout']);
   // The call's own queue; without one the broker uses the engine's, then `default`.
   const queue = operation.options?.['queue'];
-  const deferral = new AsyncActivityDeferral(token, () =>
-    broker.enqueue({
+  const deferral = new AsyncActivityDeferral(token, (firstStored) => {
+    const request: RemoteActivityTaskRequest = {
       operationId: token,
       workflowId,
       workflowType,
@@ -255,8 +257,9 @@ function invokeRemoteActivity(
       ...(typeof queue === 'string' ? { queue } : {}),
       ...(visibilityTimeoutMilliseconds !== undefined ? { visibilityTimeoutMilliseconds } : {}),
       ...(workflowExecutionToken !== undefined ? { workflowExecutionToken } : {}),
-    }),
-  );
+    };
+    return broker.enqueue(markFirstEnqueue(request, firstStored));
+  });
   throw deferral;
 }
 

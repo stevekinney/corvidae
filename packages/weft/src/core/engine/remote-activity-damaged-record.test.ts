@@ -1,0 +1,233 @@
+/**
+ * A task record that cannot be read, on the key a run needs (COR-3676). A run that needs the key for
+ * the first time gets its own task there. Any other enqueue leaves the bytes alone, because they may
+ * be the task it enqueued before, which may already have run (COR-219).
+ */
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+
+import { MemoryStorage } from '@lostgradient/storage';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { bunServerHost } from '../../bun-host.ts';
+import { activity, Engine, workflow } from '../../index.ts';
+import { serve } from '../../server/index.ts';
+import { KEYS } from '../../storage/keys.ts';
+import { encode } from '../codec.ts';
+import { taskLedgerKey } from '../task-ledger/task-ledger.ts';
+import { readStoredTask } from '../task-ledger/unreadable-task-record.ts';
+
+const RUN = 'asked';
+const TASK = `async-act:v1:${RUN}:0:1`;
+const LEDGER_KEY = taskLedgerKey(TASK);
+const TOKEN_KEY = KEYS.asyncActivity(RUN, TASK);
+
+const damages = {
+  'of the wrong shape': encode({ state: 'queued' }),
+  'cut short': encode({ state: 'queued', input: 'a longer value' }).slice(0, 12),
+};
+
+const cleanups: Array<() => unknown> = [];
+let reported: ReturnType<typeof spyOn<Console, 'error'>>;
+
+beforeEach(() => {
+  reported = spyOn(console, 'error').mockImplementation(() => {});
+});
+
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
+  reported.mockRestore();
+});
+
+function reports(): number {
+  return reported.mock.calls.filter(([text]) => String(text).includes(LEDGER_KEY)).length;
+}
+
+function open(storage: MemoryStorage): Engine {
+  const engine = new Engine({ storage, activityExecution: { mode: 'remote' } });
+  const greet = activity({ name: 'greet', execute: async (input: string) => input });
+  engine.register(
+    workflow({ name: 'greeting' })
+      .activities({ greet })
+      .execute(async function* (context, input: string) {
+        return yield* context.run(greet, input);
+      }),
+  );
+  cleanups.push(() => engine[Symbol.dispose]());
+  return engine;
+}
+
+async function task(storage: MemoryStorage) {
+  const bytes = await storage.get(LEDGER_KEY);
+  const stored = bytes === null ? undefined : readStoredTask(bytes);
+  return stored?.readable === true ? stored.record : undefined;
+}
+
+async function enqueued(storage: MemoryStorage, input: string): Promise<void> {
+  const isStored = async () => {
+    const record = await task(storage);
+    return record?.input === input;
+  };
+  await waitUntil(isStored, { message: `the task of the run given "${input}"` });
+}
+
+/** The error the run ends with, once it has. */
+async function failure(engine: Engine): Promise<string> {
+  let error: string | undefined;
+  await waitUntil(
+    async () => {
+      const state = await engine.get(RUN);
+      if (state?.status === 'failed') error = state.error;
+      return error !== undefined;
+    },
+    { message: 'the run to fail' },
+  );
+  return error!;
+}
+
+/** Run `during` once, inside the next read of the task's record, after its bytes were read. */
+function afterNextRead(storage: MemoryStorage, during: () => Promise<unknown>): void {
+  const read = storage.get.bind(storage);
+  let ran = false;
+  storage.get = async (key) => {
+    const value = await read(key);
+    if (key === LEDGER_KEY && !ran) {
+      ran = true;
+      await during();
+    }
+    return value;
+  };
+}
+
+for (const [kind, damaged] of Object.entries(damages)) {
+  describe(`a task record ${kind}`, () => {
+    for (const how of ['start-new', 'purgeById'] as const) {
+      it(`is replaced by the task of a run started again with ${how}, and reported once`, async () => {
+        const storage = new MemoryStorage();
+        const engine = open(storage);
+        await engine.start('greeting', 'old', { id: RUN });
+        await enqueued(storage, 'old');
+        await engine.cancel(RUN);
+        await storage.put(LEDGER_KEY, damaged);
+
+        if (how === 'purgeById') expect(await engine.purgeById(RUN)).toBe(true);
+        await engine.start('greeting', 'new', { id: RUN, onTerminalConflict: 'start-new' });
+        await enqueued(storage, 'new');
+
+        expect(await task(storage)).toMatchObject({ state: 'queued', attempt: 1 });
+        expect(reports()).toBe(1);
+      });
+    }
+
+    it('is kept when other damaged bytes take its place before the write', async () => {
+      const storage = new MemoryStorage();
+      const engine = open(storage);
+      await storage.put(LEDGER_KEY, damaged);
+      const later = encode({ state: 'damaged later' });
+      afterNextRead(storage, () => storage.put(LEDGER_KEY, later));
+
+      await engine.start('greeting', 'new', { id: RUN });
+
+      expect(await failure(engine)).toContain(LEDGER_KEY);
+      expect(await storage.get(LEDGER_KEY)).toEqual(later);
+    });
+
+    it('is kept when the run was recovered', async () => {
+      const storage = new MemoryStorage();
+      const before = open(storage);
+      await before.start('greeting', 'old', { id: RUN });
+      await enqueued(storage, 'old');
+      before[Symbol.dispose]();
+      await storage.put(LEDGER_KEY, damaged);
+
+      const engine = open(storage);
+      await engine.recoverAll();
+
+      expect(await failure(engine)).toContain(LEDGER_KEY);
+      expect(await storage.get(LEDGER_KEY)).toEqual(damaged);
+      expect(reports()).toBe(1);
+    });
+
+    it('is kept when the run was recovered and the token of its call is gone', async () => {
+      const storage = new MemoryStorage();
+      const before = open(storage);
+      await before.start('greeting', 'old', { id: RUN });
+      await enqueued(storage, 'old');
+      before[Symbol.dispose]();
+      await storage.put(LEDGER_KEY, damaged);
+      // The answer took the token, and nothing else says that the task was ever enqueued.
+      await storage.delete(TOKEN_KEY);
+
+      const engine = open(storage);
+      await engine.recoverAll();
+
+      expect(await failure(engine)).toContain(LEDGER_KEY);
+      expect(await storage.get(LEDGER_KEY)).toEqual(damaged);
+    });
+
+    it('is kept when the run was suspended and resumed', async () => {
+      const storage = new MemoryStorage();
+      const engine = open(storage);
+      await engine.start('greeting', 'old', { id: RUN });
+      await enqueued(storage, 'old');
+      await engine.suspend(RUN);
+      await storage.put(LEDGER_KEY, damaged);
+      await storage.delete(TOKEN_KEY);
+
+      await engine.resume(RUN);
+
+      expect(await failure(engine)).toContain(LEDGER_KEY);
+      expect(await storage.get(LEDGER_KEY)).toEqual(damaged);
+    });
+
+    it('is kept when the call was already waiting for an answer', async () => {
+      const storage = new MemoryStorage();
+      const engine = open(storage);
+      await storage.put(LEDGER_KEY, damaged);
+      await storage.put(TOKEN_KEY, encode({ version: 1, token: TASK }));
+
+      await engine.start('greeting', 'new', { id: RUN });
+
+      expect(await failure(engine)).toContain(LEDGER_KEY);
+      expect(await storage.get(LEDGER_KEY)).toEqual(damaged);
+    });
+
+    it('is kept when another engine takes the run over before the write', async () => {
+      const storage = new MemoryStorage();
+      const engine = open(storage);
+      await storage.put(LEDGER_KEY, damaged);
+      // The other engine replays the run and stores the call's token again.
+      afterNextRead(storage, () => storage.put(TOKEN_KEY, encode({ version: 1, token: TASK })));
+
+      await engine.start('greeting', 'new', { id: RUN });
+
+      expect(await failure(engine)).toContain(LEDGER_KEY);
+      expect(await storage.get(LEDGER_KEY)).toEqual(damaged);
+    });
+
+    it("is kept when a host's own dispatch meets it", async () => {
+      const storage = new MemoryStorage();
+      const engine = open(storage);
+      const server = serve({
+        host: bunServerHost,
+        engine,
+        port: 0,
+        unauthenticatedAccess: 'allow',
+      });
+      cleanups.push(() => server.stop());
+      await server.ready;
+      const key = taskLedgerKey('by-host');
+      await storage.put(key, damaged);
+
+      const dispatched = await server
+        .dispatchTask({
+          operationId: 'by-host',
+          activityName: 'greeting.greet',
+          workflowType: 'greeting',
+          input: 'new',
+        })
+        .catch(() => false);
+
+      expect(dispatched).toBe(false);
+      expect(await storage.get(key)).toEqual(damaged);
+    });
+  });
+}

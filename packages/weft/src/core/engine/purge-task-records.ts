@@ -5,12 +5,9 @@ import {
 } from '@lostgradient/storage';
 import { asyncActivityTokenPrefix } from '../task-ledger/awaited-task.ts';
 import { taskAttemptPrefix } from '../task-ledger/task-attempt-keys.ts';
-import {
-  decodeRemoteTaskRecord,
-  taskLedgerKey,
-  type RemoteTaskRecord,
-} from '../task-ledger/task-ledger.ts';
+import { taskLedgerKey } from '../task-ledger/task-ledger.ts';
 import { taskResultDeliveryKey } from '../task-ledger/task-result-delivery.ts';
+import { readStoredTask, reportUnreadableTask } from '../task-ledger/unreadable-task-record.ts';
 
 /**
  * Every row a purge removes for the tasks `workflowId` enqueued (COR-3668), added to `deleteKeys`:
@@ -33,8 +30,15 @@ export async function addTaskRecordDeleteKeys(
   const conditions: ConditionalBatchCondition[] = [];
   const prefix = taskLedgerKey(asyncActivityTokenPrefix(workflowId));
   for await (const [key, value] of storage.scan(prefix)) {
-    const record = readTaskRecord(storage, key, value);
-    if (record === null || record.workflowId !== workflowId) continue;
+    const stored = readStoredTask(value);
+    if (!stored.readable) {
+      const consequence =
+        'A purge left it where it is, because nothing says which workflow it belongs to.';
+      reportUnreadableTask(storage, key, consequence, stored.cause);
+      continue;
+    }
+    const { record } = stored;
+    if (record.workflowId !== workflowId) continue;
     deleteKeys.add(key);
     deleteKeys.add(taskResultDeliveryKey(record.operationId));
     for await (const attemptKey of storageKeys(storage, taskAttemptPrefix(record.operationId))) {
@@ -43,34 +47,4 @@ export async function addTaskRecordDeleteKeys(
     if (record.state !== 'terminal') conditions.push({ key, expectedValue: value });
   }
   return conditions;
-}
-
-/** The unreadable records already reported, by store: every purge that shares a prefix meets them. */
-const reportedUnreadable = new WeakMap<WeftStorage, Set<string>>();
-
-/** The task stored at `key`, or `null` for bytes that hold none, reported once. */
-function readTaskRecord(
-  storage: WeftStorage,
-  key: string,
-  value: Uint8Array,
-): RemoteTaskRecord | null {
-  let record: RemoteTaskRecord | null = null;
-  let cause: unknown;
-  try {
-    record = decodeRemoteTaskRecord(value);
-  } catch (error) {
-    // Bytes that are not MessagePack at all, where a decoded value of the wrong shape gives `null`.
-    cause = error;
-  }
-  if (record !== null) return record;
-  const reported = reportedUnreadable.get(storage) ?? new Set<string>();
-  reportedUnreadable.set(storage, reported);
-  if (!reported.has(key)) {
-    reported.add(key);
-    console.error(
-      `[weft] A purge left the task ledger record at "${key}": it cannot be read, so nothing says which workflow it belongs to.`,
-      ...(cause === undefined ? [] : [cause]),
-    );
-  }
-  return null;
 }

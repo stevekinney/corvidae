@@ -28,6 +28,7 @@ import {
   workerBuildBinding,
   type WorkerBuildIdentity,
 } from '../../worker/deployment-records.ts';
+import { bytesEqual } from '../application-primitive-commit.ts';
 import { awaitedTaskConditions, conditionsMoved } from './awaited-task.ts';
 import type {
   TaskLedgerPreconditionResult,
@@ -39,6 +40,7 @@ import {
   taskLedgerKey,
   type RemoteTaskRecord,
 } from './task-ledger.ts';
+import { readStoredTask, reportUnreadableTask } from './unreadable-task-record.ts';
 
 export type TaskLedgerCommitResult<T extends RemoteTaskRecord> =
   | Readonly<{ ok: true; record: T }>
@@ -105,6 +107,27 @@ function assertTaskLedgerStorageCapabilities(
 }
 
 /**
+ * Apply `transitionFn` to the stored `bytes`, and give back the record it was applied to. Bytes that
+ * cannot be read are reported and refused, unless they are the `replaceable` ones.
+ */
+function transitionStoredTask<T extends RemoteTaskRecord>(
+  storage: object,
+  key: string,
+  bytes: Uint8Array | null,
+  replaceable: Uint8Array | undefined,
+  transitionFn: (current: RemoteTaskRecord | null) => TaskLedgerTransitionResult<T>,
+): { current: RemoteTaskRecord | null; result: TaskLedgerTransitionResult<T> } {
+  if (bytes === null) return { current: null, result: transitionFn(null) };
+  const stored = readStoredTask(bytes);
+  if (stored.readable) return { current: stored.record, result: transitionFn(stored.record) };
+  if (replaceable !== undefined && bytesEqual(bytes, replaceable)) {
+    return { current: null, result: transitionFn(null) };
+  }
+  reportUnreadableTask(storage, key, 'It was left as it is.', stored.cause);
+  return { current: null, result: { ok: false, reason: `the record at "${key}" cannot be read` } };
+}
+
+/**
  * Read the current ledger record, apply `transitionFn`, and commit the
  * result with `expectedValue` set to the exact bytes just read — CAS by raw
  * byte equality, not `encode(decode(bytes))` re-serialization (see
@@ -158,6 +181,13 @@ export async function commitTaskLedgerTransition<T extends RemoteTaskRecord>(
     nextRecord: T,
     now: number,
   ) => Promise<readonly BatchOperation[]>,
+  /**
+   * The exact bytes of a record that cannot be read and that this commit may
+   * replace as if it were absent. Only a proven first enqueue passes them
+   * (`first-enqueue.ts`): bytes that cannot be read may be a task that already
+   * ran, so any other commit that meets some is refused.
+   */
+  replaceableUnreadableBytes?: Uint8Array,
 ): Promise<TaskLedgerCommitResult<T>> {
   // storageConditionalBatch re-checks the capability on every call; serve()
   // already fails fast at attachment when it is absent (see src/server/index.ts).
@@ -165,9 +195,14 @@ export async function commitTaskLedgerTransition<T extends RemoteTaskRecord>(
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const rawExisting = await storage.get(key);
-    const current = decodeRemoteTaskRecord(rawExisting);
     const now = Date.now();
-    const result = transitionFn(current, now);
+    const { current, result } = transitionStoredTask(
+      storage,
+      key,
+      rawExisting,
+      replaceableUnreadableBytes,
+      (record) => transitionFn(record, now),
+    );
     if (!result.ok) return result;
 
     const awaited = await awaitedTaskConditions(storage, current, result.nextRecord);
