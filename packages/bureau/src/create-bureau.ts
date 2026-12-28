@@ -5331,6 +5331,10 @@ async function constructBureau<const D extends AgentDefinitions>(
     closeRun: closeRunApprovals,
     isKeyRun,
     taskOf: (runId) => tasks.record(runId),
+    whenRequested: (listener) =>
+      emitter.addEventListener('review.requested', (event) =>
+        runtimeServices.deferred.track(listener(event), 'approval-close'),
+      ),
     notFound: (reviewId) => new BureauError(`No pending review with id "${reviewId}"`, 'NOT_FOUND'),
     report: (message, cause) =>
       diagnose({ level: 'error', scope: 'approvals', message: `[bureau] ${message}`, cause }),

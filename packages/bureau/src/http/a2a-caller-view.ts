@@ -28,15 +28,22 @@ export type HeldTasks = {
   close(taskId: string): Promise<boolean>;
 };
 
-const isQuestion = (wait: { readonly reviewId: string }): boolean => !isApprovalId(wait.reviewId);
+const isQuestion = (reviewId: string): boolean => !isApprovalId(reviewId);
+
+/** Whether a task of `status` is held: nothing its caller can answer is among its open reviews. */
+function isHeld(status: string, openReviewIds: readonly string[]): boolean {
+  return status === 'input-required' && !openReviewIds.some(isQuestion);
+}
 
 /** The task as its caller sees it: its approvals left out, and working while they alone hold it. */
 export function callerView(view: TaskView): TaskView {
-  const questions = view.openWaits.filter(isQuestion);
-  if (questions.length === view.openWaits.length) return view;
-  return view.status === 'input-required' && questions.length === 0
-    ? { ...view, openWaits: [], status: 'working', finishReason: null, statusMessage: null }
-    : { ...view, openWaits: questions };
+  const open = view.openWaits.map(({ reviewId }) => reviewId);
+  if (isHeld(view.status, open)) {
+    return { ...view, openWaits: [], status: 'working', finishReason: null, statusMessage: null };
+  }
+  return open.every(isQuestion)
+    ? view
+    : { ...view, openWaits: view.openWaits.filter(({ reviewId }) => isQuestion(reviewId)) };
 }
 
 /** Whether an interactive surface decides an approval, which no A2A caller is shown. */
@@ -54,7 +61,7 @@ type Projector = ReturnType<typeof createTaskEventProjector>;
  * only what it says is translated, and an event that changes nothing the caller sees says nothing.
  */
 export function forCaller(projector: Projector): Projector {
-  const questions = () => projector.openReviewIds().filter((id) => !isApprovalId(id));
+  const questions = () => projector.openReviewIds().filter(isQuestion);
   const shownAs = (status: string) => JSON.stringify([status, questions().toSorted()]);
   let shown = JSON.stringify(['working', []]);
   return {
@@ -65,7 +72,7 @@ export function forCaller(projector: Projector): Projector {
     project(event): TaskEvent | undefined {
       const element = projector.project(event);
       if (element?.kind !== 'task.status' && element?.kind !== 'task.resynced') return element;
-      const held = element.status === 'input-required' && questions().length === 0;
+      const held = isHeld(element.status, projector.openReviewIds());
       const seen: TaskEvent = held
         ? { ...element, status: 'working', finishReason: null, message: null, artifact: null }
         : element;

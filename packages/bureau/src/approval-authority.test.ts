@@ -18,6 +18,7 @@ import {
   type ApprovalWorldOptions,
   askForChild,
   askingToolbox,
+  chargesOnce,
   chargeTool,
   createApprovalWorld,
   dayForKeyRuns,
@@ -602,6 +603,89 @@ describe('a run nobody may answer', () => {
     closed = false;
     await rejectionOf(decide(bureau, review.id, person));
     expect(charges).toEqual([]);
+  });
+
+  for (const kind of AGENT_KINDS) {
+    it(`ends canceled when it asks after that, for a ${kind} agent`, async () => {
+      let closed = false;
+      const working = Promise.withResolvers<void>();
+      const called = Promise.withResolvers<void>();
+      const charge = chargesOnce();
+      const { agentName, charges, open } = await world({
+        kind,
+        authority: async (run) => (closed ? 'closed' : dayForKeyRuns(run)),
+        generate: async (context) => {
+          called.resolve();
+          await working.promise;
+          return charge(context);
+        },
+      });
+      const bureau = await open();
+      const runId = await startAsKey(bureau, agentName);
+      await called.promise;
+      closed = true;
+      await bureau.internals.approvals!.closeUnanswerable();
+      working.resolve();
+
+      await waitUntil(async () => (await bureau.tasks.get(runId))?.status === 'canceled', {
+        message: 'the task to end as canceled',
+      });
+      expect(bureau.reviews.list()).toEqual([]);
+      expect(charges).toEqual([]);
+    });
+  }
+
+  it('ends canceled when its child asks after that', async () => {
+    let closed = false;
+    const { open } = await world({
+      authority: async (run) => (closed ? 'closed' : dayForKeyRuns(run)),
+      generate: async ({ signal }) => {
+        await new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(new Error('stopped')));
+        });
+        return { content: '', toolCalls: [] };
+      },
+    });
+    const bureau = await open();
+    const runId = await startAsKey(bureau);
+    closed = true;
+
+    const answer = await bureau.childApprovals.request({
+      parentRunId: runId,
+      childRunId: 'codex-1',
+      requestId: '7',
+      protocol: 'codex',
+      action: 'command',
+      command: 'ls',
+      cwd: '/work',
+      reason: 'look around',
+      prompt: 'Codex asks to run ls',
+      signal: new AbortController().signal,
+    });
+
+    expect(answer).toBe('closed');
+    expect(bureau.reviews.list()).toEqual([]);
+    await waitUntil(async () => (await bureau.tasks.get(runId))?.status === 'canceled', {
+      message: 'the task to end as canceled',
+    });
+  });
+
+  it('waits when who answers cannot be read as it asks', async () => {
+    let reachable = true;
+    const { open } = await world({
+      authority: async (run) => {
+        if (!reachable) throw new Error('The directory is not reachable');
+        return dayForKeyRuns(run);
+      },
+    });
+    const bureau = await open();
+    reachable = false;
+    const review = await approvalOf(bureau, await startAsKey(bureau));
+    reachable = true;
+
+    await decide(bureau, review.id, person);
+
+    expect(await bureau.tasks.get(review.runId)).toMatchObject({ status: 'completed' });
   });
 
   it('keeps a decision that landed first', async () => {

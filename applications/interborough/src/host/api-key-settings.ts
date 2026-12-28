@@ -99,7 +99,7 @@ export function createLocalA2aKeys(storage: Storage, workspaceId: string, now: (
       const records = await issued();
       return records.length > 0;
     },
-    /** Whether a key works now: one not revoked, expired, or rotated away. */
+    /** Whether any key works: one not revoked, expired, or rotated away. */
     hasUsable: async () => {
       const records = await issued();
       return records.some((key) => worksAt(key, now()));

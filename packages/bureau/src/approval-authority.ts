@@ -161,6 +161,10 @@ export interface GovernedReviewsDependencies extends Omit<
   readonly isKeyRun: (runId: string) => Promise<boolean>;
   /** The run's task record, when it has one. */
   readonly taskOf: (runId: string) => Promise<TaskRecord | undefined>;
+  /** Calls `listener` for each review a run asks for, once it is listed, and tracks its work. */
+  readonly whenRequested: (
+    listener: (review: { readonly reviewId: string; readonly runId: string }) => Promise<void>,
+  ) => void;
 }
 
 /**
@@ -208,6 +212,15 @@ export function governReviews(
       }
     },
   };
+  // A run already at work when its approvals became unanswerable can ask for one afterward.
+  dependencies.whenRequested(async ({ reviewId, runId }) => {
+    if (!isApprovalId(reviewId)) return;
+    try {
+      if ((await gate.access(runId, undefined)) === 'closed') await closeRun(runId);
+    } catch (error) {
+      dependencies.report(`The waiting approvals of run "${runId}" could not be closed`, error);
+    }
+  });
   return { reviews: gateReviews(reviews, gate, isKeyRun), approvals };
 }
 
