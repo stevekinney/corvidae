@@ -164,11 +164,11 @@ const CONTROLS: Record<ControlCaseId, Control> = {
   integer: { change: (form) => numberOf(form).fill('7'), shown: numberShown, changed: { v: 7 } },
   duration: {
     change: async (form) => {
-      await numberOf(form).fill('5');
+      await numberOf(form).fill('30');
       await unitOf(form).selectOption('s');
     },
     shown: durationShown,
-    changed: { timeoutMs: 5000 },
+    changed: { timeoutMs: 30_000 },
   },
   'duration-unit': {
     change: (form) => unitOf(form).selectOption('s'),
@@ -317,6 +317,8 @@ for (const entry of CONTROL_CASES) {
         }
         await ready(page, form);
         const shown = await control.shown(form);
+        // A browser brings the answer back or serves the field afresh, and nothing else.
+        expect([control.changed, formValue(entry)]).toContainEqual(shown);
         expect(await send(page, form, posts)).toEqual(shown);
       });
     }
