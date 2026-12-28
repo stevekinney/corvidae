@@ -230,7 +230,7 @@
     mounted = true;
     // The controls Submit was waiting on are listening now; `tick` draws what they take.
     earlyAnswers.enter();
-    void tick().then(earlyAnswers.restoreCursor);
+    void tick().then(earlyAnswers.settle);
   });
   const rootFields = $derived(
     arrangeFields(model.field.kind === 'object' ? model.field.fields : [model.field]),

@@ -1179,6 +1179,40 @@
     z-index: 1;
   }
 
+  /* WebKit does not count the arrow keys moving between radios as visible focus. Safari gives a
+     radio no focus from a click, so there any focus on one is the keyboard's. */
+  @supports (hanging-punctuation: first) {
+    .cinder-segmented-control-container
+      .cinder-segmented-control[data-cinder-variant]
+      .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+        > .cinder-segmented-control-native[type='radio']:focus
+      ) {
+      outline: var(--cinder-ring-width) solid transparent;
+      box-shadow:
+        0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+        0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+          var(--_cinder-segmented-control-ring, var(--cinder-ring-color));
+      z-index: 1;
+    }
+
+    @media (forced-colors: active) {
+      .cinder-segmented-control-container
+        .cinder-segmented-control[data-cinder-variant]
+        .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+          > .cinder-segmented-control-native[type='radio']:focus
+        ) {
+        outline: var(--cinder-ring-width) solid Highlight;
+        outline-offset: 1px;
+      }
+    }
+  }
+
+  /* A disabled option cannot be chosen. A label would hand its click to the input behind it, which
+     stays enabled when it is the chosen one, so that it is sent. */
+  .cinder-segmented-control-option[data-cinder-unhydrated][aria-disabled='true'] {
+    pointer-events: none;
+  }
+
   .cinder-segmented-control:not([data-cinder-detached])
     .cinder-segmented-control-option[data-cinder-unhydrated]:has(
       > .cinder-segmented-control-native:checked

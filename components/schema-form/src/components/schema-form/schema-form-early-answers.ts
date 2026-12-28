@@ -68,14 +68,47 @@ function typedAgain(control: HTMLInputElement | HTMLTextAreaElement): EarlyAnswe
   };
 }
 
-function earlyAnswer(control: Control): EarlyAnswer | undefined {
-  if (control instanceof HTMLSelectElement) {
-    return control.selectedIndex === servedIndex(control) ? undefined : chosenAgain(control);
-  }
-  if (control instanceof HTMLInputElement && ['checkbox', 'radio'].includes(control.type)) {
-    return control.checked === control.defaultChecked ? undefined : checkedAgain(control);
-  }
-  return control.value === control.defaultValue ? undefined : typedAgain(control);
+function isChoice(control: Control): control is HTMLInputElement {
+  return control instanceof HTMLInputElement && ['checkbox', 'radio'].includes(control.type);
+}
+
+/** What the control holds now. */
+function held(control: Control): string {
+  if (control instanceof HTMLSelectElement) return String(control.selectedIndex);
+  return isChoice(control) ? String(control.checked) : control.value;
+}
+
+/** What the server's HTML gave it. */
+function served(control: Control): string {
+  if (control instanceof HTMLSelectElement) return String(servedIndex(control));
+  return isChoice(control) ? String(control.defaultChecked) : control.defaultValue;
+}
+
+function answerAgain(control: Control): EarlyAnswer {
+  if (control instanceof HTMLSelectElement) return chosenAgain(control);
+  return isChoice(control) ? checkedAgain(control) : typedAgain(control);
+}
+
+/**
+ * Going back or reloading, a browser may write the old answers into the controls after the script
+ * has started, and says nothing. Once the page is shown, whatever differs from what the form drew is
+ * entered, so that what it shows is what it sends.
+ */
+function watchRestore(form: Element): void {
+  const [navigation] = performance.getEntriesByType('navigation');
+  const type = (navigation as PerformanceNavigationTiming | undefined)?.type;
+  if (type !== 'back_forward' && type !== 'reload') return;
+  const controls = Array.from(form.querySelectorAll<Control>(CONTROLS));
+  const drawn = controls.map(held);
+  window.addEventListener(
+    'pageshow',
+    () => {
+      controls.forEach((control, index) => {
+        if (control.isConnected && held(control) !== drawn[index]) answerAgain(control)();
+      });
+    },
+    { once: true },
+  );
 }
 
 /** Puts the cursor back where it is in the field that has focus now. */
@@ -94,19 +127,23 @@ export type EarlyAnswers = {
   /** Enters every answer again, for the fields to take. */
   enter(): void;
   /** Run once the fields have drawn what they took. */
-  restoreCursor(): void;
+  settle(): void;
 };
 
 /** Reads the answers in the server's form. A form that was never served has none. */
 export function readEarlyAnswers(form: Element | null): EarlyAnswers {
-  if (form === null) return { enter: () => {}, restoreCursor: () => {} };
-  const answers = Array.from(form.querySelectorAll<Control>(CONTROLS), earlyAnswer).filter(
-    (answer) => answer !== undefined,
-  );
+  if (form === null) return { enter: () => {}, settle: () => {} };
+  const answers = Array.from(form.querySelectorAll<Control>(CONTROLS))
+    .filter((control) => held(control) !== served(control))
+    .map(answerAgain);
+  const restoreCursor = cursorKeeper(form);
   return {
     enter: () => {
       for (const answer of answers) answer();
     },
-    restoreCursor: cursorKeeper(form),
+    settle: () => {
+      restoreCursor();
+      watchRestore(form);
+    },
   };
 }

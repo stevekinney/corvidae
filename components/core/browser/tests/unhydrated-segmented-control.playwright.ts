@@ -146,12 +146,13 @@ for (const javaScriptEnabled of [false, true]) {
     test('the focus ring stays as the arrows move between radios', async ({ page }) => {
       const shadowOf = (value: string) =>
         option(page, 'view', value).evaluate((element) => getComputedStyle(element).boxShadow);
+      // The ring is the 2px spread; its transition is polled to the end.
+      const ring = /0px 0px 0px 2px$/u;
       await page.keyboard.press('Tab');
       await expect(control(page, 'view').getByRole('radio', { name: 'List' })).toBeFocused();
-      const ringed = await shadowOf('list');
+      await expect.poll(() => shadowOf('list')).toMatch(ring);
       await page.keyboard.press('ArrowRight');
-      await page.mouse.move(0, 0);
-      await expect.poll(() => shadowOf('board')).toBe(ringed);
+      await expect.poll(() => shadowOf('board')).toMatch(ring);
     });
 
     test('a disabled option that is chosen posts, and cannot be chosen again', async ({ page }) => {

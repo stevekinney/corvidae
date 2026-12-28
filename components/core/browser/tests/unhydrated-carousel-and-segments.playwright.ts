@@ -234,7 +234,10 @@ test.describe('hydration', () => {
   }) => {
     const hydrate = await openHydratable(page);
     const row = viewport(page, 'automatic');
-    const height = async () => (await boxOf(row)).height - (await scrollbarRoom(row));
+    const height = async () => {
+      const box = await boxOf(row);
+      return box.height - (await scrollbarRoom(row));
+    };
     const before = await height();
 
     await hydrate();

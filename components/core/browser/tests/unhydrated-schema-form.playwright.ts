@@ -212,7 +212,8 @@ test('every answer given before the script is shown, kept and sent', async ({
   await expect(title).toHaveValue('Adaline');
   await expect(token).toHaveValue('pass');
   await expect(due).toHaveValue('2026-03-04');
-  await expect(extra).toHaveValue('{"a": 1}');
+  // The editor replaces the served textarea once its own script arrives.
+  await expect(extra).toContainText('{"a": 1}');
   await expect(count).toHaveValue('3');
   await expect(amount).toHaveValue('5');
   await expect(unit).toHaveValue('s');
