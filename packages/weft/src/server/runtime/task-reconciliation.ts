@@ -35,8 +35,11 @@ import { scheduleDelayedDispatch } from './task-dispatch.ts';
 import {
   currentTaskHold,
   forgetTaskHold,
-  isTaskHeldBy,
+  isTrackingOf,
+  moveTaskDeadline,
   readTaskReleasingAnotherRun,
+  type TaskHold,
+  type TaskUnderHold,
 } from './task-holds.ts';
 import {
   isTaskHeartbeatStaleForMetrics,
@@ -94,6 +97,29 @@ export function consumeManualTaskReconciliationForTesting(
   return true;
 }
 
+/** Free the Worker's slot of the stored attempt that was read with `hold`, unless it is another's. */
+function freeSlot(
+  context: ServerContext,
+  operationId: string,
+  hold: TaskHold | undefined,
+  cleanupWorkflowIndex: (operationId: string) => void,
+): void {
+  if (!isTrackingOf(context, operationId, hold)) return;
+  context.registry.completeTask(operationId);
+  cleanupWorkflowIndex(operationId);
+}
+
+/** Forget a stored attempt that is over and was read with `hold`, unless another has its ID now. */
+function releaseEndedAttempt(
+  context: ServerContext,
+  operationId: string,
+  hold: TaskHold | undefined,
+): void {
+  if (!isTrackingOf(context, operationId, hold)) return;
+  context.taskQueue.release(operationId);
+  forgetTaskHold(context, operationId);
+}
+
 /**
  * Given a leased ledger record whose visibility deadline has passed, either
  * permanently fail the task (retry attempts exhausted) or requeue it with
@@ -110,10 +136,21 @@ export async function reassignOrExpireTask(
   record: RemoteTaskLeased,
   reason: string = 'visibility-timeout',
 ): Promise<void> {
+  await endLease(context, options, record, currentTaskHold(context, operationId), reason);
+}
+
+/** {@link reassignOrExpireTask} for a lease that was read with `hold`. */
+async function endLease(
+  context: ServerContext,
+  options: ServeOptions,
+  record: RemoteTaskLeased,
+  hold: TaskHold | undefined,
+  reason: string = 'visibility-timeout',
+): Promise<void> {
+  const { operationId } = record;
   // Worker disconnect forfeits the lease immediately rather than waiting for
   // the deadline to pass — see `RequeueExpiredAttemptInput.skipDeadlineCheck`.
   const skipDeadlineCheck = reason === 'worker-disconnect';
-  const hold = currentTaskHold(context, operationId);
   const result = await commitTaskLedgerTransition(
     options.engine.storage,
     operationId,
@@ -161,10 +198,7 @@ export async function reassignOrExpireTask(
   // dispatch. Released only once the ledger has retired the attempt: a write that fails leaves
   // it claimed, and a crash after the write rebuilds the queue from the ledger on restart. A run
   // started again meanwhile has its own task under this id, whose tracking is not this attempt's.
-  if (isTaskHeldBy(context, operationId, hold)) {
-    context.taskQueue.release(operationId);
-    forgetTaskHold(context, operationId);
-  }
+  releaseEndedAttempt(context, operationId, hold);
   recordWorkerCapacitySaturationMetric(context.metricsCollector, context.registry);
 
   if (result.record.state === 'terminal') {
@@ -289,14 +323,16 @@ export async function scanExpiredTasks(
         continue;
       }
       context.processingOperations.add(operationId);
+      let hold = currentTaskHold(context, operationId);
       try {
         // When the deadline was for a task another run has replaced since, this frees its slot.
-        const decoded = await readTaskReleasingAnotherRun(
+        const task = await readTaskReleasingAnotherRun(
           context,
           options.engine.storage,
           operationId,
         );
-        const hold = currentTaskHold(context, operationId);
+        const decoded = task.record;
+        hold = task.hold;
 
         // COR-230, acceptance criterion 15: a `cancelling` record whose
         // `cancellationDeadline` has passed with no cooperative
@@ -310,7 +346,7 @@ export async function scanExpiredTasks(
           if (decoded.cancellationDeadline > now) {
             // Not yet due — a fresh read raced ahead of the heap entry's own
             // deadline; re-track it rather than dropping it.
-            context.deadlineTracker.add({ operationId, deadline: decoded.cancellationDeadline });
+            moveTaskDeadline(context, operationId, hold, decoded.cancellationDeadline);
             continue;
           }
           const settled = await commitTaskLedgerTransition(
@@ -341,12 +377,8 @@ export async function scanExpiredTasks(
             // other way; nothing left to do.
             continue;
           }
-          if (isTaskHeldBy(context, operationId, hold)) {
-            context.registry.completeTask(operationId);
-            cleanupWorkflowIndex(operationId);
-            context.taskQueue.release(operationId);
-            forgetTaskHold(context, operationId);
-          }
+          freeSlot(context, operationId, hold, cleanupWorkflowIndex);
+          releaseEndedAttempt(context, operationId, hold);
           await tellParkedWorkflow(options.engine, settled.record);
           continue;
         }
@@ -355,25 +387,23 @@ export async function scanExpiredTasks(
 
         // Double-check the deadline in case a heartbeat extended it after
         // the entry was added to the heap.
+        const ownDeadline = {
+          add: (entry: { deadline: number }) =>
+            moveTaskDeadline(context, operationId, hold, entry.deadline),
+        };
         if (
-          restoreExtendedDeadlineIfStillActive(
-            context.deadlineTracker,
-            operationId,
-            decoded.leaseDeadline,
-            now,
-          )
+          restoreExtendedDeadlineIfStillActive(ownDeadline, operationId, decoded.leaseDeadline, now)
         ) {
           continue;
         }
 
         // Expired — remove from registry, clean up workflow index, and reassign or permanently fail.
-        context.registry.completeTask(decoded.operationId);
-        cleanupWorkflowIndex(decoded.operationId);
-        await reassignOrExpireTask(context, options, decoded.operationId, decoded);
+        freeSlot(context, operationId, hold, cleanupWorkflowIndex);
+        await endLease(context, options, decoded, hold);
       } catch (error) {
         // Re-add to the heap so it will be retried on the next tick
         // instead of waiting for the slower reconciliation scan.
-        context.deadlineTracker.add({ operationId, deadline });
+        moveTaskDeadline(context, operationId, hold, deadline);
         console.error(
           `[weft] Failed to process expired task "${operationId}" — will retry:`,
           error,
@@ -390,7 +420,7 @@ export async function scanExpiredTasks(
 }
 
 /**
- * The record a sweep goes on with. When this server tracks the operation for another run, either the
+ * The task a sweep goes on with, and its hold. When this server tracks the operation for another run, either the
  * run was started again on another server or the scan's bytes are older than that tracking: a second
  * read tells which, and ends the tracking in the first case.
  */
@@ -398,11 +428,11 @@ async function releaseIfOfAnotherRun(
   context: ServerContext,
   options: ServeOptions,
   scanned: RemoteTaskRecord | null,
-): Promise<RemoteTaskRecord | null> {
-  if (scanned === null) return null;
+): Promise<TaskUnderHold> {
+  if (scanned === null) return { record: null, hold: undefined };
   const hold = currentTaskHold(context, scanned.operationId);
   if (hold === undefined || hold.workflowExecutionToken === scanned.workflowExecutionToken) {
-    return scanned;
+    return { record: scanned, hold };
   }
   return readTaskReleasingAnotherRun(context, options.engine.storage, scanned.operationId);
 }
@@ -440,7 +470,7 @@ export async function reconcileOrphanedRecords(
       // cannot issue a durable write or delete against a torn-down server.
       if (context.stopping) return;
       try {
-        const decoded = await releaseIfOfAnotherRun(
+        const { record: decoded, hold } = await releaseIfOfAnotherRun(
           context,
           options,
           decodeRemoteTaskRecord(value),
@@ -462,17 +492,14 @@ export async function reconcileOrphanedRecords(
         if (decoded.state === 'cancelling') {
           if (context.processingOperations.has(decoded.operationId)) continue;
           if (decoded.cancellationDeadline > now) {
-            context.deadlineTracker.remove(decoded.operationId);
-            context.deadlineTracker.add({
-              operationId: decoded.operationId,
-              deadline: decoded.cancellationDeadline,
-            });
+            moveTaskDeadline(context, decoded.operationId, hold, decoded.cancellationDeadline);
             continue;
           }
           context.processingOperations.add(decoded.operationId);
           try {
-            context.deadlineTracker.remove(decoded.operationId);
-            const hold = currentTaskHold(context, decoded.operationId);
+            if (isTrackingOf(context, decoded.operationId, hold)) {
+              context.deadlineTracker.remove(decoded.operationId);
+            }
             const settled = await commitTaskLedgerTransition(
               options.engine.storage,
               decoded.operationId,
@@ -494,12 +521,8 @@ export async function reconcileOrphanedRecords(
               ],
             );
             if (settled.ok) {
-              if (isTaskHeldBy(context, decoded.operationId, hold)) {
-                context.registry.completeTask(decoded.operationId);
-                cleanupWorkflowIndex(decoded.operationId);
-                context.taskQueue.release(decoded.operationId);
-                forgetTaskHold(context, decoded.operationId);
-              }
+              freeSlot(context, decoded.operationId, hold, cleanupWorkflowIndex);
+              releaseEndedAttempt(context, decoded.operationId, hold);
               await tellParkedWorkflow(options.engine, settled.record);
             }
           } finally {
@@ -516,11 +539,7 @@ export async function reconcileOrphanedRecords(
           // path is currently mid-process on this id — its `finally` block
           // will leave the heap in a consistent state.
           if (context.processingOperations.has(decoded.operationId)) continue;
-          context.deadlineTracker.remove(decoded.operationId);
-          context.deadlineTracker.add({
-            operationId: decoded.operationId,
-            deadline: decoded.leaseDeadline,
-          });
+          moveTaskDeadline(context, decoded.operationId, hold, decoded.leaseDeadline);
           continue;
         }
 
@@ -532,10 +551,11 @@ export async function reconcileOrphanedRecords(
         context.processingOperations.add(decoded.operationId);
         try {
           // Expired orphan — remove from heap, registry, and workflow index, then reassign.
-          context.deadlineTracker.remove(decoded.operationId);
-          context.registry.completeTask(decoded.operationId);
-          cleanupWorkflowIndex(decoded.operationId);
-          await reassignOrExpireTask(context, options, decoded.operationId, decoded);
+          if (isTrackingOf(context, decoded.operationId, hold)) {
+            context.deadlineTracker.remove(decoded.operationId);
+          }
+          freeSlot(context, decoded.operationId, hold, cleanupWorkflowIndex);
+          await endLease(context, options, decoded, hold);
         } finally {
           context.processingOperations.delete(decoded.operationId);
         }

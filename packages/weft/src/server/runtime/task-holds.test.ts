@@ -79,6 +79,15 @@ const leased = {
   lastHeartbeatAt: 1_000,
 } satisfies RemoteTaskRecord;
 
+const cancelling = {
+  ...leased,
+  state: 'cancelling',
+  cancellationReason: 'stop',
+  cancellationToken: 'cancellation',
+  cancellationRequestedAt: 1_000,
+  cancellationDeadline: 2_000,
+} as Extract<RemoteTaskRecord, { state: 'cancelling' }>;
+
 const contexts: ServerContext[] = [];
 afterEach(() => {
   for (const context of contexts.splice(0)) context.taskQueue[Symbol.dispose]();
@@ -230,15 +239,6 @@ class Server {
 }
 
 describe("a new run's task keeps its tracking", () => {
-  const cancelling = {
-    ...leased,
-    state: 'cancelling',
-    cancellationReason: 'stop',
-    cancellationToken: 'cancellation',
-    cancellationRequestedAt: 1_000,
-    cancellationDeadline: 2_000,
-  } as RemoteTaskRecord;
-
   const cases: Array<{
     name: string;
     from?: RemoteTaskRecord;
@@ -503,6 +503,95 @@ describe('a read that returns an older task than the one this server tracks by t
       });
     }
   }
+});
+
+/** The old run's record in every state a scan acts on, as it was before the restart. */
+const outdated: Record<string, RemoteTaskRecord> = {
+  'an expired lease': leased,
+  'a lease that still runs': { ...leased, leaseDeadline: NEW_DEADLINE },
+  'a cancellation past its deadline': cancelling,
+  'a cancellation still under way': { ...cancelling, cancellationDeadline: NEW_DEADLINE },
+  'a waiting task': queued('old'),
+};
+
+describe('a scan that got its bytes before the restart', () => {
+  for (const [state, record] of Object.entries(outdated)) {
+    for (const scan of ['the reconciliation sweep', 'the scan for expired tasks'] as const) {
+      it(`leaves the new task alone wherever its claim falls, when ${scan} got ${state}`, async () => {
+        // Either the claim or the scan is held back by a number of microtasks, so that the claim
+        // takes its hold in every gap of the scan. The scan alone is too short for a claim to reach
+        // its reservation within it.
+        const holdBack = async (count: number) => {
+          for (let turn = 0; turn < count; turn++) await Promise.resolve();
+        };
+        for (let turns = -40; turns < 40; turns++) {
+          const server = new Server('socket');
+          const { context, options, storage } = server;
+          await server.holdOldTask(record);
+          const bytes = encodeRemoteTaskRecord(record);
+          let offered: Promise<void> | undefined;
+          const restart = async () => {
+            await server.store(queued('new'));
+            offered = (async () => {
+              await holdBack(turns);
+              await server.offer();
+            })();
+            await holdBack(-turns);
+          };
+
+          if (scan === 'the reconciliation sweep') {
+            storage.scan = async function* () {
+              await restart();
+              yield [taskLedgerKey(TASK), bytes];
+            };
+            await reconcileOrphanedRecords(context, options, () => {});
+          } else {
+            const read = storage.get.bind(storage);
+            let first = true;
+            storage.get = async (key) => {
+              if (!first || key !== taskLedgerKey(TASK)) return read(key);
+              first = false;
+              await restart();
+              return bytes;
+            };
+            await scanExpiredTasks(context, options, () => {});
+          }
+          await offered;
+          await waitUntil(() => context.pendingTimers.size === 0, { message: 'every timer' });
+
+          await expectNewTaskSentOnce(server);
+          const { attempt } = server.tracked();
+          const answer = { attemptToken: attempt, status: 'completed', value: 'done' };
+          const response = await handleTaskResultRequest(
+            context,
+            options,
+            ...server.request('result', answer),
+          );
+          expect(response?.status).toBe(200);
+        }
+      });
+    }
+  }
+});
+
+it('a cancel that wins over a claim leaves the claim to free its slot', async () => {
+  const server = new Server('socket');
+  const { context, options } = server;
+  await server.store(queued('new'));
+  const commit = server.holdNextCommit('before');
+  const offered = server.offer();
+  await commit.reached;
+  expect(await cancelTask(context, options, TASK)).toBe(true);
+  commit.resume();
+  await offered;
+
+  expect(server.sent).toEqual([]);
+  expect(server.tracked()).toEqual({
+    run: undefined,
+    queue: false,
+    attempt: undefined,
+    deadline: undefined,
+  });
 });
 
 it('a lease whose Worker left during the claim is still given back at its deadline', async () => {

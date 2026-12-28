@@ -77,6 +77,19 @@ export function isTaskHeldBy(
 }
 
 /**
+ * Whether what this server tracks under `operationId` is still the stored task's that was read with
+ * `hold`, so that work on that task may change or end the tracking. A claim under way is not in the
+ * ledger yet, so no stored task owns its slot: the claim itself ends its hold.
+ */
+export function isTrackingOf(
+  context: ServerContext,
+  operationId: string,
+  hold: TaskHold | undefined,
+): boolean {
+  return isTaskHeldBy(context, operationId, hold) && hold?.claiming !== true;
+}
+
+/**
  * Whether a cancellation meant for `run` must leave `task` alone. A host can dispatch a task for a
  * workflow without naming its run; such a task has an ID of the host's own, and is canceled.
  */
@@ -99,10 +112,19 @@ export function moveTaskDeadline(
   hold: TaskHold | undefined,
   deadline: number,
 ): void {
-  if (!isTaskHeldBy(context, operationId, hold)) return;
+  if (!isTrackingOf(context, operationId, hold)) return;
   context.deadlineTracker.remove(operationId);
   context.deadlineTracker.add({ operationId, deadline });
 }
+
+/**
+ * A stored task and the hold it was checked against. Even the `await` of the read that returns them
+ * gives way to other work, so whoever changes the task's tracking compares `hold` first.
+ */
+export type TaskUnderHold = {
+  readonly record: RemoteTaskRecord | null;
+  readonly hold: TaskHold | undefined;
+};
 
 /**
  * Read the task stored under `operationId`, and let go of whatever this server still tracks there
@@ -114,30 +136,30 @@ export function moveTaskDeadline(
  * ledger before the read began. Otherwise the record can be the older of the two:
  *
  * - the hold was taken, or its claim ended, during the read: the task is read again;
- * - the hold's claim is still under way: nothing is released and `null` is returned, as for no task.
+ * - the hold's claim is still under way: nothing is released and no record is returned.
  *   The claim is told, and once it ends it looks again itself ({@link TaskHold.questioned}).
  */
 export async function readTaskReleasingAnotherRun(
   context: ServerContext,
   storage: Pick<Storage, 'get'>,
   operationId: string,
-): Promise<RemoteTaskRecord | null> {
+): Promise<TaskUnderHold> {
   for (;;) {
     const before = currentTaskHold(context, operationId);
     const wasInLedger = before?.claiming !== true;
     const record = decodeRemoteTaskRecord(await storage.get(taskLedgerKey(operationId)));
     const hold = currentTaskHold(context, operationId);
-    if (record === null || hold === undefined) return record;
-    if (hold.workflowExecutionToken === record.workflowExecutionToken) return record;
+    if (record === null || hold === undefined) return { record, hold };
+    if (hold.workflowExecutionToken === record.workflowExecutionToken) return { record, hold };
     if (hold.claiming === true) {
       hold.questioned = true;
-      return null;
+      return { record: null, hold };
     }
     if (hold !== before || !wasInLedger) continue;
     context.taskQueue.release(operationId);
     context.registry.completeTask(operationId);
     context.deadlineTracker.remove(operationId);
     forgetTaskHold(context, operationId);
-    return record;
+    return { record, hold: undefined };
   }
 }

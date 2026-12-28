@@ -46,6 +46,7 @@ import {
   holdTask,
   isOfAnotherRun,
   isTaskHeldBy,
+  isTrackingOf,
   readTaskReleasingAnotherRun,
   type TaskHold,
 } from './task-holds.ts';
@@ -542,7 +543,11 @@ export async function offerQueuedTask(
   operationId: string,
 ): Promise<void> {
   if (context.stopping) return;
-  const record = await readTaskReleasingAnotherRun(context, options.engine.storage, operationId);
+  const { record } = await readTaskReleasingAnotherRun(
+    context,
+    options.engine.storage,
+    operationId,
+  );
   if (record === null) return;
   // A retry that is still backing off has its own timer.
   if (record.state !== 'queued' || record.availableAt > Date.now()) return;
@@ -740,7 +745,8 @@ export async function cancelTask(
 
   if (result.record.state === 'terminal') {
     // Queued-origin (criterion 9): no worker ever held this attempt, so none is notified.
-    if (isTaskHeldBy(context, operationId, hold)) {
+    // A claim it won over ends its own hold, with the slot it reserved.
+    if (isTrackingOf(context, operationId, hold)) {
       context.taskQueue.release(operationId);
       forgetTaskHold(context, operationId);
     }
