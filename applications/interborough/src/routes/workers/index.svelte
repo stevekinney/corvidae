@@ -237,6 +237,7 @@
   );
   // Advanced is closed until an address asks for one of its tabs, and stays as the person left it.
   let advancedOpen = $state(router.search.has('tab') || router.search.has('queue'));
+  let advancedSlides = $state(true);
   $effect(() => {
     if (router.search.has('tab') || router.search.has('queue')) advancedOpen = true;
   });
@@ -692,7 +693,9 @@
       keep: true,
       replace: router.search.toString() === search,
     });
-    // The address may be the one that is open already, with Advanced closed since.
+    // The address may be the one that is open already, with Advanced closed since. It opens at
+    // once, because a page that is still sliding open is too short to scroll to the card.
+    if (!advancedOpen) advancedSlides = false;
     advancedOpen = true;
     requestedDeployment = deployment;
   }
@@ -807,7 +810,11 @@
       <Collapsible
         lazy
         open={advancedOpen}
-        onOpenChange={(next) => (advancedOpen = next)}
+        animated={advancedSlides}
+        onOpenChange={(next) => {
+          advancedOpen = next;
+          advancedSlides = true;
+        }}
         chevron="start"
         variant="flat"
         class="ib-workers-advanced"

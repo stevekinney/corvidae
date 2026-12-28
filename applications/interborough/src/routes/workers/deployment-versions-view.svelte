@@ -8,6 +8,8 @@
    * each action, and every action is gated on `system:admin` with the reason
    * shown when it is not held.
    */
+  import { tick } from 'svelte';
+
   import {
     Badge,
     Button,
@@ -77,15 +79,21 @@
     const card = [...(list?.children ?? [])].find(
       (each) => each instanceof HTMLElement && each.dataset['deployment'] === requested,
     );
-    const heading = card?.querySelector<HTMLElement>('h3');
-    if (heading) {
-      heading.tabIndex = -1;
-      heading.focus({ preventScroll: true });
-      // From its top, because what a person came for is at its end.
-      card?.scrollIntoView({ block: 'start' });
-    }
+    if (card) void moveTo(card);
     onRequestMet?.();
   });
+
+  async function moveTo(card: Element): Promise<void> {
+    // The section around the card may open in this same update, and nothing in a closed one takes
+    // the focus.
+    await tick();
+    const heading = card.querySelector<HTMLElement>('h3');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    // From its top, because what a person came for is at its end.
+    card.scrollIntoView({ block: 'start' });
+  }
 
   /**
    * Brings an action reached by keyboard wholly into view. A browser leaves one that shows in part
