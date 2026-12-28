@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3667",
+  "branch": "steve/cinder-button-height-and-sidebar-test",
+  "checkedAt": "3a061d1ca6d5bc4fd34d587c9c117808d3ca6cd4",
+  "briefVersion": "8be0f9aa6068",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-main",
+      "evidence": "a probe at c05e6c1d17 slowed the slide with script off: the click logged two unstable attempts and 'waiting 20ms', then nothing until its timeout; with script on the same click succeeded"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "the case emulates reduced motion; --repeat-each=100 in Chromium on a Sprite passed 200 of 200 (100 with script off, 100 with it on) at 36616fcb68; no timeout, retry or skip added"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-main",
+      "evidence": "not applicable: with script off the drawer finishes sliding (link x -84.5, 17.2, 27.8, then 28.0) and a later click succeeds"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-main",
+      "evidence": "a protocol-log sweep of the 19 script-off specs that act on an element (343 passed at c05e6c1d17) found a retried click with script off in this case only; listed in the pull request"
+    }
+  ]
+}

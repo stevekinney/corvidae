@@ -411,8 +411,8 @@ export async function startWorkflow(
     // restart rejected by any earlier build step leaves the prior terminal
     // run intact. Clears the OLD run's in-memory caches BEFORE the new run's
     // maps are written below, but folds the destructive storage delete into
-    // the atomic create batch as `purgeDeleteOperations` below.
-    const purgeDeleteOperations =
+    // the atomic create batch as `terminalRunPurge` below.
+    const terminalRunPurge =
       terminalRunToPurge !== null
         ? await prepareTerminalRunPurge(
             internals,
@@ -479,7 +479,7 @@ export async function startWorkflow(
                   workflowConcurrency,
                 ),
         callbacks,
-        purgeDeleteOperations,
+        terminalRunPurge,
         duplicateIdCondition,
         duplicateIdGenerationCondition,
       },
