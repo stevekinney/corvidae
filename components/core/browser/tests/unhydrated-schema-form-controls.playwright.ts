@@ -270,7 +270,7 @@ async function send(page: Page, form: Locator, posts: string[]): Promise<unknown
 
 test('every kind of field has a control here', () => {
   const covered = new Set<string>(CONTROL_CASES.map((entry) => entry.kind));
-  expect([...covered].sort()).toEqual([...SCHEMA_FORM_FIELD_KINDS].sort());
+  expect([...covered].toSorted()).toEqual([...SCHEMA_FORM_FIELD_KINDS].toSorted());
 });
 
 for (const entry of CONTROL_CASES) {
