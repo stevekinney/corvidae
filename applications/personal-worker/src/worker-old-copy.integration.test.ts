@@ -152,11 +152,16 @@ test('a crash before or after Interborough takes the position never locks the ho
 // AC6: a lost answer, and Interborough unreachable or answering 503.
 const unanswered = await scenario(async () => {
   const world = await readyWorld('openai');
-  const failing = () => new Response(null, { status: 503 });
+  let failures = 0;
+  const failing = () => {
+    failures += 1;
+    return new Response(null, { status: 503 });
+  };
   onPosition(world, failing);
   const worker = world.run('openai');
-  await worker.shows('Not ready.\n');
-  await waitUntil(() => world.engine.workers().length === 0);
+  await waitUntil(() => failures >= 2, { message: 'the start to ask again' });
+  expect(worker.seen.output).toMatch(/\nNot ready\.\n$/);
+  expect(world.engine.workers()).toEqual([]);
   world.state.controller = undefined;
   await worker.shows('\nReady.\n');
   const claim = world.claimOf(worker.seen.output);
@@ -401,26 +406,19 @@ test('a copy restored after a call was cut off never repeats it, and pairing aga
 const revoked = await scenario(async () => {
   const world = await readyWorld('openai');
   const worker = await world.ready('openai');
+  const claim = world.claimOf(worker.seen.output);
   expect(await stop(worker)).toMatchObject({ code: 0 });
+  await gone(world);
   const copy = copyOf(world, 'before-the-revocation');
-  await pairAgain(world);
   const { installationId } = await world.pairing();
   await world.controller.ownerRevokes(installationId!);
   expect(await world.command(['unpair'])).toMatchObject({ code: 0 });
   copy.restore();
-  const older = world.run('openai');
-  await older.shows('Not ready.\n');
-  expect(await stop(older)).toMatchObject({ code: 0 });
-
-  const other = await readyWorld('openai');
-  const last = copyOf(other, 'paired');
-  const pairing = await other.pairing();
-  await other.controller.ownerRevokes(pairing.installationId!);
-  expect(await other.command(['unpair'])).toMatchObject({ code: 0 });
-  last.restore();
-  expect(await other.pairing()).toMatchObject({ state: 'active' });
-  await expectRefused(other, REVOKED);
-  expect([...world.requests, ...other.requests]).toEqual([]);
+  expect(await world.pairing()).toMatchObject({ state: 'active' });
+  const waiting = await world.ask('openai', claim);
+  await expectRefused(world, REVOKED);
+  expect(await world.engine.state(waiting.operationId)).toBe('queued');
+  expect(world.requests).toEqual([]);
 });
 
 test('a copy from before a revocation does not bring the pairing back', () => {
@@ -527,6 +525,7 @@ const tooOld = await scenario(async () => {
   await worker.shows('Not ready.\n');
   await waitUntil(() => asked >= 3, { message: 'the Worker to keep trying' });
   expect(worker.child.exitCode).toBeNull();
+  expect(worker.seen.output).toMatch(/\nNot ready\.\n$/);
 
   // Updated, it serves without another start.
   world.state.controller = undefined;
