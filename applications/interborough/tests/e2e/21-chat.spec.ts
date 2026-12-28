@@ -44,6 +44,8 @@ const upNext = (page: Page) => page.locator('[data-chat-follow-up-drawer]');
 for (const input of ['mouse', 'keyboard'] as const) {
   test(`deleting a chat by ${input} leaves the list alone`, async ({ page, request }) => {
     const threadId = newThreadId('demo:echo');
+    // The list opens another chat when it has one.
+    await runToEnd(request, 'demo:echo', newThreadId('demo:echo'), 'Keep me');
     await runToEnd(request, 'demo:echo', threadId, 'Delete me');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(`/chats/${threadId}`);
@@ -59,7 +61,7 @@ for (const input of ['mouse', 'keyboard'] as const) {
       dialog.getByRole('button', { name: CHAT_COPY.more.deleteDialog.confirm, exact: true }),
     );
 
-    await expect(page).toHaveURL(/\/chats(\?.*)?$/);
+    await expect.poll(() => decodeURIComponent(page.url())).not.toContain(threadId);
     await expect(dialog).toBeHidden();
     await page.evaluate(async () => {
       for (let count = 0; count < 4; count += 1) {
