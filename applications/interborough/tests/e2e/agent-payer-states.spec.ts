@@ -165,7 +165,8 @@ for (const refusal of ['payer not in use', 'agent deleted'] as const) {
       await page.goto(chat);
       await expect(stop).toBeVisible();
       await composer.pressSequentially('And the invoi');
-      expect((await release()).ok()).toBe(true);
+      const released = await release();
+      expect(released.ok()).toBe(true);
       await expect(blocked).toBeVisible();
       await expect(blocked.locator('p')).toBeFocused();
       // "c" alone is the shortcut of a new chat.
