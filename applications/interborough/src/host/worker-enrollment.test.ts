@@ -2139,7 +2139,7 @@ describe('COR-3663: where a Worker’s home stands', () => {
     await client.position(stands);
     const next = newKey();
     await client.rotate(next);
-    expect((await client.position(stands)).status).toBe(404);
+    expect(await pluck(client.position(stands), 'status')).toBe(404);
     client.key = next;
     expect(await pluck(client.position(stands), 'json')).toEqual({ accepted: true });
     expect(await pluck(client.position(at(3)), 'json')).toEqual({ accepted: false });
@@ -2149,12 +2149,12 @@ describe('COR-3663: where a Worker’s home stands', () => {
     const { client, key } = await active();
     const { code, scopeId } = await world().code();
     const unclaimed = peer(world(), scopeId);
-    expect((await unclaimed.position(at(1))).status).toBe(404);
+    expect(await pluck(unclaimed.position(at(1)), 'status')).toBe(404);
     await unclaimed.start(code);
-    expect((await unclaimed.position(at(1))).status).toBe(404);
-    expect((await client.position(at(1), 'take', newKey())).status).toBe(404);
+    expect(await pluck(unclaimed.position(at(1)), 'status')).toBe(404);
+    expect(await pluck(client.position(at(1), 'take', newKey()), 'status')).toBe(404);
     const wrong = { ...client.key, secret: `${client.key.secret}x` };
-    expect((await client.position(at(1), 'take', wrong)).status).toBe(404);
+    expect(await pluck(client.position(at(1), 'take', wrong), 'status')).toBe(404);
     const body = { ...client.destination(), attemptId: client.attemptId, ...at(1), mode: 'take' };
     for (const other of [
       { attemptId: crypto.randomUUID() },
@@ -2166,7 +2166,7 @@ describe('COR-3663: where a Worker’s home stands', () => {
     }
     expect(await kept(world(), key)).toBeNull();
     await world().revoke(client.installationId);
-    expect((await client.position(at(1))).status).toBe(404);
+    expect(await pluck(client.position(at(1)), 'status')).toBe(404);
   });
 
   test('answers 400 to a body or proof the contract does not allow', async () => {
@@ -2197,8 +2197,8 @@ describe('COR-3663: where a Worker’s home stands', () => {
     const stands = at(2);
     await client.position(stands);
     const unavailable = async () => {
-      expect((await client.position(at(3))).status).toBe(503);
-      expect((await client.position(at(3), 'compare')).status).toBe(503);
+      expect(await pluck(client.position(at(3)), 'status')).toBe(503);
+      expect(await pluck(client.position(at(3), 'compare'), 'status')).toBe(503);
     };
     on.seams.failReads = true;
     await unavailable();
@@ -2217,7 +2217,7 @@ describe('COR-3663: where a Worker’s home stands', () => {
     }
     await on.storage().put(key, original);
     on.seams.failWrites = true;
-    expect((await client.position(at(3))).status).toBe(503);
+    expect(await pluck(client.position(at(3)), 'status')).toBe(503);
     on.seams.failWrites = false;
     expect(await kept(on, key)).toMatchObject(stands);
     expect(await refusals(on, client.installationId)).toEqual([]);
@@ -2229,7 +2229,7 @@ describe('COR-3663: where a Worker’s home stands', () => {
     on.seams.loseWrites = 1;
     expect(await pluck(client.position(at(1)), 'json')).toEqual({ accepted: true });
     on.seams.loseWrites = 2;
-    expect((await client.position(at(2))).status).toBe(503);
+    expect(await pluck(client.position(at(2)), 'status')).toBe(503);
   });
 
   test('two hosts on one storage never accept two markers for one count', async () => {
