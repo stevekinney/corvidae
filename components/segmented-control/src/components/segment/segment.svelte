@@ -84,6 +84,9 @@
   );
 
   const multiple = $derived(context.selectionMode === 'multiple');
+  // A chosen option that is disabled still submits with no script, so its input is inert, not
+  // disabled. A disabled control submits nothing.
+  const lockedChoice = $derived(effectiveDisabled && isSelected);
   /** A tab is a link to its panel, so a page with no script reaches it. */
   const tabHref = $derived(
     controls !== undefined && !effectiveDisabled ? `#${controls}` : undefined,
@@ -116,8 +119,7 @@
 
   /** A named choice is a `<label>` over a native input, which a page with no script can change. */
   function handleChoiceClick(event: MouseEvent): void {
-    // The label forwards its click to its input, which would bubble back and toggle again.
-    if (event.target instanceof HTMLInputElement) return;
+    // Which also stops the label forwarding its click to its input.
     event.preventDefault();
     context.toggle(buttonValue);
   }
@@ -258,10 +260,10 @@
       name={context.mounted ? undefined : context.choiceName}
       value={buttonValue}
       checked={isSelected}
-      disabled={effectiveDisabled}
-      inert={context.mounted}
+      disabled={context.controlDisabled || (effectiveDisabled && !lockedChoice)}
+      inert={context.mounted || lockedChoice}
       aria-hidden={context.mounted ? 'true' : undefined}
-      tabindex={context.mounted ? -1 : undefined}
+      tabindex={context.mounted || lockedChoice ? -1 : undefined}
     />
     {@render content()}
   </label>

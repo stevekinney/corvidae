@@ -75,17 +75,16 @@
 
   /** False in the server HTML and until mount. */
   let mounted = $state(false);
-  // What a person chose before the script arrived, read before the template writes its own state
-  // over the native inputs. `undefined` when there is no server HTML to read.
+  // What a person changed before the script arrived, read before the template writes its own state
+  // over the native inputs. An input nobody touched says nothing: the client's value stands.
   const servedStrip = untrack(() => unhydratedElement(id, 'div'));
-  const servedChoices = untrack(() => {
-    const strip = servedStrip;
-    if (strip === null) return undefined;
-    const inputs = strip.querySelectorAll<HTMLInputElement>('.cinder-segmented-control-native');
-    return Array.from(inputs)
-      .filter((input) => input.checked)
-      .map((input) => input.value);
-  });
+  const changedBeforeMount = untrack(() =>
+    Array.from(
+      servedStrip?.querySelectorAll<HTMLInputElement>('.cinder-segmented-control-native') ?? [],
+    )
+      .filter((input) => input.checked !== input.defaultChecked)
+      .map((input) => ({ value: input.value, checked: input.checked })),
+  );
 
   // `overflow="select"` applies to a single-choice radio group: a tab list and a navigation are
   // places, and a multiple selection is many values, which a Select does not hold. Such a control
@@ -318,19 +317,21 @@
   onMount(() => {
     void keepFocus();
     mounted = true;
-    if (servedChoices === undefined) return;
+    if (changedBeforeMount.length === 0) return;
     if (selectionMode !== 'multiple') {
-      const [chosen] = servedChoices;
+      const chosen = changedBeforeMount.find((change) => change.checked)?.value;
       if (chosen !== undefined && !controller.isSelected(chosen)) controller.toggle(chosen);
       return;
     }
+    const added = changedBeforeMount.filter((change) => change.checked);
     if (!(value instanceof SvelteSet)) {
-      if (servedChoices.length > 0) value = new SvelteSet(servedChoices as T[]);
+      if (added.length > 0) value = new SvelteSet(added.map((change) => change.value as T));
       return;
     }
-    const chosen = new Set(servedChoices);
-    for (const entry of Array.from(value)) if (!chosen.has(entry)) value.delete(entry);
-    for (const entry of chosen) value.add(entry as T);
+    for (const change of changedBeforeMount) {
+      if (change.checked) value.add(change.value as T);
+      else value.delete(change.value as T);
+    }
   });
 
   // What the Select shows when the segments do not fit: the same options, read from the segments.
