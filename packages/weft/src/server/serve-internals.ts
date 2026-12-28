@@ -381,6 +381,7 @@ export function buildServerContext(
     operationToWorkflow: new Map(),
     pendingTimers: new Set(),
     deadlineTracker: new DeadlineTracker(),
+    taskHolds: new Map(),
     liveOperationRegistry: createServerOperationRegistry({
       options,
       context: () => context,

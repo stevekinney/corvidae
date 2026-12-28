@@ -41,6 +41,7 @@ import { WorkerDisconnectedEvent } from '../../core/events.ts';
 import { decodeRemoteTaskRecord, taskLedgerKey } from '../../core/task-ledger/task-ledger.ts';
 import type { ServeOptions } from '../index.ts';
 import type { ServerContext } from './context.ts';
+import { forgetTaskHold } from './task-holds.ts';
 import { reassignOrExpireTask } from './task-reconciliation.ts';
 
 export async function runWorkerDisconnectRequeue(
@@ -56,6 +57,7 @@ export async function runWorkerDisconnectRequeue(
   // Remove in-flight tracking synchronously to allow re-dispatch.
   for (const task of inFlightTasks) {
     context.registry.completeTask(task.operationId);
+    forgetTaskHold(context, task.operationId);
     context.deadlineTracker.remove(task.operationId);
   }
 

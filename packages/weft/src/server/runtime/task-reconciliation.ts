@@ -18,20 +18,27 @@ import {
 import {
   decodeRemoteTaskRecord,
   taskLedgerKey,
-  type RemoteTaskBase,
   type RemoteTaskLeased,
   type RemoteTaskQueued,
+  type RemoteTaskRecord,
   type RemoteTaskTerminal,
 } from '../../core/task-ledger/task-ledger.ts';
 import { taskResultDeliveryKey } from '../../core/task-ledger/task-result-delivery.ts';
-import type { ServeOptions, TaskDispatch } from '../index.ts';
+import type { ServeOptions } from '../index.ts';
 import { restoreExtendedDeadlineIfStillActive } from '../runtime-helpers.ts';
 import type { ServerContext } from './context.ts';
 import {
   buildTerminalResolutionWrites,
   tellParkedWorkflow,
 } from './remote-activity-result-bridge.ts';
+import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
 import { scheduleDelayedDispatch } from './task-dispatch.ts';
+import {
+  currentTaskHold,
+  forgetTaskHold,
+  isTaskHeldBy,
+  releaseTaskOfAnotherRun,
+} from './task-holds.ts';
 import {
   isTaskHeartbeatStaleForMetrics,
   recordTaskRequeueMetric,
@@ -107,6 +114,7 @@ export async function reassignOrExpireTask(
   // Worker disconnect forfeits the lease immediately rather than waiting for
   // the deadline to pass — see `RequeueExpiredAttemptInput.skipDeadlineCheck`.
   const skipDeadlineCheck = reason === 'worker-disconnect';
+  const hold = currentTaskHold(context, operationId);
   const result = await commitTaskLedgerTransition(
     options.engine.storage,
     operationId,
@@ -152,8 +160,12 @@ export async function reassignOrExpireTask(
   }
   // A long-poll claim stays tracked until its attempt ends, and a tracked id is refused a second
   // dispatch. Released only once the ledger has retired the attempt: a write that fails leaves
-  // it claimed, and a crash after the write rebuilds the queue from the ledger on restart.
-  context.taskQueue.release(operationId);
+  // it claimed, and a crash after the write rebuilds the queue from the ledger on restart. A run
+  // started again meanwhile has its own task under this id, whose tracking is not this attempt's.
+  if (isTaskHeldBy(context, operationId, hold)) {
+    context.taskQueue.release(operationId);
+    forgetTaskHold(context, operationId);
+  }
   recordWorkerCapacitySaturationMetric(context.metricsCollector, context.registry);
 
   if (result.record.state === 'terminal') {
@@ -178,49 +190,6 @@ export async function reassignOrExpireTask(
 
   const delay = Math.max(0, result.record.availableAt - Date.now());
   scheduleDelayedDispatch(context, options, taskDispatchFromLedgerRecord(record), delay);
-}
-
-/**
- * Reconstruct the `TaskDispatch` a fresh dispatch of this operation would
- * have used, from the durable envelope alone. Shared by expired-lease
- * redispatch ({@link reassignOrExpireTask}) and startup recovery's
- * `queued`-record redispatch (`task-ledger-recovery.ts`) — both cases hand a
- * record back to `dispatchTaskImpl` with no original caller-supplied
- * `TaskDispatch` still in memory. Every `RemoteTaskBase` field
- * `buildRoutingOptions`/`resolveTaskPriority` read at dispatch time
- * (`priority`, `fairShareKey`, sticky affinity) must round-trip here too, or
- * a requeued or recovered task silently loses its original routing intent.
- */
-export function taskDispatchFromLedgerRecord(record: RemoteTaskBase): TaskDispatch {
-  const taskDispatch: TaskDispatch = {
-    operationId: record.operationId,
-    activityName: record.activityName,
-    workflowType: record.workflowType,
-    input: record.input,
-    queue: record.queue,
-    visibilityTimeout: record.visibilityTimeoutMilliseconds,
-    workflowExecutionToken: record.workflowExecutionToken,
-    workflowRevision: record.workflowRevision,
-  };
-  if (record.workflowId !== undefined) {
-    taskDispatch.workflowId = record.workflowId;
-  }
-  if (record.retryPolicy !== undefined) {
-    taskDispatch.retryPolicy = record.retryPolicy;
-  }
-  if (Object.keys(record.headers).length > 0) {
-    taskDispatch.headers = record.headers;
-  }
-  if (record.priority !== undefined) {
-    taskDispatch.priority = record.priority;
-  }
-  if (record.fairShareKey !== undefined) {
-    taskDispatch.fairShareKey = record.fairShareKey;
-  }
-  if (record.stickyWorkflowId !== undefined) {
-    taskDispatch.sticky = true;
-  }
-  return taskDispatch;
 }
 
 /**
@@ -325,6 +294,9 @@ export async function scanExpiredTasks(
         const decoded = decodeRemoteTaskRecord(
           await options.engine.storage.get(taskLedgerKey(operationId)),
         );
+        // The deadline was for a task another run has replaced since: its slot is free.
+        if (decoded !== null) releaseTaskOfAnotherRun(context, decoded);
+        const hold = currentTaskHold(context, operationId);
 
         // COR-230, acceptance criterion 15: a `cancelling` record whose
         // `cancellationDeadline` has passed with no cooperative
@@ -369,9 +341,12 @@ export async function scanExpiredTasks(
             // other way; nothing left to do.
             continue;
           }
-          context.registry.completeTask(operationId);
-          cleanupWorkflowIndex(operationId);
-          context.taskQueue.release(operationId);
+          if (isTaskHeldBy(context, operationId, hold)) {
+            context.registry.completeTask(operationId);
+            cleanupWorkflowIndex(operationId);
+            context.taskQueue.release(operationId);
+            forgetTaskHold(context, operationId);
+          }
           await tellParkedWorkflow(options.engine, settled.record);
           continue;
         }
@@ -415,6 +390,28 @@ export async function scanExpiredTasks(
 }
 
 /**
+ * The record a sweep goes on with. When this server tracks the operation for another run, either the
+ * run was started again on another server or the scan's bytes are older than that tracking: a second
+ * read tells which, and ends the tracking in the first case.
+ */
+async function releaseIfOfAnotherRun(
+  context: ServerContext,
+  options: ServeOptions,
+  scanned: RemoteTaskRecord | null,
+): Promise<RemoteTaskRecord | null> {
+  if (scanned === null) return null;
+  const hold = currentTaskHold(context, scanned.operationId);
+  if (hold === undefined || hold.workflowExecutionToken === scanned.workflowExecutionToken) {
+    return scanned;
+  }
+  const current = decodeRemoteTaskRecord(
+    await options.engine.storage.get(taskLedgerKey(scanned.operationId)),
+  );
+  if (current !== null) releaseTaskOfAnotherRun(context, current);
+  return current;
+}
+
+/**
  * Periodic full-ledger safety net (WFT-23), independent of the in-memory
  * deadline heap `scanExpiredTasks` drains: catches `leased` records whose
  * expiry was never tracked in the heap (written by a peer, or lost to a
@@ -447,7 +444,11 @@ export async function reconcileOrphanedRecords(
       // cannot issue a durable write or delete against a torn-down server.
       if (context.stopping) return;
       try {
-        const decoded = decodeRemoteTaskRecord(value);
+        const decoded = await releaseIfOfAnotherRun(
+          context,
+          options,
+          decodeRemoteTaskRecord(value),
+        );
         if (decoded === null) continue;
         if (decoded.state === 'queued') {
           if (decoded.availableAt <= now)
@@ -475,6 +476,7 @@ export async function reconcileOrphanedRecords(
           context.processingOperations.add(decoded.operationId);
           try {
             context.deadlineTracker.remove(decoded.operationId);
+            const hold = currentTaskHold(context, decoded.operationId);
             const settled = await commitTaskLedgerTransition(
               options.engine.storage,
               decoded.operationId,
@@ -496,9 +498,12 @@ export async function reconcileOrphanedRecords(
               ],
             );
             if (settled.ok) {
-              context.registry.completeTask(decoded.operationId);
-              cleanupWorkflowIndex(decoded.operationId);
-              context.taskQueue.release(decoded.operationId);
+              if (isTaskHeldBy(context, decoded.operationId, hold)) {
+                context.registry.completeTask(decoded.operationId);
+                cleanupWorkflowIndex(decoded.operationId);
+                context.taskQueue.release(decoded.operationId);
+                forgetTaskHold(context, decoded.operationId);
+              }
               await tellParkedWorkflow(options.engine, settled.record);
             }
           } finally {

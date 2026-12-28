@@ -14,6 +14,8 @@ import { decodeRemoteTaskRecord, taskLedgerKey } from '../../core/task-ledger/ta
 import type { ServeOptions } from '../index.ts';
 import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
+import { offerQueuedTaskInBackground } from './task-dispatch.ts';
+import { currentTaskHold, forgetTaskHold, isTaskHeldBy, moveTaskDeadline } from './task-holds.ts';
 import { recordTaskBacklogMetric, recordTaskQueueLatencyMetric } from './task-metrics.ts';
 import {
   authorizeTaskResultForCurrentAttempt,
@@ -67,11 +69,28 @@ export async function markTaskClaimedByLongPollWorker(
 
   // The poll took this hint off the queue, which still tracks the id. A claim that fails must
   // release it, or every sweep skips the task and it is never offered again.
-  const release = () => context.taskQueue.release(task.operationId);
+  const hold = currentTaskHold(context, task.operationId);
+  if (hold !== undefined && hold.workflowExecutionToken !== task.workflowExecutionToken) {
+    // Another run's task took the id between the poll and here.
+    return null;
+  }
+  const release = () => {
+    if (!isTaskHeldBy(context, task.operationId, hold)) return;
+    context.taskQueue.release(task.operationId);
+    forgetTaskHold(context, task.operationId);
+  };
   const result = await commitTaskLedgerTransition(
     options.engine.storage,
     task.operationId,
     (current, now) => {
+      if (current !== null && current.workflowExecutionToken !== task.workflowExecutionToken) {
+        // A run started again under the same workflow ID replaced the task. Its answer would
+        // complete that run with what this hint's input made of it (COR-3676).
+        return {
+          ok: false as const,
+          reason: `operation "${task.operationId}" now belongs to another run`,
+        };
+      }
       if (current === null || current.state !== 'queued') {
         return {
           ok: false as const,
@@ -115,8 +134,14 @@ export async function markTaskClaimedByLongPollWorker(
   });
   if (!result.ok) {
     release();
+    // Whatever refused the claim, the ID may hold a task that is ready: another run's, or this one
+    // again. Does nothing otherwise.
+    offerQueuedTaskInBackground(context, options, task.operationId);
     return null;
   }
+  // The run ended and was started again before this resumed: its task is gone, and what this server
+  // tracks under the ID is the new run's.
+  if (!isTaskHeldBy(context, task.operationId, hold)) return null;
 
   context.deadlineTracker.add({
     operationId: task.operationId,
@@ -165,6 +190,8 @@ export async function markTaskClaimedByLongPollWorker(
     );
   }
 
+  // The events above waited for storage.
+  if (!isTaskHeldBy(context, task.operationId, hold)) return null;
   return {
     workerId: workerSessionId,
     attemptToken,
@@ -378,6 +405,7 @@ export async function handleTaskHeartbeatRequest(
     return Response.json({ ok: true, cancelled: false });
   }
 
+  const hold = currentTaskHold(context, validated.operationId);
   const renewed = await commitTaskLedgerTransition(
     options.engine.storage,
     validated.operationId,
@@ -420,11 +448,7 @@ export async function handleTaskHeartbeatRequest(
     });
   }
 
-  context.deadlineTracker.remove(validated.operationId);
-  context.deadlineTracker.add({
-    operationId: validated.operationId,
-    deadline: renewed.record.leaseDeadline,
-  });
+  moveTaskDeadline(context, validated.operationId, hold, renewed.record.leaseDeadline);
 
   return Response.json({ ok: true, cancelled: false, leaseDeadline: renewed.record.leaseDeadline });
 }

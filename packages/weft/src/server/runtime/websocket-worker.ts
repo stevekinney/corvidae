@@ -20,6 +20,7 @@ import { reportActivityHeartbeatAppliedForTesting } from './activity-heartbeat-t
 import type { ServerContext } from './context.ts';
 import { drainLongPollQueueInBackground } from './long-poll-drain.ts';
 import { withRetry } from './retry.ts';
+import { forgetTaskHold } from './task-holds.ts';
 import type { TaskLedgerCompletionInput } from './task-ledger-completion.ts';
 import { recordWorkerCapacitySaturationMetric } from './task-metrics.ts';
 import { applyWorkerTaskResult } from './task-result-application.ts';
@@ -410,6 +411,7 @@ function onTaskResultMessage(
   }
 
   context.registry.completeTask(operationId);
+  forgetTaskHold(context, operationId);
   context.deadlineTracker.remove(operationId);
   cleanupWorkflowIndex(operationId);
   recordWorkerCapacitySaturationMetric(context.metricsCollector, context.registry);

@@ -179,7 +179,13 @@ describe('drainLongPollQueue', () => {
   }
 
   function hint(operationId: string): PendingTask {
-    return { operationId, activityName: ACTIVITY, input: null, attempt: 1 };
+    return {
+      operationId,
+      activityName: ACTIVITY,
+      input: null,
+      attempt: 1,
+      workflowExecutionToken: 'token-1',
+    };
   }
 
   it('discards a hint whose ledger record is no longer queued', async () => {

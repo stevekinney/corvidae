@@ -57,8 +57,10 @@ import {
 } from '../../core/task-ledger/task-ledger.ts';
 import type { ServeOptions } from '../index.ts';
 import type { ServerContext } from './context.ts';
+import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
 import { scheduleDelayedDispatch } from './task-dispatch.ts';
-import { reassignOrExpireTask, taskDispatchFromLedgerRecord } from './task-reconciliation.ts';
+import { holdTask } from './task-holds.ts';
+import { reassignOrExpireTask } from './task-reconciliation.ts';
 
 /**
  * Rebuilds the workflow→operations reverse index for a single recovered
@@ -105,6 +107,7 @@ function rehydrateWorkerOwnership(
     record.attemptToken,
     record.workflowRevision,
   );
+  holdTask(context, record.operationId, record.workflowExecutionToken);
   // assignTask's `visibilityTimeout` parameter doubles as the stored task's
   // future heartbeat-extension duration — passing the shortened `remaining`
   // above would permanently shrink every later extension. Patch it back to

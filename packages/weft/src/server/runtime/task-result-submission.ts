@@ -10,13 +10,13 @@ import {
   type RemoteTaskRecord,
 } from '../../core/task-ledger/task-ledger.ts';
 import type { ServeOptions } from '../index.ts';
-import type { TaskResult } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
+import { releaseLongPollAttempt } from './long-poll-release.ts';
+import { currentTaskHold } from './task-holds.ts';
 import type {
   TaskLedgerCompletionFailureReason,
   TaskResultDisposition,
 } from './task-ledger-completion.ts';
-import { recordTaskBacklogMetric } from './task-metrics.ts';
 import { applyWorkerTaskResult } from './task-result-application.ts';
 import {
   authorizeTaskResultForCurrentAttempt,
@@ -212,27 +212,6 @@ function isLongPollCompletionAuthorized(
 }
 
 /**
- * Release what a long-poll claim holds once its attempt is over: the task
- * queue's tracking of the id and the registry's in-flight entry (the worker's
- * slot), as the WebSocket transport does for every result. A dead letter is not
- * a delivered result, so the queue is released without `complete()`, which
- * would signal a completion to whatever waits on the task.
- */
-function releaseLongPollAttempt(
-  context: ServerContext,
-  disposition: TaskResultDisposition,
-  result: TaskResult,
-): void {
-  if (disposition === 'dead-lettered') {
-    context.taskQueue.release(result.operationId);
-  } else {
-    context.taskQueue.complete(result);
-  }
-  context.registry?.completeTask(result.operationId);
-  recordTaskBacklogMetric(context.metricsCollector, context.taskQueue);
-}
-
-/**
  * Apply a validated task result through the shared result-application
  * implementation (`applyWorkerTaskResult`, COR-240 acceptance criterion 12),
  * then update the in-memory bookkeeping the durable write does not own —
@@ -248,6 +227,7 @@ async function applyTaskResult(
   | { ok: false; reason: string; reasonCode?: TaskLedgerCompletionFailureReason }
 > {
   const { operationId, status, value, error } = result;
+  const hold = currentTaskHold(context, operationId);
 
   const applied = await applyWorkerTaskResult(
     options,
@@ -269,9 +249,7 @@ async function applyTaskResult(
     };
   }
 
-  // No further heartbeat/visibility extension will arrive, dead letter or not.
-  context.deadlineTracker.remove(operationId);
-  releaseLongPollAttempt(context, applied.disposition, { operationId, status, value, error });
+  releaseLongPollAttempt(context, applied.disposition, { operationId, status, value, error }, hold);
 
   return { ok: true, disposition: applied.disposition };
 }
@@ -355,6 +333,7 @@ async function applyOversizedTaskResult(
   result: ValidatedTaskResult,
   payloadError: NonNullable<ReturnType<typeof taskResultPayloadSizeError>>,
 ): Promise<void> {
+  const hold = currentTaskHold(context, result.operationId);
   const rejected = await applyWorkerTaskResult(
     options,
     context.metricsCollector,
@@ -369,12 +348,12 @@ async function applyOversizedTaskResult(
   // Release before the history write: a retry committed once the dead letter
   // is durable is dispatched at once, and is refused while the id is held.
   if (rejected.ok) {
-    context.deadlineTracker.remove(result.operationId);
-    releaseLongPollAttempt(context, rejected.disposition, {
-      operationId: result.operationId,
-      status: 'failed',
-      error: payloadError.message,
-    });
+    releaseLongPollAttempt(
+      context,
+      rejected.disposition,
+      { operationId: result.operationId, status: 'failed', error: payloadError.message },
+      hold,
+    );
   }
   await recordLongPollDelivery(
     options,

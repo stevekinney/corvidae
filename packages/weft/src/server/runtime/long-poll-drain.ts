@@ -24,9 +24,10 @@ import { decodeRemoteTaskRecord, taskLedgerKey } from '../../core/task-ledger/ta
 import type { ServeOptions } from '../index.ts';
 import type { PendingTask } from '../task-queue-types.ts';
 import type { ServerContext } from './context.ts';
-import { dispatchTaskImpl } from './task-dispatch.ts';
+import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
+import { dispatchTaskImpl, offerQueuedTask } from './task-dispatch.ts';
+import { currentTaskHold, holdTask } from './task-holds.ts';
 import { recordTaskBacklogMetric } from './task-metrics.ts';
-import { taskDispatchFromLedgerRecord } from './task-reconciliation.ts';
 
 /**
  * Start a drain of `queue` without waiting for it. Message handlers call this:
@@ -106,6 +107,13 @@ async function moveOneHint(
     // is no longer `queued` was cancelled or claimed by another route, so
     // there is nothing left to deliver.
     if (record === null || record.state !== 'queued') return true;
+    if (record.workflowExecutionToken !== withdrawn.task.workflowExecutionToken) {
+      // A run started again under the same workflow ID replaced the task. Offer that one, and
+      // never put the old hint back.
+      skipped.add(operationId);
+      await offerQueuedTask(context, options, operationId);
+      return true;
+    }
     dispatched = await dispatchTaskImpl(context, options, taskDispatchFromLedgerRecord(record), {
       redispatch: true,
       longPollFallback: false,
@@ -118,7 +126,16 @@ async function moveOneHint(
   // The worker's room went to another dispatch first, the claim lost a race,
   // or the task is not claimable yet. The hint goes back where it was, and a
   // later trigger retries it.
-  context.taskQueue.restorePending(withdrawn);
+  const { workflowExecutionToken } = withdrawn.task;
+  const hold = currentTaskHold(context, operationId);
+  if (hold !== undefined && hold.workflowExecutionToken !== workflowExecutionToken) {
+    // A run started again meanwhile has the ID, and this server already tracks its task.
+    skipped.add(operationId);
+    return true;
+  }
+  if (context.taskQueue.restorePending(withdrawn)) {
+    holdTask(context, operationId, workflowExecutionToken);
+  }
   recordTaskBacklogMetric(context.metricsCollector, context.taskQueue);
   skipped.add(operationId);
   return true;
