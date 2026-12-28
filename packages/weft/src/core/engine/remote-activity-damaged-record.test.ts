@@ -174,7 +174,7 @@ for (const [kind, damaged] of Object.entries(damages)) {
       });
     }
 
-    it('leaves none of its history to the task that replaces it, and all of another task’s', async () => {
+    it('leaves none of its history to the task that replaces it, and that of another task alone', async () => {
       const storage = new MemoryStorage();
       const engine = open(storage);
       const server = serve({

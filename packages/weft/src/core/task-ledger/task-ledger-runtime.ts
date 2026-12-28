@@ -135,6 +135,18 @@ export type ReplaceableTask = Readonly<{
   historyKeys: () => Promise<readonly string[]>;
 }>;
 
+/** What a commit deletes beside the record it writes: rows only when it replaces `replaceable`. */
+async function replacedHistoryDeletes(
+  rawExisting: Uint8Array | null,
+  current: RemoteTaskRecord | null,
+  replaceable: ReplaceableTask | undefined,
+): Promise<BatchOperation[]> {
+  // Only an accepted replacement has bytes and yet no record.
+  if (rawExisting === null || current !== null || replaceable === undefined) return [];
+  const keys = await replaceable.historyKeys();
+  return keys.map((key) => ({ type: 'delete', key }));
+}
+
 /**
  * Read the current ledger record, apply `transitionFn`, and commit the
  * result with `expectedValue` set to the exact bytes just read — CAS by raw
@@ -226,10 +238,7 @@ export async function commitTaskLedgerTransition<T extends RemoteTaskRecord>(
         ? []
         : await buildAdditionalWrites(current, result.nextRecord, now);
 
-    // Only the replacement of the unreadable record gets here with bytes and no record.
-    const replacesTask = rawExisting !== null && current === null && replaceable !== undefined;
-    const replacedHistory = replacesTask ? await replaceable.historyKeys() : [];
-
+    const replacedHistory = await replacedHistoryDeletes(rawExisting, current, replaceable);
     const binding = createdEntryBinding(current, result.nextRecord);
     const committed = await storageConditionalBatch(
       storage,
@@ -241,7 +250,7 @@ export async function commitTaskLedgerTransition<T extends RemoteTaskRecord>(
       ],
       [
         { type: 'put', key, value: encodeRemoteTaskRecord(result.nextRecord) },
-        ...replacedHistory.map((row) => ({ type: 'delete', key: row }) as const),
+        ...replacedHistory,
         ...additionalWrites,
         ...binding.operations,
       ],
