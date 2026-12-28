@@ -2,7 +2,7 @@
 
 ## Pattern
 
-Repeatable approval unit rendered as an `<article>` with native button controls. The component is presentational: it never executes the operation and only calls `onResolve` when the user activates an explicit action. Nested content uses plain headings instead of labelled sections, so a queue of many approval cards adds no landmarks to the page.
+Repeatable approval unit rendered as an `<article>` with native button and `<details>` controls. The component is presentational: it never executes the operation and only calls `onResolve` when the user activates an explicit action. Nested content uses plain headings instead of labelled sections, so a queue of many approval cards adds no landmarks to the page.
 
 ## Roles names states
 
@@ -11,9 +11,9 @@ Repeatable approval unit rendered as an `<article>` with native button controls.
 | Root `<article>` | `article` | Heading text, for example `Approval required for deploy-cloud` | `data-cinder-state`, `data-cinder-risk` |
 | Header status | text + `StatusDot` | State label such as `Expired` or `Unavailable` | Shown for anything but an answerable pending approval |
 | Risk glyph | `img` (`tabindex="0"` in the `card` layout) | Risk label, e.g. `High risk` (via `aria-label`) | `Tooltip` shows the same label on hover/focus in the `card` layout; the muted risk word is also written in text |
-| Input (`row`, `decision`) | disclosure button, then `group` of a definition list | `Input` (or `inputLabel`) | Closed initially; opening reveals the `DescriptionList` grid, each term over its value in argument order |
+| Input (`row`, `decision`) | `<summary>` of a `<details>`, then `group` of a definition list | `Input` (or `inputLabel`) | Closed initially; opening reveals the `DescriptionList` grid, each term over its value in argument order. With no script, every row |
 | Show all (`row`, `decision`) | button | `Show all <count>`, then `Show less` | Only with more than four pairs; `aria-expanded`, `aria-controls` the rows past the first four |
-| Arguments toggle (`card`) | button | `Arguments` (or `inputLabel`) and the summary pairs | Collapsed by default; `aria-expanded`, `aria-controls` the disclosed region |
+| Arguments toggle (`card`) | `<summary>` of a `<details>` | `Arguments` (or `inputLabel`) and the summary pairs | Collapsed by default; the browser reports open or closed, with no `aria-expanded` or `aria-controls` |
 | Touched file | list item | The path, read whole | The file glyph is decorative (`aria-hidden`); the copy button is named `Copy path <path>` |
 | Add note | button | `Add note` | Opens the `Note` textarea and moves focus into it; the button leaves, and the field stays open until the request changes |
 | Allow checkbox | checkbox | `Allow <tool> for <scope>` | Rendered only when `rememberScope` is set |
@@ -21,11 +21,12 @@ Repeatable approval unit rendered as an `<article>` with native button controls.
 | Action group | `group` | `Approval actions` | Rendered only while actionable and `onResolve` is wired |
 | Action buttons | button | Visible button text | `Approve with edits` is a disclosure with `aria-expanded` |
 | Edited arguments textarea | textbox | `Edited arguments JSON` | `aria-invalid` and `role="alert"` error text when JSON is invalid |
-| Details | button + panel | `Details` | Collapsed by default; holds sandbox, environment, and request metadata |
+| Details | `<summary>` of a `<details>` | `Details` | Collapsed by default; holds sandbox, environment, and request metadata |
+| Why, receipt details, what the source said | `<summary>` of a `<details>` | Visible summary text | Collapsed by default; the source's words are cut to one line until opened |
 
 ## Keyboard
 
-All approval actions are native buttons and follow browser keyboard behavior. Activating `Approve with edits` reveals the JSON editor and moves focus into the textarea; the button reflects the panel with `aria-expanded`. The component does not add roving focus, global shortcuts, or key handlers.
+All approval actions are native buttons and every disclosure is a native `<summary>`; both follow browser keyboard behavior, and the disclosures open with no script. Activating `Approve with edits` reveals the JSON editor and moves focus into the textarea; the button reflects the panel with `aria-expanded`. The component does not add roving focus, global shortcuts, or key handlers.
 
 ## Heading structure
 

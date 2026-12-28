@@ -129,11 +129,11 @@ A row that cannot load its details passes `error`: it keeps its status, title an
 
 ### Group row
 
-Pass `details` to make a collapsed group row (the missed runs under Today on Runs). The row is not a link: a "Show" / "Hide" button at the right of line one reveals `details` beneath the row, aligned with the title, and `expanded` is bindable. Set `expandLabel` and `collapseLabel` to change the words.
+Pass `details` to make a collapsed group row (the missed runs under Today on Runs). The row is not a link: a "Show" / "Hide" trigger at the right of line one reveals `details` beneath the row, aligned with the title, and `expanded` is bindable. The trigger is the `<summary>` of a native `<details>`, so it opens on a page that never hydrates; in a `row` with a time, the whole time cell is the trigger. The details themselves are drawn after line two, outside that `<details>`. Set `expandLabel` and `collapseLabel` to change the words.
 
 A group row is tinted whether it is open or shut, so it reads as a different kind of row among its neighbours; open, it shows all of line two. Pass `tone="warning"` for the amber of something that did not happen.
 
-Pass `groupLayout="band"` for the missed runs among one schedule's runs: one line with the status dot outside a tinted band that holds a chevron, the bold title, muted text and the toggle label at the right (`expandLabel="Show each"`). The whole band is the button, so a click anywhere on it opens the details.
+Pass `groupLayout="band"` for the missed runs among one schedule's runs: one line with the status dot outside a tinted band that holds a chevron, the bold title, muted text and the toggle label at the right (`expandLabel="Show each"`). The whole band is the trigger, so a click anywhere on it opens the details.
 
 ### Selected row
 
