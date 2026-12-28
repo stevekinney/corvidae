@@ -1,7 +1,7 @@
 {
   "issue": "COR-3664",
   "branch": "steve/cor-3664-approval-owner",
-  "checkedAt": "97c290910f931767bd263f455a9cd9c7df5bb73e",
+  "checkedAt": "a9aa882bd937afe1402448a32ec8542d6428cbb1",
   "briefVersion": "2cf455a624d3",
   "status": "READY",
   "criteria": [
@@ -58,7 +58,7 @@
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: what cancels a waiting call and what does not, also for one asked after its agent is unshared"
+      "evidence": "applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: what cancels a waiting call and what does not, also for one asked after its agent is unshared, and by maintenance once the last key has expired; packages/bureau/src/approval-authority.test.ts exit 0: two Bureaus on one storage"
     },
     {
       "id": "AC12",
@@ -93,7 +93,7 @@
     {
       "id": "AC18",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/routes/reviews/reviews-time-and-asker.test.ts and components/approval-card/src/components/approval-card/approval-card-detail.test.ts exit 0: 23 hours, 59 minutes, 12 seconds and past the end, at 320 and 1280 px"
+      "evidence": "applications/interborough/src/routes/reviews/reviews-time-and-asker.test.ts and components/approval-card/src/components/approval-card/approval-card-detail.test.ts exit 0: 23 hours, 59 minutes, 12 seconds, the end while the page is open, and the address of one whose time is up, at 320 and 1280 px"
     },
     {
       "id": "AC19",
@@ -103,12 +103,12 @@
     {
       "id": "AC20",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/routes/reviews/reviews-time-and-asker.test.ts exit 0: the note's words; applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: the agent reads the note of a denial once the caller writes again, and each end is a completed task"
+      "evidence": "applications/interborough/src/routes/reviews/reviews-time-and-asker.test.ts exit 0: the note's words; applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: the agent reads the note of a denial once the remote agent writes again, and each end is a completed task"
     },
     {
       "id": "AC21",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/run-starter.test.ts exit 0: a schedule and a goal that a key edits ask for approval, whoever edits them afterward"
+      "evidence": "packages/bureau/src/run-starter.test.ts exit 0: a schedule and a goal that a key edits ask for approval, whoever edits them afterward; packages/bureau/src/words-sent-to-a-run.test.ts exit 0: a run that takes text from a key asks, through a stop, a retry, a fork and a continued turn; applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: the same on the real host; typecheck exit 0: a start that leaves out how it begins does not compile"
     }
   ]
 }
