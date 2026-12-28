@@ -100,6 +100,20 @@ describe('exposeCutTitle', () => {
     restore();
   });
 
+  test('a cut value holding a native disclosure anchors to its summary, not a second stop', async () => {
+    const restore = stubCutLayout(true);
+    const instance = createCutText();
+    const node = document.createElement('span');
+    node.innerHTML = '<details><summary>More</summary>Inside</details>';
+    document.body.append(node);
+    const cleanup = instance.attach(node);
+    await Promise.resolve();
+    expect(instance.trigger?.localName).toBe('summary');
+    expect(instance.tabbable).toBe(false);
+    if (typeof cleanup === 'function') cleanup();
+    restore();
+  });
+
   test('counts a line clamp as cut', async () => {
     const { exposeCutTitle } = await import('./cut-text.svelte.ts');
     const restore = stubCutLayout(true);

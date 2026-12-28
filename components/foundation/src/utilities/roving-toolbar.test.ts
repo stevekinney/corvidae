@@ -172,11 +172,15 @@ describe('createRovingToolbar', () => {
   });
 
   test('skips what a closed details holds, nested ones included', () => {
-    const { controller } = mountToolbar(
-      '<details><summary>More</summary><button id="x">X</button><details open><summary>Nested</summary><button id="y">Y</button></details></details><button id="b">B</button>',
+    const { root } = mountToolbar(
+      '<details><summary id="s">More</summary><button id="x">X</button><details open><summary>Nested</summary><button id="y">Y</button></details></details><button id="b">B</button>',
     );
+    const summary = root.querySelector<HTMLElement>('#s')!;
+    summary.focus();
 
-    expect(controller.firstEnabledItem()?.id).toBe('b');
+    keydown(summary, 'ArrowRight');
+
+    expect(document.activeElement?.id).toBe('b');
   });
 
   test('ignores the cross-axis arrow keys for each orientation', () => {
@@ -215,5 +219,21 @@ describe('createRovingToolbar', () => {
     expect(ROVING_TOOLBAR_MUTATION_OPTIONS.attributeFilter).toEqual(
       expect.arrayContaining(['disabled', 'aria-disabled', 'hidden', 'inert', 'aria-hidden']),
     );
+    // A `<details>` opening or closing changes what inside it takes focus (COR-3656).
+    expect(ROVING_TOOLBAR_MUTATION_OPTIONS.attributeFilter).toContain('open');
+  });
+
+  test('arrows reach the summary of a native disclosure and skip what a closed one holds', () => {
+    const { root } = mountToolbar(
+      '<button id="a">A</button><details><summary id="s">More</summary><a href="#x">X</a></details><button id="c">C</button>',
+    );
+    const a = root.querySelector<HTMLElement>('#a')!;
+    const summary = root.querySelector<HTMLElement>('#s')!;
+    a.focus();
+
+    keydown(a, 'ArrowRight');
+    expect(document.activeElement === summary).toBe(true);
+    keydown(summary, 'ArrowRight');
+    expect(document.activeElement?.id).toBe('c');
   });
 });

@@ -319,7 +319,9 @@
     const row = rowElementFor(rowKey);
     const control =
       row?.querySelector<HTMLElement>('.cinder-selectable-row__primary') ??
-      row?.querySelector<HTMLElement>('a[href], button:not(:disabled)') ??
+      row?.querySelector<HTMLElement>(
+        'details > summary:first-of-type, a[href], button:not(:disabled)',
+      ) ??
       // A table row that opens on Enter takes focus itself.
       (row?.hasAttribute('tabindex') ? row : null);
     control?.focus();

@@ -134,7 +134,7 @@
     return (
       target instanceof Element &&
       !!target.closest(
-        'button, a, input, textarea, select, [contenteditable="true"], [role="button"], [role="link"]',
+        'summary, button, a, input, textarea, select, [contenteditable="true"], [role="button"], [role="link"]',
       )
     );
   }

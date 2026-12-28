@@ -70,7 +70,7 @@
   }
 
   const FOCUSABLE_SELECTOR =
-    'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
+    'details > summary:first-of-type, button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
   function findFirstFocusable(container: HTMLElement | undefined | null): HTMLElement | null {
     if (!container) return null;

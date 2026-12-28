@@ -57,6 +57,7 @@ export const ROVING_TOOLBAR_MUTATION_OPTIONS: {
     'disabled',
     'hidden',
     'inert',
+    'open',
     'style',
     'type',
   ],
@@ -65,6 +66,7 @@ export const ROVING_TOOLBAR_MUTATION_OPTIONS: {
 type EditableElement = HTMLInputElement | HTMLTextAreaElement | HTMLElement;
 
 const FOCUSABLE_SELECTOR = [
+  'details > summary:first-of-type',
   'button',
   'a[href]',
   'input',

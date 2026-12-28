@@ -108,7 +108,7 @@ export interface FocusRegionNavigator {
  * Matches interactive elements that can receive keyboard focus.
  */
 const FOCUSABLE_SELECTOR =
-  'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  'details > summary:first-of-type, button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /**
  * Create a focus region navigator for F6 landmark navigation.

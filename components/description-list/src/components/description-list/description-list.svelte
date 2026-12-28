@@ -125,7 +125,7 @@
     // The editor takes focus so the keyboard is where the reader is looking.
     editorShell
       ?.querySelector<HTMLElement>(
-        'input:not([disabled]), select:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        'details > summary:first-of-type, input:not([disabled]), select:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
       )
       ?.focus();
   }

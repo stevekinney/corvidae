@@ -238,7 +238,7 @@
   // ---------------------------------------------------------------------------
 
   const INTERACTIVE_SELECTOR =
-    'button, a, input, select, textarea, [role="button"], [role="menuitem"], [role="checkbox"], [contenteditable]';
+    'summary, button, a, input, select, textarea, [role="button"], [role="menuitem"], [role="checkbox"], [contenteditable]';
 
   function isInteractiveDescendant(target: EventTarget | null): boolean {
     if (!(target instanceof Element)) return false;

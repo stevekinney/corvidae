@@ -21,13 +21,14 @@
   import { bannerPresetCopy, type BannerPreset } from './banner-presets.ts';
   import RelativeTime from '@lostgradient/relative-time/components/relative-time/relative-time.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { isInsideClosedDetails } from '@lostgradient/foundation/utilities/focus.ts';
   import { statusGlyph } from '@lostgradient/foundation/utilities/status-glyph.ts';
   import '@lostgradient/foundation/components/_dismiss-button.css';
   import '@lostgradient/foundation/components/_status-surface.css';
   import './banner.css';
 
   const FOCUSABLE_SELECTOR =
-    'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    'details > summary:first-of-type, button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
   /** The tone, accessible name, glyph and retry prominence each preset fixes. */
   const PRESETS: Record<
@@ -131,7 +132,8 @@
         !bannerElement.contains(element) &&
         !element.hidden &&
         element.getAttribute('aria-hidden') !== 'true' &&
-        !element.closest('[hidden], [inert], [aria-hidden="true"]'),
+        !element.closest('[hidden], [inert], [aria-hidden="true"]') &&
+        !isInsideClosedDetails(element),
     );
 
     const next = candidates.find((element) =>

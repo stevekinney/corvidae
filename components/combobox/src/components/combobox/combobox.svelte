@@ -828,7 +828,8 @@
   // inside it, the retry button and footer links, still take focus.
   function handlePanelMousedown(event: MouseEvent): void {
     const target = event.target;
-    if (target instanceof Element && target.closest('input, button, a, select, textarea')) return;
+    if (target instanceof Element && target.closest('input, button, a, select, textarea, summary'))
+      return;
     event.preventDefault();
   }
 
