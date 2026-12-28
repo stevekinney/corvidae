@@ -7,7 +7,7 @@
  * address need no such step. The move alone takes no access away, which one test here shows.
  */
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
-import { waitUntil } from '@lostgradient/testing/wait-until';
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test';
 
 import {
@@ -95,6 +95,12 @@ async function twoHosts() {
   return { ...shared, own: await pairedPeer(shared.a, 'local') };
 }
 
+/** Offers every waiting task again at these hosts, and leaves time for one to be claimed or sent. */
+async function sweep(...worlds: readonly { tick: (every: number) => void }[]): Promise<void> {
+  for (const world of worlds) world.tick(60_000);
+  await quietFor(100);
+}
+
 /** A Worker connected until the test ends. */
 async function connected(world: World, own: Peer, execute: () => Promise<unknown> = async () => 1) {
   const held = await connectedWorker(world, own, execute);
@@ -161,7 +167,7 @@ describe('a claim', () => {
 
     const task = await queueTask(a, queueOf(own.installationId));
     await dropped();
-    for (const world of [a, b]) world.tick(60_000);
+    await sweep(a, b);
     // Another host's own task for the Worker is no more sent than this one's.
     const other = await queueTask(b, queueOf(own.installationId));
     expect([await taskState(a, task), await taskState(a, other)]).toEqual(['queued', 'queued']);
@@ -174,7 +180,7 @@ describe('a claim', () => {
     await a.revoke(own.installationId, 'local');
     await waitUntil(() => !worker.connected);
     const task = await queueTask(a, queueOf(own.installationId));
-    for (const world of [a, b]) world.tick(60_000);
+    await sweep(a, b);
     expect(await taskState(b, task)).toBe('queued');
     expect(tasks.sent).toBe(0);
   });
@@ -194,6 +200,7 @@ describe('a claim', () => {
     a.tick(60_000);
     await queueTask(a, queueOf(own.installationId));
     await dropped();
+    await sweep(a);
     expect(await taskState(a, operationId)).toBe('queued');
     expect(tasks.sent).toBe(0);
   });
@@ -378,26 +385,8 @@ describe('an identifier', () => {
     await refused(b, early);
   });
 
-  test('whose program leaves during the check is not registered', async () => {
-    const { b } = await twoHosts();
-    const workerId = crypto.randomUUID();
-    const check = b.seams.hold('read', 'pairing:');
-    const caller = program(b, { queue: 'default', workerId, buildId: 'left-too-early' });
-    const outcome = rejectionOf(caller.connect());
-    await check.entered;
-    caller[Symbol.dispose]();
-    expect(await outcome).toBeInstanceOf(Error);
-    // Its socket closed at the server too, so a later program's registration is after that.
-    using next = program(b, { queue: 'default', workerId: 'the-next-program' });
-    await next.connect();
-    check.release();
-    using last = program(b, { queue: 'default', workerId: crypto.randomUUID() });
-    await last.connect();
-    expect(b.host().server.registry.getWorker(workerId)).toBeUndefined();
-    let deployments = '';
-    for await (const [key] of b.storage().scan('')) deployments += `${key}\n`;
-    expect(deployments).not.toContain('left-too-early');
-  });
+  // A program that leaves during the check is in Weft's `task-commit-guard.test.ts`, which can see
+  // the server's own side of the socket.
 
   test('of a long-poll session is the server’s, never a paired one', async () => {
     const { b, own } = await twoHosts();
