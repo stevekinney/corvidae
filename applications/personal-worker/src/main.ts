@@ -53,6 +53,21 @@ const exitCode = await runCommandLine(Bun.argv.slice(2), {
       inspect: inspectPath,
     },
   },
+  // The only place the real `launchctl` is named. Every other caller supplies its own.
+  service: {
+    platform: process.platform,
+    userId: process.getuid?.() ?? -1,
+    accountHomeDirectory: () => userInfo().homedir,
+    program: Bun.main,
+    findBun: () => Bun.which('bun'),
+    launchctl: (argumentList) =>
+      Bun.spawn(['/bin/launchctl', ...argumentList], {
+        stdin: 'ignore',
+        stdout: 'ignore',
+        stderr: 'ignore',
+      }).exited,
+    wait: (milliseconds) => Bun.sleep(milliseconds),
+  },
   writeOutput: (text) => {
     const written = new Promise<void>((resolve, reject) => {
       process.stdout.write(text, (error) => (error ? reject(error) : resolve()));

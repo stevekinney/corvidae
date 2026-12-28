@@ -11,7 +11,7 @@ import { homedir } from 'node:os';
 import { endProcess, runCommandLine } from './command-line.ts';
 import { createCredentialInput, startDeadline } from './credential-input.ts';
 import { bypassProxyForLoopback } from './environment-configuration.ts';
-import { personalMachine } from './worker.test-support.ts';
+import { noServiceManager, personalMachine } from './worker.test-support.ts';
 
 const [server, ...argumentList] = Bun.argv.slice(2);
 
@@ -45,6 +45,7 @@ const exitCode = await runCommandLine(argumentList, {
     },
     probes: personalMachine,
   },
+  service: noServiceManager,
   writeOutput: (text) => void process.stdout.write(text),
   writeError: (text) => process.stderr.write(text),
 });

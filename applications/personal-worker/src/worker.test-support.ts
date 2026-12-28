@@ -10,6 +10,7 @@ import {
 import { runCommandLine, type CommandLineDependencies } from './command-line.ts';
 import type { HostProbes } from './host-profile.ts';
 import type { ProcessTable } from './instance-guard.ts';
+import type { ServiceManager } from './service.ts';
 
 const made: string[] = [];
 
@@ -61,6 +62,19 @@ export const personalMachine: HostProbes = {
   },
 };
 
+/** For every command but `service`: no test reaches the real service manager by leaving one out. */
+export const noServiceManager: ServiceManager = {
+  platform: 'darwin',
+  userId: 0,
+  accountHomeDirectory: () => {
+    throw new Error('This test stands in no service manager.');
+  },
+  program: '',
+  findBun: () => null,
+  launchctl: () => Promise.reject(new Error('This test stands in no service manager.')),
+  wait: () => Promise.resolve(),
+};
+
 /** Runs the command in process and collects what it did. */
 export async function invoke(
   argumentList: readonly string[],
@@ -96,6 +110,7 @@ export async function invoke(
     writeError: (text) => {
       errors += text;
     },
+    service: noServiceManager,
     ...overrides,
   });
   return { code, output, errors, requests, userHome };
