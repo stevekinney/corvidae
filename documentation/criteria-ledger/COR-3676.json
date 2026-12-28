@@ -1,7 +1,7 @@
 {
   "issue": "COR-3676",
   "branch": "steve/cor-3676-restarted-run-tasks",
-  "checkedAt": "24eebbdd33f2ff8dcf3a63dd5d897aea6760851b",
+  "checkedAt": "a6f0e325b6a85f58a121bbb63b948020a5f409a2",
   "briefVersion": "84c1862714c1",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "restarted-run-tasks.test.ts: \"offers the new task at once when the old one was waiting, claimed, being answered, canceled\", with a Worker that has one slot; task-holds.test.ts: \"offers the new task at its reconciliation sweep, and frees the old slot\" for the other server"
+      "evidence": "restarted-run-tasks.test.ts: \"offers the new task at once when the old one was waiting, claimed, being answered, canceled\", with a Worker that has one slot; task-holds.test.ts: \"offers the new task at its reconciliation sweep, and frees the old slot\" for the other server, and \"leaves the new task to its Worker\" when a ledger read returns an older task"
     },
     {
       "id": "AC3",
