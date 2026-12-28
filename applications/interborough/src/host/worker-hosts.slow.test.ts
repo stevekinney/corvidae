@@ -47,10 +47,8 @@ describe.skipIf(database === null)('a paired Worker, over one database and one b
       server,
       `worker-hosts/${crypto.randomUUID()}`,
     );
-    // Hosts on one storage are one workspace.
-    const options = { solo: true, environment, host: { workspaceId: crypto.randomUUID() } };
-    a = await createWorld(options);
-    b = await createWorld(options);
+    a = await createWorld({ solo: true, environment });
+    b = await createWorld({ solo: true, environment });
   });
 
   afterEach(async () => {

@@ -279,7 +279,8 @@ export async function createWorld(options: WorldOptions = {}) {
     const services = createDefaultRuntimeServices();
     running = await startHost({
       environment: { INTERBOROUGH_HOME: home, ...options.environment },
-      workspaceId,
+      // A host on a shared database and bucket reads its workspace from there, not from this home.
+      ...(options.environment?.['INTERBOROUGH_DATABASE_URL'] === undefined ? { workspaceId } : {}),
       port,
       plugins: [],
       buildDirectory,
