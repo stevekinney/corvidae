@@ -286,9 +286,11 @@ class World {
       ) {
         await this.answer(holder);
         await this.settle();
-      } else {
-        this.clock += LEASE_AND_GRACE;
+        const answered = await this.servers[0]!.stored();
+        if (answered?.state !== 'leased') continue;
+        // Its Worker has left, so only the lease can end this attempt.
       }
+      this.clock += LEASE_AND_GRACE;
     }
     this.fail('the task never ends');
   }
