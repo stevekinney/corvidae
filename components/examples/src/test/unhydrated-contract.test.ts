@@ -338,6 +338,16 @@ describe('words outside a closed <details>', () => {
     expect(judged(component(`${summary}<p style="display: none">Body</p>`))).toEqual(hidden);
   });
 
+  test('are reported inside a <details> whose opening leaves them hidden', () => {
+    const inside = '<details><summary>Show</summary><p style="display: none">Body</p></details>';
+    expect(judged(component(inside))).toEqual(hidden);
+  });
+
+  test('pass inside a <details> whose opening shows them', () => {
+    const inside = '<details><summary>Show</summary><p>Body</p></details>';
+    expect(judged(component(inside))).toEqual([]);
+  });
+
   test('are reported when only another component holds a <details> that would show them', () => {
     expect(judged(`${summary}${component('<p class="region">Body</p>')}`)).toEqual(hidden);
   });

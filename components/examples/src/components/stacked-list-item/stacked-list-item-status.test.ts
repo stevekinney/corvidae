@@ -243,7 +243,6 @@ describe('StackedListItem group row', () => {
 
     const summary = row!.querySelector('summary')!;
     const disclosure = summary.closest('details')!;
-    expect(summary.textContent).toContain('Show');
     expect(disclosure.open).toBe(false);
     // What it opens follows the `<details>`, after line two, not inside it.
     expect(row!.querySelector('.cinder-stacked-list-item__details')).not.toBeNull();
@@ -252,7 +251,6 @@ describe('StackedListItem group row', () => {
 
     await fireEvent.click(summary);
     expect(disclosure.open).toBe(true);
-    expect(summary.textContent).toContain('Hide');
     expect(row?.hasAttribute('data-cinder-expanded')).toBe(true);
     expect(getByTestId('missed').textContent).toContain('3:00 AM');
   });

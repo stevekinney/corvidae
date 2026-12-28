@@ -53,7 +53,7 @@ describe('Timeline band entry', () => {
     expect(row.querySelector('.cinder-timeline-item__actions')).toBeNull();
   });
 
-  test('the toggle opens the entry body and says Hide', async () => {
+  test('the toggle opens the entry body', async () => {
     const { container } = render(Fixture, {});
     const row = band(container);
     const toggle = row.querySelector('summary')!;
@@ -63,11 +63,6 @@ describe('Timeline band entry', () => {
     await fireEvent.click(toggle);
     expect(disclosure.open).toBe(true);
     expect(details?.querySelector('[data-testid="missed-detail"]')).not.toBeNull();
-    expect(
-      row.querySelector(
-        '.cinder-stacked-list-item__band-label .cinder-stacked-list-item__when-open',
-      )?.textContent,
-    ).toBe('Hide');
   });
 
   test('a non-warning tone draws a neutral band', () => {

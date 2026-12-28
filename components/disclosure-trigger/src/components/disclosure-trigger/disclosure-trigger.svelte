@@ -32,9 +32,10 @@
 
   /**
    * Hydrated, the state drives the element, so the browser's own toggle never runs. A caller's
-   * `onclick` still runs, from the spread.
+   * `onclick` still runs, from the spread, and its `onclickcapture` from here.
    */
-  function handleSummaryClick(event: MouseEvent) {
+  function handleSummaryClick(event: MouseEvent & { currentTarget: EventTarget & HTMLElement }) {
+    summaryAttributes.onclickcapture?.(event);
     event.preventDefault();
     open = open !== true;
   }

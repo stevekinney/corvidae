@@ -273,6 +273,15 @@ for (const javaScriptEnabled of [false, true]) {
       });
     }
 
+    test("serves the card's Details with where the request runs", async ({ page }) => {
+      const details = page.getByTestId('card').locator('details').nth(1);
+      await expect(details.locator('summary')).toHaveText('Details');
+      await details.locator('summary').press('Enter');
+      for (const fact of ['Local', 'support', '/work', 'policy-2026-06', 'card-1']) {
+        await expect(details.getByText(fact, { exact: true })).toBeVisible();
+      }
+    });
+
     test('opens what the source said, uncut', async ({ page }) => {
       const block = page.getByTestId('said');
       const trigger = block.locator('.cinder-approval-card__said-toggle');

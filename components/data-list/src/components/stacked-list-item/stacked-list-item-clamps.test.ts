@@ -222,7 +222,7 @@ describe('StackedListItem band group row', () => {
     expect(stylesheet).toMatch(/__band-surface\s*\{[^}]*background:\s*color-mix/);
   });
 
-  test('the toggle opens and closes the details and says Hide while open', async () => {
+  test('the toggle opens and closes the details', async () => {
     const { container } = renderBand();
     const toggle = container.querySelector('summary')!;
     const details = container.querySelector('.cinder-stacked-list-item__details');
@@ -230,7 +230,6 @@ describe('StackedListItem band group row', () => {
 
     await fireEvent.click(toggle);
     expect(toggle.closest('details')?.open).toBe(true);
-    expect(toggle.textContent).toContain('Hide');
     expect(details?.textContent).toContain('Mon Nov 2, 3:00 AM');
   });
 

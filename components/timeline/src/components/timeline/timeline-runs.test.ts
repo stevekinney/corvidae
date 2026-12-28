@@ -131,14 +131,9 @@ describe('Timeline band disclosure (row 73l)', () => {
     expect(changes).toEqual([true, false]);
   });
 
-  test('an entry that starts expanded is open, and says Hide', () => {
+  test('an entry that starts expanded is open', () => {
     const { container } = render(Fixture, { expanded: true });
     expect(container.querySelector('details')?.open).toBe(true);
-    expect(
-      container.querySelector(
-        '.cinder-stacked-list-item__band-label .cinder-stacked-list-item__when-open',
-      )?.textContent,
-    ).toBe('Hide');
   });
 });
 

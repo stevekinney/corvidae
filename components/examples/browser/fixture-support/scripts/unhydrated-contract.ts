@@ -774,14 +774,12 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
   };
   /** Hidden in a way the person can undo with no script. */
   const reachable = (element: Element) => {
-    // A summary's words that stay hidden when it opens are not revealed by any `<details>`.
-    let inSummary = false;
+    // Opening measures every closed `<details>` around the element at once, so it is asked once.
+    let measured = false;
     for (let at: Element | null = element; at !== null && at !== scope; at = at.parentElement) {
-      if (at.localName === 'details' && !at.hasAttribute('open')) {
-        if (element.closest('summary')?.parentElement !== at) {
-          if (!inSummary) return true;
-        } else if (shownOnOpening(element)) return true;
-        else inSummary = true;
+      if (!measured && at.localName === 'details' && !at.hasAttribute('open')) {
+        if (shownOnOpening(element)) return true;
+        measured = true;
       }
       if (at.getAttribute('hidden') === 'until-found') return true;
       if (at.hasAttribute('popover') && at.id !== '' && !at.matches(':popover-open')) {
