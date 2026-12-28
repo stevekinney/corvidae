@@ -32,6 +32,7 @@ import {
   type ChatContext,
 } from '~/src/lib/bureau-client.ts';
 import { listTasks, type TaskState, type TaskView } from '~/src/lib/bureau-tasks.ts';
+import { installationOfQueue } from '~/src/lib/personal-queue.ts';
 import { scheduleDetailPath } from '~/src/lib/router.svelte.ts';
 import { kindOf, loadScheduleOverlay } from '~/src/lib/schedule-kinds.ts';
 import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
@@ -577,7 +578,12 @@ export async function searchConsole(
             groups.workers,
             client.operations['weft.workers.list']({}).then((result) =>
               result.items
-                .filter((worker) => containsQuery(query, worker.id))
+                .filter(
+                  // A paired Worker's session is not in the list this would open.
+                  (worker) =>
+                    installationOfQueue(worker.queue) === undefined &&
+                    containsQuery(query, worker.id),
+                )
                 .slice(0, RESULTS_PER_GROUP),
             ),
             [] as { id: string; queue: string }[],

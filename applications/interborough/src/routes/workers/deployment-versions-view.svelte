@@ -8,6 +8,8 @@
    * each action, and every action is gated on `system:admin` with the reason
    * shown when it is not held.
    */
+  import { tick } from 'svelte';
+
   import {
     Badge,
     Button,
@@ -29,12 +31,18 @@
     versionRole,
     versionStatePresentation,
   } from './deployments-presentation.ts';
+  import { deploymentOwner, type EnrolledWorker } from './paired-workers-data.ts';
   import type { WorkerSummary } from './worker-catalog-types.ts';
   import WorkflowBucketExplainer from './workflow-bucket-explainer.svelte';
 
   interface DeploymentVersionsViewProps {
     readonly overviews: readonly DeploymentOverview[];
     readonly workers: readonly WorkerSummary[];
+    /** The pairing records, to say whose a deployment is, or `undefined` until they are read. */
+    readonly pairedWorkers?: readonly EnrolledWorker[] | undefined;
+    /** The deployment a person asked for by name, whose heading takes focus once. */
+    readonly requested?: string | undefined;
+    readonly onRequestMet?: (() => void) | undefined;
     readonly adminGate: ScopeGate;
     readonly now: number;
     readonly onSetRouting: (deploymentName: string) => void;
@@ -51,6 +59,9 @@
   let {
     overviews,
     workers,
+    pairedWorkers,
+    requested,
+    onRequestMet,
     adminGate,
     now,
     onSetRouting,
@@ -59,6 +70,39 @@
     onResume,
     onRemove,
   }: DeploymentVersionsViewProps = $props();
+
+  let list = $state<HTMLElement>();
+  // Once, and for a deployment that isn't listed too, so a later answer never moves the focus of a
+  // person who has gone on.
+  $effect(() => {
+    if (requested === undefined) return;
+    const card = [...(list?.children ?? [])].find(
+      (each) => each instanceof HTMLElement && each.dataset['deployment'] === requested,
+    );
+    if (card) void moveTo(card);
+    onRequestMet?.();
+  });
+
+  async function moveTo(card: Element): Promise<void> {
+    // The section around the card may open in this same update, and nothing in a closed one takes
+    // the focus.
+    await tick();
+    const heading = card.querySelector<HTMLElement>('h3');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    // From its top, because what a person came for is at its end.
+    card.scrollIntoView({ block: 'start' });
+  }
+
+  /**
+   * Brings an action reached by keyboard wholly into view. A browser leaves one that shows in part
+   * where it is, under the edge of a table that scrolls sideways.
+   */
+  function revealAction(event: FocusEvent): void {
+    if (event.target instanceof HTMLElement && event.target.matches(':focus-visible'))
+      event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
 
   const ROLE_LABEL = { current: 'Current', ramping: 'Ramping', none: '' } as const;
 </script>
@@ -71,14 +115,24 @@
     description="No worker has registered a deployment build with this server yet. Builds appear here once a worker with a deploymentName and buildId connects."
   />
 {:else}
-  <div class="weft-deployments">
+  <div class="weft-deployments" bind:this={list}>
     {#each overviews as overview, index (overview.deploymentName)}
       {@const routing = overview.routing}
       {@const visible = overview.versions.filter((version) => version.state !== 'removed')}
       {@const removed = overview.versions.length - visible.length}
-      <section class="weft-workers-panel weft-deployment" aria-label={overview.deploymentName}>
+      {const owner = $derived(deploymentOwner(overview.deploymentName, pairedWorkers))}
+      {const named = $derived(owner !== undefined && owner.name !== '')}
+      <section
+        class="weft-workers-panel weft-deployment"
+        data-deployment={overview.deploymentName}
+        aria-label={named ? `${owner?.name}, ${overview.deploymentName}` : overview.deploymentName}
+      >
         <div class="weft-deployment__bar">
-          <SectionHeading level={3} title={overview.deploymentName}>
+          <SectionHeading
+            level={3}
+            title={owner?.name || overview.deploymentName}
+            {...owner === undefined ? {} : { description: owner.standing }}
+          >
             {#snippet actions()}
               {#if adminGate.disabled}
                 <Tooltip text={adminGate.title ?? ''}>
@@ -98,6 +152,9 @@
         </div>
 
         <div class="weft-deployment__body">
+          {#if named}
+            <p class="weft-workers-mono weft-deployment__name">{overview.deploymentName}</p>
+          {/if}
           {#if routing === null}
             <EmptyState
               kind="first-use"
@@ -188,7 +245,7 @@
                     {/if}
                   </Table.Cell>
                   <Table.Cell>
-                    <div class="weft-deployment__actions">
+                    <div class="weft-deployment__actions" onfocusin={revealAction}>
                       {#if adminGate.disabled}
                         <Tooltip text={adminGate.title ?? ''}>
                           <Button variant="ghost" size="sm" disabled label="Drain" />

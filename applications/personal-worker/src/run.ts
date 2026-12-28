@@ -1,8 +1,9 @@
 /**
- * `run`: the paired Worker in the foreground. It registers with one engine, runs the one approved
- * model Activity over this installation's own connection, and stops on a signal or a revocation.
- * The engine key and the approval of one provider and one model live in this process alone. Nothing
- * here prints a key, a prompt or an answer.
+ * `run`: the paired Worker in the foreground. It registers with the Interborough it is paired with,
+ * using its pairing key, or with the one engine `--engine` names, using a key it asks for. It runs
+ * the one approved model Activity over this installation's own connection, and stops on a signal or
+ * a revocation. An engine key and the approval of one provider and one model live in this process
+ * alone. Nothing here prints a key, a prompt or an answer.
  */
 import {
   closeSync,
@@ -19,6 +20,7 @@ import { format } from 'node:util';
 
 import type { SemanticEventV2 } from '@lostgradient/backchannel/semantic-events-v2';
 import { ChatgptAccountError } from '@lostgradient/chatgpt-sign-in';
+import { sha256HexSync } from '@lostgradient/cryptography';
 import { createDefaultRuntimeServices, type RuntimeTimers } from '@lostgradient/lifecycle';
 import {
   createWorkerConnectionActivities,
@@ -51,6 +53,7 @@ import {
   requirePermitted,
   type ConnectionPorts,
 } from './connection-session.ts';
+import { isSendableSecret } from './controller-client.ts';
 import type { CredentialInput, StartDeadline } from './credential-input.ts';
 import { CommandFailure, exitCodes, type ExitCode } from './failure.ts';
 import type { Installation } from './installation.ts';
@@ -64,9 +67,30 @@ import {
   type PairingPorts,
 } from './pairing-commands.ts';
 import { modelActivity, modelActivityName, withPromptInput } from './run-model-activity.ts';
+import { createSecretStore } from './secret-store.ts';
 import { inputFailureText, protectedSource, timeoutSeconds } from './secure-input.ts';
 
+/** The Activities this Worker hosts. */
+const activityNames = [modelActivityName];
+
 const deploymentName = 'corvidae-personal-worker';
+
+/**
+ * How the Worker names itself to the Interborough it is paired with. An engine holds every Worker of
+ * one deployment and build to the same Activities for good, so each installation has a deployment of
+ * its own, and a build that hosts other Activities has another name. The period is part of the name:
+ * the Worker contract takes 40 unbroken letters, digits and hyphens for a secret, and refuses them.
+ */
+function ownDeployment(installationId: string) {
+  const shape = sha256HexSync(activityNames.toSorted().join(','));
+  return {
+    deploymentName: `${deploymentName}.${installationId}`,
+    buildId: `${manifest.version}-${shape.slice(0, 12)}`,
+    // The engine's tag for a digest of what a Worker hosts, and not of its files.
+    artifactDigest: `declared-shape:${shape}`,
+  };
+}
+
 const receiptsFileName = 'receipts.jsonl';
 
 /** How often the host is asked whether it is ready: it announces no change of its own. */
@@ -84,7 +108,8 @@ export type SignalSource = {
 
 /** What the arguments ask for, checked before anything is read. */
 export type WorkerSettings = {
-  readonly engine: string;
+  /** The Weft server to connect to, or `undefined` for the Interborough this Worker is paired with. */
+  readonly engine: string | undefined;
   readonly provider: ProviderName;
   readonly model: string;
   readonly keySource: 'stdin' | number | undefined;
@@ -98,8 +123,7 @@ function usage(message: string): CommandFailure {
 const loopbackHosts: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** The engine's worker-stream address, or a refusal that does not repeat what was given. */
-function engineFrom(text: string | undefined): string {
-  if (text === undefined) throw usage('run needs --engine <address>.');
+function engineFrom(text: string): string {
   const url = URL.parse(text);
   const permitted =
     url !== null &&
@@ -117,7 +141,7 @@ function engineFrom(text: string | undefined): string {
 }
 
 export function workerSettings(parsed: ParsedArguments, input: CredentialInput): WorkerSettings {
-  const engine = engineFrom(parsed.engine);
+  const engine = parsed.engine === undefined ? undefined : engineFrom(parsed.engine);
   const provider = providerOf(parsed);
   const { model } = parsed;
   if (model === undefined) throw usage('run needs --model <model-id>.');
@@ -126,8 +150,13 @@ export function workerSettings(parsed: ParsedArguments, input: CredentialInput):
     throw usage('--model must be one model identifier, as models lists it.');
   const seconds = timeoutSeconds(parsed);
   const keySource = protectedSource(parsed.keyStdin, parsed.keyDescriptor, '--key-fd');
+  // A key given for nothing was meant for an engine that is not named.
+  if (engine === undefined && (keySource !== undefined || parsed.timeout !== undefined))
+    throw usage(
+      '--key-stdin, --key-fd and --timeout are for the engine key, which only --engine needs.',
+    );
   // Refused now rather than waiting for someone who is not there.
-  if (!input.isTerminal && keySource === undefined)
+  if (engine !== undefined && !input.isTerminal && keySource === undefined)
     throw usage(
       'There is no terminal to ask for the engine key. Supply it with --key-stdin or --key-fd.',
     );
@@ -253,7 +282,15 @@ type Ready = {
   readonly record: EnrollmentRecord & { readonly binding: { readonly state: 'active' } };
   readonly opened: ConnectionHome;
   readonly entry: ConnectionEntry;
-  readonly key: string;
+  readonly server: Server;
+};
+
+/** Where the Worker connects, and what proves who it is there. */
+type Server = {
+  /** What the messages call it. */
+  readonly name: 'the engine' | 'Interborough';
+  readonly serverUrl: string;
+  readonly headers: Readonly<Record<string, string>>;
 };
 
 type Active = Ready['record'];
@@ -291,7 +328,27 @@ async function readEngineKey(context: WorkerContext): Promise<string> {
   }
 }
 
-/** Checks the pairing and the connection, reads the engine key, and serves until it is stopped. */
+/**
+ * The Interborough this installation is paired with: this Worker's own queue there, and the pairing
+ * key as its proof, sent as the pairing calls send it.
+ */
+async function pairedServer(home: string, record: Active): Promise<Server> {
+  const { binding, controlPlane, installationId } = record;
+  const secret = await createSecretStore(home).get(binding.secretReference);
+  if (secret === undefined || !isSendableSecret(secret))
+    throw new CommandFailure(
+      'The Worker cannot start: its pairing key is missing or damaged. Run doctor.',
+    );
+  const address = new URL(`/v1/tasks/worker-${installationId}/stream`, controlPlane.origin);
+  address.protocol = address.protocol === 'https:' ? 'wss:' : 'ws:';
+  return {
+    name: 'Interborough',
+    serverUrl: address.href,
+    headers: { Authorization: `Bearer ${secret}`, 'X-Corvidae-Key-Id': binding.keyId },
+  };
+}
+
+/** Checks the pairing and the connection, finds the server, and serves until it is stopped. */
 export async function startWorker(context: WorkerContext): Promise<ExitCode> {
   const { home, installation, settings, stops, pairing, connections } = context;
   const { provider } = settings;
@@ -305,10 +362,18 @@ export async function startWorker(context: WorkerContext): Promise<ExitCode> {
   try {
     const entry = await usable(opened, connections, provider);
     if (stops.requested) return exitCodes.ok;
-    const key = await readEngineKey(context);
+    const { engine } = settings;
+    const server: Server =
+      engine === undefined
+        ? await pairedServer(home, record)
+        : {
+            name: 'the engine',
+            serverUrl: engine,
+            headers: { Authorization: `Bearer ${await readEngineKey(context)}` },
+          };
     if (stops.requested) return exitCodes.ok;
     return await withPrintableWarnings(pairing.writeError, () =>
-      serve(context, { record, opened, entry, key }),
+      serve(context, { record, opened, entry, server }),
     );
   } finally {
     opened.close();
@@ -341,11 +406,31 @@ async function approve(
   };
 }
 
+/** The approved connection and model as Interborough reads them: no key, account or address in it. */
+function announced(provider: ProviderName, grant: LocalConnectionGrant) {
+  const { reference, revision, billing, models } = grant;
+  return {
+    interborough: {
+      version: 1,
+      connections: [
+        {
+          scope: reference.scope,
+          id: reference.id,
+          revision,
+          provider,
+          billing,
+          models: [...models],
+        },
+      ],
+    },
+  };
+}
+
 async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
   const { home, settings, stops, pairing, connections } = context;
   const timers = context.timers ?? createDefaultRuntimeServices().timers;
-  const { provider, model, engine } = settings;
-  const { record, opened, entry, key } = ready;
+  const { provider, model } = settings;
+  const { record, opened, entry, server } = ready;
   const { installationId, generation, controlPlane, binding: paired } = record;
   const { writeOutput, writeError } = pairing;
 
@@ -353,7 +438,10 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
     writeError,
     'Connection blocked. Stop, run connect, then run again.\n',
   );
-  const unregistered = onceUntilChanged(writeError, 'Cannot register with the engine; retrying.\n');
+  const unregistered = onceUntilChanged(
+    writeError,
+    `Cannot register with ${server.name}; retrying.\n`,
+  );
 
   const unwritten = onceUntilChanged(
     writeError,
@@ -440,12 +528,15 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
       const worker = createWeftWorker({
         transport: 'websocket',
         client: {
-          serverUrl: engine,
-          headers: { Authorization: `Bearer ${key}` },
-          deploymentName,
-          buildId: manifest.version,
+          serverUrl: server.serverUrl,
+          headers: server.headers,
+          // Interborough's Workers page shows the capabilities. Any other engine is told what it
+          // always was.
+          ...(settings.engine === undefined
+            ? { ...ownDeployment(installationId), capabilities: announced(provider, grant) }
+            : { deploymentName, buildId: manifest.version }),
         },
-        host: { slots: 1, activities: [modelActivityName] },
+        host: { slots: 1, activities: activityNames },
         activities: {},
         connections: {
           activities: withPromptInput(activities, (completed) => {
@@ -468,7 +559,7 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
       });
       const requests = followed(binding);
       const host = createWorkerHost(
-        { slots: 1, activities: [modelActivityName] },
+        { slots: 1, activities: activityNames },
         { binding: requests.binding, adapter: worker.adapter, link: worker.link, timers },
       );
       worker.attach(host);

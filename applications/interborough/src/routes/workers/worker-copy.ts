@@ -62,10 +62,13 @@ export const WORKER_COPY = {
     stillLoadingMilliseconds: 10_000,
     empty: {
       title: 'No workers connected',
-      description: 'Work runs inside Interborough. Connect a worker to run it elsewhere.',
-      /** When no Worker is paired either, so the page has nothing else to say it. */
-      wholeDescription:
+      description:
         "Work runs inside Interborough. Connect a worker to run it elsewhere. You can also pair one on Interborough's computer, but Interborough doesn't send it work yet.",
+      /** While "Paired Workers" is below, where a Worker may well read "Connected" (COR-3273). */
+      abovePaired: {
+        title: 'All work runs inside Interborough',
+        description: 'Connect a worker to run it elsewhere.',
+      },
       howToConnect: 'How to connect a worker',
       /** The guide that says how: Weft's remote workers guide, in the public repository. */
       guideAddress:
@@ -202,6 +205,14 @@ export const WORKER_COPY = {
 /** What the page says to run, from a Corvidae folder, because `corvidae-worker` isn't published. */
 export const WORKER_COMMAND = './applications/personal-worker/src/main.ts';
 export const UNPAIR_COMMAND = `${WORKER_COMMAND} unpair`;
+/** Has to have run once before a Worker can start. It asks for the key. */
+export const CONNECT_COMMAND = `${WORKER_COMMAND} connect --provider openai`;
+export const MODEL_BLANK = '<model-id>';
+/**
+ * Fixed text, with a blank for the model. The models a Worker announced are its own words, and they
+ * never go into a command a person pastes into a terminal.
+ */
+export const START_COMMAND = `${WORKER_COMMAND} run --provider openai --model ${MODEL_BLANK}`;
 
 /**
  * What the "Paired Workers" section says (COR-3264). The words are the outcome tables' of that
@@ -211,9 +222,12 @@ export const PAIRED_WORKER_COPY = {
   title: 'Paired Workers',
   description:
     "Programs you paired on Interborough's computer. Interborough doesn't send them work yet.",
-  /** While the state that says how to connect a worker is above it. */
-  descriptionUnderEmpty:
-    "Programs you paired on Interborough's computer. Interborough doesn't send them work yet; to run work elsewhere, connect a worker above.",
+  /** Under the heading of a deployment that is one Worker's own, by whether it is still paired. */
+  deployment: {
+    paired: 'Paired Worker. See it in Paired Workers, above.',
+    removed: 'No longer paired.',
+  },
+  openDeployment: 'Open deployment',
   pair: 'Pair a Worker',
   removeAccess: 'Remove access',
   tryAgain: 'Try again',
@@ -225,10 +239,19 @@ export const PAIRED_WORKER_COPY = {
   forbidden: 'Only a workspace administrator can see or pair Workers.',
   readOnly: "You can see paired Workers but you can't change them.",
   row: {
-    active: { label: 'Paired' },
+    /** A Worker that isn't connected (COR-3273). The shared list calls that "Disconnected". */
+    active: { label: 'Offline', reason: 'Start it on its computer to use it' },
     confirmed: { label: 'Finishing setup', reason: 'Waiting for the pair command to finish' },
     expired: { label: "Setup didn't finish", reason: 'Pair it again with a new code' },
     revoked: { label: 'Access removed' },
+  },
+  draining: 'It takes no new work until an operator resumes it.',
+  neverConnected: 'Never connected',
+  /** What a connected Worker may call and who pays for it; only the models when that isn't known. */
+  models: (models: string, provider: string, billing: string): string => {
+    if (provider === 'openai' && billing === 'api-key') return `${models} on your OpenAI API key`;
+    if (provider === 'chatgpt' && billing === 'plan') return `${models} on your ChatGPT plan`;
+    return models;
   },
   pairing: {
     title: 'Pair a Worker',
