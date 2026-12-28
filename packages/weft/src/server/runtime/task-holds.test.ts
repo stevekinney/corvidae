@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import { MemoryStorage } from '@lostgradient/storage';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import type { RemoteTaskRecord } from '../../core/task-ledger/task-ledger-types.ts';
 import {
@@ -571,9 +572,8 @@ describe("the new run's task, met while this server still claims the old one", (
     };
 
     const dispatch = taskDispatchFromLedgerRecord(queued('old'));
-    await expect(
-      dispatchTaskImpl(context, options, dispatch, { redispatch: true }),
-    ).rejects.toThrow('the store is away');
+    const claimed = dispatchTaskImpl(context, options, dispatch, { redispatch: true });
+    expect(await rejectionOf(claimed)).toMatchObject({ message: 'the store is away' });
 
     await expectNewTaskSentOnce(server);
   });
