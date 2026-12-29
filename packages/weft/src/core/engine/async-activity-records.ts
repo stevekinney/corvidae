@@ -16,7 +16,11 @@
  * key derivations, and the in-memory resolution queue that recovery drains.
  */
 
-import { encodeStorageKeyComponent, type BatchOperation } from '@lostgradient/storage';
+import {
+  encodeStorageKeyComponent,
+  type BatchOperation,
+  type ConditionalBatchCondition,
+} from '@lostgradient/storage';
 import { KEYS } from '../../storage/keys.ts';
 import { decode, encode } from '../codec.ts';
 import { ActivityAsyncPendingEvent } from '../events.ts';
@@ -30,6 +34,7 @@ import type {
 } from '../types.ts';
 import { isUpstreamHttpFailure } from '../upstream-http-failure.ts';
 import { recordedCancellationReason } from './async-activity-cancellation.ts';
+import { isFirstExecutionOfRun } from './execution-attempts.ts';
 import type { EngineInternals } from './internals.ts';
 import { commitWhileRunIsLive } from './live-run-write.ts';
 
@@ -333,7 +338,11 @@ export function deriveAsyncActivityToken(
   return `${asyncActivityTokenPrefix(workflowId)}${step}:${attempt}`;
 }
 
-function buildPersistPendingAsyncActivityOperation(pending: PendingAsyncActivity): BatchOperation {
+function buildPersistPendingAsyncActivityOperation(pending: PendingAsyncActivity): {
+  key: string;
+  value: Uint8Array;
+  operation: BatchOperation;
+} {
   const record: PersistedAsyncActivity = {
     version: 1,
     token: pending.token,
@@ -347,11 +356,9 @@ function buildPersistPendingAsyncActivityOperation(pending: PendingAsyncActivity
     attempt: pending.attempt,
     createdAt: pending.createdAt,
   };
-  return {
-    type: 'put',
-    key: KEYS.asyncActivity(pending.workflowId, pending.token),
-    value: encode(record),
-  };
+  const key = KEYS.asyncActivity(pending.workflowId, pending.token);
+  const value = encode(record);
+  return { key, value, operation: { type: 'put', key, value } };
 }
 
 /**
@@ -421,23 +428,33 @@ export function buildAsyncActivityAcknowledgementOperations(
  * refreshed but the event is NOT re-emitted, preventing duplicate side-effects
  * (e.g. re-sending a webhook notification) on replay. `false` when the run of a remote activity
  * had already ended, which registers nothing.
+ *
+ * `firstStored` is there when nothing can have registered the token before: the condition that the
+ * record stored here is still the one in place (see `first-enqueue.ts`).
  */
 export async function registerPendingAsyncActivity(
   internals: EngineInternals,
   pending: PendingAsyncActivity,
-): Promise<boolean> {
-  const alreadyRegistered = internals.pendingAsyncActivities.has(pending.token);
-  internals.pendingAsyncActivities.set(pending.token, pending);
+): Promise<false | { firstStored?: ConditionalBatchCondition }> {
+  const { token, workflowId, workflowExecutionToken } = pending;
+  const alreadyRegistered = internals.pendingAsyncActivities.has(token);
+  internals.pendingAsyncActivities.set(token, pending);
+  const { key, value, operation } = buildPersistPendingAsyncActivityOperation(pending);
+  const outcome: { firstStored?: ConditionalBatchCondition } = {};
+  const confirm = () => (outcome.firstStored = { key, expectedValue: value });
+  // Another engine's answer deletes the stored token and not the one in memory here.
+  const mayBeFirst =
+    !alreadyRegistered && isFirstExecutionOfRun(internals, workflowId, workflowExecutionToken);
   const registered = await commitWhileRunIsLive(
     internals,
     pending,
-    [buildPersistPendingAsyncActivityOperation(pending)],
-    () =>
-      new Error(`Async activity registration for token "${pending.token}" lost its precondition.`),
+    [operation],
+    () => new Error(`Async activity registration for token "${token}" lost its precondition.`),
+    mayBeFirst ? [{ key, confirm }] : [],
   );
   if (!registered) {
-    if (internals.pendingAsyncActivities.get(pending.token) === pending) {
-      internals.pendingAsyncActivities.delete(pending.token);
+    if (internals.pendingAsyncActivities.get(token) === pending) {
+      internals.pendingAsyncActivities.delete(token);
     }
     return false;
   }
@@ -445,17 +462,17 @@ export async function registerPendingAsyncActivity(
     internals.engine.dispatchEvent(
       tagWorkflowEventGeneration(
         new ActivityAsyncPendingEvent(
-          pending.token,
+          token,
           pending.operationId,
-          pending.workflowId,
+          workflowId,
           pending.activityName,
           pending.attempt,
         ),
-        pending.workflowExecutionToken,
+        workflowExecutionToken,
       ),
     );
   }
-  return true;
+  return outcome;
 }
 
 /**

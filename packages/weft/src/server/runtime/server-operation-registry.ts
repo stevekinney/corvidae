@@ -8,8 +8,8 @@ import type { WorkerSessionTiming } from '../operations/get-worker-diagnostics.t
 import { createLiveOperationRegistry } from '../rest-bindings.ts';
 import type { TaskQueue } from '../task-queue.ts';
 import type { ServerContext } from './context.ts';
+import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
 import { scheduleDelayedDispatch } from './task-dispatch.ts';
-import { taskDispatchFromLedgerRecord } from './task-reconciliation.ts';
 
 /**
  * Build the operation registry `serve()` dispatches through, wiring each

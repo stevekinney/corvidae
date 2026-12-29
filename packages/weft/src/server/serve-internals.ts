@@ -60,6 +60,7 @@ import {
 import { installRemoteActivityEventBridges } from './runtime/remote-activity-event-bridges.ts';
 import { createServerOperationRegistry } from './runtime/server-operation-registry.ts';
 import { shutdownAllWorkers } from './runtime/shutdown.ts';
+import { endTrackingOfDroppedHints } from './runtime/task-holds.ts';
 import { runTaskLedgerRecovery } from './runtime/task-ledger-recovery.ts';
 import {
   consumeManualTaskReconciliationForTesting as consumeManual,
@@ -381,6 +382,7 @@ export function buildServerContext(
     operationToWorkflow: new Map(),
     pendingTimers: new Set(),
     deadlineTracker: new DeadlineTracker(),
+    taskHolds: new Map(),
     liveOperationRegistry: createServerOperationRegistry({
       options,
       context: () => context,
@@ -425,6 +427,7 @@ export function buildServerContext(
   };
 
   refreshConnectionMetrics();
+  endTrackingOfDroppedHints(context);
 
   void runTaskLedgerRecovery(context, options).then(
     resolveTaskLedgerRecovery,

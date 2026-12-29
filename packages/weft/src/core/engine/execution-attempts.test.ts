@@ -28,9 +28,11 @@ import {
   beginExecutionAttempt,
   completeExecutionAttemptLaunch,
   currentExecutionAttempt,
+  isFirstExecutionOfRun,
   isGenerationAbandoned,
   isHeldGenerationAbandoned,
   isLaunchedUnderClaim,
+  recordExecutionAttemptIdentity,
   retireAllExecutionAttempts,
   retireExecutionAttempt,
 } from './execution-attempts.ts';
@@ -60,6 +62,28 @@ describe('the execution attempt registry', () => {
     const second = currentExecutionAttempt(internals, 'run');
     expect(second).not.toBe(first);
     expect(currentExecutionAttempt(internals, 'other-run')).toBeUndefined();
+  });
+
+  it('knows the first execution of a run only while the attempt that created it still holds it', async () => {
+    await using engine = new Engine({ storage: new MemoryStorage() });
+    const internals = getInternals(engine);
+    const create = (token: string | undefined) => {
+      beginExecutionAttempt(internals, 'run', token);
+      recordExecutionAttemptIdentity(internals, 'run', token, {
+        generation: null,
+        holderMarker: null,
+      });
+    };
+
+    beginExecutionAttempt(internals, 'run', 'generation-1');
+    expect(isFirstExecutionOfRun(internals, 'run', 'generation-1')).toBe(false);
+    create('generation-1');
+    expect(isFirstExecutionOfRun(internals, 'run', 'generation-1')).toBe(true);
+    expect(isFirstExecutionOfRun(internals, 'run', 'generation-0')).toBe(false);
+    abandonExecutionAttempt(internals, 'run', 'generation-1');
+    expect(isFirstExecutionOfRun(internals, 'run', 'generation-1')).toBe(false);
+    create(undefined);
+    expect(isFirstExecutionOfRun(internals, 'run', undefined)).toBe(false);
   });
 
   it('knows the claim an attempt launched under, and whether it still holds that generation', async () => {

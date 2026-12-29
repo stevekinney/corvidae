@@ -20,7 +20,9 @@ import { SQLITE_BUSY_TIMEOUT_MS, SQLITE_SELECT_VALUE_BY_KEY } from '@lostgradien
 import {
   createWorkerBinding,
   decodeEnrollmentRecord,
+  decodeWorkerPosition,
   ENROLLMENT_STORAGE_KEY,
+  WORKER_POSITION_STORAGE_KEY,
   type EnrollmentRecord,
   type WorkerControllerCheck,
   type WorkerHostState,
@@ -47,6 +49,7 @@ import {
 } from './installation.ts';
 import { inspectGuard, type GuardOptions } from './instance-guard.ts';
 import { readLiveState } from './live-state.ts';
+import { bindingRefusals, positionDamaged } from './pairing-commands.ts';
 import { readPrivateFile } from './private-file.ts';
 import { createSecretStore, inspectSecret } from './secret-store.ts';
 
@@ -78,6 +81,7 @@ const repairs = {
   pairing_unreadable:
     '`pair` and `unpair` refuse this record: revoke this Worker on the controller, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then run `pair`.',
   pairing_newer: 'Use the newer corvidae-worker that wrote it.',
+  position_unreadable: positionDamaged,
   pairing_credential_missing:
     'If `secrets` in the home is a folder you cannot open, give yourself access to it (`chmod 700`) and run `doctor` again; if it is a link or a file, move it out of the home. If this finding stays, run `unpair`; if it cannot confirm revocation, revoke the installation on the controller; then run `pair`.',
   rotation_unfinished:
@@ -95,6 +99,7 @@ const repairs = {
     'The controller holds a newer pairing: run `unpair`, revoke on the controller if it cannot confirm, then `pair`.',
   controller_owner_changed:
     'Run `unpair`, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then `pair` with a new code: the controller keeps this installation for another owner.',
+  controller_old_copy: bindingRefusals.old_copy,
   controller_not_recognized:
     'Check `pairing status` names the controller you expect, on the right port; if that controller no longer lists this installation, run `unpair`, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then `pair` with a new code.',
   controller_unreachable:
@@ -257,7 +262,7 @@ async function inspectLock(
  * connection is read-write because SQLite needs its side files, and `query_only` otherwise. The
  * write-ahead log is kept when it closes, as macOS keeps it, so no side file disappears.
  */
-function readStoredBytes(path: string): Uint8Array | null {
+function readStoredBytes(path: string, key: string): Uint8Array | null {
   const database = new Database(path, { readwrite: true, create: false });
   try {
     database.fileControl(constants.SQLITE_FCNTL_PERSIST_WAL, 1);
@@ -268,7 +273,7 @@ function readStoredBytes(path: string): Uint8Array | null {
     table.finalize();
     if (!holdsRecords) return null;
     const select = database.prepare<{ value: Uint8Array }, [string]>(SQLITE_SELECT_VALUE_BY_KEY);
-    const row = select.get(ENROLLMENT_STORAGE_KEY);
+    const row = select.get(key);
     select.finalize();
     return row === null ? null : new Uint8Array(row.value);
   } finally {
@@ -278,6 +283,7 @@ function readStoredBytes(path: string): Uint8Array | null {
 
 async function readBytes(
   home: string,
+  key: string,
   dependencies: DoctorDependencies,
 ): Promise<Uint8Array | null> {
   const path = join(home, enrollmentDatabaseName);
@@ -287,9 +293,27 @@ async function readBytes(
   // An empty file holds no record, and opening it would write a database into it.
   if (entry.size === 0) return null;
   const open = dependencies.pairing?.openStorage;
-  if (open === undefined) return readStoredBytes(path);
+  if (open === undefined) return readStoredBytes(path, key);
   using storage = open(path);
-  return await storage.get(ENROLLMENT_STORAGE_KEY);
+  return await storage.get(key);
+}
+
+/** What stops the home's position being asked about, when its row is there and says so. */
+async function readPosition(
+  home: string,
+  dependencies: DoctorDependencies,
+): Promise<'newer' | 'unreadable' | undefined> {
+  let bytes: Uint8Array | null;
+  try {
+    bytes = await readBytes(home, WORKER_POSITION_STORAGE_KEY, dependencies);
+  } catch {
+    // The enrollment beside it was read, so this says nothing about the row.
+    return undefined;
+  }
+  if (bytes === null) return undefined;
+  const decoded = decodeWorkerPosition(bytes);
+  if (decoded.ok) return undefined;
+  return decoded.code === 'unsupported_version' ? 'newer' : 'unreadable';
 }
 
 /** Whether the pairing contract accepts the record's controller, which is what is asked of it. */
@@ -328,7 +352,7 @@ type ReadPairing = {
 async function readPairing(home: string, dependencies: DoctorDependencies): Promise<ReadPairing> {
   let bytes: Uint8Array | null;
   try {
-    bytes = await readBytes(home, dependencies);
+    bytes = await readBytes(home, ENROLLMENT_STORAGE_KEY, dependencies);
   } catch {
     return { pairing: unusable('unreadable') };
   }
@@ -380,14 +404,33 @@ function pairingFindings({ pairing, stored }: ReadPairing, findings: Findings): 
   if (binding.staged) findings.add('rotation_unfinished');
 }
 
-/** Asks about the record that was read, from a copy in memory that nothing can write back. */
+/**
+ * A copy in memory that nothing can write back, except that the home's position is read where it is
+ * stored: a running Worker may move it between two questions.
+ */
+class CheckedStorage extends MemoryStorage {
+  readonly #readPosition: () => Promise<Uint8Array | null>;
+
+  constructor(read: () => Promise<Uint8Array | null>) {
+    super();
+    this.#readPosition = read;
+  }
+
+  override get(key: string): Promise<Uint8Array | null> {
+    return key === WORKER_POSITION_STORAGE_KEY ? this.#readPosition() : super.get(key);
+  }
+}
+
+/** Asks about the record that was read, and about where the home stands. */
 async function askController(
   home: string,
   { bytes, record }: NonNullable<ReadPairing['stored']>,
   dependencies: DoctorDependencies,
 ): Promise<ControllerAnswer | 'no_secret'> {
   try {
-    const storage = new MemoryStorage();
+    const storage = new CheckedStorage(() =>
+      readBytes(home, WORKER_POSITION_STORAGE_KEY, dependencies),
+    );
     await storage.put(ENROLLMENT_STORAGE_KEY, bytes);
     const { controller } = createControllerClient({
       origin: record.controlPlane.origin,
@@ -422,6 +465,7 @@ const controllerFindings: Partial<Record<ControllerAnswer, Finding>> = {
   revoked: 'controller_revoked',
   replaced: 'controller_replaced',
   owner_changed: 'controller_owner_changed',
+  old_copy: 'controller_old_copy',
   not_recognized: 'controller_not_recognized',
   unreachable: 'controller_unreachable',
   inconclusive: 'controller_inconclusive',
@@ -510,8 +554,13 @@ async function examine(
   connectionFindings(connections, findings);
   const sections = { guard, pairing: read.pairing, connections, controller, live } as const;
   const { stored } = read;
+  const isActive = stored?.record.binding.state === 'active';
+  const position = isActive ? await readPosition(home.path, dependencies) : undefined;
+  if (position === 'newer') findings.add('pairing_newer');
+  if (position === 'unreadable') findings.add('position_unreadable');
   if (
     !checkController ||
+    position !== undefined ||
     stored?.record.binding.state !== 'active' ||
     stored.record.binding.staged !== undefined ||
     read.pairing.credential !== 'present'

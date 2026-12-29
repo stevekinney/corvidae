@@ -28,6 +28,7 @@ import {
   workerBuildBinding,
   type WorkerBuildIdentity,
 } from '../../worker/deployment-records.ts';
+import { bytesEqual } from '../application-primitive-commit.ts';
 import { awaitedTaskConditions, conditionsMoved } from './awaited-task.ts';
 import type {
   TaskLedgerPreconditionResult,
@@ -39,6 +40,7 @@ import {
   taskLedgerKey,
   type RemoteTaskRecord,
 } from './task-ledger.ts';
+import { readStoredTask, reportUnreadableTask } from './unreadable-task-record.ts';
 
 export type TaskLedgerCommitResult<T extends RemoteTaskRecord> =
   | Readonly<{ ok: true; record: T }>
@@ -105,6 +107,47 @@ function assertTaskLedgerStorageCapabilities(
 }
 
 /**
+ * Apply `transitionFn` to the stored `bytes`, and give back the record it was applied to. Bytes that
+ * cannot be read are reported and refused, unless they are those of the `replaceable` task.
+ */
+function transitionStoredTask<T extends RemoteTaskRecord>(
+  storage: object,
+  key: string,
+  bytes: Uint8Array | null,
+  replaceable: ReplaceableTask | undefined,
+  transitionFn: (current: RemoteTaskRecord | null) => TaskLedgerTransitionResult<T>,
+): { current: RemoteTaskRecord | null; result: TaskLedgerTransitionResult<T> } {
+  if (bytes === null) return { current: null, result: transitionFn(null) };
+  const stored = readStoredTask(bytes);
+  if (stored.readable) return { current: stored.record, result: transitionFn(stored.record) };
+  if (replaceable !== undefined && bytesEqual(bytes, replaceable.bytes)) {
+    return { current: null, result: transitionFn(null) };
+  }
+  reportUnreadableTask(storage, key, 'It was left as it is.', stored.cause);
+  return { current: null, result: { ok: false, reason: `the record at "${key}" cannot be read` } };
+}
+
+/** A record that cannot be read and that a commit may replace as if it were absent. */
+export type ReplaceableTask = Readonly<{
+  /** Only these exact bytes are replaced. */
+  bytes: Uint8Array;
+  /** The rows that tell of the task that is gone, deleted by the commit that replaces it. */
+  historyKeys: () => Promise<readonly string[]>;
+}>;
+
+/** What a commit deletes beside the record it writes: rows only when it replaces `replaceable`. */
+async function replacedHistoryDeletes(
+  rawExisting: Uint8Array | null,
+  current: RemoteTaskRecord | null,
+  replaceable: ReplaceableTask | undefined,
+): Promise<BatchOperation[]> {
+  // Only an accepted replacement has bytes and yet no record.
+  if (rawExisting === null || current !== null || replaceable === undefined) return [];
+  const keys = await replaceable.historyKeys();
+  return keys.map((key) => ({ type: 'delete', key }));
+}
+
+/**
  * Read the current ledger record, apply `transitionFn`, and commit the
  * result with `expectedValue` set to the exact bytes just read — CAS by raw
  * byte equality, not `encode(decode(bytes))` re-serialization (see
@@ -158,6 +201,12 @@ export async function commitTaskLedgerTransition<T extends RemoteTaskRecord>(
     nextRecord: T,
     now: number,
   ) => Promise<readonly BatchOperation[]>,
+  /**
+   * The unreadable record that this commit may replace. Only a proven first
+   * enqueue passes one (`first-enqueue.ts`): bytes that cannot be read may be a
+   * task that already ran, so any other commit that meets some is refused.
+   */
+  replaceable?: ReplaceableTask,
 ): Promise<TaskLedgerCommitResult<T>> {
   // storageConditionalBatch re-checks the capability on every call; serve()
   // already fails fast at attachment when it is absent (see src/server/index.ts).
@@ -165,9 +214,14 @@ export async function commitTaskLedgerTransition<T extends RemoteTaskRecord>(
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const rawExisting = await storage.get(key);
-    const current = decodeRemoteTaskRecord(rawExisting);
     const now = Date.now();
-    const result = transitionFn(current, now);
+    const { current, result } = transitionStoredTask(
+      storage,
+      key,
+      rawExisting,
+      replaceable,
+      (record) => transitionFn(record, now),
+    );
     if (!result.ok) return result;
 
     const awaited = await awaitedTaskConditions(storage, current, result.nextRecord);
@@ -184,6 +238,7 @@ export async function commitTaskLedgerTransition<T extends RemoteTaskRecord>(
         ? []
         : await buildAdditionalWrites(current, result.nextRecord, now);
 
+    const replacedHistory = await replacedHistoryDeletes(rawExisting, current, replaceable);
     const binding = createdEntryBinding(current, result.nextRecord);
     const committed = await storageConditionalBatch(
       storage,
@@ -195,6 +250,7 @@ export async function commitTaskLedgerTransition<T extends RemoteTaskRecord>(
       ],
       [
         { type: 'put', key, value: encodeRemoteTaskRecord(result.nextRecord) },
+        ...replacedHistory,
         ...additionalWrites,
         ...binding.operations,
       ],

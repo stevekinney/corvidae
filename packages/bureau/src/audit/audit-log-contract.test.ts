@@ -324,6 +324,48 @@ describe('a deleted chat (COR-2018)', () => {
 });
 
 describe('workspace configuration audit projection', () => {
+  it('passes a reason and an installation for Worker events alone', async () => {
+    const { bureau } = createStubBureau();
+    const trail = createAuditTrail(bureau, textValueStore(new MemoryStorage()));
+    try {
+      const detail = {
+        installationId: 'installation-1',
+        reason: 'PRIVATE-NOTE',
+        code: 'PRIVATE-CODE',
+        keyId: 'PRIVATE-KEY',
+      };
+      for (const [runId, type] of [
+        ['worker:installation-1', 'worker.refused'],
+        // Of a Worker event's name, but about something else.
+        ['session:s-1', 'worker.refused'],
+        ['agent:shared', 'agent.updated'],
+        ['approval:r:c', 'review.tool-approval.denied'],
+      ] as const)
+        await trail.record({ runId, type, principal: 'bob', detail });
+      const audit = createAudit({
+        trail: () => trail,
+        ownerOf: async () => undefined,
+        refusal: (message) => new Error(message),
+      });
+      const passed = { installationId: 'installation-1', reason: 'PRIVATE-NOTE' };
+      const administrator = { owner: 'alice', includeSharedConfiguration: true };
+      const seen = await audit.query({}, administrator);
+      expect(seen.records.map(({ resource, detail: read }) => [resource, read])).toEqual([
+        ['worker:installation-1', passed],
+        ['agent:shared', null],
+      ]);
+      const everything = await audit.query({ limit: 100 });
+      for (const record of everything.records)
+        expect(record.detail, record.type).toEqual(
+          record.type === 'worker.refused' ? passed : null,
+        );
+      const member = await audit.query({ includeTotal: true }, { owner: 'alice' });
+      expect(member).toEqual({ records: [], nextCursor: null, total: 0 });
+    } finally {
+      trail.dispose();
+    }
+  });
+
   it('adds shared change metadata without foreign execution or configuration payloads', async () => {
     const { bureau } = createStubBureau();
     const trail = createAuditTrail(bureau, textValueStore(new MemoryStorage()));

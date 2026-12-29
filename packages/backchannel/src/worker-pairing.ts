@@ -317,6 +317,42 @@ export function decideWorkerPairing(
   return planTransition(record.data, command.value, actor.data, now);
 }
 
+const positionCount = z.int().min(1).max(Number.MAX_SAFE_INTEGER);
+
+/**
+ * Where a Worker's home says it stands: it moves to the next count, with a new random marker, before
+ * each paid call. `take` keeps what is presented; `compare` answers by the same rule and changes
+ * nothing. The machine's proof travels out of band, as for a status read.
+ */
+export const WorkerPositionRequestSchema = z.strictObject({
+  ...destination,
+  attemptId: id,
+  count: positionCount,
+  marker: id,
+  mode: z.enum(['take', 'compare']),
+});
+/** Version 1 of the question whether a home is behind what the controller has seen. */
+export type WorkerPositionRequest = z.infer<typeof WorkerPositionRequestSchema>;
+
+/** The answer to a position: `accepted: false` says that the home is an older copy. */
+export const WorkerPositionAnswerSchema = z.strictObject({ accepted: z.boolean() });
+
+type AttemptPosition = Pick<WorkerPositionRequest, 'attemptId' | 'count' | 'marker'>;
+
+/**
+ * Judges a position against the one held for the installation. `moved` and `same` are accepted, and
+ * only `moved` has something to keep. Any higher count is accepted, so a controller restored from a
+ * backup refuses no healthy home. Two homes can hold one count, and their markers tell them apart.
+ */
+export function decideWorkerPosition(
+  held: AttemptPosition | undefined,
+  presented: AttemptPosition,
+): 'moved' | 'same' | 'refused' {
+  if (held === undefined || held.attemptId !== presented.attemptId) return 'moved';
+  if (presented.count > held.count) return 'moved';
+  return presented.count === held.count && presented.marker === held.marker ? 'same' : 'refused';
+}
+
 type BindingKey = Pick<Destination, 'scopeId' | 'installationId'>;
 type LoadedBinding = Readonly<{ revision: string; record: WorkerPairingRecord }>;
 

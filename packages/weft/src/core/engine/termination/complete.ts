@@ -10,7 +10,10 @@ import {
   WorkflowFailedEvent,
   WorkflowTimedOutEvent,
 } from '../../events.ts';
-import { tagWorkflowEventGeneration } from '../../events/workflow-event-generation.ts';
+import {
+  nameEndedRun,
+  tagWorkflowEventGeneration,
+} from '../../events/workflow-event-generation.ts';
 import { buildTimerBatchOperations, normalizeStorageTimestamp } from '../../scheduler.ts';
 import { WorkflowTimeoutError } from '../../timeouts.ts';
 import type {
@@ -336,6 +339,7 @@ export async function terminateWorkflow(
       }
 
       const event = buildTerminalEvent(workflowId, status, elapsed, reason);
+      nameEndedRun(event, previousState.workflowExecutionToken);
       callbacks.dispatchEvent(event);
       if (!superseded) callbacks.forwardEventToHandle(workflowId, event);
 

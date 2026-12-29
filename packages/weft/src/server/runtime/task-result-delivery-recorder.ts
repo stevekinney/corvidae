@@ -44,6 +44,7 @@ import {
   type TaskResultDeliveryRejectionCode,
   type TaskResultDeliveryTransport,
 } from '../../core/task-ledger/task-result-delivery.ts';
+import { readStoredTask } from '../../core/task-ledger/unreadable-task-record.ts';
 import { sha256Hex } from '../../worker/manifest/content-digest.ts';
 import type { ServeOptions } from '../index.ts';
 
@@ -144,6 +145,16 @@ function dispatchDeliveryEvent(
   options.engine.dispatchEvent(event);
 }
 
+/**
+ * Whether no Worker has ever held the stored task. It has no attempt to answer for, so an answer
+ * under its ID is meant for the task of a run it replaced, and says nothing about this one.
+ */
+function wasNeverClaimed(rawLedger: Uint8Array): boolean {
+  const stored = readStoredTask(rawLedger);
+  if (!stored.readable) return false;
+  return stored.record.state === 'queued' && stored.record.startedAt === undefined;
+}
+
 async function appendFenced(
   storage: Storage,
   operationId: string,
@@ -153,7 +164,7 @@ async function appendFenced(
   const historyKey = taskResultDeliveryKey(operationId);
   for (let attempt = 1; attempt <= RECORD_MAX_ATTEMPTS; attempt++) {
     const rawLedger = await storage.get(ledgerKey);
-    if (rawLedger === null) return null;
+    if (rawLedger === null || wasNeverClaimed(rawLedger)) return null;
     const rawHistory = await storage.get(historyKey);
     const next = appendTaskResultDelivery(
       decodeTaskResultDeliveryHistory(rawHistory),

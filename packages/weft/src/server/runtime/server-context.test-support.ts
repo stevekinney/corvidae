@@ -48,6 +48,7 @@ export function minimalServerContext(
     operationToWorkflow: new Map(),
     pendingTimers: new Set(),
     deadlineTracker: new DeadlineTracker(),
+    taskHolds: new Map(),
     liveOperationRegistry: null as never,
     liveRestBindings: null as never,
     supportedAuthenticationSchemes: new Set() as never,

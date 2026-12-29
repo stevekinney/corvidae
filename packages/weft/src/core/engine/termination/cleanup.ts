@@ -1,6 +1,7 @@
 import { encodeStorageKeyComponent, storageHas, type BatchOperation } from '@lostgradient/storage';
 import { KEYS } from '../../../storage/keys.ts';
 import { CleanupWarningEvent, RemoteActivityCancellationRequestedEvent } from '../../events.ts';
+import { tagWorkflowEventGeneration } from '../../events/workflow-event-generation.ts';
 import type { WorkflowState, WorkflowStatus } from '../../types.ts';
 import { asyncActivityWorkflowPrefix } from '../async-activity-records.ts';
 import { releaseLaunchCheckpoint } from '../checkpoint-commit-snapshots.ts';
@@ -419,7 +420,13 @@ export function cleanupTerminalWorkflowMemory(
       // discarded token regardless of origin — see
       // `RemoteActivityCancellationRequestedEvent`'s doc comment for why
       // that is safe for an ordinary (non-remote) `ctx.completeAsync()` token.
-      callbacks.dispatchEvent(new RemoteActivityCancellationRequestedEvent(token, workflowId));
+      // Tagged with its run: one started again under the same ID mints the same token.
+      callbacks.dispatchEvent(
+        tagWorkflowEventGeneration(
+          new RemoteActivityCancellationRequestedEvent(token, workflowId),
+          pending.workflowExecutionToken,
+        ),
+      );
     }
   }
   internals.eventLogHeads.delete(workflowId);
