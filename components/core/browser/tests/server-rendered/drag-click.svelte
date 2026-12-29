@@ -68,3 +68,6 @@
     </div>
   </ScrollArea>
 </div>
+
+<!-- Room below, so focusing what is pressed never scrolls the page out from under the pointer. -->
+<div style="height: 40rem"></div>
