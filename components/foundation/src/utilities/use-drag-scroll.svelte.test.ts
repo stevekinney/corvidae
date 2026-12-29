@@ -72,9 +72,11 @@ function pointerEvent(
     clientY?: number;
     movementX?: number;
     movementY?: number;
+    buttons?: number;
   },
 ): PointerEvent {
   return new PointerEvent(type, {
+    buttons: init.buttons ?? 0,
     pointerId: init.pointerId ?? 1,
     pointerType: init.pointerType ?? 'mouse',
     clientX: init.clientX ?? 0,
@@ -129,6 +131,25 @@ describe('useDragScroll', () => {
     flushUntilSettled();
 
     expect(node.style.scrollSnapType).toBe('x mandatory');
+    cleanup?.();
+  });
+
+  test('ends the drag on a move with no button held, without scrolling to it', () => {
+    const node = createNode();
+    node.style.scrollSnapType = 'x mandatory';
+    const cleanup = useDragScroll()(node);
+
+    node.dispatchEvent(pointerEvent('pointerdown', { clientX: 100, buttons: 1 }));
+    node.dispatchEvent(pointerEvent('pointermove', { clientX: 60, buttons: 1 }));
+    node.dispatchEvent(pointerEvent('pointermove', { clientX: 0 }));
+    flushUntilSettled();
+    const rest = node.scrollLeft;
+    node.dispatchEvent(pointerEvent('pointermove', { clientX: -100 }));
+    flushUntilSettled();
+
+    expect(node.hasAttribute('data-cinder-dragging')).toBe(false);
+    expect(node.style.scrollSnapType).toBe('x mandatory');
+    expect(node.scrollLeft).toBe(rest);
     cleanup?.();
   });
 

@@ -52,6 +52,7 @@ export function useDragScroll(
 
   return (node: HTMLElement) => {
     let pointerId: number | null = null;
+    let heldButtons = 0;
     let startClientPosition = 0;
     let lastClientPosition = 0;
     let target = 0;
@@ -161,6 +162,12 @@ export function useDragScroll(
 
     function onPointerMove(event: PointerEvent): void {
       if (event.pointerId !== pointerId) return;
+      // A release the page was never told about (Playwright's Firefox sends none from outside
+      // the window) shows as a move with no button held. Its position is not the pointer's.
+      if (heldButtons !== 0 && event.buttons === 0) {
+        onPointerUp(event);
+        return;
+      }
       const clientPosition = event[clientAxisProperty];
       const dragDistance = clientPosition - startClientPosition;
       if (!dragged && Math.abs(dragDistance) > DRAG_THRESHOLD_PX) {
@@ -224,6 +231,7 @@ export function useDragScroll(
       if (event.pointerType !== 'mouse') return;
       if (!enabled()) return;
       pointerId = event.pointerId;
+      heldButtons = event.buttons;
       startClientPosition = event[clientAxisProperty];
       lastClientPosition = startClientPosition;
       const startScroll = node[scrollProperty];

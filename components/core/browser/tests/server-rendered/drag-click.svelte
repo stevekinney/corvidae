@@ -41,7 +41,8 @@
 <p data-testid="clicked">{clicked.join(', ')}</p>
 
 {#each carousels as carousel (carousel.name)}
-  <div data-testid={carousel.name} style="width: 40rem">
+  <!-- Room to the left, so a drag that ends inside a scroller stays in the window. -->
+  <div data-testid={carousel.name} style="width: 40rem; margin-inline-start: 12rem">
     <Carousel
       {slides}
       label={carousel.name}
@@ -60,7 +61,7 @@
   </div>
 {/each}
 
-<div data-testid="area" style="width: 20rem">
+<div data-testid="area" style="width: 20rem; margin-inline-start: 12rem">
   <ScrollArea direction="horizontal" dragToScroll label="Wide content">
     <div style="width: 60rem">
       {@render targets('area')}

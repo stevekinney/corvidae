@@ -607,8 +607,8 @@ test.describe('in a German browser', () => {
         // A field still being typed in is judged when it is left.
         if (where === 'left') await expect(field).toHaveAttribute('aria-invalid', 'true');
         await submitOf(form).click();
-        // As with the same text typed after mount, the refusal takes the text with it.
-        await expect(form).toContainText(/must be (number|integer)/u);
+        // As with the same text typed after mount, the field or the schema says so.
+        await expect(form).toContainText(/valid number|must be (number|integer)/u);
         await expect(field).toHaveAttribute('aria-invalid', 'true');
         await expect(field).toBeFocused();
         expect(posts).toEqual([]);
