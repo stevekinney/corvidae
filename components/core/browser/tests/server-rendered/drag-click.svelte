@@ -1,0 +1,69 @@
+<!--
+  Scrollers that drag with the mouse, each holding a link, a button and a disclosure, for
+  `drag-click.playwright.ts`.
+-->
+<script lang="ts">
+  import { Carousel, ScrollArea } from '@lostgradient/cinder';
+
+  const slides = Array.from({ length: 4 }, (_, index) => ({
+    id: `slide-${index}`,
+    label: `Slide ${index + 1}`,
+  }));
+  const carousels = [
+    { name: 'one', slidesPerView: 1, autoplay: false },
+    { name: 'two', slidesPerView: 2, autoplay: false },
+    { name: 'one-playing', slidesPerView: 1, autoplay: true },
+    { name: 'two-playing', slidesPerView: 2, autoplay: true },
+  ];
+
+  let clicked = $state<string[]>([]);
+</script>
+
+{#snippet targets(owner: string)}
+  <p>
+    <a
+      href="#{owner}"
+      onclick={(event) => {
+        event.preventDefault();
+        clicked = [...clicked, `${owner} link`];
+      }}>Read more</a
+    >
+  </p>
+  <p>
+    <button type="button" onclick={() => (clicked = [...clicked, `${owner} button`])}>Add</button>
+  </p>
+  <details>
+    <summary>Details</summary>
+    <p>More about it.</p>
+  </details>
+{/snippet}
+
+<p data-testid="clicked">{clicked.join(', ')}</p>
+
+{#each carousels as carousel (carousel.name)}
+  <div data-testid={carousel.name} style="width: 40rem">
+    <Carousel
+      {slides}
+      label={carousel.name}
+      slidesPerView={carousel.slidesPerView}
+      autoplay={carousel.autoplay}
+      autoplayInterval={60_000}
+    >
+      {#snippet slide(item)}
+        {#if item.id === 'slide-0'}
+          {@render targets(carousel.name)}
+        {:else}
+          <p style="min-height: 10rem">{item.label}</p>
+        {/if}
+      {/snippet}
+    </Carousel>
+  </div>
+{/each}
+
+<div data-testid="area" style="width: 20rem">
+  <ScrollArea direction="horizontal" dragToScroll label="Wide content">
+    <div style="width: 60rem">
+      {@render targets('area')}
+    </div>
+  </ScrollArea>
+</div>

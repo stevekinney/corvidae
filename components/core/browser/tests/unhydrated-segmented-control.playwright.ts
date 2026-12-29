@@ -361,3 +361,45 @@ test.describe('design review captures', () => {
     }
   }
 });
+
+/** Whether focusing changes how the option is outlined: by outline in forced colors, else shadow. */
+async function expectRing(page: Page, move: () => Promise<void>): Promise<void> {
+  const options = control(page, 'plan').locator('[data-cinder-segment-value]');
+  const read = () =>
+    options.evaluateAll((elements) =>
+      elements.map((element) => {
+        const style = getComputedStyle(element);
+        return window.matchMedia('(forced-colors: active)').matches
+          ? `${style.outlineStyle} ${style.outlineColor} ${style.outlineOffset}`
+          : style.boxShadow;
+      }),
+    );
+  const idle = await read();
+  await move();
+  const index = await options.evaluateAll((elements) =>
+    elements.findIndex((element) => element.matches(':focus, :focus-within')),
+  );
+  expect(index).toBeGreaterThan(-1);
+  await expect.poll(() => read().then((styles) => styles[index])).not.toBe(idle[index]);
+}
+
+for (const scheme of ['light', 'dark', 'forced'] as const) {
+  test.describe(`focus on a disabled chosen option, ${scheme}`, () => {
+    test.use({ viewport: DESKTOP });
+
+    test('shows before and after the page is ready', async ({ page }) => {
+      await page.emulateMedia(
+        scheme === 'forced' ? { forcedColors: 'active' } : { colorScheme: scheme },
+      );
+      const hydrate = await openHydratable(page, scheme === 'dark' ? 'dark' : 'light');
+      const last = control(page, 'days').getByRole('checkbox', { name: 'Wednesday' });
+      await last.focus();
+      await expectRing(page, () => page.keyboard.press('Tab'));
+      await last.focus();
+      await hydrate();
+      // The mounted control's days are labels with a tab stop of their own.
+      await control(page, 'days').locator('[data-cinder-segment-value="wed"]').focus();
+      await expectRing(page, () => page.keyboard.press('Tab'));
+    });
+  });
+}

@@ -1,8 +1,17 @@
 /// <reference lib="dom" />
 /**
- * COR-3672: what a `SchemaForm` shows is what it sends, for every control it draws, whether the
- * control was left alone, answered before the script arrived, or filled again by the browser on a
- * reload or a Back.
+ * COR-3672: what a `SchemaForm` shows is what it sends, for every control it draws, in every state
+ * the script can find it in:
+ *
+ * - untouched: sends the served value;
+ * - changed and left: shows and sends the change;
+ * - changed, focus still on it (menus, boxes and switches by keyboard): the same, focus stays;
+ * - half typed with focus: the text and cursor stay, the next key continues them, Enter sends
+ *   what shows, and so does leaving and pressing Submit;
+ * - text selected with focus: the selection stays and the next key replaces it;
+ * - filled again by the browser on a reload or a Back: sends what it shows.
+ *
+ * Buttons (tri-state, chips, secret) take nothing until mount. Nothing may make up focus or blur.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -67,6 +76,19 @@ async function serve(page: Page): Promise<{ posts: string[]; release: () => void
     );
     if (output.path.endsWith('.css')) styles.push(`/${basename(output.path)}`);
   }
+  await page.addInitScript(() => {
+    const invented: string[] = [];
+    Object.assign(window, { invented });
+    for (const type of ['focus', 'blur', 'focusin', 'focusout']) {
+      window.addEventListener(
+        type,
+        (event) => {
+          if (!event.isTrusted) invented.push(type);
+        },
+        true,
+      );
+    }
+  });
   const { promise: held, resolve: release } = Promise.withResolvers<void>();
   await page.route(new URL(ENTRY, FIXTURE_ORIGIN).href, async (route) => {
     await held;
@@ -268,6 +290,321 @@ async function send(form: Locator, posts: string[]): Promise<unknown> {
   return JSON.parse(new URLSearchParams(posts[0]).get('payload') ?? 'null') as unknown;
 }
 
+test.afterEach(async ({ page }) => {
+  const invented = await page.evaluate(() => (window as { invented?: string[] }).invented ?? []);
+  expect(invented).toEqual([]);
+});
+
+/** A field typed in as the script arrives: what is there, what is typed after, what is sent. */
+type Typing = {
+  target: (form: Locator) => Locator;
+  before: string;
+  after: string;
+  sent: unknown;
+  /** What was sent had nothing more been typed. */
+  early: unknown;
+  /** Keys that put the cursor where typing goes on, when `before` is added to the served text. */
+  append?: boolean;
+  /** Enter adds a tag or a line here, so Submit is pressed after it. */
+  enterStays?: boolean;
+};
+
+const lastSpinbutton = (form: Locator) => numberOf(form);
+const nameOfRecord = (form: Locator) => form.locator('input:not([type="hidden"])').nth(1);
+const jsonText = (form: Locator) => form.locator('textarea, .cm-content').first();
+const minutes = (before: string, after: string): Typing => ({
+  target: lastSpinbutton,
+  before,
+  after,
+  sent: { timeoutMs: Number(`${before}${after}`) * 60_000 },
+  early: { timeoutMs: Number(before) * 60_000 },
+});
+const amount = (before: string, after: string): Typing => ({
+  target: numberOf,
+  before,
+  after,
+  sent: { v: Number(`${before}${after}`) },
+  early: { v: Number(before) },
+});
+const word = (target: Typing['target'], wrap: (entry: string) => unknown): Typing => ({
+  target,
+  before: 'ha',
+  after: 'lf',
+  sent: wrap('half'),
+  early: wrap('ha'),
+});
+
+/** `null` where nothing is typed. */
+const TYPING: Record<ControlCaseId, Typing | null> = {
+  text: word(firstInput, (v) => ({ v })),
+  lines: {
+    target: firstInput,
+    before: '!',
+    after: '?',
+    append: true,
+    sent: { v: 'line oneline two!?' },
+    early: { v: 'line oneline two!' },
+  },
+  password: word(firstInput, (v) => ({ v })),
+  // Typed segment by segment, in its own test.
+  date: null,
+  number: amount('1.', '5'),
+  integer: amount('1', '2'),
+  duration: minutes('1.', '5'),
+  'duration-unit': minutes('1.0', '5'),
+  'duration-seconds': {
+    target: numberOf,
+    before: '1.',
+    after: '5',
+    sent: { timeoutMs: 1500 },
+    early: { timeoutMs: 1000 },
+  },
+  checkbox: null,
+  switch: null,
+  'tri-state': null,
+  enum: null,
+  chips: null,
+  tags: {
+    target: (form) => form.locator('.cinder-tag-input__input'),
+    before: 'thr',
+    after: 'ee',
+    sent: { v: ['one', 'three'] },
+    early: { v: ['one', 'thr'] },
+    enterStays: true,
+  },
+  'tags-row': {
+    target: (form) => form.locator('.cinder-tag-input__input'),
+    before: 'thr',
+    after: 'ee',
+    sent: { v: ['one', 'three'] },
+    early: { v: ['one', 'thr'] },
+    enterStays: true,
+  },
+  record: word(nameOfRecord, (v) => ({ v: { k: v } })),
+  choice: {
+    target: numberOf,
+    before: '7',
+    after: '5',
+    sent: { v: { days: 75 } },
+    early: { v: { days: 7 } },
+  },
+  array: word(firstInput, (n) => ({ v: [{ n }] })),
+  object: word(firstInput, (n) => ({ v: { n } })),
+  json: {
+    target: jsonText,
+    before: '{"a": 1',
+    after: '2}',
+    sent: { v: { a: 12 } },
+    early: null,
+    enterStays: true,
+  },
+  secret: null,
+};
+
+/** The other decimals a number passes through as it is typed. */
+const DECIMALS = [
+  ['1.0', '5'],
+  ['0.000', '4'],
+  ['-0.', '5'],
+  ['0.0004', ''],
+] as const;
+
+/** Menus, boxes and switches, answered by keyboard so focus stays on them. */
+const KEYED: Partial<Record<ControlCaseId, (form: Locator) => Promise<Locator>>> = {
+  enum: async (form) => {
+    const menu = form.locator('select');
+    await menu.focus();
+    await menu.selectOption({ label: 'medium' });
+    return menu;
+  },
+  'duration-unit': async (form) => {
+    const menu = unitOf(form);
+    await menu.focus();
+    await menu.selectOption('s');
+    return menu;
+  },
+  checkbox: async (form) => {
+    const box = form.getByRole('checkbox');
+    await box.press('Space');
+    return box;
+  },
+  switch: async (form) => {
+    const toggle = form.getByRole('switch');
+    await toggle.press('Space');
+    return toggle;
+  },
+};
+
+/** The page with the script held back, and the case's form in it. */
+async function open(page: Page, id: string) {
+  const served = await serve(page);
+  await page.goto(URL_OF_PAGE, { waitUntil: 'commit' });
+  const form = page.locator(`form#${id}`);
+  await expect(submitOf(form)).toBeDisabled();
+  return { ...served, form };
+}
+
+const textOf = (target: Locator) =>
+  target.evaluate((element) =>
+    element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
+      ? element.value
+      : (element.textContent ?? ''),
+  );
+
+const sentOf = (posts: string[]) =>
+  JSON.parse(new URLSearchParams(posts[0]).get('payload') ?? 'null') as unknown;
+
+/** Types `typing.before` before the script, and starts the script with the field focused. */
+async function halfType(page: Page, id: string, typing: Typing, select = false) {
+  const opened = await open(page, id);
+  const target = typing.target(opened.form);
+  if (typing.append) {
+    await target.focus();
+    await page.keyboard.press('End');
+    await page.keyboard.type(typing.before);
+  } else await target.fill(typing.before);
+  if (select) await page.keyboard.press('Shift+ArrowLeft');
+  const text = await textOf(target);
+  opened.release();
+  await ready(page, opened.form);
+  // The JSON editor replaces the textarea once its own script arrives, and takes the focus along.
+  if (id === 'json') await expect(opened.form.locator('.cm-content')).toBeFocused();
+  else {
+    await expect(target).toBeFocused();
+    expect(await textOf(target)).toBe(text);
+  }
+  return { ...opened, target, text };
+}
+
+for (const entry of CONTROL_CASES) {
+  const typing = TYPING[entry.id];
+  if (!typing) continue;
+
+  test.describe(`${entry.id}, half typed with focus`, () => {
+    for (const way of ['Enter', 'leaving and Submit'] as const) {
+      test(`goes on being typed, then ${way}`, async ({ page }) => {
+        const { posts, form, target, text } = await halfType(page, entry.id, typing);
+        await page.keyboard.type(typing.after);
+        if (entry.id !== 'json') await expect(target).toHaveValue(`${text}${typing.after}`);
+        if (way === 'Enter') {
+          await page.keyboard.press(entry.id === 'json' ? 'Tab' : 'Enter');
+          if (typing.enterStays) await submitOf(form).click();
+        } else {
+          await target.evaluate(() => (document.activeElement as HTMLElement).blur());
+          await submitOf(form).click();
+        }
+        await expect.poll(() => posts.length).toBe(1);
+        expect(sentOf(posts)).toEqual(typing.sent);
+      });
+    }
+
+    if (typing.early !== null) {
+      test('Enter right after sends what it shows', async ({ page }) => {
+        const { posts, form } = await halfType(page, entry.id, typing);
+        await page.keyboard.press('Enter');
+        if (typing.enterStays) await submitOf(form).click();
+        await expect.poll(() => posts.length).toBe(1);
+        expect(sentOf(posts)).toEqual(typing.early);
+      });
+
+      test('a selection stays, and the next key replaces it', async ({ page }) => {
+        const { target, text } = await halfType(page, entry.id, typing, true);
+        await page.keyboard.type('3');
+        await expect(target).toHaveValue(`${text.slice(0, -1)}3`);
+      });
+    }
+  });
+}
+
+for (const [before, after] of DECIMALS) {
+  for (const [id, typing] of [
+    ['number', amount(before, after)],
+    ['duration', minutes(before, after)],
+  ] as const) {
+    test(`${id}: ${before} then "${after}" sends what was typed`, async ({ page }) => {
+      const { posts } = await halfType(page, id, typing);
+      await page.keyboard.type(after);
+      await page.keyboard.press('Enter');
+      await expect.poll(() => posts.length).toBe(1);
+      expect(sentOf(posts)).toEqual(typing.sent);
+    });
+  }
+}
+
+test('a date typed segment by segment goes on where it was', async ({ page }) => {
+  const { posts, form, release } = await open(page, 'date');
+  const date = firstInput(form);
+  await date.focus();
+  await page.keyboard.type('030420');
+  release();
+  await ready(page, form);
+  await expect(date).toBeFocused();
+  await page.keyboard.type('26');
+  await expect(date).toHaveValue('2026-03-04');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => posts.length).toBe(1);
+  expect(sentOf(posts)).toEqual({ v: '2026-03-04' });
+});
+
+for (const [id, answer] of Object.entries(KEYED) as [
+  ControlCaseId,
+  NonNullable<(typeof KEYED)[ControlCaseId]>,
+][]) {
+  test(`${id}: answered by keyboard, keeps the focus and sends the answer`, async ({ page }) => {
+    const { posts, form, release } = await open(page, id);
+    const target = await answer(form);
+    const shown = await CONTROLS[id].shown(form);
+    release();
+    await ready(page, form);
+    await expect(target).toBeFocused();
+    expect(await CONTROLS[id].shown(form)).toEqual(shown);
+    expect(await send(form, posts)).toEqual(shown);
+  });
+}
+
+test.describe('in a German browser', () => {
+  test.use({ locale: 'de-DE' });
+
+  const decimal = (text: string) => Number(text.replace(',', '.'));
+
+  for (const id of ['number', 'duration'] as const) {
+    for (const where of ['still focused', 'left'] as const) {
+      for (const typed of ['1.5', '1,5']) {
+        test(`${id}: an early ${typed}, ${where}, sends what shows`, async ({ page }) => {
+          const { posts, form, release } = await open(page, id);
+          const field = numberOf(form);
+          await field.fill(typed);
+          if (where === 'left') await field.blur();
+          release();
+          await ready(page, form);
+          const shown = decimal(await field.inputValue());
+          await submitOf(form).click();
+          await expect.poll(() => posts.length).toBe(1);
+          expect(sentOf(posts)).toEqual(
+            id === 'number' ? { v: shown } : { timeoutMs: shown * 60_000 },
+          );
+        });
+      }
+    }
+  }
+});
+
+for (const id of ['number', 'duration'] as const) {
+  test(`${id}: a text that is no number is refused, and nothing old is sent`, async ({ page }) => {
+    const { posts, form, release } = await open(page, id);
+    const field = numberOf(form);
+    await field.fill('abc');
+    await field.blur();
+    release();
+    await ready(page, form);
+    await expect(field).toHaveValue('abc');
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await submitOf(form).click();
+    await expect(form.locator('.cinder-schema-form__error').first()).toBeVisible();
+    expect(posts).toEqual([]);
+  });
+}
+
 test('every kind of field has a control here', () => {
   const covered = new Set<string>(CONTROL_CASES.map((entry) => entry.kind));
   expect([...covered].toSorted()).toEqual([...SCHEMA_FORM_FIELD_KINDS].toSorted());
@@ -295,6 +632,16 @@ for (const entry of CONTROL_CASES) {
       const form = page.locator(`form#${entry.id}`);
       await expect(submitOf(form)).toBeDisabled();
       await control.change(form);
+      release();
+      await ready(page, form);
+      expect(await control.shown(form)).toEqual(control.changed);
+      expect(await send(form, posts)).toEqual(control.changed);
+    });
+
+    test('changed and left before the script, shows and sends the change', async ({ page }) => {
+      const { posts, form, release } = await open(page, entry.id);
+      await control.change(form);
+      await form.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       release();
       await ready(page, form);
       expect(await control.shown(form)).toEqual(control.changed);
