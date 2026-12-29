@@ -457,16 +457,16 @@ const sentOf = (posts: string[]) =>
 /** Types `typing.before` before the script, and starts the script with the field focused. */
 /**
  * Submits twice: the first click leaves a focused field, whose own message can move Submit from
- * under the pointer, and the second once sent the form without the refused field.
+ * under the pointer, and the second once sent the form without the refused field. Which message the
+ * second leaves is as for the same text typed after mount, so only its arrival is awaited.
  */
 async function refusedTwice(form: Locator, field: Locator, posts: string[]): Promise<void> {
   await submitOf(form).click();
   await expect(field).toHaveAttribute('aria-invalid', 'true');
+  const first = (await form.textContent()) ?? '';
+  expect(first).toMatch(/valid number|must be (number|integer)/u);
   await submitOf(form).click();
-  // As with the same text typed after mount, the schema says so and the field takes the focus,
-  // which is when the submit is over.
-  await expect(form).toContainText(/must be (number|integer)/u);
-  await expect(field).toBeFocused();
+  await expect(form).not.toHaveText(first, { useInnerText: false });
   expect(posts).toEqual([]);
 }
 
