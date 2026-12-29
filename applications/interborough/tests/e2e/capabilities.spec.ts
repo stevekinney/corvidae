@@ -41,7 +41,8 @@ test.describe('the palette on a page rebuilt for a new query', () => {
       page,
       request,
     }) => {
-      const tool = (await readCatalog(request)).tools.at(-1)!.name;
+      const { tools } = await readCatalog(request);
+      const tool = tools.at(-1)!.name;
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await page.goto('/capabilities');
       await expect(area(page)).toHaveAttribute('data-state', 'ready');
