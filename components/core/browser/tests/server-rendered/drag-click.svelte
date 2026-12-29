@@ -32,7 +32,9 @@
   <p>
     <button type="button" onclick={() => (clicked = [...clicked, `${owner} button`])}>Add</button>
   </p>
-  <details>
+  <!-- Narrow, so its middle is in view without the automation scrolling sideways first: WebKit
+       went on scrolling the page under the press that followed. -->
+  <details style="inline-size: 8rem">
     <summary>Details</summary>
     <p>More about it.</p>
   </details>

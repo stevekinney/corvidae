@@ -606,7 +606,10 @@ test.describe('in a German browser', () => {
         await expect(field).toHaveValue('1,5');
         // A field still being typed in is judged when it is left.
         if (where === 'left') await expect(field).toHaveAttribute('aria-invalid', 'true');
-        await submitOf(form).click();
+        // Enter where it still has focus: a click would leave it first, and its new message can
+        // move Submit out from under the pointer.
+        if (where === 'left') await submitOf(form).click();
+        else await field.press('Enter');
         // As with the same text typed after mount, the field or the schema says so.
         await expect(form).toContainText(/valid number|must be (number|integer)/u);
         await expect(field).toHaveAttribute('aria-invalid', 'true');
