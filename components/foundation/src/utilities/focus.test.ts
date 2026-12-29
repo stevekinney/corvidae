@@ -131,25 +131,29 @@ describe('restoreFocusNearLater and the page', () => {
   const { happyDOM } = window as unknown as { happyDOM: { setURL: (url: string) => void } };
   const go = (to: string): void => happyDOM.setURL(new URL(to, 'http://page.test').href);
 
-  for (const [from, to, stays] of [
-    ['/schedules', '/hooks', false],
-    ['/schedules', '/schedules?selected=2', true],
-    ['/schedules', '/schedules#history', true],
-    ['/#/schedules', '/#/hooks', false],
+  // `list` survives the row; `page` is rebuilt around it, leaving only `main`.
+  for (const [from, to, gone, expected] of [
+    ['/schedules', '/schedules', 'li', 'ul'],
+    ['/schedules', '/schedules', 'section', 'main'],
+    ['/schedules', '/hooks', 'li', 'body'],
+    ['/schedules', '/schedules?selected=2', 'li', 'ul'],
+    ['/schedules', '/schedules?selected=2', 'section', 'body'],
+    ['/schedules', '/schedules#history', 'li', 'ul'],
+    ['/#/schedules', '/#/hooks', 'li', 'body'],
   ] as const) {
-    test(`${stays ? 'places' : 'leaves'} focus after ${from} becomes ${to}`, async () => {
+    test(`${from} to ${to} without its ${gone} leaves focus on ${expected}`, async () => {
       go(from);
-      document.body.innerHTML = '<div><button id="gone">Delete</button></div><main></main>';
-      giveSize('main');
+      document.body.innerHTML =
+        '<div><main><section><ul><li><button id="gone">Delete</button></li></ul></section></main></div>';
+      giveSize('div', 'main', 'ul');
       const path = focusReturnPath(document.querySelector('#gone'));
-      document.querySelector('div')!.remove();
+      document.querySelector(gone)!.remove();
 
       restoreFocusNearLater(path);
       go(to);
       await frames();
 
-      const expected = stays ? document.querySelector('main') : document.body;
-      expect(document.activeElement).toBe(expected);
+      expect(document.activeElement).toBe(document.querySelector(expected));
       document.body.innerHTML = '';
       happyDOM.setURL(address);
     });

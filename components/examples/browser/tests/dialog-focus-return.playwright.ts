@@ -289,6 +289,27 @@ for (const query of ['dialog=modal', 'dialog=drawer-nonmodal', 'dialog=drawer-no
 for (const motion of ['no-preference', 'reduce'] as const) {
   for (const input of ['mouse', 'keyboard'] as const) {
     for (const from of ['button', 'field']) {
+      test(`a command chosen from a ${from} leaves a page rebuilt for a query alone (${input}, ${motion})`, async ({
+        page,
+      }) => {
+        await openNavigation(page, motion, '&query-only');
+        const origin =
+          from === 'button'
+            ? page.getByRole('button', { name: 'Refresh' })
+            : page.getByRole('textbox', { name: 'Search this page' });
+        if (input === 'mouse') await origin.click();
+        else await origin.focus();
+        await page.keyboard.press('Control+k');
+        const command = page.getByRole('option', { name: 'Go to next page' });
+        await expect(command).toBeVisible();
+        if (input === 'mouse') await command.click();
+        else await page.keyboard.press('Enter');
+        await expect(page.getByRole('dialog', { name: 'Commands' })).toBeHidden();
+
+        await expect(page).toHaveURL(/tool=1$/);
+        await expectNextPageLeftAlone(page);
+      });
+
       test(`a command chosen from a ${from} leaves the next page alone (${input}, ${motion})`, async ({
         page,
       }) => {
@@ -329,6 +350,27 @@ for (const motion of ['no-preference', 'reduce'] as const) {
         });
       }
     }
+
+    test(`Back to a rebuilt page with the palette open leaves it alone (${input}, ${motion})`, async ({
+      page,
+    }) => {
+      await openNavigation(page, motion, '&query-only');
+      await page.keyboard.press('Control+k');
+      await page.getByRole('option', { name: 'Go to next page' }).click();
+      const reload = page.getByRole('button', { name: 'Reload' });
+      if (input === 'mouse') await reload.click();
+      else await reload.focus();
+      await page.keyboard.press('Control+k');
+      const palette = page.getByRole('dialog', { name: 'Commands' });
+      await expect(palette).toBeVisible();
+      await page.goBack();
+      await expect(reload).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(palette).toBeHidden();
+      await settleFrames(page);
+
+      await expect(page.locator('body')).toBeFocused();
+    });
 
     test(`a page chosen in the navigation drawer is left alone (${input}, ${motion})`, async ({
       page,

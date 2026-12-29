@@ -74,8 +74,8 @@ function currentPage(): string {
   return hash.startsWith('#/') ? pathname + hash : pathname;
 }
 
-/** The page each {@link focusReturnPath} was read on. */
-const pagesOfPaths = new WeakMap<readonly HTMLElement[], string>();
+/** The page and the address each {@link focusReturnPath} was read on. */
+const readings = new WeakMap<readonly HTMLElement[], { page: string; address: string }>();
 
 /**
  * The elements around an overlay's opener, nearest first, read while it is still in the page.
@@ -83,7 +83,9 @@ const pagesOfPaths = new WeakMap<readonly HTMLElement[], string>();
  */
 export function focusReturnPath(opener: HTMLElement | null): HTMLElement[] {
   const path: HTMLElement[] = [];
-  if (typeof window !== 'undefined') pagesOfPaths.set(path, currentPage());
+  if (typeof window !== 'undefined') {
+    readings.set(path, { page: currentPage(), address: window.location.href });
+  }
   let current = opener === null ? null : composedParentElement(opener);
   while (current && current !== current.ownerDocument.body && isHtmlElementNode(current)) {
     path.push(current);
@@ -182,7 +184,8 @@ export function canTakeFocus(element: HTMLElement): boolean {
  * and the frame after: it then finds that place taken and leaves it.
  *
  * This is for an opener that went away while its page stayed. If the page has changed since `path`
- * was read, whether before, during or after the close, it does nothing.
+ * was read, whether before, during or after the close, it does nothing. A page rebuilt for a new
+ * query or anchor has changed too: there `main` alone is not somewhere the person was.
  */
 export function restoreFocusNearLater(
   path: readonly HTMLElement[],
@@ -192,7 +195,17 @@ export function restoreFocusNearLater(
   // Two frames: a frame the page asked for in the same task runs before the second.
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
-      if (pagesOfPaths.get(path) === currentPage()) restoreFocusNear(path, leaving);
+      const read = readings.get(path);
+      if (read?.page !== currentPage()) return;
+      if (read.address === window.location.href) {
+        restoreFocusNear(path, leaving);
+        return;
+      }
+      const main = document.querySelector('main, [role="main"]');
+      restoreFocusNear(
+        path.filter((element) => !element.contains(main)),
+        leaving,
+      );
     }),
   );
 }

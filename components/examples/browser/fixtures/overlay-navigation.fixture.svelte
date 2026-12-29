@@ -30,7 +30,11 @@
 
   // As a client router does: a new path, the new page, and then focus on the body.
   function navigate() {
-    history.pushState({}, '', `${location.pathname}/next${location.search}`);
+    // `query-only`: the next page is the same path with another query, and is still rebuilt.
+    const address = query.has('query-only')
+      ? `${location.pathname}${location.search}&tool=1`
+      : `${location.pathname}/next${location.search}`;
+    history.pushState({}, '', address);
     page = 'two';
     void tick().then(() => {
       document.body.tabIndex = -1;
@@ -113,13 +117,16 @@
       {#if pageOwned}{@render dialog()}{/if}
     </section>
   {:else}
-    <h2>Second page</h2>
+    <section aria-label="Second page">
+      <h2>Second page</h2>
+      <Button label="Reload" />
+    </section>
   {/if}
 </main>
 
 {#if !pageOwned}{@render dialog()}{/if}
 
-<svelte:window onkeydown={openPalette} />
+<svelte:window onkeydown={openPalette} onpopstate={() => (page = 'one')} />
 <CommandPalette bind:open={paletteOpen} label="Commands">
   {#snippet items()}
     <CommandItem
