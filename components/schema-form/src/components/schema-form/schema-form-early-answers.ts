@@ -1,9 +1,11 @@
 /**
- * What a person answered in the server's HTML before the script arrived (COR-3672). A control that
+ * What a person answered in the server's HTML before the script arrived (COR-3672). A field that
  * takes early input and reports it says so in its markup, and is left to do that. Every other one
  * is read before hydration writes the seed over it, and entered again once the fields are
- * listening, so each field takes it the way it takes a person's own.
+ * listening. Nothing here makes up focus or blur: a field may still be being typed in.
  */
+
+import { TAKE_TEXT_EVENT } from '@lostgradient/foundation/_internal/server-field.ts';
 
 type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
@@ -13,7 +15,7 @@ type EarlyAnswer = () => void;
 const CONTROLS =
   'input:not([type="hidden"], [type="submit"], [type="button"], [type="reset"], [type="file"]), textarea, select';
 
-/** Marks a control that takes what was entered before hydration and reports it (TagInput). */
+/** Marks a field, or its control, that takes what was entered before hydration and reports it. */
 const TAKES_ITS_OWN = '[data-cinder-takes-early-input]';
 
 /** The option a `<select>` shows before anyone touches it. */
@@ -63,23 +65,15 @@ function checkedAgain(box: HTMLInputElement): EarlyAnswer {
 
 function typedAgain(control: HTMLInputElement | HTMLTextAreaElement): EarlyAnswer {
   const text = control.value;
-  const type = (entry: string): void => {
-    control.value = entry;
-    announce(control, 'input');
-  };
+  // A date still being typed has no value, only segments, and any write would clear them.
+  const unfinished = control.validity.badInput;
   return () => {
-    if (control.getAttribute('role') !== 'spinbutton') {
-      type(text);
-      announce(control, 'change');
-      return;
-    }
-    // A number field takes the served text as its own value without reporting it, and reports only a
-    // change, on leaving. So it is emptied and left, then typed and left again.
-    for (const entry of ['', text]) {
-      type(entry);
-      control.dispatchEvent(new FocusEvent('blur'));
-    }
-    if (document.activeElement === control) control.dispatchEvent(new FocusEvent('focus'));
+    if (!(unfinished && control.value === '')) control.value = text;
+    announce(control, 'input');
+    // A number field keeps a draft and takes it on leaving. It is asked to take it, not left.
+    if (control.getAttribute('role') === 'spinbutton') {
+      control.dispatchEvent(new CustomEvent(TAKE_TEXT_EVENT));
+    } else announce(control, 'change');
   };
 }
 
@@ -167,8 +161,11 @@ function cursorKeeper(form: Element): () => void {
   }
   const { selectionStart, selectionEnd, selectionDirection } = focused;
   if (!form.contains(focused) || selectionStart === null || selectionEnd === null) return () => {};
-  return () =>
+  return () => {
+    // The served value may have decided the input's type, and a date has no selection.
+    if (focused.selectionStart === null) return;
     focused.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
+  };
 }
 
 export type EarlyAnswers = {
@@ -182,7 +179,7 @@ export type EarlyAnswers = {
 export function readEarlyAnswers(form: Element | null): EarlyAnswers {
   if (form === null) return { enter: () => {}, settle: () => {} };
   const left = Array.from(form.querySelectorAll<Control>(CONTROLS)).filter(
-    (control) => !control.matches(TAKES_ITS_OWN),
+    (control) => !control.closest(TAKES_ITS_OWN),
   );
   const enter = read(form, left, (control) => held(control) !== served(control));
   const restoreCursor = cursorKeeper(form);

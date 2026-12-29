@@ -54,6 +54,7 @@
   import SchemaFormChips from './schema-form-chips.svelte';
   import SchemaFormReadOnly from './schema-form-read-only.svelte';
   import SchemaFormSecret from './schema-form-secret.svelte';
+  import { askForEarlyAnswers } from '@lostgradient/foundation/_internal/server-field.ts';
   import DurationField from '@lostgradient/duration-field/components/duration-field/duration-field.svelte';
   import { focusFirstProblem } from '@lostgradient/form/components/form/focus-first-problem.ts';
   import SchemaFormJsonPanel from './schema-form-json-panel.svelte';
@@ -225,6 +226,7 @@
   let mounted = $state(
     typeof document !== 'undefined' && untrack(() => unhydratedElement(formId, 'form') === null),
   );
+  askForEarlyAnswers();
   const earlyAnswers = readEarlyAnswers(untrack(() => unhydratedElement(formId, 'form')));
   onMount(() => {
     mounted = true;
@@ -1340,13 +1342,7 @@
     <SchemaFormReadOnly field={model.field} value={formState.formValue} {secrets} />
   {:else}
     {#if rootError}
-      <p
-        id={rootErrorId}
-        class="cinder-schema-form__error"
-        role="alert"
-        aria-live="polite"
-        tabindex="-1"
-      >
+      <p id={rootErrorId} class="cinder-schema-form__error" role="alert" tabindex="-1">
         {rootError}
       </p>
     {/if}
