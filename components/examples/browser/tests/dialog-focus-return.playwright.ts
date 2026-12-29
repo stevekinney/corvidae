@@ -24,6 +24,8 @@ async function openNavigation(
 ): Promise<void> {
   await page.emulateMedia({ reducedMotion: motion });
   await page.goto(`${fixtureRoute('drawer')}&navigation=1${query}`);
+  // The fixture listens for Control+k only once it is mounted.
+  await expect(page.getByRole('button', { name: 'Refresh' })).toBeVisible();
 }
 
 async function expectNextPageLeftAlone(page: Page): Promise<void> {

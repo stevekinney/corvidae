@@ -49,7 +49,7 @@ test.describe('the palette on a page rebuilt for a new query', () => {
       const origin = toolRows(page).first();
       await origin.focus();
       await expect(origin).toBeFocused();
-      await pressChord(page, 'Control+k');
+      await page.keyboard.press('Control+k');
       await expect(palette(page)).toBeVisible();
       await page.keyboard.type(tool);
       const option = palette(page).getByRole('option', { name: new RegExp(`${tool}, tool`) });
@@ -75,7 +75,7 @@ test.describe('the palette on a page rebuilt for a new query', () => {
     const origin = skillRows(page).first();
     await origin.focus();
     await expect(origin).toBeFocused();
-    await pressChord(page, 'Control+k');
+    await page.keyboard.press('Control+k');
     await expect(palette(page)).toBeVisible();
     await page.goBack();
     await expect(page).not.toHaveURL(/tab=skills/);
