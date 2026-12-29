@@ -21,27 +21,3 @@ export function evictOldestAffinityEntries(
     if (firstKey !== undefined) workerAffinity.delete(firstKey);
   }
 }
-
-/** Restore an extended deadline back into the tracker when a stale heap entry expires. */
-export function restoreExtendedDeadline(
-  deadlineTracker: { add(entry: { operationId: string; deadline: number }): void },
-  operationId: string,
-  deadline: number,
-): void {
-  deadlineTracker.add({ operationId, deadline });
-}
-
-/** Restore a stale heap entry when the recorded deadline is still in the future. */
-export function restoreExtendedDeadlineIfStillActive(
-  deadlineTracker: { add(entry: { operationId: string; deadline: number }): void },
-  operationId: string,
-  deadline: number,
-  now: number,
-): boolean {
-  if (deadline <= now) {
-    return false;
-  }
-
-  restoreExtendedDeadline(deadlineTracker, operationId, deadline);
-  return true;
-}

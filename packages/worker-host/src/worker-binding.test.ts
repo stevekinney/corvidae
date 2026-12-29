@@ -781,7 +781,7 @@ describe('concurrent operations', () => {
             Object.assign(installation.storage, {
               get: async (key: string) => {
                 const value = await get(key);
-                if ((reads += 1) === 2) await gate.pause();
+                if (key === ENROLLMENT_STORAGE_KEY && (reads += 1) === 2) await gate.pause();
                 return value;
               },
             });

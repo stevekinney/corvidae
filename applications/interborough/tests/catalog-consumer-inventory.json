@@ -1465,6 +1465,12 @@
       "reason": "A Worker reads its own enrollment over its pairing contract, proved by its key."
     },
     {
+      "route": "POST /worker-pairing/v1/position",
+      "protocol": "HTTP",
+      "owner": "Interborough Worker enrollment host",
+      "reason": "A Worker presents how far its home has come over its pairing contract, proved by its key."
+    },
+    {
       "route": "GET /host/api-keys/access",
       "protocol": "HTTP",
       "owner": "Interborough Settings host",

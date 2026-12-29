@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import {
-  claimNextSequence,
-  evictOldestAffinityEntries,
-  restoreExtendedDeadline,
-  restoreExtendedDeadlineIfStillActive,
-} from './runtime-helpers.ts';
+import { claimNextSequence, evictOldestAffinityEntries } from './runtime-helpers.ts';
 
 describe('claimNextSequence', () => {
   it('returns the current sequence and increments it for the next event', () => {
@@ -50,59 +45,5 @@ describe('evictOldestAffinityEntries', () => {
       ['wf-2', 'worker-2'],
       ['wf-3', 'worker-3'],
     ]);
-  });
-});
-
-describe('restoreExtendedDeadline', () => {
-  it('re-adds an extended deadline to the tracker', () => {
-    const added: Array<{ operationId: string; deadline: number }> = [];
-
-    restoreExtendedDeadline(
-      {
-        add(entry) {
-          added.push(entry);
-        },
-      },
-      'op-1',
-      1234,
-    );
-
-    expect(added).toEqual([{ operationId: 'op-1', deadline: 1234 }]);
-  });
-
-  it('restoreExtendedDeadlineIfStillActive requeues future deadlines and reports that it handled the entry', () => {
-    const added: Array<{ operationId: string; deadline: number }> = [];
-
-    const restored = restoreExtendedDeadlineIfStillActive(
-      {
-        add(entry) {
-          added.push(entry);
-        },
-      },
-      'op-1',
-      2500,
-      2000,
-    );
-
-    expect(restored).toBe(true);
-    expect(added).toEqual([{ operationId: 'op-1', deadline: 2500 }]);
-  });
-
-  it('restoreExtendedDeadlineIfStillActive leaves expired deadlines alone', () => {
-    const added: Array<{ operationId: string; deadline: number }> = [];
-
-    const restored = restoreExtendedDeadlineIfStillActive(
-      {
-        add(entry) {
-          added.push(entry);
-        },
-      },
-      'op-1',
-      1500,
-      2000,
-    );
-
-    expect(restored).toBe(false);
-    expect(added).toEqual([]);
   });
 });

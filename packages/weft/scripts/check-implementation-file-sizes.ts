@@ -232,13 +232,6 @@ export const CLASSIFIED_OVERSIZED_IMPLEMENTATION_FILES = [
       'depends on.',
   },
   {
-    path: 'src/server/runtime/task-reconciliation.ts',
-    classification: 'justified-exception',
-    rationale:
-      'The orphaned-record scanners share one tracked-record predicate and one visibility-timeout ' +
-      'model; separating the scanners would duplicate both and let them drift apart.',
-  },
-  {
     path: 'src/core/engine/workflow-claim-registry.ts',
     classification: 'justified-exception',
     rationale:

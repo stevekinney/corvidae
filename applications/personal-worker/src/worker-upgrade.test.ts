@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { ENROLLMENT_STORAGE_KEY } from '@lostgradient/worker-host';
+import { ENROLLMENT_STORAGE_KEY, WORKER_POSITION_STORAGE_KEY } from '@lostgradient/worker-host';
 
 import { API_KEY } from './connection-installation.test-support.ts';
 import { createProviderWorld } from './connection.test-support.ts';
@@ -203,12 +203,29 @@ type Row = {
   readonly change: (home: string) => unknown;
   /** The commands that refuse with exit 3, and what each says. Every other one does its work. */
   readonly refused?: Partial<Record<CommandName, RegExp>>;
+  /** What `run` ends with, exit 3, once it has said what it serves and before it is ready. */
+  readonly ended?: RegExp;
   /** What `connections` reports for a provider that is not `connected`. */
   readonly states?: Partial<Record<Provider, string>>;
   readonly findings?: readonly string[];
   /** What else holds once `name` has ended. */
   readonly holds?: (name: CommandName, home: string, output: string) => void;
 };
+
+/** A position only a newer program writes. */
+const newerPosition = '{"version":2,"note":"written by a newer program"}';
+
+/** One row of the home's database, or `undefined` when there is none. */
+function rowText(home: string, key: string): string | undefined {
+  let text: string | undefined;
+  changeDatabase(home, (database) => {
+    const row = database
+      .query<{ value: Uint8Array }, [string]>('SELECT value FROM kv WHERE key = ?')
+      .get(key);
+    text = row === null ? undefined : new TextDecoder().decode(row.value);
+  });
+  return text;
+}
 
 /** A record only a newer program writes. */
 const newerLive = `{"version":2,"note":"written by a newer program"}\n`;
@@ -316,6 +333,20 @@ const rows: readonly Row[] = [
     findings: ['pairing_newer'],
   },
   {
+    name: 'a newer position',
+    change: (home) =>
+      changeDatabase(home, (database) =>
+        putRow(database, WORKER_POSITION_STORAGE_KEY, newerPosition),
+      ),
+    ended: newer,
+    findings: ['pairing_newer'],
+    holds: (name, home) => {
+      // Only the end of the pairing takes it away.
+      const left = name === 'unpair' ? undefined : newerPosition;
+      expect(rowText(home, WORKER_POSITION_STORAGE_KEY)).toBe(left);
+    },
+  },
+  {
     name: 'a newer database schema',
     change: (home) =>
       changeDatabase(home, (database) => {
@@ -399,6 +430,10 @@ async function holds(row: Row, name: CommandName): Promise<void> {
     });
     expect(errors).not.toMatch(/damaged|disconnect/i);
     expect(home.calls).toEqual([]);
+  } else if (row.ended !== undefined && name.startsWith('run ')) {
+    expect({ code, errors }).toEqual({ code: 3, errors: expect.stringMatching(row.ended) });
+    expect(output).not.toMatch(/^Ready\.$/m);
+    expect(home.calls.filter((address) => address === responses)).toEqual([]);
   } else if (name === 'doctor') {
     const findings = row.findings ?? [];
     expect({ code, errors }).toEqual({ code: findings.length === 0 ? 0 : 3, errors: '' });
@@ -472,13 +507,6 @@ describe('a home a newer program wrote to', () => {
 
     expect(stopped).toMatchObject({ code: 0, errors: '' });
     expect(home.calls).toEqual([]);
-    let kept: string | undefined;
-    changeDatabase(home.home, (database) => {
-      const row = database
-        .query<{ value: Uint8Array }, [string]>('SELECT value FROM kv WHERE key = ?')
-        .get(key);
-      kept = new TextDecoder().decode(row!.value);
-    });
-    expect(kept).toBe(text);
+    expect(rowText(home.home, key)).toBe(text);
   });
 });

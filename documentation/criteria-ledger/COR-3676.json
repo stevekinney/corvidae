@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3676",
+  "branch": "steve/cor-3676-restarted-run-tasks",
+  "checkedAt": "b0b730b0f85f5c5c08a84fd87a04b4ec66f644e5",
+  "briefVersion": "84c1862714c1",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/server/restarted-run-tasks.test.ts: \"never gives a Worker of another server the old run's input\", polling and socket, two engines on one store; each failed on unchanged main"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "restarted-run-tasks.test.ts: \"offers the new task at once when the old one was waiting, claimed, being answered, canceled\", with a Worker that has one slot; task-holds.test.ts: \"offers the new task at its reconciliation sweep, and frees the old slot\" for the other server. Amendment, in task-tracking-orders.test.ts: 1 \"lets go of all of it when it cancels\" (two servers), 2 \"gives the next attempt to a free Worker when the reconciliation sweep (scan for expired tasks) meets a claim that still waits\", 3 \"offers the new task to an idle socket Worker wherever the old hint gets into the queue\", 5 \"a hint that its queue drops takes its hold with it\"; 4 every rule broken on purpose failed a named test; task-tracking-random.test.ts plays 250 seeded orders on two servers"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "The same cases send the late answer, see it refused, and compare the new task's record and attempt rows byte for byte; task-holds.test.ts checks its tracking and deadline"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "stored-waiting-tasks.test.ts opens tests/stored-records/waiting-remote-tasks.json, frozen from main at 6d43aebcdd, and finishes its four tasks"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "remote-activity-damaged-record.test.ts: \"is replaced by the task of a run started again\" (one report), \"leaves none of its history to the task that replaces it\", \"keeps its history when the write that would replace it is refused\" and \"is kept when other damaged bytes take its place before the write\""
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "remote-activity-damaged-record.test.ts: kept when recovered, recovered with its token gone, suspended and resumed, already waiting, taken over by another engine; the COR-219 test in remote-activity-broker.test.ts is unchanged"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "restarted-run-tasks.test.ts: \"keeps the new task when it is there before read 1, 2 and 3 of the old run's cancel\" and \"during an operator's cancel\"; an operator's cancel that has read nothing yet names only an ID and acts on the task it finds"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "restarted-run-tasks.test.ts runs every case for start-new and for purgeById followed by a plain start"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "The diff changes no timeout, retry count, interval, stored format, protocol or exported type; run tracking is in the server's internal context and a WeakMap beside the request"
+    }
+  ]
+}

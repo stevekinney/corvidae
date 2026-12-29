@@ -33,8 +33,8 @@ import {
   minimalServeOptions,
   minimalServerContext,
 } from './runtime/server-context.test-support.ts';
+import { taskDispatchFromLedgerRecord } from './runtime/task-dispatch-envelope.ts';
 import { dispatchTaskImpl } from './runtime/task-dispatch.ts';
-import { taskDispatchFromLedgerRecord } from './runtime/task-reconciliation.ts';
 import { applyWorkerTaskResult } from './runtime/task-result-application.ts';
 
 import type { ServeOptions } from './index.ts';

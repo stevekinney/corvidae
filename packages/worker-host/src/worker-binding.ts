@@ -1,10 +1,11 @@
 import { WORKER_CONTRACT_VERSION } from '@lostgradient/backchannel/worker-contracts';
 import { z } from 'zod';
 
-import { judgeActive, observeAttempt, sendCommand } from './controller-port.ts';
+import { judgeActive, observeAttempt, presentPosition, sendCommand } from './controller-port.ts';
 import { ownData, type EnrollmentBinding, type EnrollmentRecord } from './enrollment-record.ts';
 import {
   createEnrollmentStore,
+  ENROLLMENT_STORAGE_KEY,
   port,
   Refusal,
   type EnrollmentContents,
@@ -17,6 +18,7 @@ import type {
   WorkerBindingRefusal,
   WorkerBindingStatus,
   WorkerBindingSuccess,
+  WorkerCallRecorder,
   WorkerControllerCheck,
   WorkerControllerView,
   WorkerCredential,
@@ -26,6 +28,11 @@ import type {
   WorkerUnpairResult,
 } from './types.ts';
 import {
+  createWorkerPosition,
+  WORKER_POSITION_STORAGE_KEY,
+  type WorkerPosition,
+} from './worker-position.ts';
+import {
   createSessionAuthority,
   replaced,
   terminal,
@@ -34,6 +41,19 @@ import {
 
 const DEFAULT_REVALIDATION_WINDOW = 60_000;
 const version = WORKER_CONTRACT_VERSION;
+
+/** How often `check` asks about a position that a running Worker keeps moving. */
+const COMPARISONS = 3;
+
+/** The answers about a home's position that no later attempt can change. */
+const FINAL_POSITIONS: ReadonlySet<string> = new Set([
+  'old_copy',
+  'invalid_record',
+  'unsupported_version',
+]);
+
+/** Part of the write that ends a binding: the next one starts a position of its own. */
+const forgetPosition = [{ type: 'delete', key: WORKER_POSITION_STORAGE_KEY }] as const;
 
 type BindingIn<State extends EnrollmentBinding['state']> = Extract<
   EnrollmentBinding,
@@ -93,6 +113,9 @@ export function createWorkerBinding(
   const createCredential = ports.createCredential.bind(ports);
   const randomId = ports.randomId ?? (() => crypto.randomUUID());
   const store = createEnrollmentStore(ports.storage, ports.secrets, notice);
+  const position = createWorkerPosition(ports.storage, randomId);
+  /** Settles once no presentation of the position is under way. */
+  let presenting: Promise<unknown> = Promise.resolve();
   let live: ReturnType<typeof createSessionAuthority> | undefined;
   /** The highest revision this instance has read or committed. A late, older read adds nothing. */
   let newest: LoadedEnrollment | undefined;
@@ -611,7 +634,11 @@ export function createWorkerBinding(
       const loaded = await store.sweep(await store.load());
       const leftover = (loaded.record?.discard.length ?? 0) > 0;
       if (holds(loaded, 'revoked')) {
-        await store.write(loaded, cleared(loaded.record, loaded.record.discard, 'confirmed'));
+        await store.write(
+          loaded,
+          cleared(loaded.record, loaded.record.discard, 'confirmed'),
+          forgetPosition,
+        );
         return {
           ok: true,
           local: 'removed',
@@ -638,10 +665,14 @@ export function createWorkerBinding(
       );
       const failed = await store.deleteSecrets(references);
       const outcome = revoked === undefined ? 'unconfirmed' : 'confirmed';
-      await store.write(marked, {
-        ...cleared(marked.record, [...marked.record.discard, ...references], outcome),
-        generation: Math.max(marked.record.generation, revoked ?? 0),
-      });
+      await store.write(
+        marked,
+        {
+          ...cleared(marked.record, [...marked.record.discard, ...references], outcome),
+          generation: Math.max(marked.record.generation, revoked ?? 0),
+        },
+        forgetPosition,
+      );
       return {
         ok: true,
         local: 'removed',
@@ -661,6 +692,69 @@ export function createWorkerBinding(
     const promoted = await promoteRotation(loaded);
     return promoted.loaded;
   }
+
+  /** Runs one presentation of the position at a time, from the read of the row to the answer. */
+  function oneAtATime<Value>(work: () => Promise<Value>): Promise<Value> {
+    const turn = presenting.then(work);
+    presenting = turn.catch(() => undefined);
+    return turn;
+  }
+
+  /** The condition that a binding is still the one that was read. */
+  const unchanged = ({ bytes }: Loaded<'active'>) => ({
+    key: ENROLLMENT_STORAGE_KEY,
+    expectedValue: bytes,
+  });
+
+  function positionRequest(
+    { record }: Loaded<'active'>,
+    { count, marker }: WorkerPosition,
+    mode: 'take' | 'compare',
+  ) {
+    const { attemptId } = record.binding;
+    return { ...destinationOf(record), attemptId, count, marker, mode };
+  }
+
+  /** How a position of this binding is taken. An unusable answer may be a usable one next time. */
+  function taking(loaded: Loaded<'active'>, credential: WorkerCredential) {
+    return async (stands: WorkerPosition): Promise<void> => {
+      const request = positionRequest(loaded, stands, 'take');
+      const outcome = await presentPosition(controller, request, credential);
+      if (outcome === 'refused') throw new Refusal('old_copy');
+      if (outcome === 'unusable') throw new Refusal('controller_unavailable');
+    };
+  }
+
+  /**
+   * Writes a paid call's record with the home's next position, and answers `ok` once the controller
+   * has accepted that position. A home that can never be accepted closes the live session.
+   */
+  const recordCall: WorkerCallRecorder = (conditions, operations) =>
+    oneAtATime(() =>
+      answer(async () => {
+        const active = requireActive(await store.load());
+        // A session another host fenced must not move the position that host now presents.
+        const authority = live?.session.currentAuthority();
+        if (!authority?.ok) {
+          throw new Refusal(
+            authority?.outcome === 'offline' ? 'controller_unavailable' : 'stale_generation',
+          );
+        }
+        const { keyId, secretReference } = active.record.binding;
+        const secret = await store.readSecret(secretReference);
+        if (secret === undefined) throw new Refusal('secret_unavailable');
+        const take = taking(active, { keyId, secret });
+        try {
+          await position.advance(unchanged(active), conditions, operations, take);
+        } catch (error) {
+          if (error instanceof Refusal && FINAL_POSITIONS.has(error.code)) {
+            live?.close(terminal.superseded);
+          }
+          throw error;
+        }
+        return { ok: true } as const;
+      }),
+    );
 
   /** Revalidates the binding with the controller and admits one new session, fencing older ones. */
   function open() {
@@ -697,6 +791,10 @@ export function createWorkerBinding(
         );
       }
       if (judgement.kind === 'unusable') throw new Refusal('controller_unavailable');
+      // A binding this host knows is gone presents nothing.
+      if (overtaken() || supersessions !== supersessionsBefore) throw new Refusal('conflict');
+      const take = taking(active, { keyId: binding.keyId, secret });
+      await oneAtATime(() => position.settle(unchanged(active), take));
       if (overtaken()) throw new Refusal('conflict');
       // The write succeeds only if nothing changed while the controller was asked.
       const written = await store.write(active, {
@@ -766,27 +864,56 @@ export function createWorkerBinding(
   }
 
   /**
-   * Asks the controller once whether the active binding still stands. Nothing is written: a
-   * revocation it reports is not recorded, and an unfinished rotation or discarded secret is left.
-   * A binding that isn't active, is rotating or has no secret is refused with nothing sent.
+   * What the controller would say of the stored position, changing nothing. A Worker may be moving
+   * it meanwhile, so a refusal counts only when the row is still the one that was refused.
+   */
+  async function comparePosition(loaded: Loaded<'active'>, credential: WorkerCredential) {
+    let held = await position.read();
+    if (held === undefined) return undefined;
+    for (let asked = 0; asked < COMPARISONS; asked += 1) {
+      const request = positionRequest(loaded, held.position, 'compare');
+      const outcome = await presentPosition(controller, request, credential);
+      if (outcome === 'accepted') return undefined;
+      if (outcome === 'unusable') return 'inconclusive';
+      const latest = await position.read();
+      // Gone with its binding: nothing is known of what is stored now.
+      if (latest === undefined) return 'inconclusive';
+      if (latest.position.marker === held.position.marker) return 'old_copy';
+      held = latest;
+    }
+    return 'inconclusive';
+  }
+
+  /**
+   * Asks the controller whether the active binding still stands and, if it does, whether this home
+   * is an older copy. Nothing is written: a revocation it reports is not recorded, and an unfinished
+   * rotation or discarded secret is left. A binding that isn't active, is rotating or has no secret
+   * is refused with nothing sent.
    */
   function check(): Promise<WorkerControllerCheck> {
     return answer<WorkerControllerCheck>(async () => {
-      const { record } = requireActive(await store.load());
+      const loaded = requireActive(await store.load());
+      const { record } = loaded;
       const { binding } = record;
       if (binding.staged) throw new Refusal('conflict');
       const secret = await store.readSecret(binding.secretReference);
       if (!secret) throw new Refusal('secret_unavailable');
-      let view: WorkerControllerView | undefined;
-      try {
-        view = await observeAttempt(controller, destinationOf(record), binding.attemptId, {
-          keyId: binding.keyId,
-          secret,
-        });
-      } catch (error) {
+      const credential = { keyId: binding.keyId, secret };
+      const unanswered = (error: unknown): Extract<WorkerControllerCheck, { ok: true }> => {
         if (!(error instanceof Refusal)) throw error;
         const unreachable = error.code === 'controller_unavailable';
         return { ok: true, controller: unreachable ? 'unreachable' : 'inconclusive' };
+      };
+      let view: WorkerControllerView | undefined;
+      try {
+        view = await observeAttempt(
+          controller,
+          destinationOf(record),
+          binding.attemptId,
+          credential,
+        );
+      } catch (error) {
+        return unanswered(error);
       }
       if (!view) return { ok: true, controller: 'not_recognized' };
       const judgement = judgeActive(view, {
@@ -801,9 +928,15 @@ export function createWorkerBinding(
       }
       if (judgement.kind === 'principal') return { ok: true, controller: 'inconclusive' };
       if (judgement.kind === 'unusable') return { ok: true, controller: 'inconclusive' };
+      try {
+        const compared = await comparePosition(loaded, credential);
+        if (compared !== undefined) return { ok: true, controller: compared };
+      } catch (error) {
+        return unanswered(error);
+      }
       return { ok: true, controller: now() >= judgement.grantExpiresAt ? 'expired' : 'current' };
     });
   }
 
-  return { enroll, rotate, unpair, open, check, status };
+  return { enroll, rotate, unpair, open, recordCall, check, status };
 }

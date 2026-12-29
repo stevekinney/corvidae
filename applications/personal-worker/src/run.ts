@@ -25,9 +25,14 @@ import { createDefaultRuntimeServices, type RuntimeTimers } from '@lostgradient/
 import {
   createWorkerConnectionActivities,
   createWorkerHost,
+  type createWorkerBinding,
   type EnrollmentRecord,
   type LocalConnectionGrant,
+  type WorkerBindingCode,
+  type WorkerCallRecorder,
+  type WorkerHostAuthority,
   type WorkerHostPorts,
+  type WorkerHostSession,
 } from '@lostgradient/worker-host';
 import { createWeftWorker } from '@lostgradient/worker-host/weft';
 
@@ -62,6 +67,7 @@ import { createLiveRecorder } from './live-state.ts';
 import {
   bindingRefusals,
   pairingStates,
+  positionDamaged,
   readEnrollment,
   withBinding,
   type PairingPorts,
@@ -492,7 +498,16 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
     ports,
     controlPlane,
     () => Promise.resolve(undefined),
-    async (binding, _report, storage) => {
+    async (binding, report, storage) => {
+      const tooOld = onceUntilChanged(
+        writeError,
+        'Interborough is too old to check this Worker. Update Interborough; this Worker will keep trying.\n',
+      );
+      const requests = followed(
+        binding,
+        () => report.unknownPositions ?? 0,
+        () => tooOld.say(),
+      );
       const enrolled = {
         origin: controlPlane.origin,
         principal: paired.principalId,
@@ -509,6 +524,7 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
         eligibility,
         calls: {
           storage,
+          record: requests.recordCall,
           identity: (operationId) => ({
             run: { kind: 'agent-run', scope: controlPlane.scopeId, id: operationId },
           }),
@@ -557,7 +573,6 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
         },
         timers,
       });
-      const requests = followed(binding);
       const host = createWorkerHost(
         { slots: 1, activities: activityNames },
         { binding: requests.binding, adapter: worker.adapter, link: worker.link, timers },
@@ -600,21 +615,62 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
       await activities.settled();
       await requests.settled();
       if (ending === 'requested') return exitCodes.ok;
-      throw new CommandFailure(await whyStopped(binding));
+      throw new CommandFailure(await whyStopped(binding, requests.positionRefusal()));
     },
   );
 }
 
-/** What ended the Worker when nobody asked it to stop, as the stored pairing now says. */
-async function whyStopped(binding: WorkerHostPorts['binding']): Promise<string> {
+/** What each refusal of the home's position says. */
+const positionRefusals = {
+  old_copy: bindingRefusals.old_copy,
+  invalid_record: positionDamaged,
+  unsupported_version: bindingRefusals.unsupported_version,
+} as const;
+type PositionRefusal = keyof typeof positionRefusals;
+
+const isPositionRefusal = (code: WorkerBindingCode): code is PositionRefusal =>
+  Object.hasOwn(positionRefusals, code);
+
+/**
+ * What ended the Worker when nobody asked it to stop: what the stored pairing now says, or, while
+ * that still reads as active, the refusal of the home's position.
+ */
+async function whyStopped(
+  binding: WorkerHostPorts['binding'],
+  refused: PositionRefusal | undefined,
+): Promise<string> {
   const status = await binding.status();
   if (status.ok && status.state === 'revoked')
     return `The Worker stopped. ${bindingRefusals.revoked}`;
+  // An enrollment that cannot be read gives two of these codes itself.
+  if (status.ok && refused !== undefined) return positionRefusals[refused];
   return 'The Worker stopped: the controller no longer accepts this pairing, or another process took it over. Run pairing status.';
 }
 
-/** The binding the host asks, and a wait for every question it has asked. */
-function followed(binding: WorkerHostPorts['binding']) {
+/**
+ * The binding the host and its calls ask, what it last said of the home's position, and a wait for
+ * every question asked.
+ *
+ * The controller answers 404 to a position both when it is too old to have the path and when the
+ * pairing has just ended. `unknown` counts those answers, and `onTooOld` is called only once the
+ * controller has said again that the pairing is active: a second opening in a row got as far as
+ * the same answer, or the heartbeat after a call that got it.
+ */
+function followed(
+  binding: ReturnType<typeof createWorkerBinding>,
+  unknown: () => number,
+  onTooOld: () => void,
+) {
+  let refused: PositionRefusal | undefined;
+  let openings = 0;
+  let calledUnknown = false;
+  async function revalidated(session: WorkerHostSession): Promise<WorkerHostAuthority> {
+    const wasUnknown = calledUnknown;
+    calledUnknown = false;
+    const authority = await session.revalidate();
+    if (wasUnknown && authority.ok) onTooOld();
+    return authority;
+  }
   const underWay = new Set<Promise<unknown>>();
   function follow<Value>(work: Promise<Value>): Promise<Value> {
     const settled: Promise<unknown> = work.then(
@@ -626,20 +682,39 @@ function followed(binding: WorkerHostPorts['binding']) {
   }
   const watched: WorkerHostPorts['binding'] = {
     status: () => follow(binding.status()),
-    open: () =>
-      follow(
+    open: () => {
+      const before = unknown();
+      return follow(
         binding.open().then((opened) => {
-          if (!opened.ok) return opened;
+          openings = unknown() > before ? openings + 1 : 0;
+          if (openings > 1) onTooOld();
+          if (!opened.ok) {
+            if (isPositionRefusal(opened.code)) refused = opened.code;
+            return opened;
+          }
           const { session } = opened;
           return {
             ...opened,
-            session: { ...session, revalidate: () => follow(session.revalidate()) },
+            session: { ...session, revalidate: () => follow(revalidated(session)) },
           };
         }),
-      ),
+      );
+    },
+  };
+  const recordCall: WorkerCallRecorder = (conditions, operations) => {
+    const before = unknown();
+    return follow(
+      binding.recordCall(conditions, operations).then((recorded) => {
+        if (unknown() > before) calledUnknown = true;
+        if (!recorded.ok && isPositionRefusal(recorded.code)) refused = recorded.code;
+        return recorded;
+      }),
+    );
   };
   return {
     binding: watched,
+    recordCall,
+    positionRefusal: () => refused,
     async settled(): Promise<void> {
       while (underWay.size > 0) await Promise.all(underWay);
     },
