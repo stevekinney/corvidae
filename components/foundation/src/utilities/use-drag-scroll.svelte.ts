@@ -49,11 +49,11 @@ export function useDragScroll(
   const scrollProperty = axis === 'x' ? 'scrollLeft' : 'scrollTop';
   const clientSizeProperty = axis === 'x' ? 'clientWidth' : 'clientHeight';
   const clientAxisProperty = axis === 'x' ? 'clientX' : 'clientY';
-  const movementAxisProperty = axis === 'x' ? 'movementX' : 'movementY';
 
   return (node: HTMLElement) => {
     let pointerId: number | null = null;
     let startClientPosition = 0;
+    let lastClientPosition = 0;
     let target = 0;
     let virtualScroll = 0;
     let velocity = 0;
@@ -141,10 +141,13 @@ export function useDragScroll(
         // on the link or button under the pointer.
         if ('setPointerCapture' in node) node.setPointerCapture(event.pointerId);
       }
+      // Read from the positions: WebKit may report no `movementX` at all.
+      const movement = clientPosition - lastClientPosition;
+      lastClientPosition = clientPosition;
       if (!dragged) return;
       // Dragging the pointer forward reveals content behind it — the scroll
       // position decreases as the finger/cursor moves in the positive direction.
-      const scrollDelta = -event[movementAxisProperty];
+      const scrollDelta = -movement;
       target += scrollDelta;
       velocity += scrollDelta;
     }
@@ -192,6 +195,7 @@ export function useDragScroll(
       if (!enabled()) return;
       pointerId = event.pointerId;
       startClientPosition = event[clientAxisProperty];
+      lastClientPosition = startClientPosition;
       const startScroll = node[scrollProperty];
       target = startScroll;
       virtualScroll = startScroll;

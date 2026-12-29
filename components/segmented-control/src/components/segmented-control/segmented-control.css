@@ -788,7 +788,8 @@
           [data-cinder-selected],
           [data-cinder-pressed],
           [data-cinder-current],
-          :has(> .cinder-segmented-control-native:checked)
+          :has(> .cinder-segmented-control-native:checked),
+          :focus-visible
         )
       ) {
       outline: 1px solid ButtonText;

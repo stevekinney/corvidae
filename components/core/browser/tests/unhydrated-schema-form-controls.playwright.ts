@@ -532,6 +532,15 @@ for (const [before, after] of DECIMALS) {
 }
 
 test('a date typed segment by segment goes on where it was', async ({ page }) => {
+  // What these keys give where no script ever arrives. WebKit here takes none of them.
+  const untouched = await page.context().newPage();
+  const reference = await open(untouched, 'date');
+  await firstInput(reference.form).focus();
+  await untouched.keyboard.type('03042026');
+  const typed = await firstInput(reference.form).inputValue();
+  reference.release();
+  await untouched.close();
+
   const { posts, form, release } = await open(page, 'date');
   const date = firstInput(form);
   await date.focus();
@@ -540,10 +549,10 @@ test('a date typed segment by segment goes on where it was', async ({ page }) =>
   await ready(page, form);
   await expect(date).toBeFocused();
   await page.keyboard.type('26');
-  await expect(date).toHaveValue('2026-03-04');
-  await page.keyboard.press('Enter');
+  await expect(date).toHaveValue(typed);
+  await submitOf(form).click();
   await expect.poll(() => posts.length).toBe(1);
-  expect(sentOf(posts)).toEqual({ v: '2026-03-04' });
+  expect(sentOf(posts)).toEqual({ v: typed });
 });
 
 for (const [id, answer] of Object.entries(KEYED) as [
@@ -594,9 +603,12 @@ test.describe('in a German browser', () => {
         page,
       }) => {
         const { posts, form, field } = await entered(page, '1,5');
-        await submitOf(form).click();
         await expect(field).toHaveAttribute('aria-invalid', 'true');
         await expect(field).toHaveValue('1,5');
+        await submitOf(form).click();
+        // As with the same text typed after mount, the refusal takes the text with it.
+        await expect(form).toContainText('must be number');
+        await expect(field).toHaveAttribute('aria-invalid', 'true');
         await expect(field).toBeFocused();
         expect(posts).toEqual([]);
       });

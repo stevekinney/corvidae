@@ -103,6 +103,19 @@ describe('an early answer to SchemaForm', () => {
     }
   });
 
+  test('a number that cannot be read is held as typed, not replaced by the served one', async () => {
+    const result = await answered('number', (root) => {
+      input(root, '[role="spinbutton"]').value = '1,5x';
+    });
+    try {
+      const field = input(result.container, '[role="spinbutton"]');
+      expect(result.drafts).toEqual([{ v: '1,5x' }]);
+      expect([field.value, field.getAttribute('aria-invalid')]).toEqual(['1,5x', 'true']);
+    } finally {
+      await result.cleanup();
+    }
+  });
+
   test('a date typed over an impossible served date is kept', async () => {
     const result = await answered('dated', (root) => {
       const field = input(root, 'input:not([type="hidden"])');
