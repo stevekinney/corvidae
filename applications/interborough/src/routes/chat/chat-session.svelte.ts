@@ -1337,6 +1337,16 @@ export class ChatSessionState {
     streamingSnapshot: boolean,
     runOver = false,
   ): void {
+    // The thread holds an input only once a step has taken it, so a follow-up a read of the thread
+    // shows was taken, though the page may have missed the event that said so: it is not sent
+    // again. A snapshot on a live stream is not such a read; its own events say what was taken.
+    if (!streamingSnapshot) {
+      this.controller.markFollowUpsDelivered(
+        restored.ids.filter(
+          (id) => this.conversation.messages[id]?.metadata[FOLLOW_UP_METADATA_KEY] === true,
+        ),
+      );
+    }
     const before = new Map<string | undefined, string[]>();
     let nextDurableId: string | undefined;
     const carried = this.conversation.ids.toReversed().flatMap((id) => {

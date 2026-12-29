@@ -52,9 +52,18 @@ class Bureau {
   receipts: Receipt[] = [];
 
   open(): Response {
+    let opened: ReadableStreamDefaultController<Uint8Array> | undefined;
     const body = new ReadableStream<Uint8Array>({
       start: (controller) => {
+        opened = controller;
         this.stream = controller;
+      },
+      // A page that stops reading loses the stream as it would to a drop.
+      cancel: () => {
+        if (this.stream !== opened) return;
+        this.stream = undefined;
+        this.missed = [];
+        this.heldAtDrop = this.rows.length;
       },
     });
     return new Response(body, { headers });
@@ -140,7 +149,12 @@ class Bureau {
   end(how: 'finished' | 'error') {
     this.going = false;
     this.held = [];
-    this.call = undefined;
+    // The thread never keeps a call without a result.
+    if (this.call !== undefined) {
+      const id = `${this.call}-result`;
+      this.rows.push({ id, role: 'tool', toolCallId: this.call, content: 'stopped' });
+      this.call = undefined;
+    }
     if (how === 'finished') this.write(this.snapshot(), finished);
     else this.write({ type: 'RUN_ERROR', code: 'RUN_FAILED', message: 'Failed', metadata });
     this.stream?.close();
@@ -152,10 +166,22 @@ class Bureau {
     const held = new Set(this.rows.map((row) => row.id));
     const added = messages.filter((row) => !held.has(row.id));
     this.rows.push(...added);
-    if (this.rows.length > added.length) return sse(started, this.snapshot(), finished);
+    const runId = `run-${this.rows.length}`;
+    if (this.rows.length > added.length) return sse({ ...started, runId }, { ...finished, runId });
     this.going = true;
     return this.open();
   }
+}
+
+/** A row's words; a row of parts has none here. */
+const textOf = (content: unknown) => (typeof content === 'string' ? content : '');
+
+/**
+ * Lets the page get as far as `count` turns take it. Not a wait for anything: how much of what was
+ * written it has read when the next thing happens is one of the orders under test.
+ */
+async function interleave(count: number) {
+  for await (const turn of awakeTurns()) if (turn >= count) return;
 }
 
 /** A small seeded generator, so that a failing order can be run again. */
@@ -171,7 +197,7 @@ async function play(seed: number) {
   const next = random(seed);
   const bureau = new Bureau();
   const steps: string[] = [];
-  const by = () => (next(2) === 0 ? 'snapshot' : 'replay') as 'snapshot' | 'replay';
+  const by = () => (next(2) === 0 ? 'snapshot' : 'replay');
   restore = installFetchImplementation(async (_input, init) => {
     const body = typeof init?.body === 'string' ? init.body : '';
     let admitted = true;
@@ -196,8 +222,9 @@ async function play(seed: number) {
       if (url.endsWith('/messages'))
         return Response.json({ threadId: THREAD, messages: bureau.rows });
       if (init?.method === 'POST') {
+        const body = typeof init.body === 'string' ? init.body : '';
         if (bureau.going) return sse({ type: 'RUN_ERROR', code: 'THREAD_BUSY', message: 'Busy' });
-        return bureau.start((JSON.parse(String(init.body)) as { messages: Row[] }).messages);
+        return bureau.start((JSON.parse(body) as { messages: Row[] }).messages);
       }
       if (!bureau.going) return sse({ type: 'RUN_ERROR', code: 'RUN_NOT_FOUND', message: 'None' });
       return bureau.rejoin(by());
@@ -217,7 +244,7 @@ async function play(seed: number) {
   let before: string[] = [];
   const drawn = new Set<string>();
   const watch = () => {
-    const now = rowsOnPage().map((message) => String(message.content));
+    const now = rowsOnPage().map((message) => textOf(message.content));
     for (const text of now) drawn.add(text);
     const common = before.filter((text) => now.includes(text));
     for (const [index, first] of common.entries())
@@ -234,10 +261,9 @@ async function play(seed: number) {
     .catch(() => undefined);
   await waitUntil(() => bureau.stream !== undefined, { message: 'the run starts' });
   bureau.write(started, bureau.snapshot(), running);
-  await awakeTurns(3);
+  await interleave(next(6));
 
   const sent: string[] = [];
-  const sends: Promise<unknown>[] = [];
   const answer = (receipt: Receipt, how: 'accepted' | 'lost' | 'offline') => {
     const accepted = how !== 'offline' && bureau.going;
     if (accepted) {
@@ -264,10 +290,8 @@ async function play(seed: number) {
         () => {
           const text = `msg-${sent.length}`;
           sent.push(text);
-          sends.push(
-            page.adapter.sendRunInput!(THREAD, { role: 'user', content: text }, [])!.catch(
-              () => undefined,
-            ),
+          void page.adapter.sendRunInput!(THREAD, { role: 'user', content: text }, []).catch(
+            () => undefined,
           );
         },
       ]);
@@ -287,18 +311,18 @@ async function play(seed: number) {
     const [name, act] = choices[next(choices.length)]!;
     steps.push(name);
     void act();
-    await awakeTurns(3);
+    await interleave(next(6));
     watch();
   }
 
   // Everything settles: the receipts arrive, the run ends, and the page reads what it missed.
-  for (const receipt of [...bureau.receipts]) answer(receipt, 'accepted');
+  for (const receipt of Array.from(bureau.receipts)) answer(receipt, 'accepted');
   if (bureau.going) bureau.end('finished');
   steps.push('settle');
   await waitUntil(() => !page.streaming && !page.attaching, { message: `seed ${seed} rests` });
   await page.reconnect();
   await waitUntil(() => !page.streaming && !page.attaching, { message: `seed ${seed} rests` });
-  await awakeTurns(5);
+  await interleave(8);
   watch();
 
   const onPage = rowsOnPage();
@@ -317,9 +341,21 @@ async function play(seed: number) {
           status: shown[0]?.metadata['_deliveryStatus'],
         };
       }),
-    order: onPage.map((message) => String(message.content)).filter((t) => inThread.includes(t)),
+    order: onPage.map((message) => textOf(message.content)).filter((t) => inThread.includes(t)),
     threadOrder: inThread,
-    flipped: [...flips].filter(([, times]) => times > 1).map(([pair]) => pair),
+    // A message crosses a reply at most once. Two messages may cross twice, each moving once: one
+    // moves past the other when it is taken, and the other past it when it is. A message the
+    // thread never took goes to the end once its run is over, so it is not held to this.
+    flipped: [...flips]
+      .filter(([pair, times]) => {
+        const texts = pair.split(' and ');
+        return (
+          times > 1 &&
+          texts.filter((text) => text.startsWith('msg')).length === 1 &&
+          texts.every((text) => inThread.includes(text))
+        );
+      })
+      .map(([pair]) => pair),
   };
 }
 

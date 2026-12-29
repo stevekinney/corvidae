@@ -338,7 +338,16 @@ describe('a message sent during a run that does not end well', () => {
 
   test('keeps its place when the run fails after it was taken', async () => {
     const page = await taken();
-    await page.stream.write({ type: 'run.error', error: 'failed' });
+    await page.stream.write({
+      type: 'run.error',
+      error: {
+        name: 'AgentRunError',
+        message: 'Failed',
+        kind: 'generate',
+        code: 'UNKNOWN',
+        retryable: true,
+      },
+    });
     await page.ended;
 
     expect(page.drawn()).toEqual(expected);
@@ -359,7 +368,10 @@ describe('a message sent during a run that does not end well', () => {
   test('reads as sent when the run took it and its receipt was lost', async () => {
     const owed = deferred();
     const page = await openRun({
-      sendRunInput: () => owed.promise.then(() => Promise.reject(new TypeError('lost'))),
+      sendRunInput: async () => {
+        await owed.promise;
+        throw new TypeError('lost');
+      },
     });
     await page.stream.write(...step(0, 'first'), call);
     await page.send('also');

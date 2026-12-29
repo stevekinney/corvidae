@@ -252,6 +252,46 @@ describe('a message sent during a reply', () => {
     },
   );
 
+  test('is not sent again when a rejoined run that showed it taken then fails', async () => {
+    const run = liveStream();
+    const again = liveStream();
+    const page = openPage(run, again);
+    const turn = page.session.controller.adapter
+      .sendMessage({ role: 'user', content: 'Start' }, [])
+      .catch(() => undefined);
+    run.write(started, step(0), ...reply('r0', 'First.'));
+    await page.shows('Start', 'First.');
+    await page.send('More');
+    run.drop();
+    await turn;
+    // The delivery event goes unread: the snapshot alone says the run took the message.
+    again.write(
+      started,
+      snapshot(
+        row(page.idOf('Start'), 'user', 'Start'),
+        row('r0', 'assistant', 'First.'),
+        row(page.idOf('More'), 'user', 'More'),
+      ),
+      running,
+    );
+    await page.session.reconnect();
+    again.write({
+      type: 'RUN_ERROR',
+      code: 'RUN_FAILED',
+      message: 'Failed',
+      metadata: { '@lostgradient/bureau': { runId: 'run-1', sessionId: THREAD } },
+    });
+    again.close();
+    await waitUntil(() => page.session.failure !== undefined && !page.session.streaming, {
+      message: 'the run fails',
+    });
+
+    expect(page.drawn()).toEqual(['Start', 'First.', 'More']);
+    expect(
+      page.asked.filter((request) => request.startsWith('POST') && request.endsWith('/run')),
+    ).toHaveLength(1);
+  });
+
   test('stands in the thread’s order when the page is loaded again while the run goes', async () => {
     const run = liveStream();
     const page = openPage(run);
@@ -333,9 +373,8 @@ describe('a message the thread does not hold once its run has ended', () => {
           return answer({ type: 'RUN_ERROR', code: 'RUN_NOT_FOUND', message: 'None' });
         // The page also asks for the thread's tasks by POST.
         if (!url.endsWith('/run')) return new Response('', { status: 404 });
-        starts.push(
-          (JSON.parse(String(init.body)) as { messages: { content: unknown }[] }).messages,
-        );
+        const body = typeof init.body === 'string' ? init.body : '';
+        starts.push((JSON.parse(body) as { messages: { content: unknown }[] }).messages);
         return answer({ ...started, runId: 'run-2' }, { ...finished, runId: 'run-2' });
       },
     });
