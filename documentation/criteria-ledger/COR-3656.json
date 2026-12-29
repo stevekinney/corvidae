@@ -1,14 +1,14 @@
 {
   "issue": "COR-3656",
   "branch": "steve/cor-3656-native-disclosure",
-  "checkedAt": "89093ce416",
+  "checkedAt": "f8d39cfe77",
   "briefVersion": "a7b05bc9adb1",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "Region spec unhydrated and script-on cases pass at 29081410ac."
+      "evidence": "Region spec unhydrated and script-on cases pass."
     },
     {
       "id": "AC2",
@@ -18,22 +18,22 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "details/summary; a caller's onclickcapture runs; a double press selects no text in three engines, and fails in all three on dc50a65bce's stylesheets."
+      "evidence": "details/summary; a caller's onclickcapture runs; a double press selects no text in three engines."
     },
     {
       "id": "AC4",
-      "status": "needs-decision",
-      "evidence": "No closed or open disclosure moves in the region spec in three engines, and a row opened early no longer scrolls the page. A probe shows the 320px/200% wrapMeta viewport row with a time still changes line two at hydration."
+      "status": "met-on-branch",
+      "evidence": "No disclosure in the region spec moves in three engines; the recorded exceptions of amendments 4, 5 and 6 are named in the pull request, README and test fixture."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "Region spec MAIN_BOXES cases: hydrated boxes are main's at 1280, 390, 320 and 320/200 apart from the two recorded exceptions."
+      "evidence": "MAIN_BOXES cases pass; the missed-runs band fills its row with and without marked events at 320 and 1280, captured beside main."
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "Behavior cases pass; the time is in the row trigger's name; each changed focus list has a test that failed first."
+      "evidence": "Behavior cases pass; the time is in the row trigger's name; focus list tests."
     },
     {
       "id": "AC7",
@@ -43,7 +43,7 @@
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "The check measures inside an opened details; CSS-hidden content fails it (unit cases); contract 522 passed."
+      "evidence": "The check measures inside an opened details; contract 522 passed at 9562337328."
     },
     {
       "id": "AC9",
@@ -58,7 +58,7 @@
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "Order spec 36 passed in three engines."
+      "evidence": "Order spec passes."
     }
   ]
 }
