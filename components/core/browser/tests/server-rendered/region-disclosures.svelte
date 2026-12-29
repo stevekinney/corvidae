@@ -164,7 +164,10 @@
   </DataList>
 </div>
 
-<!-- A list that fills the page's column follows the window, as the Runs list's missed rows do. -->
+<!-- A list that fills the page's column follows the window, as the Runs list's missed rows do.
+     Recorded exceptions (COR-3639): the script moves the status into line two, so a row whose line
+     two wraps, or a `statusPlacement="line-two"` row, can change when it starts; at 320px with 200%
+     text a row with a time also loses its title's width. This row's short line two does neither. -->
 <div data-testid="viewport-row">
   <DataList items={['window']} key={(id) => id}>
     {#snippet children()}
