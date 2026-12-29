@@ -123,6 +123,35 @@ export function useDragScroll(
       }, 0);
     }
 
+    // A link or an image starts the browser's own drag, which takes the pointer before the scroll
+    // begins. It is made undraggable for the press: Firefox may send no `pointerup` after a
+    // `dragstart` that was only prevented.
+    let undraggable: (() => void)[] = [];
+
+    function holdDraggables(from: EventTarget | null): void {
+      releaseDraggables();
+      for (
+        let element = from instanceof Element ? from : null;
+        element;
+        element = element.parentElement
+      ) {
+        if (element === node) return;
+        if (!element.matches('a[href], img')) continue;
+        const held = element;
+        const before = held.getAttribute('draggable');
+        held.setAttribute('draggable', 'false');
+        undraggable.push(() => {
+          if (before === null) held.removeAttribute('draggable');
+          else held.setAttribute('draggable', before);
+        });
+      }
+    }
+
+    function releaseDraggables(): void {
+      for (const release of undraggable) release();
+      undraggable = [];
+    }
+
     function onClickCapture(event: MouseEvent): void {
       if (node.hasAttribute('data-cinder-dragged')) {
         event.preventDefault();
@@ -161,6 +190,7 @@ export function useDragScroll(
         node.releasePointerCapture(event.pointerId);
       }
       pointerId = null;
+      releaseDraggables();
 
       if (!dragged) {
         stopTicker();
@@ -202,14 +232,14 @@ export function useDragScroll(
       velocity = 0;
       dragged = false;
       suppressSnapType();
+      holdDraggables(event.target);
       window.addEventListener('pointermove', onPointerMove);
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointercancel', onPointerUp);
       startTicker();
     }
 
-    // A press on a link or an image would otherwise start the browser's own drag, which cancels
-    // the pointer before the scroll begins.
+    // Selected text is dragged the same way.
     function onDragStart(event: DragEvent): void {
       if (pointerId !== null) event.preventDefault();
     }
@@ -226,6 +256,7 @@ export function useDragScroll(
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
       stopTicker();
+      releaseDraggables();
       if (dragSuppressTimer !== null) clearTimeout(dragSuppressTimer);
     };
   };

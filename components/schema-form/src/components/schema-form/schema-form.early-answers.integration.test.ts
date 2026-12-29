@@ -30,6 +30,11 @@ const forms = {
   },
   json: { id: 'json', schema: object({}), value: { v: { a: 0 } } },
   number: { id: 'number', schema: object({ type: 'number' }), value: { v: 5 } },
+  duration: {
+    id: 'duration',
+    schema: { type: 'object', properties: { timeoutMs: { type: 'integer' } } },
+    value: { timeoutMs: 60_000 },
+  },
   dated: {
     id: 'dated',
     schema: object({ type: 'string', format: 'date' }),
@@ -111,6 +116,19 @@ describe('an early answer to SchemaForm', () => {
       const field = input(result.container, '[role="spinbutton"]');
       expect(result.drafts).toEqual([{ v: '1,5x' }]);
       expect([field.value, field.getAttribute('aria-invalid')]).toEqual(['1,5x', 'true']);
+    } finally {
+      await result.cleanup();
+    }
+  });
+
+  test('a duration that cannot be read is held as typed and flagged', async () => {
+    const result = await answered('duration', (root) => {
+      input(root, '[role="spinbutton"]').value = 'abc';
+    });
+    try {
+      const field = input(result.container, '[role="spinbutton"]');
+      expect(result.drafts).toEqual([{ timeoutMs: 'abc' }]);
+      expect([field.value, field.getAttribute('aria-invalid')]).toEqual(['abc', 'true']);
     } finally {
       await result.cleanup();
     }

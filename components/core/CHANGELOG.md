@@ -43,8 +43,11 @@
 - `SchemaForm`'s Submit is `disabled` in server HTML until the form mounts, so an early click or Enter no longer sends an empty value. With JavaScript off the form cannot be submitted.
 - Breaking: a named `SegmentedControl` option is a `<label>`, no longer a `button` element, so the control works with no script: until mount its options are native radio buttons and checkboxes, a form submits what a person chose, and a choice made before hydration is kept.
 - Breaking: a running `Carousel` with `slidesPerView="auto"` no longer collapses or makes `inert` the slides beyond the current one, so the slides in view stay in view and the row keeps the height of its tallest slide.
-- A `SchemaForm` shows and sends what was answered before its script arrived (text, numbers, durations, checkboxes, switches, menus, tags and JSON), and its Submit stays disabled after a reload until it is ready. A validator that cannot load says to reload the page, not "Invalid JSON Schema".
+- A `SchemaForm` shows and sends what was answered before its script arrived (text, numbers, durations, checkboxes, switches, menus, tags and JSON), leaves the text and cursor of a field still being typed in alone, and its Submit stays disabled after a reload until it is ready. A validator that cannot load says to reload the page, not "Invalid JSON Schema".
 - Breaking: `name` has no effect on a single-choice `SegmentedControl` whose `variant` is `navigation` or `tablist`. A named `tablist` no longer renders a hidden input or submits.
+- A mouse click on a link, button or disclosure works inside a `Carousel` slide and a `ScrollArea` with `dragToScroll`, where the scroller took every click. A press is captured only once it has moved far enough to drag, and a drag no longer depends on `movementX`. A collapsed `Carousel` slide is one pixel tall, so Firefox keeps it in the scrollable width.
+- A `TagInput` that has focus as it hydrates keeps what was typed as a draft, where it made a tag of a half-typed word.
+- Focus shows on a `SegmentedControl`'s chosen disabled option and, in forced colors, on an unchosen one.
 - A popover, tooltip or other anchored panel in a `Modal` or `Drawer` is placed right the first time. Its first position was off by the dialog's own offset until a second pass moved it.
 
 ## 0.43.0
