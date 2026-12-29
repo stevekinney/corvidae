@@ -186,6 +186,46 @@ for (const javaScript of [false, true]) {
   }
 }
 
+for (const javaScript of [false, true]) {
+  for (const width of [1280, 320]) {
+    test(`a band fills its row, ${javaScript ? 'hydrated' : 'no script'}, ${width}px`, async ({
+      browser,
+    }) => {
+      const { context, page } = await open(browser, { javaScript, direction: 'ltr', width });
+      try {
+        for (const block of ['timeline', 'timeline-marked']) {
+          const gaps = await page
+            .getByTestId(block)
+            .locator('.cinder-stacked-list-item__band-line')
+            .evaluate((line) => {
+              const box = line.getBoundingClientRect();
+              const tint = line
+                .querySelector('.cinder-stacked-list-item__band-surface')!
+                .getBoundingClientRect();
+              const dot = line
+                .querySelector('.cinder-stacked-list-item__band-status')!
+                .getBoundingClientRect();
+              const gap = dot.width === 0 ? 0 : parseFloat(getComputedStyle(line).columnGap);
+              return {
+                dot: dot.width > 0,
+                before: Math.round(tint.left - box.left - dot.width - gap),
+                after: Math.round(box.right - tint.right),
+              };
+            });
+          expect({ block, ...gaps }).toEqual({
+            block,
+            dot: block === 'timeline-marked',
+            before: 0,
+            after: 0,
+          });
+        }
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
+
 test("a row's trigger is named by the one label it draws", async ({ browser }) => {
   for (const javaScript of [false, true]) {
     const { context, page } = await open(browser, { javaScript, direction: 'ltr', width: 800 });

@@ -32,6 +32,17 @@
       expandLabel: 'Show each',
     },
   ];
+  // A marked event gives the list its rail, and the band the dot beside its tint.
+  const markedEntries: TimelineEntry[] = [
+    ...entries,
+    {
+      id: 'deploy',
+      datetime: '2026-11-01T09:00:00Z',
+      timestamp: 'Sun Nov 1',
+      title: 'Deploy finished',
+      tone: 'success',
+    },
+  ];
   const tool = { name: 'issue-refund', label: 'Issue refund', risk: 'high' as const };
 </script>
 
@@ -54,6 +65,10 @@
   <Timeline {entries} variant="list" label="Runs">
     {#snippet children()}<button type="button">Details button</button>{/snippet}
   </Timeline>
+</div>
+
+<div data-testid="timeline-marked">
+  <Timeline entries={markedEntries} variant="list" label="Marked runs" />
 </div>
 
 <div data-testid="error-state">
