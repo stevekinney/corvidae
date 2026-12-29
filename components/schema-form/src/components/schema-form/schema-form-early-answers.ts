@@ -68,7 +68,8 @@ function typedAgain(control: HTMLInputElement | HTMLTextAreaElement): EarlyAnswe
   // A date still being typed has no value, only segments, and any write would clear them.
   const unfinished = control.validity.badInput;
   return () => {
-    if (!(unfinished && control.value === '')) control.value = text;
+    // Text already there is not written again, which would move the cursor of someone typing.
+    if (control.value !== text && !(unfinished && control.value === '')) control.value = text;
     announce(control, 'input');
     // A number field keeps a draft and takes it on leaving. It is asked to take it, not left.
     if (control.getAttribute('role') === 'spinbutton') {
@@ -169,6 +170,11 @@ function cursorKeeper(form: Element): () => void {
 }
 
 export type EarlyAnswers = {
+  /**
+   * The text changed in the field that has focus, until it is entered. The form draws it from the
+   * start, so hydration never writes over a field someone is typing in.
+   */
+  typing(id: string): string | undefined;
   /** Enters the early answers again, for the fields to take. */
   enter(): void;
   /** Run once the fields have drawn what they took. */
@@ -177,14 +183,27 @@ export type EarlyAnswers = {
 
 /** Reads the answers in the server's form. A form that was never served has none. */
 export function readEarlyAnswers(form: Element | null): EarlyAnswers {
-  if (form === null) return { enter: () => {}, settle: () => {} };
+  if (form === null) return { typing: () => undefined, enter: () => {}, settle: () => {} };
   const left = Array.from(form.querySelectorAll<Control>(CONTROLS)).filter(
     (control) => !control.closest(TAKES_ITS_OWN),
   );
-  const enter = read(form, left, (control) => held(control) !== served(control));
+  const changed = (control: Control): boolean => held(control) !== served(control);
+  const enter = read(form, left, changed);
   const restoreCursor = cursorKeeper(form);
+  let focused = left.find(
+    (control) =>
+      control === document.activeElement &&
+      !(control instanceof HTMLSelectElement) &&
+      !isChoice(control) &&
+      changed(control),
+  );
+  const text = focused?.value;
   return {
-    enter,
+    typing: (id) => (focused?.id === id ? text : undefined),
+    enter: () => {
+      focused = undefined;
+      enter();
+    },
     settle: () => {
       restoreCursor();
       watchRestore(form);

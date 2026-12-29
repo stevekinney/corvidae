@@ -1168,7 +1168,7 @@
 
   .cinder-segmented-control-container
     .cinder-segmented-control[data-cinder-variant]
-    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated][data-cinder-unhydrated]:has(
       > .cinder-segmented-control-native:focus-visible
     ) {
     outline: var(--cinder-ring-width) solid transparent;
@@ -1179,12 +1179,14 @@
     z-index: 1;
   }
 
+  /* The attribute is repeated so that the ring outranks the look of a chosen disabled option. */
+
   /* WebKit does not count the arrow keys moving between radios as visible focus. Safari gives a
      radio no focus from a click, so there any focus on one is the keyboard's. */
   @supports (hanging-punctuation: first) {
     .cinder-segmented-control-container
       .cinder-segmented-control[data-cinder-variant]
-      .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+      .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated][data-cinder-unhydrated][data-cinder-unhydrated]:has(
         > .cinder-segmented-control-native[type='radio']:focus
       ) {
       outline: var(--cinder-ring-width) solid transparent;
@@ -1198,7 +1200,7 @@
     @media (forced-colors: active) {
       .cinder-segmented-control-container
         .cinder-segmented-control[data-cinder-variant]
-        .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+        .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated][data-cinder-unhydrated][data-cinder-unhydrated]:has(
           > .cinder-segmented-control-native[type='radio']:focus
         ) {
         outline: var(--cinder-ring-width) solid Highlight;
@@ -1249,7 +1251,7 @@
 
     .cinder-segmented-control-container
       .cinder-segmented-control[data-cinder-variant]
-      .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+      .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated][data-cinder-unhydrated]:has(
         > .cinder-segmented-control-native:focus-visible
       ) {
       outline: var(--cinder-ring-width) solid Highlight;

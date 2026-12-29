@@ -569,22 +569,37 @@ test.describe('in a German browser', () => {
 
   for (const id of ['number', 'duration'] as const) {
     for (const where of ['still focused', 'left'] as const) {
-      for (const typed of ['1.5', '1,5']) {
-        test(`${id}: an early ${typed}, ${where}, sends what shows`, async ({ page }) => {
-          const { posts, form, release } = await open(page, id);
-          const field = numberOf(form);
-          await field.fill(typed);
-          if (where === 'left') await field.blur();
-          release();
-          await ready(page, form);
-          const shown = decimal(await field.inputValue());
-          await submitOf(form).click();
-          await expect.poll(() => posts.length).toBe(1);
-          expect(sentOf(posts)).toEqual(
-            id === 'number' ? { v: shown } : { timeoutMs: shown * 60_000 },
-          );
-        });
-      }
+      const entered = async (page: Page, typed: string) => {
+        const opened = await open(page, id);
+        const field = numberOf(opened.form);
+        await field.fill(typed);
+        if (where === 'left') await field.blur();
+        opened.release();
+        await ready(page, opened.form);
+        return { ...opened, field };
+      };
+
+      test(`${id}: an early 1.5, ${where}, sends what shows`, async ({ page }) => {
+        const { posts, form, field } = await entered(page, '1.5');
+        const shown = decimal(await field.inputValue());
+        await submitOf(form).click();
+        await expect.poll(() => posts.length).toBe(1);
+        expect(sentOf(posts)).toEqual(
+          id === 'number' ? { v: shown } : { timeoutMs: shown * 60_000 },
+        );
+      });
+
+      // The server showed an English number, so a decimal comma cannot be read.
+      test(`${id}: an early 1,5, ${where}, is refused and nothing old is sent`, async ({
+        page,
+      }) => {
+        const { posts, form, field } = await entered(page, '1,5');
+        await submitOf(form).click();
+        await expect(field).toHaveAttribute('aria-invalid', 'true');
+        await expect(field).toHaveValue('1,5');
+        await expect(field).toBeFocused();
+        expect(posts).toEqual([]);
+      });
     }
   }
 });
@@ -600,7 +615,8 @@ for (const id of ['number', 'duration'] as const) {
     await expect(field).toHaveValue('abc');
     await expect(field).toHaveAttribute('aria-invalid', 'true');
     await submitOf(form).click();
-    await expect(form.locator('.cinder-schema-form__error').first()).toBeVisible();
+    // The refused field takes the focus, which is when the submit is over.
+    await expect(field).toBeFocused();
     expect(posts).toEqual([]);
   });
 }

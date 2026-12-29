@@ -137,6 +137,9 @@ export function useDragScroll(
       if (!dragged && Math.abs(dragDistance) > DRAG_THRESHOLD_PX) {
         dragged = true;
         node.setAttribute('data-cinder-dragging', '');
+        // Captured only now: captured on the press, the click would land on the scroller and not
+        // on the link or button under the pointer.
+        if ('setPointerCapture' in node) node.setPointerCapture(event.pointerId);
       }
       if (!dragged) return;
       // Dragging the pointer forward reveals content behind it — the scroll
@@ -195,17 +198,24 @@ export function useDragScroll(
       velocity = 0;
       dragged = false;
       suppressSnapType();
-      if ('setPointerCapture' in node) node.setPointerCapture(event.pointerId);
       window.addEventListener('pointermove', onPointerMove);
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointercancel', onPointerUp);
       startTicker();
     }
 
+    // A press on a link or an image would otherwise start the browser's own drag, which cancels
+    // the pointer before the scroll begins.
+    function onDragStart(event: DragEvent): void {
+      if (pointerId !== null) event.preventDefault();
+    }
+
+    node.addEventListener('dragstart', onDragStart);
     node.addEventListener('pointerdown', onPointerDown);
     node.addEventListener('click', onClickCapture, { capture: true });
 
     return () => {
+      node.removeEventListener('dragstart', onDragStart);
       node.removeEventListener('pointerdown', onPointerDown);
       node.removeEventListener('click', onClickCapture, { capture: true });
       window.removeEventListener('pointermove', onPointerMove);

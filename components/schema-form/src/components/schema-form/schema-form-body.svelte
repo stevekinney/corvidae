@@ -268,6 +268,8 @@
   }
 
   function stringValue(field: SchemaFormField): string {
+    const typing = earlyAnswers.typing(fieldDomId(field));
+    if (typing !== undefined) return typing;
     const current = getValueAtPath(formState.formValue, field.path);
     return current === undefined || current === null ? '' : String(current);
   }
