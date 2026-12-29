@@ -133,11 +133,10 @@
       const number =
         text.trim() === '' ? null : untrack(() => readServedNumber(text.trim(), servedLocale));
       value = number ?? null;
-      taken = 'number';
+      taken = number === undefined ? 'unreadable' : 'number';
       if (!focused && number === undefined) {
         editorBuffer = text;
         malformedError = true;
-        taken = 'unreadable';
       }
     }
   }
@@ -149,8 +148,10 @@
       return;
     }
     // There is no number to report. The text is announced, so the form holds it and refuses it.
+    // A field still being typed in is not judged until it is left.
+    const typing = document.activeElement === inputElement;
     inputElement?.dispatchEvent(new Event('input', { bubbles: true }));
-    malformedError = true;
+    malformedError = !typing;
   });
 
   $effect(() => {

@@ -455,6 +455,21 @@ const sentOf = (posts: string[]) =>
   JSON.parse(new URLSearchParams(posts[0]).get('payload') ?? 'null') as unknown;
 
 /** Types `typing.before` before the script, and starts the script with the field focused. */
+/**
+ * Submits twice: the first click leaves a focused field, whose own message can move Submit from
+ * under the pointer, and the second once sent the form without the refused field.
+ */
+async function refusedTwice(form: Locator, field: Locator, posts: string[]): Promise<void> {
+  await submitOf(form).click();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await submitOf(form).click();
+  // As with the same text typed after mount, the schema says so and the field takes the focus,
+  // which is when the submit is over.
+  await expect(form).toContainText(/must be (number|integer)/u);
+  await expect(field).toBeFocused();
+  expect(posts).toEqual([]);
+}
+
 async function halfType(page: Page, id: string, typing: Typing, select = false) {
   const opened = await open(page, id);
   const target = typing.target(opened.form);
@@ -531,29 +546,32 @@ for (const [before, after] of DECIMALS) {
   }
 }
 
-test('a date typed segment by segment goes on where it was', async ({ page }) => {
-  // What these keys give where no script ever arrives. WebKit here takes none of them.
-  const untouched = await page.context().newPage();
-  const reference = await open(untouched, 'date');
-  await firstInput(reference.form).focus();
-  await untouched.keyboard.type('03042026');
-  const typed = await firstInput(reference.form).inputValue();
-  reference.release();
-  await untouched.close();
+for (const finish of ['Enter', 'a click on Submit'] as const) {
+  test(`a date typed segment by segment goes on where it was, then ${finish}`, async ({ page }) => {
+    // What these keys give where no script ever arrives. WebKit here takes none of them.
+    const untouched = await page.context().newPage();
+    const reference = await open(untouched, 'date');
+    await firstInput(reference.form).focus();
+    await untouched.keyboard.type('03042026');
+    const typed = await firstInput(reference.form).inputValue();
+    reference.release();
+    await untouched.close();
 
-  const { posts, form, release } = await open(page, 'date');
-  const date = firstInput(form);
-  await date.focus();
-  await page.keyboard.type('030420');
-  release();
-  await ready(page, form);
-  await expect(date).toBeFocused();
-  await page.keyboard.type('26');
-  await expect(date).toHaveValue(typed);
-  await submitOf(form).click();
-  await expect.poll(() => posts.length).toBe(1);
-  expect(sentOf(posts)).toEqual({ v: typed });
-});
+    const { posts, form, release } = await open(page, 'date');
+    const date = firstInput(form);
+    await date.focus();
+    await page.keyboard.type('030420');
+    release();
+    await ready(page, form);
+    await expect(date).toBeFocused();
+    await page.keyboard.type('26');
+    await expect(date).toHaveValue(typed);
+    if (finish === 'Enter') await page.keyboard.press('Enter');
+    else await submitOf(form).click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(sentOf(posts)).toEqual({ v: typed });
+  });
+}
 
 for (const [id, answer] of Object.entries(KEYED) as [
   ControlCaseId,
@@ -606,35 +624,28 @@ test.describe('in a German browser', () => {
         await expect(field).toHaveValue('1,5');
         // A field still being typed in is judged when it is left.
         if (where === 'left') await expect(field).toHaveAttribute('aria-invalid', 'true');
-        // Enter where it still has focus: a click would leave it first, and its new message can
-        // move Submit out from under the pointer.
-        if (where === 'left') await submitOf(form).click();
-        else await field.press('Enter');
-        // As with the same text typed after mount, the field or the schema says so.
-        await expect(form).toContainText(/valid number|must be (number|integer)/u);
-        await expect(field).toHaveAttribute('aria-invalid', 'true');
-        await expect(field).toBeFocused();
-        expect(posts).toEqual([]);
+        await refusedTwice(form, field, posts);
       });
     }
   }
 });
 
 for (const id of ['number', 'duration'] as const) {
-  test(`${id}: a text that is no number is refused, and nothing old is sent`, async ({ page }) => {
-    const { posts, form, release } = await open(page, id);
-    const field = numberOf(form);
-    await field.fill('abc');
-    await field.blur();
-    release();
-    await ready(page, form);
-    await expect(field).toHaveValue('abc');
-    await expect(field).toHaveAttribute('aria-invalid', 'true');
-    await submitOf(form).click();
-    // The refused field takes the focus, which is when the submit is over.
-    await expect(field).toBeFocused();
-    expect(posts).toEqual([]);
-  });
+  for (const where of ['still focused', 'left'] as const) {
+    test(`${id}: a text that is no number, ${where}, is refused and nothing is sent`, async ({
+      page,
+    }) => {
+      const { posts, form, release } = await open(page, id);
+      const field = numberOf(form);
+      await field.fill('abc');
+      if (where === 'left') await field.blur();
+      release();
+      await ready(page, form);
+      await expect(field).toHaveValue('abc');
+      if (where === 'left') await expect(field).toHaveAttribute('aria-invalid', 'true');
+      await refusedTwice(form, field, posts);
+    });
+  }
 }
 
 test('every kind of field has a control here', () => {

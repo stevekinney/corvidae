@@ -153,6 +153,24 @@ describe('useDragScroll', () => {
     cleanup?.();
   });
 
+  test('cancels the browser drag during a press, except of what the page made draggable', () => {
+    const node = createNode();
+    const plain = node.appendChild(document.createElement('p'));
+    const movable = node.appendChild(document.createElement('div'));
+    movable.setAttribute('draggable', 'true');
+    const cleanup = useDragScroll()(node);
+    const dragStart = (target: Element) => {
+      const event = new Event('dragstart', { bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    node.dispatchEvent(pointerEvent('pointerdown', { clientX: 0, buttons: 1 }));
+    expect([dragStart(plain), dragStart(movable)]).toEqual([true, false]);
+    node.dispatchEvent(pointerEvent('pointerup', { clientX: 0 }));
+    cleanup?.();
+  });
+
   test('restores scroll-snap-type immediately for a click that never crosses the drag threshold', () => {
     const node = createNode();
     node.style.scrollSnapType = 'x mandatory';

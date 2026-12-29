@@ -53,12 +53,19 @@ const html = Object.fromEntries(
 /** Hydrates a form a person answered first, and reads what it reported. */
 async function answered(name: keyof typeof forms, answer: (field: HTMLElement) => void) {
   const drafts: unknown[] = [];
+  const submitted: unknown[] = [];
   const invented: string[] = [];
   const note = (event: Event) => invented.push(event.type);
   const result = hydrateServerHtml(
     SchemaForm,
     html[name],
-    { ...forms[name], onDraftChange: (draft: unknown) => drafts.push(draft) },
+    {
+      ...forms[name],
+      onDraftChange: (draft: unknown) => drafts.push(draft),
+      onSubmit: (value: unknown) => {
+        submitted.push(value);
+      },
+    },
     (container) => {
       answer(container);
       for (const type of ['focus', 'blur', 'focusin', 'focusout']) {
@@ -68,7 +75,7 @@ async function answered(name: keyof typeof forms, answer: (field: HTMLElement) =
   );
   await tick();
   await tick();
-  return { ...result, drafts, invented };
+  return { ...result, drafts, invented, submitted };
 }
 
 const input = (root: ParentNode, selector: string) =>
@@ -120,6 +127,31 @@ describe('an early answer to SchemaForm', () => {
       await result.cleanup();
     }
   });
+
+  test.each([false, true])(
+    'a number that cannot be read is never submitted without (focused: %p)',
+    async (focused) => {
+      const result = await answered('number', (root) => {
+        const field = input(root, '[role="spinbutton"]');
+        if (focused) field.focus();
+        field.value = 'abc';
+      });
+      try {
+        const field = input(result.container, '[role="spinbutton"]');
+        const form = result.container.querySelector('form')!;
+        // The second submit is the one that sent the form without the field.
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          field.blur();
+          form.requestSubmit();
+          await tick();
+          await tick();
+        }
+        expect(result.submitted).toEqual([]);
+      } finally {
+        await result.cleanup();
+      }
+    },
+  );
 
   test('a duration that cannot be read is held as typed and flagged', async () => {
     const result = await answered('duration', (root) => {

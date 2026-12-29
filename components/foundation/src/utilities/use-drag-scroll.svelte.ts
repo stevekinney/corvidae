@@ -162,8 +162,8 @@ export function useDragScroll(
 
     function onPointerMove(event: PointerEvent): void {
       if (event.pointerId !== pointerId) return;
-      // A release the page was never told about (Playwright's Firefox sends none from outside
-      // the window) shows as a move with no button held. Its position is not the pointer's.
+      // A release the page was never told about shows as a move with no button held, and its
+      // position may not be the pointer's.
       if (heldButtons !== 0 && event.buttons === 0) {
         onPointerUp(event);
         return;
@@ -249,6 +249,8 @@ export function useDragScroll(
 
     // Selected text is dragged the same way.
     function onDragStart(event: DragEvent): void {
+      // Something the page made draggable keeps its own drag.
+      if (event.target instanceof Element && event.target.closest('[draggable="true"]')) return;
       if (pointerId !== null) event.preventDefault();
     }
 
