@@ -19,6 +19,7 @@ export const controllerPaths = {
   generation: '/worker-pairing/v1/generation',
   observe: '/worker-pairing/v1/observe',
   command: '/worker-pairing/v1/command',
+  position: '/worker-pairing/v1/position',
 } as const;
 
 /** @internal Exported so the test controller reads the same header. */
@@ -48,6 +49,11 @@ export type ControllerReport = {
   claim?: 'sent' | 'accepted' | 'refused';
   /** When the attempt the controller last described stops, in epoch milliseconds. */
   attemptExpiresAt?: number;
+  /**
+   * How many questions about the home's position the controller answered as one it does not know: it
+   * is too old to have the path, or the pairing is no longer active.
+   */
+  unknownPositions?: number;
 };
 
 export type ControllerClientOptions = {
@@ -166,6 +172,12 @@ export function createControllerClient(options: ControllerClientOptions): {
         report.refusal = refusalReasons.find((known) => known === reason) ?? 'refused';
       }
       return { ok };
+    },
+    async position(request, credential) {
+      const answer = await post(controllerPaths.position, request, proofHeaders(credential));
+      if (answer === undefined) report.unknownPositions = (report.unknownPositions ?? 0) + 1;
+      // The binding reads the answer strictly.
+      return answer as Awaited<ReturnType<WorkerController['position']>>;
     },
   };
 

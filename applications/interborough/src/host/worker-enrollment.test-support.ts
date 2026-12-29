@@ -26,7 +26,7 @@ export const ROWS = 'interborough:worker-enrollment:';
 export const SECRET_MARKER = 'sk-planted-worker-key';
 export const PROVIDER_MARKER = 'sk-planted-provider-credential';
 
-type Family = 'scope' | 'principal:' | 'code:' | 'pairing:';
+type Family = 'scope' | 'principal:' | 'code:' | 'pairing:' | 'position:';
 
 /** One property of what `pending` settles to. */
 export async function pluck<Value, Key extends keyof NonNullable<Value>>(
@@ -441,7 +441,7 @@ export function loseStanding(
 /** One machine request, with whatever headers a test chooses. */
 export async function machine(
   world: World,
-  route: 'generation' | 'observe' | 'command',
+  route: 'generation' | 'observe' | 'command' | 'position',
   body: unknown,
   headers: Record<string, string> = {},
 ): Promise<Answer> {
@@ -517,6 +517,10 @@ export function peer(world: World, scopeId: string): Peer {
     observe(key: Key = self.key, attemptId: string = self.attemptId): Promise<Answer> {
       return machine(world, 'observe', { ...self.destination(), attemptId }, proof(key));
     },
+    position(stands, mode = 'take', key = self.key): Promise<Answer> {
+      const body = { ...self.destination(), attemptId: self.attemptId, ...stands, mode };
+      return machine(world, 'position', body, proof(key));
+    },
     generation(): Promise<Answer> {
       return machine(world, 'generation', self.destination());
     },
@@ -540,6 +544,12 @@ export type Peer = {
   claim(generation?: number): Promise<Answer>;
   rotate(replacement: Key, generation?: number): Promise<Answer>;
   observe(key?: Key, attemptId?: string): Promise<Answer>;
+  /** Presents where the home stands (COR-3663). */
+  position(
+    stands: { count: number; marker: string },
+    mode?: 'take' | 'compare',
+    key?: Key,
+  ): Promise<Answer>;
   generation(): Promise<Answer>;
   /** Starts with a new code and claims: one grant. */
   pair(code: string): Promise<void>;
@@ -552,7 +562,7 @@ export const stateOf = (answer: Answer): unknown =>
 export const REFUSED = { ok: false, reason: 'refused' };
 
 /**
- * The host side of one Worker installation: the real binding, over the same three paths and
+ * The host side of one Worker installation: the real binding, over the same four paths and
  * headers as the shipped command's client, with its own storage and secret store.
  */
 export function installation(
@@ -611,6 +621,9 @@ export function installation(
         },
       );
       return { ok: answer?.['ok'] === true };
+    },
+    async position(request, credential) {
+      return (await post('position', request, proof(credential))) as never;
     },
   };
 

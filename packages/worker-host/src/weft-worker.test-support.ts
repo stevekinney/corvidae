@@ -36,7 +36,7 @@ import { afterEach, beforeEach, spyOn } from 'bun:test';
 import { z } from 'zod';
 
 import type { ModelCallRecord } from './model-call-record.ts';
-import type { WorkerControlLink, WorkerHostPorts } from './types.ts';
+import type { WorkerCallRecorder, WorkerControlLink, WorkerHostPorts } from './types.ts';
 import { createWeftWorker, WEFT_CLAIM_HEADER, type WeftWorkerActivity } from './weft-worker.ts';
 import {
   createWorkerConnectionActivities,
@@ -46,6 +46,7 @@ import {
   type WorkerProviderCall,
 } from './worker-connection.ts';
 import {
+  acceptingEveryPosition,
   approving,
   barrier,
   createFaults,
@@ -369,7 +370,13 @@ function processStorage(base: Storage, faults: Faults, alive: () => boolean): St
 }
 
 /** One enrolled installation with an approved plan connection, which outlives its hosts. */
-export async function createEnrolledMachine(options: Readonly<{ storage?: Storage }> = {}) {
+export async function createEnrolledMachine(
+  options: Readonly<{
+    storage?: Storage;
+    /** Keeps the call records in the home's own storage and records each call through this. */
+    record?: (installation: ReturnType<typeof createInstallation>) => WorkerCallRecorder;
+  }> = {},
+) {
   const installation = createInstallation();
   const enrolled = await installation.host().enroll(approving());
   if (!enrolled.ok) throw new Error(enrolled.code);
@@ -452,10 +459,11 @@ export async function createEnrolledMachine(options: Readonly<{ storage?: Storag
     registry: [] as RegisteredConnection[],
   };
   const callFaults = createFaults();
-  const records = options.storage ?? new MemoryStorage();
+  const records = options.record ? installation.base : (options.storage ?? new MemoryStorage());
   /** The connection Activities of one process. A restart is new ones over the same storage. */
-  const processOf = (life: { alive: boolean }) =>
-    createWorkerConnectionActivities({
+  const processOf = (life: { alive: boolean }) => {
+    const storage = processStorage(records, callFaults, () => life.alive);
+    return createWorkerConnectionActivities({
       activities: [
         {
           name: 'model.generate',
@@ -473,7 +481,8 @@ export async function createEnrolledMachine(options: Readonly<{ storage?: Storag
       connections: async () => state.registry,
       eligibility: () => eligibility,
       calls: {
-        storage: processStorage(records, callFaults, () => life.alive),
+        storage,
+        record: options.record?.(installation) ?? acceptingEveryPosition(storage),
         identity: (operationId) => state.identity(operationId),
         async publish(event) {
           if (!life.alive) throw new Error('This process is dead.');
@@ -482,6 +491,7 @@ export async function createEnrolledMachine(options: Readonly<{ storage?: Storag
         },
       },
     });
+  };
   let life = { alive: true };
   let connections = processOf(life);
 
