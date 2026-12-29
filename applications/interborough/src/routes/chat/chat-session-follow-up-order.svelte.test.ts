@@ -345,8 +345,10 @@ describe('a message the thread does not hold once its run has ended', () => {
     const thread = [row('u1', 'user', 'Start'), row('r0', 'assistant', 'First.')];
     const starts: { content: unknown }[][] = [];
     let opened = false;
+    const asked: string[] = [];
     restore = installFetchImplementation(async (_input, init) => {
       const body = typeof init?.body === 'string' ? init.body : '';
+      asked.push(body);
       if (receipt === 'offline' && body.includes('bureau.contexts.input'))
         throw new TypeError('offline');
       return Response.json({
@@ -397,7 +399,7 @@ describe('a message the thread does not hold once its run has ended', () => {
     await turn;
     await session.reconnect();
     const more = () => rows().filter((message) => message.content === 'More');
-    return { session, starts, more, rows, thread };
+    return { session, starts, more, rows, thread, asked };
   }
 
   test.each(['taken', 'offline'] as const)(
@@ -428,10 +430,12 @@ describe('a message the thread does not hold once its run has ended', () => {
     expect(page.more().map((message) => message.metadata['_deliveryStatus'])).toEqual([undefined]);
   });
 
-  test('leaves the page when the person removes it', async () => {
+  test('leaves the page when the person removes it, without asking the Bureau', async () => {
     const page = await dropped('taken');
+    const before = page.asked.length;
     await page.session.adapter.removeRunInput?.(page.more()[0]!.id);
 
     expect(page.more()).toEqual([]);
+    expect(page.asked.slice(before)).toEqual([]);
   });
 });

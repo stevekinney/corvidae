@@ -287,6 +287,41 @@ describe('where a message sent during a reply stands', () => {
     ]);
   });
 
+  test('once each, when two sent during one tool are taken while the first receipt is owed', async () => {
+    const owed = deferred();
+    let sends = 0;
+    const page = await openRun({
+      sendRunInput: async () => {
+        sends += 1;
+        if (sends === 1) await owed.promise;
+      },
+    });
+    await page.stream.write(...step(0, 'first'), call);
+    await page.send('also');
+    await page.send('again');
+    await page.stream.write(result);
+    page.deliver('also');
+    // `again` waits behind the first receipt, so it has not moved.
+    expect(page.drawn()).toEqual(['start', 'first', 'call', 'again', 'result', 'also']);
+    await page.stream.write(...step(1, 'second'));
+    owed.resolve();
+    await settle();
+    await page.stream.write(...step(2).slice(0, 1));
+    page.deliver('again');
+    await page.stream.write({ type: 'text', text: 'third' });
+
+    expect(page.drawn()).toEqual([
+      'start',
+      'first',
+      'call',
+      'result',
+      'also',
+      'second',
+      'again',
+      'third',
+    ]);
+  });
+
   test('where it was, when the delivery is announced after the answer began', async () => {
     const page = await openRun();
     await page.stream.write(...step(0, 'first'), call);
@@ -420,13 +455,33 @@ describe('a message sent during a run that does not end well', () => {
         throw new TypeError('offline');
       },
     });
-    await page.send('also');
     await page.stream.write(...step(0, 'first'));
+    await page.send('also');
+    await page.stream.write(...step(1, 'second'));
     await page.end();
+    expect(page.drawn()).toEqual(['start', 'first', 'also', 'second']);
     await page.controller.adapter.retryMessage?.(page.rowNamed('also')!.id);
     await settle();
 
     expect(attempts).toBe(1);
-    expect(page.drawn()).toEqual(['start', 'first', 'also', 'reply']);
+    expect(page.drawn()).toEqual(['start', 'first', 'second', 'also', 'reply']);
+  });
+
+  test('keeps the rows the run drew after it below it when the run fails', async () => {
+    const page = await taken();
+    await page.stream.write(...step(1), { ...call, id: 'next' }, { ...result, callId: 'next' });
+    await page.stream.write({
+      type: 'run.error',
+      error: {
+        name: 'AgentRunError',
+        message: 'Failed',
+        kind: 'generate',
+        code: 'UNKNOWN',
+        retryable: true,
+      },
+    });
+    await page.ended;
+
+    expect(page.drawn().slice(-3)).toEqual(['also', 'call', 'result']);
   });
 });
