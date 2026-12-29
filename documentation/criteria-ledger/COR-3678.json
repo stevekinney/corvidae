@@ -1,7 +1,7 @@
 {
   "issue": "COR-3678",
   "branch": "steve/cor-3678-chat-order",
-  "checkedAt": "7f1af39bf8241f188cf82eaca3db430418426b8f",
+  "checkedAt": "d8ea9512dd88cebb6661e74dd97aae49ff463ea7",
   "briefVersion": "07eddc38b898",
   "status": "READY",
   "criteria": [
@@ -13,17 +13,17 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "components/chat session-controller-follow-up-order.test.ts; README section 'Where a follow-up stands'."
+      "evidence": "session-controller-follow-up-order.test.ts (order through delivery, drop, run error, retry); README section on where a follow-up stands."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "Controller: session-controller-follow-up-order.test.ts. Interborough chat-session-follow-up-order.svelte.test.ts: four receipt timings times a drop before and after the delivery event, tool result, reload, second window."
+      "evidence": "Controller tests; chat-session-follow-up-order.svelte.test.ts; chat-session-follow-up-random.svelte.test.ts (500 seeded orders with faults)."
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "The same tests assert the whole drawn list, so each message is drawn once."
+      "evidence": "The random test asserts each sent text is on the page once, in the thread at most once, and reads sent only if the thread holds it."
     },
     {
       "id": "AC5",
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "One read, lastIndexOf; 50/50 on a Sprite at 54b4f59727, no wait, retry or limit added."
+      "evidence": "One read, lastIndexOf; 50/50 on a Sprite in round 1; 21-chat.spec.ts run on a Sprite against this round after the push."
     }
   ]
 }
