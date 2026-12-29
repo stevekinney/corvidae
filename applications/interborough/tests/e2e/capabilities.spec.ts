@@ -64,7 +64,8 @@ test.describe('the palette on a page rebuilt for a new query', () => {
     });
   }
 
-  test('going Back between tabs with the palette open leaves the page alone, with motion', async ({
+  // Back between tabs swaps the panel only, so the tabs around the row are still where the person was.
+  test('going Back between tabs with the palette open keeps focus on the tabs, with motion', async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -84,7 +85,7 @@ test.describe('the palette on a page rebuilt for a new query', () => {
 
     await expect(palette(page)).toBeHidden();
     await settleFrames(page);
-    await expect(page.locator('body')).toBeFocused();
+    await expect(area(page).locator('.ib-capabilities__tabs')).toBeFocused();
   });
 });
 
