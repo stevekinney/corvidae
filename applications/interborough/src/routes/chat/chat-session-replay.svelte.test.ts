@@ -389,12 +389,15 @@ describe('a message typed while a refused resume is owed', () => {
     ]);
     expect(bodies[2]?.messages.map((message) => message.content) ?? []).not.toContain('Also this');
     expect(bodies[2]?.resume?.map((entry) => entry.interruptId)).toEqual([approval.id]);
-    // The authoritative snapshot removes an unaccepted local follow-up; its text
-    // was not promoted into a new request when the held decision was retried.
-    const followUp = session.conversation.ids
-      .map((id) => session.conversation.messages[id])
-      .find((message) => message?.content === 'Also this');
-    expect(followUp).toBeUndefined();
+    // The Bureau refused the follow-up, so its thread does not hold it: the page keeps it as not
+    // sent, so that its words are not lost (COR-3678). One the thread holds is drawn from the
+    // thread, once. It was not sent with the held decision, nor with the next start.
+    const kept = session.conversation.ids
+      .map((id) => session.conversation.messages[id]!)
+      .filter((message) => message.content === 'Also this');
+    expect(kept.map((message) => message.metadata['_deliveryStatus'])).toEqual(['failed']);
+    expect(thread.delivered).not.toContain('Also this');
+    expect(bodies[3]?.messages.map((message) => message.content)).not.toContain('Also this');
   });
 
   test('is the answer to a question the thread surfaced beside a decision that is kept', async () => {

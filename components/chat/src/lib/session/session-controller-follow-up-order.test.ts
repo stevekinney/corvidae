@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   createHarness,
   deferred,
+  deliveryStatus,
   settle,
   type HarnessOptions,
 } from './session-controller-run-input-test-support.ts';
@@ -19,11 +20,13 @@ function liveStream() {
   const queued: ChatStreamEvent[] = [];
   let wake = deferred();
   let closed = false;
+  let dropped = false;
   let sequence = 0;
   const events = async function* (): AsyncGenerator<ChatStreamEvent> {
     for (;;) {
       const next = queued.shift();
       if (next !== undefined) yield next;
+      else if (dropped) throw new TypeError('drop');
       else if (closed) return;
       else await wake.promise;
     }
@@ -43,6 +46,12 @@ function liveStream() {
             ({ ...frame, wireVersion: 2, sequence: sequence++ }) as ChatStreamEvent,
         ),
       );
+      signal();
+      await settle();
+    },
+    /** The stream breaks without the run saying how it ended. */
+    async drop(): Promise<void> {
+      dropped = true;
       signal();
       await settle();
     },
@@ -89,7 +98,10 @@ async function openRun(options: HarnessOptions = {}) {
       return typeof row.content === 'string' ? row.content : '';
     });
   const send = async (content: string) => {
-    void harness.controller.adapter.sendRunInput?.('run-input', { role: 'user', content }, []);
+    // A send that fails also reports through the session's error hook, which the harness keeps.
+    harness.controller.adapter
+      .sendRunInput?.('run-input', { role: 'user', content }, [])
+      ?.catch(() => undefined);
     await settle();
   };
   /** The Bureau's word that the run's step took these follow-ups. */
@@ -258,7 +270,8 @@ describe('where a message sent during a reply stands', () => {
     page.deliver('also');
     await page.stream.write(...step(1, 'second'));
 
-    expect(page.drawn()).toEqual(['start', 'first', 'call', 'result', 'also', 'again', 'second']);
+    // The one not taken stays where it was sent until it is taken in turn.
+    expect(page.drawn()).toEqual(['start', 'first', 'call', 'again', 'result', 'also', 'second']);
     await page.stream.write(...step(2).slice(0, 1));
     page.deliver('again');
     await page.stream.write({ type: 'text', text: 'third' });
@@ -295,5 +308,113 @@ describe('where a message sent during a reply stands', () => {
     page.deliver('also');
 
     expect(page.drawn()).toEqual(['start', 'first', 'call', 'result', 'also', 'second']);
+  });
+});
+
+describe('a message sent during a run that does not end well', () => {
+  /** A tool is running when `also` is sent, and the next step takes it. */
+  async function taken(options: HarnessOptions = {}) {
+    const page = await openRun(options);
+    // The turn's own promise rejects with what ended it.
+    const ended = page.run.catch((error: unknown) => error);
+    await page.stream.write(...step(0, 'first'), call);
+    await page.send('also');
+    await page.stream.write(result);
+    page.deliver('also');
+    return { ...page, ended };
+  }
+  // The rollback drops the text of the step that was under way; the message stays after its tool.
+  const expected = ['start', 'call', 'result', 'also'];
+
+  test('keeps its place when the stream drops after it was taken, and is not sent again', async () => {
+    const page = await taken();
+    await page.stream.drop();
+    await page.ended;
+    await settle();
+
+    expect(page.drawn()).toEqual(expected);
+    expect(page.turns).toHaveLength(1);
+  });
+
+  test('keeps its place when the run fails after it was taken', async () => {
+    const page = await taken();
+    await page.stream.write({ type: 'run.error', error: 'failed' });
+    await page.ended;
+
+    expect(page.drawn()).toEqual(expected);
+  });
+
+  test('is not sent as a turn of its own while its dropped run may still take it', async () => {
+    const page = await openRun();
+    const ended = page.run.catch((error: unknown) => error);
+    await page.send('also');
+    await page.stream.drop();
+    await ended;
+    await settle();
+
+    expect(page.turns).toHaveLength(1);
+    expect(deliveryStatus(page.conversation(), 'also')).toBe('sending');
+  });
+
+  test('reads as sent when the run took it and its receipt was lost', async () => {
+    const owed = deferred();
+    const page = await openRun({
+      sendRunInput: () => owed.promise.then(() => Promise.reject(new TypeError('lost'))),
+    });
+    await page.stream.write(...step(0, 'first'), call);
+    await page.send('also');
+    owed.resolve();
+    await settle();
+    expect(deliveryStatus(page.conversation(), 'also')).toBe('failed');
+    await page.stream.write(result);
+    page.deliver('also');
+
+    expect(deliveryStatus(page.conversation(), 'also')).toBeUndefined();
+    expect(page.drawn()).toEqual(['start', 'first', ...expected.slice(1)]);
+  });
+
+  test('moves once when the delivery is announced again before its receipt', async () => {
+    const owed = deferred();
+    const page = await openRun({ sendRunInput: () => owed.promise });
+    await page.stream.write(...step(0, 'first'));
+    await page.send('also');
+    page.deliver('also');
+    await page.stream.write(call, result);
+    const before = page.drawn();
+    page.deliver('also');
+
+    expect(page.drawn()).toEqual(before);
+    owed.resolve();
+    await page.end();
+  });
+
+  test('stays put when a delivery names nothing this page holds', async () => {
+    const page = await openRun();
+    await page.stream.write(...step(0, 'first'));
+    await page.send('also');
+    await page.stream.write(...step(1).slice(0, 1));
+    const before = page.drawn();
+    page.controller.markFollowUpsDelivered(['from-another-window']);
+
+    expect(page.drawn()).toEqual(before);
+    await page.end();
+  });
+
+  test('goes last, ahead of its reply, when it is retried as a turn of its own', async () => {
+    let attempts = 0;
+    const page = await openRun({
+      sendRunInput: async () => {
+        attempts += 1;
+        throw new TypeError('offline');
+      },
+    });
+    await page.send('also');
+    await page.stream.write(...step(0, 'first'));
+    await page.end();
+    await page.controller.adapter.retryMessage?.(page.rowNamed('also')!.id);
+    await settle();
+
+    expect(attempts).toBe(1);
+    expect(page.drawn()).toEqual(['start', 'first', 'also', 'reply']);
   });
 });

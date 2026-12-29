@@ -156,6 +156,14 @@ export function createFollowUpQueue({
    */
   const classify = (record: FollowUp): void => {
     if (record.state !== 'acknowledged' || !record.runEnd) return;
+    // The host read the thread after the run and marked the row as not in it. It waits
+    // for the person: neither a later run's history, which was asked with the row in it,
+    // nor its end sends it unasked.
+    const row = getOwn(options.getConversation().messages, record.id);
+    if (row?.metadata['_deliveryStatus'] === 'failed') {
+      record.state = 'failed';
+      return;
+    }
     const { outcome, terminalIds } = record.runEnd;
     // A promoted receipt means the host already committed the turn to the
     // conversation, so it is delivered even when the run sent no history.
@@ -350,18 +358,18 @@ export function createFollowUpQueue({
       for (const id of messageIds) {
         const record = records.get(id);
         if (record === undefined || !isLive(record)) continue;
-        if (record.state === 'acknowledged') markDelivered(record);
+        // A failed one was taken all the same: its send reached the host and its receipt did not.
+        if (record.state === 'acknowledged' || record.state === 'failed') markDelivered(record);
         // The acknowledgement is still owed: it lands as delivered.
         else if (record.state === 'handed' && !record.reportedDelivered)
           record.reportedDelivered = true;
         // Already announced, or not the host's to report: its row stays where it is.
         else continue;
-        if (rowIsVisible(record)) taken.push(id);
+        taken.push(id);
       }
-      if (taken.length === 0) return;
       const waiting = new Set(
         [...records.values()]
-          .filter((record) => record.state !== 'delivered' && !record.reportedDelivered)
+          .filter((record) => record.state !== 'delivered')
           .map((record) => record.id),
       );
       const current = options.getConversation();
@@ -387,7 +395,9 @@ export function createFollowUpQueue({
           if (record.state === 'handed') await record.settled.promise.catch(() => undefined);
           const settled = stateOf(record);
           if (settled === 'delivered') return;
-          if (settled !== 'acknowledged') {
+          // A row the host marked as not in the thread is held nowhere else.
+          const row = getOwn(options.getConversation().messages, record.id);
+          if (settled !== 'acknowledged' || row?.metadata['_deliveryStatus'] === 'failed') {
             drop(record);
             return;
           }

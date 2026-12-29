@@ -1251,7 +1251,9 @@ export class ChatSessionState {
         const history = await this.#wiring.history(this.sessionId, signal);
         if (generation !== this.#retryGeneration || signal.aborted) return false;
         if (history !== undefined) {
-          if (!this.#restoreHistory(history, historyReadToken, historyReadGeneration)) return false;
+          if (!this.#restoreHistory(history, historyReadToken, historyReadGeneration, true)) {
+            return false;
+          }
           this.disconnected = false;
         }
         // The Bureau answered: with the thread's rows, or with none for a thread it has no record of.
@@ -1323,8 +1325,18 @@ export class ChatSessionState {
     this.#reconcileApprovalDeadlines();
   }
 
-  /** Keeps local input the server cannot report. A durable row always owns its message data. */
-  #restoreKeepingLocalInput(restored: ConversationHistory, streamingSnapshot: boolean): void {
+  /**
+   * Keeps local input the server cannot report. A durable row always owns its message data.
+   *
+   * A follow-up the thread does not hold stays on the page while it is being sent or once it was
+   * not sent, so its text is not lost and it can be sent again (COR-3678). After a read of a
+   * thread with no run going (`runOver`), nothing will take it: it goes last, as not sent.
+   */
+  #restoreKeepingLocalInput(
+    restored: ConversationHistory,
+    streamingSnapshot: boolean,
+    runOver = false,
+  ): void {
     const before = new Map<string | undefined, string[]>();
     let nextDurableId: string | undefined;
     const carried = this.conversation.ids.toReversed().flatMap((id) => {
@@ -1336,15 +1348,20 @@ export class ChatSessionState {
       const followUp = local.metadata[FOLLOW_UP_METADATA_KEY] === true;
       if (durable === undefined) {
         if (followUp) {
-          if (!streamingSnapshot) return [];
+          if (!streamingSnapshot && local.metadata['_deliveryStatus'] === undefined) return [];
         } else {
           if (local.metadata['_deliveryStatus'] !== 'failed') return [];
           if (!streamingSnapshot && this.#wiring.holdsAnswerRow(id)) return [];
         }
-        const ids = before.get(nextDurableId) ?? [];
+        const unsent = followUp && runOver;
+        const anchor = unsent ? undefined : nextDurableId;
+        const ids = before.get(anchor) ?? [];
         ids.push(id);
-        before.set(nextDurableId, ids);
-        return [[id, local] as const];
+        before.set(anchor, ids);
+        const kept = unsent
+          ? { ...local, metadata: { ...local.metadata, _deliveryStatus: 'failed' } }
+          : local;
+        return [[id, kept] as const];
       }
       if (!streamingSnapshot || !followUp || durable.role !== 'user') return [];
 
@@ -1374,6 +1391,7 @@ export class ChatSessionState {
     restored: ConversationHistory,
     historyToken: ReturnType<ChatSessionController['captureHistoryToken']>,
     historyGeneration: number,
+    runOver = false,
   ): boolean {
     if (
       !this.controller.isHistoryTokenCurrent(historyToken) ||
@@ -1382,7 +1400,7 @@ export class ChatSessionState {
       this.#requestHistoryRepair();
       return false;
     }
-    this.#restoreKeepingLocalInput(restored, false);
+    this.#restoreKeepingLocalInput(restored, false, runOver);
     return true;
   }
 
@@ -1519,7 +1537,7 @@ export class ChatSessionState {
         generation === this.#retryGeneration &&
         !this.#abort.signal.aborted
       )
-        this.#restoreHistory(history, historyToken, historyGeneration);
+        this.#restoreHistory(history, historyToken, historyGeneration, true);
     } finally {
       this.stopping = false;
     }

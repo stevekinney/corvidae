@@ -38,6 +38,7 @@ import {
 } from './session-controller-history.ts';
 import { createSessionRunner } from './session-controller-run.ts';
 import {
+  ChatRunFailureError,
   cleanIncompleteToolRows,
   ownRowEnvironment,
   pruneMessageAttachments,
@@ -184,18 +185,25 @@ export function createChatSessionController(
     stopRequested = false;
     terminalIds = undefined;
     let outcome: RunOutcome = 'completed';
+    let dropped = false;
     try {
       await executeRunner(userMessageId, attachments);
       if (stopRequested) outcome = 'stopped';
     } catch (error) {
       outcome = stopRequested ? 'stopped' : 'failed';
+      // A stream that broke without the run saying it failed leaves the run going on a
+      // host that holds follow-ups for it: they wait for the run the host rejoins.
+      dropped =
+        !stopRequested &&
+        !(error instanceof ChatRunFailureError) &&
+        options.retractRunInput !== undefined;
       throw error;
     } finally {
       // Not awaited: this run's promise is about this run. A follow-up that
       // becomes its own turn reports through its own send promise, and a
       // failure that escapes the detached call goes to the isolated observer
       // rather than becoming an unhandled rejection.
-      followUps.runEnded(outcome, terminalIds).catch(reportError);
+      if (!dropped) followUps.runEnded(outcome, terminalIds).catch(reportError);
     }
   };
   const send = async (message: MessageInput, attachments: ChatAttachment[] = []): Promise<void> => {
@@ -295,12 +303,13 @@ export function createChatSessionController(
   const runFollowUpAsTurn = async (messageId: string): Promise<void> => {
     followUps.forget(messageId);
     startSubmission(lifecycle);
-    update(
-      cleanIncompleteToolRows(
-        promoteFollowUpMessage(options.getConversation(), messageId),
-        messageId,
-      ),
+    const promoted = cleanIncompleteToolRows(
+      promoteFollowUpMessage(options.getConversation(), messageId),
+      messageId,
     );
+    // The host appends the turn to the thread now, so its row goes last, ahead of its reply.
+    const ids = [...promoted.ids.filter((id) => id !== messageId), messageId];
+    update({ ...promoted, ids });
     await executeRun(messageId, messageAttachments.get(messageId) ?? []);
   };
   const followUps = createFollowUpQueue({

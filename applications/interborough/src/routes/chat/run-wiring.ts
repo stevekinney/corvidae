@@ -589,6 +589,20 @@ function withoutHiddenRows(conversation: ConversationHistory): ConversationHisto
   );
 }
 
+/**
+ * The conversation without the follow-ups still being sent or marked as not sent. A start appends
+ * the rows the thread lacks, so one left in would reach the thread along with another message,
+ * carrying this page's mark that it was not there.
+ */
+function withoutUnsentFollowUps(conversation: ConversationHistory): ConversationHistory {
+  return conversation.ids.reduce((current, id) => {
+    const message = conversation.messages[id];
+    return isFollowUp(message) && message?.metadata?.['_deliveryStatus'] !== undefined
+      ? removeMessage(current, id)
+      : current;
+  }, conversation);
+}
+
 /** A conversation holding one row, so the AG-UI adapter can export just it. */
 function onlyRow(
   conversation: ConversationHistory,
@@ -1489,7 +1503,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
         ...base,
         runId: runIdFor(conversation.id, [], conversation.ids),
         messages: withAttachmentParts(
-          agUiConversationAdapter.export(conversation),
+          agUiConversationAdapter.export(withoutUnsentFollowUps(conversation)),
           openingTurn(conversation)?.id,
           attachments,
         ),

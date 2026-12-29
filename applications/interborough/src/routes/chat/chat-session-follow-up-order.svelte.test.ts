@@ -220,11 +220,7 @@ describe('a message sent during a reply', () => {
         snapshot(...(drop === 'after' ? [start, first, more] : [start, first])),
         running,
       );
-      // Before the event, a page with its receipt takes the dropped run for a failed one and sends
-      // the message as a turn of its own. The Bureau refuses that as busy, and the page joins the
-      // run by itself. Otherwise the test joins it.
-      const joinsByItself = drop === 'before' && receipt === 'before the delivery event';
-      if (!joinsByItself) await page.session.reconnect();
+      await page.session.reconnect();
       if (drop === 'before') {
         // A stream resumed from its cursor replays the event the dropped one lost.
         again.write(delivered(more.id));
@@ -242,10 +238,17 @@ describe('a message sent during a reply', () => {
       if (receipt === 'after the run ends') await receive();
 
       expect(page.drawn()).toEqual(['Start', 'First.', 'More', 'Second.']);
-      // Only the page that had its receipt and no delivery event asks to start a second turn.
+      // A dropped run has not ended, so the page asks to start no second turn, and nothing it
+      // took reads as failed.
       expect(
         page.asked.filter((request) => request.startsWith('POST') && request.endsWith('/run')),
-      ).toHaveLength(joinsByItself ? 2 : 1);
+      ).toHaveLength(1);
+      expect(
+        page.session.conversation.ids.filter(
+          (id) => page.session.conversation.messages[id]?.metadata['_deliveryStatus'] !== undefined,
+        ),
+      ).toEqual([]);
+      expect(page.session.failure).toBeUndefined();
     },
   );
 
@@ -292,5 +295,104 @@ describe('a message sent during a reply', () => {
     run.close();
 
     await page.shows('Start', 'First.', 'More', 'Second.');
+  });
+});
+
+describe('a message the thread does not hold once its run has ended', () => {
+  /** The run drops with `More` on the page, and the read after it finds no run going. */
+  async function dropped(receipt: 'taken' | 'offline') {
+    const run = liveStream();
+    const thread = [row('u1', 'user', 'Start'), row('r0', 'assistant', 'First.')];
+    const starts: { content: unknown }[][] = [];
+    let opened = false;
+    restore = installFetchImplementation(async (_input, init) => {
+      const body = typeof init?.body === 'string' ? init.body : '';
+      if (receipt === 'offline' && body.includes('bureau.contexts.input'))
+        throw new TypeError('offline');
+      return Response.json({
+        jsonrpc: '2.0',
+        id: 1,
+        result: { outcome: 'admitted', receipt: { id: 'row', state: 'accepted' }, tasks: [] },
+      });
+    });
+    const answer = (...events: unknown[]) =>
+      new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''), {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    const session = new ChatSessionState({
+      sessionId: THREAD,
+      agentName: () => 'assistant',
+      fetch: async (input, init) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.endsWith('/messages')) return Response.json({ threadId: THREAD, messages: thread });
+        if (!opened) {
+          opened = true;
+          return run.response();
+        }
+        if (init?.method !== 'POST')
+          return answer({ type: 'RUN_ERROR', code: 'RUN_NOT_FOUND', message: 'None' });
+        // The page also asks for the thread's tasks by POST.
+        if (!url.endsWith('/run')) return new Response('', { status: 404 });
+        starts.push(
+          (JSON.parse(String(init.body)) as { messages: { content: unknown }[] }).messages,
+        );
+        return answer({ ...started, runId: 'run-2' }, { ...finished, runId: 'run-2' });
+      },
+    });
+    sessions.push(session);
+    const rows = () => session.conversation.ids.map((id) => session.conversation.messages[id]!);
+    const turn = session.controller.adapter
+      .sendMessage({ role: 'user', content: 'Start' }, [])
+      .catch(() => undefined);
+    // The thread holds the opener under the page's own identifier.
+    await waitUntil(() => rows().length > 0, { message: 'the opener draws' });
+    thread[0] = row(rows()[0]!.id, 'user', 'Start');
+    run.write(started, step(0), ...reply('r1', 'Partly.'));
+    await waitUntil(() => rows().some((message) => message.content === 'Partly.'), {
+      message: 'the reply draws',
+    });
+    await session.controller.adapter
+      .sendRunInput?.(THREAD, { role: 'user', content: 'More' }, [])
+      ?.catch(() => undefined);
+    run.drop();
+    await turn;
+    await session.reconnect();
+    const more = () => rows().filter((message) => message.content === 'More');
+    return { session, starts, more, rows, thread };
+  }
+
+  test.each(['taken', 'offline'] as const)(
+    'stays on the page as not sent, last, when the receipt was %s',
+    async (receipt) => {
+      const page = await dropped(receipt);
+
+      expect(page.more().map((message) => message.metadata['_deliveryStatus'])).toEqual(['failed']);
+      expect(page.rows().at(-1)?.content).toBe('More');
+    },
+  );
+
+  test('is not sent along with the next message, nor after its run', async () => {
+    const page = await dropped('taken');
+    await page.session.adapter.sendMessage({ role: 'user', content: 'Next' }, []);
+
+    expect(page.starts).toHaveLength(1);
+    expect(page.starts[0]!.map((message) => message.content)).not.toContain('More');
+    expect(page.more().map((message) => message.metadata['_deliveryStatus'])).toEqual(['failed']);
+  });
+
+  test('is sent once when the person sends it again', async () => {
+    const page = await dropped('taken');
+    await page.session.adapter.retryMessage?.(page.more()[0]!.id);
+
+    expect(page.starts).toHaveLength(1);
+    expect(page.starts[0]!.at(-1)?.content).toBe('More');
+    expect(page.more().map((message) => message.metadata['_deliveryStatus'])).toEqual([undefined]);
+  });
+
+  test('leaves the page when the person removes it', async () => {
+    const page = await dropped('taken');
+    await page.session.adapter.removeRunInput?.(page.more()[0]!.id);
+
+    expect(page.more()).toEqual([]);
   });
 });
