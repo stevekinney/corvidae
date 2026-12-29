@@ -56,7 +56,7 @@ It needs [Bun](https://bun.sh) on `PATH`, at least the version its `engines.bun`
 
 `doctor` takes no guard and changes no record. Reading the pairing database marks its `-shm` file and can create an empty `-wal`; after a `pair` that was killed, the read also moves the `-wal` into the database, which changes the files and not the record. SQLite also gives an empty `-wal` the database's mode and deletes a stray `-journal` file. It opens no credential: a machine secret and a saved connection are judged by whether their files exist, so `present` can still be refused, expired or signed out (`connections` judges a connection). To list saved connections it unseals the connection state, and to recognize a newer version it unseals the eligibility record and the connection list. The first two hold account identifiers, which are never printed, and none of the three holds a token or a key. A newer API key or ChatGPT record inside a current envelope is therefore not reported here; `connections` reports it.
 
-It contacts nobody unless `--check-controller` is given. Then, for a paired installation whose secret can be read, it asks the recorded controller once, read-only, whether the pairing still stands, authenticating with the machine key. In any other case `controller` is `not_checked` and a finding says why. `revoked` comes only from the controller's own answer about this generation; a controller that cannot be reached or gives no usable answer says nothing about revocation.
+It contacts nobody unless `--check-controller` is given. Then, for a paired installation whose secret can be read, it asks the recorded controller once, read-only, whether the pairing still stands, authenticating with the machine key. If it does and this home has recorded its position, `doctor` also asks whether the home is an [older copy](#restoring-an-old-copy-of-a-home): once, and again if a running Worker has moved the position meanwhile, three times at most. In any other case `controller` is `not_checked` and a finding says why. `revoked` comes only from the controller's own answer about this generation; a controller that cannot be reached or gives no usable answer says nothing about revocation.
 
 `unknown` means a value applies and cannot be learned from here; `not_applicable` means it does not apply. `live` comes from the record a serving `run` keeps in [`live.json`](#livejson):
 
@@ -94,6 +94,7 @@ Otherwise each is `unknown`. So a Worker that was killed, or whose record is mis
 | `unpair_unfinished` | Run `unpair` again. |
 | `pairing_unreadable` | `pair` and `unpair` refuse this record: revoke this Worker on the controller, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then run `pair`. |
 | `pairing_newer` | Use the newer corvidae-worker that wrote it. |
+| `position_unreadable` | This home's record of its position is damaged. In Interborough, remove this Worker's access. Then run `unpair`, and `pair` with a new code. |
 | `pairing_credential_missing` | If `secrets` in the home is a folder you cannot open, give yourself access to it (`chmod 700`) and run `doctor` again; if it is a link or a file, move it out of the home. If this finding stays, run `unpair`; if it cannot confirm revocation, revoke the installation on the controller; then run `pair`. |
 | `rotation_unfinished` | No command finishes a key change: run `unpair`, revoke on the controller if it cannot confirm, then `pair`. |
 | `no_connection` | Run `connect --provider chatgpt` or `connect --provider openai`. |
@@ -104,6 +105,7 @@ Otherwise each is `unknown`. So a Worker that was killed, or whose record is mis
 | `controller_revoked` | Run `unpair`, then `pair` with a new code. |
 | `controller_replaced` | The controller holds a newer pairing: run `unpair`, revoke on the controller if it cannot confirm, then `pair`. |
 | `controller_owner_changed` | Run `unpair`, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then `pair` with a new code: the controller keeps this installation for another owner. |
+| `controller_old_copy` | This home is an older copy: the same Worker has run since it was made, and starting it could pay for a call twice. In Interborough, remove this Worker's access. Then run `unpair`, and `pair` with a new code. |
 | `controller_not_recognized` | Check `pairing status` names the controller you expect, on the right port; if that controller no longer lists this installation, run `unpair`, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then `pair` with a new code. |
 | `controller_unreachable` | Start the controller at the recorded origin and run `doctor --check-controller` again; it may also be unable to confirm the administrator who paired this Worker. |
 | `controller_grant_expired` | The controller’s grant has already passed: check both computers’ clocks, then check again. |
@@ -206,6 +208,7 @@ A stop can also cut off a ChatGPT renewal. The task then fails as `unknown_outco
 | --- | --- |
 | `Cannot register with the engine; retrying.` | The engine is unreachable or refused the key. Tasks stay queued. Check the address and the key; a new key needs a new start. |
 | `Cannot register with Interborough; retrying.` | Interborough confirms the pairing but the connection failed. The Worker keeps trying. If it lasts, run `doctor --check-controller`. |
+| `Interborough is too old to check this Worker. Update Interborough; this Worker will keep trying.` | This Interborough can't check whether the home is an [older copy](#restoring-an-old-copy-of-a-home), so no model call is sent. Tasks that arrive while the Worker is connected end `disconnected`. Said once for each `run`. |
 | `Connection blocked. Stop, run connect, then run again.` | The provider rejected the sign-in or the key. Later tasks are refused until you do as it says. |
 | `Cannot write receipts.jsonl; the next run writes the missing receipts.` | The file cannot be written, for example because the disk is full. Calls go on. Said once until a receipt is written again. |
 | `Cannot write live.json; doctor cannot report this Worker.` | The record cannot be written. The Worker goes on. Said once until the record is written again. |
@@ -245,7 +248,32 @@ Neither needs a new pairing or a new `connect`, and queued tasks wait for whiche
 
 An older version refuses a record it is too old to read: the command exits 3, says that a newer version wrote it and leaves it as it is, so use the newer version again. A newer API key or ChatGPT record stops its own provider and every `disconnect`. A newer sealing key, connection state, eligibility record or connection list stops both providers, and `run` with them. A newer [`live.json`](#livejson) stops nothing: it describes a process that has ended, so `run` replaces it.
 
-Restoring an old copy of a home isn't supported yet. The copy has forgotten every call made since it was taken, so a task that is delivered again can be paid for twice. This program never makes a copy. One you make yourself holds the pairing secret and the provider keys in readable form: the pairing secret is plain text, and the key that opens the sealed records lies beside them.
+### Restoring an old copy of a home
+
+A restored copy has forgotten every call made since it was taken, so a task that is delivered again could be paid for twice. Interborough remembers how far the home had come. It refuses a copy that is behind, and `run` then exits 3 before it calls a provider.
+
+1. Stop the Worker, then put the copy where the home was.
+2. In Interborough, remove this Worker's access.
+3. Run `unpair`.
+4. Run `pair` with a new code.
+5. Run `connections`, and `connect` for a provider that asks for it.
+6. Run `run`.
+
+Tasks queued for the old pairing are not sent. If the home you replaced still exists somewhere, its key is no longer known, so it can't serve again.
+
+When a home and its copy both run, whichever makes a call first goes on. The other one says `Ready.` until its own next call or start, and is refused then, even if it is the original.
+
+The check doesn't catch everything. A call can still be paid for twice:
+
+- when Interborough and the home are both restored from one backup, such as a backup of the whole computer: they agree with each other, and nothing is refused;
+- when an old copy starts before the healthy home does, for a pairing from before this check existed or after Interborough alone was restored;
+- when either home is run by a version of `corvidae-worker` from before this check;
+- when, after pairing again, an engine gives out old work again as a new task;
+- when a home was copied while its Worker ran. Stop the Worker before you copy.
+
+A power cut can also set a home back, though not a process that dies. A healthy home may then be refused and need pairing again. If Interborough lost its last writes too, nothing is refused and the last call may be paid for twice.
+
+This program never makes a copy. One you make yourself holds the pairing secret and the provider keys in readable form: the pairing secret is plain text, and the key that opens the sealed records lies beside them.
 
 ## Model connections
 
@@ -346,7 +374,7 @@ They are in `model-connections/` in the home, a Bungalow home of its own. The re
 | 0 | Success. For `status`, installed with the Worker stopped or running. |
 | 1 | No installation: any command that needs one. |
 | 2 | `status` found a stale instance guard: the process it names is gone. |
-| 3 | Refused or failed: an unsafe or unreadable home, malformed or newer data, a guard another process holds, a pairing or sign-in that did not complete, a `run` that is not paired, was interrupted at its key prompt or was stopped by a revocation, or a `disconnect` whose report could not be written or whose emptied directory could not be removed. |
+| 3 | Refused or failed: an unsafe or unreadable home, malformed or newer data, a guard another process holds, a pairing or sign-in that did not complete, a `run` that is not paired, was interrupted at its key prompt or was stopped by a revocation or because its home is an older copy, or a `disconnect` whose report could not be written or whose emptied directory could not be removed. |
 | 4 | Removed here, but revocation was not confirmed: `unpair`, `pairing status` after it, or `disconnect`. |
 | 5 | `not_connected`: the provider has no connection here. |
 | 6 | `reauthorize_required`: the credential expired, was rejected or was half saved. |
@@ -420,7 +448,7 @@ The pairing is one record in `enrollment.sqlite`, in the format `@lostgradient/w
 
 `pairing status` writes no record, but reading the database marks its `-shm` file, a known limit. An empty `enrollment.sqlite` is reported and left as it is.
 
-The command calls three `POST` paths under the origin, `/worker-pairing/v1/generation`, `observe` and `command`, carrying the [version 1 pairing contract](../../packages/backchannel/documentation/worker-contracts.md). The machine credential travels as a bearer token with `x-corvidae-key-id`, and the owner's one-use code as `x-corvidae-owner-code` on `start` and `revoke`. Interborough serves these paths; the tests use a throwaway controller.
+The command calls four `POST` paths under the origin, `/worker-pairing/v1/generation`, `observe`, `command` and `position`, carrying the [version 1 pairing contract](../../packages/backchannel/documentation/worker-contracts.md). The machine credential travels as a bearer token with `x-corvidae-key-id`, and the owner's one-use code as `x-corvidae-owner-code` on `start` and `revoke`. Interborough serves these paths; the tests use a throwaway controller.
 
 ## Instance guard
 
