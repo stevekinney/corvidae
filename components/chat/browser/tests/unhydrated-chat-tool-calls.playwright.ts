@@ -311,6 +311,11 @@ test.describe('through hydration', () => {
         await press(failedToggle);
         for (const name of ['run', 'call', 'list'] as const) await press(fold(page, name).trigger);
         await page.mouse.move(0, 0);
+        // Each press took before the script starts, so a difference afterwards is hydration's.
+        await expectDrawn(failedList, false, 'closed before the script');
+        for (const name of ['run', 'call', 'list'] as const) {
+          await expectDrawn(fold(page, name).region, true, `${name} opened before the script`);
+        }
         const before = await places(page);
         await server.hydrate();
         for (const name of ['run', 'call', 'list'] as const) {
