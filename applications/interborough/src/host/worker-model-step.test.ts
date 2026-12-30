@@ -20,7 +20,7 @@ import {
   SharedStorage,
   type Peer,
 } from './worker-enrollment.test-support.ts';
-import { movedTo, PAST_A_LEASE, withTicks } from './worker-hosts.test-support.ts';
+import { again, movedTo, PAST_A_LEASE, withTicks } from './worker-hosts.test-support.ts';
 import {
   completed,
   modelWorker,
@@ -1073,24 +1073,29 @@ describe('two hosts on one storage, with the Worker at A and the run at B', () =
     return own;
   }
 
-  /** What each host does by itself: A offers waiting tasks again, and B looks at its steps. */
+  /**
+   * What each host does by itself: A offers waiting tasks again, and B looks at its steps, and in
+   * storage for an answer another host accepted.
+   */
   function look(): void {
     a.tick(60_000);
     b.tick(10_000);
+    b.tick(5_000);
   }
 
-  /** How a run at B ends, while both hosts go on looking. */
-  async function endingAtB(run: string) {
+  /** How a run ends at `world`, while the hosts go on looking. */
+  async function endingAt(world: ModelWorld, run: string, looks: () => void) {
     await waitUntil(
       async () => {
-        look();
-        const task = await b.host().bureau.tasks.get(run);
+        looks();
+        const task = await world.host().bureau.tasks.get(run);
         return ['completed', 'failed', 'canceled'].includes(task!.status);
       },
-      { message: 'the run at B to end' },
+      { message: 'the run to end' },
     );
-    return b.ending(run);
+    return world.ending(run);
   }
+  const endingAtB = (run: string) => endingAt(b, run, look);
 
   const weftAtA = async (method: string, own: Peer) => {
     const response = await fetch(new URL('/jsonrpc', a.host().url), {
@@ -1275,17 +1280,19 @@ describe('two hosts on one storage, with the Worker at A and the run at B', () =
     const { answer, calls, run } = await heldAtA();
     await b.host().close();
     answer.release();
-    expect(await a.ending(run)).toEqual({ status: 'completed', content: 'the late answer' });
+    // A looks for runs that no host holds any more.
+    const ending = await endingAt(a, run, () => a.tick(5_000));
+    expect(ending).toEqual({ status: 'completed', content: 'the late answer' });
     expect(calls).toHaveLength(1);
-    await b.restart();
+    await again(b);
   });
 
   test('A stops during the call, and the Worker answers once it is back', async () => {
     const { answer, calls, worker, run } = await heldAtA();
-    await a.restart();
+    await again(a);
     await back(worker);
     answer.release();
-    expect(await b.ending(run)).toEqual({ status: 'completed', content: 'the late answer' });
+    expect(await endingAtB(run)).toEqual({ status: 'completed', content: 'the late answer' });
     expect(calls).toHaveLength(1);
   });
 });

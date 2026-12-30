@@ -18,7 +18,7 @@ import {
   SharedStorage,
   type Peer,
 } from './worker-enrollment.test-support.ts';
-import { PAST_A_LEASE, withTicks } from './worker-hosts.test-support.ts';
+import { again, PAST_A_LEASE, withTicks } from './worker-hosts.test-support.ts';
 import {
   completed,
   modelWorker,
@@ -137,13 +137,6 @@ function saying(context: GenerateContext, words: string): GenerateContext {
   const conversation = { current: { ...current, messages } } as unknown;
   return { ...context, conversation: conversation as GenerateContext['conversation'] };
 }
-
-/** Starts the host again, whose periodic work the test then drives in place of the old one's. */
-const again = (world: Ticking, whileClosed?: () => Promise<void>): Promise<unknown> =>
-  withTicks(async () => {
-    await world.restart(undefined, whileClosed);
-    return world;
-  });
 
 /** Gives a closed host another secret to sign with, so it can prove no step that was sent before. */
 const newSecret = (world: Ticking): Promise<void> =>
@@ -523,6 +516,8 @@ describe('each check before a step is sent', () => {
       { message: 'B to end the step' },
     );
     expect(await tasksOf(b, run)).toMatchObject([{ state: 'terminal' }]);
+    // B's Bureau closes only once it has read how its run ended at A, which it does every five seconds.
+    await b.host().engine.runMaintenance();
   });
 
   test('a Worker paired again during the last checks is not sent the step', async () => {
@@ -869,8 +864,12 @@ describe('nothing of a step stays once its chat is deleted', () => {
     const own = await pairedAt(a, b);
     const presence = b.seams.hold('read', 'presence:');
     cleanups.push(presence.release);
-    const run = await b.ask(words);
-    await presence.entered;
+    // B's Bureau looks for each run it has whether the run's chat is there still.
+    const { run, tick } = await withTicks(async () => {
+      const started = await b.ask(words);
+      await presence.entered;
+      return { run: started };
+    });
     const { contextId } = (await a.host().bureau.tasks.get(run))!;
     await a.host().bureau.contexts.delete(contextId);
     presence.release();
@@ -878,6 +877,7 @@ describe('nothing of a step stays once its chat is deleted', () => {
     await waitUntil(
       async () => {
         b.tick(60_000);
+        tick(2_000);
         const state = await b.host().engine.get(run);
         return state === null || state.status !== 'running';
       },
