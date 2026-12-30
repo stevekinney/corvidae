@@ -21,6 +21,7 @@
 
 import { takeEarlyToggle } from '@lostgradient/foundation/_internal/native-disclosure.svelte.ts';
 import { transcriptReadingBox } from './command-failure-reveal.ts';
+import { DEFAULT_SCROLL_CONFIGURATION, isAtBottom } from './scroll-utilities.ts';
 
 /** How far apart, in CSS pixels, two positions still count as the same (sub-pixel rounding). */
 const REST_TOLERANCE = 2;
@@ -58,6 +59,11 @@ export interface PinnedThroughResize {
    * since: they are reading where they are, so not even the first rest moves them (COR-3685).
    */
   holdsReader(): boolean;
+  /**
+   * Whether a person who was at the end before a press the script never heard is still owed the
+   * next message: the press left them off the end, and nothing moves them until that message.
+   */
+  owesFollow(): boolean;
   /** Stops looking. */
   stop(): void;
 }
@@ -118,6 +124,29 @@ export function startSideRest(transcript: HTMLElement): number | null {
 }
 
 /**
+ * Whether a reader was within `endDistance` of the end before they toggled `disclosure`. What an
+ * opened one added under its summary is taken off, while the summary is still on screen: a reader
+ * who scrolled on from there is judged by where they are.
+ */
+function wasAtEnd(
+  transcript: HTMLElement,
+  disclosure: HTMLDetailsElement,
+  endDistance: number,
+): boolean {
+  const summary = disclosure.querySelector<HTMLElement>(':scope > summary');
+  let added = 0;
+  if (disclosure.open && summary !== null) {
+    const box = transcriptReadingBox(transcript);
+    const pressed = summary.getBoundingClientRect();
+    if (pressed.top >= box.top - REST_TOLERANCE && pressed.bottom <= box.bottom + REST_TOLERANCE) {
+      added = disclosure.offsetHeight - summary.offsetHeight;
+    }
+  }
+  const { scrollTop, scrollHeight, clientHeight } = transcript;
+  return isAtBottom({ scrollTop, scrollHeight: scrollHeight - added, clientHeight }, endDistance);
+}
+
+/**
  * Looks again whenever the layout of `transcript` changes (its box, or the box of any of its
  * rows), until `stop` is called. While the transcript rests where it was left, `rest` rests it
  * again the way the page does, and is the page's to refuse (no message yet, a refusal kept in
@@ -139,6 +168,7 @@ export function keepPinnedThroughResize(
   rest: () => void,
   held: () => boolean = () => false,
   left: () => void = () => {},
+  endDistance: number = DEFAULT_SCROLL_CONFIGURATION.bottomThreshold,
 ): PinnedThroughResize {
   if (typeof ResizeObserver === 'undefined') {
     return {
@@ -148,6 +178,7 @@ export function keepPinnedThroughResize(
       following: () => false,
       latestHidden: () => false,
       holdsReader: () => false,
+      owesFollow: () => false,
       stop: () => {},
     };
   }
@@ -218,14 +249,17 @@ export function keepPinnedThroughResize(
   // The disclosure a person pressed, until they scroll or the page rests the transcript again.
   let opened: Element | null = null;
   // A press before the script started was never heard: the server's markup tells of it, and it
-  // leaves the transcript the person's, as a press heard here does. A person who is at the end
-  // when the script takes over is following, whatever they opened, and is followed.
+  // leaves the transcript the person's, as a press heard here does. One who was at the end before
+  // that press is followed all the same: the next message takes them there, and until then they
+  // are left where they are.
   const early = takeEarlyToggle(transcript);
-  let readingEarly = early !== null && !fitsWhole() && !atRest();
+  const earlyAtEnd = early !== null && (atRest() || wasAtEnd(transcript, early, endDistance));
+  let readingEarly = early !== null && !fitsWhole() && !earlyAtEnd;
   if (readingEarly) {
     following = false;
     opened = early?.querySelector(':scope > summary') ?? null;
   }
+  let owed = earlyAtEnd && !following;
   let revealFrame = 0;
   const personInput = (event: Event): void => {
     touched = true;
@@ -236,6 +270,7 @@ export function keepPinnedThroughResize(
     }
     input = true;
     readingEarly = false;
+    owed = false;
     opened = null;
     cancelAnimationFrame(revealFrame);
   };
@@ -361,6 +396,7 @@ export function keepPinnedThroughResize(
       following = true;
       input = false;
       touched = false;
+      owed = false;
       opened = null;
     },
     latestHidden: () =>
@@ -375,9 +411,11 @@ export function keepPinnedThroughResize(
       touched = false;
       toEnd = false;
       readingEarly = false;
+      owed = false;
       opened = null;
     },
     holdsReader: () => readingEarly,
+    owesFollow: () => owed,
     stop: () => {
       cancelAnimationFrame(revealFrame);
       layout.disconnect();

@@ -246,7 +246,9 @@ export function useChatAutoScroll(options: UseChatAutoScrollOptions): UseChatAut
 
     const activeEditNeedsScrollRecompute =
       growth.isTranscriptAppend && untrack(() => options.getIsEditing());
-    if ((atBottom || activeEditNeedsScrollRecompute) && growth.currentCount > 0)
+    // A reader owed the next message is followed however far the press left them from the end.
+    const owed = growth.isTranscriptAppend && pin?.owesFollow() === true;
+    if ((atBottom || activeEditNeedsScrollRecompute || owed) && growth.currentCount > 0)
       return scheduleBottomCorrection(growth.isTranscriptAppend);
 
     return undefined;
@@ -279,6 +281,8 @@ export function useChatAutoScroll(options: UseChatAutoScrollOptions): UseChatAut
       // A transcript that is not rested again keeps its place while its rows change, and nothing
       // is scrolled to say how far it is from its end now: Jump to latest is judged again.
       () => options.getScrollState().recomputeFromViewport(viewport),
+      // The distance at which the chat counts a reader as at the end, read once.
+      untrack(() => options.getBottomThreshold()),
     );
     pin = kept;
     return () => {
