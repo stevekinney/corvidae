@@ -369,6 +369,18 @@ describe('useDragScroll', () => {
     cleanup?.();
   });
 
+  test('drags by the pointer positions in an engine that reports no movementX', () => {
+    const node = createNode();
+    const cleanup = useDragScroll()(node);
+
+    node.dispatchEvent(pointerEvent('pointerdown', { clientX: 100 }));
+    node.dispatchEvent(pointerEvent('pointermove', { clientX: 40 }));
+    flushUntilSettled();
+
+    expect(node.scrollLeft).toBeGreaterThan(0);
+    cleanup?.();
+  });
+
   test('cleanup removes listeners so a later pointerdown has no effect', () => {
     const node = createNode();
     const cleanup = useDragScroll()(node);
