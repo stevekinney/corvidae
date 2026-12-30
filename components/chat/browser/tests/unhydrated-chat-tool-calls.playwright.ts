@@ -289,6 +289,27 @@ for (const javaScriptEnabled of [false, true]) {
       expect(order).toEqual(['lookup', 'inspect', '3']);
     });
 
+    test('draws its triggers in the color of a button under forced colors', async ({
+      browserName,
+      page,
+    }) => {
+      // Chromium paints a `<summary>`, and each part of it with a color of its own, as a link.
+      test.skip(browserName !== 'chromium', 'only Chromium paints a summary as a link');
+      await page.emulateMedia({ forcedColors: 'active' });
+      const unlike = await page
+        .locator('summary.chat-tool-call-toggle, summary.chat-tool-call-row')
+        .evaluateAll((summaries) => {
+          const button = document.body.appendChild(document.createElement('button'));
+          const expected = getComputedStyle(button).color;
+          button.remove();
+          return summaries
+            .flatMap((summary) => [summary, ...summary.querySelectorAll('*')])
+            .filter((element) => getComputedStyle(element).color !== expected)
+            .map((element) => element.getAttribute('class') ?? element.tagName);
+        });
+      expect(unlike).toEqual([]);
+    });
+
     test('keeps a call that opens an inspector a button', async ({ page }) => {
       const row = page.locator('[data-cinder-tool-call-row="inspect"]');
       expect(await row.evaluate((element) => element.tagName)).toBe('BUTTON');
