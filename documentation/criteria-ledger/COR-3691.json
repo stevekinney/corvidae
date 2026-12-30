@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3691",
+  "branch": "steve/cor-3691-back-entry",
+  "checkedAt": "92bde958dc0dd385750a3b5cf02506a0b7688cb6",
+  "briefVersion": "fb49722f513d",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "health-workers-pairing.spec.ts, 'Open deployment, pressed while a Back is loading': six cases, of which five fail against main's source in the two forms seen in CI, and all pass on the branch. After the reload the criterion names, the Back no longer asks for data; two other arrivals hold a Back that does. The cause is in the pull request, for the coordinator to write on the issue."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "workers/index.svelte compares window.location. paired-workers.test.ts: 'it keeps the entry a Back has reached before the router has followed' fails against main's source, and 'its row opens the deployment that an operator has to resume' still passes."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "navigation-lifecycle.test.ts, 'while a Back or Forward is still loading': four cases in both modes, all failing against main's source and passing on the branch."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "openDeployment is the only place that chooses replace by comparing the router's address. The places that always replace no longer overwrite the entry a Back reached, by Velveteen's rule. The list is in the worker's report, for the coordinator to write on the issue."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "The existing test 'an operator drains the only Worker, reloads the page and resumes it' is unchanged, and no timeout, retry or wait was added."
+    }
+  ]
+}
