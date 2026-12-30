@@ -412,8 +412,6 @@ export function createSessions<D extends AgentDefinitions>(
   async function purgeDurableRun(runId: string): Promise<void> {
     const durable = runtime.durable;
     if (durable === undefined) return;
-    // Its model steps on a Worker first: once the run is gone, nothing names them.
-    await purgeModelWorkflows(durable.engine, runId);
     // By exact id: a prefix purge would take `…-run-10` with `…-run-1`, and refuses a documented
     // custom child id such as `order:42`.
     const purged = await durable.engine.purgeById(runId);
@@ -424,6 +422,9 @@ export function createSessions<D extends AgentDefinitions>(
     if (!purged && (await durable.engine.get(runId)) !== null) {
       throw new Error(`The durable workflow of run "${runId}" was not purged and is still stored`);
     }
+    // COR-3669: its model steps on a Worker after the run, never before. One whose start is stored
+    // from here on finds no run, and is removed by the host that started it.
+    await purgeModelWorkflows(durable.engine, runId);
     await durable.checkpointStore.clear(runId);
     // COR-3422: the record of who shaped the run goes with its workflow.
     await core.runContributors.forget(runId);
@@ -1149,19 +1150,22 @@ export function createSessions<D extends AgentDefinitions>(
         liveTasks,
       } = abandonSessionRuns(id);
       // COR-1482: a schedule fire is a live task of its context too, though it is not in the run
-      // store, so deleting the context stops it as it stops every other live task in it.
-      for (const fire of await core.tasks.unsettledFiresOfContext(id, session.incarnation)) {
-        const cancelled = await core.tasks.cancel(fire.taskId, 0).catch((error: unknown) => {
+      // store, so deleting the context stops it as it stops every other live task in it. So is a run
+      // that another host holds (COR-3669), which would go on, and go on costing, without its chat.
+      // One that is settled already rejects the cancel.
+      for (const taskId of await core.tasks.taskIdsOfContext(id, session.incarnation)) {
+        if (sessionRunIds.has(taskId)) continue;
+        const cancelled = await core.tasks.cancel(taskId, 0).catch((error: unknown) => {
           diagnose({
             level: 'error',
             scope: 'task-registry',
-            message: `[bureau] Could not cancel schedule fire "${fire.taskId}" with its context "${id}": ${serializeUnknownError(error)}`,
+            message: `[bureau] Could not cancel task "${taskId}" with its context "${id}": ${serializeUnknownError(error)}`,
             cause: error,
           });
           return undefined;
         });
         if (cancelled === undefined || cancelled.receipt === 'rejected') continue;
-        // A fire has no cleanup to acknowledge, so the stop is reported as one nothing confirms.
+        // Neither has a cleanup acknowledged here, so the stop is reported as one nothing confirms.
         // Followed here, so the receipt of this deletion says so even with no wait: left to the
         // caller's wait of zero, the acknowledgement would not have been seen yet and the stop
         // would read as a cleanup still pending.
@@ -1169,8 +1173,8 @@ export function createSessions<D extends AgentDefinitions>(
           status: 'unresolved',
           reason: 'unreachable',
         });
-        await core.tasks.watchCleanup(fire.taskId, closed);
-        liveTasks.push({ taskId: fire.taskId, closed });
+        await core.tasks.watchCleanup(taskId, closed);
+        liveTasks.push({ taskId, closed });
       }
 
       // AB-228/AB-371/AB-384, superseded by AB-389: `session.deleted` used

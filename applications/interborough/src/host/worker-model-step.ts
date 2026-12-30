@@ -12,26 +12,32 @@
  *   a step waits for {@link WorkerModelSteps.attach}, which gives it the engine and the pairings.
  * - Nothing is stored while a step waits for its Worker. It looks again when told that something
  *   {@link WorkerModelSteps.changed}, and has no timer.
- * - A host that stops cancels nothing. Its next start finds the same workflow.
+ * - A host that stops cancels nothing. Its next start finds the same workflow, and takes the request
+ *   that was sent for the step's request, whatever the run's memory says by then.
+ * - **A `model` workflow lasts as long as its run goes on.** One function, `wanted`, holds that rule.
+ *   It is asked by the host that runs the workflow, at each change, and in the very write that gives
+ *   the task to a Worker, at whichever host the Worker is.
  *
  * @module worker-model-step
  */
 
 import { canonicalJson } from '@lostgradient/backchannel/internals';
 import { MODEL_WORKFLOW_TYPE, modelWorkflowId, modelWorkflowTag } from '@lostgradient/bureau';
-import { sha256HexSync } from '@lostgradient/cryptography';
+import { hmacSha256HexSync, sha256HexSync, timingSafeEqualText } from '@lostgradient/cryptography';
 import type { GenerateContext, GenerateFunction, GenerateResponse } from '@lostgradient/operative';
 import { unstatedCounts } from '@lostgradient/operative/provider-kit';
-import type { Storage } from '@lostgradient/storage';
+import type { ConditionalBatchCondition, Storage } from '@lostgradient/storage';
 import {
   activity,
   decode,
   DEFAULT_RETRY_POLICY,
+  KEYS,
   taskLedgerKey,
   workflow,
   WorkflowAlreadyExistsError,
   type Interceptor,
   type RegistryAgnosticEngine,
+  type TaskCommitGuard,
   type WeftServer,
   type WorkflowState,
 } from '@lostgradient/weft';
@@ -217,8 +223,10 @@ export type WorkerOffer = {
 /** What a step needs of the host, all of it only once the host has started. */
 export type WorkerModelStepHost = {
   readonly engine: RegistryAgnosticEngine;
-  /** Where the engine keeps its tasks. */
-  readonly storage: Pick<Storage, 'scan'>;
+  /** Where the engine keeps its workflows and tasks. */
+  readonly storage: Pick<Storage, 'get' | 'scan'>;
+  /** Signs the steps this host starts. Hosts on one storage share it, and no caller has it. */
+  readonly signingKey: string;
   readonly cancelTask: WeftServer['cancelTask'];
   /** The `active` pairing, or `undefined` for none. Rejects when the row can't be read. */
   readonly pairingOf: (installationId: string) => Promise<StandingPairing | undefined>;
@@ -239,6 +247,40 @@ function digestOf(input: Pick<ModelInput, 'queue' | 'claim' | 'task'>): string {
   const { billingIntent, connection } = claim;
   const { reference } = connection;
   return sha256HexSync(canonicalJson({ queue, reference, billingIntent, task }));
+}
+
+const SIGNED = /^model-run:started-([\da-f-]{36})-([\da-f]{64})$/;
+
+/**
+ * The tag that proves a dispatcher started this workflow, and which one. It signs the workflow's ID
+ * and its whole input with a key that never leaves the hosts, so a caller who starts a workflow, or
+ * copies the tags of another, can make none for a request the dispatcher didn't make.
+ */
+function signed(key: string, dispatcher: string, id: string, input: ModelInput): string {
+  const signature = hmacSha256HexSync(key, canonicalJson({ dispatcher, id, input }));
+  return `model-run:started-${dispatcher}-${signature}`;
+}
+
+/** The input of a `model` workflow and the dispatcher that started it, or `undefined` without proof. */
+function provenStep(
+  key: string,
+  state: {
+    readonly id: string;
+    readonly input?: unknown;
+    readonly tags?: readonly string[] | undefined;
+  },
+): { readonly dispatcher: string; readonly input: ModelInput } | undefined {
+  const parsed = modelInput.safeParse(state.input);
+  if (!parsed.success) return undefined;
+  const input = parsed.data;
+  if (state.id !== modelWorkflowId(input.run, input.step)) return undefined;
+  for (const tag of state.tags ?? []) {
+    const [, dispatcher] = SIGNED.exec(tag) ?? [];
+    if (dispatcher === undefined) continue;
+    if (timingSafeEqualText(tag, signed(key, dispatcher, state.id, input)))
+      return { dispatcher, input };
+  }
+  return undefined;
 }
 
 /** The words of one row, `undefined` for a row that is not sent, or `'other'` for more than words. */
@@ -329,7 +371,7 @@ function codeOfFailure(error: unknown) {
  * ID, and not the workflow's input, so the body leaves that under the ID before it asks for the
  * Activity. A recovered workflow runs its body again, and leaves it again.
  */
-function createModelWorkflow() {
+function createModelWorkflow(asked: (workflowId: string) => void) {
   const inputs = new Map<string, ModelInput>();
   const generate = activity({
     name: 'generate',
@@ -367,6 +409,7 @@ function createModelWorkflow() {
       if (interception.workflowId !== modelWorkflowId(input.run, input.step))
         throw new Error(WEFT_WORKER_FAILURES.invalidClaim);
       interception.headers.set(WEFT_CLAIM_HEADER, JSON.stringify(input.claim));
+      asked(interception.workflowId);
       return yield* next(interception);
     },
   };
@@ -405,10 +448,21 @@ async function currentTask(
   return latest?.task;
 }
 
-/** Whether a run has ended for good. One with no workflow of its own is not known to have. */
-async function hasEnded(host: WorkerModelStepHost, runId: string): Promise<boolean> {
-  const run = await host.engine.get(runId);
-  return run !== null && TERMINAL.has(run.status);
+const workflowRow = z.object({
+  id: z.string(),
+  status: z.string(),
+  input: z.unknown(),
+  tags: z.array(z.string()).optional(),
+});
+
+/** A stored workflow, whether it is over, and the condition that nothing has changed it. */
+async function storedWorkflow(storage: Pick<Storage, 'get'>, workflowId: string) {
+  const key = KEYS.workflow(workflowId);
+  const bytes = await storage.get(key);
+  if (bytes === null) return undefined;
+  const state = workflowRow.parse(decode(bytes));
+  const unchanged: ConditionalBatchCondition = { key, expectedValue: bytes };
+  return { ...state, over: TERMINAL.has(state.status), unchanged };
 }
 
 /** The model steps one host sends to its paired Workers. */
@@ -416,8 +470,49 @@ export function createWorkerModelSteps() {
   const ready = Promise.withResolvers<WorkerModelStepHost>();
   /** The workflow starts being made here, by ID, each with the error it ended in, if any. */
   const starts = new Map<string, Promise<unknown>>();
+  /** Tells the steps this host started from those a restart or another host left it. */
+  const dispatcher = crypto.randomUUID();
   let turn = Promise.withResolvers<void>();
   let stopping = false;
+
+  /**
+   * The rule: a `model` workflow a dispatcher started lasts as long as its run goes on. Answers what
+   * must still hold in a write that acts for the step, and `undefined` once nobody waits for it. Then
+   * it is canceled, its task is offered to nobody, and it is removed when its run is gone.
+   */
+  async function wanted(
+    host: WorkerModelStepHost,
+    workflowId: string,
+  ): Promise<readonly ConditionalBatchCondition[] | undefined> {
+    const { engine, storage } = host;
+    const step = await storedWorkflow(storage, workflowId);
+    if (step === undefined) return undefined;
+    const proven = provenStep(host.signingKey, step);
+    // Started by hand on a one-person install: whoever did that has no run that could end.
+    if (proven === undefined) return [];
+    const run = await storedWorkflow(storage, proven.input.run);
+    if (!step.over && run?.over === false) return [step.unchanged, run.unchanged];
+    if (!step.over) await engine.cancel(workflowId);
+    // The engine's cancel reaches only the tasks this host knows of.
+    const task = await currentTask(storage, workflowId);
+    if (task?.state === 'queued') await host.cancelTask(task.operationId);
+    if (run !== undefined || (await engine.purgeById(workflowId))) return undefined;
+    if ((await storage.get(KEYS.workflow(workflowId))) !== null)
+      throw new Error('A model step of a deleted run is still stored.');
+    return undefined;
+  }
+
+  /** Holds the rule for a workflow this host runs, at each change, until the workflow is over. */
+  async function follow(workflowId: string): Promise<void> {
+    const host = await ready.promise;
+    while (!stopping) {
+      const change = turn.promise;
+      // What can't be read or ended now is looked at again.
+      const goesOn = await wanted(host, workflowId).catch(() => []);
+      if (goesOn === undefined) return;
+      await change;
+    }
+  }
 
   /** Rejects with the run's own reason once it is canceled, and never settles otherwise. */
   function cancellation(signal: AbortSignal | undefined): Promise<never> {
@@ -453,12 +548,16 @@ export function createWorkerModelSteps() {
       let offers: readonly WorkerOffer[] | undefined;
       let owner: string | undefined;
       try {
-        // Canceled at another host, whose signal never reaches this one: nothing may start now.
-        if (await hasEnded(host, run.id)) return undefined;
+        // Over at another host, whose signal never reaches this one: nothing may start now.
+        const own = await storedWorkflow(host.storage, run.id);
+        // Without a workflow of its own, nothing could say when the run is over.
+        if (own === undefined) throw new WorkerModelStepError('worker-not-only-yours');
+        if (own.over) return undefined;
         owner = await host.ownerOf(run.id);
         pairing = await host.pairingOf(installationId);
         offers = pairing && (await host.offersOf(installationId));
-      } catch {
+      } catch (error) {
+        if (error instanceof WorkerModelStepError) throw error;
         // Neither a yes nor a removal.
         return undefined;
       }
@@ -509,16 +608,22 @@ export function createWorkerModelSteps() {
     }
   }
 
-  /** The step that was sent already. It must be the one asked for now. */
+  /**
+   * The step that was sent already. The request that was sent is the step's request: after a restart
+   * the run's memory may say something else, and the answer is paid for all the same. One this
+   * dispatcher sent has to be the one asked for now, and one that no dispatcher sent is not the step.
+   */
   function same(
+    host: WorkerModelStepHost,
     state: WorkflowState,
     choice: WorkerModelChoice,
     task: ModelTask | undefined,
   ): ModelInput {
-    const parsed = modelInput.safeParse(state.input);
-    if (!parsed.success || task === undefined)
+    const proven = provenStep(host.signingKey, state);
+    if (proven !== undefined && proven.dispatcher !== dispatcher) return proven.input;
+    if (proven === undefined || task === undefined)
       throw new WorkerModelStepError('worker-content-changed');
-    const { claim, digest } = parsed.data;
+    const { claim, digest } = proven.input;
     const asked = digestOf({
       queue: personalQueue(choice.installationId),
       claim: {
@@ -532,18 +637,22 @@ export function createWorkerModelSteps() {
       task,
     });
     if (asked !== digest) throw new WorkerModelStepError('worker-content-changed');
-    return parsed.data;
+    return proven.input;
   }
 
-  /** Cancels the `model` workflow of a canceled run, again at each change while that fails. */
-  async function endWithRun(host: WorkerModelStepHost, workflowId: string): Promise<void> {
-    if (stopping) return;
-    const change = turn.promise;
+  /**
+   * Ends the workflow of a step that fails, before its run hears of it. Nothing stored says that a
+   * step has failed, so this can't wait for the rule. When it can't be ended now, the rule ends it
+   * with the run.
+   */
+  async function endWithStep(host: WorkerModelStepHost, workflowId: string): Promise<void> {
     try {
+      const step = await storedWorkflow(host.storage, workflowId);
+      if (step === undefined || step.over || !provenStep(host.signingKey, step)) return;
       await host.engine.cancel(workflowId);
+      await wanted(host, workflowId);
     } catch {
-      // The run has ended, and doesn't wait for this.
-      void change.then(() => endWithRun(host, workflowId));
+      // See above.
     }
   }
 
@@ -555,9 +664,6 @@ export function createWorkerModelSteps() {
   async function supervise(host: WorkerModelStepHost, input: ModelInput): Promise<void> {
     const { engine } = host;
     const workflowId = modelWorkflowId(input.run, input.step);
-    // A run can be canceled at another host, whose signal never reaches this one.
-    if (await hasEnded(host, input.run)) return void (await engine.cancel(workflowId));
-
     // Before the task: once the pairing has changed, whether the old one took it can't change.
     const pairing = await host.pairingOf(input.claim.installationId);
     if (pairing?.generation === input.claim.expectedGeneration) return;
@@ -571,11 +677,10 @@ export function createWorkerModelSteps() {
     }
   }
 
-  /** Waits for the workflow to end, ending it itself when the run or the Worker's access has. */
+  /** Waits for the workflow to end, ending it itself when the Worker's access has. */
   async function outcomeOf(
     host: WorkerModelStepHost,
     input: ModelInput,
-    signal: AbortSignal | undefined,
     canceled: Promise<never>,
   ): Promise<WorkflowState | null> {
     const { engine } = host;
@@ -589,27 +694,21 @@ export function createWorkerModelSteps() {
         return undefined;
       }
     }
-    try {
-      for (;;) {
-        const change = turn.promise;
-        // A rejection says only that this engine can't tell, or that it ended without a result.
-        const settled = engine
-          .getHandle(workflowId)
-          .result()
-          .catch(() => {});
-        // What is stored decides, and not what the handle says.
-        const before = await ended();
-        if (before !== undefined) return before;
-        const looked = supervise(host, input).catch(() => {});
-        await Promise.race([Promise.all([looked, Promise.race([settled, change])]), canceled]);
-        const after = await ended();
-        if (after !== undefined) return after;
-        await Promise.race([change, canceled]);
-      }
-    } catch (error) {
-      // The next start of a stopping host attaches to the workflow, so it stays.
-      if (signal?.aborted === true) await endWithRun(host, workflowId);
-      throw error;
+    for (;;) {
+      const change = turn.promise;
+      // A rejection says only that this engine can't tell, or that it ended without a result.
+      const settled = engine
+        .getHandle(workflowId)
+        .result()
+        .catch(() => {});
+      // What is stored decides, and not what the handle says.
+      const before = await ended();
+      if (before !== undefined) return before;
+      const looked = supervise(host, input).catch(() => {});
+      await Promise.race([Promise.all([looked, Promise.race([settled, change])]), canceled]);
+      const after = await ended();
+      if (after !== undefined) return after;
+      await Promise.race([change, canceled]);
     }
   }
 
@@ -626,11 +725,16 @@ export function createWorkerModelSteps() {
     const task = taskOf(context, choice.model);
     const id = modelWorkflowId(runId, step);
 
-    /** The step as it is stored. One that can't be read may have been sent. */
-    const stored = () =>
-      engine.get(id).catch(() => {
-        throw new WorkerModelStepError('ambiguous');
-      });
+    /** The step as it is stored. One that can't be read may have been sent, so it is read again. */
+    async function stored(): Promise<WorkflowState | null> {
+      for (;;) {
+        const change = turn.promise;
+        const read = engine.get(id).catch(() => undefined);
+        const found = await Promise.race([read, canceled]);
+        if (found !== undefined) return found;
+        await Promise.race([change, canceled]);
+      }
+    }
     let state = await stored();
     if (state === null) {
       const input = await permitted(host, choice, { id: runId, step, task }, canceled);
@@ -639,7 +743,10 @@ export function createWorkerModelSteps() {
       let start = starts.get(id);
       if (start === undefined) {
         start = engine
-          .start(MODEL_WORKFLOW_TYPE, input, { id, tags: [modelWorkflowTag(runId)] })
+          .start(MODEL_WORKFLOW_TYPE, input, {
+            id,
+            tags: [modelWorkflowTag(runId), signed(host.signingKey, dispatcher, id, input)],
+          })
           .then(
             () => undefined,
             (error: unknown) => error,
@@ -657,8 +764,18 @@ export function createWorkerModelSteps() {
         throw elsewhere ? new WorkerModelStepError('ambiguous') : failure;
       }
     }
-    const input = same(state, choice, task);
-    return responseOf(await outcomeOf(host, input, signal, canceled), input.claim.billingIntent);
+    try {
+      const input = same(host, state, choice, task);
+      const ended = await outcomeOf(host, input, canceled);
+      return {
+        ...responseOf(ended, input.claim.billingIntent),
+        // The agreed input has no field for it.
+        ...(context.maximumTokens === undefined ? {} : { droppedParameters: ['maximumTokens'] }),
+      };
+    } catch (error) {
+      if (error instanceof WorkerModelStepError) await endWithStep(host, id);
+      throw error;
+    }
   }
 
   function changed(): void {
@@ -669,7 +786,7 @@ export function createWorkerModelSteps() {
 
   return {
     /** For `BureauOptions.modelWorkflow`. */
-    modelWorkflow: createModelWorkflow(),
+    modelWorkflow: createModelWorkflow((workflowId) => void follow(workflowId)),
     /** An agent's `generate`, whose every step goes to one Worker. */
     generateOn:
       (choice: WorkerModelChoice): GenerateFunction =>
@@ -680,8 +797,27 @@ export function createWorkerModelSteps() {
       host.engine.addEventListener('activity:remote-queued', ({ workflowId }) => {
         if (workflowId.startsWith(`${MODEL_WORKFLOW_TYPE}:`)) changed();
       });
+      // A run that was canceled here, so that its step needn't wait for the next look.
+      host.engine.addEventListener('workflow:cancelled', changed);
       ready.resolve(host);
     },
+    /** `access`, which also gives a step to nobody once its run is over. */
+    guarding:
+      (access: TaskCommitGuard): TaskCommitGuard =>
+      async (request) => {
+        const decision = await access(request);
+        const { operation, workflowId } = request;
+        if (
+          decision.status === 'refused' ||
+          operation !== 'claim' ||
+          workflowId?.startsWith(`${MODEL_WORKFLOW_TYPE}:`) !== true
+        )
+          return decision;
+        const goesOn = await wanted(await ready.promise, workflowId);
+        // Once over, its task was just canceled or removed, which is itself what defeats this claim:
+        // the claim is written only over the task as it was read before this was asked.
+        return { ...decision, conditions: [...(decision.conditions ?? []), ...(goesOn ?? [])] };
+      },
     /** Something a step waits for may have changed: a Worker's session, or a peer's stored row. */
     changed,
     /** The host stops. From here nothing a run's end looks like cancels a step. */

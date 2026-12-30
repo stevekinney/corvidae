@@ -25,6 +25,8 @@ export const ROWS = 'interborough:worker-enrollment:';
 /** Planted in every key secret a test makes, so a leak is found by one search. */
 export const SECRET_MARKER = 'sk-planted-worker-key';
 export const PROVIDER_MARKER = 'sk-planted-provider-credential';
+/** Begins with the marker above, so the same search finds it. */
+const DELEGATION_MARKER = `${SECRET_MARKER}-that-signs-for-the-host-0123456789`;
 
 type Family = 'scope' | 'principal:' | 'code:' | 'pairing:' | 'position:' | 'presence:';
 
@@ -234,6 +236,8 @@ export async function createWorld(options: WorldOptions = {}) {
   });
   const workspaceId = bungalow.workspaceId;
   await bungalow.deploymentSecrets.write('planted-provider-api-key', PROVIDER_MARKER);
+  // Hosts on one storage sign with one secret, as a remote deployment's do.
+  await bungalow.deploymentSecrets.write('delegation-secret', DELEGATION_MARKER);
   bungalow.close();
   // After the home has its identity, which a home holding anything else is refused.
   const buildDirectory = join(home, 'build');

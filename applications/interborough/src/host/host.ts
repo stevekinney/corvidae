@@ -2723,7 +2723,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       authorizeTaskQueue,
       workerAdmissionPolicy: workers.access.workerAdmissionPolicy,
       // Access removed at any host on this storage ends a Worker's claims and answers (COR-3679).
-      taskCommitGuard: workers.access.taskCommitGuard,
+      // A step of a run that is over is given to nobody (COR-3669).
+      taskCommitGuard: workerModelSteps.guarding(workers.access.taskCommitGuard),
       // Signs the worker start-override previews an operator spends on a terminal run's restart.
       // Derived from this process's key, so a restart of the host invalidates every outstanding
       // token, which is the safe direction, and nothing secret is written to disk.
@@ -2738,6 +2739,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     await server.ready;
     attachWorkerModelSteps(workerModelSteps, bureau, {
       storage,
+      signingKey: sha256HexSync(`interborough:worker-model-step:${delegation}`),
       cancelTask: (operationId, reason) => server.cancelTask(operationId, reason),
       pairingOf: workers.pairingOf,
       offersOf: workers.presence.offersOf,
