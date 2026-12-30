@@ -197,6 +197,35 @@ export async function resolveWorkspaceOwner(
   }
 }
 
+/**
+ * What the directory says of an owner, for a reader that must tell someone it no longer has
+ * (`gone`) from a lookup that answered nothing usable (`unknown`). Never an authority:
+ * admission reads {@link resolveWorkspaceOwner}, which fails closed for both.
+ */
+export type WorkspaceOwnerStanding =
+  | { readonly standing: 'member'; readonly member: WorkspaceMembership }
+  | { readonly standing: 'gone' }
+  | { readonly standing: 'unknown' };
+
+export async function lookUpWorkspaceOwner(
+  options: WorkspaceRuntimeAuthority,
+  owner: string,
+): Promise<WorkspaceOwnerStanding> {
+  try {
+    const value = await options.resolveOwnerMembership?.(owner);
+    if (value === null) return { standing: 'gone' };
+    const parsed = membershipSchema.safeParse(value);
+    return parsed.success &&
+      parsed.data.owner === owner &&
+      parsed.data.workspaceId === options.workspaceId
+      ? { standing: 'member', member: parsed.data }
+      : { standing: 'unknown' };
+  } catch {
+    // The reason is dropped on purpose: it may name the person.
+    return { standing: 'unknown' };
+  }
+}
+
 /** A value capability for runtime asset use; every call resolves current directory membership. */
 export function runtimeWorkspaceOwnerAuthority(
   options: WorkspaceRuntimeAuthority | undefined,

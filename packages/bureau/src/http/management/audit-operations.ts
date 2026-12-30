@@ -13,10 +13,15 @@
  * record to metadata and pages by cursor. The caller's owner crosses that boundary as
  * `options.owner`; a caller holding `bureau.audit:read` passes none.
  *
+ * On a workspace with members, the JSON answer also says beside each record who acted
+ * (COR-3681), which the stored record, the JSON Lines export and `bureau.audit.query` in process
+ * do not carry. A name is personal data: only a reader who may see other people's records
+ * (`workspace:manage`) is answered one, and no other reader's answer asks the directory anything.
+ *
  * @module audit-operations
  */
 
-import { defineOperation, type OperationFault } from '@lostgradient/backchannel';
+import { defineOperation, type OperationFault, type Principal } from '@lostgradient/backchannel';
 import { z } from 'zod';
 
 import {
@@ -24,7 +29,8 @@ import {
   decodeAuditCursor,
   MAXIMUM_AUDIT_TYPES,
 } from '../../audit/create-audit.ts';
-import type { AuditQueryPage, BureauAudit } from '../../bureau-types/audit.ts';
+import type { AuditQueryPage, AuditQueryRecord, BureauAudit } from '../../bureau-types/audit.ts';
+import type { WorkspaceOwnerStanding } from '../workspace-principal.ts';
 import {
   mayUseCrossOwnerScope,
   type BureauOwnershipHost,
@@ -40,8 +46,80 @@ export type BureauAuditOperationHost = BureauOwnershipHost & {
     readonly keepsTrail: () => boolean;
     /** {@link BureauAudit.query}, which redacts and scopes to the owner it is given. */
     readonly query: BureauAudit['query'];
+    /**
+     * What the workspace directory says of an owner; it never rejects. Absent on a Bureau with no
+     * workspace, which names nobody.
+     */
+    readonly lookUpOwner?: (owner: string) => Promise<WorkspaceOwnerStanding>;
   };
 };
+
+const actedBySchema = z.object({
+  /**
+   * `self` is the reader; `person` another member; `service` a service credential; `former` an
+   * owner the directory no longer has; `unknown` anyone else, a failed lookup included.
+   */
+  kind: z.enum(['self', 'person', 'service', 'former', 'unknown']),
+  /** The directory's display name, when it has one and the reader may see other people. */
+  name: z.string().optional(),
+});
+
+type ActedBy = z.infer<typeof actedBySchema>;
+
+/** Actors that are Bureau's own or a run, which are no one in a directory. */
+const NOT_A_PERSON_PREFIXES = ['system:', 'agent-run:'] as const;
+
+async function actedByOwner(
+  owner: string,
+  lookUp: (owner: string) => Promise<WorkspaceOwnerStanding>,
+): Promise<ActedBy> {
+  // The local owner is no member of another directory, so an absent answer is not a departure.
+  if (owner.startsWith('anonymous:')) return { kind: 'unknown' };
+  const found = await lookUp(owner);
+  if (found.standing !== 'member') {
+    return { kind: found.standing === 'gone' ? 'former' : 'unknown' };
+  }
+  const name = found.member.displayName?.trim();
+  return {
+    kind: found.member.actorKind === 'service' ? 'service' : 'person',
+    ...(name === undefined || name === '' ? {} : { name }),
+  };
+}
+
+/**
+ * The page's records with who acted beside each, asking the directory once per actor. A reader on a
+ * host with one person (no workspace, or its local owner) gets the records as they are.
+ */
+async function withActors(
+  records: readonly AuditQueryRecord[],
+  principal: Principal,
+  lookUp: BureauAuditOperationHost['audit']['lookUpOwner'],
+): Promise<Array<AuditQueryRecord & { actedBy?: ActedBy }>> {
+  const reader = principal.method === 'unauthenticated' ? undefined : principal.workspace;
+  if (reader === undefined || reader.actorKind === 'local' || lookUp === undefined) {
+    return [...records];
+  }
+  const namesOthers = reader.capabilities.includes('workspace:manage');
+  const actors = new Set(
+    records.flatMap(({ principal: actor }) =>
+      actor === null || NOT_A_PERSON_PREFIXES.some((prefix) => actor.startsWith(prefix))
+        ? []
+        : [actor],
+    ),
+  );
+  const answers = new Map(
+    await Promise.all(
+      [...actors].map(async (actor): Promise<[string, ActedBy]> => {
+        if (actor === reader.owner) return [actor, { kind: 'self' }];
+        return [actor, namesOthers ? await actedByOwner(actor, lookUp) : { kind: 'unknown' }];
+      }),
+    ),
+  );
+  return records.map((record) => {
+    const actedBy = record.principal === null ? undefined : answers.get(record.principal);
+    return actedBy === undefined ? record : { ...record, actedBy };
+  });
+}
 
 const recordSchema = z.object({
   /** The trail's own order among records of one millisecond; `null` for a record written before it existed. */
@@ -124,7 +202,7 @@ const queryInput = z.object({
 
 const queryOutput = z.union([
   z.object({
-    records: z.array(recordSchema),
+    records: z.array(recordSchema.extend({ actedBy: actedBySchema.optional() })),
     /** Pass it as `cursor` for the next page; `null` on the last. */
     nextCursor: z.string().nullable(),
     /** How many records match the filter and the caller may see; present only when `includeTotal` was `true`. */
@@ -159,7 +237,7 @@ export const auditQueryOperation = defineOperation<
   mcpExposable: false,
   summary: 'Query the audit trail',
   description:
-    "Returns audit records, oldest first (or newest first with `order: 'newest'`), as metadata only: `timestamp`, `type`, `resource` (what the record is about), `principal` (the actor), and a few scalar fields in `detail`. No record carries a secret, transcript, tool argument, tool result, or memory content. A caller sees the records about the resources it owns; a caller holding `bureau.audit:read` sees every record, and a record about a resource with no owner is read only through that scope. `runId` narrows to one resource, `type` to one kind, `types` to any of several kinds, `principal` to one actor, and `since` and `until` to a time range (both ends inclusive). `format: 'jsonl'` returns the page as JSON Lines in `body` (one record per line, with the same redaction) instead of `records`, for export. `includeTotal: true` also returns `total`, how many records match and the caller may see. Pages with `limit` (1 to 100, default 50) and `cursor`; `nextCursor` is `null` on the last page, and a page is filled from the records the caller may see, so a cursor advances across any number of records it may not.",
+    "Returns audit records, oldest first (or newest first with `order: 'newest'`), as metadata only: `timestamp`, `type`, `resource` (what the record is about), `principal` (the actor), and a few scalar fields in `detail`. No record carries a secret, transcript, tool argument, tool result, or memory content. On a workspace with members, `records` entries also carry `actedBy` (`kind`: `self`, `person`, `service`, `former`, or `unknown`, and a `name` only for a caller with `workspace:manage`); `jsonl` does not. A caller sees the records about the resources it owns; a caller holding `bureau.audit:read` sees every record, and a record about a resource with no owner is read only through that scope. `runId` narrows to one resource, `type` to one kind, `types` to any of several kinds, `principal` to one actor, and `since` and `until` to a time range (both ends inclusive). `format: 'jsonl'` returns the page as JSON Lines in `body` (one record per line, with the same redaction) instead of `records`, for export. `includeTotal: true` also returns `total`, how many records match and the caller may see. Pages with `limit` (1 to 100, default 50) and `cursor`; `nextCursor` is `null` on the last page, and a page is filled from the records the caller may see, so a cursor advances across any number of records it may not.",
   destructive: false,
   tags: ['Audit'],
   inputSchema: queryInput,
@@ -199,7 +277,7 @@ export const auditQueryOperation = defineOperation<
       };
     }
     return {
-      records: [...page.records],
+      records: await withActors(page.records, principal, host.audit.lookUpOwner),
       nextCursor: page.nextCursor,
       ...(page.total === undefined ? {} : { total: page.total }),
     };

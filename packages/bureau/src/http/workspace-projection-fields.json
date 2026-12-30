@@ -607,6 +607,9 @@
   "output:bureau.audit.query": [
     "$|anyOf[0].nextCursor",
     "$|anyOf[0].records",
+    "$|anyOf[0].records[].actedBy",
+    "$|anyOf[0].records[].actedBy.kind",
+    "$|anyOf[0].records[].actedBy.name",
     "$|anyOf[0].records[].detail",
     "$|anyOf[0].records[].detail|anyOf[0].*",
     "$|anyOf[0].records[].principal",

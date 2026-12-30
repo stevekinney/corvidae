@@ -833,4 +833,143 @@ describe('who acted, on a host with several people (COR-3681)', () => {
       'team:grace': { kind: 'self' },
     });
   });
+
+  it('asks the directory once for each other actor of a page, never for the reader or the host', async () => {
+    const { changedBy, read } = await openShared();
+    for (const actor of ['team:ada', 'team:grace', 'team:grace', 'system:host', 'team:ada']) {
+      await changedBy(actor);
+    }
+
+    const page = await read('ada');
+    expect(page.records).toHaveLength(5);
+    expect(page.lookups).toEqual(['team:grace']);
+    expect(page.who['system:host']).toBeUndefined();
+  });
+
+  it('tells someone the directory no longer has from a lookup that failed, and a person without a name', async () => {
+    const { changedBy, read } = await openShared();
+    for (const actor of ['team:gone', 'team:broken', 'team:quiet']) await changedBy(actor);
+
+    const page = await read('ada');
+
+    expect(page.who).toEqual({
+      'team:gone': { kind: 'former' },
+      'team:broken': { kind: 'unknown' },
+      'team:quiet': { kind: 'person' },
+    });
+  });
+
+  it('names a service from the directory, and a person’s own key as that person', async () => {
+    const { changedBy, read } = await openShared();
+    for (const actor of ['api-key:ci', 'api-key:a2a', 'team:ada']) await changedBy(actor);
+
+    expect((await read('grace')).who).toEqual({
+      'api-key:ci': { kind: 'service', name: 'Release bot' },
+      'api-key:a2a': { kind: 'service' },
+      'team:ada': { kind: 'person', name: 'Ada Lovelace' },
+    });
+    // Ada reading with her own key is Ada.
+    expect((await read('ada-key')).who['team:ada']).toEqual({ kind: 'self' });
+  });
+
+  it('gives a member, a service and an A2A key their own records and no other person’s name', async () => {
+    const { opened, read } = await openShared();
+    const readers = [
+      ['bob', 'team:bob'],
+      ['ci', 'api-key:ci'],
+      ['a2a', 'api-key:a2a'],
+    ] as const;
+    for (const [, owner] of readers) {
+      const schedule = await opened.bureau.schedules.create({
+        agentName: 'default',
+        spec: '1h',
+        input: 'tick',
+        principal: owner,
+      });
+      // Someone else acted on what the reader owns.
+      for (const actor of ['team:ada', 'team:gone', owner]) {
+        await opened.bureau.internals.auditTrail!.record({
+          runId: `schedule:${schedule!.id}`,
+          type: 'schedule.note',
+          principal: actor,
+        });
+      }
+    }
+
+    for (const [reader, owner] of readers) {
+      const page = await read(reader, { types: ['schedule.note'] });
+      const before = await opened.bureau.audit.query({ types: ['schedule.note'] }, { owner });
+      expect(page.records.map(({ actedBy: _actedBy, ...record }) => record)).toEqual(
+        before.records.map((record) => ({ ...record })),
+      );
+      expect(page.who).toEqual({
+        'team:ada': { kind: 'unknown' },
+        'team:gone': { kind: 'unknown' },
+        [owner]: { kind: 'self' },
+      });
+      expect(page.lookups).toEqual([]);
+      for (const name of ['Ada Lovelace', 'Grace Hopper', 'Bob Kahn']) {
+        expect(page.text).not.toContain(name);
+      }
+    }
+  });
+
+  it('answers the JSON Lines export without who acted', async () => {
+    const { opened, changedBy } = await openShared();
+    await changedBy('team:grace');
+
+    const answered = await rpc(opened.handler, 'bureau.audit.query', { format: 'jsonl' }, 'ada');
+
+    expect(answered.result!['body']).not.toContain('actedBy');
+    expect(JSON.stringify(answered)).not.toContain('Grace Hopper');
+  });
+
+  it('adds nothing and asks nobody on a host with one person', async () => {
+    const localOwner = {
+      version: 1 as const,
+      workspaceId: 'local-workspace',
+      actorId: 'local-owner',
+      actorKind: 'local' as const,
+      owner: ANONYMOUS_LOCAL_OWNER,
+      membershipRevision: 'local-owner-v1',
+      capabilities: ['workspace:use' as const, 'workspace:manage' as const],
+    };
+    const lookups: string[] = [];
+    const workspace = {
+      workspaceId: 'local-workspace',
+      resolveMembership: async () => localOwner,
+      resolveOwnerMembership: async (owner: string) => {
+        lookups.push(owner);
+        return null;
+      },
+    };
+    const opened = await openBureau({ localAccess: true, handlerOptions: { workspace } });
+    cleanups.push(() => opened.dispose());
+    for (const actor of [ANONYMOUS_LOCAL_OWNER, 'api-key:a2a']) {
+      await opened.bureau.internals.auditTrail!.record({
+        runId: 'provider:anthropic',
+        type: 'provider.disconnected',
+        principal: actor,
+      });
+    }
+    lookups.splice(0);
+
+    const response = await opened.handler(
+      new Request('http://localhost/jsonrpc', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'bureau.audit.query',
+          params: { types: ['provider.disconnected'] },
+        }),
+      }),
+    );
+    const answered = (await response.json()) as RpcBody;
+
+    expect(recordsOf(answered)).toHaveLength(2);
+    expect(JSON.stringify(answered)).not.toContain('actedBy');
+    expect(lookups).toEqual([]);
+  });
 });
