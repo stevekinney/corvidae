@@ -9,6 +9,7 @@ import type {
   SteeringRequestedValue,
 } from '@lostgradient/operative';
 import type { HiddenModel } from './agent-models';
+import type { ApprovalChanges } from './approval-loosening';
 
 /**
  * AB-199 — the caller-facing admission request for {@link BureauContexts.steer}.
@@ -38,6 +39,12 @@ export interface SteeringCommandRequest {
    * it.
    */
   readonly hiddenModels?: HiddenModel;
+  /**
+   * Which `permission-mode` changes the caller may make: `stricter` refuses one that makes the
+   * session ask for less with an `ApprovalLooseningError`, judged on the mode the command would
+   * replace, and nothing is logged. It judges a new command only. Omitted, any.
+   */
+  readonly approvalChanges?: ApprovalChanges | undefined;
   /** Optimistic concurrency against the session's own `configVersion`
    *  (`SteeringDesiredState.configVersion`): present means "reject if
    *  configVersion has moved past this value" (`SteeringCommand.expectedRevision`'s

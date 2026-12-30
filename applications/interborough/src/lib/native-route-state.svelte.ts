@@ -47,6 +47,8 @@ export function bindNativeRouteState(
   let retainedKey: string | undefined;
   let forced = false;
   const removeBefore = registerNavigationHook('before', (event) => {
+    // A Back that only ends the keeping runs no `after`, and the page is at its own address again.
+    if (state.shallow === undefined) retainedKey = undefined;
     if (!forced && !allowsLeaving(event.to.pathname + event.to.search)) event.cancel();
   });
   const removeAfter = registerNavigationHook('after', () => {

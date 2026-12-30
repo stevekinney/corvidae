@@ -21,6 +21,11 @@
  * "expected task state leased". A `completing` record whose digest or token
  * differs is a genuinely different result and is rejected normally.
  *
+ * The `completing` record also keeps the answer (COR-3669), because its Worker may never send it
+ * again: it left, or its access was removed. Once the attempt's lease is over, a sweep or a starting
+ * server submits the kept answer here as the Worker would have ({@link applyAcceptedAnswer} in
+ * `task-accepted-answer.ts`). It takes the same branch, so whichever comes second is a duplicate.
+ *
  * On exhausted retries — specifically when the *second* write
  * (`commitTerminalFromCompleting`) exhausts its CAS retry budget after the
  * record is already durably `completing` — this attempts one best-effort
@@ -91,6 +96,7 @@ import {
 import {
   decodeRemoteTaskRecord,
   taskLedgerKey,
+  type PendingAnswer,
   type RemoteTaskCompleting,
   type RemoteTaskDeadLettered,
   type RemoteTaskTerminal,
@@ -432,15 +438,9 @@ export async function commitTaskLedgerCompletion(
     existing.attemptToken === input.attemptToken &&
     existing.pendingResultDigest === resultDigest;
 
-  if (resuming) {
-    const committed = await commitTerminalFromCompleting(storage, input, resultDigest);
-    if (!committed.ok) {
-      const deadLettered = await attemptDeadLetter(storage, input, resultDigest, committed.reason);
-      return { ...committed, ...(deadLettered !== undefined ? { deadLettered } : {}) };
-    }
-    return { ok: true, disposition: 'applied', completing: existing, terminal: committed.record };
-  }
+  if (resuming) return finishCompletion(storage, input, resultDigest, existing);
 
+  const pendingAnswer = pendingAnswerOf(input);
   const begun = await commitTaskLedgerTransition(
     storage,
     input.operationId,
@@ -449,6 +449,7 @@ export async function commitTaskLedgerCompletion(
         attemptToken: input.attemptToken,
         pendingStatus,
         pendingResultDigest: resultDigest,
+        ...(pendingAnswer === undefined ? {} : { pendingAnswer }),
       }),
     COMPLETION_MAX_ATTEMPTS,
     [],
@@ -457,12 +458,34 @@ export async function commitTaskLedgerCompletion(
     guard,
   );
   if (!begun.ok) return begun;
+  return finishCompletion(storage, input, resultDigest, begun.record);
+}
 
+/** What the accepted record keeps of the answer, or `undefined` when its value isn't JSON. */
+function pendingAnswerOf(input: TaskLedgerCompletionInput): PendingAnswer | undefined {
+  const { value, error } = input;
+  if (value !== undefined && !isJSONValue(value)) return undefined;
+  return {
+    ...(value === undefined ? {} : { value }),
+    ...(error === undefined ? {} : { error }),
+  };
+}
+
+/** The second write, from `completing`, or a dead letter when it can't be made. */
+async function finishCompletion(
+  storage: Storage,
+  input: TaskLedgerCompletionInput,
+  resultDigest: string,
+  completing: RemoteTaskCompleting,
+): Promise<TaskLedgerCompletionResult> {
   const committed = await commitTerminalFromCompleting(storage, input, resultDigest);
-  if (!committed.ok) {
-    const deadLettered = await attemptDeadLetter(storage, input, resultDigest, committed.reason);
-    return { ...committed, ...(deadLettered !== undefined ? { deadLettered } : {}) };
+  if (committed.ok) {
+    return { ok: true, disposition: 'applied', completing, terminal: committed.record };
   }
-
-  return { ok: true, disposition: 'applied', completing: begun.record, terminal: committed.record };
+  // Another writer may have ended the task with this very answer, as a sweep does (COR-3669).
+  const now = decodeRemoteTaskRecord(await storage.get(taskLedgerKey(input.operationId)));
+  const finished = matchIdempotentResubmission(now, input, resultDigest);
+  if (finished !== undefined) return finished;
+  const deadLettered = await attemptDeadLetter(storage, input, resultDigest, committed.reason);
+  return { ...committed, ...(deadLettered !== undefined ? { deadLettered } : {}) };
 }

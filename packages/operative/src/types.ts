@@ -595,6 +595,8 @@ export interface RunAccounting {
   costIncomplete?: true | undefined;
   /** Who the run's model calls bill, sorted and unique. A call that states none adds `unknown`. */
   billing?: ReadonlyArray<NonNullable<TokenUsage['billing']>> | undefined;
+  /** A model call of the run was made on a customer's own computer. */
+  runtime?: TokenUsage['runtime'];
   /** A token count in the run's usage was not stated, so it holds a placeholder. */
   tokensUnstated?: true | undefined;
 }

@@ -135,6 +135,19 @@ export function hasAgentOverrides(overrides: AgentOverrides): boolean {
   return Object.values(overrides).some((value) => value !== undefined);
 }
 
+/**
+ * Whether `overrides` rebuild the agent's toolbox, so that they and the tools' defaults say how each
+ * tool asks. Otherwise the agent's own toolbox does. `limits.steps` and `limits.cost` are not the
+ * toolbox's: only the tools, how they ask, and the tool limit rebuild it.
+ */
+export function rebuildsToolbox(overrides: AgentOverrides): boolean {
+  return (
+    overrides.tools !== undefined ||
+    overrides.approvals !== undefined ||
+    overrides.limits?.tools !== undefined
+  );
+}
+
 const GENERATE_KEYS = ['model', 'models', 'effort'] as const;
 
 /** The name a call reports `configuration` by, and the name it was registered under. */
@@ -277,15 +290,7 @@ export function effectiveCodeAgent(
   }
 
   function toolboxOf(own: AnyToolbox): AnyToolbox {
-    // `limits.steps` and `limits.cost` are not the toolbox's: only the tools, how they ask, and the
-    // tool limit rebuild it.
-    if (
-      overrides.tools === undefined &&
-      overrides.approvals === undefined &&
-      overrides.limits?.tools === undefined
-    ) {
-      return own;
-    }
+    if (!rebuildsToolbox(overrides)) return own;
     const configurations = own.toJSON();
     const ownOf = (name: string) =>
       ownNames.includes(name)

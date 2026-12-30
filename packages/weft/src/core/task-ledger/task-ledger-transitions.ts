@@ -247,11 +247,10 @@ export function renewAttemptLease(
 //    token matches.
 // ---------------------------------------------------------------------------
 
-export type BeginCompletionInput = Readonly<{
-  attemptToken: string;
-  pendingStatus: 'completed' | 'failed';
-  pendingResultDigest: string;
-}>;
+export type BeginCompletionInput = Pick<
+  RemoteTaskCompleting,
+  'attemptToken' | 'pendingStatus' | 'pendingResultDigest' | 'pendingAnswer'
+>;
 
 /**
  * Begin committing an ordinary completed/failed result. Accepts a
@@ -285,6 +284,7 @@ export function beginCompletion(
     state: 'completing',
     pendingStatus: input.pendingStatus,
     pendingResultDigest: input.pendingResultDigest,
+    ...(input.pendingAnswer === undefined ? {} : { pendingAnswer: input.pendingAnswer }),
   };
   return { ok: true, nextRecord };
 }

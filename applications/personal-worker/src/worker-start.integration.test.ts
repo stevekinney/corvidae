@@ -16,13 +16,14 @@ import { describe, expect, test } from 'bun:test';
 import { alterRecords, emptySealingKey, put } from './connection-installation.test-support.ts';
 import { scopeId } from './pairing-controller.test-support.ts';
 import {
-  ANSWER,
   answered,
   billingOf,
   cleanups,
   createWorld,
   ENGINE_KEY,
+  MESSAGES,
   modelOf,
+  OUTPUT,
   PROMPT,
   providers,
   readyWorld,
@@ -75,7 +76,7 @@ function gate() {
   };
 }
 
-const completed = { status: 'completed', dispatched: true, output: { text: ANSWER } };
+const completed = { status: 'completed', dispatched: true, output: OUTPUT };
 const denied = { status: 'denied', dispatched: false };
 const spent = { status: 'quota', dispatched: true };
 const ambiguous = { status: 'ambiguous', dispatched: true };
@@ -164,7 +165,7 @@ for (const provider of providers)
       });
       expect(JSON.stringify(event)).not.toMatch(/charge|cost/i);
 
-      for (const input of [{ prompt: 1 }, { prompt: PROMPT, more: true }, PROMPT, null]) {
+      for (const input of [{ prompt: PROMPT }, { ...MESSAGES, more: true }, PROMPT, null]) {
         const refused = await world.ask(provider, claim, { input });
         expect(await refused.result).toEqual(denied);
       }

@@ -457,19 +457,31 @@ function raceRequestAuthorityValidation(
     if (timer !== undefined) clearTimeoutFunction(timer);
   });
 }
+/** COR-3669 — the grant of a task whose agent takes none of the tools Bureau adds to a run. */
+export const NO_RUN_TOOLS: TaskToolGrant = Object.freeze({
+  humanInput: false,
+  wakeup: false,
+  decide: false,
+});
+/** COR-3669 — `runTools` as an agent carries it (`createAgent({ runTools: false })`), or nothing. */
+export function runToolsField(agent: object | undefined): { readonly runTools?: false } {
+  return agent !== undefined && Reflect.get(agent, 'runTools') === false ? { runTools: false } : {};
+}
 /**
  * COR-1710 — what a task's tool grant offers it. Without a grant (a composition with no settings
- * wired), the options decide, as they did before grants were recorded.
+ * wired), the options decide, as they did before grants were recorded, unless the agent takes none.
  */
 export function grantedTools(
-  grant: TaskToolGrant | undefined,
+  recorded: TaskToolGrant | undefined,
   options: Pick<RuntimeCompositionOptions, 'humanInput' | 'wakeup'>,
+  runTools: false | undefined,
 ): {
   readonly humanInput: boolean;
   readonly inputSchemas: Readonly<Record<string, HumanInputSchema>> | undefined;
   readonly wakeup: boolean;
   readonly decide: boolean;
 } {
+  const grant = recorded ?? (runTools === false ? NO_RUN_TOOLS : undefined);
   if (grant === undefined) {
     return {
       humanInput: humanInputEnabled(options.humanInput),

@@ -32,9 +32,9 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { readSearchPath } from './environment-configuration.ts';
 import { detectHostProfile, inspectPath } from './host-profile.ts';
 import {
-  ANSWER,
   cleanups,
   createWorld,
+  OUTPUT,
   scenario,
   stop,
   type Finished,
@@ -425,7 +425,7 @@ const served = await scenario(async () => {
   expect(world.engine.workers()).toMatchObject([{ buildId: version }]);
   const claim = world.claimOf(worker.seen.output);
   const task = await world.ask('openai', claim);
-  expect(await task.result).toMatchObject({ status: 'completed', output: { text: ANSWER } });
+  expect(await task.result).toMatchObject({ status: 'completed', output: OUTPUT });
   await worker.shows('Receipt ');
   expect(await stop(worker)).toMatchObject({ code: 0 });
   expect(world.requests).toHaveLength(1);

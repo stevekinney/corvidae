@@ -31,6 +31,7 @@ import {
   buildTerminalResolutionWrites,
   tellParkedWorkflow,
 } from './remote-activity-result-bridge.ts';
+import { applyAcceptedAnswer, holdsAnswer, type AcceptedAnswer } from './task-accepted-answer.ts';
 import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
 import { scheduleDelayedDispatch } from './task-dispatch.ts';
 import {
@@ -261,26 +262,38 @@ async function reapRetainedTerminalRecord(
   }
 }
 
+/** An attempt this server ends itself once its deadline has passed. */
+type AttemptWithDeadline = RemoteTaskLeased | RemoteTaskCancelling | AcceptedAnswer;
+
+function hasDeadline(record: RemoteTaskRecord | null): record is AttemptWithDeadline {
+  if (record?.state === 'completing') return holdsAnswer(record);
+  return record?.state === 'leased' || record?.state === 'cancelling';
+}
+
 /**
  * End an attempt whose deadline has passed, or look at it again when it does. An expired lease is
  * requeued or exhausted ({@link reassignOrExpireTask}). A cancellation that got no cooperative
  * `taskResult(status: 'cancelled')` in time (COR-230, acceptance criterion 15) is force-settled with
- * `uncertain: true`, because the server does not know whether the activity actually stopped.
+ * `uncertain: true`, because the server does not know whether the activity actually stopped. An
+ * accepted answer is applied ({@link applyAcceptedAnswer}).
  */
 async function endOverdueAttempt(
   context: ServerContext,
   options: ServeOptions,
-  record: RemoteTaskLeased | RemoteTaskCancelling,
+  record: AttemptWithDeadline,
   now: number,
   cleanupWorkflowIndex: (operationId: string) => void,
 ): Promise<void> {
-  const deadline = record.state === 'leased' ? record.leaseDeadline : record.cancellationDeadline;
+  const deadline =
+    record.state === 'cancelling' ? record.cancellationDeadline : record.leaseDeadline;
   // Also puts back the deadline of an attempt that a write below fails to end.
   watchAttempt(context, record, deadline);
   if (deadline > now) return;
 
   if (record.state === 'leased') {
     await reassignOrExpireTask(context, options, record.operationId, record);
+  } else if (record.state === 'completing') {
+    await applyAcceptedAnswer(context, options, record);
   } else {
     await settleUncertainCancellation(context, options, record);
   }
@@ -352,7 +365,7 @@ export async function scanExpiredTasks(
         const { record } = await readTask(context, options.engine.storage, operationId);
         // Anything else was already resolved or requeued by another path. The deadline can also have
         // moved since the entry was added to the heap, with a heartbeat or a cancellation.
-        if (record?.state === 'leased' || record?.state === 'cancelling') {
+        if (hasDeadline(record)) {
           await endOverdueAttempt(context, options, record, now, cleanupWorkflowIndex);
         }
       } catch (error) {
@@ -401,9 +414,9 @@ async function readTrackedTask(
  * criterion 15) `cancelling` records whose cancellation-deadline heap entry
  * was never tracked or was lost — same causes as the `leased` case, same
  * "ensure it's tracked, or force-settle it if already due" treatment.
- * `completing` and `deadLettered` are left untouched — resolving those is
- * either the worker's redelivered result (`completing`) or explicitly out
- * of this slice's scope.
+ * A `completing` record that holds its answer is applied once its lease is
+ * over ({@link applyAcceptedAnswer}); one that holds only a digest waits for
+ * its Worker to send the answer again. `deadLettered` is left untouched.
  */
 export async function reconcileOrphanedRecords(
   context: ServerContext,
@@ -435,7 +448,7 @@ export async function reconcileOrphanedRecords(
           continue;
         }
         // An attempt whose deadline was never tracked (written by a peer) or was lost (a restart).
-        if (decoded.state !== 'leased' && decoded.state !== 'cancelling') continue;
+        if (!hasDeadline(decoded)) continue;
         if (decoded.state === 'leased' && isTaskHeartbeatStaleForMetrics(decoded, now)) {
           staleHeartbeatCount += 1;
         }

@@ -21,13 +21,15 @@ import {
   SharedStorage,
   type Peer,
   type World,
-  type WorldOptions,
 } from './worker-enrollment.test-support.ts';
 import {
+  changeRow,
   connectedWorker,
+  movedTo,
   PAST_A_LEASE,
   queueTask,
   taskState,
+  withTicks,
 } from './worker-hosts.test-support.ts';
 import {
   announcement,
@@ -40,35 +42,11 @@ import {
   refused,
 } from './worker-presence.test-support.ts';
 
-/** A host whose periodic work a test can start, by the interval it runs at. */
-async function openHost(options: WorldOptions) {
-  const periodic: { every: number; run: () => void }[] = [];
-  const schedule = globalThis.setInterval;
-  const intervals = spyOn(globalThis, 'setInterval').mockImplementation(((
-    run: () => void,
-    every: number,
-    ...rest: unknown[]
-  ) => {
-    periodic.push({ every, run });
-    return schedule(run, every, ...(rest as []));
-  }) as typeof setInterval);
-  try {
-    const world = await createWorld({ solo: true, ...options });
-    return Object.assign(world, {
-      /** Runs what this host does every `every` milliseconds. */
-      tick: (every: number) => {
-        for (const entry of periodic) if (entry.every === every) entry.run();
-      },
-    });
-  } finally {
-    intervals.mockRestore();
-  }
-}
-
 /** A and B, on one storage. */
 async function openPair() {
   const storage = new SharedStorage();
-  return { storage, a: await openHost({ storage }), b: await openHost({ storage }) };
+  const open = () => withTicks(() => createWorld({ solo: true, storage }));
+  return { storage, a: await open(), b: await open() };
 }
 
 /** The hosts of every test. Opening two takes seconds, and a Worker of its own takes none. */
@@ -106,27 +84,6 @@ async function connected(world: World, own: Peer, execute: () => Promise<unknown
   const held = await connectedWorker(world, own, execute);
   cleanups.push(() => held.worker[Symbol.dispose]());
   return held;
-}
-
-async function changeRow(
-  storage: SharedStorage,
-  key: string,
-  change: (row: { record: Record<string, unknown> }) => void,
-): Promise<void> {
-  const row = JSON.parse(new TextDecoder().decode((await storage.get(key))!)) as {
-    record: Record<string, unknown>;
-  };
-  change(row);
-  await storage.put(key, new TextEncoder().encode(JSON.stringify(row)));
-}
-
-/** The same installation, spoken for at `world`, with its stored pairing at that host's address. */
-async function movedTo(world: World, storage: SharedStorage, own: Peer): Promise<Peer> {
-  await changeRow(storage, `${ROWS}pairing:${own.installationId}`, ({ record }) => {
-    record['origin'] = world.origin();
-  });
-  const { installationId, attemptId, key } = own;
-  return Object.assign(peer(world, own.destination().scopeId), { installationId, attemptId, key });
 }
 
 /** The stored presence row of an installation. */

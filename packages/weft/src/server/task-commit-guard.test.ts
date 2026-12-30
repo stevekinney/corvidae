@@ -85,9 +85,10 @@ async function open(storage: MemoryStorage, extra: Partial<ServeOptions> = {}) {
   return { server, sweeps, storage, engine };
 }
 
-function dispatch({ server }: Server): Promise<unknown> {
+function dispatch({ server }: Server, workflowId?: string): Promise<unknown> {
   return server.dispatchTask({
     operationId: TASK,
+    ...(workflowId === undefined ? {} : { workflowId }),
     activityName: 'checkout.charge',
     workflowType: 'checkout',
     input: { amount: 1 },
@@ -307,6 +308,20 @@ describe('a claim over a socket', () => {
         transport: 'websocket',
       },
     ]);
+  });
+
+  it('names the workflow whose Activity the task is, for the claim and for the answer', async () => {
+    const { access, host } = await guarded();
+    const worker = await connect(host);
+    await worker.registered();
+    await dispatch(host, 'order-1');
+    worker.submit(await worker.take(), 'completed');
+    await worker.reply();
+
+    const named = access.asked.map(({ operation, workflowId }) => ({ operation, workflowId }));
+    expect(named[0]).toEqual({ operation: 'claim', workflowId: 'order-1' });
+    expect(named.length).toBeGreaterThan(1);
+    expect(new Set(named.map(({ workflowId }) => workflowId))).toEqual(new Set(['order-1']));
   });
 
   it('that is refused sends nothing, closes the socket, and leaves the task for another', async () => {

@@ -91,9 +91,20 @@
             {...withFooter ? { footer } : {}}
           />
         {:else if kind === 'multi-select'}
-          <MultiSelect id="choices" label="Choices" {items} selectedIds={[]} />
+          <MultiSelect
+            id="choices"
+            label="Choices"
+            {items}
+            selectedIds={[]}
+            filterable={query.get('filterable') === 'yes'}
+          />
         {:else if kind === 'autocomplete'}
-          <Autocomplete id="find" label="Find" suggestionSource={() => options} />
+          <Autocomplete
+            id="find"
+            label="Find"
+            suggestionSource={(typed) =>
+              options.filter(({ label }) => label.toLowerCase().includes(typed.toLowerCase()))}
+          />
         {:else}
           <Select
             id="pick"

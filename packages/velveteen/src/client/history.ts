@@ -41,28 +41,54 @@ export function createHistory() {
     entryKey: newHistoryKey(),
     lineage: newHistoryKey(),
   };
-  // A reload renders the visible URL. Keep the saved entry so traversal
-  // can still reactivate its shallow view.
-  let renderedView = existing ? newHistoryKey() : current.view;
+  // A reload renders the visible URL. For a shallow entry that is another view
+  // than the saved one, which is kept so traversal can still reactivate it. For
+  // any other entry it is the same view, so Back from a shallow entry that was
+  // added to it stays on the page instead of loading it again.
+  let renderedView = existing?.renderedUrl ? newHistoryKey() : current.view;
   if (!existing) history.replaceState({ ...history.state, [key]: current }, "");
   const positions = new Map<number, Position>();
   const save = () => positions.set(current.index, { x: scrollX, y: scrollY });
   addEventListener("scroll", save, { passive: true });
+  // The entry the browser is on. Back and Forward move it before their page has
+  // loaded, so until then it is not `current`, whose page is still shown.
+  let reached = current;
   let reverting = false;
   return {
     save,
     current: () => current,
     isRenderedView: (entry?: HistoryEntry) => entry?.view === renderedView,
+    /** Follows a Back or Forward, whose entry is `pop`; other navigations stay. */
+    follow(pop = reached) {
+      reached = pop;
+    },
+    traversing: () => reached !== current,
+    /**
+     * Whether a navigation that asks to replace does. A shallow one belongs to the
+     * page that is shown. While a Back or Forward is loading, the browser has left
+     * that page's entry, so the shallow one is added and the entry that was reached
+     * is kept, unless the address is the same. A full one always replaces: it is
+     * often the answer to the load, such as a redirect to sign in.
+     */
+    replaces: (
+      url: URL,
+      {
+        replace = false,
+        shallow = false,
+      }: { replace?: boolean; shallow?: boolean },
+    ) =>
+      replace &&
+      (!shallow || reached === current || url.href === location.href),
     pop(value: unknown) {
       const target = read(value);
-      if (reverting && target?.index === current.index) {
+      if (reverting && target?.index === reached.index) {
         reverting = false;
         return null;
       }
       reverting = false;
       return (
         target ?? {
-          index: current.index,
+          index: reached.index,
           view: newHistoryKey(),
           entryKey: newHistoryKey(),
           lineage: newHistoryKey(),
@@ -70,9 +96,9 @@ export function createHistory() {
       );
     },
     revert(target: HistoryEntry) {
-      if (target.index !== current.index) {
+      if (target.index !== reached.index) {
         reverting = true;
-        history.go(current.index - target.index);
+        history.go(reached.index - target.index);
       }
     },
     commit(
@@ -87,15 +113,15 @@ export function createHistory() {
     ) {
       if (options.refresh) return;
       if (options.pop) {
-        current = options.pop;
+        current = reached = options.pop;
         renderedView = current.view;
         return;
       }
       const entry: HistoryEntry = {
-        index: current.index + (options.replace ? 0 : 1),
+        index: reached.index + (options.replace ? 0 : 1),
         view: options.renderedUrl ? renderedView : newHistoryKey(),
-        entryKey: options.replace ? current.entryKey : newHistoryKey(),
-        lineage: current.lineage,
+        entryKey: options.replace ? reached.entryKey : newHistoryKey(),
+        lineage: reached.lineage,
         renderedUrl: options.renderedUrl,
         state: options.state,
       };
@@ -104,7 +130,7 @@ export function createHistory() {
         "",
         url,
       );
-      current = entry;
+      current = reached = entry;
       renderedView = entry.view;
       if (!options.replace) {
         for (const index of positions.keys())
@@ -118,6 +144,8 @@ export function createHistory() {
         noScroll?: boolean;
         keepFocus?: boolean;
         refresh?: boolean;
+        /** What had the focus when the navigation began. */
+        focused?: Element | null;
       },
     ) {
       if (options.refresh) return;
@@ -141,7 +169,15 @@ export function createHistory() {
           else scrollTo({ left: 0, top: 0, behavior: "instant" });
         } else scrollTo({ left: 0, top: 0, behavior: "instant" });
       }
-      if (!options.keepFocus) {
+      // A person can move on while a Back or Forward loads. What they moved to
+      // keeps the focus, or their next key goes nowhere.
+      const { activeElement } = document;
+      const movedOn =
+        options.pop !== undefined &&
+        options.focused !== undefined &&
+        activeElement !== options.focused &&
+        activeElement !== document.body;
+      if (!options.keepFocus && !movedOn) {
         const old = document.body.getAttribute("tabindex");
         document.body.tabIndex = -1;
         document.body.focus({ preventScroll: true });

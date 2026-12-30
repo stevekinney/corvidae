@@ -25,6 +25,8 @@ export const ROWS = 'interborough:worker-enrollment:';
 /** Planted in every key secret a test makes, so a leak is found by one search. */
 export const SECRET_MARKER = 'sk-planted-worker-key';
 export const PROVIDER_MARKER = 'sk-planted-provider-credential';
+/** Begins with the marker above, so the same search finds it. */
+const DELEGATION_MARKER = `${SECRET_MARKER}-that-signs-for-the-host-0123456789`;
 
 type Family = 'scope' | 'principal:' | 'code:' | 'pairing:' | 'position:' | 'presence:';
 
@@ -212,6 +214,8 @@ export type WorldOptions = {
   readonly rows?: Storage;
   /** Everything the host stores is held here, which is two real hosts over one storage. */
   readonly storage?: Storage;
+  /** The workspace of another host, whose runs this one may then take over. */
+  readonly workspaceId?: string;
   readonly apiPrincipal?: () => ApiPrincipal;
   readonly environment?: Readonly<Record<string, string>>;
   readonly host?: Partial<HostOptions>;
@@ -224,12 +228,16 @@ export type WorldOptions = {
 /** One host on a disposable home with a shared workspace: two administrators, a member, a service. */
 export async function createWorld(options: WorldOptions = {}) {
   const home = await mkdtemp(join(tmpdir(), 'interborough-enrollment-'));
+  if (options.workspaceId !== undefined)
+    await writeFile(join(home, 'deployment-id'), `${options.workspaceId}\n`, { mode: 0o600 });
   const bungalow = await openBungalow({
     name: 'interborough',
     environment: { INTERBOROUGH_HOME: home },
   });
   const workspaceId = bungalow.workspaceId;
   await bungalow.deploymentSecrets.write('planted-provider-api-key', PROVIDER_MARKER);
+  // Hosts on one storage sign with one secret, as a remote deployment's do.
+  await bungalow.deploymentSecrets.write('delegation-secret', DELEGATION_MARKER);
   bungalow.close();
   // After the home has its identity, which a home holding anything else is refused.
   const buildDirectory = join(home, 'build');
@@ -431,9 +439,13 @@ export async function createWorld(options: WorldOptions = {}) {
     grants,
     audit,
     storage: () => storage!,
-    /** Closes the host and opens it again on the same home, on the same port unless told. */
-    async restart(on: number = port()): Promise<void> {
+    /**
+     * Closes the host, runs `whileClosed`, and opens it again on the same home, on the same port
+     * unless told.
+     */
+    async restart(on: number = port(), whileClosed?: () => Promise<void>): Promise<void> {
       await running!.close();
+      await whileClosed?.();
       await start(on);
     },
     close,

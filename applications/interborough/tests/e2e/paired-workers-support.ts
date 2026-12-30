@@ -274,7 +274,7 @@ const sectionStates: readonly PairingState[] = [
       await press(page, 'Done');
       await expect(dialog(page)).toHaveCount(0);
     },
-    shows: 'All work runs inside Interborough',
+    shows: 'No other workers connected',
   },
   {
     name: 'section-list',

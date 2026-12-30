@@ -33,6 +33,8 @@ import {
   taskRequestFieldsOf,
 } from '../run-request-validation';
 import { TRY_AGENT_NAME_START, tryToolProblem } from '../agent-try';
+import { NO_RUN_TOOLS } from '../run-request-context';
+import type { SessionAgentRun } from '../runtime-composition-types';
 import type { TaskToolGrant } from '../task-registry';
 import { startedByField } from '../run-starter';
 import type { WorkflowState } from '@lostgradient/weft';
@@ -188,9 +190,11 @@ export function createTaskStart<D extends AgentDefinitions>(
   /**
    * COR-1710, COR-1911 — the tools a task starting now is granted: the settings', less
    * `scheduleWakeup` and `decide` for a tried agent, whatever the settings offer. The admission
-   * record keeps the grant, so the task's recovery offers the same tools.
+   * record keeps the grant, so the task's recovery offers the same tools. An agent that takes none
+   * of them (`runTools: false`, COR-3669) is granted none, tried or not.
    */
-  function toolGrantFor(triedRun: boolean): TaskToolGrant {
+  function toolGrantFor(triedRun: boolean, agent: SessionAgentRun | undefined): TaskToolGrant {
+    if (agent?.runTools === false) return NO_RUN_TOOLS;
     return triedRun ? { ...toolGrantNow(), wakeup: false, decide: false } : toolGrantNow();
   }
 
@@ -272,8 +276,17 @@ export function createTaskStart<D extends AgentDefinitions>(
     const agentName = `${TRY_AGENT_NAME_START}${runtimeServices.identifiers.next('try')}`;
     // Built before it is held: a definition that would not load as a file is refused here with the
     // file's own field-named problem, and nothing exists.
-    const agent = core.fileAgents.files.ephemeral(agentName, definition);
-    core.tryAgents.hold({ name: agentName, agent, definition, owner, contextId });
+    const { files } = core.fileAgents;
+    // Taken before the await: the caller owns the definition.
+    const tried = structuredClone(definition);
+    const agent = files.ephemeral(
+      agentName,
+      tried,
+      tryOptions.approvalChanges === 'stricter'
+        ? { saved: await core.options.savedToolApprovals?.() }
+        : undefined,
+    );
+    core.tryAgents.hold({ name: agentName, agent, definition: tried, owner, contextId });
     try {
       const handle = await startTask(agentName, input, {
         contextId,

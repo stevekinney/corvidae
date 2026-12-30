@@ -833,10 +833,14 @@
     event.preventDefault();
   }
 
-  /** Accessible name of an option: its text lines joined, so a reader hears the reason a row is off. */
+  /**
+   * Accessible name of an option: its pieces joined by a pause, so a reader hears the reason a row
+   * is off. The row draws no comma between them.
+   */
   function optionName(option: ComboboxOption<T>): string | undefined {
     const parts = [
-      option.suffix ? `${option.label}, ${option.suffix}` : option.label,
+      option.label,
+      option.suffix,
       option.code,
       option.description,
       option.meta,
@@ -894,8 +898,8 @@
     <span class="cinder-combobox__option-text">
       <span class="cinder-combobox__option-heading">
         <span class="cinder-combobox__option-label"
-          >{option.label}{#if option.suffix}<span class="cinder-combobox__option-suffix"
-              >{`, ${option.suffix}`}</span
+          >{option.label}{#if option.suffix}{' '}<span class="cinder-combobox__option-suffix"
+              >{option.suffix}</span
             >{/if}</span
         >
         {#if option.code}
