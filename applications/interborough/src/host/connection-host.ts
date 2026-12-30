@@ -123,12 +123,7 @@ export function createHostConnections(options: HostConnectionsOptions) {
       ? {
           mayUse: async (runId: string | undefined) => {
             if (runId === undefined) return false;
-            // Judged twice, the same both times: the reads are several, so whatever changed while
-            // the first was made is seen by the second, and both held at one moment between them.
-            const first = await allowedToShape(runId);
-            if (first === undefined) return false;
-            const second = await allowedToShape(runId);
-            return second !== undefined && second.join('\n') === first.join('\n');
+            return (await readTwice(() => allowedToShape(runId))) !== undefined;
           },
           mayKnow: async (runId: string | undefined) =>
             runId !== undefined && access.mayKnowOf(planId, await runOwner(runId)),
@@ -146,15 +141,36 @@ export function createHostConnections(options: HostConnectionsOptions) {
   };
 
   /**
-   * Run `runId`'s owner and everyone who shaped it or the chat it sends, when they are all known,
-   * somebody is named for the run and each may use the plan now; otherwise `undefined`.
+   * What `read` answers twice, the same both times: its reads are several, so whatever changed while
+   * the first was made is seen by the second, and both held at one moment between them.
    */
-  async function allowedToShape(runId: string): Promise<readonly string[] | undefined> {
+  async function readTwice(
+    read: () => Promise<readonly string[] | undefined>,
+  ): Promise<readonly string[] | undefined> {
+    const first = await read();
+    if (first === undefined) return undefined;
+    const second = await read();
+    return second?.join('\n') === first.join('\n') ? second : undefined;
+  }
+
+  /**
+   * Run `runId`'s owner and everyone who shaped it or the chat it sends, when they are all known
+   * and somebody is named for the run; otherwise `undefined`. Bureau names nobody for a run on a
+   * home with one person, whose work is always the owner's.
+   */
+  async function shapersOf(runId: string): Promise<readonly string[] | undefined> {
     const [shaped, chat] = await Promise.all([contributorsOf(runId), contributorsOfContext(runId)]);
-    if (!shaped.known || !chat.known || shaped.people.length === 0) return undefined;
+    if (!shaped.known || !chat.known) return undefined;
+    if (shared && shaped.people.length === 0) return undefined;
     // No membership resolves from '', so a run nobody owns is refused with everyone else's check.
     const owner = (await runOwner(runId)) ?? '';
-    const everyone = [...new Set([owner, ...shaped.people, ...chat.people])].toSorted();
+    return [...new Set([owner, ...shaped.people, ...chat.people])].toSorted();
+  }
+
+  /** {@link shapersOf}, when each may use the plan now; otherwise `undefined`. */
+  async function allowedToShape(runId: string): Promise<readonly string[] | undefined> {
+    const everyone = await shapersOf(runId);
+    if (everyone === undefined) return undefined;
     return (await access.mayAllUse(planId, everyone)) ? everyone : undefined;
   }
 
@@ -176,6 +192,11 @@ export function createHostConnections(options: HostConnectionsOptions) {
   return {
     access,
     planOptions,
+    /**
+     * Everyone whose work is in a run, its owner included, or `undefined` when that isn't known: a
+     * paired Worker answers only for the person who paired it (COR-3669).
+     */
+    peopleOf: (runId: string) => readTwice(() => shapersOf(runId)),
     /**
      * The catalog rows withheld from a caller: the plan's, from everyone who may not use it. A
      * home with one person withholds nothing.

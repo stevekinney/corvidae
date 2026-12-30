@@ -260,6 +260,8 @@ type HostWorkerEnrollmentOptions = {
   readonly registry: () => WeftServer['registry'] | undefined;
   /** The Bureau's process ID and which others run, or `undefined` while there is no Bureau. */
   readonly processLease: () => BureauInternals['processLease'] | undefined;
+  /** Told that a Worker's session or access changed at this host. */
+  readonly onChange?: () => void;
 };
 
 /**
@@ -274,6 +276,7 @@ export function createHostWorkerEnrollment(options: HostWorkerEnrollmentOptions)
     rowPrefix: `${WORKER_ENROLLMENT_PREFIX}presence:`,
     registry: options.registry,
     processLease: options.processLease,
+    ...(options.onChange === undefined ? {} : { onChange: options.onChange }),
   });
 
   const membership = async (owner: string): Promise<WorkspaceMembership | null> => {
@@ -336,5 +339,6 @@ export function createHostWorkerEnrollment(options: HostWorkerEnrollmentOptions)
     presence,
     access: createWorkerAccess(options.storage),
     connect: workerConnection(enrollment, presence),
+    pairingOf: enrollment.pairingOf,
   };
 }

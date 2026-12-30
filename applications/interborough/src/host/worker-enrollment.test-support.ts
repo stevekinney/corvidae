@@ -212,6 +212,8 @@ export type WorldOptions = {
   readonly rows?: Storage;
   /** Everything the host stores is held here, which is two real hosts over one storage. */
   readonly storage?: Storage;
+  /** The workspace of another host, whose runs this one may then take over. */
+  readonly workspaceId?: string;
   readonly apiPrincipal?: () => ApiPrincipal;
   readonly environment?: Readonly<Record<string, string>>;
   readonly host?: Partial<HostOptions>;
@@ -224,6 +226,8 @@ export type WorldOptions = {
 /** One host on a disposable home with a shared workspace: two administrators, a member, a service. */
 export async function createWorld(options: WorldOptions = {}) {
   const home = await mkdtemp(join(tmpdir(), 'interborough-enrollment-'));
+  if (options.workspaceId !== undefined)
+    await writeFile(join(home, 'deployment-id'), `${options.workspaceId}\n`, { mode: 0o600 });
   const bungalow = await openBungalow({
     name: 'interborough',
     environment: { INTERBOROUGH_HOME: home },
@@ -431,9 +435,13 @@ export async function createWorld(options: WorldOptions = {}) {
     grants,
     audit,
     storage: () => storage!,
-    /** Closes the host and opens it again on the same home, on the same port unless told. */
-    async restart(on: number = port()): Promise<void> {
+    /**
+     * Closes the host, runs `whileClosed`, and opens it again on the same home, on the same port
+     * unless told.
+     */
+    async restart(on: number = port(), whileClosed?: () => Promise<void>): Promise<void> {
       await running!.close();
+      await whileClosed?.();
       await start(on);
     },
     close,

@@ -1,0 +1,170 @@
+/**
+ * COR-3669: an agent's model step on the shipped `corvidae-worker`, as a process on a computer of its
+ * own, through a real host that stops and starts. A second Worker with the same name, Activity and
+ * model runs beside it. What counts is how often the provider was asked.
+ */
+import { modelWorkflowId } from '@lostgradient/bureau';
+import { outcomeOf, rethrow } from '@lostgradient/testing/module-scope-scenario';
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
+import { describe, expect, test } from 'bun:test';
+
+import { openComputers } from './worker-computer.test-support.ts';
+import { barrier, SECRET_MARKER } from './worker-enrollment.test-support.ts';
+import { modelWorld, tasksOf } from './worker-model-step.test-support.ts';
+
+const ANSWER = 'The answer of the Worker.';
+const LOST =
+  'The provider may have answered this, but the answer was lost. Trying again may be charged again.';
+const HOST_KEY = 'sk-planted-key-of-the-host';
+const FIRST_KEY = 'sk-planted-key-of-the-first-worker';
+const SECOND_KEY = 'sk-planted-key-of-the-second-worker';
+
+/** A host whose own OpenAI key is set, and two connected Workers. Steps go to the first. */
+async function open() {
+  const computers = await openComputers();
+  const world = await modelWorld({ environment: { OPENAI_API_KEY: HOST_KEY } });
+  const dispose = async () => {
+    await computers[Symbol.asyncDispose]();
+    await world.close();
+  };
+  try {
+    const first = await computers.computer(world, 'first', FIRST_KEY);
+    const second = await computers.computer(world, 'second', SECOND_KEY);
+    first.chosen();
+    const stepOf = (run: string) => world.host().engine.get(modelWorkflowId(run, 0));
+    /** Holds the provider's next answer until it is released. */
+    const held = () => {
+      const answer = barrier();
+      computers.gate.wait = answer.pause;
+      return answer;
+    };
+    return { ...computers, world, first, second, stepOf, held, [Symbol.asyncDispose]: dispose };
+  } catch (error) {
+    await dispose();
+    throw error;
+  }
+}
+
+// The scenarios start processes, so they run at module scope, where no per-test timeout applies.
+const answered = await outcomeOf(async () => {
+  await using opened = await open();
+  const { world, first, second, asked, printed, stepOf } = opened;
+  await second.run();
+
+  // With its Worker stopped a step waits, and nothing is stored for it (AC4).
+  const run = await world.ask('What is two and two?');
+  await waitUntil(async () => {
+    const task = await world.host().bureau.tasks.get(run);
+    return task?.status === 'working';
+  });
+  expect(await stepOf(run)).toBeNull();
+  expect(await tasksOf(world, run)).toEqual([]);
+  expect(asked).toEqual([]);
+  await first.run();
+  expect(await world.ending(run)).toEqual({ status: 'completed', content: ANSWER });
+  expect(asked).toHaveLength(1);
+
+  // The next message of the chat goes with the instructions and the earlier messages (AC1).
+  const { contextId } = (await world.host().bureau.tasks.get(run))!;
+  await waitUntil(async () => {
+    const chat = await world.host().bureau.contexts.get(contextId);
+    return JSON.stringify(chat).includes(ANSWER);
+  });
+  const next = await world.ask('And three and one?', { contextId });
+  expect(await world.ending(next)).toEqual({ status: 'completed', content: ANSWER });
+  expect(asked).toHaveLength(2);
+  const sent = JSON.stringify(asked[1]!.body);
+  const order = ['Answer in one word.', 'What is two and two?', ANSWER, 'And three and one?'].map(
+    (words) => sent.indexOf(words),
+  );
+  expect(order.every((place) => place >= 0)).toBe(true);
+  // Instructions have a field of their own, whose place in the request says nothing.
+  expect(order.slice(1)).toEqual(order.slice(1).toSorted((one, other) => one - other));
+  // Every call was the first Worker's, with that Worker's own key.
+  expect(new Set(asked.map(({ authorization }) => authorization))).toEqual(
+    new Set([`Bearer ${FIRST_KEY}`]),
+  );
+
+  // No secret is in anything the host stored, said or logged, or that a Worker printed (AC15). The
+  // storage holds the tasks with their headers, the workflows with their history and results, the
+  // events and the runs.
+  const keys = [...(await first.pairingKeys()), ...(await second.pairingKeys())];
+  expect(keys).toHaveLength(2);
+  const stored: string[] = [];
+  for await (const [key, value] of world.storage().scan(''))
+    stored.push(key, Buffer.from(value).toString('latin1'));
+  const everything = [
+    ...stored,
+    ...world.logged,
+    ...printed,
+    JSON.stringify(await world.audit()),
+    JSON.stringify(await world.host().bureau.tasks.get(next)),
+    JSON.stringify(await stepOf(next)),
+    JSON.stringify(await tasksOf(world, next)),
+  ].join('\n');
+  // The search is of the right things.
+  expect(everything).toContain(first.installationId);
+  expect(everything).toContain(ANSWER);
+  // Compared so that a failure names no secret.
+  const planted = [HOST_KEY, FIRST_KEY, SECOND_KEY, SECRET_MARKER, ...keys];
+  expect(planted.map((secret) => everything.includes(secret))).toEqual(planted.map(() => false));
+});
+
+/** The host stops while the provider works, and starts again before or after it has answered. */
+const stoppedDuring = (answersFirst: boolean) =>
+  outcomeOf(async () => {
+    await using opened = await open();
+    const { world, first, asked, stepOf, held } = opened;
+    await first.run();
+    const answer = held();
+    const run = await world.ask();
+    await answer.entered;
+    if (answersFirst) {
+      // The Worker has its answer, and nobody to give it to.
+      await world.restart(undefined, async () => {
+        answer.release();
+        await quietFor(500);
+      });
+    } else {
+      await world.restart();
+      await first.becomes('connected');
+      answer.release();
+    }
+    expect(await world.ending(run)).toEqual({ status: 'completed', content: ANSWER });
+    expect(await stepOf(run)).toMatchObject({ status: 'completed' });
+    expect(asked).toHaveLength(1);
+  });
+const stoppedBefore = await stoppedDuring(false);
+const stoppedAfter = await stoppedDuring(true);
+
+const bothRestarted = await outcomeOf(async () => {
+  await using opened = await open();
+  const { world, first, asked, held } = opened;
+  const running = await first.run();
+  const answer = held();
+  const run = await world.ask();
+  await answer.entered;
+  await world.restart(undefined, async () => {
+    await running.kill();
+    answer.release();
+  });
+  await first.run();
+  expect(await world.ending(run)).toEqual({ status: 'completed', error: LOST });
+  expect(world.codes.at(-1)).toBe('ambiguous');
+  expect(asked).toHaveLength(1);
+});
+
+describe('a model step on the shipped Worker', () => {
+  test('waits for its Worker, is answered by it alone after one request, and shows no secret', () => {
+    rethrow(answered);
+  });
+  test('the host stops during the call and is back before the provider answers', () => {
+    rethrow(stoppedBefore);
+  });
+  test('the host stops during the call and is back after the provider answered', () => {
+    rethrow(stoppedAfter);
+  });
+  test('the host and the Worker both restart during the call, which is not made again', () => {
+    rethrow(bothRestarted);
+  });
+});
