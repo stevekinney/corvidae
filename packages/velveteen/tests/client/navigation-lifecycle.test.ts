@@ -480,6 +480,35 @@ for (const mode of ["development", "production"] as const)
       expect(await page.locator("[data-page]").textContent()).toBe("fast");
     });
 
+    test("after a reload, Back from a shallow entry stays on the page without loading it", async () => {
+      runtime = await startNavigationLifecycleRuntime(mode);
+      browser = await chromium.launch({ headless: true });
+      page = await createPage(browser);
+      const address = `${runtime.basePath}/chat/new`;
+      await page.goto(new URL(address, runtime.server.url).href);
+      await page.waitForFunction(() => Boolean(globalThis.lifecycle));
+      await page.reload();
+      await page.waitForFunction(() => Boolean(globalThis.lifecycle));
+      await page.evaluate(() =>
+        globalThis.lifecycle.goto("/lifecycle-fixture/chat/new?selected=one", {
+          shallow: true,
+        }),
+      );
+      const asked: string[] = [];
+      page.on("request", (request) => asked.push(request.url()));
+      await page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            addEventListener("popstate", resolve, { once: true });
+            history.back();
+          }),
+      );
+      expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(
+        address,
+      );
+      expect(asked).toEqual([]);
+    });
+
     describe("while a Back or Forward is still loading", () => {
       const chat = (id: string) => `/lifecycle-fixture/chat/${id}`;
 

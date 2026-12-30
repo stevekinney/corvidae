@@ -386,17 +386,6 @@ describe('the key the outlet mounts a route under', () => {
     expect(window.history.length).toBe(length);
   });
 
-  test('a kept page whose query alone changed is the same page on the way back', () => {
-    router.navigate('/health/workers');
-    router.navigate('/health/workers?tab=deployments', { keep: true });
-
-    window.history.back();
-    window.dispatchEvent(new PopStateEvent('popstate'));
-
-    expect(router.search.toString()).toBe('');
-    expect(router.viewKey).toBe('/health/workers');
-  });
-
   test('returning to the address a kept page was keyed on is a new page', () => {
     router.navigate('/chats/new');
     router.navigate('/chats/session-1', { replace: true, keep: true });

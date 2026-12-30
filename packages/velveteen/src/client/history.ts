@@ -41,9 +41,11 @@ export function createHistory() {
     entryKey: newHistoryKey(),
     lineage: newHistoryKey(),
   };
-  // A reload renders the visible URL. Keep the saved entry so traversal
-  // can still reactivate its shallow view.
-  let renderedView = existing ? newHistoryKey() : current.view;
+  // A reload renders the visible URL. For a shallow entry that is another view
+  // than the saved one, which is kept so traversal can still reactivate it. For
+  // any other entry it is the same view, so Back from a shallow entry that was
+  // added to it stays on the page instead of loading it again.
+  let renderedView = existing?.renderedUrl ? newHistoryKey() : current.view;
   if (!existing) history.replaceState({ ...history.state, [key]: current }, "");
   const positions = new Map<number, Position>();
   const save = () => positions.set(current.index, { x: scrollX, y: scrollY });
