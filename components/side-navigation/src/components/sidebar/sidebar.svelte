@@ -7,13 +7,18 @@
   import type { SidebarProps } from './sidebar.types.ts';
 
   import { setSidebarContext, type SidebarContextValue } from '../../_internal/sidebar-context.ts';
-  import { lockBodyScroll, pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
+  import {
+    captureFocus,
+    lockBodyScroll,
+    pushEscapeHandler,
+  } from '@lostgradient/foundation/_internal/overlay.ts';
   import { isSimpleCssLength } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import {
     getSequentialFocusTargets,
     restoreFocusTo,
+    trackPressedControl,
   } from '@lostgradient/foundation/utilities/focus.ts';
   import { createFocusTrap } from '@lostgradient/focus-trap/components/focus-trap/index.ts';
   import { SIDEBAR_MOBILE_BREAKPOINT } from './sidebar.constants.ts';
@@ -226,25 +231,22 @@
   }
 
   // Safari focuses no button on a press, so the control that opened the sidebar is remembered.
-  let pressedControl: HTMLElement | null = null;
+  let pressedControls: ReturnType<typeof trackPressedControl> | null = null;
   $effect(() => {
     if (!mobile) return undefined;
-    const remember = (event: MouseEvent) => {
-      if (!(event.target instanceof Element) || element?.contains(event.target)) return;
-      pressedControl = event.target.closest<HTMLElement>('button, [popovertarget]');
-    };
-    document.addEventListener('click', remember, true);
-    return () => document.removeEventListener('click', remember, true);
+    const tracked = trackPressedControl(() => element);
+    pressedControls = tracked;
+    return tracked.release;
   });
 
   $effect(() => {
     const node = element;
     if (!node || !openOnMobile || typeof node.showPopover !== 'function') return undefined;
-    const focused = document.activeElement;
+    const focused = captureFocus();
     const opener =
-      focused instanceof HTMLElement && focused !== document.body && !node.contains(focused)
+      focused !== null && !node.contains(focused)
         ? focused
-        : pressedControl;
+        : (pressedControls?.current()?.control ?? null);
     const releaseScrollLock = lockBodyScroll();
     const releaseInert = makeOutsideInert(node);
     const releaseEscape = pushEscapeHandler((event) => {

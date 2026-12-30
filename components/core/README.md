@@ -213,7 +213,7 @@ Cinder exports a curated product icon vocabulary from `@lostgradient/cinder`, dr
 | Navigation | home `House`, inbox `Inbox`, today `Sun`, search `Search`, settings `Settings`, saved `Bookmark`, map `MapIcon`, list `List`, tasks `ListChecks`, folder `Folder`, people `Users`, library `Library` |
 | Entities | person `User`, project `FolderKanban`, area `Layers`, calendar `CalendarIcon`, place `MapPin`, run `Play`, agent `Bot`, workflow `Workflow`, schedule `CalendarClock`, review `ClipboardCheck` |
 | States | clock `Clock`, check `Check`, warning `TriangleAlert`, offline `WifiOff` |
-| Actions | share `Share`, directions `Navigation`, more `MoreHorizontal`, add `Plus`, filter `Funnel` |
+| Actions | share `Share`, directions `Navigation`, find where I am `LocateFixed`, more `MoreHorizontal`, add `Plus`, filter `Funnel` |
 
 `CalendarIcon` and `MapIcon` carry the suffix so they never shadow the `Calendar` component or the global `Map`. The directions icon, `Navigation`, shares its name with a component, so it comes only from `@lostgradient/cinder/icons`.
 

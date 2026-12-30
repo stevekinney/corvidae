@@ -137,13 +137,14 @@ export class CommandListState {
 
   bindDismissal(options: CommandListDismissalOptions): () => void {
     const releaseEscape = pushEscapeHandler((event?: KeyboardEvent) => {
-      if (!options.isOpen() || event?.key !== 'Escape') return;
+      if (!options.isOpen() || event?.key !== 'Escape') return false;
       // Uniform swallow-at-the-top (CIN-428): consume with both
       // preventDefault() and stopPropagation() so a lower escape-stack
       // overlay never reacts to the same keystroke.
       event.preventDefault();
       event.stopPropagation();
       options.onDismiss(true);
+      return true;
     });
     const handlePointerDown = (event: MouseEvent): void => {
       const target = event.target;

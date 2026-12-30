@@ -11,5 +11,11 @@
   "avoidWhen": [
     { "reason": "Selecting from a constrained list of known options — use combobox instead." }
   ],
-  "related": ["input", "combobox"]
+  "related": ["input", "combobox"],
+  "settableVariables": [
+    {
+      "name": "--cinder-search-field-icon-size",
+      "description": "The size of the leading and clear icons (default: 1rem at every size). Set it on the field or an ancestor; the clear button is then at least 32px wide."
+    }
+  ]
 }

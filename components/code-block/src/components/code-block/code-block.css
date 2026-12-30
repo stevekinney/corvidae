@@ -127,6 +127,25 @@
     white-space: pre;
   }
 
+  /* The filename reads left to right, so on a right-to-left page its own margins are swapped to
+     keep it at the header's start, away from Copy. */
+  .cinder-code-block:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )
+    .cinder-code-block__meta
+    > .cinder-code-block__filename:first-child {
+    margin-inline: auto 0;
+  }
+
+  /* The header's padding is physical too: swapped, so what starts the header stands in line with
+     the code. */
+  .cinder-code-block:not(.cinder-code-block--floating-meta):where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )
+    .cinder-code-block__meta {
+    padding: var(--cinder-space-1) var(--cinder-code-block-padding) 0 var(--cinder-space-1);
+  }
+
   .cinder-code-block__filename-directory,
   .cinder-code-block__filename-stem {
     min-inline-size: 0;
@@ -172,6 +191,11 @@
     border-radius: inherit;
     background: var(--cinder-code-block-background);
     user-select: text;
+    /* Code reads left to right on every page, so it also starts and scrolls from the left. Here
+       rather than in a `dir` attribute, so server HTML saved without one gets it too. */
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: left;
   }
 
   .cinder-code-block__pre,
@@ -540,19 +564,9 @@
     font-variant-numeric: tabular-nums;
     user-select: none;
   }
-  .cinder-code-block--numbered
-    .cinder-code-block__line:where(
-      :not([dir='rtl'], [dir='rtl'] *),
-      [dir='rtl'] [dir='ltr'],
-      [dir='rtl'] [dir='ltr'] *
-    )::before {
+  /* Code reads left to right on every page, so a line starts at its left edge. */
+  .cinder-code-block--numbered .cinder-code-block__line::before {
     left: var(--cinder-code-block-padding);
-  }
-  .cinder-code-block--numbered
-    .cinder-code-block__line:where(
-      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
-    )::before {
-    right: var(--cinder-code-block-padding);
   }
 
   /* A highlighted line (`highlightedLines`) has a tint the width of the scrolling code and a bar at
@@ -586,26 +600,11 @@
     )::after {
     background: var(--_cinder-code-block-theme-text);
   }
-  /* Physical edges by direction: Bun lowers a logical one to `:lang()` lists. */
-  .cinder-code-block__line--highlighted:where(
-      :not([dir='rtl'], [dir='rtl'] *),
-      [dir='rtl'] [dir='ltr'],
-      [dir='rtl'] [dir='ltr'] *
-    )::after,
-  .cinder-code-block__annotation--highlighted:where(
-      :not([dir='rtl'], [dir='rtl'] *),
-      [dir='rtl'] [dir='ltr'],
-      [dir='rtl'] [dir='ltr'] *
-    )::after {
+  /* The code's left edge on every page; physical, because Bun lowers a logical one to `:lang()`
+     lists. */
+  .cinder-code-block__line--highlighted::after,
+  .cinder-code-block__annotation--highlighted::after {
     left: 0;
-  }
-  .cinder-code-block__line--highlighted:where(
-      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
-    )::after,
-  .cinder-code-block__annotation--highlighted:where(
-      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
-    )::after {
-    right: 0;
   }
 
   @media (forced-colors: active) {
@@ -958,6 +957,9 @@
     );
 
     position: relative;
+    /* A floating block has no header bar: the button, label and status stand at the code's right
+     * edge on every page, where the code never starts. */
+    direction: ltr;
 
     /* The strip behind the copy button is the code's own surface, so no tinted column shows
      * where the button sits. */
@@ -991,8 +993,8 @@
    * scrolls, so every row gives up the rail. */
   .cinder-code-block--floating-meta:not(.cinder-code-block--wrap):has(> .cinder-code-block__meta)
     .cinder-code-block__viewport {
-    scroll-padding-inline-end: var(--_cinder-code-block-float-reserve);
-    margin-inline-end: var(--_cinder-code-block-float-reserve);
+    scroll-padding-right: var(--_cinder-code-block-float-reserve);
+    margin-right: var(--_cinder-code-block-float-reserve);
   }
 
   /* A wrapping block keeps the whole width for every row but the first. The button sits beside the
@@ -1004,7 +1006,7 @@
   .cinder-code-block--floating-meta.cinder-code-block--wrap:has(> .cinder-code-block__meta)
     .cinder-code-block__viewport::before {
     content: '';
-    float: inline-end;
+    float: right;
     inline-size: var(--_cinder-code-block-float-reserve);
     block-size: var(--_cinder-code-block-first-line-centre);
   }
@@ -1049,8 +1051,8 @@
     )
     > .cinder-code-block__viewport {
     grid-area: 1 / 1;
-    scroll-padding-inline-end: 0;
-    margin-inline-end: 0;
+    scroll-padding-right: 0;
+    margin-right: 0;
   }
 
   /* The end cue. The shared fade is a sticky pseudo-element of the scroller with a width and no
@@ -1069,26 +1071,10 @@
     );
   }
 
-  /* The gradient follows the explicit inline direction, as the shared fade's does. */
-  .cinder-code-block__viewport[data-cinder-overflows-inline-end]:is(
-      [dir='rtl'],
-      [dir='rtl'] *
-    ):where(:not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)) {
-    mask-image: linear-gradient(
-      to left,
-      black calc(100% - var(--cinder-space-16)),
-      transparent 100%
-    );
-  }
-
   /* The viewport is the focusable element and its ring is drawn inside its own box (an inset
    * shadow, an outline in forced colours): a mask would fade the ring's end edge with the code. A
    * focused block shows its whole ring, so the cue gives way while it has focus. */
-  .cinder-code-block__viewport[data-cinder-overflows-inline-end]:focus-visible,
-  .cinder-code-block__viewport[data-cinder-overflows-inline-end]:is(
-      [dir='rtl'],
-      [dir='rtl'] *
-    ):where(:not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)):focus-visible {
+  .cinder-code-block__viewport[data-cinder-overflows-inline-end]:focus-visible {
     mask-image: none;
   }
 
@@ -1102,20 +1088,7 @@
      * past the shell, which intentionally leaves that interactive edge unclipped. */
     padding: 0 var(--_cinder-code-block-float-inset);
     transform: translateY(-50%);
-  }
-  .cinder-code-block--floating-meta
-    .cinder-code-block__meta:where(
-      :not([dir='rtl'], [dir='rtl'] *),
-      [dir='rtl'] [dir='ltr'],
-      [dir='rtl'] [dir='ltr'] *
-    ) {
     right: 0;
-  }
-  .cinder-code-block--floating-meta
-    .cinder-code-block__meta:where(
-      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
-    ) {
-    left: 0;
   }
 
   /* Copy is transparent at rest, like the message actions; only hover and focus paint it. */

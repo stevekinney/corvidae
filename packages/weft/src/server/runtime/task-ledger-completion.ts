@@ -77,7 +77,11 @@ import { TaskResultDeadLetteredEvent } from '../../core/events.ts';
 import { tagWorkflowEventGeneration } from '../../core/events/workflow-event-generation.ts';
 import { isJSONValue } from '../../core/json.ts';
 import { buildCurrentAttemptDispositionWrites } from '../../core/task-ledger/task-attempt-runtime.ts';
-import { commitTaskLedgerTransition } from '../../core/task-ledger/task-ledger-runtime.ts';
+import {
+  commitTaskLedgerTransition,
+  type GuardedTask,
+  type TaskLedgerCommitGuard,
+} from '../../core/task-ledger/task-ledger-runtime.ts';
 import {
   beginCompletion,
   commitCancellation,
@@ -145,6 +149,8 @@ export type TaskLedgerCompletionResult =
       /** Present only for the `matchIdempotentResubmission` conflict branch — see {@link TaskLedgerCompletionFailureReason}. */
       reasonCode?: TaskLedgerCompletionFailureReason;
       deadLettered?: RemoteTaskDeadLettered;
+      /** Present when `guard` kept the answer out: the task is as it was. */
+      guarded?: GuardedTask;
     }>;
 
 /** Content digest of the pending result — computed once and proven to match by `commitTerminalResult`. */
@@ -388,9 +394,14 @@ function matchIdempotentResubmission(
   return undefined;
 }
 
+/**
+ * `guard` is asked where an answer is accepted, which is the write to `completing` alone. A
+ * recorded cancellation and a repeat of an accepted answer never reach that write.
+ */
 export async function commitTaskLedgerCompletion(
   storage: Storage,
   input: TaskLedgerCompletionInput,
+  guard?: TaskLedgerCommitGuard,
 ): Promise<TaskLedgerCompletionResult> {
   const existing = decodeRemoteTaskRecord(await storage.get(taskLedgerKey(input.operationId)));
 
@@ -440,6 +451,10 @@ export async function commitTaskLedgerCompletion(
         pendingResultDigest: resultDigest,
       }),
     COMPLETION_MAX_ATTEMPTS,
+    [],
+    undefined,
+    undefined,
+    guard,
   );
   if (!begun.ok) return begun;
 

@@ -176,7 +176,11 @@ The `origin` is always this host's loopback address, `http://127.0.0.1:<port>`, 
 
 Each paired Worker has a task queue of its own, `worker-<installationId>`, and every queue of that shape is reserved. Only the WebSocket `/v1/tasks/worker-<installationId>/stream` reaches one, on loopback, with the pairing key in `Authorization` and its identifier in `X-Corvidae-Key-Id`. The host checks the key itself and Weft never sees it. Nobody else can poll, heartbeat, submit a result or register there, the operator included, and nobody can register under a paired installation's identifier on another queue.
 
-Removing access closes that Worker's socket before the operation answers. A modified Worker on the same machine can still connect to the other queues anonymously, as any local process can.
+Several hosts on one storage share their pairings: removing access at any of them ends the Worker's work at all of them. Removing access closes that Worker's sockets at this host before the operation answers. Another host closes its own when it next has work for the Worker or an answer from it, and the Worker's own check ends it within about a minute.
+
+A task can start about a minute late when it comes from another host than the one its Worker is connected to. Another host shows a Worker that is draining as connected. A program that registered an identifier at another host before the Worker was paired keeps it there until it disconnects. It never reaches the Worker's queue.
+
+A modified Worker on the same machine can still connect to the other queues anonymously, as any local process can.
 
 ## Hosted behind Cloudflare Access
 

@@ -5831,6 +5831,10 @@ async function constructBureau<const D extends AgentDefinitions>(
       sessionStore: runtime.sessionStore,
       pendingScheduledTaintCount: () => runtime.pendingScheduledTaintCount(),
       kv: runtime.kv,
+      processLease: {
+        processId: processLease.processId,
+        isLive: (processId) => processLease.isLive(processId),
+      },
       get auditTrail(): AuditTrail | undefined {
         return auditTrailInstance;
       },

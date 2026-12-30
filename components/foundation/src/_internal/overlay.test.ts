@@ -51,6 +51,52 @@ describe('escape stack', () => {
     expect(calls).toEqual(['B', 'A']);
   });
 
+  test('claims the key for a handler unless the browser or the handler keeps it', () => {
+    const press = (): boolean => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    const releaseCloses = pushEscapeHandler(() => {});
+    expect(press()).toBe(true);
+
+    const releaseDialog = pushEscapeHandler(() => {}, { leavesKeyToBrowser: true });
+    expect(press()).toBe(false);
+    releaseDialog();
+
+    const releaseIdle = pushEscapeHandler(() => false);
+    expect(press()).toBe(false);
+    releaseIdle();
+    releaseCloses();
+  });
+
+  // The Escape that ends or cancels an input method's composition is that method's own.
+  test.each([
+    ['isComposing', { isComposing: true }],
+    ['key code 229', { keyCode: 229 }],
+  ])('leaves a composing Escape unclaimed (%s)', (_name, composing) => {
+    const release = pushEscapeHandler(() => {});
+    const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    for (const [property, value] of Object.entries(composing)) {
+      Object.defineProperty(event, property, { value });
+    }
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    release();
+  });
+
+  test('releasing one entry leaves another with the same handler', () => {
+    const handler = () => {};
+    const releaseFirst = pushEscapeHandler(handler, { leavesKeyToBrowser: true });
+    const releaseSecond = pushEscapeHandler(handler);
+    releaseFirst();
+    const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    releaseSecond();
+  });
+
   test('release is idempotent', () => {
     const release = pushEscapeHandler(() => {});
     release();
@@ -159,6 +205,18 @@ describe('focus capture/restore', () => {
     expect(captured).toBe(button);
 
     button.remove();
+  });
+
+  test('captureFocus passes over a place focused only because an overlay closed', () => {
+    const list = document.createElement('ul');
+    list.setAttribute('tabindex', '-1');
+    list.setAttribute('data-cinder-focus-return', '');
+    document.body.appendChild(list);
+    list.focus();
+
+    expect(captureFocus()).toBeNull();
+
+    list.remove();
   });
 
   test('captureFocus returns null when focus is on the body', () => {
