@@ -355,7 +355,8 @@ async function play(seed: number, script?: readonly string[]) {
         !bureau.rows.some((row) => row['content'] === message.content)
       )
         stoppedUnstarted.add(textOf(message.content));
-    return page.adapter.stopGenerating?.();
+    // The page stops its one run, whichever row the button is under.
+    return page.adapter.stopGenerating?.('');
   };
   /** The first step after which one of the two rules did not hold. */
   let broken: string | undefined;
