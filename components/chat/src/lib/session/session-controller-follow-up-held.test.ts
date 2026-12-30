@@ -69,7 +69,9 @@ describe('a message held until the host is ready', () => {
     const hidden = harness.controller.sendHiddenMessage();
     await settle();
 
-    await expect(harness.controller.sendHeld(id)).rejects.toThrow('already running');
+    const refused = await harness.controller.sendHeld(id).catch((error: unknown) => error);
+
+    expect(String(refused)).toContain('already running');
 
     expect(harness.controller.isHeld(id)).toBe(true);
     expect(status()).toBe('sending');
