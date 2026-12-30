@@ -193,6 +193,9 @@ export function keepPinnedThroughResize(
     const layout = layoutNow();
     const browsers = !touched && leftIn !== undefined && layout !== leftIn && top > restingTop;
     leftIn = layout;
+    // A move back toward the start, by a key that moves focus too, leaves what was pressed: its
+    // output is not to be brought into view after that.
+    if (top < restingTop - REST_TOLERANCE) opened = null;
     if (fitsWhole()) following = true;
     else if (Math.abs(top - restingTop) > REST_TOLERANCE && !(browsers && following)) {
       following = atRest();
