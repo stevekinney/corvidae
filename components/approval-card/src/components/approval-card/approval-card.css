@@ -733,6 +733,31 @@
     gap: var(--cinder-space-1);
   }
 
+  /* The card's own disclosures are `<details>`, which add no box: the summary and the region lay
+     out in their wrapper as a button and its region did. A browser without `::details-content`
+     keeps the `<details>` box, which holds the two in the same order. */
+  .cinder-approval-card__disclosure > summary {
+    list-style: none;
+    /* A quick second press toggles; it selects none of the words, as on a button. */
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .cinder-approval-card__disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  @supports selector(::details-content) {
+    .cinder-approval-card__disclosure {
+      display: contents;
+    }
+
+    /* A closed region takes no room, and no gap. */
+    .cinder-approval-card__disclosure:not([open])::details-content {
+      position: absolute;
+    }
+  }
+
   .cinder-approval-card__input-toggle:not(.cinder-disclosure-trigger) {
     appearance: none;
     display: flex;
@@ -784,16 +809,16 @@
     transition: transform var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
-  .cinder-approval-card__input-toggle:not(.cinder-disclosure-trigger) svg[data-cinder-open] {
+  .cinder-approval-card__disclosure[open] > .cinder-approval-card__input-toggle svg {
     transform: rotate(90deg);
   }
 
   /* A collapsed disclosure points toward the inline end, so RTL mirrors it. */
-  .cinder-approval-card__input-toggle:not(.cinder-disclosure-trigger):is(
-      [dir='rtl'],
-      [dir='rtl'] *
-    ):where(:not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *))
-    svg:not([data-cinder-open]),
+  .cinder-approval-card__disclosure:not([open])
+    > .cinder-approval-card__input-toggle:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )
+    svg,
   .cinder-approval-card:has(
       :is(
           .cinder-approval-card__title,
@@ -803,17 +828,13 @@
           :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
         )
     )
-    :is(
-      .cinder-approval-card__input-toggle:not(.cinder-disclosure-trigger),
-      .cinder-approval-card__said-toggle
-    )
-    svg:not([data-cinder-open]),
+    .cinder-approval-card__disclosure:not([open])
+    > :is(.cinder-approval-card__input-toggle, .cinder-approval-card__said-toggle)
+    svg,
   .cinder-approval-card[dir='rtl']
-    :is(
-      .cinder-approval-card__input-toggle:not(.cinder-disclosure-trigger),
-      .cinder-approval-card__said-toggle
-    )
-    svg:not([data-cinder-open]) {
+    .cinder-approval-card__disclosure:not([open])
+    > :is(.cinder-approval-card__input-toggle, .cinder-approval-card__said-toggle)
+    svg {
     transform: scaleX(-1);
   }
 
@@ -888,10 +909,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-1);
-  }
-
-  .cinder-approval-card__row-input[hidden] {
-    display: none;
   }
 
   .cinder-approval-card__note {
@@ -1431,7 +1448,8 @@
   }
 
   .cinder-approval-card[data-cinder-auto-rtl]
-    .cinder-approval-card__input-toggle[aria-expanded='false']
+    .cinder-disclosure-trigger__details:not([open])
+    > .cinder-approval-card__input-toggle
     .cinder-disclosure-trigger__chevron {
     transform: scaleX(-1);
   }
@@ -1592,10 +1610,6 @@
     text-align: start;
   }
 
-  .cinder-approval-card__why-body[hidden] {
-    display: none;
-  }
-
   /* The retained receipt: what was approved, who decided where and when, and the details a
      disclosure away. */
   .cinder-approval-card__receipt {
@@ -1609,10 +1623,6 @@
     flex-direction: column;
     gap: var(--cinder-space-2);
     padding-block-start: var(--cinder-space-2);
-  }
-
-  .cinder-approval-card__receipt-details[hidden] {
-    display: none;
   }
 
   /* ----------------------------------------
@@ -1755,7 +1765,7 @@
     transition: transform var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
-  .cinder-approval-card__said-toggle svg[data-cinder-open] {
+  .cinder-approval-card__disclosure[open] > .cinder-approval-card__said-toggle svg {
     transform: rotate(90deg);
   }
 
@@ -1773,7 +1783,7 @@
     white-space: nowrap;
   }
 
-  .cinder-approval-card__said-text[data-cinder-open] {
+  .cinder-approval-card__disclosure[open] .cinder-approval-card__said-text {
     overflow: visible;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -2127,6 +2137,13 @@
   @media (forced-colors: active) {
     .cinder-approval-card__risk-icon {
       color: CanvasText;
+    }
+
+    /* A `<summary>`'s words are painted as a link's here; they read as the button's they were.
+       The doubled class outranks each word's own token color. */
+    .cinder-approval-card.cinder-approval-card details > summary,
+    .cinder-approval-card.cinder-approval-card details > summary * {
+      color: ButtonText;
     }
 
     .cinder-approval-card__risk-icon:focus-visible,

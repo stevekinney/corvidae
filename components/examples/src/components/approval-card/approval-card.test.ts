@@ -519,7 +519,7 @@ describe('ApprovalCard', () => {
       }),
     });
     expect(container.querySelector('.cinder-json-viewer')).toBeNull();
-    await fireEvent.click(getByRole('button', { name: /^Arguments/ }));
+    await fireEvent.click(summaryNamed(container, /^Arguments/));
     await fireEvent.click(getByRole('radio', { name: 'JSON' }));
     expect(container.querySelector('.cinder-json-viewer')).not.toBeNull();
     expect(container.textContent).toContain('"1"');
@@ -821,7 +821,7 @@ describe('ApprovalCard', () => {
         }),
       });
 
-      await fireEvent.click(getByRole('button', { name: /^Arguments/ }));
+      await fireEvent.click(summaryNamed(container, /^Arguments/));
       await fireEvent.click(getByRole('radio', { name: 'JSON' }));
       const viewer = container.querySelector('.cinder-json-viewer');
       expect(viewer?.textContent).toContain('"--force"');
@@ -953,13 +953,13 @@ describe('ApprovalCard', () => {
   });
 
   test('renders environment names as plain text without leaking supplied values', async () => {
-    const { container, getByRole } = render(ApprovalCard, {
+    const { container } = render(ApprovalCard, {
       ...approvalCardProps({
         env: ['DATABASE_URL=postgres://fake-secret-value', 'ANTHROPIC_API_KEY'],
       }),
     });
 
-    await fireEvent.click(getByRole('button', { name: 'Details' }));
+    await fireEvent.click(summaryNamed(container, /^Details$/));
 
     expect(container.textContent).toContain('DATABASE_URL');
     expect(container.textContent).toContain('ANTHROPIC_API_KEY');
@@ -973,7 +973,7 @@ describe('ApprovalCard', () => {
   });
 
   test('deduplicates sanitized environment names', async () => {
-    const { container, getByRole } = render(ApprovalCard, {
+    const { container } = render(ApprovalCard, {
       ...approvalCardProps({
         env: [
           'DATABASE_URL=postgres://fake-secret-value',
@@ -983,7 +983,7 @@ describe('ApprovalCard', () => {
       }),
     });
 
-    await fireEvent.click(getByRole('button', { name: 'Details' }));
+    await fireEvent.click(summaryNamed(container, /^Details$/));
 
     const items = Array.from(
       container.querySelectorAll('.cinder-approval-card__environment-list li'),
@@ -1078,17 +1078,15 @@ describe('ApprovalCard', () => {
   });
 
   test('collapses sandbox, environment, and request metadata into one Details disclosure', async () => {
-    const { container, getByRole } = render(ApprovalCard, { ...approvalCardProps() });
+    const { container } = render(ApprovalCard, { ...approvalCardProps() });
 
-    const trigger = getByRole('button', { name: 'Details' });
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    expect(container.textContent).not.toContain('/workspace/project');
-    expect(container.textContent).not.toContain('DATABASE_URL');
-    expect(container.textContent).not.toContain('policy-2026-06');
+    const trigger = summaryNamed(container, /^Details$/);
+    // The details are served inside the closed `<details>`, so a page with no script can open them.
+    expect(isOpen(trigger)).toBe(false);
 
     await fireEvent.click(trigger);
 
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(isOpen(trigger)).toBe(true);
     expect(container.textContent).toContain('/workspace/project');
     expect(container.textContent).toContain('workspace-write');
     expect(container.textContent).toContain('DATABASE_URL');
@@ -1320,6 +1318,23 @@ function refundRow(overrides: RowOverrides = {}): ApprovalCardProps {
   ) as ApprovalCardProps;
 }
 
+/** The `<summary>` whose words match, or null. A summary has no `button` role to query. */
+function querySummary(container: Element, name: RegExp): HTMLElement | null {
+  const summaries = [...container.querySelectorAll('summary')];
+  return summaries.find((summary) => name.test(squash(summary.textContent))) ?? null;
+}
+
+function summaryNamed(container: Element, name: RegExp): HTMLElement {
+  const summary = querySummary(container, name);
+  if (summary === null) throw new Error(`Expected a disclosure named ${name}.`);
+  return summary;
+}
+
+/** Whether the `<details>` a summary belongs to is open. */
+function isOpen(summary: HTMLElement): boolean {
+  return (summary.parentElement as HTMLDetailsElement).open;
+}
+
 function squash(text: string | null | undefined): string {
   return (text ?? '').replace(/\s+/g, ' ').trim();
 }
@@ -1339,8 +1354,8 @@ describe('ApprovalCard card layout anatomy', () => {
       container.querySelector('.cinder-approval-card__body'),
       HTMLElement,
     );
-    const argumentsToggle = getByRole('button', { name: /^Arguments/ });
-    const detailsToggle = getByRole('button', { name: 'Details' });
+    const argumentsToggle = summaryNamed(container, /^Arguments/);
+    const detailsToggle = summaryNamed(container, /^Details$/);
     const order = [
       body.querySelector('.cinder-approval-card__header'),
       body.querySelector('.cinder-code-block'),
@@ -1360,22 +1375,15 @@ describe('ApprovalCard card layout anatomy', () => {
     }
 
     // Both disclosures start closed: the summary line shows, the inspector and the details wait.
-    expect(argumentsToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(isOpen(argumentsToggle)).toBe(false);
     // The title already names the tool, so the closed line does not say it again.
     expect(squash(argumentsToggle.textContent)).toBe('Arguments Dry run No Retries 1');
-    const argumentsRegion = requiredInstance(
-      document.getElementById(argumentsToggle.getAttribute('aria-controls') ?? ''),
-      HTMLElement,
-    );
-    expect(argumentsRegion.hidden).toBe(true);
-    expect(detailsToggle.getAttribute('aria-expanded')).toBe('false');
-    expect(container.textContent).not.toContain('policy-2026-06');
+    expect(isOpen(detailsToggle)).toBe(false);
     // Flat lines in the card, not a bordered box inside it.
     expect(container.querySelector('.cinder-collapsible')).toBeNull();
 
     await fireEvent.click(argumentsToggle);
-    expect(argumentsToggle.getAttribute('aria-expanded')).toBe('true');
-    expect(argumentsRegion.hidden).toBe(false);
+    expect(isOpen(argumentsToggle)).toBe(true);
     // The inspector it opens keeps the tool's name for its copy button.
     expect(getByRole('button', { name: 'Copy deploy-cloud arguments' })).not.toBeNull();
   });
@@ -1550,18 +1558,12 @@ describe('ApprovalCard row layout', () => {
       'Sends $42.00 back to the original card',
     );
     // Input begins closed, then opens to the same short, labelled facts the person signs off on.
-    const inputToggle = getByRole('button', { name: 'Input' });
-    const inputId = inputToggle.getAttribute('aria-controls');
-    if (inputId === null) throw new Error('Input disclosure must name its controlled group.');
-    const input = container.querySelector<HTMLElement>(`[id="${inputId}"]`);
-    if (input === null) throw new Error('Input disclosure must control its input group.');
-
-    expect(inputToggle.getAttribute('aria-expanded')).toBe('false');
-    expect(input.id).toBe(inputId);
-    expect(input.hasAttribute('hidden')).toBe(true);
+    const inputToggle = summaryNamed(container, /^Input$/);
+    const input = inputGroup(container);
+    expect(inputToggle.parentElement?.contains(input)).toBe(true);
+    expect(isOpen(inputToggle)).toBe(false);
     await fireEvent.click(inputToggle);
-    expect(inputToggle.getAttribute('aria-expanded')).toBe('true');
-    expect(input.hidden).toBe(false);
+    expect(isOpen(inputToggle)).toBe(true);
     expect(getByRole('group', { name: 'Input' })).toBe(input);
     expect(
       [...input.querySelectorAll('.cinder-description-list__row')].map((row) =>
@@ -1830,7 +1832,7 @@ describe('ApprovalCard row layout', () => {
       props: refundRow({ id: 'long-row', operation: { kind: 'other', argsPreview } }),
     });
     const input = inputGroup(container);
-    await fireEvent.click(getByRole('button', { name: 'Input' }));
+    await fireEvent.click(summaryNamed(container, /^Input$/));
     const toggle = getByRole('button', { name: 'Show all 9' });
     const rest = requiredInstance(input.querySelector('#long-row-input-rest'), HTMLElement);
 
@@ -2210,7 +2212,7 @@ describe('ApprovalCard row layout', () => {
     );
     expect(queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(queryByRole('button', { name: 'Deny' })).toBeNull();
-    expect(queryByRole('button', { name: 'Input' })).not.toBeNull();
+    expect(querySummary(container, /^Input$/)).not.toBeNull();
     expect(container.querySelector('.cinder-status-dot')).toBeNull();
     expect(container.querySelector('.cinder-approval-card__consequence')).toBeNull();
   });
@@ -2623,13 +2625,13 @@ describe('ApprovalCard answers in flight, failed and read-only', () => {
       });
 
       test('inputLabel renames the Input block', () => {
-        const { container, getByRole } = render(ApprovalCard, {
+        const { container } = render(ApprovalCard, {
           props: refundRow({ layout, inputLabel: 'Runs with' }),
         });
         // The row's Input disclosure is closed but retains the label on its controlled group; the
         // card and the detail page write the label on their arguments block.
         if (layout === 'row') {
-          expect(getByRole('button', { name: 'Runs with' })).not.toBeNull();
+          expect(querySummary(container, /^Runs with$/)).not.toBeNull();
           expect(inputGroup(container).getAttribute('aria-label')).toBe('Runs with');
         } else expect(container.textContent).toContain('Runs with');
       });
@@ -2722,7 +2724,7 @@ describe('ApprovalCard detail layout', () => {
   });
 
   test('has no Details disclosure and renames the eyebrow, the prefixes and the Input block', () => {
-    const { container, getByText, queryByRole } = render(ApprovalCard, {
+    const { container, getByText } = render(ApprovalCard, {
       props: detailProps({
         eyebrow: 'Approval',
         sourcePrefix: 'From',
@@ -2731,7 +2733,7 @@ describe('ApprovalCard detail layout', () => {
       }),
     });
 
-    expect(queryByRole('button', { name: 'Details' })).toBeNull();
+    expect(querySummary(container, /^Details$/)).toBeNull();
     expect(getByText('Approval')).toBeTruthy();
     expect(
       squash(container.querySelector('.cinder-approval-card__detail-ask')?.textContent),
@@ -2935,11 +2937,11 @@ describe('ApprovalCard line wrapping', () => {
 
 describe('ApprovalCard view', () => {
   test('shows the JSON view of its input when view is json', async () => {
-    const { container, getByRole } = render(ApprovalCard, {
+    const { container } = render(ApprovalCard, {
       props: refundRow({ layout: 'card', view: 'json' }),
     });
 
-    await fireEvent.click(getByRole('button', { name: /^Arguments/ }));
+    await fireEvent.click(summaryNamed(container, /^Arguments/));
 
     expect(container.querySelector('.cinder-payload-inspector')?.textContent).toContain('orderId');
   });
@@ -3071,19 +3073,17 @@ describe('ApprovalCard detail links and what the source said', () => {
 
   test('what the source said is a collapsed line that opens in place to the whole text', async () => {
     const said = 'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged.';
-    const { container, getByRole } = render(ApprovalCard, { props: detail({ said }) });
+    const { container } = render(ApprovalCard, { props: detail({ said }) });
 
-    const toggle = getByRole('button', { name: /^Tool runner said/ });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    const toggle = summaryNamed(container, /^Tool runner said/);
+    expect(isOpen(toggle)).toBe(false);
     const text = container.querySelector('.cinder-approval-card__said-text') as HTMLElement;
     expect(text.textContent).toBe(said);
-    expect(text.hasAttribute('data-cinder-open')).toBe(false);
 
     await fireEvent.click(toggle);
 
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(text.hasAttribute('data-cinder-open')).toBe(true);
-    expect(toggle.getAttribute('aria-controls')).toBe(text.id);
+    expect(isOpen(toggle)).toBe(true);
+    expect(toggle.parentElement?.contains(text)).toBe(true);
     const ask = container.querySelector('.cinder-approval-card__detail-ask') as HTMLElement;
     const tool = container.querySelector('.cinder-approval-card__detail-tool') as HTMLElement;
     const line = container.querySelector('.cinder-approval-card__said') as HTMLElement;
@@ -3125,13 +3125,13 @@ describe('ApprovalCard Details disclosure', () => {
     const bare = render(ApprovalCard, {
       props: refundRow({ layout: 'card', sandbox: undefined, env: [], snapshotId: undefined }),
     });
-    expect(bare.queryByRole('button', { name: 'Details' })).toBeNull();
+    expect(querySummary(bare.container, /^Details$/)).toBeNull();
     cleanup();
 
     const withSnapshot = render(ApprovalCard, {
       props: refundRow({ layout: 'card', sandbox: undefined, env: [], snapshotId: 'snapshot-1' }),
     });
-    expect(withSnapshot.getByRole('button', { name: 'Details' })).toBeTruthy();
+    expect(querySummary(withSnapshot.container, /^Details$/)).not.toBeNull();
   });
 });
 

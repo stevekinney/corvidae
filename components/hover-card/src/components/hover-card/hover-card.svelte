@@ -35,7 +35,7 @@
   const cardId = `${baseId}-card`;
   const descriptionId = `${baseId}-description`;
   const focusableSelector =
-    'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+    'summary, button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
   let mounted = $state(false);
   let triggerWrapper = $state<HTMLSpanElement | null>(null);

@@ -66,6 +66,15 @@ function squash(text: string | null | undefined): string {
   return (text ?? '').replace(/\s+/g, ' ').trim();
 }
 
+/** The disclosure summary whose words are `name`. */
+function summaryNamed(container: HTMLElement, name: string): HTMLElement {
+  const found = [...container.querySelectorAll('summary')].find(
+    (summary) => squash(summary.textContent) === name,
+  );
+  if (!found) throw new Error(`No disclosure summary reads ${name}`);
+  return found;
+}
+
 function pressEscape(): KeyboardEvent {
   const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
   document.dispatchEvent(event);
@@ -567,27 +576,25 @@ describe('ApprovalCard decision layout: arming an irreversible action', () => {
 
 describe('ApprovalCard decision layout: why the agent wants to do this', () => {
   test('offers the host reason as a disclosure that opens in place', async () => {
-    const { getByRole, container } = render(ApprovalCard, {
+    const { container } = render(ApprovalCard, {
       props: decisionCard({ why: 'The customer reported the parcel arrived damaged.' }),
     });
-    const toggle = getByRole('button', { name: 'Why the agent wants to do this' });
+    const toggle = summaryNamed(container, 'Why the agent wants to do this');
     const body = container.querySelector('.cinder-approval-card__why-body');
 
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(body?.hasAttribute('hidden')).toBe(true);
-    expect(toggle.getAttribute('aria-controls')).toBe(body?.id ?? '');
+    expect(toggle.closest('details')?.open).toBe(false);
+    expect(toggle.closest('details')?.contains(body)).toBe(true);
 
     await fireEvent.click(toggle);
 
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(body?.hasAttribute('hidden')).toBe(false);
+    expect(toggle.closest('details')?.open).toBe(true);
     expect(squash(body?.textContent)).toBe('The customer reported the parcel arrived damaged.');
   });
 
   test('offers no disclosure when the host gave no reason', () => {
-    const { queryByRole } = render(ApprovalCard, { props: decisionCard() });
+    const { container } = render(ApprovalCard, { props: decisionCard() });
 
-    expect(queryByRole('button', { name: 'Why the agent wants to do this' })).toBeNull();
+    expect(() => summaryNamed(container, 'Why the agent wants to do this')).toThrow();
   });
 });
 
@@ -742,7 +749,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
   });
 
   test('expands to the note, the result and the command, and shows none of them until asked', async () => {
-    const { container, getByRole } = render(ApprovalCard, {
+    const { container } = render(ApprovalCard, {
       props: decisionCard({
         state: 'approved',
         decidedBy: 'you',
@@ -751,17 +758,15 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
         result: 'Refunded $42.00 to the original card.',
       }),
     });
-    const toggle = getByRole('button', { name: 'Details' });
+    const toggle = summaryNamed(container, 'Details');
     const details = container.querySelector('.cinder-approval-card__receipt-details');
 
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(details?.hasAttribute('hidden')).toBe(true);
-    expect(toggle.getAttribute('aria-controls')).toBe(details?.id ?? '');
+    expect(toggle.closest('details')?.open).toBe(false);
+    expect(toggle.closest('details')?.contains(details)).toBe(true);
 
     await fireEvent.click(toggle);
 
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(details?.hasAttribute('hidden')).toBe(false);
+    expect(toggle.closest('details')?.open).toBe(true);
     expect(squash(details?.textContent)).toContain('Your note Checked the order first');
     expect(squash(details?.textContent)).toContain('Result Refunded $42.00 to the original card.');
     expect(squash(details?.querySelector('.cinder-approval-card__command')?.textContent)).toContain(
@@ -770,7 +775,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
   });
 
   test('writes the note and result as definition-list terms followed by their values', async () => {
-    const { container, getByRole } = render(ApprovalCard, {
+    const { container } = render(ApprovalCard, {
       props: decisionCard({
         state: 'approved',
         decidedBy: 'you',
@@ -779,7 +784,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
         result: 'Refund completed successfully.',
       }),
     });
-    await fireEvent.click(getByRole('button', { name: 'Details' }));
+    await fireEvent.click(summaryNamed(container, 'Details'));
     const details = container.querySelector('.cinder-approval-card__receipt-details')!;
     const note = details.querySelector('.cinder-approval-card__decision-note');
     const result = details.querySelector('.cinder-approval-card__result');
@@ -799,7 +804,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
   });
 
   test('offers no disclosure when there is nothing more to show', () => {
-    const { queryByRole } = render(ApprovalCard, {
+    const { container } = render(ApprovalCard, {
       props: decisionCard({
         state: 'approved',
         decidedBy: 'you',
@@ -807,7 +812,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
       }),
     });
 
-    expect(queryByRole('button', { name: 'Details' })).toBeNull();
+    expect(() => summaryNamed(container, 'Details')).toThrow();
   });
 
   test('an expired approval says it expired before a decision and can request it again', async () => {
@@ -902,24 +907,21 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
     const { getByRole, container } = render(ApprovalCard, {
       props: decisionCard(),
     });
-    const inputToggle = getByRole('button', { name: 'Input' });
-    const inputId = inputToggle.getAttribute('aria-controls');
-    if (inputId === null) throw new Error('Input disclosure must name its controlled group.');
-    const input = container.querySelector<HTMLElement>(`[id="${inputId}"]`);
-    if (input === null) throw new Error('Input disclosure must control its input group.');
+    const inputToggle = summaryNamed(container, 'Input');
+    const input = inputToggle.closest('details')?.querySelector<HTMLElement>('[role="group"]');
+    if (!input) throw new Error('Input disclosure must hold its input group.');
 
-    expect(inputToggle.getAttribute('aria-expanded')).toBe('false');
-    expect(input.id).toBe(inputId);
-    expect(input.hasAttribute('hidden')).toBe(true);
+    expect(inputToggle.closest('details')?.open).toBe(false);
     expect(container.querySelector('.cinder-approval-card__row-input')).toBeNull();
     expect(input.querySelectorAll('.cinder-description-list__row').length).toBeGreaterThan(0);
     // The group sits in its disclosure after the facts, not inside the trigger or another box.
     expect(
-      input.parentElement?.parentElement?.classList.contains('cinder-approval-card--decision'),
+      input.parentElement?.parentElement?.parentElement?.classList.contains(
+        'cinder-approval-card--decision',
+      ),
     ).toBe(true);
     await fireEvent.click(inputToggle);
-    expect(inputToggle.getAttribute('aria-expanded')).toBe('true');
-    expect(input.hidden).toBe(false);
+    expect(inputToggle.closest('details')?.open).toBe(true);
     expect(getByRole('group', { name: 'Input' })).toBe(input);
   });
 

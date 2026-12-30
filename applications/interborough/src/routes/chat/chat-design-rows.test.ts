@@ -12,6 +12,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
 import { replaceTextIn } from '@lostgradient/testing/content-editable';
+import { findDisclosure, isDisclosureOpen } from '~/src/lib/disclosure.test-support.ts';
 import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { bureau, CONTEXT, landAt, loadedComposer } from '~/src/lib/route-component.test-support.ts';
@@ -434,10 +435,10 @@ describe('Approvals.dc.html A2: a reversible approval offers why', () => {
       'mutating',
     );
     landAt('/chats/session-1');
-    const { container, findByRole } = mount();
+    const { container } = mount();
     await send(container, 'Refund it');
 
-    const why = await findByRole('button', { name: /Why the agent wants to do this/ });
+    const why = await findDisclosure(container, /Why the agent wants to do this/);
     await waitFor(() =>
       expect(
         textOf(
@@ -445,9 +446,9 @@ describe('Approvals.dc.html A2: a reversible approval offers why', () => {
         ),
       ).toBe('Changes things'),
     );
-    expect(why.getAttribute('aria-expanded')).toBe('false');
+    expect(isDisclosureOpen(why)).toBe(false);
     await fireEvent.click(why);
-    expect(why.getAttribute('aria-expanded')).toBe('true');
+    expect(isDisclosureOpen(why)).toBe(true);
     expect(textOf(container.querySelector('[data-chat-approval-open]'))).toContain(
       'The customer wrote that the parcel was damaged.',
     );

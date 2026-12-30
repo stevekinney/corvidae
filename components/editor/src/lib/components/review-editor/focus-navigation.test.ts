@@ -106,6 +106,18 @@ describe('createFocusRegionNavigator', () => {
     expect(document.activeElement).toBe(container.querySelector('[data-testid="thread-input"]'));
   });
 
+  test('focuses the summary of a native disclosure that leads the target region', () => {
+    const container = document.createElement('section');
+    container.innerHTML =
+      '<div data-region="editor" tabindex="-1"><details><summary>More</summary><button type="button">Inside</button></details></div>';
+    document.body.append(container);
+    const navigator = createFocusRegionNavigator([editorRegion]);
+
+    navigator.focusRegion(container, editorRegion);
+
+    expect(document.activeElement?.localName).toBe('summary');
+  });
+
   test('focuses the region element when it has no focusable descendants', () => {
     const container = document.createElement('section');
     container.innerHTML = '<div data-region="editor" tabindex="-1"></div>';

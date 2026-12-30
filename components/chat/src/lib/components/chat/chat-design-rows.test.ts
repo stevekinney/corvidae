@@ -146,6 +146,15 @@ const decidingAdapter: ChatAdapter = {
   resolveToolApproval: async () => undefined,
 };
 
+/** The `<summary>` in `scope` with these words; a summary has no role to ask for. */
+function summaryNamed(scope: Element, words: string): HTMLElement {
+  const summary = [...scope.querySelectorAll('summary')].find(
+    (candidate) => candidate.textContent?.trim() === words,
+  );
+  if (summary === undefined) throw new Error(`No disclosure says ${words}`);
+  return summary;
+}
+
 function textOf(element: Element | null | undefined): string {
   return element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 }
@@ -350,11 +359,11 @@ describe('Approvals.dc.html A2: a reversible approval offers why', () => {
     const card = getByRole(container, 'article', { name: QUESTION });
 
     expect(card.querySelector('.cinder-approval-card__irreversible')).toBeNull();
-    const why = getByRole(card, 'button', { name: /Why the agent wants to do this/ });
-    expect(why.getAttribute('aria-expanded')).toBe('false');
+    const why = summaryNamed(card, 'Why the agent wants to do this');
+    expect(why.closest('details')?.open).toBe(false);
     await fireEvent.click(why);
     await tick();
-    expect(why.getAttribute('aria-expanded')).toBe('true');
+    expect(why.closest('details')?.open).toBe(true);
     expect(textOf(card)).toContain('The customer wrote that the parcel arrived damaged.');
   });
 });
@@ -426,9 +435,11 @@ describe('Approvals.dc.html A4: a resolved receipt stays in the transcript', () 
     expect(
       receipt?.querySelector('[data-cinder-tone="success"] .cinder-approval-card__settled-dot'),
     ).not.toBeNull();
-    const details = getByRole(receipt!, 'button', { name: 'Details' });
+    const details = summaryNamed(receipt!, 'Details');
+    expect(details.closest('details')?.open).toBe(false);
     await fireEvent.click(details);
     await tick();
+    expect(details.closest('details')?.open).toBe(true);
     expect(textOf(receipt)).toContain('Checked the order');
     expect(textOf(receipt)).toContain('Refunded $42.00.');
   });
@@ -449,8 +460,11 @@ describe('Approvals.dc.html A4: a resolved receipt stays in the transcript', () 
       '.cinder-approval-card[data-cinder-state="approved"]',
     );
     expect(receipt).not.toBeNull();
-    await fireEvent.click(getByRole(receipt!, 'button', { name: 'Details' }));
+    const details = summaryNamed(receipt!, 'Details');
+    expect(details.closest('details')?.open).toBe(false);
+    await fireEvent.click(details);
     await tick();
+    expect(details.closest('details')?.open).toBe(true);
     expect(textOf(receipt)).toContain('refund --order 4471 --amount 42.00');
   });
 });

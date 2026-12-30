@@ -90,6 +90,7 @@
   const interactiveDescendantSelector = [
     'a[href]',
     'button',
+    'summary',
     'input',
     'select',
     'textarea',
