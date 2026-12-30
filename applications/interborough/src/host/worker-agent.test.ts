@@ -1,0 +1,592 @@
+/**
+ * COR-3670: agent files that name a paired Worker, at a real host with members. The Worker is Weft's
+ * own client, connected as a test says, and each call it is given counts as paid for. The host has
+ * an OpenAI key of its own for the same model, whose requests are counted too.
+ */
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
+
+import {
+  agentWorld,
+  fileOnWorker,
+  MODEL,
+  NOWHERE,
+  onHost,
+  onWorker,
+  type AgentWorld,
+  type Answered,
+} from './worker-agent.test-support.ts';
+import { peer, type Peer } from './worker-enrollment.test-support.ts';
+import { modelWorker } from './worker-model-step.test-support.ts';
+import { pairedPeer } from './worker-presence.test-support.ts';
+
+const NOT_PAIRED = "This Worker isn't paired.";
+const NOT_OFFERED = "This Worker doesn't offer that model on that connection.";
+const waits = (message: string) => `needs-setup: ${message}`;
+const refusal = (reason: string, message: string) => ({
+  message,
+  data: { weftCode: 'Unprocessable', reason },
+});
+
+const cleanups: (() => unknown)[] = [];
+let world: AgentWorld;
+let made = 0;
+const fresh = (name: string) => `${name}-${++made}`;
+
+/** The host with one person, and the one with members. Each `describe` says which it uses. */
+const worlds: { solo?: AgentWorld; shared?: AgentWorld } = {};
+const uses = (which: keyof typeof worlds) =>
+  beforeAll(() => {
+    world = worlds[which]!;
+  });
+
+beforeAll(async () => {
+  worlds.solo = await agentWorld({ solo: true });
+  worlds.shared = await agentWorld();
+});
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
+  world.hostAsked.length = 0;
+});
+afterAll(async () => {
+  await worlds.solo?.dispose();
+  await worlds.shared?.dispose();
+});
+
+const pair = (actor = world.me, label = 'Studio desktop') => pairedPeer(world, actor, label);
+
+/** Connects the Worker, offering {@link MODEL} unless told otherwise, until the test ends. */
+async function connect(own: Peer, options: Parameters<typeof modelWorker>[3] = {}) {
+  const held = await modelWorker(world, own, undefined, { models: [MODEL], ...options });
+  cleanups.push(() => held.worker[Symbol.dispose]());
+  return {
+    calls: held.calls,
+    /** Its program stops, and the host has seen it go. */
+    async leave(): Promise<void> {
+      await held.worker.disconnect();
+      await waitUntil(async () => (await stateOf(own)) === 'offline', {
+        message: 'the Worker to read offline',
+      });
+    },
+  };
+}
+
+async function stateOf(own: Peer) {
+  const workers = await world.list(world.me);
+  return workers.find(({ installationId }) => installationId === own.installationId)?.presence
+    ?.state;
+}
+
+const start = (agent: string) =>
+  world.host().bureau.tasks.start(agent, 'Hello?', { principal: world.owner });
+/** Whether a direct start is refused before any run exists. */
+const startIsRefused = (agent: string) =>
+  start(agent).then(
+    () => false,
+    () => true,
+  );
+
+async function accepted(asking: Promise<Answered>): Promise<any> {
+  const { result, error } = await asking;
+  expect(error).toBeUndefined();
+  return result;
+}
+
+describe('the standing of an agent (AC4)', () => {
+  uses('solo');
+
+  test('follows its Worker with no restart and no change to its file', async () => {
+    const own = await pair();
+    const agent = fresh('agent');
+    const file = fileOnWorker(own.installationId);
+    await world.put(agent, file);
+
+    // Never connected: it is ready, and a run waits for the Worker.
+    expect(await world.standing(agent)).toBe('ready');
+    const waiting = await start(agent);
+    await quietFor(200);
+    expect((await world.host().bureau.tasks.get(waiting.id))?.status).toBe('working');
+
+    let worker = await connect(own);
+    expect((await waiting.result()).content).toBe('Four.');
+    expect(worker.calls).toHaveLength(1);
+    expect(await world.standing(agent)).toBe('ready');
+    world.drain(own);
+    expect(await world.standing(agent)).toBe('ready');
+    world.drain(own, 'resume');
+    await worker.leave();
+    expect(await world.standing(agent)).toBe('ready');
+
+    // The connection, the payer and the model are each checked once it is connected.
+    for (const offer of [{ models: ['another'] }, { billing: 'plan' as const }]) {
+      worker = await connect(own, offer);
+      expect(await world.standing(agent)).toBe(waits(NOT_OFFERED));
+      expect(await startIsRefused(agent)).toBe(true);
+      expect(worker.calls).toEqual([]);
+      await worker.leave();
+      expect(await world.standing(agent)).toBe('ready');
+    }
+    await world.put(agent, file.replace('worker/openai/', 'worker/openrouter/'));
+    worker = await connect(own);
+    expect(await world.standing(agent)).toBe(waits(NOT_OFFERED));
+    await world.put(agent, file);
+    expect(await world.standing(agent)).toBe('ready');
+
+    // Removed, and the listing says so without anyone asking for the agent.
+    await world.revoke(own.installationId, world.me);
+    await waitUntil(
+      () =>
+        world
+          .host()
+          .bureau.agents.list()
+          .find(({ id }) => id === agent)?.problem?.message === NOT_PAIRED,
+      { message: 'the agent to read as not paired' },
+    );
+    expect(await world.standing(agent)).toBe(waits(NOT_PAIRED));
+    expect(await startIsRefused(agent)).toBe(true);
+    expect(worker.calls).toEqual([]);
+    expect(await world.bytes(agent)).toBe(file);
+    expect(world.hostAsked).toEqual([]);
+  });
+
+  test('is not paired for a Worker that never existed, or whose setup never finished', async () => {
+    const { code, scopeId } = await world.code(world.me);
+    const unfinished = peer(world, scopeId);
+    await unfinished.start(code);
+    for (const installation of [NOWHERE, unfinished.installationId]) {
+      const agent = fresh('agent');
+      await world.put(agent, fileOnWorker(installation));
+      expect(await world.standing(agent)).toBe(waits(NOT_PAIRED));
+      expect(await startIsRefused(agent)).toBe(true);
+    }
+  });
+
+  test('is invalid with a forbidden setting, naming the key', async () => {
+    const own = await pair();
+    const agent = fresh('agent');
+    await world.put(
+      agent,
+      fileOnWorker(own.installationId).replace('\n---\nAnswer', '\neffort: high\n---\nAnswer'),
+    );
+    expect((await world.read(agent)).problem).toMatchObject({
+      code: 'invalid-frontmatter',
+      issues: [{ path: 'effort' }],
+    });
+    expect(await startIsRefused(agent)).toBe(true);
+  });
+
+  test('refuses another model in a chat, and an effort is never sent to the Worker', async () => {
+    const own = await pair();
+    const worker = await connect(own);
+    const agent = fresh('agent');
+    await world.put(agent, fileOnWorker(own.installationId));
+    const contextId = fresh('chat');
+    expect(await world.chat(world.me, agent, contextId)).toContain('Four.');
+
+    for (const override of [
+      { provider: 'openai', model: MODEL },
+      { provider: 'worker', model: `openai/${MODEL}` },
+    ]) {
+      const { error, result } = await world.call(world.me, 'bureau.contexts.steer', {
+        contextId,
+        commandId: fresh('switch'),
+        override,
+      });
+      expect(error).toBeUndefined();
+      expect(result.outcome, override.provider).toBe('rejected');
+    }
+    expect(await world.chat(world.me, agent, contextId)).toContain('Four.');
+    expect(worker.calls).toHaveLength(2);
+    expect(world.hostAsked).toEqual([]);
+  });
+
+  test('is what an unsaved agent is tried by, and its answer is the Worker’s', async () => {
+    const own = await pair();
+    const worker = await connect(own);
+    const { taskId } = await accepted(world.try(world.me, onWorker(own.installationId)));
+    const run = await world.host().bureau.tasks.wait(taskId);
+    expect(run?.result).toMatchObject({ content: 'Four.' });
+    expect(worker.calls).toHaveLength(1);
+    expect(world.hostAsked).toEqual([]);
+  });
+});
+
+/** Every write that chooses `definition`, each over an agent that does not choose it yet. */
+async function writes(actor: string, installation: string, changes: object = {}) {
+  const definition = onWorker(installation, changes);
+  // A file whose second version is on the host, and whose first one chose the Worker.
+  const kept = fresh('kept');
+  await world.put(kept, fileOnWorker(installation));
+  await world.put(
+    kept,
+    fileOnWorker(installation).replace(/model: .*\nworker:\n.*\n.*\n/u, `model: openai/${MODEL}\n`),
+  );
+  const shipped = fresh('shipped');
+  await world.ship(shipped, fileOnWorker(installation));
+  const before = await world.bytes(kept);
+  const created = fresh('created');
+  const answers: Record<string, Answered> = {
+    create: await world.create(actor, created, definition),
+    duplicate: await world.call(actor, 'bureau.agents.definitions.duplicate', {
+      id: `shipper:${shipped}`,
+    }),
+    try: await world.try(actor, definition),
+    update: await world.update(actor, kept, definition),
+  };
+  const updated = await world.bytes(kept);
+  // Only a refused update leaves the restore something to change.
+  if (updated === before) answers['restore'] = await world.restore(actor, kept, 1);
+  return {
+    answers,
+    /** What the refused writes would have written. */
+    written: [
+      await world.bytes(created),
+      await world.bytes(shipped),
+      (await world.bytes(kept)) === before ? undefined : 'changed',
+    ].filter((bytes) => bytes !== undefined),
+  };
+}
+
+describe('a write that chooses a Worker (AC5)', () => {
+  uses('shared');
+
+  test.each(['nowhere', 'somebody else’s', 'removed'])(
+    'is refused as not paired when it is %s',
+    async (which) => {
+      let installation = NOWHERE;
+      if (which !== 'nowhere') {
+        const own = await pair(which === 'removed' ? 'admin' : 'other-admin');
+        if (which === 'removed') await world.revoke(own.installationId);
+        else await connect(own);
+        installation = own.installationId;
+      }
+      const { answers, written } = await writes('admin', installation);
+      expect(Object.keys(answers)).toHaveLength(5);
+      for (const [way, { error }] of Object.entries(answers))
+        expect(error, way).toMatchObject(refusal('worker-not-paired', NOT_PAIRED));
+      expect(written).toEqual([]);
+    },
+  );
+
+  test.each([{ models: ['another'] }, { billing: 'plan' as const }])(
+    'is refused as not offered when the connected Worker offers %p',
+    async (offer) => {
+      const own = await pair();
+      const worker = await connect(own, offer);
+      const { answers, written } = await writes('admin', own.installationId);
+      expect(Object.keys(answers)).toHaveLength(5);
+      for (const [way, { error }] of Object.entries(answers))
+        expect(error, way).toMatchObject(refusal('worker-choice-not-offered', NOT_OFFERED));
+      expect(written).toEqual([]);
+      expect(worker.calls).toEqual([]);
+    },
+  );
+
+  test.each(['offered', 'draining', 'offline', 'never connected'])(
+    'is saved when the Worker is %s',
+    async (which) => {
+      const own = await pair();
+      if (which === 'offered') await connect(own);
+      if (which === 'draining' || which === 'offline') {
+        // It last announced another model, which refuses nothing while it takes no work.
+        const worker = await connect(own, { models: ['another'] });
+        if (which === 'draining') world.drain(own);
+        else await worker.leave();
+      }
+      const { answers } = await writes('admin', own.installationId);
+      for (const [way, { error }] of Object.entries(answers)) expect(error, way).toBeUndefined();
+      const { taskId } = answers['try']!.result;
+      // An unsaved agent has no recorded author, so on a host with members its run is not known to
+      // be only the caller's, and COR-3669 gives it to no Worker.
+      if (which === 'offered')
+        expect((await world.host().bureau.tasks.wait(taskId))?.result).toMatchObject({
+          errorMessage: NOT_PAIRED,
+        });
+      else await world.call('admin', 'bureau.tasks.cancel', { taskId });
+      expect(world.hostAsked).toEqual([]);
+    },
+  );
+
+  test('that leaves the choice as it is, is saved with the Worker gone', async () => {
+    const own = await pair();
+    const agent = fresh('agent');
+    await accepted(world.create('admin', agent, onWorker(own.installationId)));
+    await accepted(
+      world.update('admin', agent, onWorker(own.installationId, { description: 'Two' })),
+    );
+    await world.revoke(own.installationId);
+    await accepted(
+      world.update('admin', agent, onWorker(own.installationId, { description: 'Three' })),
+    );
+    await accepted(world.restore('admin', agent, 1));
+    // Also by a key, which may choose none.
+    await accepted(
+      world.update('key:admin', agent, onWorker(own.installationId, { description: 'Four' })),
+    );
+    expect(await world.standing(agent)).toBe(waits(NOT_PAIRED));
+    const before = await world.bytes(agent);
+    const { error } = await world.update(
+      'admin',
+      agent,
+      onWorker(own.installationId, { model: 'worker/openai/another' }),
+    );
+    expect(error).toMatchObject(refusal('worker-not-paired', NOT_PAIRED));
+    expect(await world.bytes(agent)).toBe(before);
+  });
+});
+
+describe('an agent whose Worker can’t take it, beside one that could (AC7)', () => {
+  uses('shared');
+
+  test.each(['removed', 'offline', 'offers only the other payer'])(
+    'is given to nobody when it is %s',
+    async (which) => {
+      const named = await pair();
+      const agent = fresh('agent');
+      await accepted(world.create('admin', agent, onWorker(named.installationId)));
+      const contextId = fresh('chat');
+      const first = await connect(named);
+      expect(await world.chat('admin', agent, contextId)).toContain('Four.');
+      expect(first.calls).toHaveLength(1);
+      await first.leave();
+      // The same name, connection, payer and model, and free.
+      const other = await connect(await pair());
+      let again: typeof other | undefined;
+      if (which === 'removed') await world.revoke(named.installationId);
+      if (which.startsWith('offers')) again = await connect(named, { billing: 'plan' });
+
+      if (which === 'offline') {
+        const task = await start(agent);
+        await quietFor(500);
+        expect((await world.host().bureau.tasks.get(task.id))?.status).toBe('working');
+        await accepted(world.call('admin', 'bureau.tasks.cancel', { taskId: task.id }));
+      } else {
+        expect(await world.standing(agent)).toBe(
+          waits(which === 'removed' ? NOT_PAIRED : NOT_OFFERED),
+        );
+        expect(await startIsRefused(agent)).toBe(true);
+        expect(await world.chat('admin', agent, contextId)).not.toContain('Four.');
+      }
+      expect(other.calls).toEqual([]);
+      expect(again?.calls ?? []).toEqual([]);
+      expect(world.hostAsked).toEqual([]);
+    },
+  );
+
+  test('while the host’s own key does answer an agent on it (the control)', async () => {
+    const agent = fresh('agent');
+    await accepted(world.create('admin', agent, onHost()));
+    expect(await world.chat('admin', agent, fresh('chat'))).toContain('from the host');
+    expect(world.hostAsked).toHaveLength(1);
+  });
+});
+
+/** An answer without what differs between any two agents, runs and moments. */
+function comparable(answer: unknown): string {
+  return JSON.stringify(answer)
+    .replaceAll(/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gu, 'ID')
+    .replaceAll(/[0-9a-f]{64}/gu, 'HASH')
+    .replaceAll(/\b(filed|control)\b/gu, 'AGENT')
+    .replaceAll(/\d{4}-\d\d-\d\dT[\d:.]+Z/gu, 'TIME')
+    .replaceAll(/[a-z]+-\d+(?=\W)/gu, 'MADE')
+    .replaceAll(
+      /(?:timestamp|startedAt|createdAt|updatedAt|updatedAtMs|createdAtMs|durationMs)\\*":\d+/gu,
+      'TIME',
+    );
+}
+
+describe('an agent on somebody else’s Worker (AC8)', () => {
+  uses('shared');
+
+  /** The file of an agent whose only child is `child`, which the host's own key runs. */
+  const parentOf = (child: string) =>
+    `---\nname: Parent\nmodel: openai/${MODEL}\nchildren: [${child}]\n---\nLead.\n`;
+  const AGENTS = ['filed', 'control'] as const;
+  /** Chats that `actor` had with each agent before it named a Worker. */
+  const chats = new Map<string, { contextId: string; throughMessageId: string }>();
+
+  /** Everything `actor` can ask about `agent` and `installation`, and the whole of each answer. */
+  async function asked(actor: string, agent: string, installation: string) {
+    const answers: Record<string, unknown> = {};
+    const chat = chats.get(`${actor} ${agent}`)!;
+    const definition = onWorker(installation);
+    const { hash } = await world.read('plain');
+    const holder = await world.read('holder');
+    const calls: Record<string, [string, object]> = {
+      get: ['bureau.agents.definitions.get', { id: agent }],
+      revisions: ['bureau.agents.definitions.revisions', { id: agent }],
+      versions: ['bureau.agents.versions.list', { id: agent }],
+      'parent’s get': ['bureau.agents.definitions.get', { id: `parent-${agent}` }],
+      models: ['bureau.agents.models', { agentName: agent }],
+      create: ['bureau.agents.definitions.create', { id: fresh('new'), definition }],
+      'create with it as a child': [
+        'bureau.agents.definitions.update',
+        { id: 'holder', expectedHash: holder.hash, definition: onHost({ children: [agent] }) },
+      ],
+      repoint: [
+        'bureau.agents.definitions.update',
+        { id: 'plain', expectedHash: hash, definition },
+      ],
+      try: ['bureau.agents.try', { definition, message: 'go' }],
+      duplicate: ['bureau.agents.definitions.duplicate', { id: `shipper:shipped-${agent}` }],
+      schedule: ['bureau.schedules.create', { agentName: agent, spec: '1d', input: 'Go.' }],
+      window: ['bureau.contexts.window', { contextId: chat.contextId }],
+      steer: [
+        'bureau.contexts.steer',
+        {
+          contextId: chat.contextId,
+          commandId: fresh('steer'),
+          override: { provider: 'openai', model: MODEL },
+        },
+      ],
+    };
+    for (const [way, [method, parameters]] of Object.entries(calls))
+      answers[way] = await world.call(actor, method, parameters);
+    const listed = await world.call(actor, 'bureau.agents.definitions.list');
+    answers['list'] = listed.result?.agents.filter(({ id }: { id: string }) =>
+      [agent, `parent-${agent}`].includes(id),
+    );
+    answers['catalog'] = JSON.stringify(await world.call(actor, 'bureau.agents.list')).includes(
+      `"${agent}"`,
+    );
+    answers['chat'] = await world.chat(actor, agent, fresh('chat'));
+    answers['the old chat'] = await world.chat(actor, agent, chat.contextId);
+    answers['delegation'] = await world.chat(actor, `parent-${agent}`, fresh('chat'));
+    const fork = await world.call(actor, 'bureau.contexts.fork', {
+      ...chat,
+      commandId: fresh('fork'),
+    });
+    answers['fork'] = fork;
+    answers['the fork'] = await world.chat(actor, agent, fork.result?.contextId ?? fresh('none'));
+    return Object.fromEntries(
+      Object.entries(answers).map(([way, answer]) => [way, comparable(answer ?? null)]),
+    );
+  }
+
+  test('is told apart from no installation by nobody who didn’t pair it, in any of its states', async () => {
+    const own = await pair();
+    const { installationId } = own;
+    for (const id of ['plain', 'holder']) await accepted(world.create('admin', id, onHost()));
+    for (const agent of AGENTS) {
+      await world.put(agent, `---\nname: Agent\nmodel: openai/${MODEL}\n---\nAnswer.\n`);
+      await world.put(`parent-${agent}`, parentOf(agent));
+      for (const actor of ['other-admin', 'bob', 'key:other-admin']) {
+        const contextId = fresh('chat');
+        const text = await world.chat(actor, agent, contextId);
+        expect(text).toContain('from the host');
+        const throughMessageId = /"messageId":"([^"]+)"/u.exec(text)![1]!;
+        chats.set(`${actor} ${agent}`, { contextId, throughMessageId });
+      }
+      const file = fileOnWorker(agent === 'filed' ? installationId : NOWHERE);
+      await world.put(agent, file);
+      await world.ship(`shipped-${agent}`, file);
+    }
+    world.hostAsked.length = 0;
+    const plain = await world.bytes('plain');
+
+    const calls: unknown[][] = [];
+    const compare = async (state: string) => {
+      for (const actor of ['other-admin', 'bob', 'key:other-admin']) {
+        const theirs = await asked(actor, 'filed', installationId);
+        const none = await asked(actor, 'control', NOWHERE);
+        for (const way of Object.keys(none))
+          expect(theirs[way], `${state}, ${actor}, ${way}`).toBe(none[way]!);
+        expect(JSON.stringify(theirs)).not.toContain('Studio desktop');
+        if (actor !== 'other-admin') continue;
+        for (const way of ['create', 'repoint', 'try', 'duplicate'])
+          expect(theirs[way], way).toContain('worker-not-paired');
+        for (const way of ['chat', 'the old chat', 'the fork', 'delegation'])
+          expect(theirs[way], way).toContain('THREAD_NOT_FOUND');
+      }
+      expect(await world.bytes('plain')).toBe(plain!);
+    };
+    await compare('never connected');
+    let worker = await connect(own);
+    calls.push(worker.calls);
+    // The control: whoever paired it does tell the two apart.
+    expect(await world.standing('filed')).toBe('ready');
+    expect(await world.standing('control')).toBe(waits(NOT_PAIRED));
+    await compare('offered');
+    await worker.leave();
+    await compare('offline');
+    worker = await connect(own, { models: ['another'] });
+    calls.push(worker.calls);
+    await compare('not offered');
+    await world.revoke(installationId);
+    await compare('removed');
+
+    expect(calls).toEqual([[], []]);
+    expect(world.hostAsked).toEqual([]);
+  });
+
+  test('can’t be chosen by an API key of whoever paired it', async () => {
+    const own = await pair();
+    await connect(own);
+    const { answers, written } = await writes('key:admin', own.installationId);
+    for (const [way, { error }] of Object.entries(answers))
+      expect(error, way).toMatchObject(refusal('worker-not-paired', NOT_PAIRED));
+    expect(written).toEqual([]);
+  });
+});
+
+describe('interborough.workers.choices (AC9)', () => {
+  uses('shared');
+
+  const choices = (actor: string) => world.call(actor, 'interborough.workers.choices');
+
+  test('answers the caller’s own Workers in each state, and nothing else about them', async () => {
+    const theirs = await pair('admin', 'Not mine');
+    await connect(theirs);
+    const label = (name: string) => `Choice ${name}`;
+    const workers = {
+      connected: await pair('other-admin', label('connected')),
+      draining: await pair('other-admin', label('draining')),
+      offline: await pair('other-admin', label('offline')),
+      'never-connected': await pair('other-admin', label('never-connected')),
+      removed: await pair('other-admin', label('removed')),
+    };
+    await connect(workers.connected, { billing: 'plan' });
+    await connect(workers.draining);
+    world.drain(workers.draining);
+    await (await connect(workers.offline)).leave();
+    await world.revoke(workers.removed.installationId);
+    const { code, scopeId } = await world.code('other-admin', label('unfinished'));
+    await peer(world, scopeId).start(code);
+
+    const connection = (billing: string) => ({
+      id: 'openai',
+      provider: 'openai',
+      billing,
+      models: [MODEL],
+    });
+    const { workers: served } = await accepted(choices('other-admin'));
+    const mine = served.filter((worker: { label: string }) => worker.label.startsWith('Choice '));
+    const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label);
+    expect(mine.toSorted(byLabel)).toEqual(
+      (
+        [
+          ['connected', [connection('plan')]],
+          ['draining', [connection('api-key')]],
+          ['never-connected', []],
+          ['offline', [connection('api-key')]],
+        ] as const
+      ).map(([state, connections]) => ({
+        installationId: workers[state].installationId,
+        label: label(state),
+        state,
+        connections,
+      })),
+    );
+    // Nobody else's is there: not the one paired by another administrator either.
+    expect(JSON.stringify(served)).not.toContain(theirs.installationId);
+    expect(JSON.stringify(served)).not.toContain('team:');
+  });
+
+  test('refuses whoever may not edit agents, and offers an API key none', async () => {
+    await connect(await pair());
+    for (const actor of ['bob', 'key:robot', 'key:a-stranger'])
+      expect((await choices(actor)).error?.data?.['httpStatus'], actor).toBe(403);
+    expect(await accepted(choices('key:admin'))).toEqual({ workers: [] });
+    expect((await choices('admin')).result.workers).not.toEqual([]);
+  });
+});

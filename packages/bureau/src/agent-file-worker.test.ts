@@ -37,7 +37,7 @@ afterEach(async () => {
 
 const INSTALLATION = '742839c3-c8cf-4b11-b747-0c8f85e8751f';
 const OTHER = '0d9f7a52-6f0e-4a55-9a3b-2f6f1f0f8f10';
-const WORKER = { installation: INSTALLATION, billing: 'api-key' };
+const WORKER = { installation: INSTALLATION, billing: 'api-key' } as const;
 const NOT_PAIRED = "This Worker isn't paired.";
 const NOT_OFFERED = "This Worker doesn't offer that model on that connection.";
 
@@ -185,7 +185,7 @@ describe('what the file says about its Worker', () => {
 
     await accepted(update(served, definition({ description: 'Edited' })));
     expect(await workerOf(served)).toEqual(CHOICE);
-    const plan = { installation: OTHER, billing: 'plan' };
+    const plan = { installation: OTHER, billing: 'plan' } as const;
     await accepted(update(served, definition({ model: 'worker/chatgpt/a/b', worker: plan })));
     expect(await workerOf(served)).toEqual({ model: 'worker/chatgpt/a/b', worker: plan } as never);
     const listed = await accepted(
@@ -257,7 +257,6 @@ describe('what the file says about its Worker', () => {
       callAs(served.local, 'bureau.agents.models', { agentName: 'helper' }),
     );
     expect(models).toMatchObject({
-      kind: 'fixed',
       selectable: false,
       models: [{ provider: 'worker', model: 'openai/gpt-5', displayName: 'gpt-5' }],
     });

@@ -350,6 +350,7 @@ import { toolSourceRoutes } from './tool-source-routes.ts';
 import { TOOL_SOURCE_SECRET_PREFIX } from './tool-source-vault.ts';
 import { TRIGGER_ROUTE, triggerRoutes } from './trigger-routes.ts';
 import { authorizeTaskQueue } from './worker-access.ts';
+import { createHostWorkerAgents } from './worker-agent.ts';
 import { createHostWorkerEnrollment } from './worker-enrollment-operations.ts';
 import { createWorkerModelSteps, type WorkerModelSteps } from './worker-model-step.ts';
 import type { WorkerPresence } from './worker-presence.ts';
@@ -1928,6 +1929,32 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     });
     const workerModelSteps = modelStepsOf(options);
     held.workerModelSteps = workerModelSteps;
+    // Before the Bureau, which reads the agent files as it starts (COR-3670).
+    const workers = createHostWorkerEnrollment({
+      storage,
+      directory: baseWorkspace,
+      now: clock.now,
+      auditTrail: () => held.bureau?.internals.auditTrail,
+      pairingOrigin: () => (hosted === undefined ? hostOrigin : undefined),
+      registry: () => held.server?.registry,
+      processLease: () => held.bureau?.internals.processLease,
+      onChange() {
+        workerModelSteps.changed();
+        void workerAgents.refresh();
+      },
+    });
+    held.workers = workers.presence;
+    const workerAgents = createHostWorkerAgents({
+      active: workers.active,
+      generateOn: workerModelSteps.generateOn,
+      judgeAgain: async () => {
+        await held.bureau?.agents.refresh();
+      },
+      hiddenModels: connectionGate.hiddenModels,
+      hiddenModelsOfOwner: connectionGate.hiddenModelsOfOwner,
+    });
+    held.workerAgents = workerAgents;
+    await workerAgents.refresh();
     const approvals = createHostApprovals({
       bureau: () => held.bureau,
       workspace,
@@ -1948,6 +1975,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       },
       recoverableStartedApprovals,
       codexFileAgent: codex.resolveFileAgent,
+      workerFileAgents: workerAgents.workerFileAgents,
       unsupportedTools: codex.unsupportedTools,
       savedToolApprovals: () => toolSources.savedToolApprovals(),
       workspace,
@@ -2091,7 +2119,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       ...(options.storageSizeReportIntervalMilliseconds === undefined
         ? {}
         : { storageSizeReportIntervalMs: options.storageSizeReportIntervalMilliseconds }),
-      hiddenModelsOfOwner: connectionGate.hiddenModelsOfOwner,
+      hiddenModelsOfOwner: workerAgents.hiddenModelsOfOwner,
       // One person's home has no one else's words to keep out of a recall.
       isWorkspaceShared: () => options.workspaceAuthentication !== undefined,
       // Needs attention (COR-2009): no model provider connected is the host's to see, and so is a
@@ -2279,17 +2307,6 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       workspaceId: bungalow.workspaceId,
       now: clock.now,
     });
-    const workers = createHostWorkerEnrollment({
-      storage,
-      directory: baseWorkspace,
-      now: clock.now,
-      auditTrail: () => held.bureau?.internals.auditTrail,
-      pairingOrigin: () => (hosted === undefined ? hostOrigin : undefined),
-      registry: () => held.server?.registry,
-      processLease: () => held.bureau?.internals.processLease,
-      onChange: workerModelSteps.changed,
-    });
-    held.workers = workers.presence;
     const publicRoutes = {
       ...workers.routes,
       ...sharedBrowserRoutes(
@@ -2677,10 +2694,13 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     if (pushDelivery !== undefined) held.pushDelivery = pushDelivery;
     bureauHandler = createBureauHandler(bureau, {
       workspace,
-      hiddenModels: connectionGate.hiddenModels,
+      hiddenModels: workerAgents.hiddenModels,
+      // Another person's Worker says nothing about who may read the plan's use.
+      readsPlanBilling: async (principal) =>
+        (await connectionGate.hiddenModels(principal)) === undefined,
       readsRunRefusals: connectionGate.readsRunRefusals,
       ...contributedOperations(
-        [...connectionGate.operations(), ...workers.operations],
+        [...connectionGate.operations(), ...workers.operations, ...workerAgents.operations],
         options.reviewedOperations,
       ),
       // The local caller, unless the request carries a credential. With an A2A key configured
@@ -2758,6 +2778,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     });
     held.server = server;
     await server.ready;
+    // Another host over the same storage tells this one nothing, so its Workers are read again here.
+    bureau.internals.processLease.onRenewed(() => void workerAgents.refresh());
     attachWorkerModelSteps(workerModelSteps, bureau, {
       storage,
       signingKey: sha256HexSync(`interborough:worker-model-step:${delegation}`),
@@ -2979,6 +3001,7 @@ type Held = {
   publicServer?: Bun.Server<HostSocketData>;
   /** The sockets of paired Workers. */
   workers?: WorkerPresence;
+  workerAgents?: ReturnType<typeof createHostWorkerAgents>;
   workerModelSteps?: WorkerModelSteps;
   devReload?: DevReload;
   closing?: Promise<void>;
@@ -3021,6 +3044,7 @@ async function teardown(held: Held): Promise<void> {
   await step(held.devReload && (() => held.devReload?.close()));
   await step(held.privateServer && (() => held.privateServer?.dispose()));
   await step(held.publicServer && (() => held.publicServer?.stop(true)));
+  await step(held.workerAgents && (() => held.workerAgents?.close()));
   // Records when each paired Worker was last seen, while storage is still open.
   await step(held.workers && (() => held.workers?.close()));
   await step(held.documentCandidate && (() => held.documentCandidate?.dispose()));

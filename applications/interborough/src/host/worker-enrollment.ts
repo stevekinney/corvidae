@@ -134,6 +134,18 @@ type EnrolledWorker = {
   readonly presence?: WorkerPresenceView;
 };
 
+/** An `active` pairing, as this host alone knows it: a caller is never told `owner`. */
+export type ActivePairing = {
+  /** The paired installation. */
+  readonly installationId: string;
+  /** What whoever paired it called it. */
+  readonly label: string;
+  /** Whose it is, as every record of theirs names them. */
+  readonly owner: string;
+  /** Whether it is connected, and what it last announced. */
+  readonly presence: WorkerPresenceView;
+};
+
 type CodeStanding =
   | { readonly state: 'unused' | 'expired' }
   /** Without an `installationId` when the code was spent before its row recorded one. */
@@ -147,6 +159,8 @@ type WorkerEnrollmentOptions = {
   readonly audit: (event: EnrollmentEvent) => Promise<void>;
   /** The open sockets of paired Workers, which a change to a record closes. */
   readonly presence: Pick<WorkerPresence, 'disconnect' | 'read'>;
+  /** Told that an installation finished pairing, so its record is `active` (COR-3670). */
+  readonly onClaimed?: (() => void) | undefined;
 };
 
 const member = z.strictObject({ owner: z.string().min(1), actorId: z.string().min(1) });
@@ -297,7 +311,11 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
    * is left as it is and said, so it never stops the others being used. A request that names its
    * row still reads it alone and is refused, so a skipped row is never taken for an absent one.
    */
-  async function readAll<Row>(prefix: string, schema: z.ZodType<Row>): Promise<Held<Row>[]> {
+  async function readAll<Row>(
+    prefix: string,
+    schema: z.ZodType<Row>,
+    { report = true }: { readonly report?: boolean } = {},
+  ): Promise<Held<Row>[]> {
     const found: [string, Uint8Array][] = [];
     try {
       for await (const entry of storage.scan(prefix)) found.push(entry);
@@ -309,6 +327,7 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
       try {
         readable.push({ key, bytes, row: parseRow(schema, bytes) });
       } catch {
+        if (!report) continue;
         // A code's key holds its digest, so only a pairing row is named.
         console.warn(
           prefix === pairingPrefix
@@ -496,6 +515,24 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
         ...(state === 'active' ? { presence: presenceOf(installationId) } : {}),
       };
     });
+  }
+
+  /**
+   * Every `active` pairing, with whom it belongs to, for what an agent file may choose (COR-3670).
+   * It is asked for often, so a row that can't be read is left for {@link list} to report.
+   */
+  async function active(): Promise<ActivePairing[]> {
+    const pairings = (await readAll(pairingPrefix, pairingRow, { report: false })).filter(
+      ({ row }) => row.record.state === 'active',
+    );
+    if (pairings.length === 0) return [];
+    const presenceOf = await presence.read({ report: false });
+    return pairings.map(({ row }) => ({
+      installationId: row.record.installationId,
+      label: row.label,
+      owner: row.responsible.owner,
+      presence: presenceOf(row.record.installationId),
+    }));
   }
 
   /**
@@ -892,6 +929,7 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
             generation: result.status.generation,
             reason: 'key',
           });
+        else options.onClaimed?.();
         return { ok: true };
       }
       if (result.code === 'unavailable') throw new EnrollmentUnavailableError();
@@ -905,6 +943,7 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     codeStanding,
     cancelCode,
     list,
+    active,
     revoke,
     storedGeneration,
     observe,

@@ -165,7 +165,11 @@ export async function modelWorker(
   world: World,
   own: Peer,
   answer: (call: Call) => Promise<unknown> = async () => completed(),
-  options: { readonly key?: Key; readonly models?: readonly string[] } = {},
+  options: {
+    readonly key?: Key;
+    readonly models?: readonly string[];
+    readonly billing?: 'api-key' | 'plan';
+  } = {},
 ) {
   const { installationId } = own;
   const calls: Call[] = [];
@@ -175,7 +179,7 @@ export async function modelWorker(
     deploymentName: deploymentOf(installationId),
     buildId: '0.0.0-model',
     headers: proof(options.key ?? own.key),
-    capabilities: announcement(own.destination().scopeId, options.models),
+    capabilities: announcement(own.destination().scopeId, options.models, options.billing),
     workflows: {
       [MODEL_WORKFLOW_TYPE]: {
         name: MODEL_WORKFLOW_TYPE,

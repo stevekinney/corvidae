@@ -248,6 +248,8 @@ const contributedOperationClasses: ReadonlyMap<
     'interborough.connections.grants.list',
     'interborough.connections.grants.create',
     'interborough.connections.grants.revoke',
+    // COR-3670: only the Workers the caller paired.
+    'interborough.workers.choices',
   ].map((name) => [name, 'private-owned'] as const),
   ...[
     'interborough.workers.list',

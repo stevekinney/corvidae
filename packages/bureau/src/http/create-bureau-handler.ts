@@ -1246,6 +1246,8 @@ function createStartable(
   return {
     includes: async (agentName, principal) => {
       if (isTryAgentName(agentName)) return true;
+      // Asked first: a host may judge its agents again before it answers (COR-3670).
+      const hides = await hiddenModels?.(principal);
       const agent = bureau.agents.find(agentName);
       if (
         agent === undefined ||
@@ -1253,7 +1255,6 @@ function createStartable(
       ) {
         return false;
       }
-      const hides = await hiddenModels?.(principal);
       return hides === undefined || !bureau.agents.withheld(hides).has(agentName);
     },
   };
