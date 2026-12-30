@@ -113,6 +113,20 @@ type View = {
 
 const recordsOf = (body: RpcBody) => (body.result!['records'] as View[]) ?? [];
 
+/**
+ * A page read in process as the wire answers it on a Bureau with no workspace: beside a record of
+ * the host's own, who that actor is. No other actor of these trails is described there.
+ */
+const asAnswered = (page: { records: readonly View[] }) =>
+  JSON.parse(
+    JSON.stringify({
+      ...page,
+      records: page.records.map((record) =>
+        record.principal?.startsWith('system:') ? { ...record, actedBy: { kind: 'host' } } : record,
+      ),
+    }),
+  ) as unknown;
+
 describe('the operation', () => {
   it('is served, registered, and listed in OpenRPC', async () => {
     expect(BUREAU_HANDLER_OPERATIONS).toContain(auditQueryOperation);
@@ -225,8 +239,17 @@ describe('what a record carries', () => {
     );
 
     for (const record of recordsOf(operator)) {
+      const host = record.principal?.startsWith('system:') === true;
       expect(Object.keys(record).toSorted()).toEqual(
-        ['detail', 'principal', 'resource', 'sequence', 'timestamp', 'type'].toSorted(),
+        [
+          ...(host ? ['actedBy'] : []),
+          'detail',
+          'principal',
+          'resource',
+          'sequence',
+          'timestamp',
+          'type',
+        ].toSorted(),
       );
       for (const value of Object.values(record.detail ?? {})) {
         expect(['string', 'number', 'boolean']).toContain(typeof value);
@@ -360,7 +383,7 @@ describe('bureau.audit.query in process (COR-1705)', () => {
 
       expect(wire.error).toBeUndefined();
       expect(inProcess.records.length).toBeGreaterThan(0);
-      expect(wire.result).toEqual(JSON.parse(JSON.stringify(inProcess)));
+      expect(wire.result).toEqual(asAnswered(inProcess));
     }
   });
 
@@ -374,7 +397,7 @@ describe('bureau.audit.query in process (COR-1705)', () => {
     expect(new Set(inProcess.records.map((record) => record.resource))).toEqual(
       new Set([aliceRun]),
     );
-    expect(wire.result).toEqual(JSON.parse(JSON.stringify(inProcess)));
+    expect(wire.result).toEqual(asAnswered(inProcess));
   });
 
   it('applies the same redaction as the wire, so no secret or content leaves it either', async () => {
@@ -786,6 +809,8 @@ describe('who acted, on a host with several people (COR-3681)', () => {
           principalFromApiKey({ subject: key, scopes: [...BUREAU_SCOPES] }),
       },
       handlerOptions: { workspace },
+      // A run ends at once, so a test can name one as an actor.
+      generate: async () => ({ content: 'done', toolCalls: [] }),
     });
     cleanups.push(() => opened.dispose());
 
@@ -846,7 +871,78 @@ describe('who acted, on a host with several people (COR-3681)', () => {
     const page = await read('ada');
     expect(page.records).toHaveLength(5);
     expect(page.lookups).toEqual(['team:grace']);
-    expect(page.who['system:host']).toBeUndefined();
+    expect(page.who['system:host']).toEqual({ kind: 'host' });
+  });
+
+  it('says who every kind of actor a record can name is, asking the directory only for owners', async () => {
+    const { opened, changedBy, read } = await openShared();
+    const run = await opened.bureau.tasks.start('default', 'go', { principal: 'team:grace' });
+    await run.result();
+
+    const agent = { kind: 'agent', name: 'default' };
+    const host = { kind: 'host' };
+    const expected: Record<string, ActedBy> = {
+      // An agent's tool, and what a run remembered.
+      [`agent-run:${run.id}`]: agent,
+      [`run:${run.id}`]: agent,
+      // A run that can no longer be read.
+      'agent-run:pruned': { kind: 'agent' },
+      // Bureau's own, its host's and a plugin's.
+      'system:host': host,
+      'system:scheduler': host,
+      'system:recovery': host,
+      'system:expiry': host,
+      'system:replay': host,
+      'system:run-abort': host,
+      'system:run-deletion': host,
+      'system:session-deletion': host,
+      'system:child-run': host,
+      'system:supersession': host,
+      'plugin:notes': host,
+      'governance:bureau.memory': host,
+      // Owners, which the directory knows or does not.
+      'team:ada': { kind: 'self' },
+      'team:grace': { kind: 'person', name: 'Grace Hopper' },
+      'team:gone': { kind: 'former' },
+      'api-key:ci': { kind: 'service', name: 'Release bot' },
+      'api-key:a2a': { kind: 'service' },
+      // The one person of a home, on a host where others sign in.
+      [ANONYMOUS_LOCAL_OWNER]: { kind: 'unknown' },
+    };
+    for (const actor of Object.keys(expected)) await changedBy(actor);
+
+    const page = await read('ada');
+
+    expect(page.who).toEqual(expected);
+    expect(page.lookups).toEqual(['api-key:a2a', 'api-key:ci', 'team:gone', 'team:grace']);
+  });
+
+  it('names an agent only to a reader who may name that agent', async () => {
+    const { opened, read } = await openShared();
+    const run = await opened.bureau.tasks.start('default', 'go', { principal: 'team:grace' });
+    await run.result();
+    // `default` is not offered over A2A, so the A2A key may not name it.
+    for (const owner of ['team:bob', 'api-key:a2a']) {
+      const schedule = await opened.bureau.schedules.create({
+        agentName: 'default',
+        spec: '1h',
+        input: 'tick',
+        principal: owner,
+      });
+      await opened.bureau.internals.auditTrail!.record({
+        runId: `schedule:${schedule!.id}`,
+        type: 'schedule.note',
+        principal: `agent-run:${run.id}`,
+        detail: null,
+      });
+    }
+
+    const asMember = await read('bob', { types: ['schedule.note'] });
+    const asKey = await read('a2a', { types: ['schedule.note'] });
+
+    expect(asMember.who[`agent-run:${run.id}`]).toEqual({ kind: 'agent', name: 'default' });
+    expect(asKey.who[`agent-run:${run.id}`]).toEqual({ kind: 'agent' });
+    expect(asKey.text).not.toContain('"name":"default"');
   });
 
   it('tells someone the directory no longer has from a lookup that failed, and a person without a name', async () => {
@@ -931,7 +1027,7 @@ describe('who acted, on a host with several people (COR-3681)', () => {
     expect(JSON.stringify(answered)).not.toContain('Grace Hopper');
   });
 
-  it('adds nothing and asks nobody on a host with one person', async () => {
+  it('asks nobody on a host with one person, and says nothing of that person’s own records', async () => {
     const localOwner = {
       version: 1 as const,
       workspaceId: 'local-workspace',
@@ -952,7 +1048,8 @@ describe('who acted, on a host with several people (COR-3681)', () => {
     };
     const opened = await openBureau({ localAccess: true, handlerOptions: { workspace } });
     cleanups.push(() => opened.dispose());
-    for (const actor of [ANONYMOUS_LOCAL_OWNER, 'api-key:a2a']) {
+    const actors = [ANONYMOUS_LOCAL_OWNER, 'api-key:a2a', 'agent-run:pruned', 'system:host'];
+    for (const actor of actors) {
       await opened.bureau.internals.auditTrail!.record({
         runId: 'provider:anthropic',
         type: 'provider.disconnected',
@@ -976,8 +1073,15 @@ describe('who acted, on a host with several people (COR-3681)', () => {
     );
     const answered = (await response.json()) as RpcBody;
 
-    expect(recordsOf(answered)).toHaveLength(2);
-    expect(JSON.stringify(answered)).not.toContain('actedBy');
+    const records = recordsOf(answered) as Array<View & { actedBy?: ActedBy }>;
+    expect(Object.fromEntries(records.map((record) => [record.principal, record.actedBy]))).toEqual(
+      {
+        [ANONYMOUS_LOCAL_OWNER]: undefined,
+        'api-key:a2a': { kind: 'service' },
+        'agent-run:pruned': { kind: 'agent' },
+        'system:host': { kind: 'host' },
+      },
+    );
     expect(lookups).toEqual([]);
   });
 });
