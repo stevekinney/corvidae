@@ -41,7 +41,12 @@
   import ListPageEmpty from '~/src/application/list-page-empty.svelte';
   import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import RowFacts from '~/src/lib/row-facts.svelte';
-  import type { BureauHumanWait, BureauReview, ListedReview } from '~/src/lib/bureau-reviews.ts';
+  import {
+    getBureauReview,
+    type BureauHumanWait,
+    type BureauReview,
+    type ListedReview,
+  } from '~/src/lib/bureau-reviews.ts';
   import {
     calendarDay,
     clockTime,
@@ -337,8 +342,21 @@
     lingerTimers.clear();
   });
 
-  /** When each review's time ran out, for those that left the list by it while the page was open. */
+  /** When each review expired, for those the Bureau says expired: this page's clock proves nothing. */
   const ranOutAt = new SvelteMap<string, number>();
+  /**
+   * Reads the open review at `key` once, its time having run out at `deadline`. Until the Bureau
+   * answers that it expired, and when it says otherwise or can't be read, its place says only that it
+   * no longer waits.
+   */
+  async function readWhetherExpired(key: string, id: string, deadline: number): Promise<void> {
+    try {
+      const review = await getBureauReview(id);
+      if (review.status === 'expired') ranOutAt.set(key, deadline);
+    } catch {
+      // The general sentence stays, which is true either way.
+    }
+  }
   /** What the place of the open review says once it no longer waits: when it expired, if that is why. */
   const goneMessage = $derived.by(() => {
     const at = selectedKey === null ? undefined : ranOutAt.get(selectedKey);
@@ -354,12 +372,12 @@
     const listed = items;
     untrack(() => {
       if (mode === 'waiting' && phase === 'ready') {
-        const now = Date.now();
-        for (const { key, review } of lastListed) {
-          if (lingering.has(key) || listed.some((item) => item.key === key)) continue;
-          const deadline = deadlineOf(review);
-          if (deadline !== undefined && deadline <= now) ranOutAt.set(key, deadline);
-          else ranOutAt.delete(key);
+        const left = lastListed.find(
+          (item) => item.key === selectedKey && !listed.some((other) => other.key === item.key),
+        );
+        const deadline = left === undefined ? undefined : deadlineOf(left.review);
+        if (left !== undefined && deadline !== undefined && deadline <= Date.now()) {
+          void readWhetherExpired(left.key, left.review.id, deadline);
         }
       }
       const key = selectedKey;

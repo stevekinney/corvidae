@@ -122,6 +122,8 @@ const goneIn = (container: Element): string =>
   textOf(container.querySelector('[data-testid="review-gone"]'));
 /** What the place of an approval says that had an hour and 30 seconds left at {@link NOW}. */
 const RAN_OUT = 'It expired at 6:00 PM UTC, so you don’t need to do anything.';
+/** What it says of one that the Bureau has not said expired. */
+const NO_LONGER_WAITING = 'No longer waiting. It was answered or canceled, or it expired,';
 const rowOf = (container: Element): Element | null => container.querySelector('[data-review-row]');
 /** Whether the Waiting segment counts `count`. */
 const counts = (container: HTMLElement, count: number): boolean =>
@@ -185,9 +187,15 @@ describe('the time an open approval has', () => {
   }
 
   test('counts both while the page is open, and at its end leaves the list and its count', async () => {
-    const { container } = await openReview(approval(HOUR + 30 * SECOND), 1280, 'waiting', [
+    const ending = approval(HOUR + 30 * SECOND);
+    const { container } = await openReview(ending, 1280, 'waiting', [
       approval(5 * HOUR, { id: 'approval:run-later:call-1', runId: 'run-later' }),
     ]);
+    const answer = Promise.withResolvers<void>();
+    stub?.on('bureau.reviews.get', async () => {
+      await answer.promise;
+      return { ...ending, status: 'expired' };
+    });
     expect(counts(container, 2)).toBe(true);
     expect(lineOf(container)).toContain('waiting 22 h expires in 1 h');
     expect(textOf(rowOf(container))).toContain('22 h');
@@ -209,13 +217,18 @@ describe('the time an open approval has', () => {
     expect(rowOf(container)?.querySelector('.ib-review-row__expires') ?? null).toBeNull();
     expect(rowOf(container)?.querySelector('[data-cinder-status="neutral"]')).not.toBeNull();
     expect(paneOf(container)).toBeNull();
-    expect(goneIn(container)).toStartWith(RAN_OUT);
+    // When it expired is said once the Bureau says that it did, which it is asked once.
+    await until(() => expect(stub?.callsTo('bureau.reviews.get')).toHaveLength(1));
+    expect(goneIn(container)).toStartWith(NO_LONGER_WAITING);
+    answer.resolve();
+    await until(() => expect(goneIn(container)).toStartWith(RAN_OUT));
 
     jest.advanceTimersByTime(NO_LONGER_WAITING_LINGER_MILLISECONDS);
     await until(() => expect(container.querySelectorAll('[data-review-row]')).toHaveLength(1));
     expect(textOf(rowOf(container))).toContain('Waiting on you');
     expect(counts(container, 1)).toBe(true);
     expect(goneIn(container)).toStartWith(RAN_OUT);
+    expect(stub?.callsTo('bureau.reviews.get')).toHaveLength(1);
   });
 
   test('does not say that one answered elsewhere expired, also once its time runs out', async () => {
@@ -224,13 +237,60 @@ describe('the time an open approval has', () => {
     const { container } = await openReview(answered, 1280, 'waiting', [later]);
     stub?.on('bureau.reviews.list', () => ({ reviews: [later], nextPageToken: null, total: 1 }));
     void queries?.invalidateQueries();
-    const message = 'No longer waiting. It was answered or canceled, or it expired,';
-    await until(() => expect(goneIn(container)).toStartWith(message));
+    await until(() => expect(goneIn(container)).toStartWith(NO_LONGER_WAITING));
 
     jest.advanceTimersByTime(2 * MINUTE);
     await until(() => expect(container.querySelectorAll('[data-review-row]')).toHaveLength(1));
-    expect(goneIn(container)).toStartWith(message);
+    expect(goneIn(container)).toStartWith(NO_LONGER_WAITING);
   });
+
+  test('does not say that one answered elsewhere expired, when its time runs out while the page is offline', async () => {
+    const answered = approval(MINUTE);
+    const later = approval(5 * HOUR, { id: 'approval:run-later:call-1', runId: 'run-later' });
+    const { container } = await openReview(answered, 1280, 'waiting', [later]);
+    const said = new Set<string>();
+    const watch = new MutationObserver(() => said.add(goneIn(container)));
+    watch.observe(container, { childList: true, characterData: true, subtree: true });
+    let offline = true;
+    const online = (answer: unknown) => () => {
+      if (offline) throw new TypeError('Failed to fetch');
+      return answer;
+    };
+    const waiting = { reviews: [later], nextPageToken: null, total: 1 };
+    stub?.on('bureau.reviews.list', online(waiting));
+    stub?.on('bureau.reviews.get', online({ ...answered, status: 'approved' }));
+
+    jest.advanceTimersByTime(MINUTE);
+    await until(() => expect(goneIn(container)).not.toBe(''));
+    expect(goneIn(container)).toStartWith(NO_LONGER_WAITING);
+    await until(() => expect(stub?.callsTo('bureau.reviews.get')).toHaveLength(1));
+
+    offline = false;
+    const reads = stub?.callsTo('bureau.reviews.list').length ?? 0;
+    void queries?.invalidateQueries();
+    await until(() =>
+      expect(stub?.callsTo('bureau.reviews.list').length ?? 0).toBeGreaterThan(reads),
+    );
+    jest.advanceTimersByTime(NO_LONGER_WAITING_LINGER_MILLISECONDS);
+    await until(() => expect(container.querySelectorAll('[data-review-row]')).toHaveLength(1));
+    expect(goneIn(container)).toStartWith(NO_LONGER_WAITING);
+    watch.disconnect();
+    expect([...said].filter((words) => words.includes('It expired at'))).toEqual([]);
+  });
+
+  for (const status of ['approved', 'canceled', 'pending'] as const) {
+    test(`does not say that one the Bureau reads as ${status} expired`, async () => {
+      const review = approval(MINUTE);
+      const later = approval(5 * HOUR, { id: 'approval:run-later:call-1', runId: 'run-later' });
+      const { container } = await openReview(review, 1280, 'waiting', [later]);
+      stub?.on('bureau.reviews.get', () => ({ ...review, status }));
+      jest.advanceTimersByTime(MINUTE);
+      await until(() => expect(stub?.callsTo('bureau.reviews.get')).toHaveLength(1));
+      jest.advanceTimersByTime(NO_LONGER_WAITING_LINGER_MILLISECONDS);
+      await until(() => expect(container.querySelectorAll('[data-review-row]')).toHaveLength(1));
+      expect(goneIn(container)).toStartWith(NO_LONGER_WAITING);
+    });
+  }
 });
 
 describe('a row of the waiting list', () => {

@@ -63,7 +63,7 @@ export const REVIEWS_COPY = {
   noLongerWaiting: {
     message:
       'No longer waiting. It was answered or canceled, or it expired, so you don’t need to do anything.',
-    /** In place of `message` when its time ran out while the page was open: "3:33 AM UTC". */
+    /** In place of `message` once the Bureau says that it expired: "3:33 AM UTC". */
     expired: (time: string): string => `It expired at ${time}, so you don’t need to do anything.`,
     next: 'Next review',
   },
