@@ -32,11 +32,5 @@
     "trailing-actions",
     "with-description-and-icon",
     "narrow-pane"
-  ],
-  "unhydratedExemptions": [
-    {
-      "rule": "content-visible",
-      "reason": "A row's details stay hidden until its button, which needs a script, expands them."
-    }
   ]
 }

@@ -13,6 +13,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import { createPortalAttachment } from '@lostgradient/portal/components/portal/index.ts';
+  import { findNearestOpenTopLayer } from '@lostgradient/portal/components/portal/portal.utilities.svelte.ts';
   import '@lostgradient/foundation/components/_floating-surface.css';
   import './hover-card.css';
 
@@ -35,7 +36,7 @@
   const cardId = `${baseId}-card`;
   const descriptionId = `${baseId}-description`;
   const focusableSelector =
-    'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+    'summary, button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
   let mounted = $state(false);
   let triggerWrapper = $state<HTMLSpanElement | null>(null);
@@ -71,7 +72,11 @@
   );
 
   const portalAttachment = createPortalAttachment({
-    target: () => document.body,
+    // A trigger inside an open dialog needs its card in that dialog: everything in the document
+    // body is painted behind it, whatever its z-index.
+    target: () =>
+      (anchorElement && findNearestOpenTopLayer(anchorElement, undefined, 'modal')) ??
+      document.body,
     source: () => anchorElement,
     inheritAttributes: true,
   });

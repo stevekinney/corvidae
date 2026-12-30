@@ -20,7 +20,7 @@ describe('the band row on a phone', () => {
 
   test('a row that follows the window takes the same arrangement', () => {
     expect(css).toMatch(
-      /\[data-cinder-phone-width='viewport'\]\[data-cinder-phone\]\s*\.cinder-stacked-list-item__band-meta \{[^}]*grid-row: 2;/s,
+      /\[data-cinder-phone-width='viewport'\]\[data-cinder-phone-width\]\s*\.cinder-stacked-list-item__band-meta \{[^}]*grid-row: 2;/s,
     );
   });
 

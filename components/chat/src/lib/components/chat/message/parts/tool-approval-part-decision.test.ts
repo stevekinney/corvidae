@@ -82,7 +82,13 @@ describe('ToolApprovalPart decision surface', () => {
         term.textContent?.trim(),
       ),
     ).toEqual(['Tool', 'Target', 'Amount', 'Command']);
-    expect(getByRole('button', { name: 'Why the agent wants to do this' })).not.toBeNull();
+    const why = [...document.querySelectorAll('summary')].find(
+      (summary) => summary.textContent?.trim() === 'Why the agent wants to do this',
+    );
+    expect(why?.closest('details')?.open).toBe(false);
+    why?.click();
+    flushSync();
+    expect(why?.closest('details')?.open).toBe(true);
     expect(getByRole('button', { name: 'Refund $42.00' })).not.toBeNull();
   });
 

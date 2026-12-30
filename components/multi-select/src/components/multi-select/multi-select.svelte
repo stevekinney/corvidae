@@ -633,7 +633,7 @@
         {@attach mounted && !nativePopover ? panelPortalAttachment : undefined}
         id={panelId}
         popover={!mounted ? 'auto' : nativePopover ? 'manual' : undefined}
-        class="cinder-_floating-surface cinder-multi-select__panel"
+        class="cinder-_floating-surface cinder-multi-select__panel cinder-anchored-fits-space cinder-anchored-covers-when-cramped"
         data-cinder-direction={direction}
         data-cinder-placement={open ? anchoredOverlay.resolvedPlacement : undefined}
         data-cinder-position-ready={open ? anchoredOverlay.positionReady : undefined}
@@ -685,7 +685,7 @@
           bind:this={listboxElement}
           id={listboxId}
           role={mounted ? 'listbox' : undefined}
-          class="cinder-multi-select__listbox"
+          class="cinder-multi-select__listbox cinder-anchored-scroller"
           aria-multiselectable={mounted ? 'true' : undefined}
           aria-labelledby={listboxLabelledBy}
           aria-label={listboxLabelledBy ? undefined : 'Options'}
