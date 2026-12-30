@@ -1,4 +1,7 @@
-import { authorizeWorkspaceOperation } from '../workspace-authorization.ts';
+import {
+  authorizeWorkspaceClass,
+  authorizeWorkspaceOperation,
+} from '../workspace-authorization.ts';
 
 /**
  * `bureau.contexts.steer`: change one setting of a context (a Bureau session) through
@@ -44,6 +47,11 @@ import {
 import { defineOperation, type OperationFault } from '@lostgradient/backchannel';
 import { z } from 'zod';
 
+import {
+  approvalChangesOf,
+  type SaysApprovalChanges,
+  throwApprovalLoosening,
+} from '../../approval-loosening.ts';
 import { BureauShuttingDownError, ContextArchivedError } from '../../bureau-errors.ts';
 import { bureauFaultOf } from '../bureau-fault-policy.ts';
 import { contextArchivedFault } from './contexts-archive-operation.ts';
@@ -61,7 +69,7 @@ import {
 /** What `bureau.contexts.steer` reads from the handler's `host`. */
 export type BureauContextsSteerOperationHost = BureauOwnershipHost &
   ModelVisibilityHost & {
-    readonly contexts: Pick<BureauContexts, 'get' | 'steer'> & {
+    readonly contexts: SaysApprovalChanges<Pick<BureauContexts, 'get' | 'steer'>, 'steer'> & {
       readonly internals: Pick<BureauInternals, 'sessionStore'> &
         Partial<Pick<BureauInternals, 'approvals'>>;
     };
@@ -323,12 +331,12 @@ export const contextsSteerOperation = defineOperation<
   mcpExposable: false,
   summary: 'Switch a context’s model, effort or permission mode',
   description:
-    'Changes one setting of one of the caller’s own contexts; the request carries exactly one of `override`, `effort` and `permissionMode`, and one with none or more than one is `InvalidParams` naming the field. `override` (`{ provider, model }`) switches the context to a model, which must be one `bureau.agents.models` lists for the context’s agent; for an agent with `limits.cost`, a model the catalog has no US-dollar price for is `InvalidParams` naming `override`, because its spend could not be counted against the budget. `effort` (`low`, `medium`, `high`, `xhigh` or `max`) sets the reasoning effort, which must be one the deployment’s model catalog holds, and `bureau.contexts.get` reads the settled one back. `permissionMode` (`always`, `on-changes`, `allow-all` or `read-only`) sets how readily the chat’s tool calls ask a person: `read-only` denies every tool that is not read-only, `always` asks on every call, `allow-all` skips the asks `on-changes` would raise (never a tool set to `always` or `blocked`), and the default `on-changes` asks as each tool’s own setting says; `bureau.contexts.get` reads it back. The mode governs every tool of the chat’s runs, for any kind of agent, Bureau’s own included: `decide` is a read, and `scheduleWakeup` a change that `always` denies as well, since no approval could run it. Only `requestHumanInput`, which just asks a person, stands outside it. A child Bureau started, however deep and even one detached from a parent that has ended, takes the mode at its next tool call; it cannot be put to a person, so in `always` it runs no tool, and a call `on-changes` would ask about is refused. A child Bureau cannot configure is outside the mode and is not held to it; that includes one an agent’s own `createSubagentTool` runs and a task a remote agent runs for a `createPeerCallTool` call. A child whose agent exposes no run options is refused, not started, when a Bureau-owned run dispatches it, an approved call that resumed included. The mode a child takes is the stricter of its chat’s and its own `on-changes`, so `allow-all` does not loosen it; a chat deleted since the child started holds the child to `read-only`. A mode is read at each tool call, so it is in force from the next tool call; the model and effort are used from the live run’s next step. Each is kept for the context’s later runs, across a restart; a context with no run in progress takes it for its next run. `commandId` is the caller’s own identifier for the command, `expectedRevision` the `configVersion` (`bureau.contexts.get`) the caller read. The answer is Bureau’s admission outcome as data: `accepted` with the command and its `configVersion`; `replayed` for an exact retry of a `commandId`; `conflict` for a `commandId` used for another request; `rejected` with a `failure.reason`: `model-not-allowed` for a model the context’s agent does not allow (decided now, with nothing changed, and the same answer to every retry), `stale-revision` for an `expectedRevision` behind the context’s `configVersion`, `shutting-down` when Bureau is closing and nothing was decided (a retry after a restart is admitted normally), or `policy-denied` for a model or effort the deployment’s catalog does not hold, and for an API key that asks for `allow-all` where the deployment names who answers approvals; and `unsupported-capability` with its `reason`. An archived context (`bureau.contexts.archive`) takes no command: it is a `Conflict` fault with reason `context-archived`, and nothing is decided or logged. Another owner’s context, a missing one, and an operator that does not own the context answer `NotFound`, since Bureau admits steering only under the session’s own authority. Requires `bureau.contexts:write` to act for any other owner; no scope is needed for the caller’s own. The call writes no audit entry.',
+    'Changes one setting of one of the caller’s own contexts; the request carries exactly one of `override`, `effort` and `permissionMode`, and one with none or more than one is `InvalidParams` naming the field. `override` (`{ provider, model }`) switches the context to a model, which must be one `bureau.agents.models` lists for the context’s agent; for an agent with `limits.cost`, a model the catalog has no US-dollar price for is `InvalidParams` naming `override`, because its spend could not be counted against the budget. `effort` (`low`, `medium`, `high`, `xhigh` or `max`) sets the reasoning effort, which must be one the deployment’s model catalog holds, and `bureau.contexts.get` reads the settled one back. `permissionMode` (`always`, `on-changes`, `allow-all` or `read-only`) sets how readily the chat’s tool calls ask a person: `read-only` denies every tool that is not read-only, `always` asks on every call, `allow-all` skips the asks `on-changes` would raise (never a tool set to `always` or `blocked`), and the default `on-changes` asks as each tool’s own setting says; `bureau.contexts.get` reads it back. The mode governs every tool of the chat’s runs, for any kind of agent, Bureau’s own included: `decide` is a read, and `scheduleWakeup` a change that `always` denies as well, since no approval could run it. Only `requestHumanInput`, which just asks a person, stands outside it. A child Bureau started, however deep and even one detached from a parent that has ended, takes the mode at its next tool call; it cannot be put to a person, so in `always` it runs no tool, and a call `on-changes` would ask about is refused. A child Bureau cannot configure is outside the mode and is not held to it; that includes one an agent’s own `createSubagentTool` runs and a task a remote agent runs for a `createPeerCallTool` call. A child whose agent exposes no run options is refused, not started, when a Bureau-owned run dispatches it, an approved call that resumed included. The mode a child takes is the stricter of its chat’s and its own `on-changes`, so `allow-all` does not loosen it; a chat deleted since the child started holds the child to `read-only`. A mode is read at each tool call, so it is in force from the next tool call; the model and effort are used from the live run’s next step. Each is kept for the context’s later runs, across a restart; a context with no run in progress takes it for its next run. `commandId` is the caller’s own identifier for the command, `expectedRevision` the `configVersion` (`bureau.contexts.get`) the caller read. The answer is Bureau’s admission outcome as data: `accepted` with the command and its `configVersion`; `replayed` for an exact retry of a `commandId`; `conflict` for a `commandId` used for another request; `rejected` with a `failure.reason`: `model-not-allowed` for a model the context’s agent does not allow (decided now, with nothing changed, and the same answer to every retry), `stale-revision` for an `expectedRevision` behind the context’s `configVersion`, `shutting-down` when Bureau is closing and nothing was decided (a retry after a restart is admitted normally), or `policy-denied` for a model or effort the deployment’s catalog does not hold, and for the API key of a member or a service that asks for `allow-all` where the deployment names who answers approvals; and `unsupported-capability` with its `reason`. Only a signed-in person can loosen the mode, from `read-only` to `always` to `on-changes` to `allow-all`: any other caller that asks for a looser mode than the context has is `Forbidden`, and nothing is decided or logged. Every caller may keep the mode or make it stricter. An archived context (`bureau.contexts.archive`) takes no command: it is a `Conflict` fault with reason `context-archived`, and nothing is decided or logged. Another owner’s context, a missing one, and an operator that does not own the context answer `NotFound`, since Bureau admits steering only under the session’s own authority. Requires `bureau.contexts:write` to act for any other owner; no scope is needed for the caller’s own. The call writes no audit entry.',
   destructive: true,
   tags: ['Contexts'],
   inputSchema: contextsSteerInput,
   outputSchema: steeringOutcomeSchema,
-  producibleFaults: ['InvalidParams', 'NotFound', 'Conflict', 'UnsupportedCapability'],
+  producibleFaults: ['InvalidParams', 'Forbidden', 'NotFound', 'Conflict', 'UnsupportedCapability'],
   access: { kind: 'authenticated' },
   discoverable: true,
   transports,
@@ -362,11 +370,13 @@ export const contextsSteerOperation = defineOperation<
       input.override === undefined ? undefined : await host.hiddenModels(principal);
     // The schema holds that exactly one setting is named.
     const requestedValue = requestedValueOf(input);
-    // Where someone other than a run's owner answers its approvals, no API key sets the mode that
-    // skips them, in a context of its own or one whose owner it shares.
+    // Where someone other than a run's owner answers its approvals, a key that does not administer
+    // the workspace is denied the mode that skips them by policy, whatever mode the context is in.
+    // For every other caller the mode it would replace decides, where the command is admitted.
     if (
       input.permissionMode === 'allow-all' &&
       principal.method === 'api-key' &&
+      !authorizeWorkspaceClass('administrator-shared', principal).allowed &&
       host.contexts.internals.approvals !== undefined
     ) {
       return projectSteeringOutcome({
@@ -383,12 +393,14 @@ export const contextsSteerOperation = defineOperation<
         id: input.commandId,
         principal: owner,
         requestedValue,
+        approvalChanges: approvalChangesOf(principal),
         ...(hiddenModels === undefined ? {} : { hiddenModels }),
         ...(input.expectedRevision === undefined
           ? {}
           : { expectedRevision: input.expectedRevision }),
       });
     } catch (error) {
+      throwApprovalLoosening(error);
       // Bureau closed admission. Nothing was decided and nothing is logged, so a retry after a
       // restart is admitted as a new command; an in-process caller still gets the throw.
       if (error instanceof BureauShuttingDownError) {

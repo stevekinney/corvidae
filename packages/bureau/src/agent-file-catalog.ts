@@ -145,6 +145,12 @@ import {
   enforcedDefaultApproval,
   type ToolApprovalMode,
 } from './tool-approval';
+import {
+  approvalsOfDefinition,
+  assertApprovalChange,
+  defaultLevels,
+  type SavedToolLevels,
+} from './approval-loosening';
 import { type AgentRevisionRecord, createAgentRevisionStore } from './agent-revision-store';
 import {
   createDefinitionEditorStore,
@@ -596,6 +602,8 @@ export interface AgentFileCatalogOptions {
   readonly reservedIdentifiers: ReadonlySet<string>;
   /** The deployment's tool catalog, by the name an agent file uses. */
   readonly tools: Readonly<Record<string, Tool>>;
+  /** The levels saved for those tools, as {@link BureauOptions.savedToolApprovals} says. */
+  readonly savedToolApprovals?: (() => Promise<SavedToolLevels>) | undefined;
   /**
    * The names in {@link AgentFileCatalogOptions.tools} that Bureau added itself rather than the
    * host (`AgentToolDescription.source`). Omitted, every tool is the host's.
@@ -760,9 +768,15 @@ export interface AgentFileCatalog extends AgentFileWriter {
    * agent is not in the catalog, is not tied to a file or a snapshot, and exists only as long as
    * the caller holds it. `id` names the agent in the run records it makes; it is not checked as a
    * file identifier, because no file is named for it. A definition that lists `references` is
-   * refused (`references`), since the documents are read from beside a file and there is none.
+   * refused (`references`), since the documents are read from beside a file and there is none. With
+   * `stricterThan`, a definition looser than its tools' defaults, the levels `saved` for them
+   * included, is refused with an `ApprovalLooseningError`.
    */
-  ephemeral(id: string, definition: AgentFileDefinitionInput): AnyRunnableAgent;
+  ephemeral(
+    id: string,
+    definition: AgentFileDefinitionInput,
+    stricterThan?: { readonly saved: SavedToolLevels | undefined },
+  ): AnyRunnableAgent;
   /** Rescan the directory; resolves once the catalog reflects it. */
   refresh(): Promise<void>;
   /**
@@ -2247,6 +2261,12 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       const resolved = resolveCodex(definition);
       return 'code' in resolved ? undefined : resolved.billing;
     },
+    defaultApprovals: async () =>
+      defaultLevels(options.tools, await options.savedToolApprovals?.()),
+    async lastSaved(id) {
+      const [latest] = await versionStore.list(id);
+      return latest?.definition;
+    },
     async validate(id, definition, before, referenceDefinitionId, kept) {
       // A file may name the tools of a disabled plugin (COR-2236): it is written, and listed
       // `needs-setup` until the plugin is enabled. So is one that keeps a payer Codex does not use
@@ -2296,10 +2316,14 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
 
     async restore(id, revision, restoreOptions) {
       // Read before the first await: the caller owns `restoreOptions`.
-      const { expectedHash, savedBy } = restoreOptions;
+      const { expectedHash, savedBy, approvalChanges } = restoreOptions;
       const version = await versionStore.read(id, revision);
       if (version === undefined) throw unknownAgentVersion(id, revision);
-      return writer.update(id, agentFileInputOf(version.definition), { expectedHash, savedBy });
+      return writer.update(id, agentFileInputOf(version.definition), {
+        expectedHash,
+        savedBy,
+        approvalChanges,
+      });
     },
   };
 
@@ -2461,7 +2485,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       return publishedRenameView.entries.get(publishedRenameView.aliases.get(id) ?? id)?.agent;
     },
 
-    ephemeral(id, definition) {
+    ephemeral(id, definition, stricterThan) {
       const refuse = (problem: AgentFileProblem): never => {
         throw new AgentFileError(problem.code, problem.message, problem);
       };
@@ -2499,6 +2523,11 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       if (forbidden !== undefined) return refuse(forbidden);
       const unsupported = checkDefaultEffort(parsedDefinition);
       if (unsupported !== undefined) return refuse(unsupported);
+      if (stricterThan !== undefined) {
+        assertApprovalChange('stricter', {}, approvalsOfDefinition(parsedDefinition), {
+          ...defaultLevels(options.tools, stricterThan.saved),
+        });
+      }
       try {
         return buildAgent(
           id,
