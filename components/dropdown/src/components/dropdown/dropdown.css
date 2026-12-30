@@ -154,6 +154,8 @@
     /* The check mark's column (COR-2681): only as wide as the mark, so a checkable item's text
        starts one mark and one row gap past the shared 8px inset. */
     --_cinder-dropdown-check-size: 0.875rem;
+    /* The leading icon assumed until a script measures the one an item holds (COR-3654). */
+    --_cinder-dropdown-icon-size: 1rem;
     border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-raised);
@@ -374,13 +376,14 @@
   }
 
   .cinder-dropdown-item__label:has(> svg:first-child) + .cinder-dropdown-item__reason {
-    --_cinder-dropdown-reason-lead: calc(1rem + var(--cinder-space-2));
+    --_cinder-dropdown-reason-lead: calc(var(--_cinder-dropdown-icon-size) + var(--cinder-space-2));
   }
 
   .cinder-dropdown-item__label:has(> .cinder-dropdown-item__check + svg)
     + .cinder-dropdown-item__reason {
     --_cinder-dropdown-reason-lead: calc(
-      var(--_cinder-dropdown-check-size) + 1rem + var(--cinder-space-2) * 2
+      var(--_cinder-dropdown-check-size) + var(--_cinder-dropdown-icon-size) +
+        var(--cinder-space-2) * 2
     );
   }
 
@@ -473,7 +476,10 @@
     > .cinder-dropdown-label {
     padding-inline-start: var(
       --_cinder-dropdown-label-indent,
-      calc(var(--cinder-space-2) * 3 + var(--_cinder-dropdown-check-size) + 1rem)
+      calc(
+        var(--cinder-space-2) * 3 + var(--_cinder-dropdown-check-size) +
+          var(--_cinder-dropdown-icon-size)
+      )
     );
   }
 
