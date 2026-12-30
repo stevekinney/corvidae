@@ -270,7 +270,7 @@ async function pressAndListen(
   browser: Browser,
   { chat, from, presses, then }: Steps,
   when: 'before the script' | 'after takeover',
-): Promise<{ takeover: number; outcome: string; warnings: string[] }> {
+): Promise<{ takeover: number; outcome: string; pressedFrom: number; warnings: string[] }> {
   const server = await openHydratable(browser, VIEWPORT, TABLES[chat]);
   try {
     const { page } = server;
@@ -322,6 +322,8 @@ async function pressAndListen(
     }
 
     let takeover = 0;
+    // How far from the end the presses left them.
+    const pressedFrom = await distanceFromEnd();
     if (when === 'before the script') {
       const before = await rested();
       await server.hydrate();
@@ -354,7 +356,7 @@ async function pressAndListen(
         : Math.abs(now - before) <= 1
           ? 'stayed'
           : `moved ${now - before}px`;
-    return { takeover, outcome, warnings: server.warnings };
+    return { takeover, outcome, pressedFrom, warnings: server.warnings };
   } finally {
     await server.context.close();
   }
@@ -647,8 +649,9 @@ test.describe('through hydration', () => {
     try {
       const { page } = server;
       await server.hydrate();
-      const run = page.locator('.chat-tool-call-timeline').first();
+      const run = page.locator('.chat-tool-call-timeline').last();
       await press(run.locator('.chat-tool-call-toggle'));
+      // Scrolled back up from where the chat last rested, until the row is at the bottom edge.
       const row = run.locator('.chat-tool-call-row').first();
       await restAtBottomEdge(page, row);
       await press(row);
@@ -784,19 +787,18 @@ test.describe('through hydration', () => {
       expect(early.outcome).toBe(late.outcome);
       // A press taken back leaves no trace in the page, so the chat rests that reader at takeover
       // as it rests one in the same place who pressed nothing.
-      let unpressed = 0;
-      if (presses === 'closed again') {
-        const control = await pressAndListen(
+      if (presses !== 'closed again') expect(early.takeover, 'moved at takeover').toBe(0);
+      else {
+        const unpressed = await pressAndListen(
           browser,
-          { ...steps, presses: 'none' },
+          { ...steps, from: early.pressedFrom, presses: 'none' },
           'before the script',
         );
-        unpressed = control.takeover;
+        console.log(
+          `ROW ${test.info().project.name} ${early.pressedFrom} ${early.takeover} ${unpressed.takeover}`,
+        );
+        expect(early.takeover, 'moved at takeover').toBe(unpressed.takeover);
       }
-      console.log(
-        `ROW ${test.info().project.name} ${chat} ${from} ${presses} ${then}: late ${late.outcome}, early ${early.outcome}, takeover ${early.takeover}, unpressed ${unpressed}`,
-      );
-      expect(early.takeover, 'moved at takeover').toBe(unpressed);
       // What the browser says of the same steps taken late is not the early press's doing.
       expect(early.warnings.filter((warning) => !late.warnings.includes(warning))).toEqual([]);
     });
