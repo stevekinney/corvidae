@@ -1,7 +1,7 @@
 {
   "issue": "COR-3681",
   "branch": "steve/cor-3681-audit-names",
-  "checkedAt": "788ba6fca73724ad5a3474f91b54adb315457c4a",
+  "checkedAt": "79ae573d4d4e5de979c7bb3f3af2878fd5ff1b98",
   "briefVersion": "d46a67f7689b",
   "status": "READY",
   "criteria": [
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "audit-page.test.ts, audit-events.test.ts"
+      "evidence": "audit-page.test.ts, audit-events.test.ts, audit-people.test.ts"
     },
     {
       "id": "AC6",
