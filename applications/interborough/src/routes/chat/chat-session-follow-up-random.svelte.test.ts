@@ -740,6 +740,11 @@ describe('messages sent during a run, in random orders with faults', () => {
     expect(wrongIn(result)).toBeUndefined();
   });
 
+  test('hand a new message to the Bureau without waiting on the read, so leaving keeps it', async () => {
+    const result = await play(1, `${READ_OUT}, next ~3`.split(', '));
+    expect(result.threadAtRest).toContain('msg-9');
+  });
+
   test('show the refusal of Retry on the message that opened a failed run', async () => {
     const result = await play(1, ['error ~5', 'retry Start ~5']);
     expect(result.refused).toBe(1);
