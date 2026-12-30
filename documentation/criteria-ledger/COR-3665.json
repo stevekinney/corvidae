@@ -1,7 +1,7 @@
 {
   "issue": "COR-3665",
   "branch": "steve/cor-3665-a2a-continue",
-  "checkedAt": "1e0842cf1d0cbbdb17d31f52a3d1c557ee36c471",
+  "checkedAt": "8b3c6743cbe30884d7619eb73847b7d7307cb493",
   "briefVersion": "3a977e42fb5d",
   "status": "READY",
   "criteria": [
@@ -18,12 +18,12 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "a2a-approval-continuation.test.ts: what the agent is shown; a2a-continuation-interleavings.test.ts: an interrupted decision is told as one that may have run; exit 0"
+      "evidence": "a2a-approval-continuation.test.ts: what the agent is shown; a2a-continuation-interleavings.test.ts: an interrupted decision is told as one that may have run, and two hosts whose clocks differ agree on one outcome; exit 0"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "a2a-approval-continuation.test.ts and a2a-continuation-interleavings.test.ts: stops, repeats, races, a refused start; exit 0"
+      "evidence": "a2a-continuation-stops.integration.test.ts: a stop at each write from the decision to the launch, on SQLite and PostgreSQL; a2a-approval-continuation.test.ts and a2a-continuation-interleavings.test.ts: repeats, races, a refused start, a run that was named and never launched; exit 0"
     },
     {
       "id": "AC5",
