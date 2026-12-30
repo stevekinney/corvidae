@@ -1,7 +1,7 @@
 /**
  * Which file changes a Codex agent's session puts to a person, with real folders and links. A
  * change is asked about unless every file it touches is inside the agent's folder and outside
- * `.git`, `.codex` and `.agents`.
+ * `.git`, `.codex`, `.agents` and `.aws`.
  */
 import {
   PINNED_CODEX_VERSION,
@@ -253,6 +253,9 @@ describe('commands only: changes that are asked about', () => {
     ['a file in .git', () => files('.git/hooks/pre-commit')],
     ['a file in .codex, which does not exist', () => files('.codex/config.toml')],
     ['a file in .agents', () => files('.agents/skills/new.md')],
+    ['a file in .aws', () => files('.aws/credentials')],
+    ['a .aws deeper in the folder', () => files('packages/one/.aws/config')],
+    ['.aws in other letter case', () => files('.AWS/config')],
     ['a file named .git', () => files('notes/.git')],
     ['a .git deeper in the folder', () => files('packages/one/.git/config')],
     ['.git in other letter case', () => files('.GIT/config')],

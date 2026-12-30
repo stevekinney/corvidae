@@ -105,7 +105,7 @@ The frontmatter keys are:
 
 - `codex.approvals`: optional, for an agent that runs in Codex: what Codex asks a person about before it does it. The agent's folder is `codex.workingDirectory`.
   - `commands-and-file-changes`: Codex asks before every command and every file change. This is what an agent that leaves the key out does.
-  - `commands-only`: Codex asks before commands, and changes files in its folder without asking. It still asks about files outside it, in `.git`, `.codex` or `.agents`, and when it can't tell which files change. A move counts both the file and where it goes, and a link counts as the file it leads to.
+  - `commands-only`: Codex changes files in its folder without asking. It still asks about files outside it, in `.git`, `.codex`, `.agents` or `.aws`, and when it can't tell which files change. It asks before every command. A move counts both the file and where it goes, and a link counts as the file it leads to.
 
   A person who approves a file change can allow file changes for the rest of the chat. That answer covers the same changes `commands-only` makes without asking, is offered only on a question about one of them, and is kept in memory, so a restarted host asks again.
 

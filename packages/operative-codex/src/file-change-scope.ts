@@ -7,7 +7,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
  * the source of Codex 0.174.0; a test fails when the pinned release changes, so that they are
  * compared again.
  */
-const PROTECTED_NAMES: ReadonlySet<string> = new Set(['.git', '.codex', '.agents']);
+const PROTECTED_NAMES: ReadonlySet<string> = new Set(['.git', '.codex', '.agents', '.aws']);
 
 /** Whether `name` is a protected one, in any spelling a file system may take for the same name. */
 function isProtected(name: string): boolean {

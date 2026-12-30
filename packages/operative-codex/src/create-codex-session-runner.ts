@@ -49,7 +49,8 @@ export interface CodexSessionRunnerOptions {
   readonly instructions?: string;
   /**
    * What is put to a person. `commands-only` accepts a file change unasked when every file it
-   * touches is inside `directory` and not in `.git`, `.codex` or `.agents`, and asks about the rest.
+   * touches is inside `directory` and not in `.git`, `.codex`, `.agents` or `.aws`, and asks about
+   * the rest.
    */
   readonly approvals?: 'commands-and-file-changes' | 'commands-only';
   /**
