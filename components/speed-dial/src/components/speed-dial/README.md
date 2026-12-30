@@ -18,6 +18,12 @@ SpeedDial composes a `FloatingAction` trigger with a directional cluster of quic
 </SpeedDial>
 ```
 
+## Without a script
+
+In server HTML the actions are in a closed native popover that the trigger opens with `popovertarget`, so a page that is never hydrated opens the dial, Tab reaches each action, and Escape or a press outside closes it. CSS anchor positioning puts them beside the trigger, on the `direction` side or, where that has no room, another one; a browser without anchor positioning puts them in the middle of the screen. A dial that starts `open` is served closed, and opens when the script arrives.
+
+An action that only calls a function (`onclick`) does nothing without a script. For something that has to work then, use a destination: a link, such as a `FloatingAction` with `href`, outside the dial. `SpeedDial.Action` takes no `href`.
+
 ## Props
 
 <!-- generated:props:start -->

@@ -199,6 +199,124 @@
     }
   }
 
+  /* ----------------------------------------
+   * The served actions (COR-3686)
+   * ----------------------------------------
+   *
+   * Server HTML holds the actions in a closed native popover the trigger opens, and no script
+   * places them, so anchor positioning does: beside the trigger, on the side asked for, then on
+   * another where that one has no room. They stay this way until a script takes them over. */
+  .cinder-speed-dial__actions[popover] {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+  }
+
+  .cinder-speed-dial__actions[popover]:not(:popover-open) {
+    display: none;
+  }
+
+  /* Open, they look and take a press as an open dial's do, whatever its `open` says. */
+  .cinder-speed-dial__actions[popover][data-cinder-served]:popover-open {
+    display: flex;
+    /* One side of the trigger always holds this much, wherever the trigger is. */
+    max-block-size: min(28rem, calc(50vh - 3rem));
+    overflow-y: auto;
+  }
+
+  .cinder-speed-dial__actions[popover][data-cinder-served]:popover-open .cinder-speed-dial-action {
+    opacity: 1;
+    transform: none;
+    /* Never narrower than it is in a row, so a wrapped one's narrowest width holds it whole. */
+    min-inline-size: max-content;
+  }
+
+  .cinder-speed-dial__actions[popover][data-cinder-served]:popover-open
+    .cinder-speed-dial-action
+    > * {
+    pointer-events: auto;
+  }
+
+  /* A column is as wide as its widest label on both sides of the circle, so on a narrow screen the
+     labels wrap sooner and the column still fits. */
+  .cinder-speed-dial__actions[popover][data-cinder-served] .cinder-speed-dial-action__label {
+    max-inline-size: min(12rem, calc(50vw - 3rem));
+  }
+
+  .cinder-speed-dial__actions[popover][data-cinder-direction='up'] {
+    position-area: top;
+    position-try-fallbacks: flip-block;
+    margin-block: var(--cinder-space-1);
+  }
+
+  .cinder-speed-dial__actions[popover][data-cinder-direction='down'] {
+    position-area: bottom;
+    position-try-fallbacks: flip-block;
+    margin-block: var(--cinder-space-1);
+  }
+
+  .cinder-speed-dial__actions[popover][data-cinder-direction='left'] {
+    position-area: left;
+  }
+
+  .cinder-speed-dial__actions[popover][data-cinder-direction='right'] {
+    position-area: right;
+  }
+
+  /* A row wraps in the room its side has, packed against the trigger's side in either writing
+     direction. Where not even one action fits there it goes below or above, as a column: a wrapped
+     row there would leave its empty end beside the trigger. */
+  .cinder-speed-dial__actions[popover][data-cinder-direction='left'],
+  .cinder-speed-dial__actions[popover][data-cinder-direction='right'] {
+    flex-wrap: wrap;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    margin-inline: var(--cinder-space-1);
+    position-try-fallbacks: --cinder-speed-dial-below, --cinder-speed-dial-above;
+  }
+
+  .cinder-speed-dial__actions[popover][data-cinder-direction='left'] {
+    justify-content: right;
+  }
+
+  .cinder-speed-dial__actions[popover][data-cinder-direction='right'] {
+    justify-content: left;
+  }
+
+  @position-try --cinder-speed-dial-below {
+    position-area: bottom;
+    inline-size: min-content;
+  }
+
+  @position-try --cinder-speed-dial-above {
+    position-area: top;
+    inline-size: min-content;
+  }
+
+  /* With popovers and no anchor positioning, the actions sit where the browser puts a popover, in
+     the middle of the screen. */
+  @supports not ((anchor-name: --x) and (position-anchor: --x) and (position-area: top)) {
+    .cinder-speed-dial__actions.cinder-speed-dial__actions[popover] {
+      position-area: none;
+      position-try-fallbacks: none;
+      inset: 0;
+      margin: auto;
+      inline-size: fit-content;
+      block-size: fit-content;
+    }
+  }
+
+  /* A browser with no popovers ignores the attribute, so the actions are hidden until a script
+     takes them over. */
+  @supports not selector(:popover-open) {
+    .cinder-speed-dial__actions[popover] {
+      display: none;
+    }
+  }
+
   .cinder-speed-dial__spacing-probe {
     position: absolute;
     visibility: hidden;

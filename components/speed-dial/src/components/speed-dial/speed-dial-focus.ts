@@ -33,6 +33,18 @@ export function createQueuedFocusRestoration(
   };
 }
 
+/**
+ * Whether the browser is showing this popover: a person can open served actions before the script
+ * starts. `:popover-open` is not a selector where there are no popovers, so it throws there.
+ */
+export function isShowingPopover(element: Element): boolean {
+  try {
+    return element.matches(':popover-open');
+  } catch {
+    return false;
+  }
+}
+
 export function hasNegativeTabIndex(element: HTMLElement): boolean {
   return getTabIndexValue(element) < 0;
 }
