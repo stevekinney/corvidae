@@ -145,7 +145,10 @@ describe('a message that reads Not sent', () => {
   test('stays, marked sent, and says so when the server has it after all', async () => {
     let id = '';
     let kept = false;
-    const { view } = await send(lost, () => (kept ? [{ id, role: 'user', content: WORDS }] : []));
+    const answer = { id: 'a9', role: 'assistant', content: 'Order 4476 has shipped.' };
+    const { view } = await send(lost, () =>
+      kept ? [{ id, role: 'user', content: WORDS }, answer] : [],
+    );
     await openNotSent(view);
     id = [...document.querySelectorAll('article[data-message-id]')]
       .find((row) => row.textContent?.includes(WORDS))!
@@ -155,6 +158,8 @@ describe('a message that reads Not sent', () => {
     await fireEvent.click(view.getByRole('button', { name: 'Remove' }));
 
     await view.findByText('Already sent');
+    // It arrived, so its answer is read too.
+    await view.findByText(answer.content);
     expect(rows()).toBe(1);
     expect(view.queryByRole('button', { name: 'Not sent: details' }) === null).toBe(true);
     expect(alert()).toBe(false);
@@ -385,11 +390,67 @@ describe('a run that ends while its stream is down', () => {
     expect(page()).not.toContain(CHAT_COPY.failureTitle);
   });
 
+  test('keeps telling a failure it can’t read once a waiting message goes out', async () => {
+    const unreadable = () => {
+      throw new Error('unreadable');
+    };
+    const read = liveRun();
+    read.write(started, { type: 'MESSAGES_SNAPSHOT', messages: partway }, running);
+    let joins = 0;
+    const served = serve(partway, { 'bureau.tasks.list': unreadable }, undefined, () => {
+      joins += 1;
+      if (joins === 1) return read.response;
+      return new Response(frame({ type: 'RUN_ERROR', code: 'RUN_NOT_FOUND', message: 'none' }), {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    });
+    const view = mount();
+    await view.findByRole('button', { name: /stop/i });
+    read.drop();
+    await waitUntil(() => page().includes('Reconnecting'), { message: 'the page says it is down' });
+    const box = await typeInComposer(view.container, WORDS);
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    await waitUntil(() => served.runs.length === 1, { message: 'the waiting message goes out' });
+    await waitUntil(() => !page().includes('Up next'), { message: 'the queue is empty' });
+
+    expect(count(CHAT_COPY.unknownEnding.reason)).toBe(1);
+  });
+
   test('does not call a run stopped elsewhere unanswered', async () => {
     const { view } = await dropAndFail(record('canceled', 'Stopped in another window.'));
 
     await view.findByText('Stopped in another window.');
     expect(alert()).toBe(false);
+  });
+});
+
+describe('Retry on a message the page cannot check', () => {
+  test('says why in the row’s own popover, and raises no alert', async () => {
+    const served = serve(TURNS, {}, lost);
+    const real = globalThis.fetch;
+    let unreadable = false;
+    globalThis.fetch = Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (unreadable && url.endsWith('/messages')) throw new TypeError('Failed to fetch');
+        return real(input, init);
+      },
+      { preconnect: real.preconnect },
+    );
+    const view = mount();
+    await view.findByText('Second answer');
+    const box = await typeInComposer(view.container, WORDS);
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    await openNotSent(view);
+    unreadable = true;
+    const sent = served.runs.length;
+    await fireEvent.click(view.getByRole('button', { name: 'Retry' }));
+
+    await waitUntil(() => page().includes(CHAT_COPY.notSent.unchecked), {
+      message: 'the row says why',
+    });
+    expect(view.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(served.runs).toHaveLength(sent);
   });
 });
 

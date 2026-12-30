@@ -682,8 +682,9 @@ for (const width of [375, 1280]) {
       await expect(composer).toHaveAttribute('aria-placeholder', 'Message Codex Chat Proof…');
       await expect(sendButton).toBeVisible();
       await expect(sendButton).toBeDisabled();
+      // The page can't tell whether anything waits under Up next, so the hint covers both.
       await expect(page.locator('[data-chat-composer-status="note"]')).toHaveText(
-        'A message sent now reaches Codex Chat Proof while it works.',
+        'A message sent now reaches Codex Chat Proof while it works, unless one is waiting under Up next.',
       );
       if (width === 375) {
         for (const phoneWidth of [320, 375]) {

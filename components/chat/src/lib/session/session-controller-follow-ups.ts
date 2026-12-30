@@ -1,8 +1,4 @@
-import {
-  appendMessages,
-  markMessageFollowUp,
-  removeMessage,
-} from '../components/chat/builders.ts';
+import { appendMessages, markMessageFollowUp } from '../components/chat/builders.ts';
 import type { ConversationHistory, MessageInput } from '../components/chat/conversation-model.ts';
 import type { ChatAttachment } from '../components/chat/input/chat-attachment.ts';
 import { getOwn } from '../utilities/get-own.ts';
@@ -137,7 +133,7 @@ export function createFollowUpQueue({
     const queuedAt = order.indexOf(record);
     if (queuedAt !== -1) order.splice(queuedAt, 1);
     messageAttachments.delete(record.id);
-    if (rowIsVisible(record)) update(removeMessage(options.getConversation(), record.id));
+    delivery.remove(record.id);
     record.settled.resolve();
   };
   /** A record's state as it is now, which an `await` may have changed since it was last read. */
@@ -482,8 +478,7 @@ export function createFollowUpQueue({
         if (record !== undefined && isLive(record)) record.state = 'delivered';
         delivery.take(id);
       }
-      if (found.length > 0)
-        update(placeStoredRows(options.getConversation(), found, threadIds));
+      if (found.length > 0) update(placeStoredRows(options.getConversation(), found, threadIds));
     },
     /** The thread was read, and no run is going that would take these (`abandonWaiting`). */
     abandon(messageIds: Iterable<string>): void {
@@ -520,8 +515,6 @@ export function createFollowUpQueue({
         delivery.holds(messageId)
       )
         return Promise.reject(new Error('This follow-up was already sent'));
-      // Whether the person pressed Remove on a row that already read as not sent.
-      const readFailed = record.state === 'failed';
       record.removing ??= (async () => {
         try {
           // An acknowledgement in flight decides whether the host holds it.
@@ -531,7 +524,7 @@ export function createFollowUpQueue({
           // A send that failed may have reached the host all the same. One that says the run
           // has it is not removed: the row reads as sent. Any other answer, or none it can give,
           // drops the row.
-          if (readFailed && settled === 'failed' && holdsUntilDelivered && !record.abandoned) {
+          if (settled === 'failed' && holdsUntilDelivered && !record.abandoned) {
             const taken = await options
               .retractRunInput?.(record.conversationId, { messageId: record.id })
               .catch(() => undefined);

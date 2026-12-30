@@ -244,6 +244,8 @@ export class ChatSessionState {
   /** Whether the failure is the reason of the run's own line, which a transcript may draw. */
   #failureOnLine = $state(false);
   #failureHeading = $state<string | undefined>(undefined);
+  /** Whether nothing but the alert tells the failure, so the turn that starts next leaves it. */
+  #failureOutlivesTurn = false;
 
   /**
    * What the last failed turn said, for a person who needs to know why a row is marked failed. It
@@ -266,6 +268,7 @@ export class ChatSessionState {
     this.#busyRefusal = false;
     this.#failureOnLine = false;
     this.#failureHeading = undefined;
+    this.#failureOutlivesTurn = false;
     this.#failure = failure;
   }
 
@@ -604,7 +607,10 @@ export class ChatSessionState {
               this.runDropped = false;
               this.#dropped = false;
             } else {
-              this.failure = undefined;
+              // A message that waited under Up next starts as soon as the run is over: what
+              // became of that run is still to be read.
+              if (this.#failureOutlivesTurn) this.#failureOutlivesTurn = false;
+              else this.failure = undefined;
               this.approvalNotice = undefined;
             }
           }
@@ -1280,6 +1286,7 @@ export class ChatSessionState {
       : (reason ?? CHAT_COPY.stopReasons.failed);
     this.#failureHeading = replied ? CHAT_COPY.unknownEnding.title : undefined;
     this.#failureOnLine = reason !== undefined;
+    this.#failureOutlivesTurn = reason === undefined;
     this.failureWasTransport = false;
   }
 

@@ -182,7 +182,8 @@ describe('removing a queued follow-up', () => {
     await run;
   });
 
-  test('a follow-up the host never accepted is only dropped here, with no retraction asked', async () => {
+  // A send that fails may have reached the host all the same, so it is asked to let go of it.
+  test('a follow-up whose send fails while Remove waits is dropped, and the host asked for it back', async () => {
     const refusal = deferred();
     const { harness, retractions, sendFollowUp } = holdingHarness({
       acknowledgement: refusal.promise,
@@ -194,7 +195,7 @@ describe('removing a queued follow-up', () => {
     await removal;
     await settle();
 
-    expect(retractions).toEqual([]);
+    expect(retractions).toHaveLength(1);
     expect(harness.rowNamed(FOLLOW_UP)).toBeUndefined();
     harness.releaseRun();
     await run;

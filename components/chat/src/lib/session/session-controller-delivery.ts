@@ -2,6 +2,7 @@ import {
   clearMessageDeliveryStatus,
   markMessageDeliveryFailed,
   markMessageDeliveryPending,
+  removeMessage,
 } from '../components/chat/builders.ts';
 import type { ConversationHistory } from '../components/chat/conversation-model.ts';
 import { getOwn } from '../utilities/get-own.ts';
@@ -46,11 +47,16 @@ export function createDelivery(
   const unanswered = new Set<string>();
   /** The messages there is a fact about. A row with none is left as it is. */
   const known = new Set<string>();
+  /** The messages the person took away. */
+  const removed = new Set<string>();
 
   /** `conversation` with the row saying what its facts say. */
   const settled = (conversation: ConversationHistory, id: string): ConversationHistory => {
     const row = getOwn(conversation.messages, id);
-    if (row === undefined || !known.has(id)) return conversation;
+    if (row === undefined) return conversation;
+    // A turn that rewrites the conversation from before the removal does not bring it back.
+    if (removed.has(id)) return removeMessage(conversation, id);
+    if (!known.has(id)) return conversation;
     const status = deliveryOf({
       held: held.has(id),
       carried: carried.has(id),
@@ -83,6 +89,12 @@ export function createDelivery(
     waits: (id: string): boolean => waiting.has(id),
     /** Whether the host said a request carried it, and has not said it was taken. */
     unanswered: (id: string): boolean => unanswered.has(id),
+    /** The person took it away, and it is never sent. */
+    remove(id: string): void {
+      removed.add(id);
+      forget(id);
+      write(id);
+    },
     /** The thread holds it. */
     take(id: string): void {
       held.add(id);
@@ -123,7 +135,10 @@ export function createDelivery(
     carries: (id: string): boolean => carried.has(id),
     /** As `release`, for a turn that rewrites the whole conversation as it fails. */
     failTurn(conversation: ConversationHistory, id: string): ConversationHistory {
-      forget(id);
+      // Whether its request was answered is still to be asked, until `endTurn`.
+      carried.delete(id);
+      waiting.delete(id);
+      accepted.delete(id);
       known.add(id);
       return conversation.ids.reduce(settled, conversation);
     },
@@ -138,9 +153,11 @@ export function createDelivery(
         forget(id);
         if (lost) write(id);
       }
+      unanswered.clear();
     },
     clear(): void {
-      for (const facts of [held, carried, waiting, accepted, unanswered, known]) facts.clear();
+      for (const facts of [held, carried, waiting, accepted, unanswered, known, removed])
+        facts.clear();
     },
   };
 }

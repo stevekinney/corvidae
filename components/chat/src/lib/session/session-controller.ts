@@ -174,7 +174,7 @@ export function createChatSessionController(
     onTerminalHistory: (terminal) => {
       terminalIds = new Set(terminal.ids);
     },
-    failTurn: delivery.failTurn,
+    failTurn: (conversation, id) => delivery.failTurn(conversation, id),
   });
   let stopRequested = false;
   // The ids in the history the run's terminal frame carried, if one arrived.
