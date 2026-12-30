@@ -133,8 +133,11 @@ export const DATE_CASES: readonly ControlCase[] = [
   {
     id: 'date-list',
     kind: 'array',
-    property: { type: 'array', items: { type: 'string', format: 'date' } },
-    value: ['2026-01-02'],
+    property: {
+      type: 'array',
+      items: { type: 'object', properties: { day: { type: 'string', format: 'date' } } },
+    },
+    value: [{ day: '2026-01-02' }],
   },
 ];
 
