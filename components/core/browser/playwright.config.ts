@@ -1,3 +1,32 @@
 import { packageSuiteConfiguration } from '@lostgradient/testing/browser/playwright-configuration';
+import { devices } from '@playwright/test';
 
-export default packageSuiteConfiguration({ root: import.meta.dirname });
+// Chromium is the gate; the other engines run only through `test:browser:engines`.
+export default packageSuiteConfiguration({
+  root: import.meta.dirname,
+  projects: [
+    {
+      name: 'firefox-disclosure-order',
+      testMatch: '**/unhydrated-disclosure-order.playwright.ts',
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit-disclosure-order',
+      testMatch: '**/unhydrated-disclosure-order.playwright.ts',
+      use: { ...devices['Desktop Safari'] },
+    },
+    // The cases of the region spec that an engine answers differently; the rest is Chromium's.
+    {
+      name: 'firefox-region-disclosures',
+      testMatch: '**/unhydrated-region-disclosures.playwright.ts',
+      grep: /moves no closed or open|selects no text/u,
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit-region-disclosures',
+      testMatch: '**/unhydrated-region-disclosures.playwright.ts',
+      grep: /moves no closed or open|selects no text/u,
+      use: { ...devices['Desktop Safari'] },
+    },
+  ],
+});

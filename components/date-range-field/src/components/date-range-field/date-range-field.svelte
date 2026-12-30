@@ -534,7 +534,7 @@
     focusManagement="panel"
     initialFocus={focusCalendarDay}
     widthMode="content"
-    class="cinder-date-range-field__calendar-panel"
+    class="cinder-date-range-field__calendar-panel cinder-anchored-covers-anchor"
   >
     <Calendar
       selectionMode="range"

@@ -534,12 +534,15 @@ describe('an approval of an agent a disabled plugin holds back (19k)', () => {
     expect(controls.queryByRole('group', { name: 'Approval actions' })).toBeNull();
     expect(controls.queryByRole('button', { name: /^(Approve|Deny)$/ })).toBeNull();
 
-    const inputDisclosure = controls.getByRole('button', { name: 'Input' });
-    expect(inputDisclosure.getAttribute('aria-expanded')).toBe('false');
-    expect(controls.queryByRole('group', { name: 'Input' })).toBeNull();
+    const inputDisclosure = [...card.querySelectorAll('summary')].find(
+      (summary) => summary.textContent?.trim() === 'Input',
+    )!;
+    expect(inputDisclosure.closest('details')?.open).toBe(false);
     await fireEvent.click(inputDisclosure);
-    expect(inputDisclosure.getAttribute('aria-expanded')).toBe('true');
+    expect(inputDisclosure.closest('details')?.open).toBe(true);
     const input = controls.getByRole('group', { name: 'Input' });
+    // Inside the `<details>`, so the closed state above is what kept it from view.
+    expect(inputDisclosure.closest('details')?.contains(input)).toBe(true);
     expect(input.textContent).toContain('Version 2.4');
     expect(input.textContent).toContain('Changes 12');
     await openToolCalls(view.container);

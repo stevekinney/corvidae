@@ -197,7 +197,7 @@ async function expectCompactMissedRuns(
   await expect(row).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const lineTwo = row.locator('.cinder-stacked-list-item__line-two');
-  const show = row.getByRole('button', { name: 'Show', exact: true });
+  const show = row.locator('.cinder-stacked-list-item__disclosure');
   const read = await row.evaluate((element) => {
     const meta = element.querySelector('.cinder-stacked-list-item__meta');
     const title = element.querySelector('.cinder-stacked-list-item__title');
@@ -279,8 +279,10 @@ for (const { width, touch, reach } of [
     test('hits the center and both vertical edges (COR-2875)', async ({ page }, testInfo) => {
       await openRuns(page, width);
       const missed = page.locator('main li[data-missed-schedule]');
-      const show = missed.getByRole('button', { name: 'Show', exact: true });
-      await expect(show).toHaveAttribute('aria-expanded', 'false');
+      const show = missed.locator('.cinder-stacked-list-item__disclosure');
+      const disclosure = missed.locator('details');
+      await expect(show).toHaveText('Show', { useInnerText: true });
+      await expect(disclosure).toHaveJSProperty('open', false);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(touch);
       expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(!touch);
@@ -325,13 +327,13 @@ for (const { width, touch, reach } of [
       const lowerEdge = measurements.points.lower;
       if (touch) await page.touchscreen.tap(lowerEdge.x, lowerEdge.y);
       else await page.mouse.click(lowerEdge.x, lowerEdge.y);
-      const hide = missed.getByRole('button', { name: 'Hide', exact: true });
       const occurrences = missed.getByRole('list', { name: 'Missed occurrences' });
-      await expect(hide).toHaveAttribute('aria-expanded', 'true');
+      await expect(show).toHaveText('Hide', { useInnerText: true });
+      await expect(disclosure).toHaveJSProperty('open', true);
       await expect(occurrences).toBeVisible();
-      if (touch) await hide.tap();
-      else await hide.click();
-      await expect(show).toHaveAttribute('aria-expanded', 'false');
+      if (touch) await show.tap();
+      else await show.click();
+      await expect(disclosure).toHaveJSProperty('open', false);
       await expect(occurrences).toBeHidden();
     });
   });

@@ -1041,11 +1041,12 @@ test.describe('chat harness — mounts cleanly', () => {
           card.getByRole('heading', { name: 'Approve running this tool before it executes?' }),
         ).toBeVisible();
         // Input starts closed; opening it reveals the same rows below the command.
-        const inputToggle = card.getByRole('button', { name: 'Input' });
-        await expect(inputToggle).toHaveAttribute('aria-expanded', 'false');
+        const inputToggle = card.locator('summary').filter({ hasText: /^\s*Input\s*$/ });
+        const inputDetails = inputToggle.locator('xpath=..');
+        await expect(inputDetails).toHaveJSProperty('open', false);
         await inputToggle.click();
         await expect(card.getByRole('group', { name: 'Input' })).toBeVisible();
-        await expect(inputToggle).toHaveAttribute('aria-expanded', 'true');
+        await expect(inputDetails).toHaveJSProperty('open', true);
         await expect(
           card.getByText('deploy_to_production --environment production --version 2.4.1', {
             exact: true,

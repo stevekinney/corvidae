@@ -114,6 +114,12 @@
     max-block-size: min(24rem, calc(100vh - var(--cinder-space-8)));
   }
 
+  /* Beside its field the panel is capped at the room there, never below one option and what stands
+     around the list, so the screen's height does not cap the content a second time. */
+  .cinder-select__panel.cinder-popover:not([data-cinder-sheet]) .cinder-select__content {
+    max-block-size: 24rem;
+  }
+
   /* The options scroll; the footer stays put under them. The listbox element itself owns the
      options by id and holds no markup, so group messages can sit outside it. */
   .cinder-select__scroll {

@@ -10,6 +10,7 @@ import { replaceTextIn } from '@lostgradient/testing/content-editable';
 import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { queryDisclosure } from '~/src/lib/disclosure.test-support.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { bureau, CONTEXT, landAt, loadedComposer } from '~/src/lib/route-component.test-support.ts';
 import ChatToasts from '~/src/lib/toast-page.test-harness.svelte';
@@ -258,7 +259,7 @@ describe('an approval in the chat', () => {
     expect(facts?.textContent).toContain('$42.00');
     expect(facts?.textContent).not.toContain('4200');
     // A short input has no disclosure and no Show all.
-    expect(queryByRole('button', { name: /^Input/ })).toBeNull();
+    expect(queryDisclosure(container, /^Input/)).toBeNull();
     expect(queryByRole('button', { name: /^Show all/ })).toBeNull();
   });
 

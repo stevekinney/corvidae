@@ -163,8 +163,6 @@
 
   const inputId = $derived(`${rootId}-input`);
   const noteId = $derived(`${rootId}-note`);
-  const whyId = $derived(`${rootId}-why`);
-  const detailsId = $derived(`${rootId}-receipt-details`);
   const hintId = $derived(`${rootId}-arm-hint`);
   const disabledReasonId = $derived(`${rootId}-disabled-reason`);
 
@@ -346,42 +344,39 @@
     {/if}
     {#if hasReceiptDetails}
       <div class="cinder-approval-card__input">
-        <DisclosureTrigger
-          class="cinder-approval-card__input-toggle"
-          open={detailsOpen}
-          controls={detailsId}
-          onclick={() => (detailsOpen = !detailsOpen)}
-        >
+        <DisclosureTrigger class="cinder-approval-card__input-toggle" bind:open={detailsOpen}>
           <span class="cinder-approval-card__input-word">Details</span>
+          {#snippet region()}
+            <dl class="cinder-approval-card__receipt-details">
+              {#if hasDetailsNote}
+                <div class="cinder-approval-card__decision-note">
+                  <dt>Your note</dt>
+                  <dd dir="auto">{decisionNote}</dd>
+                </div>
+              {/if}
+              {#if hasDetailsResult}
+                <div class="cinder-approval-card__result">
+                  <dt>Result</dt>
+                  <dd>{result}</dd>
+                </div>
+              {/if}
+              {#if command !== undefined}
+                <div class="cinder-approval-card__command">
+                  <dt>Command</dt>
+                  <dd>
+                    <CodeBlock
+                      code={command}
+                      language="shell"
+                      languageLabelVisible={false}
+                      copyable={false}
+                      wrap
+                    />
+                  </dd>
+                </div>
+              {/if}
+            </dl>
+          {/snippet}
         </DisclosureTrigger>
-        <dl id={detailsId} class="cinder-approval-card__receipt-details" hidden={!detailsOpen}>
-          {#if hasDetailsNote}
-            <div class="cinder-approval-card__decision-note">
-              <dt>Your note</dt>
-              <dd dir="auto">{decisionNote}</dd>
-            </div>
-          {/if}
-          {#if hasDetailsResult}
-            <div class="cinder-approval-card__result">
-              <dt>Result</dt>
-              <dd>{result}</dd>
-            </div>
-          {/if}
-          {#if command !== undefined}
-            <div class="cinder-approval-card__command">
-              <dt>Command</dt>
-              <dd>
-                <CodeBlock
-                  code={command}
-                  language="shell"
-                  languageLabelVisible={false}
-                  copyable={false}
-                  wrap
-                />
-              </dd>
-            </div>
-          {/if}
-        </dl>
       </div>
     {/if}
     {#if notice !== undefined}
@@ -457,15 +452,12 @@
   {#if isPending}
     {#if why !== undefined}
       <div class="cinder-approval-card__input cinder-approval-card__why">
-        <DisclosureTrigger
-          class="cinder-approval-card__input-toggle"
-          open={whyOpen}
-          controls={whyId}
-          onclick={() => (whyOpen = !whyOpen)}
-        >
+        <DisclosureTrigger class="cinder-approval-card__input-toggle" bind:open={whyOpen}>
           <span class="cinder-approval-card__input-word">Why the agent wants to do this</span>
+          {#snippet region()}
+            <p class="cinder-approval-card__why-body" dir="auto">{why}</p>
+          {/snippet}
         </DisclosureTrigger>
-        <p id={whyId} class="cinder-approval-card__why-body" hidden={!whyOpen} dir="auto">{why}</p>
       </div>
     {/if}
     {@render operationBody?.()}
