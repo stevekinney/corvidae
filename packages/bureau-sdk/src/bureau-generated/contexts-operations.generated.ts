@@ -292,7 +292,8 @@ export type ContextsOperationTypes = {
       | SharedFailureOutcome_707f27ea
       | SharedOutcomeSessionId_442a0186
       | SharedOutcomeReason_1cc511c4;
-    readonly faults: 'Conflict' | 'InvalidParams' | 'NotFound' | 'UnsupportedCapability';
+    readonly faults:
+      'Conflict' | 'Forbidden' | 'InvalidParams' | 'NotFound' | 'UnsupportedCapability';
   };
   'bureau.contexts.unarchive': {
     readonly input: { readonly contextId: string };

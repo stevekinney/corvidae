@@ -109,6 +109,11 @@ export interface TokenUsage {
    * nothing stated it.
    */
   billing?: 'api-key' | 'plan' | 'platform' | 'none' | 'unknown' | undefined;
+  /**
+   * The request was made on a customer's own computer, stated by the code that sent it there. Absent
+   * for one the run's own process made.
+   */
+  runtime?: 'customer-managed' | undefined;
 }
 
 /**

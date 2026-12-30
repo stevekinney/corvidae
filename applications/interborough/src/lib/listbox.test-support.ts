@@ -76,7 +76,7 @@ export function shownLabel(container: HTMLElement, id?: string): string {
 
 /**
  * The words of the option the trigger shows, without the muted suffix that follows it ("Contains
- * phrase, version 1" reads "Contains phrase"): for a select whose options carry a suffix.
+ * phrase version 1" reads "Contains phrase"): for a select whose options carry a suffix.
  */
 export function shownChoice(container: HTMLElement, id?: string): string {
   const value = listboxTrigger(container, id).querySelector('.cinder-select__value');

@@ -297,10 +297,16 @@ export type Answer = {
 export function serveCallers(
   bureau: Bureau<AgentDefinitions>,
   callers: Readonly<Record<string, AuthenticatedPrincipal>>,
-  options: Partial<BureauHandlerOptions> = {},
+  // `false` leaves AG-UI out, for a Bureau without the durable engine it needs.
+  {
+    agUi = {},
+    ...options
+  }: Omit<Partial<BureauHandlerOptions>, 'agUi'> & {
+    readonly agUi?: NonNullable<BureauHandlerOptions['agUi']> | false;
+  } = {},
 ) {
   const handler = createBureauHandler(bureau, {
-    agUi: {},
+    ...(agUi === false ? {} : { agUi }),
     mcp: {},
     ...options,
     authenticateRequest: async (request) => {

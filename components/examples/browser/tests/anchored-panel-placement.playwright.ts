@@ -9,6 +9,9 @@ import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-
 /** Painted frames a panel has to stay put for. */
 const FRAMES = 120;
 
+/** Painted frames in one place after which a panel counts as placed, for a test that asks more. */
+const SETTLED_FRAMES = 12;
+
 /** A list that is filtered or searched by typing, and where its field and panel are. */
 const lists = {
   combobox: { field: '.cinder-combobox__input', panel: '.cinder-combobox__panel' },
@@ -38,6 +41,7 @@ type Query = {
   text?: 'short' | 'long' | 'tall';
   scrollable?: 'yes';
   options?: '1';
+  filterable?: 'yes';
 };
 
 const calendarButtons = {
@@ -70,8 +74,8 @@ async function openPanel(page: Page, width: number, query: Query, height?: numbe
   return trigger;
 }
 
-/** Every distinct box the panel was painted in over {@link FRAMES} visible frames. */
-async function paintedBoxes(page: Page, selector: string): Promise<string[]> {
+/** Every distinct box the panel was painted in over `frames` visible frames. */
+async function paintedBoxes(page: Page, selector: string, frames = FRAMES): Promise<string[]> {
   return page.evaluate(
     ({ selector, frames }) =>
       new Promise<string[]>((resolve) => {
@@ -96,8 +100,13 @@ async function paintedBoxes(page: Page, selector: string): Promise<string[]> {
         sample.port1.start();
         requestAnimationFrame(tick);
       }),
-    { selector, frames: FRAMES },
+    { selector, frames },
   );
+}
+
+/** Waits for the panel to stop moving. A test that says it never moved reads every frame instead. */
+async function untilPlaced(page: Page, selector: string): Promise<void> {
+  await expect.poll(() => paintedBoxes(page, selector, SETTLED_FRAMES)).toHaveLength(1);
 }
 
 // Right to left, the trigger at the physical left is the one aligned to the end. A trigger exactly
@@ -170,7 +179,7 @@ for (const width of [320, 390, 1280]) {
             await openPanel(page, width, { kind, surface, align, placement: 'bottom' });
             const calendar = page.locator('.cinder-popover .cinder-calendar');
             await expect(calendar).toBeVisible();
-            await paintedBoxes(page, '.cinder-popover');
+            await untilPlaced(page, '.cinder-popover');
             const unreachable = await calendar.evaluate((element) =>
               [...element.querySelectorAll('button')]
                 .filter((button) => {
@@ -288,11 +297,11 @@ for (const kind of [
                 : '.cinder-popover';
         const panel = page.locator(selector);
         await expect(panel).toBeVisible();
-        await paintedBoxes(page, selector);
+        await untilPlaced(page, selector);
         const before = (await trigger.boundingBox())!.y;
         await scrollAway(trigger);
         expect((await trigger.boundingBox())!.y).toBeLessThan(before - 100);
-        await paintedBoxes(page, selector);
+        await untilPlaced(page, selector);
         expect(await distanceFrom(panel, trigger)).toBeLessThanOrEqual(16);
       });
     }
@@ -314,7 +323,7 @@ for (const kind of Object.keys(lists) as List[]) {
         const field = await openPanel(page, width, query, height);
         const panel = page.locator(lists[kind].panel);
         await expect(panel).toBeVisible();
-        await paintedBoxes(page, lists[kind].panel);
+        await untilPlaced(page, lists[kind].panel);
         // Each of them matches every option, so the list does not shrink by being filtered.
         await page.keyboard.type(kind === 'select' ? 'o' : 'Option', { delay: 20 });
         expect(await paintedBoxes(page, lists[kind].panel)).toHaveLength(1);
@@ -351,7 +360,7 @@ for (const kind of Object.keys(lists) as List[]) {
     await openPanel(page, 1280, { ...query, placement: 'bottom' });
     const panel = page.locator(lists[kind].panel);
     await expect(panel).toBeVisible();
-    await paintedBoxes(page, lists[kind].panel);
+    await untilPlaced(page, lists[kind].panel);
     const list = (await panel.boundingBox())!;
     const option = (await panel.getByRole('option').boundingBox())!;
     // The panel's own padding and border under the last row are 9px.
@@ -364,14 +373,14 @@ test('a docked picker narrowed to one option is no taller than it', async ({ pag
   await openPanel(page, 390, query);
   const panel = page.locator(lists.picker.panel);
   await expect(panel).toHaveAttribute('data-cinder-sheet', 'docked');
-  await paintedBoxes(page, lists.picker.panel);
+  await untilPlaced(page, lists.picker.panel);
   await page.keyboard.type('no such option');
   await expect(panel.getByRole('option')).toHaveCount(0);
-  await paintedBoxes(page, lists.picker.panel);
+  await untilPlaced(page, lists.picker.panel);
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('number 30');
   await expect(panel.getByRole('option')).toHaveCount(1);
-  await paintedBoxes(page, lists.picker.panel);
+  await untilPlaced(page, lists.picker.panel);
   const sheet = (await panel.boundingBox())!;
   const option = (await panel.getByRole('option').boundingBox())!;
   expect(sheet.y + sheet.height - (option.y + option.height)).toBeLessThanOrEqual(10);
@@ -512,7 +521,7 @@ for (const { kind, footer } of opened) {
           kind === 'autocomplete' ? '.cinder-autocomplete__panel' : lists[kind].panel;
         const panel = page.locator(selector);
         await expect(panel).toBeVisible();
-        await paintedBoxes(page, selector);
+        await untilPlaced(page, selector);
         const options = panel.getByRole('option');
         await expect(options).toHaveCount(30);
         const seen = async () => {
@@ -521,14 +530,14 @@ for (const { kind, footer } of opened) {
         };
         expect(await seen(), 'an option on opening').toBe(true);
         for (let press = 0; press < 6; press += 1) await page.keyboard.press('ArrowDown');
-        await paintedBoxes(page, selector);
+        await untilPlaced(page, selector);
         const active = panel.locator('[role="option"][data-cinder-active]');
         expect(await isSeen(active), 'the active option').toBe(true);
         // A pointer resting on the list would take the active row back as it scrolls under it.
         await page.mouse.move(0, 0);
         const last = options.last();
         await last.evaluate((element) => element.scrollIntoView({ block: 'nearest' }));
-        await paintedBoxes(page, selector);
+        await untilPlaced(page, selector);
         expect(await isSeen(last), 'the last option').toBe(true);
       });
     }
@@ -552,13 +561,162 @@ for (const kind of ['autocomplete', 'combobox', 'select', 'multi-select'] as con
           kind === 'autocomplete' ? '.cinder-autocomplete__panel' : lists[kind].panel;
         const panel = page.locator(selector);
         await expect(panel).toBeVisible();
-        await paintedBoxes(page, selector);
+        await untilPlaced(page, selector);
         // A docked sheet takes its stylesheet's sheet height instead.
         if (await panel.getAttribute('data-cinder-sheet')) return;
         expect((await panel.boundingBox())!.height).toBeLessThanOrEqual(448);
       });
     }
   }
+}
+
+// A limit a page sets as a percentage, alone or inside `min()` or `calc()`, stays unresolved in
+// the computed style. The heights are those each list has under it with no inline cap at all.
+const pageLimits = ['50%', 'min(28rem, 40%)', 'calc(100% - 700px)', '300px'] as const;
+const limited = {
+  autocomplete: ['.cinder-autocomplete__panel', [540, 432, 380, 300]],
+  select: [lists.select.panel, [394, 394, 380, 300]],
+  combobox: [lists.combobox.panel, [266, 266, 266, 266]],
+  'multi-select': [lists['multi-select'].panel, [266, 266, 266, 266]],
+} as const;
+
+async function openLimited(
+  page: Page,
+  kind: keyof typeof limited,
+  surface: 'page' | 'modal',
+  limit: string,
+): Promise<Locator> {
+  const [selector] = limited[kind];
+  const query = { kind, surface, placement: 'bottom' } as const;
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await resizeAndSettle(page, { width: 1920, height: 1080 });
+  const search = new URLSearchParams({
+    text: 'long',
+    dir: 'ltr',
+    align: surface === 'page' ? 'top' : 'center',
+    ...query,
+  });
+  await page.goto(`${fixtureRoute('anchored-panel-placement')}&${search}`, { waitUntil: 'load' });
+  await page.addStyleTag({ content: `${selector} { max-block-size: ${limit}; }` });
+  if (surface === 'modal') {
+    await page.getByRole('button', { name: 'Open hours', exact: true }).click();
+  }
+  await triggerOf(page, kind).click();
+  if (kind === 'autocomplete') await page.keyboard.type('Op');
+  const panel = page.locator(selector);
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+for (const [kind, [selector, heights]] of Object.entries(limited)) {
+  for (const [index, limit] of pageLimits.entries()) {
+    test(`a ${kind} keeps a height limit of ${limit}`, async ({ page }) => {
+      const panel = await openLimited(page, kind as keyof typeof limited, 'page', limit);
+      expect(await paintedBoxes(page, selector)).toHaveLength(1);
+      expect(Math.abs((await panel.boundingBox())!.height - heights[index]!)).toBeLessThan(2);
+    });
+  }
+}
+
+// In a dialog a percentage is of the dialog.
+for (const [kind, height] of [
+  ['autocomplete', 229],
+  ['select', 229],
+] as const) {
+  test(`a ${kind} in a dialog keeps a height limit of 50%`, async ({ page }) => {
+    const panel = await openLimited(page, kind, 'modal', '50%');
+    await untilPlaced(page, limited[kind][0]);
+    expect(Math.abs((await panel.boundingBox())!.height - height)).toBeLessThan(2);
+  });
+}
+
+// A limit that is the content's own height is no limit: a list filtered down grows back.
+for (const kind of ['combobox', 'picker', 'autocomplete', 'multi-select'] as const) {
+  for (const limit of ['fit-content', 'max-content', 'min-content'] as const) {
+    test(`a ${kind} limited to ${limit} grows back when its filter is cleared`, async ({
+      page,
+    }) => {
+      const query = { kind, surface: 'page', align: 'top', placement: 'bottom' } as const;
+      const extra = kind === 'multi-select' ? ({ filterable: 'yes' } as const) : {};
+      await openPanel(page, 1920, { ...query, ...extra }, 1080);
+      const selector = kind === 'autocomplete' ? '.cinder-autocomplete__panel' : lists[kind].panel;
+      await page.addStyleTag({ content: `${selector} { max-block-size: ${limit}; }` });
+      if (kind === 'autocomplete') await page.keyboard.type('Op');
+      const panel = page.locator(selector);
+      const options = panel.getByRole('option');
+      const height = async () => {
+        await untilPlaced(page, selector);
+        return Math.round((await panel.boundingBox())!.height);
+      };
+      await expect(options).toHaveCount(30);
+      const whole = await height();
+      // Opened by a click, `MultiSelect` leaves focus on its trigger.
+      if (kind === 'multi-select') await page.locator('#choices-filter').click();
+      await page.keyboard.press('ControlOrMeta+a');
+      // `Autocomplete` closes on an emptied field, so its text stays long enough to match every row.
+      // The others type no space: `MultiSelect` takes that key to tick a row.
+      await page.keyboard.type(kind === 'autocomplete' ? 'Option number 12' : '12');
+      await expect(options).toHaveCount(1);
+      expect(await height()).toBeLessThan(whole);
+      if (kind === 'autocomplete') {
+        await page.keyboard.press('Backspace');
+        await page.keyboard.press('Backspace');
+      } else {
+        await page.keyboard.press('ControlOrMeta+a');
+        await page.keyboard.press('Backspace');
+      }
+      await expect(options).toHaveCount(30);
+      expect(await height()).toBe(whole);
+    });
+  }
+}
+
+test('measuring a percentage limit leaves a scrolled list where it was', async ({ page }) => {
+  const panel = await openLimited(page, 'autocomplete', 'page', '50%');
+  await untilPlaced(page, limited.autocomplete[0]);
+  await panel.evaluate((element) => (element.scrollTop = 200));
+  // A resized window positions the panel again, measuring its limit on the way.
+  await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+  expect(await paintedBoxes(page, limited.autocomplete[0])).toHaveLength(1);
+  expect(await panel.evaluate((element) => element.scrollTop)).toBe(200);
+});
+
+// Filtering changes a list's height, and with it the side it opens on and the room there. The
+// browser reports an observer that could not deliver a size change as a window error.
+for (const [surface, width, height] of [
+  ['page', 390, 340],
+  ['page', 640, 360],
+  ['modal', 640, 200],
+] as const) {
+  test(`filtering a combobox logs no observer error: ${surface}, ${width}x${height}`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const messages: string[] = [];
+      Object.assign(window, { errorMessages: messages });
+      window.addEventListener('error', (event) => messages.push(event.message));
+    });
+    const query = { kind: 'combobox', surface, align: 'center', placement: 'bottom' } as const;
+    await openPanel(page, width, query, height);
+    const settle = () =>
+      page.evaluate(async () => {
+        for (let frame = 0; frame < 6; frame += 1) await new Promise(requestAnimationFrame);
+      });
+    await settle();
+    // Each letter narrows the list; clearing brings all of it back.
+    for (const key of 'Option number 12') {
+      await page.keyboard.type(key);
+      await settle();
+    }
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Backspace');
+    await settle();
+    await page.keyboard.type('Op');
+    await settle();
+    expect(
+      await page.evaluate(() => (window as unknown as { errorMessages: string[] }).errorMessages),
+    ).toEqual([]);
+  });
 }
 
 test('an autocomplete with many matches in a dialog keeps its first ones on the screen', async ({

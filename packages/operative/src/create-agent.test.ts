@@ -222,6 +222,36 @@ describe('createAgent: tool names', () => {
     expect(agent.toolNames).toEqual(['lookup-order', 'refund-order']);
   });
 
+  it('describes what each tool declares, by the name the model calls it by', () => {
+    const wipe = createTool({
+      name: 'wipe-orders',
+      description: 'Remove every order',
+      input: z.object({}),
+      metadata: { dangerous: true, defaultApproval: 'always' },
+      tags: ['orders'],
+      execute: async () => 'wiped',
+    });
+    const mapped = createAgent({ generate: mockGenerate(), tools: { wipe, lookup } });
+    expect([...mapped.toolCapabilities.keys()]).toEqual(['wipe', 'lookup']);
+    expect(mapped.toolCapabilities.get('wipe')).toMatchObject({
+      metadata: { dangerous: true, defaultApproval: 'always' },
+      tags: expect.arrayContaining(['orders']),
+    });
+    // Two tools under one name: neither description is the name's.
+    const again = createTool({
+      name: 'lookup-order',
+      namespace: 'second',
+      description: 'Look up an order a second way',
+      input: z.object({ id: z.string() }),
+      execute: async () => 'found again',
+    });
+    const boxed = createAgent({
+      generate: mockGenerate(),
+      toolbox: createToolbox([lookup, wipe, again]),
+    });
+    expect([...boxed.toolCapabilities.keys()]).toEqual(['wipe-orders']);
+  });
+
   it('lists a name once when a pre-built toolbox holds two tools under it', () => {
     const lookupAgain = createTool({
       name: 'lookup-order',
@@ -290,6 +320,16 @@ describe('createAgent instructions', () => {
     expect('instructions' in createAgent({ generate: mockGenerate(), instructions: '' })).toBe(
       false,
     );
+  });
+});
+
+describe('createAgent runTools (COR-3669)', () => {
+  it('carries false, omits the field otherwise, and never hands it to a run', async () => {
+    const without = createAgent({ generate: mockGenerate(), runTools: false });
+
+    expect(without.runTools).toBe(false);
+    expect('runTools' in createAgent({ generate: mockGenerate() })).toBe(false);
+    expect('runTools' in (await resolver(without)('hi'))).toBe(false);
   });
 });
 

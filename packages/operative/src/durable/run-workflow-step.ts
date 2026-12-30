@@ -105,6 +105,7 @@ export interface DurableStepMemoResult {
     | 'totalUsage'
     | 'cost'
     | 'billing'
+    | 'runtime'
     | 'callWithoutUsage'
     | 'lastContent'
     | 'lastParts'
@@ -221,6 +222,7 @@ export function runStepMemo(
     runState.totalUsage = { ...carriedAccumulators.totalUsage };
     runState.cost = carriedAccumulators.cost ? { ...carriedAccumulators.cost } : undefined;
     runState.billing = [...(carriedAccumulators.billing ?? [])];
+    if (carriedAccumulators.runtime) runState.runtime = carriedAccumulators.runtime;
     if (carriedAccumulators.callWithoutUsage) runState.callWithoutUsage = true;
     runState.lastContent = carriedAccumulators.lastContent;
     runState.lastParts = carriedAccumulators.lastParts;
@@ -307,6 +309,7 @@ export function runStepMemo(
         totalUsage: runState.totalUsage,
         cost: runState.cost,
         billing: runState.billing,
+        ...(runState.runtime ? { runtime: runState.runtime } : {}),
         ...(runState.callWithoutUsage ? { callWithoutUsage: true as const } : {}),
         lastContent: runState.lastContent,
         lastParts: runState.lastParts,

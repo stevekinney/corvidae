@@ -112,10 +112,15 @@
    as growing rather than focused; with it, the ring sits on the page colour.
    The gap width `--_cinder-focus-ring-filled-gap` is a private constant, not a
    public token, because no consumer has needed to tune it (COR-1498,
-   focus-ring-policy.md). Both formulas resolve their colours here, so they are
-   re-declared under [data-theme] below. A component whose filled ring keeps a
-   per-state hook colour (an invalid checked Checkbox) writes the two stops
-   inline with the gap constant and its hook. */
+   focus-ring-policy.md). A custom property resolves its `var()`s on the element
+   that declares it and descendants inherit the result, so both formulas are
+   re-declared below: under [data-theme], and on the focused element and its
+   ancestors (`:focus-within` matches both), so a `--cinder-ring-*` token set on
+   any part of a page reaches the rings inside it. A component that must recolour
+   every ring inside it (PageHeader's dark bands) sets the private
+   `--_cinder-focus-ring-color`. A component whose filled ring
+   keeps a per-state hook colour (an invalid checked Checkbox) writes the two
+   stops inline with the gap constant and its hook. */
 :root {
   --_cinder-focus-ring-filled-gap: 2px;
   /* The page edge (COR-2697): on the white light page a panel parts from the page by the quiet
@@ -142,22 +147,25 @@
   --_cinder-field-text-floor: 0px;
   --_cinder-focus-ring-shadow:
     0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
-    0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width)) var(--cinder-ring-color);
+    0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+      var(--_cinder-focus-ring-color, var(--cinder-ring-color));
   --_cinder-focus-ring-filled-shadow:
     0 0 0 var(--_cinder-focus-ring-filled-gap) var(--cinder-ring-offset-color),
     0 0 0 calc(var(--_cinder-focus-ring-filled-gap) + var(--cinder-ring-width))
-      var(--cinder-ring-color);
+      var(--_cinder-focus-ring-color, var(--cinder-ring-color));
 }
 
 [data-theme='dark'],
-[data-theme='light'] {
+[data-theme='light'],
+:where(:focus-within) {
   --_cinder-focus-ring-shadow:
     0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
-    0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width)) var(--cinder-ring-color);
+    0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+      var(--_cinder-focus-ring-color, var(--cinder-ring-color));
   --_cinder-focus-ring-filled-shadow:
     0 0 0 var(--_cinder-focus-ring-filled-gap) var(--cinder-ring-offset-color),
     0 0 0 calc(var(--_cinder-focus-ring-filled-gap) + var(--cinder-ring-width))
-      var(--cinder-ring-color);
+      var(--_cinder-focus-ring-color, var(--cinder-ring-color));
 }
 
 /* ----------------------------------------------------------------------------

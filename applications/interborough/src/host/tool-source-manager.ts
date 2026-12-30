@@ -114,8 +114,10 @@ import { SecretPublicationError, type WorkspaceSecrets } from './workspace-secre
 import { type Bungalow, type ConfigurationSnapshot } from '@lostgradient/bungalow';
 import {
   ANONYMOUS_LOCAL_OWNER,
+  APPROVAL_LOOSENING_MESSAGE,
   auditTrailToolSourceOwnerId,
   type AnswerEncryptionKeys,
+  type SavedToolLevels,
   type SettingLockReason,
   type WorkspaceMembershipOptions,
 } from '@lostgradient/bureau';
@@ -149,7 +151,18 @@ import {
   type RememberedToolInput,
   type ToolListingMemory,
 } from './tool-listing-memory.ts';
-import { affectedAgents, type AffectedAgent, type AgentToolUse } from './tool-source-agents.ts';
+import {
+  affectedAgents,
+  type AffectedAgent,
+  type AgentToolUse,
+  type NamedTool,
+} from './tool-source-agents.ts';
+import {
+  namedToolsLoosen,
+  removalLoosens,
+  savingLoosens,
+  type ToolSourceDefaults,
+} from './tool-source-approvals.ts';
 import {
   copiedTokenStorage,
   createPendingSignIns,
@@ -182,6 +195,7 @@ import {
   MAXIMUM_TOOL_SOURCE_DESCRIPTION_LENGTH,
   MAXIMUM_TOOL_SOURCE_NAME_LENGTH,
   parseToolSourcesConfiguration,
+  qualifiedToolName,
   qualifyToolNames,
   readToolSourcesConfiguration,
   RESERVED_TOOL_SOURCE_IDENTIFIERS,
@@ -189,6 +203,7 @@ import {
   sourceLabelProblem,
   sourceToolApprovalProblem,
   tierApproval,
+  TOOL_NAME_SEPARATOR,
   TOOL_SOURCE_IDENTIFIER,
   type ConfiguredToolSettings,
   type ConfiguredToolSource,
@@ -780,6 +795,12 @@ export type ToolSourceManager = {
    */
   goLive(add: (tools: Readonly<Record<string, Tool>>) => Promise<void>): void;
   /**
+   * Reads the Default asks level of each tool as the sources are saved, by the name an agent file
+   * uses, which the tools carry from the next start: Bureau's `savedToolApprovals`. A tool of a
+   * saved source that the host has not listed as it is saved is `unknown`.
+   */
+  savedToolApprovals(): Promise<SavedToolLevels>;
+  /**
    * Contact a saved source the way the host loads it, with the credentials and sign-in it holds,
    * and report the tools it lists, as {@link probe} reports them (COR-2022, Test connection on a
    * saved source). It changes nothing saved and holds no connection afterwards; a source that
@@ -885,6 +906,11 @@ export type ToolSourceManagerOptions = {
    * previewed or made. Defaults to no agent files.
    */
   readonly agentToolUse?: () => Promise<readonly AgentToolUse[]>;
+  /**
+   * Every tool an agent names and the level it states for it (`tool-source-agents.ts`), read when a
+   * source is added by a caller who may not loosen approvals, or removed. Defaults to none.
+   */
+  readonly namedTools?: () => Promise<readonly NamedTool[]>;
   /** The owner a change is made by. Defaults to the local owner, the one principal of a single-user host. */
   readonly owner?: string;
   /** Receives one line per source that did not load. It names the source and the kind of failure, never a URL or a value. */
@@ -1592,6 +1618,66 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
     )
       throw new HostMutationError('forbidden');
     return identity;
+  }
+
+  /**
+   * The level each tool of `entry` has by default, by the tier it was listed with: when the host
+   * loaded the source as it is saved, else when it was listed last. A tool in neither is left out,
+   * and its level cannot be read.
+   */
+  async function defaultsOf(entry: ConfiguredToolSource): Promise<ToolSourceDefaults> {
+    const tools = await listedTools(entry);
+    return new Map(tools.map(({ tool, tier }) => [tool, tierApproval(tier)]));
+  }
+
+  /** The tools of `entry` as it is saved, as far as the host has listed them. */
+  async function listedTools(
+    entry: ConfiguredToolSource,
+  ): Promise<
+    readonly { readonly tool: string; readonly name: string; readonly tier: string | null }[]
+  > {
+    const loaded = booted.get(entry.source.id);
+    if (
+      loaded !== undefined &&
+      loaded.standing.tools.length > 0 &&
+      loaded.description === JSON.stringify(entry.source)
+    ) {
+      return loaded.standing.tools;
+    }
+    const listing = await lastListingOf(entry).catch(() => undefined);
+    return listing?.tools ?? [];
+  }
+
+  /** The tools of source `id` that an agent names. */
+  async function namedToolsOf(id: string): Promise<readonly NamedTool[]> {
+    const named = (await options.namedTools?.()) ?? [];
+    return named.filter(({ tool }) => tool.startsWith(`${id}${TOOL_NAME_SEPARATOR}`));
+  }
+
+  /**
+   * Whether `next`, saved under an identifier no source has, stands for other tools than the agents
+   * that name its tools knew, and one of them could then ask for less.
+   */
+  async function returnsLooser(next: ConfiguredToolSource): Promise<boolean> {
+    const named = await namedToolsOf(next.source.id);
+    if (!namedToolsLoosen(next, named)) return false;
+    // A listing that is still kept for this very description says the tools are the same ones.
+    return (await lastListingOf(next).catch(() => undefined)) === undefined;
+  }
+
+  /**
+   * Refuses a write that loosens approvals when its caller may not. `revision` is the one the
+   * compared state was read at, which must be the one the write is conditional on: a write based on
+   * another state is the conflict it would be, so nothing changed in between goes unjudged.
+   */
+  async function assertApprovals(
+    mutation: HostMutationContext,
+    revision: string | null,
+    loosens: () => Promise<boolean>,
+  ): Promise<void> {
+    if (mutation.approvalChanges !== 'stricter') return;
+    if (revision !== mutation.expectedRevision) throw new SecretPublicationError('conflict');
+    if (await loosens()) throw new HostMutationError('forbidden', APPROVAL_LOOSENING_MESSAGE);
   }
 
   async function readSnapshot() {
@@ -2468,6 +2554,15 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
             !unreadable;
           if (unchanged && priorOperation === undefined)
             return { id, changed: false, restartRequired: true };
+          // A retry of a save that is already made, or was given up, writes nothing.
+          if (priorOperation === undefined || priorOperation.state === 'prepared')
+            await assertApprovals(
+              mutation,
+              revision,
+              async () =>
+                savingLoosens(existing, next, await defaultsOf(existing ?? next)) ||
+                (existing === undefined && (await returnsLooser(next))),
+            );
 
           // Fence the old recipient before activation; credentials and description commit together.
           const fences = existing !== undefined && !sameRecipient && !retired.has(id);
@@ -2547,6 +2642,26 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
     goLive(add) {
       live = add;
     },
+    async savedToolApprovals() {
+      const { sources } = await readDocument();
+      const levels = new Map<string, SourceToolApproval>();
+      for (const entry of sources) {
+        for (const { tool, name, tier } of await listedTools(entry)) {
+          levels.set(name, entry.tools.get(tool)?.approval ?? tierApproval(tier));
+        }
+        for (const [tool, { approval }] of entry.tools) {
+          const qualified = qualifiedToolName(entry.source.id, tool);
+          if (approval !== undefined && 'name' in qualified) levels.set(qualified.name, approval);
+        }
+      }
+      return (tool) => {
+        const level = levels.get(tool);
+        if (level !== undefined) return level;
+        return sources.some(({ source }) => tool.startsWith(`${source.id}${TOOL_NAME_SEPARATOR}`))
+          ? 'unknown'
+          : undefined;
+      };
+    },
     async configureTools(request, input) {
       assertWritable();
       const id = checkedIdentifier(request.id, 'id');
@@ -2554,7 +2669,7 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
       return serialized(async () => {
         const mutation = input ?? (await createLocalHostMutationContext(bungalow));
         let identity = await assertMutation(mutation);
-        const { text: currentText, document, sources } = await readDocument();
+        const { text: currentText, revision, document, sources } = await readDocument();
         const existing = sources.find((entry) => entry.source.id === id);
         if (existing === undefined) {
           throw new ToolSourceInputError('source', 'not a configured source.', 'unknown-source');
@@ -2577,6 +2692,9 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
         parseToolSourcesConfiguration(nextDocument.toolSources, location);
         if (text === currentText) return { id, changed: false, restartRequired: true };
         identity = await assertMutation(mutation, existing.source);
+        await assertApprovals(mutation, revision, async () =>
+          savingLoosens(existing, next, await defaultsOf(existing)),
+        );
         const publication = await bungalow.writeConfiguration(text, {
           expectedRevision: mutation.expectedRevision,
         });
@@ -2614,10 +2732,10 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
               payload: {},
             }),
           };
-          const { document, sources } = await readDocument();
+          const { document, revision, sources } = await readDocument();
           const existing = sources.find((entry) => entry.source.id === id);
+          const prior = await bungalow.secretProvider.getOperation(operationId);
           if (existing === undefined) {
-            const prior = await bungalow.secretProvider.getOperation(operationId);
             if (prior !== undefined && prior.state !== 'prepared') {
               await vault.clear(
                 id,
@@ -2633,6 +2751,7 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
           }
           // Read before anything is written: a failure here changes nothing. Agent files are only read.
           const affected = await agentsUsing(id);
+          const named = await namedToolsOf(id);
           const remaining = sources.filter((entry) => entry !== existing);
           const { toolSources: _removed, ...rest } = document;
           const nextDocument =
@@ -2641,6 +2760,11 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
               : { ...rest, toolSources: serializeToolSources(remaining) };
           const text = `${JSON.stringify(nextDocument, null, 2)}\n`;
           parseProviderConfiguration(text, location);
+          // A retry of a removal that is already made, or was given up, writes nothing.
+          if (prior === undefined || prior.state === 'prepared')
+            await assertApprovals(mutation, revision, async () =>
+              removalLoosens(existing, await defaultsOf(existing)),
+            );
           const publication = await vault.clear(
             id,
             { text, revision: mutation.expectedRevision },
@@ -2653,9 +2777,11 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
             return { id, changed: false, restartRequired: true, affectedAgents: affected };
           retired.add(id);
           booted.delete(id);
-          // A source added later under this id starts with no listing: its revision would not
-          // match anyway, so a failure to forget only leaves an unreadable record behind.
-          await options.listings?.forget(sourceListingOwner(id)).catch(() => undefined);
+          // A source added later under this id starts with no listing, unless an agent still names
+          // one of its tools: the listing then says whether the source that returns is the same one.
+          if (named.length === 0) {
+            await options.listings?.forget(sourceListingOwner(id)).catch(() => undefined);
+          }
           // Its connection was opened with credentials a removal cannot take back (a local command
           // got them in its environment), so it is closed: the tools fail until the next start.
           const connection = loadedById.get(id);

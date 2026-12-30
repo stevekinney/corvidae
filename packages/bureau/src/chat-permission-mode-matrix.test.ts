@@ -34,11 +34,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { z } from 'zod';
 
 import { BureauError } from './bureau-errors';
-import { createBureauHandler } from './http/create-bureau-handler';
-import { authentication, OWNER, rpc } from './http/management/management-fixtures.test-support';
+import { OWNER } from './http/management/management-fixtures.test-support';
 import { agentFileDirectory } from './sources/agent-file-directory';
 import { type FileBureauHarness, startFileBureau } from './testing/agent-file-bureau.test-support';
 import { agentFileText, KNOWN_MODEL } from './testing/agent-file-fixtures.test-support';
+import { memberOf, serveCallers } from './testing/expired-reviews.test-support';
 import { createToolApprovalHooks, decideChatPermission } from './tool-approval';
 import { ToolClashError } from './toolbox-additions';
 import type { Bureau } from './bureau-types/facade';
@@ -298,14 +298,14 @@ beforeAll(async () => {
     agentFileText({ model: KNOWN_MODEL, tools: '[read-order, issue-refund]' }),
   );
   await bureau.agents.refresh();
-  const handler = createBureauHandler(bureau, { authentication });
+  // Signed in, because only a signed-in person can loosen a chat's mode.
+  const { rpc } = serveCallers(bureau, { alice: memberOf('alice', { owner: OWNER.alice }) });
   steer = async (contextId, commandId, mode) => {
-    const body = await rpc(
-      handler,
-      'bureau.contexts.steer',
-      { contextId, commandId, permissionMode: mode },
-      'alice-key',
-    );
+    const body = await rpc('alice', 'bureau.contexts.steer', {
+      contextId,
+      commandId,
+      permissionMode: mode,
+    });
     expect(body.result).toMatchObject({ outcome: 'accepted' });
   };
 });

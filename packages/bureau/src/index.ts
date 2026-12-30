@@ -82,6 +82,20 @@ export type {
   ContributedInterceptor,
 } from './agent-contributions';
 export {
+  APPROVAL_LOOSENING_MESSAGE,
+  approvalChangesOf,
+  ApprovalLooseningError,
+  loosensApprovals,
+} from './approval-loosening';
+export type {
+  ApprovalChanges,
+  ApprovalComparison,
+  EffectiveApprovals,
+  SavedToolLevels,
+  ToolDefaults,
+  ToolStanding,
+} from './approval-loosening';
+export {
   createToolApprovalHooks,
   TOOL_APPROVAL_DEFAULT_MODE,
   TOOL_APPROVAL_MODES,
@@ -655,6 +669,7 @@ export type {
   SettingsUpdateResult,
 } from './settings/types';
 export { SETTINGS_TOOL_NAMES } from './settings/settings-tools';
+export { MODEL_WORKFLOW_TYPE, modelWorkflowId, modelWorkflowTag } from './model-workflow';
 export type { TaskToolGrant } from './task-registry';
 export type {
   AgentTaskOrigin,

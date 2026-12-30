@@ -33,7 +33,7 @@ export interface AgentContributorReads {
     id: string,
     hash: string,
   ) => Promise<readonly DefinitionEditor[] | undefined>;
-  readonly runContributors: Pick<RunContributorStore, 'editorContribution'>;
+  readonly runContributors: Pick<RunContributorStore, 'editorContribution' | 'unnamedContribution'>;
   readonly diagnose: (message: string, cause: unknown) => void;
 }
 
@@ -56,7 +56,7 @@ export function createAgentContributors(reads: AgentContributorReads): AgentCont
 
   return async (use, runId) => {
     // A tried agent is a definition nobody saved.
-    if (isTryAgentName(use.agentName)) return undefined;
+    if (isTryAgentName(use.agentName)) return reads.runContributors.unnamedContribution();
     if (use.agentName === DEFAULT_AGENT_NAME) return [];
     try {
       return await reads.runContributors.editorContribution(await editorsOf(use), runId);

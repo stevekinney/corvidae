@@ -9,6 +9,7 @@
  * - `bureau-steering-run:<hash>`: the session incarnation durable steering finds it by
  *   (`steeringSessionRunTag`);
  * - `hook-origin:<hook>`: the hook that started a workflow instance (`hookOriginTag`);
+ * - `model-run:<hash>`: the run whose model step a `model` workflow makes (`modelWorkflowTag`);
  * - `started-by:<starter>`: how an instance began when a person did not begin it (`runStarterTag`).
  *
  * `reserved-tag-prefixes.test.ts` holds each tag function to this list, so a new system tag that
@@ -21,6 +22,7 @@ export const RESERVED_RUN_TAG_PREFIXES = [
   'origin-parent-sha256:',
   'bureau-steering-run:',
   'hook-origin:',
+  'model-run:',
   'started-by:',
 ] as const;
 

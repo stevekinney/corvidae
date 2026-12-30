@@ -9,7 +9,12 @@
  */
 import { principalFromApiKey } from '@lostgradient/backchannel';
 import { openBungalow } from '@lostgradient/bungalow';
-import { BUREAU_SCOPES, type WorkspaceMembership } from '@lostgradient/bureau';
+import {
+  BUREAU_SCOPES,
+  createBureauHandler,
+  type WorkspaceMembership,
+  type WorkspaceMembershipOptions,
+} from '@lostgradient/bureau';
 import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
@@ -226,18 +231,18 @@ export async function createPayerWorld({ members = false } = {}) {
     membershipRevision: 'revision-1',
     capabilities: actorId === 'bob' ? ['workspace:use'] : ['workspace:use', 'workspace:manage'],
   }));
+  const principalOf = (subject: string) =>
+    principalFromApiKey({ subject, scopes: [...AUTHORIZATION_SCOPES, ...BUREAU_SCOPES] });
+  const workspace: WorkspaceMembershipOptions = {
+    workspaceId,
+    resolveMembership: async ({ subject }) =>
+      directory.find((entry) => entry.actorId === subject) ?? null,
+    resolveOwnerMembership: async (owner) =>
+      directory.find((entry) => entry.owner === owner) ?? null,
+  };
   const workspaceAuthentication: HostOptions['workspaceAuthentication'] = {
-    authentication: {
-      resolveApiKeyPrincipal: async (subject) =>
-        principalFromApiKey({ subject, scopes: [...AUTHORIZATION_SCOPES, ...BUREAU_SCOPES] }),
-    },
-    workspace: {
-      workspaceId,
-      resolveMembership: async ({ subject }) =>
-        directory.find((entry) => entry.actorId === subject) ?? null,
-      resolveOwnerMembership: async (owner) =>
-        directory.find((entry) => entry.owner === owner) ?? null,
-    },
+    authentication: { resolveApiKeyPrincipal: async (subject) => principalOf(subject) },
+    workspace,
   };
 
   let host: Host | undefined;
@@ -277,6 +282,7 @@ export async function createPayerWorld({ members = false } = {}) {
     return { status: response.status, text: await response.text() };
   };
   /** One operation as `person`: its result, or the error it was refused with. */
+  type Answer = { result?: any; error?: { message: string; data?: Json } };
   const operation = async (person: Person, method: string, params: object = {}) => {
     const { text } = await request(person, 'POST', '/bureau/jsonrpc', {
       jsonrpc: '2.0',
@@ -284,7 +290,29 @@ export async function createPayerWorld({ members = false } = {}) {
       method,
       params,
     });
-    return JSON.parse(text) as { result?: any; error?: { message: string; data?: Json } };
+    return JSON.parse(text) as Answer;
+  };
+  /**
+   * One operation as `person` signed in to a browser, on the host's own Bureau: only a signed-in
+   * person can make an agent whose tools ask for less than their defaults.
+   */
+  const signedIn = async (person: Person, method: string, params: object): Promise<Answer> => {
+    const { bureau } = host!;
+    const handler = createBureauHandler(bureau, {
+      workspace: bureau.workspaceBinding!,
+      authenticateRequest: async () => ({
+        method: 'browser-session',
+        principal: { ...principalOf(person), method: 'browser-session' },
+      }),
+    });
+    const response = await handler(
+      new Request('http://localhost/jsonrpc', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      }),
+    );
+    return (await response.json()) as Answer;
   };
   const accepted = async (person: Person, method: string, params: object = {}) => {
     const { result, error } = await operation(person, method, params);
@@ -351,9 +379,10 @@ export async function createPayerWorld({ members = false } = {}) {
       });
       if (answered.status !== 200) throw new Error(`The key was not changed: ${answered.text}`);
     },
-    /** Creates an agent on `payer`'s model as `person`, through the app's own operation. */
+    /** Creates an agent on `payer`'s model as `person` signed in, through the app's own operation. */
     create: (person: Person, id: string, payer: Payer, more: object = {}) =>
-      operation(person, 'bureau.agents.definitions.create', {
+      // The one caller of a home without members is signed in as it is.
+      (members ? signedIn : operation)(person, 'bureau.agents.definitions.create', {
         id,
         definition: definitionOn(payer, more),
       }),

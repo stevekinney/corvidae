@@ -229,6 +229,8 @@ export interface RunState {
   cost?: AccumulatedCost | undefined;
   /** Who the run's calls bill, sorted and unique; see {@link CallRecord}. */
   billing?: BillingSource[] | undefined;
+  /** A call was made on a customer's own computer; see {@link CallRecord}. */
+  runtime?: TokenUsage['runtime'];
   /** A call answered with no usage; see {@link CallRecord}. */
   callWithoutUsage?: true | undefined;
   /**
