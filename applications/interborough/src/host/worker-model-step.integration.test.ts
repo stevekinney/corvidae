@@ -237,7 +237,7 @@ const besideAnswerOf = async (length: number) => {
     await waitUntil(
       async () => {
         const task = await world.host().bureau.tasks.get(run);
-        return task?.status === 'completed';
+        return task?.status === 'completed' || task?.status === 'failed';
       },
       { message: `the ${run === long ? 'long' : 'ordinary'} step to end` },
     );
