@@ -15,20 +15,20 @@ const SERVED_OPEN = 'data-cinder-server-open';
 const TOGGLED_EARLY = 'data-cinder-toggled-early';
 
 /**
- * The first disclosure under `root` that a person opened or closed before the script started, for a
- * host that would otherwise move what they are reading. Call it once hydration has begun: it finds
- * one whether or not its attachment has run, and clears the mark it reads.
+ * The disclosures under `root` that a person opened or closed before the script started, in document
+ * order, for a host that would otherwise move what they are reading. Call it once hydration has
+ * begun: it finds them whether or not their attachments have run, and clears the marks it reads.
  */
-export function takeEarlyToggle(root: Element): HTMLDetailsElement | null {
+export function takeEarlyToggles(root: Element): HTMLDetailsElement[] {
   const found = [
     ...root.querySelectorAll<HTMLDetailsElement>(`details[${SERVED_OPEN}], [${TOGGLED_EARLY}]`),
-  ].find(
+  ].filter(
     (element) =>
       element.hasAttribute(TOGGLED_EARLY) ||
       element.getAttribute(SERVED_OPEN) !== String(element.open),
   );
-  found?.removeAttribute(TOGGLED_EARLY);
-  return found ?? null;
+  for (const element of found) element.removeAttribute(TOGGLED_EARLY);
+  return found;
 }
 
 /** The attributes only server HTML carries. Spread them onto the `<details>`. */

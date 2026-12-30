@@ -155,11 +155,6 @@ export function useChatAutoScroll(options: UseChatAutoScrollOptions): UseChatAut
       return;
     }
     if (options.getScrollState().isUserScrolling) return;
-    // Opened before the script started: they are reading there, however much arrives.
-    if (pin?.holdsReader() === true) {
-      options.getScrollState().recomputeFromViewport(viewport);
-      return;
-    }
     // A waiting approval's arrival placement rests the transcript by its own rule: it is told to
     // place the approval again, against what has arrived.
     if (heldApprovalLayoutChanged(viewport)) return;
@@ -186,6 +181,12 @@ export function useChatAutoScroll(options: UseChatAutoScrollOptions): UseChatAut
       : tick();
     void waitForBottomTarget.then(() => {
       if (cancelled) return undefined;
+      // The correction at takeover, with no message arrived, moves nobody who pressed before it.
+      const viewport = options.getViewport();
+      if (!isTranscriptAppend && viewport && pin?.takeHold() === true) {
+        options.getScrollState().recomputeFromViewport(viewport);
+        return undefined;
+      }
       applyBottomCorrection();
       return undefined;
     });
@@ -246,11 +247,7 @@ export function useChatAutoScroll(options: UseChatAutoScrollOptions): UseChatAut
 
     const activeEditNeedsScrollRecompute =
       growth.isTranscriptAppend && untrack(() => options.getIsEditing());
-    // A reader owed the next message is followed however far the press left them from the end.
-    const owed = growth.isTranscriptAppend && pin?.owesFollow() === true;
-    // The message is here: from now they are followed, as one nobody took.
-    if (owed) pin?.pageScrolled();
-    if ((atBottom || activeEditNeedsScrollRecompute || owed) && growth.currentCount > 0)
+    if ((atBottom || activeEditNeedsScrollRecompute) && growth.currentCount > 0)
       return scheduleBottomCorrection(growth.isTranscriptAppend);
 
     return undefined;
@@ -283,8 +280,6 @@ export function useChatAutoScroll(options: UseChatAutoScrollOptions): UseChatAut
       // A transcript that is not rested again keeps its place while its rows change, and nothing
       // is scrolled to say how far it is from its end now: Jump to latest is judged again.
       () => options.getScrollState().recomputeFromViewport(viewport),
-      // The distance at which the chat counts a reader as at the end, read once.
-      untrack(() => options.getBottomThreshold()),
     );
     pin = kept;
     return () => {
