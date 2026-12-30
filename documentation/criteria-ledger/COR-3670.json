@@ -1,9 +1,9 @@
 {
   "issue": "COR-3670",
   "branch": "steve/cor-3670-agent-file-worker",
-  "checkedAt": "1e4a54a41bfd4258f465c1df44dca49379323d72",
+  "checkedAt": "c9b5f609f430aee7a178ababd98a0251d5ee7717",
   "briefVersion": "fdb389ede989",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
@@ -22,18 +22,18 @@
     },
     {
       "id": "AC4",
-      "status": "met-on-branch",
-      "evidence": "applications/interborough/src/host/worker-agent.test.ts, 'the standing of an agent (AC4)': every row gives its state and message and follows the Worker with no restart and no write to the file. On a one-person host each ready agent also runs. On a host with members, COR-3669's guard (worker-not-only-yours) still refuses the run of a ready agent whose file was edited by hand, because no person is recorded for that edit: 0 requests, 'This Worker isn't paired.' The table says Runs. The guard was left as it is. This conflict with the tables is put to the coordinator first in the pull request."
+      "status": "needs-decision",
+      "evidence": "applications/interborough/src/host/worker-agent.test.ts, 'the standing of an agent (AC4)': every row gives its state and message and follows the Worker with no restart and no write to the file. On a one-person host each ready agent also runs. On a host with members, COR-3669's guard (worker-not-only-yours) still refuses the run of a ready agent whose file was edited by hand, because no person is recorded for that edit: 0 requests, 'This Worker isn't paired.' The table says Runs. The guard was left as it is."
     },
     {
       "id": "AC5",
-      "status": "met-on-branch",
-      "evidence": "worker-agent.test.ts, 'a write that chooses a Worker (AC5)': every row for create, update, duplicate, a restore and try, with the reason code, and a refused write leaves the file byte-identical. On a host with members an accepted try starts and is then refused at its step by the same guard, because an unsaved agent has no recorded author: 0 requests. On a one-person host it runs. This conflict with the tables is put to the coordinator first in the pull request."
+      "status": "needs-decision",
+      "evidence": "worker-agent.test.ts, 'a write that chooses a Worker (AC5)': every row for create, update, duplicate, a restore and try, with the reason code, and a refused write leaves the file byte-identical. On a host with members an accepted try starts and is then refused at its step by the same guard, because an unsaved agent has no recorded author: 0 requests. On a one-person host it runs."
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "worker-agent.integration.test.ts, the shipped Worker as a process: 1 request each for a chat, a try, a run that waited through a host restart, a try after it, a new chat, the resumed chat, a fork and a delegation; 8 in all with the first Worker's key, 0 with the second's, 0 with the host's, and no tool in any request. Passed on a Sprite at 6488c97baa and fails against the parent commit's source."
+      "evidence": "worker-agent.integration.test.ts, the shipped Worker as a process: 1 request each for a chat, a try, a run that waited through a host restart, a try after it, a new chat, the resumed chat, a fork and a delegation; 8 in all with the first Worker's key, 0 with the second's, 0 with the host's, and no tool in any request. Passed on a Sprite at c9b5f609f4 and fails against the parent commit's source."
     },
     {
       "id": "AC7",
