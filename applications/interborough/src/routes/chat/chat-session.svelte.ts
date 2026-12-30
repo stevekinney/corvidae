@@ -491,6 +491,7 @@ export class ChatSessionState {
       },
       onStartCarries: (messageIds) => this.controller.markCarried(messageIds),
       onStartTaken: (messageIds) => this.controller.markTaken(messageIds),
+      onStartEnded: (messageIds) => this.controller.markCarryEnded(messageIds),
       onRunStarted: () => {
         this.runDropped = false;
         this.#dropped = false;

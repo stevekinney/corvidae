@@ -358,6 +358,12 @@ export type ChatSessionController = {
    * turn's own message does, and as not sent if the turn ends before `markTaken` names it.
    */
   markCarried: (messageIds: Iterable<string>) => void;
+  /**
+   * A request announced by `markCarried` is over, and did not take these: it was refused, lost or
+   * given up. Call it once for each request that `markTaken` did not answer. Until then a message
+   * it carries reads as sent, whether or not the person stopped its turn.
+   */
+  markCarryEnded: (messageIds: Iterable<string>) => void;
   /** The host's thread holds these: they read as sent from now on, and are not sent again. */
   markTaken: (messageIds: Iterable<string>) => void;
   /**

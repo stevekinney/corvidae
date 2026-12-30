@@ -507,6 +507,9 @@ export function createFollowUpQueue({
      * fails, leaving the row queued.
      */
     remove(messageId: string): Promise<void> {
+      // A request that is still out may take it, and cannot be called back.
+      if (delivery.carries(messageId))
+        return Promise.reject(new Error('This follow-up is being sent'));
       const record = records.get(messageId) ?? adoptFailedTurn(messageId);
       if (
         record === undefined ||

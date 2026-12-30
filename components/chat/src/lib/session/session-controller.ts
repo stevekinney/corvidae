@@ -593,6 +593,9 @@ export function createChatSessionController(
     markCarried: (messageIds) => {
       if (!lifecycle.disposed) for (const id of messageIds) delivery.announce(id);
     },
+    markCarryEnded: (messageIds) => {
+      if (!lifecycle.disposed) for (const id of messageIds) delivery.settle(id);
+    },
     markTaken: (messageIds) => {
       if (!lifecycle.disposed) followUps.delivered(messageIds);
     },

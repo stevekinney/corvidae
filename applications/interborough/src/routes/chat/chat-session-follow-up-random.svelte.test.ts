@@ -163,7 +163,13 @@ class Bureau {
       toolCalls: [{ id: this.call, type: 'function', function: { name: 'read', arguments: '{}' } }],
     });
     this.write(
-      { type: 'TOOL_CALL_START', toolCallId: this.call, toolCallName: 'read' },
+      // The Bureau names the row a call belongs to, so a replay finds the one already there.
+      {
+        type: 'TOOL_CALL_START',
+        toolCallId: this.call,
+        toolCallName: 'read',
+        parentMessageId: this.call,
+      },
       { type: 'TOOL_CALL_ARGS', toolCallId: this.call, delta: '{}' },
       { type: 'TOOL_CALL_END', toolCallId: this.call },
     );
@@ -990,9 +996,15 @@ const AROUND_A_STOP: [string, string, string[]][] = [
     ['msg-9'],
   ],
   [
+    // The request is still out and may be taken: no Retry or Remove until it is answered.
     'a Stop while the start is out, the start never answering',
     'error ~5, hold starts ~0, next ~3, stop ~3',
-    ['msg-9 failed'],
+    ['msg-9'],
+  ],
+  [
+    'Remove is not offered while a stopped start is still out, and the message is not lost',
+    'error ~5, hold starts ~0, next ~3, stop ~3, remove msg-9 ~3, answer start ~5',
+    ['msg-9'],
   ],
 ];
 

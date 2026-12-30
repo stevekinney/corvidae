@@ -45,6 +45,11 @@ export function createDelivery(
   const accepted = new Set<string>();
   /** The carried messages whose request the host said it has not had an answer to. */
   const unanswered = new Set<string>();
+  /**
+   * How many of the host's requests carrying each message are still out. A Stop ends the turn
+   * and not its request, which the host may yet take.
+   */
+  const out = new Map<string, number>();
   /** The messages there is a fact about. A row with none is left as it is. */
   const known = new Set<string>();
   /** The messages the person took away. */
@@ -59,7 +64,7 @@ export function createDelivery(
     if (!known.has(id)) return conversation;
     const status = deliveryOf({
       held: held.has(id),
-      carried: carried.has(id),
+      carried: carried.has(id) || out.has(id),
       waiting: waiting.has(id),
       accepted: accepted.has(id),
     });
@@ -98,6 +103,7 @@ export function createDelivery(
     /** The thread holds it. */
     take(id: string): void {
       held.add(id);
+      out.delete(id);
       forget(id);
       write(id);
     },
@@ -118,7 +124,14 @@ export function createDelivery(
       if (held.has(id)) return;
       unanswered.add(id);
       carried.add(id);
+      out.set(id, (out.get(id) ?? 0) + 1);
       write(id);
+    },
+    /** The host's word that such a request is over, and did not say the message was taken. */
+    settle(id: string): void {
+      const left = (out.get(id) ?? 0) - 1;
+      if (left > 0) out.set(id, left);
+      else if (out.delete(id)) write(id);
     },
     /** It is on its way to a run, or waits for one to be read. */
     wait(id: string): void {
@@ -132,7 +145,7 @@ export function createDelivery(
       forget(id);
       write(id);
     },
-    carries: (id: string): boolean => carried.has(id),
+    carries: (id: string): boolean => carried.has(id) || out.has(id),
     /** As `release`, for a turn that rewrites the whole conversation as it fails. */
     failTurn(conversation: ConversationHistory, id: string): ConversationHistory {
       // Whether its request was answered is still to be asked, until `endTurn`.
@@ -156,6 +169,7 @@ export function createDelivery(
       unanswered.clear();
     },
     clear(): void {
+      out.clear();
       for (const facts of [held, carried, waiting, accepted, unanswered, known, removed])
         facts.clear();
     },

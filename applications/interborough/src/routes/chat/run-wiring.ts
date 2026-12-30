@@ -247,6 +247,8 @@ export type ChatRunWiringOptions = {
   readonly onStartCarries?: (messageIds: readonly string[]) => void;
   /** The mount took a start, so the thread holds every message of the person's it carried. */
   readonly onStartTaken?: (messageIds: readonly string[]) => void;
+  /** A start announced by `onStartCarries` was refused or ended with no answer. */
+  readonly onStartEnded?: (messageIds: readonly string[]) => void;
   /**
    * Told what the run is waiting on a person to answer: the questions a run ended on that have no
    * answer held yet, and none when a run begins. The person's next message answers the first of
@@ -1637,10 +1639,13 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     opener: string | undefined,
     carried: readonly string[],
     start: UnansweredStart | undefined,
+    end: () => void,
   ): AsyncGenerator<unknown> {
     try {
       yield* answeredBy(events, sent, opener, carried, start);
     } finally {
+      // The request is over. What it took, `onStartTaken` has said already.
+      end();
       // Ended with no answer: the mount took nothing that is known of.
       start?.went.resolve(false);
     }
@@ -1722,19 +1727,33 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       message.role === 'user' ? [message.id] : [],
     );
     // The opener, and any message not sent before that goes along with it.
-    if (resume.entries.length === 0)
-      options.onStartCarries?.(
-        carried.filter(
-          (id) =>
-            id === opener || conversation.messages[id]?.metadata['_deliveryStatus'] !== undefined,
-        ),
-      );
+    const announced =
+      resume.entries.length === 0
+        ? carried.filter(
+            (id) =>
+              id === opener || conversation.messages[id]?.metadata['_deliveryStatus'] !== undefined,
+          )
+        : [];
+    if (announced.length > 0) options.onStartCarries?.(announced);
+    // Said once. A Stop before the request leaves may end a turn that never reads this stream.
+    let issued = false;
+    let over = announced.length === 0;
+    const end = (): void => {
+      if (over) return;
+      over = true;
+      options.onStartEnded?.(announced);
+    };
+    const endUnlessIssued = (): void => {
+      if (!issued) end();
+    };
+    request.signal.addEventListener('abort', endUnlessIssued, { once: true });
     const events = untilAnswered(
       readEvents(
         () => {
           // A Stop wins over a start about to leave.
           if (start?.cut === true) throw new DOMException('Stopped', 'AbortError');
           if (start !== undefined) start.issued = true;
+          issued = true;
           return send(`${AG_UI_PATH}/agents/${encodeURIComponent(options.agentName())}/run`, {
             method: 'POST',
             headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
@@ -1755,6 +1774,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       opener,
       carried,
       start,
+      end,
     );
     return { events, answerRowIds: resume.answerRowIds, held: false };
   }
