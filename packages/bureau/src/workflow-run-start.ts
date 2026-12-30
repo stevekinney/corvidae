@@ -17,7 +17,7 @@
  * @module workflow-run-start
  */
 
-import type { WorkflowScheduleProvenance } from '@lostgradient/weft';
+import type { WorkflowScheduleProvenance, WorkflowServicesResolverInfo } from '@lostgradient/weft';
 
 import { isRunStarter, type RunStarter, startedByField } from './run-starter';
 import { isTaskOrigin, type TaskOrigin, taskOriginTag } from './task-origin';
@@ -61,10 +61,21 @@ export function runStarterTag(startedBy: RunStarter): string {
 }
 
 /** What the tag of {@link runStarterTag} says, or `undefined` for an instance without one. */
-export function starterFromTags(tags: readonly string[] | undefined): RunStarter | undefined {
+function starterFromTags(tags: readonly string[] | undefined): RunStarter | undefined {
   const tag = tags?.find((each) => each.startsWith(RUN_STARTER_TAG_PREFIX));
   const startedBy = tag?.slice(RUN_STARTER_TAG_PREFIX.length);
   return isRunStarter(startedBy) ? startedBy : undefined;
+}
+
+/**
+ * How a run of a schedule began: one a caller asked for ahead of its time as its own tag says,
+ * whoever made the schedule, and any other as `ofSchedule` does.
+ */
+export function scheduledRunStarter(
+  { launchOptions }: Pick<WorkflowServicesResolverInfo, 'launchOptions'>,
+  ofSchedule: RunStarter | undefined,
+): RunStarter | undefined {
+  return starterFromTags(launchOptions?.tags) ?? ofSchedule;
 }
 
 /**

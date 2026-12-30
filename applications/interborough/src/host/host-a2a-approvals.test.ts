@@ -1006,8 +1006,10 @@ describe('on a host with an administrator and a member', () => {
       ['admin-key', 'api-key'],
     ] as const) {
       const { runId } = await call(host, admin, 'bureau.workflows.start', { id: 'digest' });
-      const failed = async () =>
-        (await call(host, admin, 'bureau.workflows.runs.get', { runId })).status === 'failed';
+      const failed = async () => {
+        const run = await call(host, admin, 'bureau.workflows.runs.get', { runId });
+        return run.status === 'failed';
+      };
       await waitUntil(failed, { message: 'the instance to fail' });
       const { runStarter } = host.bureau.internals;
       expect(await runStarter(runId)).toBeUndefined();

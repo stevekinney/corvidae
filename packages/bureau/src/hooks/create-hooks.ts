@@ -2139,7 +2139,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
     },
     async retryDelivery(hookId, deliveryId, options) {
       // The caller owns `options`: read before the first await.
-      const { principal, startedBy } = options ?? {};
+      const { principal, startedBy: retriedBy } = options ?? {};
       const stored = await store.getDelivery(deliveryId);
       // A delivery is reached through its own hook, so another hook's identifier finds nothing.
       if (stored === undefined || stored.record.hookId !== hookId) return undefined;
@@ -2154,7 +2154,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
           detail: { hookId, owner: stored.record.owner, deliveryId },
         })
         .catch((cause: unknown) => dependencies.diagnose('Failed to audit a hook retry', cause));
-      await deliveries.retry(deliveryId, startedBy);
+      await deliveries.retry(deliveryId, retriedBy);
       const after = await store.getDelivery(deliveryId);
       return after === undefined ? undefined : deliveryViewOf(after.record);
     },

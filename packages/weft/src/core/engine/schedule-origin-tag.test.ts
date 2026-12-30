@@ -187,10 +187,8 @@ describe('the origin:schedule tag', () => {
     const queued = await before.triggerSchedule(SCHEDULE_ID, { tags: ['asked-for-by:support'] });
     const untagged = await before.triggerSchedule(SCHEDULE_ID);
     expect([queued.outcome, untagged.outcome]).toEqual(['queued', 'queued']);
-    expect((await stateOf(shared)).queuedRuns.map((run) => run.tags)).toEqual([
-      ['asked-for-by:support'],
-      undefined,
-    ]);
+    const stored = await stateOf(shared);
+    expect(stored.queuedRuns.map((run) => run.tags)).toEqual([['asked-for-by:support'], undefined]);
     before[Symbol.dispose]();
 
     const after = open();
