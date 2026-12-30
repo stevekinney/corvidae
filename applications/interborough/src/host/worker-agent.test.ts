@@ -838,6 +838,9 @@ describe('a file on a host with members that whoever paired the Worker didn’t 
     const last = fresh('last');
     await accepted(world.create(world.me, last, onHost()));
     await waitUntil(() => about(last).length === 2, { message: 'the later save to be told' });
+    // Not even an empty one: its moment would tell that somebody's Worker changed.
+    const told = [...about(agent), ...about(last)];
+    expect(world.hooked.filter((delivery) => !told.includes(delivery))).toEqual([]);
     expect(about(agent)).toHaveLength(2);
     // Whether it can run is left out for whoever another administrator points the hook at.
     for (const { body } of about(agent)) expect(JSON.stringify(body)).toContain('"rejected":["');
