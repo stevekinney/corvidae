@@ -102,6 +102,22 @@ for (const name of scrollers) {
       await expect(page.getByTestId('clicked')).toHaveText(`${name} link`);
     });
 
+    for (const [what, pressed] of [
+      ['button', 'button:has-text("Add")'],
+      ['disclosure', 'summary'],
+    ] as const) {
+      test(`a drag begun on the ${what} scrolls and presses nothing`, async ({ page }) => {
+        const scroller = scrollerOf(page, name);
+        const target = page.getByTestId(name).locator(pressed);
+        await middleOf(target);
+        const before = await position(scroller);
+        await drag(page, target, -120);
+        await expect.poll(() => position(scroller)).toBeGreaterThan(before);
+        await expect(page.getByTestId('clicked')).toHaveText('');
+        await expect(page.getByTestId(name).locator('details')).not.toHaveAttribute('open', '');
+      });
+    }
+
     for (const [where, by, down] of [
       ['inside', -120, 0],
       ['below the scroller', -120, 500],
@@ -342,6 +358,9 @@ for (const inView of [1, 2, 3]) {
   test(`right to left, ${inView} in view: a drag stays, and Next goes one on`, async ({ page }) => {
     const first = await settledAfter(page, name, () => restedDrag(page, name, 330));
     expect(first).toBeGreaterThan(1);
+    await expect(
+      page.getByTestId(name).getByRole('button', { name: 'Previous', exact: true }),
+    ).toBeEnabled();
     const later = await settledAfter(page, name, () => restedDrag(page, name, 330));
     expect(later).toBeGreaterThan(first);
     const back = await settledAfter(page, name, () => restedDrag(page, name, -330));

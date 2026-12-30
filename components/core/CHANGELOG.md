@@ -56,6 +56,8 @@
 - Inside a `SchemaForm`, `NumberInput` and `DurationField` call `onValueChange` with an answer given before mount. On their own they still do not.
 - A drag in a `Carousel` ends on a slide in view, at most one slide on (one view with several in view), in a fraction of a second, where it coasted for seconds through blank slides.
 - A press on anything `draggable="true"`, a range input, audio or video stays with it inside a `Carousel` or a `ScrollArea` with `dragToScroll`.
+- Inside a `Carousel` or a dragging `ScrollArea`, a widget that takes the pointer keeps the drag (`ImageCompare`, `ColorPicker`, `ZoomPanViewer`, a `DataGrid` column resize, a page's own slider). A press that stops a flicked row lets it finish. Right to left, a `Carousel` lines slides up by their right edges, so a drag stays where it lands and Next moves one slide. A slide far out of view no longer changes the row's height during a drag.
+- A date `Input` takes a whole date typed before hydration as its value and reports it once, and a served date with one part taken out keeps the other two.
 - A blank date `Input` is served with no `value` attribute, so a date half typed before hydration keeps its segments, in a `SchemaForm` and outside one. After Back a `SchemaForm` sends a duration whose unit was changed.
 - A `TagInput` that has focus as it hydrates keeps what was typed as a draft, where it made a tag of a half-typed word.
 - Focus shows on a `SegmentedControl`'s chosen disabled option and, in forced colors, on an unchosen one.

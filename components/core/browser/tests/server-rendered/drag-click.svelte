@@ -88,7 +88,7 @@
     {:else if kind === 'picker' || kind === 'hue'}
       <ColorPicker label="Color" value="#804040" />
     {:else if kind === 'viewer'}
-      <ZoomPanViewer label="Diagram">
+      <ZoomPanViewer aria-label="Diagram">
         <div data-testid="diagram" style="width: 10rem; height: 6rem">Diagram</div>
       </ZoomPanViewer>
     {:else if kind === 'grid'}
