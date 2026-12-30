@@ -163,6 +163,8 @@ for (const [name, by, rested, slide] of LANDINGS) {
     await page.mouse.move(x + by, y, { steps: rested ? 8 : 2 });
     // The rest is part of the gesture: the release speed is read from its last moments.
     if (rested) await page.waitForTimeout(250);
+    // Held past any number of slides, each one that passes is drawn.
+    await expect(carousel.locator('[data-cinder-collapsed]')).toHaveCount(0);
     await page.mouse.up();
 
     await expect(viewport).not.toHaveAttribute('data-cinder-dragging', '');
