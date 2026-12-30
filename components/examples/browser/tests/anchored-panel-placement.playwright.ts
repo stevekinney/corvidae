@@ -645,13 +645,18 @@ for (const kind of ['combobox', 'picker', 'autocomplete', 'multi-select'] as con
       // Opened by a click, `MultiSelect` leaves focus on its trigger.
       if (kind === 'multi-select') await page.locator('#choices-filter').click();
       await page.keyboard.press('ControlOrMeta+a');
-      // No space: `MultiSelect` takes that key to tick a row.
-      await page.keyboard.type('12');
+      // `Autocomplete` closes on an emptied field, so its text stays long enough to match every row.
+      // The others type no space: `MultiSelect` takes that key to tick a row.
+      await page.keyboard.type(kind === 'autocomplete' ? 'Option number 12' : '12');
       await expect(options).toHaveCount(1);
       expect(await height()).toBeLessThan(whole);
-      await page.keyboard.press('ControlOrMeta+a');
-      await page.keyboard.press('Backspace');
-      if (kind === 'autocomplete') await page.keyboard.type('Op');
+      if (kind === 'autocomplete') {
+        await page.keyboard.press('Backspace');
+        await page.keyboard.press('Backspace');
+      } else {
+        await page.keyboard.press('ControlOrMeta+a');
+        await page.keyboard.press('Backspace');
+      }
       await expect(options).toHaveCount(30);
       expect(await height()).toBe(whole);
     });
