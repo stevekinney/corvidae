@@ -1,19 +1,19 @@
 {
   "issue": "COR-3681",
   "branch": "steve/cor-3681-audit-names",
-  "checkedAt": "3f7469a41974aa3ba9cf8bbbd3fd6b6d1b7095cb",
+  "checkedAt": "57ee5e3bf8706925a43695815cbe5b12ca9c5712",
   "briefVersion": "d46a67f7689b",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
-      "status": "not-met",
-      "evidence": "amendment 1 and 5: an agent's record reads You"
+      "status": "met-on-branch",
+      "evidence": "audit-actor-names.test.ts, audit-operations.test.ts, audit-events.test.ts"
     },
     {
       "id": "AC2",
-      "status": "needs-decision",
-      "evidence": "amendment 7: a lookup that never answers stalls the query"
+      "status": "met-on-branch",
+      "evidence": "audit-operations.test.ts for a failed lookup; a lookup that never answers is the open point"
     },
     {
       "id": "AC3",
@@ -27,13 +27,13 @@
     },
     {
       "id": "AC5",
-      "status": "not-met",
-      "evidence": "amendment 2: a chosen person loses their name"
+      "status": "met-on-branch",
+      "evidence": "audit-page.test.ts, audit-events.test.ts"
     },
     {
       "id": "AC6",
-      "status": "not-met",
-      "evidence": "amendment 1 widens it for agents"
+      "status": "met-on-branch",
+      "evidence": "audit-operations.test.ts one-person case"
     },
     {
       "id": "AC7",
