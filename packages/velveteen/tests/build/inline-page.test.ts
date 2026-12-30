@@ -52,13 +52,16 @@ test("a title, a script string and styles cannot close the element that holds th
   const { html } = await buildInlinePage({
     entry: join(directory, "page.ts"),
     title: "</title><script>alert(1)</script> & more",
-    styles: "a::after { content: '</style><u>'; } b::after { content: '</STYLE>'; }",
+    styles:
+      "a::after { content: '</style><u>'; } b::after { content: '</STYLE>'; }",
   });
   expect(html.match(/<\/script/gi)).toHaveLength(1);
   expect(html.match(/<\/style/gi)).toHaveLength(1);
   expect(html.match(/<\/title/gi)).toHaveLength(1);
   expect(html).not.toContain("<!--");
-  expect(html).toContain("&lt;/title>&lt;script>alert(1)&lt;/script> &amp; more");
+  expect(html).toContain(
+    "&lt;/title>&lt;script>alert(1)&lt;/script> &amp; more",
+  );
 });
 
 test("refuses a build with a file the document would have to load", async () => {
@@ -74,7 +77,9 @@ test("refuses a build with a file the document would have to load", async () => 
 for (const [name, files, styles, reference] of [
   [
     "a script imports a remote module",
-    { "page.ts": `import x from "https://example.test/x.js";\nconsole.log(x);\n` },
+    {
+      "page.ts": `import x from "https://example.test/x.js";\nconsole.log(x);\n`,
+    },
     "",
     "https://example.test/x.js",
   ],
