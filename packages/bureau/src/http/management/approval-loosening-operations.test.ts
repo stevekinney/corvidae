@@ -15,12 +15,14 @@ import {
   unauthenticatedLocalAuthContext,
 } from '@lostgradient/backchannel';
 import { createAgent } from '@lostgradient/operative';
+import { MemoryStorage } from '@lostgradient/storage';
 import { WEFT_SCOPE_VOCABULARY } from '@lostgradient/weft';
 import { createTool, createToolbox } from 'armorer';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 
 import { APPROVAL_LOOSENING_MESSAGE } from '../../approval-loosening.ts';
+import { FORK_LEDGER_KEY_PREFIX } from '../../session-fork.ts';
 import type { ToolApprovalMode } from '../../tool-approval.ts';
 import { agentFileDirectory } from '../../sources/agent-file-directory.ts';
 import {
@@ -121,7 +123,25 @@ interface World {
   readonly state: () => Promise<unknown>;
 }
 
+/** While `stopped`, fails the write of a branch's receipt, after everything the branch holds. */
+class StoppingStorage extends MemoryStorage {
+  stopped = false;
+  override async conditionalBatch(
+    ...given: Parameters<MemoryStorage['conditionalBatch']>
+  ): Promise<boolean> {
+    const settles = given[1].some(
+      (operation) =>
+        operation.type === 'put' &&
+        operation.key.startsWith(FORK_LEDGER_KEY_PREFIX) &&
+        new TextDecoder().decode(operation.value).includes('"completed"'),
+    );
+    if (this.stopped && settles) throw new Error('interrupted');
+    return super.conditionalBatch(...given);
+  }
+}
+
 interface WorldOptions {
+  readonly storage?: MemoryStorage;
   readonly operations?: Partial<AgentFileOperations>;
   /** Levels saved for the tools, which the tools themselves carry from the next start. */
   readonly saved?: Readonly<Record<string, ToolApprovalMode | 'unknown'>>;
@@ -134,7 +154,7 @@ interface WorldOptions {
 }
 
 async function world(options: WorldOptions = {}): Promise<World> {
-  const { operations, saved = {}, pluginFiles, inMemory = false, reply } = options;
+  const { operations, saved = {}, pluginFiles, inMemory = false, reply, storage } = options;
   const directory = await mkdtemp(join(tmpdir(), 'bureau-approvals-'));
   directories.push(directory);
   const agentSource = [
@@ -161,6 +181,7 @@ async function world(options: WorldOptions = {}): Promise<World> {
     overrides: {
       id: 'approvals-bureau',
       agentSource,
+      ...(storage === undefined ? {} : { storage }),
       savedToolApprovals: async () => (tool) =>
         Object.hasOwn(saved, tool) ? saved[tool] : undefined,
       ...(inMemory
@@ -624,6 +645,45 @@ describe('a level saved for a tool that waits for a restart (COR-3682)', () => {
     expect(await save('person')).toHaveProperty('result');
   });
 
+  it.each([
+    ['helper', 'issue-refund', 'issue-refund'],
+    ['demo:sender', 'send', 'demo:send'],
+  ])('is what a tool of %s’s own is compared with: %s', async (id, tool, deployed) => {
+    const made = await world({ saved: { [deployed]: 'always' } });
+    const state = async (who: Caller, level: ToolApprovalMode) =>
+      made.call(who, 'agents.overrides.update', {
+        id,
+        expectedHash: await overridesHash(made, id),
+        overrides: { approvals: { [tool]: level } },
+      });
+    expect(await state('key', 'on-changes')).toMatchObject({ error: forbidden });
+    expect(await state('key', 'always')).toHaveProperty('result');
+    expect(await state('person', 'on-changes')).toHaveProperty('result');
+  });
+
+  it('is what the entry of a tool of an agent’s own comes to rely on, when it is the looser', async () => {
+    const made = await world({ saved: { 'issue-refund': 'never' } });
+    const state = async (who: Caller, approvals: object) =>
+      made.call(who, 'agents.overrides.update', {
+        id: 'helper',
+        expectedHash: await overridesHash(made, 'helper'),
+        overrides: { tools: ['issue-refund'], approvals },
+      });
+    expect(await state('person', { 'issue-refund': 'on-changes' })).toHaveProperty('result');
+    expect(await state('key', {})).toMatchObject({ error: forbidden });
+  });
+
+  it('is what a version of the tool is compared with', async () => {
+    const made = await world({ saved: { 'issue-refund': 'always' } });
+    const create = (level: ToolApprovalMode) =>
+      made.call('key', 'agents.definitions.create', {
+        id: 'pinned',
+        definition: definition({ 'issue-refund@1.0.0': level }, { tools: ['issue-refund@1.0.0'] }),
+      });
+    expect(await create('on-changes')).toMatchObject({ error: forbidden });
+    expect(await create('always')).toHaveProperty('result');
+  });
+
   it('is what an agent that states its own level comes to rely on, when it is the looser', async () => {
     const made = await world({ saved: { 'wipe-orders': 'on-changes' } });
     const strict = { tools: ['wipe-orders'] };
@@ -1035,6 +1095,31 @@ describe('a chat’s permission mode (COR-3682)', () => {
       expect(await branch(who, 'read-only', `c-${who}`)).toBe('read-only');
     }
   });
+
+  it.each([
+    ['person', 'key', 'allow-all'],
+    ['key', 'person', 'allow-all'],
+    ['key', 'app', null],
+  ] as const)(
+    'is what the receipt of a branch says when the %s begins it and the %s finishes it',
+    async (begins, finishes, mode) => {
+      const storage = new StoppingStorage();
+      const made = await world({ storage });
+      const contextId = await chatIn(made, begins, 'allow-all');
+      const fork = (who: Caller) =>
+        made.call(who, 'contexts.fork', { contextId, commandId: 'one', throughMessageId: null });
+      storage.stopped = true;
+      expect(await fork(begins)).toMatchObject({ error: { message: 'internal error' } });
+      storage.stopped = false;
+      const { result } = await fork(finishes);
+      const receipt = result?.carriedPermissionMode as { outcome: string } | null;
+      expect(receipt === null).toBe(mode === null);
+      if (receipt !== null) expect(['accepted', 'replayed']).toContain(receipt.outcome);
+      expect((await modeOf(made, result?.contextId as string)) ?? null).toBe(mode);
+      // The command is settled: each of them is answered the same.
+      expect((await fork(begins)).result).toEqual(result);
+    },
+  );
 });
 
 describe('a chat’s permission mode on a Bureau that keeps chats in memory (COR-3682)', () => {

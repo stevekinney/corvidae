@@ -80,7 +80,6 @@ import {
   type SavedToolLevels,
   type ToolDeclaration,
   type ToolDefaults,
-  unversionedTool,
 } from './approval-loosening';
 import type { ToolApprovalMode } from './tool-approval';
 import type { AgentRevision, AgentSnapshotStore } from './agent-snapshot-store';
@@ -1177,11 +1176,8 @@ function approvalsOfCodeCopy(
       return {
         name,
         entry: stated.get(source) ?? stated.get(name),
-        // A tool the agent has from the deployment is enforced there as it is in the copy.
-        sourceDefault:
-          defaults.get(source) ??
-          defaults.get(unversionedTool(source)) ??
-          copyDefaults.defaultOf(source),
+        // Beside it stands the level the deployment has for the copy's tool, saved ones included.
+        sourceDefault: defaults.get(source) ?? copyDefaults.defaultOf(source),
       };
     }),
     copyDefaults,

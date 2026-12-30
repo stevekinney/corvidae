@@ -52,6 +52,7 @@ import {
 } from './agent-override-store';
 import {
   type ApprovalComparison,
+  agentToolLevels,
   assertApprovalChange,
   lostEntries,
   type ToolDefaults,
@@ -182,12 +183,15 @@ function stricterOverrides(
   const own = new Set(agent.tools);
   // A plugin's agent names its plugin's tool `send`, which the deployment holds as `plugin:send`.
   const plugin = id.slice(0, id.indexOf(':') + 1);
-  const levelBy = (read: ToolDefaults['defaultOf']) => (tool: string) =>
-    own.has(tool) ? agent.defaults?.get(tool) : read(tool);
-  const identityOf = (tool: string) => unversionedTool(own.has(tool) ? `${plugin}${tool}` : tool);
+  const deployedName = (tool: string) => (own.has(tool) ? `${plugin}${tool}` : tool);
+  const identityOf = (tool: string) => unversionedTool(deployedName(tool));
   const comparison: ApprovalComparison = {
-    defaultOf: levelBy(defaults.defaultOf),
-    lowestOf: levelBy(defaults.lowestOf ?? defaults.defaultOf),
+    ...agentToolLevels({
+      tools: agent.tools,
+      declared: agent.defaults ?? new Map(),
+      deployment: defaults,
+      deployedName,
+    }),
     identityOf,
   };
   const sideOf = (overrides: AgentOverrides, unread: boolean) => ({

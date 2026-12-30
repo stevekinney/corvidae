@@ -280,7 +280,9 @@ export function defaultLevels(
   const levelsOf = (tool: string) => {
     const name = Object.hasOwn(tools, tool) ? tool : unversionedTool(tool);
     const loaded = Object.hasOwn(tools, name) ? tools[name] : undefined;
-    return { loaded: loaded && declaredDefaultLevel(loaded), waiting: saved(name) };
+    // A level is saved for a tool, whichever version of it an agent names.
+    const waiting = saved(name) ?? saved(unversionedTool(name));
+    return { loaded: loaded && declaredDefaultLevel(loaded), waiting };
   };
   return {
     defaultOf(tool) {
@@ -295,6 +297,60 @@ export function defaultLevels(
       if (waiting === undefined) return loaded;
       if (waiting === 'unknown') return undefined;
       return loaded !== undefined && isLower(TOOL_LEVELS, waiting, loaded) ? loaded : waiting;
+    },
+  };
+}
+
+/** What {@link agentToolLevels} reads about the agent whose tools it answers for. */
+export interface AgentToolLevels {
+  /** The tools the agent states itself. */
+  readonly tools: readonly string[];
+  /** The levels it declares for them; one left out cannot be read. */
+  readonly declared: ReadonlyMap<string, ToolApprovalMode>;
+  /** The levels the deployment holds and has saved. */
+  readonly deployment: ToolDefaults;
+  /** The name the deployment holds one of the agent's own tools by. */
+  readonly deployedName: (tool: string) => string;
+}
+
+/**
+ * The levels the tools of a code agent are enforced at when nothing states one. One of its own is at
+ * the stricter of the level the agent declares for it and the one the deployment has for the same
+ * tool, under any of its names, and as the lowest at the looser. Any other tool is at the
+ * deployment's.
+ */
+export function agentToolLevels(agent: AgentToolLevels): Required<ToolDefaults> {
+  const { defaultOf, lowestOf = defaultOf } = agent.deployment;
+  const own = new Set(agent.tools);
+  const identities = new Map(
+    agent.tools.map((tool) => [unversionedTool(agent.deployedName(tool)), tool] as const),
+  );
+  /** The agent's own tool that `tool` names, and the name the deployment holds it by, if it does. */
+  const read = (tool: string) => {
+    const name = own.has(tool) ? tool : identities.get(unversionedTool(tool));
+    const names = name === undefined ? [tool] : [agent.deployedName(name), name];
+    return {
+      name,
+      declared: name === undefined ? undefined : agent.declared.get(name),
+      held: names.find((candidate) => defaultOf(candidate) !== undefined),
+    };
+  };
+  return {
+    defaultOf(tool) {
+      const { name, declared, held } = read(tool);
+      const level = held === undefined ? undefined : defaultOf(held);
+      // An own tool that declares nothing readable has no level that can be read.
+      if (name !== undefined && declared === undefined) return undefined;
+      if (declared === undefined || level === undefined) return declared ?? level;
+      return strictest(declared, level);
+    },
+    lowestOf(tool) {
+      const { name, declared, held } = read(tool);
+      if (name !== undefined && declared === undefined) return undefined;
+      if (held === undefined) return declared;
+      const level = lowestOf(held);
+      if (declared === undefined || level === undefined) return level;
+      return isLower(TOOL_LEVELS, declared, level) ? level : declared;
     },
   };
 }

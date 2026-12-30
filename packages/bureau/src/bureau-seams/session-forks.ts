@@ -5,7 +5,7 @@
  */
 import type { AgentDefinitions } from '../agent-catalog';
 import type { HiddenModel } from '../agent-models';
-import { loosensApprovals } from '../approval-loosening';
+import { ApprovalLooseningError } from '../approval-loosening';
 import { externalRunnerOf, isExternalSession, runnerStateMetadata } from '../external-runner-agent';
 import type { AnyToolbox } from 'armorer';
 import { getOwn } from 'conversationalist';
@@ -419,18 +419,21 @@ export function createSessionForks<D extends AgentDefinitions>(
             requestedValue: { target: 'effort', override: claim.effort },
           });
     // COR-1936: and the permission mode, so a branch of a read-only chat is read-only.
-    // Whoever finishes the branch decides it: one who may only make approvals stricter gets a
-    // branch in the default mode rather than a looser one.
+    // A command the branch already holds is answered as it was decided, whoever finishes the branch.
+    // Otherwise whoever finishes it decides: one who may only make approvals stricter gets a branch
+    // in the default mode rather than a looser one.
     const mode = claim.permissionMode ?? null;
-    const withheld =
-      mode !== null && request.approvalChanges === 'stricter' && loosensApprovals({}, { mode });
     const carriedPermissionMode =
-      mode === null || withheld
+      mode === null
         ? null
         : await submitSteeringCommand(claim.contextId, {
             id: `${request.commandId}:permission-mode`,
             principal: request.owner,
             requestedValue: { target: 'permission-mode', override: mode },
+            approvalChanges: request.approvalChanges,
+          }).catch((error: unknown) => {
+            if (error instanceof ApprovalLooseningError) return null;
+            throw error;
           });
     const result: ForkSessionResult = {
       contextId: claim.contextId,
