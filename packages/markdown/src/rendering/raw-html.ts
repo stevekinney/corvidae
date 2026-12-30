@@ -2,9 +2,11 @@
  * What becomes of the raw HTML in a document (COR-3575).
  *
  * Raw HTML is never rendered. By default its nodes are removed, words and all.
- * With `keepRawHtmlText` each node is replaced by the words inside it, as a
- * Markdown text node: the renderer escapes text, so nothing taken from the
- * markup can become an element, an attribute or a link again.
+ * With `rawHtml: 'words'` each node is replaced by the words inside it, as a
+ * Markdown text node. With `rawHtml: 'source'` each node stays, and the renderer
+ * turns it into a text node holding the markup itself (COR-3699). Text is
+ * always escaped, so nothing taken from the markup can become an element, an
+ * attribute or a link again.
  *
  * @module
  */
@@ -14,6 +16,7 @@ import type { Html, Nodes, Paragraph, Root, Text } from 'mdast';
 import { decodeNumericCharacterReference } from 'micromark-util-decode-numeric-character-reference';
 import { htmlBlockNames } from 'micromark-util-html-tag-name';
 import { visit } from 'unist-util-visit';
+import type { RenderOptions } from './types.js';
 
 /** Elements whose edges separate words, so `<p>one</p><p>two</p>` stays two. */
 const SEPARATING_ELEMENTS: ReadonlySet<string> = new Set([
@@ -225,8 +228,15 @@ export function htmlAsWritten(markdown: string, escaped: string): (node: Html) =
 function replacementFor(
   node: Html,
   parent: Nodes,
+  mode: NonNullable<RenderOptions['rawHtml']>,
   written: (node: Html) => string,
-): Paragraph | Text | null {
+): Html | Paragraph | Text | null {
+  if (mode === 'source') {
+    const source: Html = { type: 'html', value: written(node).replace(/\r\n?/g, '\n') };
+    return BLOCK_PARENTS.has(parent.type) ? { type: 'paragraph', children: [source] } : source;
+  }
+  // Anything else, `drop` and an unknown value alike, removes the node.
+  if (mode !== 'words') return null;
   const text = rawHtmlText(written(node));
   if (!BLOCK_PARENTS.has(parent.type)) return text === '' ? null : { type: 'text', value: text };
   const block = text.trim();
@@ -234,25 +244,32 @@ function replacementFor(
 }
 
 /**
- * Take every raw HTML node out of the tree, leaving its words when `keepText`
- * is set.
+ * Deal with every raw HTML node in the tree as `mode` says. Under `source` the
+ * tree keeps `html` nodes, which only a renderer that reads them as text may see.
  *
  * @returns Whether there was any raw HTML
  */
-export function removeRawHtml(
+export function replaceRawHtml(
   root: Root,
-  keepText: boolean,
+  mode: NonNullable<RenderOptions['rawHtml']>,
   written: (node: Html) => string = (node) => node.value,
 ): boolean {
   let found = false;
+  /** The `html` nodes made here, which the walk reaches again. */
+  const made = new WeakSet<Nodes>();
 
   visit(root, (node) => {
-    if (!('children' in node) || !node.children.some((child) => child.type === 'html')) return;
+    if (!('children' in node)) return;
+    if (!node.children.some((child) => child.type === 'html' && !made.has(child))) return;
     found = true;
     node.children = node.children.flatMap((child) => {
-      if (child.type !== 'html') return [child];
-      const replacement = keepText ? replacementFor(child, node, written) : null;
-      return replacement === null ? [] : [replacement];
+      if (child.type !== 'html' || made.has(child)) return [child];
+      const replacement = replacementFor(child, node, mode, written);
+      if (replacement === null) return [];
+      if (mode === 'source') {
+        made.add(replacement.type === 'paragraph' ? replacement.children[0]! : replacement);
+      }
+      return [replacement];
     });
   });
 

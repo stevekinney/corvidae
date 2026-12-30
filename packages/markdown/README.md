@@ -62,15 +62,27 @@ The synchronous renderer omits math processing. Use `renderMarkdownWithMath` on 
 
 ### Raw HTML
 
-Raw HTML is never rendered. By default it is removed, so `<div>Buy milk</div>` renders nothing. `keepRawHtmlText` is off by default; turn it on to show the words inside as escaped text. It works the same in `renderMarkdown`, `renderMarkdownWithMath` and `renderMarkdownAsync`, and together with `suppressRemoteImages`. `hadUnsafeContent` is still `true`, and `rawMarkdown` is still the unchanged source.
+Raw HTML is never rendered. The `rawHtml` option says what the output shows of it. It works the same in `renderMarkdown`, `renderMarkdownWithMath` and `renderMarkdownAsync`, and together with `suppressRemoteImages`, and `rawMarkdown` is always the unchanged source.
+
+| `rawHtml` | `<div>Buy milk</div>` shows | `hadUnsafeContent` |
+| --- | --- | --- |
+| `'drop'`, the default | Nothing | Set by raw HTML |
+| `'words'` | `Buy milk` | Set by raw HTML |
+| `'source'` | `<div>Buy milk</div>`, as escaped text | Not set by raw HTML, because nothing is stripped |
 
 ```typescript
 import { renderMarkdown } from '@lostgradient/markdown';
 
-console.log(renderMarkdown('<div>Buy milk</div>', { keepRawHtmlText: true }).html); // <p>Buy milk</p>
+console.log(renderMarkdown('<div>Buy milk</div>', { rawHtml: 'words' }).html); // <p>Buy milk</p>
+console.log(renderMarkdown('<div>Buy milk</div>', { rawHtml: 'source' }).html);
+// <p>&lt;div>Buy milk&lt;/div></p>
 ```
 
-| Raw HTML | With `keepRawHtmlText` |
+Under `'source'` every piece of raw HTML is shown as typed, comments, `<script>` and `<style>` included, and Markdown between two inline tags still renders: `<b>**x**</b>` shows the tags around a bold x. A line break inside a piece of HTML is a newline in the output, with no element added. The text is what CommonMark reads as the HTML, so it leaves out the markers and indent of a quote or list around it, and the indent of a paragraph's continuation lines.
+
+Under `'words'`:
+
+| Raw HTML | What shows |
 | --- | --- |
 | A block of HTML | Its words, as a paragraph. Markdown inside the block is not processed. |
 | Tags around words in a sentence | Unchanged from the default: the words are already Markdown text. |
