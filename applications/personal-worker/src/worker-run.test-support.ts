@@ -38,7 +38,7 @@ export const PROMPT = 'MARKER-prompt-text';
 /** What the Activity takes: one step's messages. */
 export const MESSAGES = { messages: [{ role: 'user', content: PROMPT }] };
 /** The text of the provider's answer. */
-export const ANSWER = 'MARKER-answer-text';
+const ANSWER = 'MARKER-answer-text';
 /** What the Activity returns for `answered`: the text, and the counts its provider stated. */
 export const OUTPUT = {
   text: ANSWER,

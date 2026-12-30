@@ -17,10 +17,10 @@ import type { ModelWorld } from './worker-model-step.test-support.ts';
 const entry = join(import.meta.dir, '../../../personal-worker/src/run-entry.test-support.ts');
 
 /** The model every Worker here is started with. */
-export const MODEL = 'key-model';
+const MODEL = 'key-model';
 
 /** One request that would have been paid for. */
-export type Asked = { readonly body: Record<string, unknown>; readonly authorization: string };
+type Asked = { readonly body: Record<string, unknown>; readonly authorization: string };
 
 /** What the provider answers a model call with. */
 const answerOf = (text: string) => ({

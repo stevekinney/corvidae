@@ -54,7 +54,7 @@ const NOT_PAIRED = "This Worker isn't paired.";
  * Why a step failed, and what everyone who may read the run is told. Three codes share one text, so
  * a reader who didn't pair the Worker learns nothing about it.
  */
-export const WORKER_MODEL_STEP_FAILURES = {
+const WORKER_MODEL_STEP_FAILURES = {
   'worker-paired-again': 'This Worker was paired again. Run the agent again.',
   'worker-not-paired': NOT_PAIRED,
   'worker-owner-unconfirmed': NOT_PAIRED,
@@ -71,10 +71,10 @@ export const WORKER_MODEL_STEP_FAILURES = {
 } as const;
 
 /** See {@link WORKER_MODEL_STEP_FAILURES}. */
-export type WorkerModelStepCode = keyof typeof WORKER_MODEL_STEP_FAILURES;
+type WorkerModelStepCode = keyof typeof WORKER_MODEL_STEP_FAILURES;
 
 /** A step that ended without an answer. Its message is safe for everyone who may read the run. */
-export class WorkerModelStepError extends Error {
+class WorkerModelStepError extends Error {
   constructor(readonly code: WorkerModelStepCode) {
     super(WORKER_MODEL_STEP_FAILURES[code]);
     this.name = 'WorkerModelStepError';
