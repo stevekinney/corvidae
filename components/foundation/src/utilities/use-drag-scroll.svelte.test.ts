@@ -217,6 +217,7 @@ describe('useDragScroll', () => {
     ['a link', '<a href="#x"></a>', 'a', true],
     ['an image', '<img>', 'img', true],
     ['a button', '<button></button>', 'button', true],
+    ['a summary', '<details><summary></summary></details>', 'summary', true],
     ['a text field', '<input type="text">', 'input', true],
     ['a link made draggable', '<a href="#x" draggable="true"></a>', 'a', false],
     ['an image made draggable', '<img draggable="true">', 'img', false],
