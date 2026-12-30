@@ -945,7 +945,7 @@ describe('work a person made that is set off', () => {
     });
 
     it(`is the ${who}’s run of a workflow a hook starts once the ${who} sends its delivery again`, async () => {
-      const { bureau, served, hookId } = await openWithHook();
+      const { world, bureau, served, hookId } = await openWithHook();
       const paused = async (state: 'pause' | 'resume') => {
         const read = await served.rpc('administrator', 'bureau.workflows.get', { id: 'digest' });
         const changed = await served.rpc('administrator', `bureau.workflows.${state}`, {
@@ -967,7 +967,9 @@ describe('work a person made that is set off', () => {
 
       expect(retried.result.status).toBe('delivered');
       const runId = await startedByHook(served, hookId);
-      expect(await bureau.internals.runStarter(runId)).toBe(starter);
+      for (const opened of [bureau, await world.open()]) {
+        expect(await opened.internals.runStarter(runId)).toBe(starter);
+      }
     });
   }
 

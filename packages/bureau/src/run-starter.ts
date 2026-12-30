@@ -12,9 +12,10 @@ import { API_KEY_OWNER_PREFIX } from './owner-of-record';
 /**
  * How a run began, when it was not a person: `api-key` for a caller that presented an API key, and
  * `a2a` for an A2A caller on a host where no key is needed, which acts as the host's owner. A run
- * that a goal, a schedule or a workflow started has the value of whoever created that. One that is
- * set off by hand (a schedule's run now, a retry of a workflow, a hook's delivery sent again) has the
- * value of whoever does it, and one that a hook starts has the value of the run its event is about.
+ * that a goal, a schedule or a workflow started has the value of whoever created that, and one that
+ * a hook starts has the value of the run its event is about. Where that is a person's, a run set off
+ * by hand (a schedule's run now, a retry of a workflow, a hook's delivery sent again) has the value
+ * of whoever does it.
  */
 export type RunStarter = 'api-key' | 'a2a';
 
