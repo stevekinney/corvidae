@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test
 
 import {
   agentWorld,
+  fileOfLead,
   fileOnWorker,
   MODEL,
   NOWHERE,
@@ -197,6 +198,40 @@ describe('the standing of an agent (AC4)', () => {
     }
     expect(await world.chat(world.me, agent, contextId)).toContain('Four.');
     expect(worker.calls).toHaveLength(2);
+    expect(world.hostAsked).toEqual([]);
+  });
+
+  test('is the same in a chat gone on with, in its fork and below a parent', async () => {
+    const own = await pair();
+    const worker = await connect(own);
+    const agent = fresh('agent');
+    await world.put(agent, fileOnWorker(own.installationId));
+    const lead = fresh('lead');
+    await world.put(lead, fileOfLead(agent));
+    const contextId = fresh('chat');
+    const answered = await world.chat(world.me, agent, contextId);
+    const { contextId: forked } = await accepted(
+      world.call(world.me, 'bureau.contexts.fork', {
+        contextId,
+        throughMessageId: /"messageId":"([^"]+)"/u.exec(answered)![1]!,
+        commandId: fresh('fork'),
+      }),
+    );
+    expect(await world.chat(world.me, agent, contextId)).toContain('Four.');
+    expect(await world.chat(world.me, agent, forked)).toContain('Four.');
+    expect(await world.chat(world.me, lead, fresh('chat'))).toMatch(/led: .*Four\./u);
+    expect(worker.calls).toHaveLength(4);
+
+    // Once the Worker is removed, each of them stops, and nothing else answers.
+    await world.revoke(own.installationId, world.me);
+    expect(await world.standing(agent)).toBe(waits(NOT_PAIRED));
+    for (const [name, thread] of [
+      [agent, contextId],
+      [agent, forked],
+      [lead, fresh('chat')],
+    ] as const)
+      expect(await world.chat(world.me, name, thread), name).not.toContain('Four.');
+    expect(worker.calls).toHaveLength(4);
     expect(world.hostAsked).toEqual([]);
   });
 

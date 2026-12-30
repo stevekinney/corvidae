@@ -6,6 +6,7 @@
 import { openBungalow } from '@lostgradient/bungalow';
 import { ANONYMOUS_LOCAL_OWNER, BUREAU_SCOPES } from '@lostgradient/bureau';
 import { definePlugin } from '@lostgradient/interborough-plugin';
+import type { GenerateContext, GenerateResponse } from '@lostgradient/operative';
 import openai from '@lostgradient/plugin-openai';
 import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -13,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { vendorRows } from './provider-fixtures.test-support.ts';
 import {
   createBrowserSignIn,
   SHARED_ORIGIN,
@@ -93,6 +95,49 @@ function startProvider() {
   return { asked, server };
 }
 
+/** The file of an agent that hands its work to `child`, waits for it and answers `led`. */
+export const fileOfLead = (child: string) =>
+  [
+    '---',
+    'name: Lead',
+    'model: script/lead',
+    `children: [${child}]`,
+    "tools: ['bureau:child-runs-dispatch', 'bureau:child-runs-wait']",
+    "approvals: { 'bureau:child-runs-dispatch': never }",
+    '---',
+    `Give the work to ${child}.`,
+    '',
+  ].join('\n');
+
+/** What the Worker of the test's own process answers, and what the shipped one's provider does. */
+const WORKER_ANSWERS = ['Four.', 'The answer of the Worker.'];
+
+/** The model of {@link fileOfLead}, which runs in this process: no provider is asked for it. */
+const lead = async (context: GenerateContext): Promise<GenerateResponse> => {
+  const messages = context.conversation.getMessages();
+  const asked = messages.findLastIndex(({ role }) => role === 'user');
+  const results = messages.slice(asked).filter(({ role }) => role === 'tool-result');
+  const tools = context.toolbox.tools().map(({ name }) => name);
+  const calling = (suffix: string, input: object) => ({
+    content: '',
+    toolCalls: [
+      {
+        id: `call-${crypto.randomUUID()}`,
+        name: tools.find((name) => name.endsWith(suffix)) ?? suffix,
+        arguments: input as never,
+      },
+    ],
+  });
+  const child = /Give the work to ([a-z0-9-]+)/u.exec(JSON.stringify(messages))?.[1];
+  if (results.length === 0) return calling('child-runs-dispatch', { agent: child, input: 'work' });
+  const childRunId = /childRunId\\*":\\*"([^"\\]+)/u.exec(JSON.stringify(results[0]))?.[1];
+  if (results.length === 1) return calling('child-runs-wait', { childRunId });
+  // Only the child's words: a guardrail stops a reply that repeats its numbers.
+  const answered = JSON.stringify(results.at(-1));
+  const words = WORKER_ANSWERS.find((answer) => answered.includes(answer)) ?? 'nothing';
+  return { content: `led: ${words}`, toolCalls: [] };
+};
+
 /** What an operation answers. */
 export type Answered = {
   readonly result?: any;
@@ -114,6 +159,25 @@ export async function agentWorld({ solo = false }: { readonly solo?: boolean } =
     description: 'Ships agents.',
     content: pathToFileURL(`${content}/`),
   });
+  const [row] = vendorRows();
+  const script = definePlugin({
+    name: 'script',
+    version: '1.0.0',
+    description: 'A model that runs in this process.',
+    secrets: ['script-api-key'],
+    setup: () => ({
+      providers: [
+        {
+          name: 'script',
+          generate: () => lead,
+          stream: () => {
+            throw new Error('The script does not stream.');
+          },
+          rows: [{ ...row!, provider: 'script', model: 'lead', aliases: [] }],
+        },
+      ],
+    }),
+  });
   const people = await createBrowserSignIn([...AUTHORIZATION_SCOPES, ...BUREAU_SCOPES]);
   const world = await createWorld({
     solo,
@@ -123,6 +187,7 @@ export async function agentWorld({ solo = false }: { readonly solo?: boolean } =
         environment: { INTERBOROUGH_HOME: home },
       });
       await bungalow.deploymentSecrets.write('openai-api-key', HOST_KEY);
+      await bungalow.deploymentSecrets.write('script-api-key', 'made-up');
       bungalow.close();
       await mkdir(join(home, 'agents'), { recursive: true });
       const baseURL = `http://127.0.0.1:${provider.server.port}/v1`;
@@ -136,6 +201,7 @@ export async function agentWorld({ solo = false }: { readonly solo?: boolean } =
       plugins: [
         { descriptor: openai, source: 'package', location: '@lostgradient/plugin-openai' },
         { descriptor: shipper, source: 'package', location: '@fixture/shipper' },
+        { descriptor: script, source: 'package', location: '@fixture/script' },
       ],
     },
   });
