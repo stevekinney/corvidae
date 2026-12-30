@@ -1,44 +1,44 @@
 {
   "issue": "COR-3654",
   "branch": "steve/cor-3654-unhydrated-menus",
-  "checkedAt": "7f1502b15b28dd1bdc3840eafa8071463cea0551",
+  "checkedAt": "5efd146301241537077a87ec349fa553b4cd968e",
   "briefVersion": "34d807456095",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "unhydrated-menus.playwright.ts; menus are not found on main source; 980 passed exit 0"
+      "evidence": "unhydrated-menus.playwright.ts; menus are not found on main source; three engines exit 0"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "as amended: served menu docked below 640px from the start, beside the trigger above; 320/390/640/1280 ltr and rtl, three engines, exit 0"
+      "evidence": "as amended: served popover menu docked below 640px, beside the trigger at 640 and above and for a legacy menu served open; three engines exit 0"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "as amended: takeover cases, items do not move (0.1px) and a press begun before the takeover hits its item; three engines exit 0"
+      "evidence": "as amended: takeover cases, items and text do not move beside 14, 16 and 20px icons; three engines exit 0"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "unhydrated-menus.playwright.ts served and hydrated aria-expanded, open trigger fill; exit 0"
+      "evidence": "unhydrated-menus.playwright.ts aria-expanded and open trigger fill, also inside a wrapper; exit 0"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "unhydrated-menus.playwright.ts stubs showPopover and anchoring; legacy served open cases; dropdown-styles.test.ts exit 0"
+      "evidence": "missing-feature cases; legacy served open at 320 and 375 leaves the footer pressable; exit 0"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "citation-server-markup.integration.test.ts exit 0; fails with node_invalid_placement_ssr when the wrapper is a div"
+      "evidence": "citation-server-markup.integration.test.ts; fails with node_invalid_placement_ssr when the wrapper is a div"
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "exemptions removed; unhydrated contract in the 980 passed, integration exit 0"
+      "evidence": "exemptions removed; unhydrated contract integration exit 0"
     },
     {
       "id": "AC8",
@@ -58,7 +58,7 @@
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "no test case on main edited; package tests of the named components exit 0; one border-tier allowance raised to 3 and 2 for the served sheet's grabber"
+      "evidence": "no test case on main edited; two allowances confirmed by the coordinator as real counts"
     }
   ]
 }
