@@ -65,19 +65,34 @@ export interface KeptCodexPayer {
   readonly hides?: HiddenModel | undefined;
 }
 
+/**
+ * COR-3670 — who a write is from, for a definition that names a Worker. The Worker is judged unless
+ * the write leaves the choice as `held` has it.
+ */
+export interface WorkerChoiceWrite {
+  /** What the file, or the file being renamed, says now. */
+  readonly held?: AgentFileDefinition | undefined;
+  /** The rows withheld from the caller: a Worker on one is a Worker nobody paired. */
+  readonly hides?: HiddenModel | undefined;
+  /** An API key made the write. A key never chooses a Worker, whoever paired it. */
+  readonly byKey?: boolean | undefined;
+}
+
 export interface AgentFileWriterDependencies {
   readonly source: AgentSource;
   /**
    * The checks that depend on the deployment: a reserved identifier, the model, the tools. `before`
    * is what the file holds now, for an update: a skill it already lists is not a new grant. `kept`
-   * is the payer the write keeps, which never comes from `before`: a copy has no `before`.
+   * is the payer the write keeps, which never comes from `before`: a copy has no `before`. A Worker
+   * this write may not choose is refused by throwing (COR-3670), because it is no problem of a file.
    */
   validate(
     id: string,
     definition: AgentFileDefinition,
-    before?: AgentFileDefinition,
-    referenceDefinitionId?: string,
-    kept?: KeptCodexPayer,
+    before: AgentFileDefinition | undefined,
+    referenceDefinitionId: string | undefined,
+    kept: KeptCodexPayer | undefined,
+    workerWrite: WorkerChoiceWrite,
   ): AgentFileProblem | undefined | Promise<AgentFileProblem | undefined>;
   /** COR-3265 — the payer Codex would use for `definition` now, or none while it cannot run. */
   codexBilling(definition: AgentFileDefinition): CodexAgentBilling | undefined;
@@ -138,6 +153,12 @@ export interface AgentFileSaveOptions {
    * any.
    */
   readonly approvalChanges?: ApprovalChanges | undefined;
+  /**
+   * The rows withheld from the caller. A `copyOf` that runs on one is no source at all, and a write
+   * can't choose a Worker that is one (COR-3670). A caller whose `approvalChanges` is `stricter` is
+   * an API key, which can choose none.
+   */
+  readonly hides?: HiddenModel | undefined;
 }
 
 /** What a create may say besides who saves it. Nothing of it is stored but the saver. */
@@ -149,8 +170,6 @@ export interface AgentFileCreateOptions extends AgentFileSaveOptions {
    * compared with it.
    */
   readonly copyOf?: string | undefined;
-  /** The rows withheld from the caller: a `copyOf` that runs on one is no source at all. */
-  readonly hides?: HiddenModel | undefined;
 }
 
 /** What a successful write reports: the identifier and the hash of the file now on disk. */
@@ -221,7 +240,7 @@ export interface AgentFileWriter {
       readonly definition: AgentFileDefinitionInput;
       readonly referenceDocuments?: readonly AgentReferenceDocument[] | undefined;
       readonly frozen?: import('./agent-id-rename-store').AgentIdRenameRecord['target'];
-    } & Pick<AgentFileSaveOptions, 'approvalChanges'>,
+    } & Pick<AgentFileSaveOptions, 'approvalChanges' | 'hides'>,
   ): Promise<NonNullable<import('./agent-id-rename-store').AgentIdRenameRecord['target']>>;
   /** Retire the old source after every dependent reference has cut over. */
   retireRenameSource(
@@ -255,6 +274,14 @@ function refuse(problem: AgentFileProblem): never {
 function payerOf(definition: AgentFileDefinition): KeptCodexPayer | undefined {
   const billing = definition.codex?.billing;
   return billing === undefined ? undefined : { billing, model: definition.model };
+}
+
+/** How a write by the caller of `options` may choose a Worker, over `held` (COR-3670). */
+function workerWriteOf(
+  { approvalChanges, hides }: Pick<AgentFileSaveOptions, 'approvalChanges' | 'hides'>,
+  held?: AgentFileDefinition,
+): WorkerChoiceWrite {
+  return { held, hides, byKey: approvalChanges === 'stricter' };
 }
 
 /** `codex` asking as a Codex agent whose file does not say, which is the strictest it can. */
@@ -554,12 +581,13 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
   async function checkWritable(
     id: string,
     bytes: Uint8Array,
-    before?: AgentFileDefinition,
+    before: AgentFileDefinition | undefined,
     options: {
       readonly skipReferences?: boolean;
       readonly referenceDefinitionId?: string;
       readonly kept?: KeptCodexPayer | undefined;
-    } = {},
+      readonly worker: WorkerChoiceWrite;
+    },
   ): Promise<AgentFileDefinition> {
     if (bytes.length > AGENT_FILE_SIZE_LIMIT) {
       refuse({
@@ -588,6 +616,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       before,
       options.referenceDefinitionId,
       options.kept,
+      options.worker,
     );
     if (problem !== undefined) refuse(problem);
     return definition;
@@ -678,13 +707,14 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         const payer = copied === undefined ? undefined : payerOf(copied);
         const next = await checkWritable(id, bytes, undefined, {
           kept: payer === undefined ? undefined : { ...payer, hides },
+          worker: workerWriteOf({ approvalChanges, hides }),
         });
         await checkCreated(approvalChanges, id, next, copied);
         return replace(id, bytes, null, savedBy);
       });
     },
 
-    update(id, definition, { expectedHash, savedBy, approvalChanges }) {
+    update(id, definition, { expectedHash, savedBy, approvalChanges, hides }) {
       return exclusive(async () => {
         checkIdentifier(id);
         const current = await readExisting(id, expectedHash);
@@ -701,6 +731,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         // success for a file that would not load.
         const { definition: before } = parsed.file;
         const kept = payerOf(before);
+        const worker = workerWriteOf({ approvalChanges, hides }, before);
         const problem = await dependencies.validate(
           id,
           resolveAgentFileDefinition(id, {
@@ -715,22 +746,26 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           before,
           undefined,
           kept,
+          worker,
         );
         if (problem !== undefined) refuse(problem);
         const next = serializeUpdatedAgentFile(id, parsed.file, definition);
         if (next === undefined) return { id, hash: expectedHash };
-        const after = await checkWritable(id, next, before, { kept });
+        const after = await checkWritable(id, next, before, { kept, worker });
         await checkReplaced(approvalChanges, before, after);
         return replace(id, next, expectedHash, savedBy);
       });
     },
 
     duplicate(id, saveOptions) {
-      const { savedBy, approvalChanges } = saveOptions ?? {};
+      const { savedBy, approvalChanges, hides } = saveOptions ?? {};
       return exclusive(async () => {
         const { name, bytes, kept } = await duplicateBytes(id, approvalChanges);
         checkIdentifier(name);
-        const copy = await checkWritable(name, bytes, undefined, { kept });
+        const copy = await checkWritable(name, bytes, undefined, {
+          kept,
+          worker: workerWriteOf({ approvalChanges, hides }),
+        });
         await checkCreated(approvalChanges, name, copy);
         return replace(name, bytes, null, savedBy);
       });
@@ -779,7 +814,10 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           source.writeSibling!(path, bytes, { definitionId: id }),
         );
         try {
-          await checkWritable(id, next, before, { kept: payerOf(before) });
+          await checkWritable(id, next, before, {
+            kept: payerOf(before),
+            worker: { held: before },
+          });
         } catch (error) {
           await sibling.rollback();
           throw error;
@@ -860,15 +898,19 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         }
         const parsed = parseAgentFile(to, decodeAgentFile(bytes) ?? '');
         const kept = await payerInFile(from, expectedHash);
+        // The change that froze this target judged its Worker, and a rename that edits nothing
+        // chooses none. Judged again here, a Worker that went away since would strand the change.
+        const worker = { held: parsed.ok ? parsed.file.definition : undefined };
         if (parsed.ok && target !== undefined) {
           await checkWritable(to, bytes, undefined, {
             skipReferences: true,
             referenceDefinitionId: from,
             kept,
+            worker,
           });
           await writeRenameReferences(to, parsed.file.definition, target.referenceDocuments, from);
         }
-        await checkWritable(to, bytes, undefined, { referenceDefinitionId: from, kept });
+        await checkWritable(to, bytes, undefined, { referenceDefinitionId: from, kept, worker });
         return replace(to, bytes, null, savedBy, undefined, true, from);
       });
     },
@@ -897,6 +939,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         const next = await checkWritable(to, bytes, before, {
           skipReferences: true,
           kept: payerOf(before),
+          worker: workerWriteOf(options, before),
         });
         await checkReplaced(approvalChanges, before, next);
         if (frozen !== undefined) return frozen;

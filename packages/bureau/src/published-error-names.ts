@@ -21,6 +21,7 @@ import type {
   SteeringCommandFailure,
 } from '@lostgradient/operative';
 
+import type { AgentWorkerErrorCode } from './agent-file-worker';
 import type { HookDeliveryFailureOutcome } from './hooks/hook-types';
 import { PLUGIN_PROBLEM_CODES, type PluginProblemCode } from './plugins/plugin-problem-codes';
 import type { PluginStatus } from './plugins/plugin-types';
@@ -52,6 +53,26 @@ const KNOWN_ERROR_KINDS: ReadonlySet<string> = new Set(ERROR_KINDS);
  * (`UNKNOWN`, `MAXIMUM_STEPS`, `VALIDATION_ERROR`, `TOOL_UNAVAILABLE`, `INTERNAL_ERROR`).
  */
 const IDENTIFIER = /^[A-Z][A-Z0-9_]{0,63}$/;
+
+/**
+ * The members of `AgentWorkerErrorCode` (COR-3670), as a runtime list the type is checked against
+ * below. They name a write or a start that a Worker can't take, and never which Worker.
+ */
+const WORKER_ERROR_CODES = [
+  'worker-not-paired',
+  'worker-choice-not-offered',
+  'worker-setting-not-supported',
+] as const satisfies readonly AgentWorkerErrorCode[];
+
+/** Fails to compile when `AgentWorkerErrorCode` gains a member this list lacks. */
+export const WORKER_ERROR_CODES_ARE_EXHAUSTIVE: Exclude<
+  AgentWorkerErrorCode,
+  (typeof WORKER_ERROR_CODES)[number]
+> extends never
+  ? true
+  : never = true;
+
+const KNOWN_WORKER_ERROR_CODES: ReadonlySet<string> = new Set(WORKER_ERROR_CODES);
 
 /** The members of `FinishReason`, as a runtime list the type is checked against below. */
 const FINISH_REASONS = [
@@ -169,9 +190,14 @@ export function publishableErrorKind(kind: unknown): string | undefined {
   return typeof kind === 'string' && KNOWN_ERROR_KINDS.has(kind) ? kind : undefined;
 }
 
-/** The error code to publish: `code` when it is an identifier, otherwise `fallback`. */
+/**
+ * The error code to publish: `code` when it is an identifier or a member of the Worker codes,
+ * otherwise `fallback`.
+ */
 export function publishableErrorCode(code: unknown, fallback: string): string {
-  return typeof code === 'string' && IDENTIFIER.test(code) ? code : fallback;
+  return typeof code === 'string' && (IDENTIFIER.test(code) || KNOWN_WORKER_ERROR_CODES.has(code))
+    ? code
+    : fallback;
 }
 
 /**

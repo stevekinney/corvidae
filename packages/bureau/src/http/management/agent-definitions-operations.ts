@@ -80,6 +80,7 @@ import {
   type AgentFileDefinition,
   type AgentFileDefinitionInput,
 } from '../../agent-file.ts';
+import { agentFileWorkerSchema, checkWorkerShape } from '../../agent-file-worker.ts';
 import type { AgentFileCreateOptions } from '../../agent-file-writer.ts';
 import {
   approvalChangesOf,
@@ -237,6 +238,8 @@ const definitionOutputSchema = z.object({
   description: z.string().nullable(),
   model: z.string(),
   codex: codexAgentFileSchema.optional(),
+  /** The paired Worker a `worker/<connection>/<model>` agent runs on, and its payer (COR-3670); absent for every other agent. */
+  worker: agentFileWorkerSchema.optional(),
   /** The models a session of the agent may be switched to (COR-1559); `null` when the file lists none. */
   models: z.array(z.string()).nullable(),
   /** The reasoning effort a chat of the agent starts at (COR-1961); `null` when the file sets none and no effort is sent. */
@@ -336,6 +339,13 @@ const definitionInputSchema = z
     model: z.string().min(1),
     codex: codexAgentFileSchema.nullish(),
     /**
+     * The paired Worker the agent runs on (COR-3670): its `installation`, and the `billing` the
+     * agent is saved with, `api-key` or `plan`. Required with a `model` written
+     * `worker/<connection>/<model>` and refused with any other, so an update that changes `model`
+     * to another provider's leaves it out.
+     */
+    worker: agentFileWorkerSchema.nullish(),
+    /**
      * The models a session may be switched to (COR-1559), checked as a file's frontmatter is: each
      * entry `<provider>/<name>`, unique, the list not empty and including `model`. Omitting it (or
      * sending `null`, as `description` may) leaves the definition with no list: on `update` that
@@ -432,7 +442,10 @@ const definitionInputSchema = z
     from: agentFileFromSchema.nullable().optional(),
     instructions: z.string(),
   })
-  .superRefine((definition, context) => checkModelsList(definition, context))
+  .superRefine((definition, context) => {
+    checkModelsList(definition, context);
+    checkWorkerShape(definition, context);
+  })
   .describe(
     'The agent’s definition: `name`, `description`, `model`, `models` (the models a session may be switched to), `effort` (the reasoning effort a chat of the agent starts at: `low`, `medium`, `high`, `xhigh` or `max`, which `model` must support), `tools`, `card`, `skills` (the executable skills a run may activate), `a2a` (whether the agent opts into A2A), `limits` (`steps`, the most steps a run takes, 1 to 1000; `cost`, what the agent may spend in US dollars: `run`, `chat` and `warn` fractions of `run`; `tools`: `calls` and `seconds`), `retry` (`attempts` 1 to 10, `delayMilliseconds` 0 to 60000, `jitter`), `compaction` (`enabled`, `thresholdPercent` 50 to 95), `references` (paths of documents beside the file, whose text joins the instructions), `guardrails`, `escalations` and `interceptors` (ids of plugin guardrails, of guardrails that run only once the session is tainted, and of run interceptors, each `plugin:name`), `approvals` (a tool from `tools` mapped to `never`, `on-changes`, `always` or `blocked`) and `instructions`.',
   );
@@ -553,6 +566,7 @@ function definitionView(definition: AgentFileDefinition) {
     description: definition.description,
     model: definition.model,
     ...(definition.codex === undefined ? {} : { codex: definition.codex }),
+    ...(definition.worker === undefined ? {} : { worker: { ...definition.worker } }),
     models: definition.models === undefined ? null : [...definition.models],
     effort: definition.effort ?? null,
     tools: [...definition.tools],
@@ -816,16 +830,16 @@ const createInput = z.object({
  * read through `bureau.agents.definitions.get`: the create then answers as for a missing one, so it
  * never says that an agent exists or who pays for it.
  */
-async function readableSource(
+function readableSource(
   host: BureauAgentDefinitionsOperationHost,
   principal: Principal,
   copyOf: string | undefined,
-): Promise<Pick<AgentFileCreateOptions, 'copyOf' | 'hides'>> {
+): Pick<AgentFileCreateOptions, 'copyOf'> {
   if (copyOf === undefined || !mayAccess(host, principal, 'bureau.agents:read')) return {};
   // A code agent's own definition is what a read answers, never a same-named file beside it.
   const listed = host.agentDefinitions.agents.list().find((listing) => listing.id === copyOf);
   if (listed?.source !== 'file') return {};
-  return { copyOf, hides: await host.hiddenModels(principal) };
+  return { copyOf };
 }
 
 export const agentDefinitionsCreateOperation = defineOperation<
@@ -861,7 +875,8 @@ export const agentDefinitionsCreateOperation = defineOperation<
       const result = await definitions.agents.create(input.id, definitionOf(input.definition), {
         savedBy: ownerOfPrincipal(principal),
         approvalChanges: approvalChangesOf(principal),
-        ...(await readableSource(host, principal, input.copyOf)),
+        hides: await host.hiddenModels(principal),
+        ...readableSource(host, principal, input.copyOf),
       });
       await audit(host, principal, 'agent.created', result);
       return result;
@@ -941,6 +956,7 @@ const agentDefinitionsRenameOperation = defineOperation<
       const result = await definitions.agents.rename(input.id, input.to, {
         expectedHash: input.expectedHash,
         approvalChanges: approvalChangesOf(principal),
+        hides: await host.hiddenModels(principal),
         ...(actor === undefined ? {} : { actor }),
         ...(input.definition === undefined ? {} : { definition: definitionOf(input.definition) }),
         ...(input.referenceDocuments === undefined
@@ -1038,6 +1054,7 @@ export const agentDefinitionsUpdateOperation = defineOperation<
         expectedHash: input.expectedHash,
         savedBy: ownerOfPrincipal(principal),
         approvalChanges: approvalChangesOf(principal),
+        hides: await host.hiddenModels(principal),
       });
       if (result.hash !== input.expectedHash) {
         await audit(host, principal, 'agent.updated', result, input.expectedHash);
@@ -1146,6 +1163,7 @@ export const agentDefinitionsDuplicateOperation = defineOperation<
       const result = await definitions.agents.duplicate(input.id, {
         savedBy: ownerOfPrincipal(principal),
         approvalChanges: approvalChangesOf(principal),
+        hides: await host.hiddenModels(principal),
       });
       await audit(host, principal, 'agent.created', result);
       return result;
@@ -1433,6 +1451,7 @@ export const agentVersionsRestoreOperation = defineOperation<
         expectedHash: input.expectedHash,
         savedBy: ownerOfPrincipal(principal),
         approvalChanges: approvalChangesOf(principal),
+        hides: await host.hiddenModels(principal),
       });
       // Read before the audit write is awaited, so a save that settles during it is not reported
       // as this restore's revision.
@@ -1667,6 +1686,7 @@ export const agentsTryOperation = defineOperation<
         ...(owner === undefined ? {} : { principal: owner }),
         startedBy: starterOf(principal),
         approvalChanges: approvalChangesOf(principal),
+        hides: await host.hiddenModels(principal),
       });
     } catch (error) {
       return tryFaultOf(error);

@@ -279,12 +279,14 @@ export function createTaskStart<D extends AgentDefinitions>(
     const { files } = core.fileAgents;
     // Taken before the await: the caller owns the definition.
     const tried = structuredClone(definition);
+    const { hides } = tryOptions;
     const agent = files.ephemeral(
       agentName,
       tried,
       tryOptions.approvalChanges === 'stricter'
         ? { saved: await core.options.savedToolApprovals?.() }
         : undefined,
+      hides,
     );
     core.tryAgents.hold({ name: agentName, agent, definition: tried, owner, contextId });
     try {

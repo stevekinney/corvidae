@@ -650,6 +650,12 @@ export type BureauHandlerOptions = {
    * Omitted, or when it fails, nobody is told.
    */
   readonly readsRunRefusals?: (principal: Principal) => Promise<boolean>;
+  /**
+   * Whether a caller may be told that a run billed a plan (COR-3643). When it fails, nobody is told.
+   * Omitted, a caller from whom `hiddenModels` withholds nothing is; a host that withholds rows that
+   * are not the plan's (an agent on somebody else's Worker, COR-3670) says it here.
+   */
+  readonly readsPlanBilling?: (principal: Principal) => Promise<boolean>;
   /** Server-supplied current membership for this runtime's workspace, resolved after authentication. */
   readonly workspace?: WorkspaceMembershipOptions;
   /**
@@ -737,6 +743,7 @@ const OPTION_NAMES: ReadonlySet<string> = new Set([
   'reviewEffects',
   'hiddenModels',
   'readsRunRefusals',
+  'readsPlanBilling',
   'workspace',
   'unauthenticatedAccess',
   'mounts',
@@ -1467,6 +1474,7 @@ export function buildBureauHandlerHost(
   effects: readonly z.ZodObject[] = [],
   hiddenModels?: BureauHandlerOptions['hiddenModels'],
   readsRunRefusals?: BureauHandlerOptions['readsRunRefusals'],
+  readsPlanBilling?: BureauHandlerOptions['readsPlanBilling'],
 ): BureauHandlerHost {
   const operations = describeOperations(composeBureauOperations(contributions, effects));
   return {
@@ -1571,6 +1579,7 @@ export function buildBureauHandlerHost(
       internals: bureau.internals,
     },
     hiddenModels: async (principal) => hiddenModels?.(principal),
+    ...(readsPlanBilling === undefined ? {} : { readsPlanBilling }),
     readsRunRefusals: async (principal) => {
       try {
         return (await readsRunRefusals?.(principal)) === true;
@@ -1770,6 +1779,7 @@ export function createBureauHandler(
     options.reviewEffects,
     options.hiddenModels,
     options.readsRunRefusals,
+    options.readsPlanBilling,
   );
   const authenticate =
     options.authenticateRequest ??
@@ -1793,6 +1803,7 @@ export function createBureauHandler(
                 mayAccess: host.ownership.mayAccess,
                 ownerOf: (resource) => bureau.ownerOf(resource),
                 hiddenModels: host.hiddenModels,
+                readsPlanBilling: options.readsPlanBilling,
               },
               createStartable(bureau, options.a2aAgents ?? [], options.hiddenModels),
               options.agUi,

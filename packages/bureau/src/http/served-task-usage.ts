@@ -9,9 +9,13 @@ import type { HiddenModel } from '../agent-models.ts';
 import type { TaskView } from '../task-registry.ts';
 import type { TaskUsage } from '../task-usage.ts';
 
-/** What judges a caller: the handler's `hiddenModels`. */
+/**
+ * What judges a caller: the handler's `readsPlanBilling`, or its `hiddenModels` when it has none. A
+ * host that withholds more than a plan's models, as one with paired Workers does, says which.
+ */
 export type PlanReaderHost = {
   readonly hiddenModels: (principal: Principal) => Promise<HiddenModel | undefined>;
+  readonly readsPlanBilling?: ((principal: Principal) => Promise<boolean>) | undefined;
 };
 
 /** Whether `principal` may be told that a run billed a plan. A check that fails tells nobody. */
@@ -20,6 +24,7 @@ export async function mayReadPlanBilling(
   principal: Principal,
 ): Promise<boolean> {
   try {
+    if (host.readsPlanBilling !== undefined) return await host.readsPlanBilling(principal);
     return (await host.hiddenModels(principal)) === undefined;
   } catch {
     return false;

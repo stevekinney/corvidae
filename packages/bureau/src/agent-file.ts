@@ -34,6 +34,12 @@ import { z } from 'zod';
 import { TOOL_APPROVAL_MODES, type ToolApprovalMode } from './tool-approval';
 
 import { agentExamplesSchema } from './agent-examples';
+import {
+  agentFileWorkerSchema,
+  checkWorkerShape,
+  type AgentFileWorker,
+  type AgentWorkerErrorCode,
+} from './agent-file-worker';
 import { NAMESPACED_IDENTIFIER_SOURCE } from './namespaced-identifier';
 import { emitMapping, rewriteFrontmatter } from './agent-file-frontmatter';
 
@@ -70,6 +76,7 @@ export const AGENT_FILE_KNOWN_KEYS = [
   'description',
   'model',
   'codex',
+  'worker',
   'models',
   'effort',
   'tools',
@@ -547,6 +554,11 @@ export const agentFileFrontmatterSchema = z
     model: z.string().min(1),
     codex: codexAgentFileSchema.nullish(),
     /**
+     * The paired Worker a `worker/<connection>/<model>` model runs on, and the payer it was saved
+     * with (COR-3670). Required with such a model and refused with any other.
+     */
+    worker: agentFileWorkerSchema.nullish(),
+    /**
      * The models a session of this agent may be switched to (COR-1559), each written like `model`.
      * It narrows the choice; without it the deployment's catalog applies. Checked by
      * {@link checkModelsList} when the file is parsed, never against the catalog.
@@ -639,6 +651,7 @@ export const agentFileFrontmatterSchema = z
   })
   .superRefine((frontmatter, context) => {
     checkModelsList(frontmatter, context);
+    checkWorkerShape(frontmatter, context);
     // Each of these keys was named otherwise before COR-2126, COR-2137 and COR-2138. Unknown keys are kept, so
     // without this refusal a file that still says `hooks:` would load and silently run no
     // interceptors, and one that says `toolApproval:` would load and ask nothing.
@@ -772,6 +785,8 @@ const agentFileDefinitionObjectSchema = z.object({
   description: z.string().nullable().default(null),
   model: z.string().min(1),
   codex: codexAgentFileSchema.optional(),
+  /** Absent from a snapshot written before the field existed, and from a file that has none. */
+  worker: agentFileWorkerSchema.optional(),
   /** The models a session may be switched to (COR-1559); absent for a snapshot that has none. */
   models: z.array(z.string().min(1)).optional(),
   /** Absent from a snapshot written before the field existed, and from a file that has none. */
@@ -971,6 +986,11 @@ export interface AgentFileDefinition {
   /** Codex runtime options configured by the agent file. */
   readonly codex?: CodexAgentFileOptions;
   /**
+   * The paired Worker the agent runs on, and its payer (COR-3670). Present exactly when `model` is
+   * `worker/<connection>/<model>`.
+   */
+  readonly worker?: AgentFileWorker;
+  /**
    * The models a session of the agent may be switched to (COR-1559), each `<provider>/<name>` as
    * `model` is, and including `model`. Absent when the file lists none: the deployment's model
    * catalog then applies.
@@ -1052,6 +1072,7 @@ const definitionKeyTable: Record<keyof AgentFileDefinition, true> = {
   description: true,
   model: true,
   codex: true,
+  worker: true,
   models: true,
   effort: true,
   tools: true,
@@ -1102,6 +1123,11 @@ export interface AgentFileDefinitionInput {
    * one whose `codex` omits `billing` keeps the file's `billing`; `null` removes either.
    */
   readonly codex?: CodexAgentFileInput | null | undefined;
+  /**
+   * See {@link AgentFileDefinition.worker}. It belongs to `model`, so it's sent with it: a
+   * `worker/` model without it is refused, and any other model removes it.
+   */
+  readonly worker?: AgentFileWorker | null | undefined;
   /** See {@link AgentFileDefinition.models}. Omitting it on an update removes it, as for `tools`. */
   readonly models?: readonly string[] | undefined;
   /**
@@ -1360,6 +1386,7 @@ function toDefinition(
     description: frontmatter.description ?? null,
     model: frontmatter.model,
     ...(frontmatter.codex == null ? {} : { codex: frontmatter.codex }),
+    ...(frontmatter.worker == null ? {} : { worker: { ...frontmatter.worker } }),
     ...(frontmatter.models == null ? {} : { models: frontmatter.models }),
     ...(frontmatter.effort == null ? {} : { effort: frontmatter.effort }),
     tools: frontmatter.tools ?? [],
@@ -1474,6 +1501,7 @@ function knownFrontmatter(definition: AgentFileDefinitionInput): Record<string, 
   known['model'] = definition.model;
   const { codex } = codexField(definition.codex);
   if (codex !== undefined) known['codex'] = codex;
+  if (definition.worker != null) known['worker'] = { ...definition.worker };
   if (definition.models !== undefined) known['models'] = [...definition.models];
   if (definition.effort != null) known['effort'] = definition.effort;
   if (definition.tools !== undefined && definition.tools.length > 0) {
@@ -1528,6 +1556,7 @@ export function resolveAgentFileDefinition(
     description: input.description ?? null,
     model: input.model,
     ...codexField(input.codex),
+    ...(input.worker == null ? {} : { worker: { ...input.worker } }),
     ...(input.models === undefined ? {} : { models: input.models }),
     ...(input.effort == null ? {} : { effort: input.effort }),
     tools: input.tools ?? [],
@@ -1682,6 +1711,8 @@ export function checkAgentIdentifier(id: string, plugin?: string): AgentFileProb
 /** What a refused write or lookup reports: a file problem, or the state of the file on disk. */
 export type AgentFileErrorCode =
   | AgentFileProblemCode
+  // What a write or a start that names a Worker is refused with (COR-3670); never a file's state.
+  | AgentWorkerErrorCode
   | 'agent-file-exists'
   | 'agent-file-changed'
   | 'agent-file-not-found'

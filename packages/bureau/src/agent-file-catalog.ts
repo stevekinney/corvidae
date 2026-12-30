@@ -63,6 +63,7 @@ import {
   type ExternalRunner,
   type GenerateFunction,
   type GuardrailAdditions,
+  NonRecoverablePolicyError,
   shouldRetryProviderError,
   stopWhen,
 } from '@lostgradient/operative';
@@ -89,6 +90,20 @@ import {
 } from './agent-id-rename-store';
 import type { HiddenModel } from './agent-models';
 import { createAgentSkills } from './agent-skills';
+import {
+  type AgentWorkerChoice,
+  isWorkerModel,
+  sameWorkerChoice,
+  unsupportedWorkerSettings,
+  WORKER_STANDING_MESSAGES,
+  type WorkerFileAgents,
+  type WorkerStanding,
+  workerChoiceOf,
+  workerDescriptorOf,
+  workerRowOf,
+  workerShapeIssues,
+  workerStandingProblem,
+} from './agent-file-worker';
 import {
   AGENT_COMPACTION_DEFAULT_THRESHOLD_PERCENT,
   AGENT_FILE_SIZE_LIMIT,
@@ -118,7 +133,11 @@ import {
 } from './agent-reference-documents';
 import { bindCompactionToRuns, createFileAgentCompactor } from './file-agent-compaction';
 import { isNamespacedIdentifier } from './namespaced-identifier';
-import { createFileAgentGenerate, ModelPolicyDeniedError } from './file-agent-generate';
+import {
+  createFileAgentGenerate,
+  createFixedFileAgentGenerate,
+  ModelPolicyDeniedError,
+} from './file-agent-generate';
 import {
   costBudgetOptions,
   costEstimationOptions,
@@ -167,6 +186,7 @@ import {
   type AgentFileWriter,
   type AgentFileWriteResult,
   type KeptCodexPayer,
+  type WorkerChoiceWrite,
   createAgentFileWriter,
 } from './agent-file-writer';
 import {
@@ -598,6 +618,8 @@ export interface AgentFileCatalogOptions {
   /** Where the agent files come from and are written back to. */
   readonly source: AgentSource;
   readonly codexFileAgent?: CodexFileAgentResolver | undefined;
+  /** The paired Workers, as {@link BureauOptions.workerFileAgents} says (COR-3670). */
+  readonly workerFileAgents?: WorkerFileAgents | undefined;
   /** Identifiers a file may not take: the code-defined agents and the default agent. */
   readonly reservedIdentifiers: ReadonlySet<string>;
   /** The deployment's tool catalog, by the name an agent file uses. */
@@ -739,7 +761,11 @@ export interface AgentFileCatalog extends AgentFileWriter {
    * reads as unknown unless it was recorded for `hash`, when one is given).
    */
   editorOf(id: string, revision?: number, hash?: string): Promise<DefinitionEditor>;
-  /** COR-3235 — the ready file agents that are not ready to a caller from whom `hides` withholds rows. */
+  /**
+   * COR-3235 — the file agents that are not ready to a caller from whom `hides` withholds rows, and
+   * why. An agent on a withheld Worker is listed whatever its Worker can do now (COR-3670), so the
+   * caller can't tell a Worker somebody else paired from one that doesn't exist.
+   */
   problemsSeenBy(hides: HiddenModel): ReadonlyMap<string, AgentFileProblem>;
   /** COR-3421 — records who changed `id`'s identifier, while the file still hashes to `hash`. */
   recordRenamer(
@@ -770,12 +796,14 @@ export interface AgentFileCatalog extends AgentFileWriter {
    * file identifier, because no file is named for it. A definition that lists `references` is
    * refused (`references`), since the documents are read from beside a file and there is none. With
    * `stricterThan`, a definition looser than its tools' defaults, the levels `saved` for them
-   * included, is refused with an `ApprovalLooseningError`.
+   * included, is refused with an `ApprovalLooseningError`. A definition that names a Worker is
+   * judged as `create` judges it, for a caller from whom `hides` withholds rows (COR-3670).
    */
   ephemeral(
     id: string,
     definition: AgentFileDefinitionInput,
     stricterThan?: { readonly saved: SavedToolLevels | undefined },
+    hides?: HiddenModel,
   ): AnyRunnableAgent;
   /** Rescan the directory; resolves once the catalog reflects it. */
   refresh(): Promise<void>;
@@ -831,6 +859,8 @@ interface FileEntry {
   /** The revision `agent` was built at; this is not `revision`, which is the model catalog's. */
   readonly definitionRevision?: number;
   readonly problem?: AgentFileProblem;
+  /** COR-3670 — set when `problem` is only that the file's Worker can't be used now. */
+  readonly standing?: WorkerStanding;
 }
 
 /** The catalog row a file's `<provider>/<model-or-alias>` names, or why none does. */
@@ -974,10 +1004,14 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
    */
   let validationEpoch = 0;
   let seenCatalogRevision = options.models.catalog().revision;
+  const workerRevision = () => options.workerFileAgents?.revision() ?? 0;
+  let seenWorkerRevision = workerRevision();
   function deploymentRevision(): number {
     const current = options.models.catalog().revision;
-    if (current !== seenCatalogRevision) {
+    const workers = workerRevision();
+    if (current !== seenCatalogRevision || workers !== seenWorkerRevision) {
       seenCatalogRevision = current;
+      seenWorkerRevision = workers;
       validationEpoch += 1;
     }
     return validationEpoch;
@@ -1257,6 +1291,71 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     return accepted ? { descriptor } : { problem };
   }
 
+  /** COR-3670 — what `definition` says that an agent on a Worker can't, at each key. */
+  function checkWorker(definition: AgentFileDefinition): AgentFileProblem | undefined {
+    const shape = workerShapeIssues(definition);
+    const issues = shape.length > 0 ? shape : unsupportedWorkerSettings(definition);
+    if (issues.length === 0) return undefined;
+    return {
+      code: 'invalid-frontmatter',
+      message: issues
+        .map(({ path, message }) => (shape.length > 0 ? `${path}: ${message}` : message))
+        .join(' '),
+      issues,
+    };
+  }
+
+  /**
+   * Refuses a write or a try whose Worker can't take it (COR-3670): a setting a Worker can't have,
+   * and, unless the choice is the one the file holds, a Worker this caller can't use now. A Worker
+   * withheld from the caller is refused before anything about it is looked up.
+   */
+  function refuseWorkerWrite(definition: AgentFileDefinition, write: WorkerChoiceWrite): void {
+    const unsupported = unsupportedWorkerSettings(definition);
+    if (workerShapeIssues(definition).length === 0 && unsupported.length > 0) {
+      throw new AgentFileError(
+        'worker-setting-not-supported',
+        unsupported.map((issue) => issue.message).join(' '),
+        checkWorker(definition),
+      );
+    }
+    const choice = workerChoiceOf(definition);
+    if (choice === undefined) return;
+    if (write.held !== undefined && sameWorkerChoice(write.held, definition)) return;
+    const standing =
+      write.byKey || write.hides?.(workerRowOf(choice)) === true
+        ? 'worker-not-paired'
+        : standingOf(definition);
+    if (standing === undefined) return;
+    throw new AgentFileError(
+      standing,
+      WORKER_STANDING_MESSAGES[standing],
+      workerStandingProblem(standing),
+    );
+  }
+
+  /** COR-3670 — why the Worker `definition` names can't be used by anybody now. */
+  function standingOf(definition: AgentFileDefinition): WorkerStanding | undefined {
+    const choice = workerChoiceOf(definition);
+    if (choice === undefined) return undefined;
+    return options.workerFileAgents === undefined
+      ? 'worker-not-paired'
+      : options.workerFileAgents.standing(choice);
+  }
+
+  /**
+   * `entry` as its Worker leaves it (COR-3670). A ready entry whose Worker can't be used loses its
+   * agent and keeps everything else, its revision included: what a Worker can do now is no change to
+   * the file, and must leave no trace of itself in the file's versions.
+   */
+  function withStanding(entry: FileEntry): FileEntry {
+    if (entry.problem !== undefined || entry.definition === undefined) return entry;
+    const standing = standingOf(entry.definition);
+    if (standing === undefined) return entry;
+    const { agent: _agent, ...rest } = entry;
+    return { ...rest, standing, problem: workerStandingProblem(standing) };
+  }
+
   /** The model and the tools, which a snapshot is rebuilt against as much as a file is. */
   function checkResources(
     definition: AgentFileDefinition,
@@ -1272,14 +1371,20 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     /** COR-3265 — the payer a write keeps, as `checkCodex` takes it. */
     kept?: KeptCodexPayer,
   ): { readonly descriptor: BackendDescriptor } | { readonly problem: AgentFileProblem } {
+    // First: nothing below may decide that an agent on a Worker runs somewhere else.
+    const misplaced = checkWorker(definition);
+    if (misplaced !== undefined) return { problem: misplaced };
     const unsupported = checkUnsupportedTools(definition);
     if (unsupported !== undefined) return { problem: unsupported };
     if (definition.codex !== undefined) return checkCodex(definition, kept);
+    const worker = workerChoiceOf(definition);
     const descriptors = options.models.catalog().descriptors;
     const resolved =
-      pinned === undefined
-        ? resolveModelDescriptor(definition.model, descriptors)
-        : pinnedRow(pinned, descriptors);
+      worker !== undefined
+        ? workerDescriptorOf(worker)
+        : pinned === undefined
+          ? resolveModelDescriptor(definition.model, descriptors)
+          : pinnedRow(pinned, descriptors);
     if (isProblem(resolved)) return { problem: resolved };
     if (definition.limits?.cost !== undefined && usdPricingOfRow(resolved) === undefined) {
       return {
@@ -1404,11 +1509,20 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
   function problemsSeenBy(hides: HiddenModel): Map<string, AgentFileProblem> {
     const descriptors = options.models.catalog().descriptors;
     const seen = descriptors.filter((row) => !hides(row));
-    const ready = [...publishedRenameView.entries.values()].filter(
+    const entries = [...publishedRenameView.entries.values()];
+    const ready = entries.filter(
       (entry) => entry.problem === undefined && entry.definition !== undefined,
     );
     const problems = new Map<string, AgentFileProblem>();
+    for (const { id, definition, problem, standing } of entries) {
+      const choice = definition === undefined ? undefined : workerChoiceOf(definition);
+      if (choice === undefined || (problem !== undefined && standing === undefined)) continue;
+      if (hides(workerRowOf(choice))) {
+        problems.set(id, workerStandingProblem('worker-not-paired'));
+      }
+    }
     for (const { id, definition } of ready) {
+      if (isWorkerModel(definition!.model)) continue;
       const resolved =
         definition!.codex === undefined
           ? resolveModelDescriptor(definition!.model, seen)
@@ -1430,6 +1544,16 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
         if (problem === undefined) continue;
         problems.set(id, problem);
         found = true;
+      }
+    }
+    // A parent that names two agents names each that is not ready, so one it already named for
+    // another reason is told again over what this caller finds.
+    if (problems.size > 0) {
+      const found = ready.filter((entry) => !problems.has(entry.id));
+      for (const { id, definition, problem } of entries) {
+        if (definition === undefined || !isChildAgentsProblem(problem)) continue;
+        const seenProblem = childAgentsProblem(id, definition, found);
+        if (seenProblem !== undefined) problems.set(id, seenProblem);
       }
     }
     return problems;
@@ -1514,6 +1638,19 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     return hooks === undefined ? {} : { hooks };
   }
 
+  /**
+   * COR-3670 — the call of an agent on `choice`. A Bureau whose host has no Workers refuses at the
+   * step, never at the build: a run recorded on such a host still loads, and says why it stopped.
+   */
+  function generateOnWorker(choice: AgentWorkerChoice): GenerateFunction {
+    return (
+      options.workerFileAgents?.generate(choice) ??
+      (async () => {
+        throw new NonRecoverablePolicyError(WORKER_STANDING_MESSAGES['worker-not-paired']);
+      })
+    );
+  }
+
   function buildAgent(
     id: string,
     hash: string,
@@ -1564,31 +1701,47 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       tools[name] = (Object.hasOwn(options.tools, name) ? options.tools[name] : undefined) as Tool;
     }
     const instructions = renderInstructions(definition.instructions.trim(), documents);
+    const worker = workerChoiceOf(definition);
     const agent = createAgent({
       // The Bureau's own services: an agent rebuilt on every rescan must share its clock, not
       // mint a default instance and stamp its profile from the wall clock.
       runtime: options.runtime,
       name: id,
       ...(revision === undefined ? {} : { revision }),
-      // COR-1559: a file agent is selectable. Its generate picks each step's model from that
-      // step's steering, and its profile offers the models the file allows against the catalog now.
-      generate: createFileAgentGenerate({
-        defaultGenerate: options.resolveGenerate(descriptor),
-        defaultDescriptor: descriptor,
-        allowed: () =>
-          allowedDescriptorsOfFileAgent(definition.models, options.models.catalog().descriptors),
-        resolveGenerate: options.resolveGenerate,
-        costBudgeted: definition.limits?.cost !== undefined,
-        // COR-1980: read at each step, so the policy as it is then binds a file saved before it.
-        policyDenial: (row) => modelPolicyDenialOf(row, options.modelPolicy?.()),
-        // COR-1961: the file's default effort, seeded per step against the row the step uses.
-        defaultEffort: definition.effort,
-        effortFallbackMode: options.effortFallbackMode,
-      }),
-      allowedCandidates: allowedDescriptorsOfFileAgent(
-        definition.models,
-        options.models.catalog().descriptors,
-      ).map((row) => ({ provider: row.provider, model: row.model })),
+      // COR-3670: an agent on a Worker has that Worker's one call and no other. Nothing it is built
+      // with can reach a model here, and no tool of the host's joins its runs.
+      ...(worker !== undefined
+        ? {
+            generate: createFixedFileAgentGenerate(descriptor, generateOnWorker(worker), () =>
+              modelPolicyDenialOf(descriptor, options.modelPolicy?.()),
+            ),
+            runTools: false as const,
+          }
+        : {
+            // COR-1559: a file agent is selectable. Its generate picks each step's model from that
+            // step's steering, and its profile offers the models the file allows against the catalog
+            // now.
+            generate: createFileAgentGenerate({
+              defaultGenerate: options.resolveGenerate(descriptor),
+              defaultDescriptor: descriptor,
+              allowed: () =>
+                allowedDescriptorsOfFileAgent(
+                  definition.models,
+                  options.models.catalog().descriptors,
+                ),
+              resolveGenerate: options.resolveGenerate,
+              costBudgeted: definition.limits?.cost !== undefined,
+              // COR-1980: read at each step, so the policy as it is then binds a file saved before it.
+              policyDenial: (row) => modelPolicyDenialOf(row, options.modelPolicy?.()),
+              // COR-1961: the file's default effort, seeded per step against the row the step uses.
+              defaultEffort: definition.effort,
+              effortFallbackMode: options.effortFallbackMode,
+            }),
+            allowedCandidates: allowedDescriptorsOfFileAgent(
+              definition.models,
+              options.models.catalog().descriptors,
+            ).map((row) => ({ provider: row.provider, model: row.model })),
+          }),
       ...(definition.description === null ? {} : { description: definition.description }),
       ...(definition.card.length === 0 ? {} : { skillDescriptors: definition.card }),
       ...(instructions === '' ? {} : { instructions }),
@@ -1641,16 +1794,25 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       ...optionalInterceptors(definition),
       // COR-2524: every run is priced from the catalog, so it reports what it cost; only a
       // declared `limits.cost` also gives it a budget to stop on.
-      ...(definition.limits?.cost === undefined
-        ? costEstimationOptions(
-            descriptor,
-            allowedDescriptorsOfFileAgent(definition.models, options.models.catalog().descriptors),
-          )
-        : costBudgetOptions(
-            definition.limits.cost,
-            descriptor,
-            allowedDescriptorsOfFileAgent(definition.models, options.models.catalog().descriptors),
-          )),
+      // A Worker says no price, and a catalog row that shares its model's name must not lend it one.
+      ...(worker !== undefined
+        ? {}
+        : definition.limits?.cost === undefined
+          ? costEstimationOptions(
+              descriptor,
+              allowedDescriptorsOfFileAgent(
+                definition.models,
+                options.models.catalog().descriptors,
+              ),
+            )
+          : costBudgetOptions(
+              definition.limits.cost,
+              descriptor,
+              allowedDescriptorsOfFileAgent(
+                definition.models,
+                options.models.catalog().descriptors,
+              ),
+            )),
       ...(definition.limits?.steps === undefined ? {} : { maximumSteps: definition.limits.steps }),
       ...contextManagementOf(id, definition, descriptor),
       ...(definition.retry === undefined
@@ -2055,6 +2217,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       const revision = await revisionOf(id, entry);
       if (revision !== entry.definitionRevision) settled.set(id, atRevision(entry, revision));
     }
+    // Only once every revision is settled: what a Worker can do now is no part of an agent's content.
+    for (const [id, entry] of settled) settled.set(id, withStanding(entry));
     // A document no agent names any more is not kept.
     for (const key of referenceCache.keys()) if (!referenced.has(key)) referenceCache.delete(key);
     // Child references are resolved only after every file has been loaded, so deleting or restoring
@@ -2145,7 +2309,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     try {
       for (const entry of directoryWatcher.entries().values()) {
         if (closing || !hasReferences(entry)) continue;
-        if (referencesMoved(entry, await withReferences(entry))) {
+        if (referencesMoved(entry, withStanding(await withReferences(entry)))) {
           await refresh();
           return;
         }
@@ -2267,7 +2431,9 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       const [latest] = await versionStore.list(id);
       return latest?.definition;
     },
-    async validate(id, definition, before, referenceDefinitionId, kept) {
+    async validate(id, definition, before, referenceDefinitionId, kept, workerWrite) {
+      refuseWorkerWrite(definition, workerWrite);
+      const onWorker = isWorkerModel(definition.model);
       // A file may name the tools of a disabled plugin (COR-2236): it is written, and listed
       // `needs-setup` until the plugin is enabled. So is one that keeps a payer Codex does not use
       // now (COR-3265).
@@ -2277,7 +2443,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       if (refused !== undefined) return refused;
       const forbidden = checkModelPolicy(
         definition,
-        definition.codex === undefined ? undefined : checked.descriptor,
+        definition.codex === undefined && !onWorker ? undefined : checked.descriptor,
       );
       if (forbidden !== undefined) return forbidden;
       const unsupported = checkDefaultEffort(definition);
@@ -2285,7 +2451,9 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       // The host's resolver is asked here too, so a write is refused for a model it cannot set
       // up rather than committed and then listed invalid.
       try {
-        if (definition.codex === undefined) options.resolveGenerate(checked.descriptor);
+        if (definition.codex === undefined && !onWorker) {
+          options.resolveGenerate(checked.descriptor);
+        }
       } catch (error) {
         return modelSetupProblem(definition, error);
       }
@@ -2316,13 +2484,14 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
 
     async restore(id, revision, restoreOptions) {
       // Read before the first await: the caller owns `restoreOptions`.
-      const { expectedHash, savedBy, approvalChanges } = restoreOptions;
+      const { expectedHash, savedBy, approvalChanges, hides } = restoreOptions;
       const version = await versionStore.read(id, revision);
       if (version === undefined) throw unknownAgentVersion(id, revision);
       return writer.update(id, agentFileInputOf(version.definition), {
         expectedHash,
         savedBy,
         approvalChanges,
+        hides,
       });
     },
   };
@@ -2422,7 +2591,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
           // The documents an agent names are read again too: they can have changed since the scan.
           const stale =
             known.hash !== raw.hash ||
-            (hasReferences(known) && referencesMoved(known, await withReferences(known)));
+            (hasReferences(known) &&
+              referencesMoved(known, withStanding(await withReferences(known))));
           if (stale && attempt < DETAIL_SETTLE_ATTEMPTS) {
             await refresh();
             continue;
@@ -2436,6 +2606,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
             if (entry.agent === undefined && hasReferences(entry)) {
               entry = await withReferences(entry);
             }
+            entry = withStanding(entry);
             text = decodeAgentFile(raw.bytes);
           } catch (error) {
             entry = unreadable(id, error, revision);
@@ -2485,7 +2656,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       return publishedRenameView.entries.get(publishedRenameView.aliases.get(id) ?? id)?.agent;
     },
 
-    ephemeral(id, definition, stricterThan) {
+    ephemeral(id, definition, stricterThan, hides) {
       const refuse = (problem: AgentFileProblem): never => {
         throw new AgentFileError(problem.code, problem.message, problem);
       };
@@ -2512,13 +2683,16 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
           issues: [{ path: 'references', message }],
         });
       }
+      refuseWorkerWrite(parsedDefinition, { byKey: stricterThan !== undefined, hides });
       const checked = checkDeployment(id, parsedDefinition);
       if ('problem' in checked) return refuse(fieldNamed(checked.problem, parsedDefinition));
       const refused = checkSkillGrants(parsedDefinition, undefined);
       if (refused !== undefined) return refuse(refused);
       const forbidden = checkModelPolicy(
         parsedDefinition,
-        parsedDefinition.codex === undefined ? undefined : checked.descriptor,
+        parsedDefinition.codex === undefined && !isWorkerModel(parsedDefinition.model)
+          ? undefined
+          : checked.descriptor,
       );
       if (forbidden !== undefined) return refuse(forbidden);
       const unsupported = checkDefaultEffort(parsedDefinition);

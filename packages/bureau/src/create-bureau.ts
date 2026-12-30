@@ -92,7 +92,7 @@ import {
   type AgentEditorRead,
 } from './agent-catalog';
 import { createIsAgentWithheld, planUnlessWithheld } from './agent-withheld';
-import { rowsSeenBy } from './agent-models';
+import { type HiddenModel, rowsSeenBy } from './agent-models';
 import { definitionDrift } from './agent-definition-pin';
 import { AgentSnapshotError, guardrailIdOf, type AgentFileDefinitionInput } from './agent-file';
 import type { AgentReferenceDocument } from './agent-file-writer';
@@ -2983,6 +2983,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         referenceDocuments?: readonly AgentReferenceDocument[],
         actor?: string,
         approvalChanges?: ApprovalChanges,
+        hides?: HiddenModel,
       ) => Promise<import('./agent-id-rename-store').AgentIdRenameRecord>)
     | undefined;
   /** COR-2429 — which agents a person disabled: the gate `agentCatalog.find` consults. */
@@ -3408,6 +3409,7 @@ async function constructBureau<const D extends AgentDefinitions>(
             files: createAgentFileCatalog({
               source: options.agentSource,
               codexFileAgent: options.codexFileAgent,
+              workerFileAgents: options.workerFileAgents,
               unsupportedTools: options.unsupportedTools,
               definitionEditors,
               reservedIdentifiers: new Set(Object.keys(agentsSnapshot)),
@@ -5401,6 +5403,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     referenceDocuments,
     actor,
     approvalChanges,
+    hides,
   ) => {
     if (!savedAgentRenameAdmissionEnabled) {
       throw new BureauError(
@@ -5438,7 +5441,9 @@ async function constructBureau<const D extends AgentDefinitions>(
       if (inputHash === undefined) throw new Error('expected an edited rename input hash');
       // A target an interrupted change froze is judged again for whoever resumes it, until the
       // cutover that puts it in force.
-      const judged = approvalChanges === 'stricter' && existing?.phase !== 'cutover';
+      const judged =
+        (approvalChanges === 'stricter' || targetDefinition.worker != null) &&
+        existing?.phase !== 'cutover';
       if (target === undefined || judged) {
         target = await fileAgents?.files.prepareRenameTarget(from, to, {
           expectedHash,
@@ -5447,6 +5452,7 @@ async function constructBureau<const D extends AgentDefinitions>(
           referenceDocuments,
           frozen: existingTarget,
           approvalChanges,
+          hides,
         });
       }
     }

@@ -412,6 +412,8 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
       readonly actor?: string | undefined;
       /** Which changes to approvals the `definition` may make, as `update` takes it. */
       readonly approvalChanges?: ApprovalChanges | undefined;
+      /** The rows withheld from the caller, as `update` takes them. */
+      readonly hides?: HiddenModel | undefined;
     },
   ): Promise<AgentIdRenameRecord>;
   /**
@@ -526,6 +528,7 @@ export interface CreateAgentCatalogOptions {
         referenceDocuments?: readonly AgentReferenceDocument[],
         actor?: string,
         approvalChanges?: ApprovalChanges,
+        hides?: HiddenModel,
       ) => Promise<AgentIdRenameRecord>)
     | undefined;
   /** Where the last editor of each agent revision is kept (COR-3421). */
@@ -1013,6 +1016,7 @@ export function createAgentCatalog<D extends AgentDefinitions>(
         renameOptions.referenceDocuments,
         renameOptions.actor,
         renameOptions.approvalChanges,
+        renameOptions.hides,
       );
     },
     duplicate: async (id, writeOptions) => {
