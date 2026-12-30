@@ -24,7 +24,6 @@ import {
 } from './worker-enrollment.test-support.ts';
 import {
   createWorkerModelSteps,
-  WorkerModelStepError,
   type WorkerModelChoice,
   type WorkerModelSteps,
 } from './worker-model-step.ts';
@@ -59,7 +58,11 @@ export async function modelWorld(options: WorldOptions = {}) {
             ? step(context)
             : state.around(context, async (asked) => step(asked)));
         } catch (error) {
-          codes.push(error instanceof WorkerModelStepError ? error.code : String(error));
+          codes.push(
+            error instanceof Error && error.name === 'WorkerModelStepError' && 'code' in error
+              ? String(error.code)
+              : String(error),
+          );
           throw error;
         }
       },
