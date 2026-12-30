@@ -49,6 +49,12 @@ const NOT_STORAGE_KEYS = new Set([
   // COR-3132: what a Codex child approval's review id starts with, a review id, not a storage key:
   // the review lives in this process only, and its decision is kept under the resolved-review key.
   'CHILD_APPROVAL_ID_PREFIX',
+  // COR-3664: what a tool approval's review id starts with, a review id, not a storage key.
+  'TOOL_APPROVAL_ID_PREFIX',
+  // COR-3664: the run tag that says how a run began, a tag Weft files under its own `tag:` index.
+  'RUN_STARTER_TAG_PREFIX',
+  // COR-3664: what the owner of a run an API key began starts with, an owner label.
+  'API_KEY_OWNER_PREFIX',
 ]);
 
 /**

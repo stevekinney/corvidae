@@ -30,6 +30,7 @@
  * @module sample-world-seed
  */
 
+import { principalFromUnauthenticatedLocal } from '@lostgradient/backchannel';
 import { openLocalBungalow, type RootLock } from '@lostgradient/bungalow';
 import { ANONYMOUS_LOCAL_OWNER } from '@lostgradient/bureau';
 import { createMemoryAuthority, type MemoryAuthority } from '@lostgradient/memory';
@@ -733,6 +734,7 @@ async function monday(
     id: refund4472.id,
     decision: 'approve',
     principal: ANONYMOUS_LOCAL_OWNER,
+    reviewer: principalFromUnauthenticatedLocal(),
     round: refund4472.round ?? 0,
   });
   await waitForIdle(host, refundEarlier.threadId);

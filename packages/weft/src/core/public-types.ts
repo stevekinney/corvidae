@@ -136,6 +136,7 @@ export type {
   ScheduleStatus,
   ScheduleSummary,
   ScheduleTransitionOptions,
+  ScheduleTriggerOptions,
   ScheduleTriggerResult,
   ScheduleUnskipOptions,
   ScheduleUpdateOptions,

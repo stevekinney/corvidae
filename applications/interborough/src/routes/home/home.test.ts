@@ -22,6 +22,7 @@ import {
 import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
 
+import { HOME_COPY } from '~/src/application/copy/home.ts';
 import { FIRST_RUN_SAID_HELLO_KEY } from '~/src/application/first-run.ts';
 import {
   contextFixture,
@@ -252,6 +253,46 @@ describe('Home', () => {
     expect(text(rows[1]!)).toContain('Refund order 4471 for $42.00?');
     expect(text(rows[1]!)).toContain('Approval Tool runner Dangerous 4 min ago');
     expect(within(rows[1]!).getByRole('link', { name: 'Review' })).not.toBeNull();
+  });
+
+  // A chat's row says the same to who can open the chat and who can't, whoever started the chat.
+  for (const [which, caller, words] of [
+    ['a remote agent asks for', {}, 'Asked by a remote agent'],
+    ['has an API key’s text in its chat', { chat: true }, 'Includes text from an API key'],
+  ] as const) {
+    test(`says which waiting review ${which}, and names no chat`, async () => {
+      const world = sampleHomeWorld();
+      world.world.reviews = world.world.reviews.map((review) =>
+        review.kind === 'tool-approval' ? { ...review, caller } : review,
+      );
+      const { container } = await open(world);
+      const card = cardOf(container, 'Needs you');
+      await waitFor(() => expect(within(card).getAllByRole('listitem')).toHaveLength(2));
+      const said = within(card)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent?.replaceAll(/\s+/g, ' ').trim());
+      expect(said[0]).not.toContain(words);
+      expect(said[1]).toContain(`Approval ${words} Tool runner Dangerous 4 min ago`);
+      expect(within(card).queryByRole('link', { name: /chat/i })).toBeNull();
+    });
+  }
+
+  test('neither counts nor lists an approval whose time is up', async () => {
+    const world = sampleHomeWorld();
+    world.world.reviews = world.world.reviews.map((review) => {
+      if (review.kind !== 'tool-approval' || review.approval.action.type !== 'approval')
+        return review;
+      const expiresAt = new Date(HOME_NOW - 1_000).toISOString();
+      const action = { ...review.approval.action, expiresAt };
+      return { ...review, approval: { ...review.approval, action } };
+    });
+    const { container, getByTestId } = await open(world);
+    await waitFor(() =>
+      expect(getByTestId('home-spotlight').textContent).toContain(HOME_COPY.needsYou.spotlight(1)),
+    );
+    await waitFor(() =>
+      expect(within(cardOf(container, 'Needs you')).getAllByRole('listitem')).toHaveLength(1),
+    );
   });
 
   // COR-2329: the page said "needs you" three times, the Spotlight over a section titled "Needs you".

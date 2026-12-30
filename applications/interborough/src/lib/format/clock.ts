@@ -184,6 +184,17 @@ export function waitingFor(at: number, now: number): string {
 }
 
 /**
+ * How long is left until `at` when it is less than an hour: "10 min" in whole minutes, never
+ * rounded up, and "12 s" in the last one, as Cinder's approval card counts beside it. `undefined`
+ * with an hour or more to go, and once it has passed.
+ */
+export function lastHourLeft(at: number, now: number): string | undefined {
+  const seconds = Math.ceil((at - now) / 1_000);
+  if (seconds <= 0 || seconds >= 3_600) return undefined;
+  return seconds < 60 ? `${String(seconds)} s` : `${String(Math.floor(seconds / 60))} min`;
+}
+
+/**
  * The calendar day of an instant in a zone, as a number that two instants on one day share and that
  * grows by one each day, so the difference of two is the days between them.
  */

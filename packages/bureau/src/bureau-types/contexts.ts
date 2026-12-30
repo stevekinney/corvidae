@@ -17,6 +17,7 @@ import type {
   DurableEventHistorySubscribeOptions,
 } from '../durable-event-history';
 import type { HiddenModel } from '../agent-models';
+import type { RunStarter } from '../run-starter';
 import type { ForkSessionRequest, ForkSessionResult } from '../session-fork';
 import type { RegenerateSessionRequest, RegenerateSessionResult } from '../session-regenerate';
 import type {
@@ -44,6 +45,16 @@ import type {
   EventHistoryNotFoundOutcome,
   EventHistoryUnsupportedOutcome,
 } from './common';
+
+/** An input to a context: what {@link BureauContexts.input} takes. */
+export interface ContextInputRequest extends SessionInputAdmissionRequest {
+  /**
+   * `api-key` for words that came with an API key, taken from the caller's verified credential. A
+   * run that takes them counts from then on as one a key began, and it is recorded before the input
+   * is admitted. Left out, or `undefined`, a person sent them.
+   */
+  readonly startedBy?: RunStarter | undefined;
+}
 
 /** What fills a context's window: one of the five categories {@link ContextWindowReport} splits it into. */
 export type ContextWindowCategoryName = 'system' | 'tools' | 'messages' | 'memory' | 'attachments';
@@ -234,10 +245,7 @@ export interface BureauContexts {
    * address a mailbox, returns `{ outcome: 'unsupported-capability', reason:
    * 'durable-mailbox-unavailable' }`.
    */
-  input(
-    contextId: string,
-    request: SessionInputAdmissionRequest,
-  ): Promise<SessionInputAdmissionOutcome>;
+  input(contextId: string, request: ContextInputRequest): Promise<SessionInputAdmissionOutcome>;
 
   /**
    * B06 — take back one input `request.principal` admitted to the context, before any run takes

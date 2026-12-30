@@ -5,11 +5,12 @@
 
 import { encode } from '../codec.ts';
 import { ScheduleAttemptedEvent, ScheduleSkippedEvent } from '../events.ts';
-import { mintWorkflowId } from '../start-workflow-validation.ts';
+import { coerceStartWorkflowTags, mintWorkflowId } from '../start-workflow-validation.ts';
 import {
   SCHEDULE_SKIPPED_OCCURRENCE_LIMIT,
   type ScheduleSkipOptions,
   type ScheduleState,
+  type ScheduleTriggerOptions,
   type ScheduleTriggerResult,
   type ScheduleUnskipOptions,
 } from '../types.ts';
@@ -26,7 +27,7 @@ import {
   withSkippedOccurrences,
   withSkipsFrom,
 } from './schedule-occurrence.ts';
-import type { ScheduledRunStartOptions } from './schedule-run.ts';
+import { SCHEDULE_ORIGIN_TAG, type ScheduledRunStartOptions } from './schedule-run.ts';
 import {
   runIsolatedScheduleStateOperation,
   runScheduleTransition,
@@ -229,13 +230,21 @@ function firstOccurrenceStillToFire(
  * committed in one batch with the schedule that names it. When another engine changes the
  * schedule first, nothing this call decided has landed: it reads the schedule again and decides
  * again, so it never writes over a run, a queued occurrence or a count another engine recorded.
+ *
+ * `options.tags` go on the run, in the batch that starts it, or on its place in the queue.
  */
 export async function triggerSchedule(
   internals: EngineInternals,
   scheduleId: string,
   callbacks: ScheduleCallbacks,
+  options: ScheduleTriggerOptions = {},
 ): Promise<ScheduleTriggerResult> {
   const normalizedScheduleId = coerceScheduleId(scheduleId, 'scheduleId');
+  // Checked with the tag every run of a schedule has, which counts toward how many one may have.
+  const [, ...tags] = coerceStartWorkflowTags(
+    [SCHEDULE_ORIGIN_TAG, ...(options.tags ?? [])],
+    'options.tags',
+  );
   return runIsolatedScheduleStateOperation(internals, normalizedScheduleId, async () => {
     let attempted = false;
     for (;;) {
@@ -249,7 +258,7 @@ export async function triggerSchedule(
           new ScheduleAttemptedEvent(normalizedScheduleId, internals.options.getNow()),
         );
       }
-      const result = await attemptTrigger(internals, loaded, callbacks);
+      const result = await attemptTrigger(internals, loaded, callbacks, tags);
       if (result !== null) return result;
     }
   });
@@ -268,15 +277,16 @@ async function attemptTrigger(
   internals: EngineInternals,
   loaded: LoadedScheduleState,
   callbacks: ScheduleCallbacks,
+  tags: string[],
 ): Promise<ScheduleTriggerResult | null> {
   const { state } = await callbacks.refreshScheduledWorkflowState(loaded.state);
   const basis = await startQueuedRunAhead(internals, callbacks, { state, bytes: loaded.bytes });
   if (basis === null) return null;
   const blocked = basis.state.overlap !== 'allow' && basis.state.currentWorkflowId !== undefined;
   if (blocked && basis.state.overlap !== 'cancel-running') {
-    return recordBlockedRun(internals, basis);
+    return recordBlockedRun(internals, basis, tags);
   }
-  return startOwnRun(internals, callbacks, basis);
+  return startOwnRun(internals, callbacks, basis, tags);
 }
 
 /**
@@ -300,6 +310,7 @@ async function startQueuedRunAhead(
     workflowId: ahead.workflowId,
     ...(ahead.occurrence !== undefined && { occurrence: ahead.occurrence }),
     ...(ahead.manual === true && { manual: ahead.manual }),
+    ...(ahead.tags !== undefined && { tags: ahead.tags }),
     skipAdmissionIdCheck: true,
   });
   return bytes === null ? null : { state: after, bytes };
@@ -313,6 +324,7 @@ async function startOwnRun(
   internals: EngineInternals,
   callbacks: ScheduleCallbacks,
   basis: TriggerBasis,
+  tags: string[],
 ): Promise<ScheduleTriggerResult | null> {
   let { state } = basis;
   const current = state.currentWorkflowId;
@@ -326,6 +338,7 @@ async function startOwnRun(
   const started = await startRecorded(internals, callbacks, state, after, basis.bytes, {
     workflowId,
     manual: true,
+    tags,
   });
   return started === null ? null : { outcome: 'started', workflowId };
 }
@@ -334,13 +347,17 @@ async function startOwnRun(
 async function recordBlockedRun(
   internals: EngineInternals,
   { state, bytes }: TriggerBasis,
+  tags: string[],
 ): Promise<ScheduleTriggerResult | null> {
   const now = internals.options.getNow();
   if (state.overlap === 'queue') {
     const workflowId = mintWorkflowId(internals.options.generateWorkflowId);
     const after: ScheduleState = {
       ...state,
-      queuedRuns: [...state.queuedRuns, { workflowId, queuedAt: now, manual: true }],
+      queuedRuns: [
+        ...state.queuedRuns,
+        { workflowId, queuedAt: now, manual: true, ...(tags.length > 0 && { tags }) },
+      ],
     };
     return (await writeRecorded(internals, after, bytes))
       ? { outcome: 'queued', workflowId }

@@ -42,6 +42,7 @@ import { SessionResumeRefusedError } from '../../session-resume.ts';
 import type { BureauContexts } from '../../bureau-types/contexts.ts';
 import type { BureauInternals } from '../../bureau-types/facade.ts';
 import { type BureauOwnershipHost, ownerOfPrincipal } from '../owner-predicate.ts';
+import { type SaysHowRunsBegin, starterOf } from '../../run-starter.ts';
 import { bureauFaultOf } from '../bureau-fault-policy.ts';
 import {
   resourceNotFound,
@@ -51,7 +52,7 @@ import {
 
 /** What `bureau.contexts.resumeturn` reads from the handler's `host`. */
 export type BureauContextsResumeTurnOperationHost = BureauOwnershipHost & {
-  readonly contexts: Pick<BureauContexts, 'get' | 'resumeTurn'> & {
+  readonly contexts: SaysHowRunsBegin<Pick<BureauContexts, 'get' | 'resumeTurn'>, 'resumeTurn'> & {
     readonly internals: Pick<BureauInternals, 'sessionStore'>;
   };
 };
@@ -138,6 +139,7 @@ export const contextsResumeTurnOperation = defineOperation<
     try {
       const result = await host.contexts.resumeTurn(contextId, {
         owner,
+        startedBy: starterOf(principal),
         commandId: input.commandId,
         runId: input.runId,
       });

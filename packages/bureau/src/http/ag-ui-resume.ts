@@ -49,6 +49,7 @@ import {
 import type { CommandLedger, CommandLedgerIdentity } from '../command-ledger.ts';
 import { readContextTombstone } from '../context-tombstone.ts';
 import { isApprovalDecisionSurface } from '../approval-decision-metadata.ts';
+import { isApproval } from '../approval-authority.ts';
 import { ApprovalOutcomeNotWrittenError, ReviewRoundChangedError } from '../bureau-errors.ts';
 import { humanWaitAnswerRowIdentifier, humanWaitDenialPayload } from '../human-wait-signal.ts';
 import type { PendingReview, ResolveReviewInput, BureauReviews } from '../bureau-types/reviews.ts';
@@ -136,7 +137,10 @@ export type ResumeBureau = {
 } & {
   readonly contexts: Pick<BureauContexts, 'get'>;
 } & {
-  readonly internals: Pick<BureauInternals, 'kv'>;
+  readonly internals: Pick<
+    BureauInternals,
+    'approvals' | 'kv' | 'reviewPolicy' | 'runStarter' | 'taskRegistry'
+  >;
 } & Pick<Bureau, 'displayClock'>;
 
 export type ResumeContext = {
@@ -454,6 +458,19 @@ export function createResume(context: ResumeContext) {
     return rows;
   }
 
+  /** Whether `BureauOptions.approvalAuthority`, when the Bureau has one, lets `principal` decide. */
+  async function mayDecideApproval(review: PendingReview, principal: Principal): Promise<boolean> {
+    try {
+      await bureau.internals.approvals?.assertMayDecide(
+        { id: review.id, reviewer: principal },
+        review,
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function resume(received: ResumeRequest): Promise<Response> {
     const { threadId, owner, entries } = received;
 
@@ -504,12 +521,15 @@ export function createResume(context: ResumeContext) {
       const review = await bureau.reviews.get(entry.interruptId);
       const reviewOwner =
         review === undefined ? undefined : await context.ownerOfReview(entry.interruptId);
-      // A tool approval is the owner's alone: it authorizes a tool to run, so a write
-      // scope that lets an operator answer a human's question does not reach it. The
-      // refusal is the one a missing interrupt gets, and nothing has been resolved yet.
+      // An approval is the owner's alone: it authorizes a tool or a child to act, so a write
+      // scope that lets an operator answer a human's question does not reach it, and
+      // `approvalAuthority` may keep it from the owner's own key. The refusal is the one a
+      // missing interrupt gets, and nothing has been resolved yet.
       const mayAnswer =
-        review?.kind === 'tool-approval'
-          ? reviewOwner !== undefined && reviewOwner === owner
+        review !== undefined && isApproval(review)
+          ? reviewOwner !== undefined &&
+            reviewOwner === owner &&
+            (await mayDecideApproval(review, received.principal))
           : context.mayWrite(received.principal, reviewOwner);
       // An approval of a run that is still going has not been offered: the run has not
       // stored its conversation, so the outcome could not be written into it. It is
@@ -957,11 +977,13 @@ export function createResume(context: ResumeContext) {
   ): Promise<string> {
     const approvals = [...reviews.values()].filter((review) => review.kind === 'tool-approval');
     // A tool approval is the owner's alone, so the session is the caller's own.
+    const startedBy = await bureau.internals.runStarter(approvals[0]!.runId);
     return startChatContinuation(bureau, {
       sessionId: request.threadId,
       runId: approvals[0]!.runId,
       agentName: request.agentName,
       owner: request.owner,
+      startedBy,
       callIds: approvals.map((review) => review.approval.callId),
     });
   }
@@ -1073,7 +1095,14 @@ export function createResume(context: ResumeContext) {
         break;
       }
       try {
-        const resolved = await bureau.reviews.resolve(resolutionFor(entry, review, request.owner));
+        const resolved = await bureau.reviews.resolve({
+          ...resolutionFor(entry, review, request.owner),
+          // An approval a review policy protects is decided through `bureau.reviews.resolve`, which
+          // shows the reviewer what the policy says; without a reviewer it is refused here.
+          ...(bureau.internals.reviewPolicy?.matches(review) === true
+            ? {}
+            : { reviewer: request.principal }),
+        });
         outcomes.push({
           interruptId: entry.interruptId,
           outcome: resolved.superseded === true ? 'superseded' : 'applied',

@@ -22,6 +22,7 @@ import type {
 import type { RegistryAgnosticEngine } from '@lostgradient/weft';
 
 import type { GoalState } from './goal-state';
+import type { RunStarter } from './run-starter';
 import type { GoalValidatorSource } from './goal-validator-catalog';
 import type { GoalConfigurationIssue } from './goal-validator-configuration';
 import type { DurableEventHistoryRead, DurableEventHistorySubscribe } from './bureau-types/common';
@@ -77,6 +78,11 @@ export interface BureauGoalRequest<TName extends string = string> {
   readonly requireDeterministicValidation?: boolean | undefined;
   /** The principal that owns the goal; every later call is checked against it. */
   readonly principal?: string | undefined;
+  /**
+   * How the goal is made, when a person does not make it ({@link RunStarter}). The goal keeps it,
+   * and each of its attempts' runs carries it.
+   */
+  readonly startedBy?: RunStarter | undefined;
   /**
    * Makes `create` idempotent: the same request under the same id answers
    * `existing`, a different one answers `conflict`. Minted when omitted.
@@ -391,6 +397,11 @@ export interface BureauGoalUpdateRequest<TName extends string = string> {
    * nobody can name leaves those attempts not fully known.
    */
   readonly editedBy?: string | undefined;
+  /**
+   * How the change is made, when a person does not make it ({@link RunStarter}). A goal it changes
+   * keeps it, whoever changes the goal afterward, and each attempt opened from then on carries it.
+   */
+  readonly startedBy?: RunStarter | undefined;
 }
 
 /** Why `update()` refused a request. Nothing was written. */

@@ -62,6 +62,7 @@ import {
 import { createSkillRecordSnapshotHook, createUnavailableToolbox } from '../skill-step-metadata';
 import { defaultBureauAgentName, withDefaultToolboxRequestContext } from '../run-request-context';
 import { holdGenerateToModelPolicy } from '../code-agent-model-policy';
+import { withApprovalLifetime } from '../approval-authority';
 import { ownerOrLocal } from '../owner-of-record';
 import { serializeUnknownError } from '../serialization';
 import { cloneToolbox, withAddedTools, withToolboxLayer } from '../toolbox-additions';
@@ -124,10 +125,13 @@ export function createRunRuntimeSeam(core: CompositionCore, peers: RunRuntimePee
   /** {@link RuntimeComposition.withChatPermission}. */
   function governedByChat(toolbox: BureauToolbox, runId: string): BureauToolbox {
     const read = dependencies.permissionModeOfRun;
+    const lifetimeOf = dependencies.approvalLifetimeOfRun;
+    const timed =
+      lifetimeOf === undefined ? toolbox : withApprovalLifetime(toolbox, () => lifetimeOf(runId));
     return read === undefined
-      ? toolbox
+      ? timed
       : withChatPermission(
-          toolbox,
+          timed,
           () => read(runId),
           // A chat whose mode cannot be read holds its runs to `read-only`: say so, once per call.
           (error) =>

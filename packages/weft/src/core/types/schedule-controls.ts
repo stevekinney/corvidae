@@ -55,6 +55,25 @@ export interface ScheduleMissedFire {
 export const SCHEDULE_MISSED_FIRE_LIMIT = 100;
 
 /**
+ * Options for {@link Engine.triggerSchedule}.
+ *
+ * @example
+ * ```ts
+ * import type { ScheduleTriggerOptions } from '@lostgradient/weft';
+ *
+ * const options: ScheduleTriggerOptions = { tags: ['asked-for-by:support'] };
+ * void options;
+ * ```
+ */
+export interface ScheduleTriggerOptions {
+  /**
+   * Tags the run starts with, besides the one every run of a schedule has. They are written with the
+   * run, so a run that exists has them; a run that is queued keeps them until it starts.
+   */
+  readonly tags?: readonly string[] | undefined;
+}
+
+/**
  * What {@link Engine.triggerSchedule} did with the run it was asked for, under the schedule's
  * overlap policy: it `started` a run (`workflowId`), `queued` one behind the current run
  * (`workflowId` is the id it will start under), or `skipped` it because a run was still going and

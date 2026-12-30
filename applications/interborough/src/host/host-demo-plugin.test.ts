@@ -1,3 +1,4 @@
+import { principalFromUnauthenticatedLocal } from '@lostgradient/backchannel';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -477,6 +478,7 @@ describe('the demo agents through session runs', () => {
       id: review.id,
       decision: 'approve',
       principal: 'anonymous:local',
+      reviewer: principalFromUnauthenticatedLocal(),
     });
     expect(resolved).toMatchObject({ id: review.id, kind: 'tool-approval', decision: 'approve' });
     expect(host.bureau.reviews.list()).toEqual([]);

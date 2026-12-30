@@ -154,7 +154,7 @@ export const listSchedulesOperation = defineOperation({
       ...page,
       items: page.items.map((schedule) => ({
         ...schedule,
-        queuedRuns: schedule.queuedRuns.map((run) => ({ ...run })),
+        queuedRuns: schedule.queuedRuns.map(({ tags: _tags, ...run }) => run),
       })),
     };
   },

@@ -5,10 +5,12 @@ import { MemoryStorage } from '@lostgradient/storage';
 import { Engine } from '../../core/engine.ts';
 import { workflow } from '../../core/types.ts';
 import { handleRequestAsLocalUser as handleRequest } from '../local-user-request.test-support.ts';
+import { getScheduleOperation, getScheduleRestBinding } from './get-schedule.ts';
 import {
   listScheduleMissedFiresOperation,
   listScheduleMissedFiresRestBinding,
 } from './list-schedule-missed-fires.ts';
+import { listSchedulesOperation, listSchedulesRestBinding } from './list-schedules.ts';
 import { skipNextScheduleOperation, skipNextScheduleRestBinding } from './skip-next-schedule.ts';
 import { triggerScheduleOperation, triggerScheduleRestBinding } from './trigger-schedule.ts';
 import { unskipScheduleOperation, unskipScheduleRestBinding } from './unskip-schedule.ts';
@@ -21,12 +23,16 @@ const registry = createOperationRegistry([
   unskipScheduleOperation,
   triggerScheduleOperation,
   listScheduleMissedFiresOperation,
+  getScheduleOperation,
+  listSchedulesOperation,
 ]);
 const bindings = [
   skipNextScheduleRestBinding,
   unskipScheduleRestBinding,
   triggerScheduleRestBinding,
   listScheduleMissedFiresRestBinding,
+  getScheduleRestBinding,
+  listSchedulesRestBinding,
 ];
 
 async function summaryOf(engine: Engine, id: string) {
@@ -80,6 +86,27 @@ describe('the schedule control operations', () => {
   afterEach(() => {
     engine?.[Symbol.dispose]();
     engine = undefined;
+  });
+
+  it('reads a queued run without the tags it was asked for with', async () => {
+    engine = createEngine();
+    engine.register(
+      workflow({ name: 'held' }).execute(async function* (ctx) {
+        yield* ctx.waitForSignal('release');
+      }),
+    );
+    await engine.schedule('held', null, '0 * * * *', { id: 'hourly', overlap: 'queue' });
+    await engine.triggerSchedule('hourly');
+    await engine.triggerSchedule('hourly', { tags: ['asked-for-by:support'] });
+    const { queuedRuns } = await summaryOf(engine, 'hourly');
+    expect(queuedRuns).toMatchObject([{ manual: true, tags: ['asked-for-by:support'] }]);
+
+    for (const path of ['/v1/schedules/hourly', '/v1/schedules']) {
+      const answered = await get(engine, path);
+      const body = await answered.text();
+      expect(body).toContain(queuedRuns[0]!.workflowId);
+      expect(body).not.toContain('asked-for-by');
+    }
   });
 
   it('skips the next run and answers 204, also for a paused schedule, then 409 for a cancelled one and 404 for a missing one', async () => {

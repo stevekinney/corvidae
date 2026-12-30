@@ -14,7 +14,17 @@ import {
 } from '@lostgradient/backchannel';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { createTool, createToolbox, type Toolbox } from 'armorer';
-import { describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it } from 'bun:test';
+import type { ApprovalAuthority } from '../approval-authority.ts';
+import {
+  approvalOf,
+  type ApprovalWorld,
+  askForChild,
+  createApprovalWorld,
+  DAY,
+  memberOf,
+  serveCallers,
+} from '../testing/expired-reviews.test-support.ts';
 import { workspaceConformanceLedger } from './workspace-conformance-ledger.test-support.ts';
 import { z } from 'zod';
 
@@ -59,6 +69,12 @@ const authentication = {
   resolveApiKeyPrincipal: async (key: string) =>
     key === API_KEY ? principalFromApiKey({ subject: 'tester', scopes: [] }) : null,
   auditSink: silent,
+};
+
+/** Who a decision of the tester's key is made by: its owner string, and its verified principal. */
+const decidedByTester = {
+  principal: 'api-key:tester',
+  reviewer: expect.objectContaining({ method: 'api-key', subject: 'tester' }),
 };
 
 async function call(
@@ -562,7 +578,7 @@ describe('bureau.reviews.resolve', () => {
       receipt: 'applied',
     });
     expect(record).toEqual([
-      { id: 'approval:run-1:call-1', decision: 'approve', principal: 'api-key:tester' },
+      { id: 'approval:run-1:call-1', decision: 'approve', ...decidedByTester },
     ]);
   });
 
@@ -621,10 +637,10 @@ describe('bureau.reviews.resolve', () => {
       {
         id: 'approval:run-1:call-1',
         decision: 'approve',
-        principal: 'api-key:tester',
+        ...decidedByTester,
         decisionSurface: 'reviews',
       },
-      { id: 'approval:run-1:call-1', decision: 'deny', principal: 'api-key:tester' },
+      { id: 'approval:run-1:call-1', decision: 'deny', ...decidedByTester },
     ]);
   });
 
@@ -801,9 +817,9 @@ describe('bureau.reviews.resolve', () => {
     await call(handler, 'bureau.reviews.resolve', { id, decision: 'deny' });
 
     expect(record).toEqual([
-      { id, decision: 'approve', principal: 'api-key:tester', round: 2 },
-      { id, decision: 'deny', principal: 'api-key:tester', round: 0 },
-      { id, decision: 'deny', principal: 'api-key:tester' },
+      { id, decision: 'approve', ...decidedByTester, round: 2 },
+      { id, decision: 'deny', ...decidedByTester, round: 0 },
+      { id, decision: 'deny', ...decidedByTester },
     ]);
   });
 
@@ -1763,12 +1779,27 @@ describe('workspace privacy for reviews', () => {
 
       const pending = await call(control, 'bureau.reviews.list', {});
       expect(pending.result?.['reviews']).toEqual([expect.objectContaining(kept)]);
+      expect(pending.result?.['reviews']).not.toEqual([expect.objectContaining({ caller: {} })]);
 
       const [entry] = await engine.listReviews();
       if (entry === undefined) throw new Error('Expected the engine review');
       await engine.submitReview(entry.reviewId, { decision: 'approved', reviewer: 'alice' });
       const resolved = await call(control, 'bureau.reviews.list', { status: 'resolved' });
       expect(resolved.result?.['reviews']).toEqual([expect.objectContaining(kept)]);
+
+      // One whose run a caller began says so, waiting and decided.
+      await engine.start('release-notes', null, { tags: ['started-by:api-key'] });
+      let [asked] = await engine.listReviews({ status: 'pending' });
+      await waitForCondition(async () => {
+        [asked] = await engine.listReviews({ status: 'pending' });
+        return asked !== undefined;
+      }, 'the second engine review is parked');
+      const marked = { ...kept, id: asked!.reviewId, caller: {} };
+      const waiting = await call(control, 'bureau.reviews.list', {});
+      expect(waiting.result?.['reviews']).toEqual([expect.objectContaining(marked)]);
+      await engine.submitReview(asked!.reviewId, { decision: 'approved', reviewer: 'alice' });
+      const done = await call(control, 'bureau.reviews.list', { status: 'resolved' });
+      expect(done.result?.['reviews']).toContainEqual(expect.objectContaining(marked));
     } finally {
       await opened.dispose();
     }
@@ -1998,6 +2029,134 @@ describe('who reaches the human wait of a bureau.run() run, through a real Burea
       await run.result();
     } finally {
       await bureau.dispose();
+    }
+  });
+});
+
+describe('the approvals of a run an API key began', () => {
+  const owner = 'owner:admin';
+  const callers = {
+    // Each key owns the run, or its owner does, and neither reads its approval.
+    key: memberOf('service', { method: 'api-key', owner, actorKind: 'service' }),
+    'administrator-key': memberOf('admin', { method: 'api-key', owner, manages: true }),
+    member: memberOf('member'),
+    administrator: memberOf('other-admin', { manages: true }),
+    owner: memberOf('admin', { owner }),
+  };
+  const administrators: ApprovalAuthority = async (run) =>
+    run.startedBy === 'api-key'
+      ? {
+          mayAnswer: (principal) =>
+            principal.method !== 'unauthenticated' &&
+            principal.workspace?.capabilities.includes('workspace:manage') === true,
+          lifetimeMilliseconds: DAY,
+        }
+      : undefined;
+  const worlds: ApprovalWorld[] = [];
+  afterEach(async () => {
+    for (const world of worlds.splice(0)) await world.dispose();
+  });
+
+  async function openWorld(authority: ApprovalAuthority | undefined) {
+    const world = await createApprovalWorld({ authority });
+    worlds.push(world);
+    const bureau = await world.open();
+    return { world, bureau, served: serveCallers(bureau, callers) };
+  }
+
+  const idsOf = async (
+    served: ReturnType<typeof serveCallers>,
+    who: string,
+    status: 'pending' | 'resolved',
+  ): Promise<string[]> => {
+    const { result } = await served.rpc(who, 'bureau.reviews.list', { status });
+    expect(result.total).toBe(result.reviews.length);
+    return result.reviews.map((review: { id: string }) => review.id);
+  };
+
+  it('are listed, read and later found by the people who may answer, and by no one else', async () => {
+    const { bureau, served } = await openWorld(administrators);
+    const run = await bureau.tasks.start('payer', 'Charge it', {
+      principal: owner,
+      startedBy: 'api-key',
+    });
+    const { id } = await approvalOf(bureau, run.id);
+    const child = await askForChild(bureau, run.id);
+    const others = ['key', 'administrator-key', 'member', 'owner'] as const;
+
+    const listed = await idsOf(served, 'administrator', 'pending');
+    expect(new Set(listed)).toEqual(new Set([id, child.id]));
+    const read = await served.rpc('administrator', 'bureau.reviews.get', { id });
+    expect(read.result).toMatchObject({ id, caller: {}, approval: { mayRemember: false } });
+    for (const who of others) {
+      expect(await idsOf(served, who, 'pending'), who).toEqual([]);
+      for (const one of [id, child.id]) {
+        const refused = await served.rpc(who, 'bureau.reviews.get', { id: one });
+        expect(refused.error?.data?.httpStatus, who).toBe(404);
+      }
+    }
+
+    const remembered = await served.rpc('administrator', 'bureau.reviews.resolve', {
+      id,
+      decision: 'approve',
+      remember: true,
+    });
+    expect(remembered.error?.data?.httpStatus).toBe(422);
+    await served.rpc('administrator', 'bureau.reviews.resolve', { id, decision: 'approve' });
+
+    expect(await idsOf(served, 'administrator', 'resolved')).toEqual([id]);
+    const decided = await served.rpc('administrator', 'bureau.reviews.get', { id });
+    expect(decided.result).toMatchObject({ status: 'approved', caller: {} });
+    for (const who of others) {
+      expect(await idsOf(served, who, 'resolved'), who).toEqual([]);
+      const refused = await served.rpc(who, 'bureau.reviews.get', { id });
+      expect(refused.error?.data?.httpStatus, who).toBe(404);
+    }
+  });
+
+  it('are found once decided by the person who decided, when nobody may answer', async () => {
+    let closed = false;
+    const { bureau, served } = await openWorld(async (run) =>
+      closed ? 'closed' : administrators(run),
+    );
+    const run = await bureau.tasks.start('payer', 'Charge it', {
+      principal: owner,
+      startedBy: 'api-key',
+    });
+    const { id } = await approvalOf(bureau, run.id);
+    await served.rpc('administrator', 'bureau.reviews.resolve', { id, decision: 'approve' });
+    closed = true;
+
+    expect(await idsOf(served, 'administrator', 'resolved')).toEqual([id]);
+    expect(await idsOf(served, 'owner', 'resolved')).toEqual([]);
+    expect(await idsOf(served, 'key', 'resolved')).toEqual([]);
+    expect(await bureau.tasks.get(run.id)).toMatchObject({ status: 'completed' });
+  });
+
+  it('leave a person’s own approval with them, and out of a key’s reach', async () => {
+    const { bureau, served } = await openWorld(administrators);
+    const run = await bureau.tasks.start('payer', 'Charge it', { principal: owner });
+    const { id } = await approvalOf(bureau, run.id);
+
+    expect(await idsOf(served, 'owner', 'pending')).toEqual([id]);
+    const read = await served.rpc('owner', 'bureau.reviews.get', { id });
+    expect(read.result).not.toHaveProperty('caller');
+    for (const who of ['key', 'administrator-key', 'member', 'administrator']) {
+      expect(await idsOf(served, who, 'pending'), who).toEqual([]);
+    }
+  });
+
+  it('say that a caller began the run, for a run marked so, with or without the option', async () => {
+    const { bureau, served } = await openWorld(undefined);
+    for (const startedBy of ['api-key', 'a2a', undefined] as const) {
+      const run = await bureau.tasks.start('payer', 'Charge it', { principal: owner, startedBy });
+      const { id } = await approvalOf(bureau, run.id);
+      const pending = await served.rpc('owner', 'bureau.reviews.get', { id });
+      expect(pending.result?.caller).toEqual(startedBy === undefined ? undefined : {});
+      await served.rpc('owner', 'bureau.reviews.resolve', { id, decision: 'deny' });
+      const listed = await served.rpc('owner', 'bureau.reviews.list', { status: 'resolved' });
+      const done = listed.result.reviews.find((review: { id: string }) => review.id === id);
+      expect(done.caller).toEqual(startedBy === undefined ? undefined : {});
     }
   });
 });

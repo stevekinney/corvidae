@@ -88,6 +88,7 @@ import { mayAccessAgents } from '../agent-access.ts';
 import { bureauFaultOf } from '../bureau-fault-policy.ts';
 import type { BureauScope } from '../bureau-scopes.ts';
 import { ownerOfPrincipal, type BureauOwnershipHost } from '../owner-predicate.ts';
+import { type SaysHowRunsBegin, starterOf } from '../../run-starter.ts';
 import {
   agentOverridesOutputSchema,
   auditOverrideWrite,
@@ -145,29 +146,30 @@ export interface AgentDefinitionAuditDetail {
 export type BureauAgentDefinitionsOperationHost = BureauOwnershipHost &
   ModelVisibilityHost & {
     readonly agentDefinitions: {
-      readonly agents: Pick<
-        BureauAgents<AgentDefinitions>,
-        | 'list'
-        | 'detail'
-        | 'tools'
-        | 'revisions'
-        | 'versions'
-        | 'overrides'
-        | 'create'
-        | 'update'
-        | 'addReference'
-        | 'rename'
-        | 'delete'
-        | 'duplicate'
-        | 'try'
-        | 'disable'
-        | 'canDisable'
-        | 'enable'
+      readonly agents: SaysHowRunsBegin<
+        Pick<
+          BureauAgents<AgentDefinitions>,
+          | 'list'
+          | 'detail'
+          | 'tools'
+          | 'revisions'
+          | 'versions'
+          | 'overrides'
+          | 'create'
+          | 'update'
+          | 'addReference'
+          | 'rename'
+          | 'delete'
+          | 'duplicate'
+          | 'try'
+          | 'disable'
+          | 'canDisable'
+          | 'enable'
+        >,
+        'try'
       >;
-      /** Whether the `a2a` allowlist of `createBureauHandler` names the code-defined agent `id`. */
-      readonly optsCodeAgentIntoA2A: (id: string) => boolean;
-      /** What the `a2a.agents` setting says about the agent `id`: `true`, `false`, or `undefined` where it names none. */
-      readonly a2aOverride: (id: string) => boolean | undefined;
+      /** Whether an agent that can run answers over A2A (`a2a-opt-in.ts`). */
+      readonly optsIntoA2A: (listing: AgentListing) => boolean;
       /** The rows of the deployment's model catalog, as the catalog holds them. */
       readonly models: () => readonly BackendDescriptor[];
       /** Appends to the durable audit trail; resolves without writing when the Bureau keeps none. */
@@ -485,12 +487,9 @@ function problemView(problem: NonNullable<AgentListing['problem']>) {
 function listingView(host: BureauAgentDefinitionsOperationHost, listing: AgentListing) {
   // An unavailable or disabled agent answers nobody, A2A callers included.
   const a2a =
-    listing.state === 'unavailable' || listing.state === 'disabled'
-      ? false
-      : (host.agentDefinitions.a2aOverride(listing.id) ??
-        (listing.source === 'code'
-          ? host.agentDefinitions.optsCodeAgentIntoA2A(listing.id)
-          : listing.a2a));
+    listing.state !== 'unavailable' &&
+    listing.state !== 'disabled' &&
+    host.agentDefinitions.optsIntoA2A(listing);
   return {
     id: listing.id,
     source: listing.source,
@@ -1638,11 +1637,10 @@ export const agentsTryOperation = defineOperation<
           `The definition cannot be used: model: ${error.message}`,
         );
       });
-      return await definitions.agents.try(
-        definitionOf(input.definition),
-        input.message,
-        owner === undefined ? {} : { principal: owner },
-      );
+      return await definitions.agents.try(definitionOf(input.definition), input.message, {
+        ...(owner === undefined ? {} : { principal: owner }),
+        startedBy: starterOf(principal),
+      });
     } catch (error) {
       return tryFaultOf(error);
     }
