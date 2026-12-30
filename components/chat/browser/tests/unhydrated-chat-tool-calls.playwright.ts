@@ -46,7 +46,7 @@ function fold(page: Page, name: Fold): { trigger: Locator; region: Locator } {
 }
 
 /** `toBeHidden` misreads content `::details-content` skips in some engines, so the browser is asked. */
-async function expectDrawn(region: Locator, drawn: boolean, message?: string): Promise<void> {
+async function expectDrawn(region: Locator, drawn: boolean, message = ''): Promise<void> {
   const visible = () => region.evaluate((element) => element.checkVisibility());
   await expect.poll(visible, { message }).toBe(drawn);
 }
@@ -335,14 +335,15 @@ test.describe('through hydration', () => {
           await server.hydrate(2);
           expect(await places(page)).toEqual(before);
         }
-        for (const step of [
+        const steps: [keyof Calls, ...string[]][] = [
           // The list's own tool again, which grows the open list.
           ['add', 'read-4', 'success', 'read_file'],
           ['add', 'later-1', 'pending'],
           ['settle', 'later-1', 'success'],
           ['add', 'later-2', 'pending'],
           ['settle', 'later-2', 'error'],
-        ] as const) {
+        ];
+        for (const step of steps) {
           await change(page, ...step);
           for (const name of ['run', 'call', 'list'] as const) {
             await expectDrawn(fold(page, name).region, true, `${name} after ${step.join(' ')}`);

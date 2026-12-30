@@ -13,6 +13,7 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import {
+    drawsWhenFolded,
     hydratedHiddenAttribute,
     mountedDisclosureContent,
     nativeDisclosure,
@@ -720,9 +721,10 @@
     {const rowBadged = $derived(
       restrained && waitingStatuses.has(summary.problemStatuses[problemIndex]!),
     )}
-    {#if !(rowBadged && groupOpen)}
+    {#if drawsWhenFolded(rowBadged && groupOpen)}
       <span
         class="chat-tool-call-summary-segment"
+        data-folded-only={rowBadged || undefined}
         data-problem
         data-tone={rowBadged
           ? 'muted'
@@ -794,8 +796,8 @@
         {/if}
         <!-- Open, the row says what is running: a restrained header never says the same sentence
                twice. -->
-        {#if !(restrained && groupOpen)}
-          <span class="chat-tool-call-running" dir="auto"
+        {#if drawsWhenFolded(restrained && groupOpen)}
+          <span class="chat-tool-call-running" data-folded-only={restrained || undefined} dir="auto"
             >{runningLive ? runningStepTitle(runningRow.prose ?? '') : runningRow.prose}</span
           >
         {/if}
@@ -805,9 +807,11 @@
             >{words.stepPosition(runningPosition, pairs.length)}</span
           >
         {/if}
-        {#if runningElapsed !== undefined && !(groupOpen && runningRow.inlineDuration)}
-          <span class="chat-tool-call-summary-duration" data-elapsed
-            >{formatToolCallElapsed(runningElapsed)}</span
+        {#if runningElapsed !== undefined && drawsWhenFolded(groupOpen && runningRow.inlineDuration)}
+          <span
+            class="chat-tool-call-summary-duration"
+            data-folded-only={runningRow.inlineDuration || undefined}
+            data-elapsed>{formatToolCallElapsed(runningElapsed)}</span
           >
         {/if}
       {:else}
@@ -815,22 +819,34 @@
                space without punctuation that makes the status look like part of the count. -->
         <span class="chat-tool-call-summary-count">{countText}</span>
         {@render outcomes()}
-        {#if summary.description && showDescription && !(restrained && groupOpen && failedCount === 0)}
-          <span class="chat-tool-call-summary-description" dir="auto">{summary.description}</span>
+        {const descriptionFolds = $derived(restrained && failedCount === 0)}
+        {#if summary.description && showDescription && drawsWhenFolded(descriptionFolds && groupOpen)}
+          <span
+            class="chat-tool-call-summary-description"
+            data-folded-only={descriptionFolds || undefined}
+            dir="auto">{summary.description}</span
+          >
         {/if}
-        {#if restrained && !groupOpen && foldedResult}
-          <span class="chat-tool-call-summary-result" dir="auto">→ {foldedResult}</span>
+        {#if restrained && drawsWhenFolded(groupOpen) && foldedResult}
+          <span class="chat-tool-call-summary-result" data-folded-only dir="auto"
+            >→ {foldedResult}</span
+          >
         {/if}
         <!-- The tool name is run machinery: the collapsed summary shows it only as the repeated
                rollup's identity ("lookup_order ×20"); the expanded row keeps the name. -->
-        {#if rollupLine && !groupOpen}
-          <code class="chat-tool-call-summary-tools">{summary.tools}</code>
+        {#if rollupLine && drawsWhenFolded(groupOpen)}
+          <code class="chat-tool-call-summary-tools" data-folded-only>{summary.tools}</code>
         {/if}
-        {#if restrained && !groupOpen && foldedStatus}
-          <Badge variant="neutral" size="sm">{foldedStatus}</Badge>
+        {#if restrained && drawsWhenFolded(groupOpen) && foldedStatus}
+          <Badge variant="neutral" size="sm" data-folded-only>{foldedStatus}</Badge>
         {/if}
-        {#if summaryDuration && !(groupOpen && (rollupLine || (timedRows.length === 1 && timedRows[0]?.inlineDuration)))}
-          <span class="chat-tool-call-summary-duration"
+        {const durationFolds = $derived(
+          rollupLine || (timedRows.length === 1 && Boolean(timedRows[0]?.inlineDuration)),
+        )}
+        {#if summaryDuration && drawsWhenFolded(durationFolds && groupOpen)}
+          <span
+            class="chat-tool-call-summary-duration"
+            data-folded-only={durationFolds || undefined}
             >{whollyRepeatedSummary ? repeatedSummaryDuration : summaryDuration}</span
           >
         {/if}
@@ -1356,6 +1372,11 @@
 
   /* Short repeated-work metadata stays intrinsic, while an unusually long connector identifier
    * can yield and ellipsize instead of forcing the summary beyond its container. */
+  /* Only the server draws these in an open run, so a run closed with no script still says them. */
+  .chat-tool-call-timeline :global(details[open] > summary [data-folded-only]) {
+    display: none;
+  }
+
   .chat-tool-call-summary-tools {
     flex: 1 1 0;
     margin-inline-start: var(--cinder-space-1);

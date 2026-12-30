@@ -53,6 +53,14 @@ export function hydratedHiddenAttribute(open: boolean): true | undefined {
 }
 
 /**
+ * Whether to draw what a summary says only while its disclosure is folded. The server draws it even
+ * open, for the stylesheet to hide, so that closing the disclosure with no script shows it.
+ */
+export function drawsWhenFolded(open: boolean): boolean {
+  return !BROWSER || !open;
+}
+
+/**
  * For content a closed disclosure leaves unmounted in the browser. The server draws all of it, so a
  * page with no script has something to open, and hydration keeps what the server drew. Call it while
  * the component initializes, with the element ids of that content: the server HTML is still in the

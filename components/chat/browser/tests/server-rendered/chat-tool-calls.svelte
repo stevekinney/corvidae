@@ -6,7 +6,6 @@
 <script lang="ts">
   import {
     appendMessages,
-    appendUserMessage,
     Chat,
     createConversation,
     type ChatAdapter,
@@ -64,14 +63,23 @@
   let added = $state<{ id: string; name: string; outcome: Outcome }[]>([]);
   let replies = $state(0);
 
+  /** Ids that stay put as calls arrive, as a real transcript's do: a new id remounts its row. */
+  function numbered(part: string) {
+    let next = 0;
+    return { randomId: () => `${part}-${next++}` };
+  }
+
   const conversation = $derived.by(() => {
     const before = appendMessages(
-      appendUserMessage(createConversation({ id: 'chat-tool-calls' }), 'Where is order 4471?'),
+      createConversation({ id: 'chat-tool-calls' }),
+      { role: 'user', content: 'Where is order 4471?' },
       { role: 'assistant', content: paragraph },
       { role: 'assistant', content: paragraph },
+      numbered('before'),
     );
     const firstRun = appendMessages(
-      appendUserMessage(before, 'Check the order.'),
+      before,
+      { role: 'user', content: 'Check the order.' },
       ...exchange('lookup', 'lookup_order', 'success'),
       ...exchange('inspect', 'open_record', 'success'),
       ...exchange('read-1', 'read_file', 'success'),
@@ -81,21 +89,19 @@
         exchange(`early-${index}`, `check_${index}`, 'success'),
       ).flat(),
       ...added.flatMap(({ id, name, outcome }) => exchange(id, name, outcome)),
-    );
-    const secondRun = appendMessages(
-      appendUserMessage(
-        appendMessages(firstRun, { role: 'assistant', content: paragraph }),
-        'Ship it again.',
-      ),
-      ...exchange('ship', 'ship_order', 'error'),
+      numbered('first-run'),
     );
     return appendMessages(
-      secondRun,
+      firstRun,
+      { role: 'assistant', content: paragraph },
+      { role: 'user', content: 'Ship it again.' },
+      ...exchange('ship', 'ship_order', 'error'),
       { role: 'assistant', content: paragraph },
       ...Array.from({ length: replies }, () => ({
         role: 'assistant' as const,
         content: paragraph,
       })),
+      numbered('after'),
     );
   });
 
