@@ -1,7 +1,7 @@
 {
   "issue": "COR-3669",
   "branch": "steve/cor-3669-worker-model-step",
-  "checkedAt": "eab1e40d486f1a0512812e7cb7556a78d798ba39",
+  "checkedAt": "fc57ca059e31324c456667b7dd2f139e07afdf96",
   "briefVersion": "4cffcb30e329",
   "status": "READY",
   "criteria": [
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "worker-model-step.test.ts, \"before a dispatch\", one test per row, exit 0"
+      "evidence": "worker-model-step.test.ts, \"before a dispatch\", one test per row, and worker-model-step-endings.test.ts, \"each check before a step is sent\" and \"a run that an API key or an A2A caller sets off\", exit 0"
     },
     {
       "id": "AC4",
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "worker-model-step.test.ts, \"a step asked for again\", exit 0"
+      "evidence": "worker-model-step.test.ts, \"a step asked for again\", and worker-model-step-endings.test.ts, \"a restart takes the request that was sent\", exit 0"
     },
     {
       "id": "AC7",
@@ -63,7 +63,7 @@
     {
       "id": "AC12",
       "status": "met-on-branch",
-      "evidence": "worker-model-step.test.ts, \"nothing of a step stays once its chat is deleted\", at the host. Retention is tested in Bureau and not at the host: packages/bureau/src/model-workflow.test.ts, \"go when retention removes its task, which leaves the run's own workflow\". Exit 0"
+      "evidence": "worker-model-step.test.ts, \"nothing of a step stays once its chat is deleted\", and worker-model-step-endings.test.ts, \"a task whose time is over keeps nothing of its steps\", after a restart and for a child run, and \"nothing of a step stays once its chat is deleted\", all at the host, exit 0"
     },
     {
       "id": "AC13",
