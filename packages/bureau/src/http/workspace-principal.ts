@@ -20,6 +20,7 @@ export type WorkspaceMembershipOptions = {
   /**
    * Resolve an opaque owner for durable execution and explicit shares; absent denies these
    * admissions. `null` says the owner is gone, and `undefined` that the directory cannot say.
+   * A lookup must settle, since what asks it waits: a directory that can hang sets its own limit.
    */
   readonly resolveOwnerMembership?:
     ((owner: string) => Promise<WorkspaceMembership | null | undefined>) | undefined;
