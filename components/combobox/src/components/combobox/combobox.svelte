@@ -926,7 +926,7 @@
     bind:this={listboxElement}
     id={listboxId}
     role="listbox"
-    class="cinder-combobox__listbox"
+    class="cinder-combobox__listbox cinder-anchored-scroller"
     aria-label={label ?? (ariaLabel?.trim() || undefined)}
     hidden={filteredOptions.length === 0 || undefined}
   >
@@ -1186,7 +1186,11 @@
       widthMode="match-anchor"
       {sheetBelow}
       portalScopeClass={classNames('cinder-combobox', className)}
-      class="cinder-combobox__panel"
+      class={classNames(
+        'cinder-combobox__panel cinder-anchored-fits-space',
+        // A picker is filtered from inside its panel, so its trigger may be covered.
+        isPicker && 'cinder-anchored-covers-when-cramped',
+      )}
       onExitComplete={() => {
         panelMounted = false;
       }}

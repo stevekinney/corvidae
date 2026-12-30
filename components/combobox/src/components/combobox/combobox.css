@@ -251,6 +251,25 @@
     max-block-size: min(28rem, calc(100vh - var(--cinder-space-8)));
   }
 
+  /* Beside its field the panel is capped at the room there, never below one option and what stands
+     around the list, so the screen's height does not cap the content a second time. */
+  .cinder-combobox__panel.cinder-popover:not([data-cinder-sheet]) .cinder-combobox__content {
+    max-block-size: 28rem;
+  }
+
+  /* Above a field with no room, the options stand next to the field and the footer passes the
+     edge of the screen instead of them. */
+  .cinder-combobox__panel.cinder-popover[data-cinder-cramped][data-cinder-placement^='top']:not(
+      .cinder-anchored-covers-when-cramped
+    )
+    .cinder-combobox__footer {
+    order: -1;
+    margin-block: 0 var(--cinder-space-1);
+    padding-block: var(--cinder-space-1) var(--cinder-space-2);
+    border-block-start: none;
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
   /* Keep the anchored panel's inline cap and clear the docked sheet's bottom safe area. */
   .cinder-combobox__panel.cinder-popover[data-cinder-sheet='docked'] {
     /* The anchored panel's inline cap would otherwise outrank the sheet's `max-width: none` and
