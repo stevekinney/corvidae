@@ -1,3 +1,4 @@
+import { quietFor } from "@lostgradient/testing/wait-until";
 import { expect, test } from "bun:test";
 import { watch } from "node:fs";
 import {
@@ -104,6 +105,10 @@ test("P09: filesystem entry add, rename, and delete publish on one listener", as
     expect(failures).toEqual([]);
     expect((await fetch(new URL("/alpha", address))).status).toBe(404);
     expect(await (await fetch(new URL("/beta", address))).text()).toBe("alpha");
+    // Bun's `fs.watch` drops an event that repeats the one before it within about a millisecond,
+    // and deleting `beta.ts` repeats the "rename beta.ts" that renaming to it just raised. Without
+    // this pause the delete is never reported. The development server polls for the same reason.
+    await quietFor(10);
     const deleteGeneration = generation + 1;
     const deleteChange = waitForGeneration(deleteGeneration);
     await rm(betaPath);
