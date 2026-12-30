@@ -20,6 +20,18 @@ const FRAME_MS = 16;
  */
 const OWNS_ITS_DRAG = '[draggable="true"], input[type="range"], audio, video';
 
+/*
+ * Which presses the scroller owns, by what is under way when one arrives:
+ *
+ * - Nothing: a mouse press is followed, unless it lands on what drags itself (`OWNS_ITS_DRAG`).
+ *   Past the threshold the scroller takes the pointer and the drag is its own.
+ * - Something inside takes the pointer before then, as a widget does that drags itself: the press
+ *   is let go, and nothing moves under it.
+ * - A drag: the scroller holds the pointer until the release.
+ * - A glide: a press stops it. Let go, or taken from inside, without a drag, the row goes on to the
+ *   place it was heading for, where there are places to rest.
+ */
+
 /**
  * Fine-pointer (mouse) drag-to-scroll for a native scroll container along a
  * single axis, in the house attachment style of `useResizeObserver`:
@@ -73,6 +85,9 @@ export function useDragScroll(
     let rafId: number | null = null;
     let lastFrameTime = 0;
     let originalSnapType = '';
+    let snapSuppressed = false;
+    /** Where a released drag was heading when the press being followed stopped it. */
+    let stoppedGlide: number | null = null;
     let dragSuppressTimer: ReturnType<typeof setTimeout> | null = null;
 
     function tick(now: number): void {
@@ -120,11 +135,14 @@ export function useDragScroll(
     }
 
     function suppressSnapType(): void {
-      originalSnapType = node.style.scrollSnapType;
+      // Saved once: a press during a glide would otherwise save the `none` set for it.
+      if (!snapSuppressed) originalSnapType = node.style.scrollSnapType;
+      snapSuppressed = true;
       node.style.scrollSnapType = 'none';
     }
 
     function restoreSnapType(): void {
+      snapSuppressed = false;
       node.style.scrollSnapType = originalSnapType;
     }
 
@@ -236,24 +254,48 @@ export function useDragScroll(
       velocity = 0;
     }
 
-    function onPointerUp(event: PointerEvent): void {
-      if (event.pointerId !== pointerId) return;
+    function stopFollowing(): void {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
+      pointerId = null;
+      releaseDraggables();
+    }
+
+    /** Ends a press that never became a drag. */
+    function letGo(): void {
+      stopFollowing();
+      const heading = stoppedGlide;
+      const snapPositions = heading === null ? [] : (getSnapPositions?.() ?? []);
+      const resting = heading === null ? null : snapSelect(heading, snapPositions);
+      if (resting !== null) {
+        // The ticker is still running, and settles the row there.
+        target = resting;
+        return;
+      }
+      stopTicker();
+      node.removeAttribute('data-cinder-dragging');
+      restoreSnapType();
+    }
+
+    // A widget that drags itself captures the pointer, often in a handler that runs after ours.
+    function onGotPointerCapture(event: PointerEvent): void {
+      if (event.pointerId !== pointerId || dragged || event.target === node) return;
+      letGo();
+    }
+
+    function onPointerUp(event: PointerEvent): void {
+      if (event.pointerId !== pointerId) return;
       if ('releasePointerCapture' in node && node.hasPointerCapture(event.pointerId)) {
         node.releasePointerCapture(event.pointerId);
       }
-      pointerId = null;
-      releaseDraggables();
 
       if (!dragged) {
-        stopTicker();
-        node.removeAttribute('data-cinder-dragging');
-        restoreSnapType();
+        letGo();
         return;
       }
 
+      stopFollowing();
       suppressNextClick();
       land(releaseVelocity(event.timeStamp));
       // The ticker (already running) carries the release through to settle.
@@ -263,6 +305,9 @@ export function useDragScroll(
       if (event.pointerType !== 'mouse') return;
       if (!enabled()) return;
       if (event.target instanceof Element && event.target.closest(OWNS_ITS_DRAG)) return;
+      // Still ticking: a released drag has not arrived yet.
+      if (rafId === null) stoppedGlide = null;
+      else stoppedGlide = velocity === 0 ? target : project(target, velocity, DRAG_FRICTION);
       pointerId = event.pointerId;
       heldButtons = event.buttons;
       startClientPosition = event[clientAxisProperty];
@@ -288,11 +333,13 @@ export function useDragScroll(
 
     node.addEventListener('dragstart', onDragStart);
     node.addEventListener('pointerdown', onPointerDown);
+    node.addEventListener('gotpointercapture', onGotPointerCapture);
     node.addEventListener('click', onClickCapture, { capture: true });
 
     return () => {
       node.removeEventListener('dragstart', onDragStart);
       node.removeEventListener('pointerdown', onPointerDown);
+      node.removeEventListener('gotpointercapture', onGotPointerCapture);
       node.removeEventListener('click', onClickCapture, { capture: true });
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);

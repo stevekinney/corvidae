@@ -617,6 +617,84 @@ for (const [id, typedEarly, typedLater, what] of [
   });
 }
 
+// A served date with one part taken out before the script keeps the other two: typed back, the date
+// sent is the one typing the same keys after mount gives.
+for (const [part, steps, typed] of [
+  ['month', 0, '07'],
+  ['day', 1, '09'],
+  ['year', 2, '2027'],
+] as const) {
+  test(`a served date keeps its other parts when the ${part} is taken out early`, async ({
+    page,
+  }) => {
+    const run = async (tab: Page, early: boolean) => {
+      const { posts, form, release } = await open(tab, 'date');
+      const date = firstInput(form);
+      if (!early) {
+        release();
+        await ready(tab, form);
+      }
+      await date.focus();
+      for (let step = 0; step < steps; step += 1) await tab.keyboard.press('ArrowRight');
+      await tab.keyboard.press('Backspace');
+      if (early) {
+        release();
+        await ready(tab, form);
+        await expect(date).toBeFocused();
+      }
+      await tab.keyboard.type(typed);
+      const value = await date.inputValue();
+      await submitOf(form).press('Enter');
+      await expect.poll(() => posts.length).toBe(1);
+      return { value, sent: sentOf(posts) };
+    };
+    const after = await page.context().newPage();
+    const reference = await run(after, false);
+    await after.close();
+    expect(await run(page, true)).toEqual(reference);
+  });
+}
+
+// A whole date typed into a blank field before the script reaches whoever holds the value.
+for (const [name, field, shows] of [
+  ['bound', '#bound-date', (date: string) => date],
+  ['controlled', '#controlled-date', (date: string) => date],
+  ['hosted', '#hosted-date input[type="date"]', (date: string) => JSON.stringify({ v: date })],
+] as const) {
+  test(`a whole date typed early into a ${name} field is its value, said once`, async ({
+    page,
+  }) => {
+    const { form, release } = await open(page, 'date');
+    const date = page.locator(field);
+    await date.focus();
+    await page.keyboard.type('12252026');
+    const typed = await date.inputValue();
+    release();
+    await ready(page, form);
+    await expect(date).toHaveValue(typed);
+    // WebKit here takes no keys, so there nothing was typed and nothing is said.
+    await expect(page.getByTestId(name)).toHaveText(typed ? shows(typed) : '');
+  });
+}
+
+test('a half-typed date stays half typed, and a controlled date wins over an early one', async ({
+  page,
+}) => {
+  const { form, release } = await open(page, 'date');
+  await page.locator('#kept-date').focus();
+  await page.keyboard.type('12252026');
+  const bound = page.locator('#bound-date');
+  await bound.focus();
+  await page.keyboard.type('12');
+  const half = () => bound.evaluate((input: HTMLInputElement) => input.validity.badInput);
+  const before = await half();
+  release();
+  await ready(page, form);
+  expect(await half()).toBe(before);
+  await expect(page.getByTestId('bound')).toHaveText('');
+  await expect(page.locator('#kept-date')).toHaveValue('2026-01-02');
+});
+
 /** Leaves the page and comes back to it, where the browser fills the form in again. */
 async function goBackTo(page: Page, form: Locator): Promise<void> {
   await page.goto(`${URL_OF_PAGE}/elsewhere`);

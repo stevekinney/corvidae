@@ -5,7 +5,7 @@
 <script lang="ts">
   import type { InputProps } from './input.types.ts';
 
-  import { untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
 
   import { resolveFieldControl } from '@lostgradient/foundation/_internal/field-control.ts';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
@@ -103,9 +103,24 @@
   const resolvedDisabled = $derived(field.disabled);
 
   const isNativeDateInput = $derived(type === 'date');
+  // A served date with a part taken out before the script. Hydration drops a served `value` unless
+  // told of a `defaultValue`, and dropping it, or writing the blank value back, costs Firefox the
+  // other parts. Setting the same default again costs nothing.
+  const heldDefault = untrack(() => {
+    const served = typeof document === 'undefined' ? null : document.getElementById(id);
+    return served instanceof HTMLInputElement &&
+      served.type === 'date' &&
+      served.validity.badInput &&
+      served.defaultValue !== ''
+      ? served.defaultValue
+      : undefined;
+  });
   // A blank date gets no `value` at all. Writing one, or removing a served `value=""` as hydration
   // does, throws away the segments of a date half typed, which has no value of its own to restore.
-  const valueAttribute = $derived(isNativeDateInput && !value ? {} : { value });
+  const valueAttribute = $derived({
+    ...(isNativeDateInput && !value ? {} : { value }),
+    ...(heldDefault === undefined ? {} : { defaultValue: heldDefault }),
+  });
   const hasUnits = $derived(units !== undefined && units.length > 0);
   const rendersNativeDateIcon = $derived(isNativeDateInput && !trailing && !hasUnits);
   const hasTrailing = $derived(!!trailing || hasUnits || isNativeDateInput);
@@ -164,6 +179,18 @@
         resetSyncTimeout = undefined;
       }
     };
+  });
+
+  // A whole date typed into the server's blank field before the script ran is on screen and nowhere
+  // else: it is reported as typing it would be. Asked a tick after mount, so a form that enters the
+  // answers itself has done so, and it is not said twice.
+  onMount(() => {
+    if (!isNativeDateInput) return;
+    void tick().then(() => {
+      if (inputNode?.isConnected && !value && inputNode.value !== '') {
+        inputNode.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
   });
 
   function handleInput(event: Event): void {

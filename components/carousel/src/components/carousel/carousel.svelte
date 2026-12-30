@@ -390,8 +390,12 @@
     // including tapping the active slide's own link — must not pop a taller
     // neighbor's height in and back out.
     if (motion.kind === 'idle') return false;
-    // A held mouse drag can be pulled past any slide, and each one passing has to be drawn.
-    if (motion.kind === 'user' && motion.source === 'drag') return true;
+    // A mouse drag can be pulled past any slide. Those in view are drawn and those beside them,
+    // following the row, so a slide far away does not change the height.
+    if (motion.kind === 'user' && motion.source === 'drag') {
+      const distance = initialSlideOrder(index) - initialSlideOrder(visualIndex);
+      return distance >= -1 && distance <= visibleRangeSize;
+    }
     const currentOrder = initialSlideOrder(currentIndex);
     const settledOrder = initialSlideOrder(settledIndex);
     const lowerBound = Math.max(0, Math.min(currentOrder, settledOrder) - 1);
@@ -400,8 +404,14 @@
     return slideOrder >= lowerBound && slideOrder <= upperBound;
   }
 
-  function slideAnchor(rect: { left: number; width: number }): number {
-    return align === 'center' ? rect.left + rect.width / 2 : rect.left;
+  /** The point of a box that a slide lines up by: its starting edge, or its middle. */
+  function slideAnchor(rect: DOMRect, rightToLeft: boolean): number {
+    if (align === 'center') return rect.left + rect.width / 2;
+    return rightToLeft ? rect.right : rect.left;
+  }
+
+  function isRightToLeft(viewport: HTMLElement): boolean {
+    return typeof window !== 'undefined' && window.getComputedStyle(viewport).direction === 'rtl';
   }
 
   function scrollToActiveSlide(
@@ -415,22 +425,19 @@
     const viewportRect = viewport.getBoundingClientRect();
     const slideRect = slide.getBoundingClientRect();
     if (viewportRect.width === 0 || slideRect.width === 0) return;
-    if (Math.abs(slideAnchor(slideRect) - slideAnchor(viewportRect)) <= 1) {
+    const rightToLeft = isRightToLeft(viewport);
+    const offset = slideAnchor(slideRect, rightToLeft) - slideAnchor(viewportRect, rightToLeft);
+    if (Math.abs(offset) <= 1) {
       setMotion({ kind: 'idle' });
       settledIndex = currentIndex;
       return;
     }
     setMotion({ kind: 'programmatic', target: currentIndex, source });
-    const direction =
-      typeof window !== 'undefined' ? window.getComputedStyle(viewport).direction : 'ltr';
-    // RTL is left at its existing left-edge destination — no test coverage to
-    // validate a centered RTL destination, matching the snapport-math scoping.
-    const centeringOffset =
-      align === 'center' && direction !== 'rtl' ? (viewportRect.width - slideRect.width) / 2 : 0;
-    const destination =
-      direction === 'rtl'
-        ? viewport.scrollLeft + slideRect.left - viewportRect.left
-        : slide.offsetLeft - centeringOffset;
+    const centeringOffset = align === 'center' ? (viewportRect.width - slideRect.width) / 2 : 0;
+    // Right to left, the row scrolls through negative positions, so the distance is added.
+    const destination = rightToLeft
+      ? viewport.scrollLeft + offset
+      : slide.offsetLeft - centeringOffset;
     if (typeof viewport.scrollTo === 'function') {
       viewport.scrollTo({
         left: destination,
@@ -445,7 +452,7 @@
     // The comparison point is the snapport's leading edge (or, with
     // `align: 'center'`, the viewport's center) — not the border-box edge —
     // since a consumer-set `scroll-padding-inline-start` shrinks where a
-    // slide reads as "nearest". RTL stays at the border-box edge — no
+    // slide reads as "nearest". RTL reads from the border-box edge — no
     // existing consumer sets scroll-padding, and there's no test coverage to
     // validate a physical-side mapping for it yet.
     const viewportRect = viewport.getBoundingClientRect();
@@ -453,17 +460,16 @@
     const scrollPaddingInlineStart = computed
       ? Number.parseFloat(computed.scrollPaddingInlineStart)
       : Number.NaN;
+    const rightToLeft = computed?.direction === 'rtl';
     const referencePoint =
-      align === 'center'
-        ? viewportRect.left + viewportRect.width / 2
-        : computed?.direction !== 'rtl' && Number.isFinite(scrollPaddingInlineStart)
-          ? viewportRect.left + scrollPaddingInlineStart
-          : viewportRect.left;
+      align !== 'center' && !rightToLeft && Number.isFinite(scrollPaddingInlineStart)
+        ? viewportRect.left + scrollPaddingInlineStart
+        : slideAnchor(viewportRect, rightToLeft);
     return [...viewport.children].reduce((nearestIndex, slide, index) => {
       const nearest = viewport.children[nearestIndex];
       if (!nearest) return index;
-      const slidePoint = slideAnchor(slide.getBoundingClientRect());
-      const nearestPoint = slideAnchor(nearest.getBoundingClientRect());
+      const slidePoint = slideAnchor(slide.getBoundingClientRect(), rightToLeft);
+      const nearestPoint = slideAnchor(nearest.getBoundingClientRect(), rightToLeft);
       return Math.abs(slidePoint - referencePoint) < Math.abs(nearestPoint - referencePoint)
         ? index
         : nearestIndex;
@@ -491,18 +497,16 @@
   function getSlideSnapPositions(): number[] {
     const viewport = viewportElement;
     if (viewport === null) return [];
-    const rightToLeft = window.getComputedStyle(viewport).direction === 'rtl';
+    const rightToLeft = isRightToLeft(viewport);
     return [...viewport.children].map((child) => {
       const slide = child as HTMLElement;
       // Right to left, the row scrolls through negative positions and a slide starts at its right.
       if (rightToLeft) {
-        const view = viewport.getBoundingClientRect();
-        const box = slide.getBoundingClientRect();
-        const distance =
-          align === 'center'
-            ? box.left + box.width / 2 - (view.left + view.width / 2)
-            : box.right - view.right;
-        return viewport.scrollLeft + distance;
+        return (
+          viewport.scrollLeft +
+          slideAnchor(slide.getBoundingClientRect(), true) -
+          slideAnchor(viewport.getBoundingClientRect(), true)
+        );
       }
       if (align !== 'center') return slide.offsetLeft;
       return slide.offsetLeft - (viewport.clientWidth - slide.offsetWidth) / 2;
@@ -681,6 +685,8 @@
         : 'touch';
       setMotion({ kind: 'user', source });
       observedActiveIndex = currentIndex;
+      // Until the next frame reads the row, what is drawn follows the slide it starts at.
+      visualIndex = currentIndex;
     }
     scheduleNativeScrollEnd();
     if (scrollFrame !== null) return;

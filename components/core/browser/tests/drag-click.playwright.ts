@@ -165,9 +165,22 @@ for (const [name, by, rested, slides] of LANDINGS) {
     await page.mouse.move(x + by, y, { steps: rested ? 8 : 2 });
     // The rest is part of the gesture: the release speed is read from its last moments.
     if (rested) await page.waitForTimeout(250);
-    // Held past any number of slides, each one that passes is drawn. Not asked before a release that
-    // has to follow its last move closely.
-    if (rested) await expect(carousel.locator('[data-cinder-collapsed]')).toHaveCount(0);
+    // Held where it is, every slide in view is drawn. Not asked before a release that has to
+    // follow its last move closely.
+    if (rested) {
+      await expect
+        .poll(() =>
+          viewport.evaluate(
+            (element) =>
+              [...element.children].filter((child) => {
+                const [view, box] = [element, child].map((each) => each.getBoundingClientRect());
+                const inView = box!.right - view!.left > 1 && view!.right - box!.left > 1;
+                return inView && child.hasAttribute('data-cinder-collapsed');
+              }).length,
+          ),
+        )
+        .toBe(0);
+    }
     await page.mouse.up();
 
     await expect(viewport).not.toHaveAttribute('data-cinder-dragging', '');
@@ -235,3 +248,164 @@ for (const name of ['held-carousel', 'held-area']) {
     });
   }
 }
+
+// A widget that takes the pointer keeps it: it follows all the way, stops at the release, and the
+// scroller under it has not moved. `grip` is pressed; `mark` is what follows.
+const WIDGETS = [
+  { kind: 'compare', grip: '.cinder-image-compare__handle', mark: '.cinder-image-compare__handle' },
+  {
+    kind: 'picker',
+    grip: '.cinder-color-picker__gradient-handle',
+    mark: '.cinder-color-picker__gradient-handle',
+  },
+  {
+    kind: 'hue',
+    grip: '.cinder-color-picker__hue',
+    mark: '.cinder-color-picker__hue-thumb',
+  },
+  { kind: 'viewer', grip: '[data-testid="diagram"]', mark: '[data-testid="diagram"]' },
+  {
+    kind: 'grid',
+    grip: '.cinder-data-grid__resize-handle',
+    mark: '.cinder-data-grid__resize-handle',
+  },
+  { kind: 'own', grip: '[role="slider"][aria-label="Own"]', mark: '[data-testid="thumb"]' },
+] as const;
+
+for (const scroller of ['carousel', 'area'] as const) {
+  for (const { kind, grip, mark } of WIDGETS) {
+    test(`${scroller}: a drag on the ${kind} widget is the widget's`, async ({ page }) => {
+      const owner = page.getByTestId(`${scroller}-${kind}`);
+      const viewport = owner.locator(
+        scroller === 'area' ? '.cinder-scroll-area' : '.cinder-carousel__viewport',
+      );
+      const follower = owner.locator(mark).first();
+      const { x, y } = await middleOf(owner.locator(grip).first());
+      // The hue bar is pressed in its middle, and its thumb goes there.
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      const before = (await follower.boundingBox())!.x;
+      await page.mouse.move(x + 90, y, { steps: 8 });
+      await page.mouse.up();
+
+      await expect.poll(async () => (await follower.boundingBox())!.x - before).toBeGreaterThan(60);
+      expect(await position(viewport)).toBe(0);
+      const rest = (await follower.boundingBox())!.x;
+      await page.mouse.move(x - 40, y, { steps: 4 });
+      expect((await follower.boundingBox())!.x).toBe(rest);
+    });
+  }
+}
+
+/** The slide, counted from one, that starts where the row's view starts, or 0 when none does. */
+const startingSlide = (viewport: Locator) =>
+  viewport.evaluate((element) => {
+    const rightToLeft = getComputedStyle(element).direction === 'rtl';
+    const view = element.getBoundingClientRect();
+    const edge = (box: DOMRect) => (rightToLeft ? box.right : box.left);
+    const found = [...element.children].findIndex(
+      (child) => Math.abs(edge(child.getBoundingClientRect()) - edge(view)) < 3,
+    );
+    return found + 1;
+  });
+
+/** Drags the row by `by`, rests, lets go, and answers where it then stands, the dot agreeing. */
+async function settledAfter(page: Page, name: string, act: () => Promise<void>): Promise<number> {
+  const viewport = scrollerOf(page, name);
+  await act();
+  await expect(viewport).not.toHaveAttribute('data-cinder-dragging', '');
+  const current = page.getByTestId(name).locator('[aria-current="true"]');
+  await expect
+    .poll(async () => {
+      const slide = await startingSlide(viewport);
+      return slide > 0 && (await current.getAttribute('aria-label')) === `Go to Slide ${slide}`;
+    })
+    .toBe(true);
+  return startingSlide(viewport);
+}
+
+async function restedDrag(page: Page, name: string, by: number): Promise<void> {
+  const viewport = scrollerOf(page, name);
+  await viewport.scrollIntoViewIfNeeded();
+  const box = (await viewport.boundingBox())!;
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, box.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(x + by, box.y + 8, { steps: 8 });
+  // The rest is part of the gesture: it leaves the release no speed.
+  await page.waitForTimeout(250);
+  await page.mouse.up();
+}
+
+for (const inView of [1, 2, 3]) {
+  const name = `rtl-${inView}`;
+  test(`right to left, ${inView} in view: a drag stays, and Next goes one on`, async ({ page }) => {
+    const first = await settledAfter(page, name, () => restedDrag(page, name, 330));
+    expect(first).toBeGreaterThan(1);
+    const later = await settledAfter(page, name, () => restedDrag(page, name, 330));
+    expect(later).toBeGreaterThan(first);
+    const back = await settledAfter(page, name, () => restedDrag(page, name, -330));
+    expect(back).toBe(first);
+    const next = page.getByTestId(name).getByRole('button', { name: 'Next slide' });
+    await next.click();
+    await expect.poll(() => startingSlide(scrollerOf(page, name))).toBe(first + 1);
+    await expect(page.getByTestId(name).locator('[aria-current="true"]')).toHaveAccessibleName(
+      `Go to Slide ${first + 1}`,
+    );
+  });
+}
+
+// A press while a flicked row is still on its way. The wait is the gesture: about 70ms after.
+for (const presses of [1, 2]) {
+  test(`${presses} press(es) during a glide leave the row on a slide, snapping again`, async ({
+    page,
+  }) => {
+    const viewport = scrollerOf(page, 'one');
+    const slide = await settledAfter(page, 'one', async () => {
+      await viewport.scrollIntoViewIfNeeded();
+      const box = (await viewport.boundingBox())!;
+      const x = box.x + box.width / 2;
+      const y = box.y + 8;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 200, y, { steps: 2 });
+      await page.mouse.up();
+      for (let press = 0; press < presses; press += 1) {
+        await page.waitForTimeout(70);
+        await page.mouse.down();
+        await page.mouse.up();
+      }
+    });
+    expect([1, 2]).toContain(slide);
+    await expect(viewport).toHaveCSS('scroll-snap-type', 'x mandatory');
+    const button = viewport
+      .locator('.cinder-carousel__slide')
+      .nth(slide - 1)
+      .getByRole('button');
+    await button.click();
+    await expect(page.getByTestId('clicked')).toContainText('one ');
+  });
+}
+
+test('a tall slide far away leaves the height alone through a drag', async ({ page }) => {
+  const viewport = scrollerOf(page, 'tall');
+  await viewport.scrollIntoViewIfNeeded();
+  const height = () => viewport.evaluate((element) => element.getBoundingClientRect().height);
+  const before = await height();
+  const box = (await viewport.boundingBox())!;
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, box.y + 8);
+  await page.mouse.down();
+  for (const by of [-60, -200, -330]) {
+    await page.mouse.move(x + by, box.y + 8, { steps: 4 });
+    // Read once the row has drawn what is now beside the view.
+    await expect(viewport.locator('.cinder-carousel__slide').nth(1)).not.toHaveAttribute(
+      'data-cinder-collapsed',
+      '',
+    );
+    expect(await height()).toBe(before);
+  }
+  await page.mouse.up();
+  await expect(viewport).not.toHaveAttribute('data-cinder-dragging', '');
+  expect(await height()).toBe(before);
+});

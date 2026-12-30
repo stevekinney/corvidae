@@ -247,6 +247,51 @@ describe('useDragScroll', () => {
     cleanup?.();
   });
 
+  // What a press is owed, by what is under way: slides 300 wide, one in view.
+  test.each([
+    ['taken from inside before a drag', ['press', 'capture', 'move', 'rest'], 0],
+    ['taken by the scroller itself once dragging', ['press', 'move', 'own capture', 'rest'], 300],
+    ['taken from inside once dragging', ['press', 'move', 'capture', 'rest'], 300],
+    ['let go during a glide', ['glide', 'press', 'rest'], 300],
+    ['taken from inside during a glide', ['glide', 'press', 'capture'], 300],
+    ['let go during a glide, twice', ['glide', 'press', 'rest', 'press', 'rest'], 300],
+  ] as const)('a press %s', (_name, steps, landing) => {
+    const node = createNode();
+    node.style.scrollSnapType = 'x mandatory';
+    const inside = node.appendChild(document.createElement('div'));
+    const cleanup = useDragScroll({ getSnapPositions: () => [0, 300, 600, 900] })(node);
+    let x = 0;
+    const press = () => inside.dispatchEvent(pointerEvent('pointerdown', { clientX: x }));
+    const move = () => {
+      x -= 90;
+      node.dispatchEvent(pointerEvent('pointermove', { clientX: x, buttons: 1 }));
+    };
+    const rest = () => node.dispatchEvent(pointerEvent('pointerup', { clientX: x }));
+    const run = {
+      press,
+      move,
+      rest,
+      capture: () => inside.dispatchEvent(pointerEvent('gotpointercapture', {})),
+      'own capture': () => node.dispatchEvent(pointerEvent('gotpointercapture', {})),
+      // A flick whose row has set off and not arrived.
+      glide: () => {
+        press();
+        move();
+        rest();
+        flushOneFrame();
+        flushOneFrame();
+      },
+    };
+
+    for (const step of steps) run[step]();
+    flushUntilSettled(200);
+
+    expect(node.scrollLeft).toBe(landing);
+    expect(node.style.scrollSnapType).toBe('x mandatory');
+    expect(node.hasAttribute('data-cinder-dragging')).toBe(false);
+    cleanup?.();
+  });
+
   // Where a release lands: slides 300 wide at 0 to 900, one in view. `rest` is a pause before it.
   test.each([
     ['a short drag let go while moving', 0, -90, false, 300],
