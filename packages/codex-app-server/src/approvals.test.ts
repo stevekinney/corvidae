@@ -75,6 +75,7 @@ for (const [name, entry] of [
     { ...add('/work/a.md'), kind: { type: 'copy', move_path: null } },
   ],
   ['an add that also moves', { ...add('/a'), kind: { type: 'add', move_path: '/b' } }],
+  ['an add whose move target is not text', { ...add('/a'), kind: { type: 'add', move_path: 1 } }],
   ['a delete that also moves', { ...add('/a'), kind: { type: 'delete', move_path: '/b' } }],
   ['a kind that is only a name', { ...add('/work/a.md'), kind: 'add' }],
   ['an update that does not say whether it moves', { ...add('/a'), kind: { type: 'update' } }],
