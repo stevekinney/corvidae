@@ -200,6 +200,11 @@ export function readEarlyAnswers(form: Element | null): EarlyAnswers {
   );
   const text = focused?.value;
   const unfinished = focused?.validity.badInput ? focused : undefined;
+  // Hydration drops a served `value` by writing the input's value back, which for a date with a
+  // segment taken out is empty, and takes the other segments with it. Dropped here, while the edit
+  // still holds the value apart from the attribute, there is nothing left for it to drop.
+  const takenOut = unfinished && changed(unfinished) ? unfinished : undefined;
+  takenOut?.removeAttribute('value');
   return {
     // Unfinished, it is drawn empty for as long as it stays so: drawing anything clears it.
     typing: (id) => {
@@ -211,7 +216,7 @@ export function readEarlyAnswers(form: Element | null): EarlyAnswers {
       enter();
       // A served date with a segment taken out: the form hears it is unfinished, as it would have,
       // and does not send the date it was served. An empty date stays unsaid, as typing leaves it.
-      if (unfinished && changed(unfinished)) announce(unfinished, 'input');
+      if (takenOut) announce(takenOut, 'input');
     },
     settle: () => {
       restoreCursor();
