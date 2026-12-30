@@ -73,6 +73,8 @@ class Bureau {
   rejoins: ((ok: boolean) => void)[] = [];
   /** The messages a start failed to bring to the thread: it never arrived, or found the run busy. */
   unstarted = new Set<string>();
+  /** Rejoins of the run asked for. */
+  joins = 0;
   /** Starts refused for adding nothing. */
   refused = 0;
 
@@ -330,6 +332,7 @@ async function play(seed: number, script?: readonly string[]) {
         bureau.losesStarts = false;
         throw new TypeError('lost');
       }
+      bureau.joins += 1;
       if (bureau.holdsRejoins) {
         const answer = Promise.withResolvers<boolean>();
         bureau.rejoins.push(answer.resolve);
@@ -539,6 +542,7 @@ async function play(seed: number, script?: readonly string[]) {
   const refusalAtRest = page.failure === REFUSAL;
 
   const threadAtRest = bureau.rows.map((row) => String(row['content']));
+  const joinsAtRest = bureau.joins;
 
   // Everything settles: the receipts arrive, the run ends, and the page reads what it missed.
   bureau.holdsReads = false;
@@ -567,6 +571,7 @@ async function play(seed: number, script?: readonly string[]) {
     steps,
     atRest,
     threadAtRest,
+    joinsAtRest,
     broken,
     sent: sent
       .filter((text) => !removed.has(text))
@@ -688,6 +693,16 @@ const FOUND: [string, string, string[]?][] = [
     'seed 2050',
     'step ~4, call ~0, step ~3, send ~4, lost msg-0 ~1, drop ~1, step ~5, error ~5, next ~2, rejoin by snapshot ~3, rejoin by snapshot ~1, rejoin by replay ~0',
   ],
+  // Input to a turn still going, which `reconnect` must not wait on.
+  [
+    'seed 111',
+    'send ~0, hold reads ~4, drop ~0, call ~4, step ~0, lost msg-0 ~5, step ~4, rejoin by replay ~2, call ~1, hold starts ~4, finished ~3, hold rejoins ~5, rejoin by snapshot ~0, answer rejoin ~5, answer read ~2, fail start ~5, next ~5, next ~2, next ~4, fail start ~5, fail start ~3, rejoin by snapshot ~0, offline msg-8 ~2, lost msg-7 ~3',
+  ],
+  // A follow-up sent as a turn of its own, with a stream left from a rejoin.
+  [
+    'seed 873',
+    'step ~4, call ~4, send ~4, hold rejoins ~2, send ~3, step ~5, drop ~3, hold starts ~0, step ~0, accepted msg-0 ~5, lost msg-1 ~1, call ~2, step ~1, call ~4, rejoin by snapshot ~2, step ~4, hold reads ~3, next ~5, next ~2, fail rejoin ~2, step ~2, send ~3, rejoin by snapshot ~1, rejoin by replay ~0',
+  ],
   [
     'seed 3701',
     'call ~1, send ~5, step ~4, step ~0, lost msg-0 ~4, drop ~3, step ~3, finished ~3, next ~2, rejoin by replay ~5, rejoin by snapshot ~5, rejoin by snapshot ~3, rejoin by replay ~3, rejoin by snapshot ~1, rejoin by snapshot ~0',
@@ -805,6 +820,11 @@ const AROUND_A_STOP: [string, string, string[]][] = [
     ['msg-9'],
   ],
   [
+    'a stopped start taken after all reads as sent before the thread is read',
+    'error ~5, hold starts ~0, next ~3, stop ~3, hold reads ~0, answer start ~5',
+    ['msg-9'],
+  ],
+  [
     'a Stop while the start is out, the start never answering',
     'error ~5, hold starts ~0, next ~3, stop ~3',
     ['msg-9 failed'],
@@ -837,6 +857,17 @@ describe('messages sent during a run, in random orders with faults', () => {
     const result = await play(1, script.split(', '));
     expect(result.atRest.filter((row) => row.startsWith('msg'))).toEqual(atRest);
     expect(wrongIn(result)).toBeUndefined();
+  });
+
+  test('rejoin without waiting on input handed to a turn still going', async () => {
+    // Two messages wait for a rejoin: the first opens a turn, and the second is input to it, its
+    // receipt still owed.
+    const script = `${REJOIN_OUT}, next ~3, finished ~3, answer rejoin ~40`;
+    const before = await play(1, script.split(', '));
+    reset();
+    const after = await play(1, `${script}, rejoin by snapshot ~5`.split(', '));
+    expect(after.joinsAtRest).toBe(before.joinsAtRest + 1);
+    expect(wrongIn(after)).toBeUndefined();
   });
 
   test('hand a new message to the Bureau without waiting on the read, so leaving keeps it', async () => {
