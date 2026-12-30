@@ -46,7 +46,7 @@ export interface AuditLink {
 
 /** What the pane shows of one event, before any diff of an agent's instructions. */
 export interface AuditDetailModel {
-  /** "Today at 10:45:12 AM, from this browser". */
+  /** "Today at 10:45:12 AM", or "Today at 10:45:12 AM, in the chat “Refunds”". */
   readonly whenLine: string;
   readonly facts: readonly AuditFact[];
   readonly links: readonly AuditLink[];
@@ -131,13 +131,10 @@ export function detailOf(event: AuditEvent, lookups: AuditLookups, now: number):
   const review = lookups.reviews.get(reviewIdOf(record) ?? '');
   const sessionId = text(event, 'sessionId') ?? review?.sessionId;
   const chatTitle = sessionId === undefined ? undefined : lookups.chatTitles.get(sessionId);
-  // An administrator's code pairs a Worker, but the pairing finishes in a terminal.
   const context =
-    event.actor.kind === 'you' && record.type !== 'worker.paired'
-      ? AUDIT_COPY.fromThisBrowser
-      : chatTitle !== undefined && chatTitle !== null && event.actor.kind === 'agent'
-        ? AUDIT_COPY.inTheChat(chatTitle)
-        : null;
+    chatTitle !== undefined && chatTitle !== null && event.actor.kind === 'agent'
+      ? AUDIT_COPY.inTheChat(chatTitle)
+      : null;
   const whenLine = AUDIT_COPY.whenLine(whenOf(event.at, now), context);
   const agent = text(event, 'agentName');
   const facts: AuditFact[] = [];
