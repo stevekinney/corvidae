@@ -355,7 +355,8 @@ export function createChatSessionController(
       opener === undefined ? undefined : getOwn(options.getConversation().messages, opener);
     const running = lifecycle.running && row !== undefined && !row.hidden;
     if (running && options.sendRunInput) return followUps.resend(messageId);
-    assertNoApprovalWaits();
+    // Any other turn still working refuses the row before anything is done to it, so it stays held.
+    assertNoPendingApprovals();
     await runFollowUpAsTurn(messageId);
   };
   const retryFollowUp = async (messageId: string): Promise<void> => {

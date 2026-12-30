@@ -360,6 +360,9 @@ export type ChatSessionController = {
   /**
    * Sends a held row as a turn of its own, or, if a turn of the person's is
    * running by now, as input to it. Does nothing for a row no longer held.
+   * Rejects, leaving the row held, while a turn that cannot take it is working
+   * (a hidden turn, or any turn without `sendRunInput`) and while a tool
+   * approval waits.
    */
   sendHeld: (messageId: string) => Promise<void>;
   /** Whether a row is still held: not removed, sent, or marked not sent. */

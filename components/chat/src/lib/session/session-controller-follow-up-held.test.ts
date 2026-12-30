@@ -63,6 +63,43 @@ describe('a message held until the host is ready', () => {
     await run;
   });
 
+  test('stays held while a hidden turn streams, and goes out once it has ended', async () => {
+    const { harness, status, rows } = heldHarness();
+    const id = harness.controller.holdMessage({ role: 'user', content: WORDS }, [])!;
+    const hidden = harness.controller.sendHiddenMessage();
+    await settle();
+
+    await expect(harness.controller.sendHeld(id)).rejects.toThrow('already running');
+
+    expect(harness.controller.isHeld(id)).toBe(true);
+    expect(status()).toBe('sending');
+    expect(harness.turns).toHaveLength(1);
+    expect(harness.calls).toHaveLength(0);
+
+    harness.releaseRun();
+    await hidden;
+    await harness.controller.sendHeld(id);
+
+    expect(harness.turns).toHaveLength(2);
+    expect(rows()).toBe(1);
+    expect(harness.controller.isHeld(id)).toBe(false);
+    expect(status()).toBeUndefined();
+  });
+
+  test('can still be removed after a turn refused it', async () => {
+    const { harness, rows } = heldHarness();
+    const id = harness.controller.holdMessage({ role: 'user', content: WORDS }, [])!;
+    const hidden = harness.controller.sendHiddenMessage();
+    await settle();
+    await harness.controller.sendHeld(id).catch(() => undefined);
+
+    await harness.controller.adapter.removeRunInput!(id);
+
+    expect(rows()).toBe(0);
+    harness.releaseRun();
+    await hidden;
+  });
+
   test('is not sent once removed', async () => {
     const { harness, rows } = heldHarness();
     const id = harness.controller.holdMessage({ role: 'user', content: WORDS }, [])!;
