@@ -248,6 +248,8 @@ export function useChatAutoScroll(options: UseChatAutoScrollOptions): UseChatAut
       growth.isTranscriptAppend && untrack(() => options.getIsEditing());
     // A reader owed the next message is followed however far the press left them from the end.
     const owed = growth.isTranscriptAppend && pin?.owesFollow() === true;
+    // The message is here: from now they are followed, as one nobody took.
+    if (owed) pin?.pageScrolled();
     if ((atBottom || activeEditNeedsScrollRecompute || owed) && growth.currentCount > 0)
       return scheduleBottomCorrection(growth.isTranscriptAppend);
 

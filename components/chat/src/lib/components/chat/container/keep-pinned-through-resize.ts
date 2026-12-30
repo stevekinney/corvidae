@@ -56,7 +56,8 @@ export interface PinnedThroughResize {
   latestHidden(): boolean;
   /**
    * Whether a person opened or closed a disclosure before the script started, and has not scrolled
-   * since: they are reading where they are, so not even the first rest moves them (COR-3685).
+   * since: they are reading where they are, or are still owed the next message, so not even the
+   * first rest moves them (COR-3685).
    */
   holdsReader(): boolean;
   /**
@@ -417,7 +418,7 @@ export function keepPinnedThroughResize(
       owed = false;
       opened = null;
     },
-    holdsReader: () => readingEarly,
+    holdsReader: () => readingEarly || owed,
     owesFollow: () => owed,
     stop: () => {
       cancelAnimationFrame(revealFrame);
