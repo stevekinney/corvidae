@@ -554,6 +554,38 @@ test.describe('through hydration', () => {
     }
   });
 
+  test('leaves focus where the page put it as a focused row is redrawn', async ({ browser }) => {
+    const server = await openHydratable(browser);
+    try {
+      const { page } = server;
+      await server.hydrate();
+      await press(fold(page, 'run').trigger);
+      await change(page, 'add', 'doomed-2', 'pending');
+      const row = page.locator('[data-cinder-tool-call-row="doomed-2"]');
+      await press(row);
+      await row.focus();
+      // The page moves focus itself as the row is taken out.
+      const composer = page.getByRole('textbox').last();
+      await row.evaluate(
+        (summary, target) => {
+          new MutationObserver((_, observer) => {
+            if (summary.isConnected) return;
+            observer.disconnect();
+            (target as HTMLElement).focus();
+          }).observe(document.body, { childList: true, subtree: true });
+        },
+        await composer.elementHandle(),
+      );
+      await change(page, 'settle', 'doomed-2', 'error');
+      await expect.poll(() => row.evaluate((element) => element.tagName)).toBe('BUTTON');
+      await nextFrames(page);
+      expect(await focused(composer)).toBe(true);
+      expect(server.warnings).toEqual([]);
+    } finally {
+      await server.context.close();
+    }
+  });
+
   for (const reader of ['at the end', 'sent to the end by scrollToBottom'] as const) {
     test(`follows a reader ${reader} who opened a run before the script`, async ({ browser }) => {
       const server = await openHydratable(browser);
