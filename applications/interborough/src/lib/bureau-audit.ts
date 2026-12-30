@@ -13,6 +13,15 @@ type JsonPage = Extract<BureauOutput<'bureau.audit.query'>, { readonly records: 
 /** One audit record, as `bureau.audit.query` shows it. */
 export type AuditRecord = JsonPage['records'][number];
 
+/**
+ * A record as the trail holds it, for a copy or a download: without who acted (`actedBy`), which
+ * the Bureau answers beside a record for this page alone and which may hold a person's name.
+ */
+export function storedRecord(record: AuditRecord): Omit<AuditRecord, 'actedBy'> {
+  const { actedBy: _actedBy, ...stored } = record;
+  return stored;
+}
+
 /** One page of the trail, and the cursor for the next, or `null` on the last. */
 export type AuditPage = JsonPage;
 

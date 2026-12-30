@@ -36,6 +36,8 @@
     client: HttpClient;
     scopes: readonly AuthorizationScope[];
     method?: Principal['method'];
+    /** The principal's workspace, on a host with several people. */
+    workspace?: Principal['workspace'];
     /** The shell's Bureau feed, provided to the views and applied to the cache. */
     bureauEvents?: BureauEventSource;
     /** The shell's engine feed, provided to the views and applied to the cache. */
@@ -52,6 +54,7 @@
     client,
     scopes,
     method,
+    workspace,
     bureauEvents,
     fleetEvents,
     connection,
@@ -69,8 +72,10 @@
     untrack(() => keyboard) ?? new KeyboardPreferences(window.localStorage),
   );
   const initialMethod = untrack(() => method);
+  const initialWorkspace = untrack(() => workspace);
   providePrincipalStore().setPrincipal({
     ...(initialMethod === undefined ? {} : { method: initialMethod }),
+    ...(initialWorkspace === undefined ? {} : { workspace: initialWorkspace }),
     scopes: untrack(() => scopes),
     subject: 'tester',
     unauthenticatedAccess: null,
