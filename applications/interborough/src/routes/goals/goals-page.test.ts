@@ -333,13 +333,13 @@ describe('creating a goal', () => {
 
     // Exactly the rows of `bureau.validators.list`, the version beside each name.
     expect(await optionLabels(element, CHECK_ID)).toEqual([
-      'Accepts any answer, version 1',
-      'Contains phrase, version 1',
+      'Accepts any answer version 1',
+      'Contains phrase version 1',
     ]);
     // The first takes no settings, so none are drawn.
     expect(dialog.queryByTestId('goal-check-settings')).toBeNull();
 
-    await chooseOption(element, 'Contains phrase, version 1', CHECK_ID);
+    await chooseOption(element, 'Contains phrase version 1', CHECK_ID);
     await waitFor(() => expect(shownChoice(element, CHECK_ID)).toBe('Contains phrase'));
     const phrase = await dialog.findByLabelText('Phrase');
     await fireEvent.input(phrase, { target: { value: 'staging fix' } });
@@ -369,7 +369,7 @@ describe('creating a goal', () => {
     const element = await openCreatePage(view);
     const dialog = within(element);
     await fillGoal(element);
-    await chooseOption(element, 'Contains phrase, version 1', CHECK_ID);
+    await chooseOption(element, 'Contains phrase version 1', CHECK_ID);
     await fireEvent.input(await dialog.findByLabelText('Phrase'), { target: { value: 'x' } });
 
     await fireEvent.click(dialog.getByRole('button', { name: GOALS_COPY.form.createAction }));

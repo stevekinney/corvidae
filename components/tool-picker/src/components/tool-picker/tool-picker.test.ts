@@ -207,18 +207,18 @@ describe('ToolPicker', () => {
       ),
     ).toHaveLength(3);
     expect(headings()).toEqual([
-      'Built in, 6 tools',
-      'GitHub, 3 tools, none chosen',
-      'Skills, 2 tools, they follow the tools they use',
+      'Built in 6 tools',
+      'GitHub 3 tools, none chosen',
+      'Skills 2 tools, they follow the tools they use',
     ]);
   });
 
   test('draws no "none chosen" until something is chosen', () => {
     renderPicker({ selected: [] });
     expect(headings()).toEqual([
-      'Built in, 6 tools',
-      'GitHub, 3 tools',
-      'Skills, 2 tools, they follow the tools they use',
+      'Built in 6 tools',
+      'GitHub 3 tools',
+      'Skills 2 tools, they follow the tools they use',
     ]);
     expect(counter()).toBe('0 of 9 tools chosen');
   });
@@ -262,7 +262,7 @@ describe('ToolPicker', () => {
     );
     expect(row.querySelector('input')).toBeNull();
     expect(row.querySelector('code')?.textContent).toBe('release-notes');
-    expect(row.querySelector('.cinder-tool-picker__suffix')?.textContent).toBe(', Skill');
+    expect(row.querySelector('.cinder-tool-picker__suffix')?.textContent).toBe('Skill');
     const dash = requiredInstance(row.querySelector('[role="img"]'), HTMLElement);
     expect(dash.getAttribute('aria-label')).toBe('No risk word');
     expect(dash.textContent).toBe('—');
@@ -274,7 +274,7 @@ describe('ToolPicker', () => {
     await fireEvent.click(checkbox('List issues'));
     expect(checkbox('List issues').checked).toBe(true);
     expect(counter()).toBe('4 of 9 tools chosen');
-    expect(headings()[1]).toBe('GitHub, 3 tools');
+    expect(headings()[1]).toBe('GitHub 3 tools');
   });
 
   test('the counter is a polite live region', () => {
@@ -320,7 +320,7 @@ describe('ToolPicker search', () => {
   test('narrows the list to what matches and the group counts follow', async () => {
     renderPicker();
     await search('issue');
-    expect(headings()).toEqual(['Built in, 1 tools', 'GitHub, 2 tools, none chosen']);
+    expect(headings()).toEqual(['Built in 1 tools', 'GitHub 2 tools, none chosen']);
     expect(dialog().querySelector('input[aria-label="Issue refund"]')).not.toBeNull();
     expect(dialog().querySelector('input[aria-label="Lookup order"]')).toBeNull();
     expect(counter()).toBe('3 of 9 tools chosen');

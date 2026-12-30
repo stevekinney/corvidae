@@ -271,7 +271,7 @@ describe('PayloadInspector', () => {
       const labels = Array.from(container.querySelectorAll('dt')).map((label) =>
         label.textContent?.replaceAll(/\s+/g, ' ').trim(),
       );
-      expect(labels).toContain('Notify, 2 fields');
+      expect(labels).toContain('Notify 2 fields');
     });
   });
 
@@ -414,13 +414,13 @@ describe('PayloadInspector', () => {
       const attachments = getByRole('button', { name: /^Attachments/ });
       expect(notify.getAttribute('aria-expanded')).toBe('true');
       expect(attachments.getAttribute('aria-expanded')).toBe('false');
-      expect(notify.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe('Notify, 2 fields');
-      expect(attachments.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe('Attachments, 2 items');
+      expect(notify.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe('Notify 2 fields');
+      expect(attachments.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe('Attachments 2 items');
       // s3#3: the label and its count are one flex item, so the toggle's gap (after the chevron)
-      // never pushes ", 2 fields" away from the label ("Notify , 2 fields").
+      // never adds to the space between the label and its count.
       const flexItems = [...notify.children];
       expect(flexItems.map((child) => child.tagName.toLowerCase())).toEqual(['svg', 'span']);
-      expect(flexItems[1]?.textContent).toBe('Notify, 2 fields');
+      expect(flexItems[1]?.textContent).toBe('Notify 2 fields');
       const looseText = [...notify.childNodes].filter(
         (node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== '',
       );
@@ -467,7 +467,7 @@ describe('PayloadInspector', () => {
         value: { recipients: ['dana@example.com', 'ops@example.com', 'billing@example.com'] },
       });
       const label = container.querySelector('dt');
-      expect(label?.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe('Recipients, 3 items');
+      expect(label?.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe('Recipients 3 items');
       const items = Array.from(container.querySelectorAll('ul > li')).map((item) =>
         item.textContent?.trim(),
       );
@@ -491,7 +491,7 @@ describe('PayloadInspector', () => {
     test('is a small table with real headers from the shared keys, under a counted label', () => {
       const { container } = renderInspector({ value: parts });
       expect(container.querySelector('dt')?.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe(
-        'Parts, 3 items',
+        'Parts 3 items',
       );
       const headers = Array.from(container.querySelectorAll('th')).map((cell) =>
         cell.textContent?.trim(),
@@ -543,7 +543,7 @@ describe('PayloadInspector', () => {
     test('caps the table at eight rows with a footer and Load more, under a counted label', async () => {
       const { container, getByRole } = renderInspector({ value: { items } });
       expect(container.querySelector('dt')?.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe(
-        'Items, 2,140 items',
+        'Items 2,140 items',
       );
       expect(
         Array.from(container.querySelectorAll('th')).map((cell) => cell.textContent?.trim()),
@@ -1038,7 +1038,7 @@ describe('PayloadInspector', () => {
       });
       expect(container.querySelector('table')).toBeNull();
       expect(container.querySelector('dt')?.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe(
-        'History, 3 items',
+        'History 3 items',
       );
       const titles = Array.from(
         container.querySelectorAll('.cinder-payload-inspector__item-title'),
@@ -1360,9 +1360,9 @@ describe('PayloadInspector fields and JSON views', () => {
             ?.textContent?.replaceAll(/\s+/g, ' ')
             .trim() === label,
       );
-    expect(rowFor('Customer, 2 fields')?.querySelector('dl')).not.toBeNull();
+    expect(rowFor('Customer 2 fields')?.querySelector('dl')).toBeInstanceOf(HTMLElement);
     expect(rowFor('Email')?.textContent).toContain('ada@example.com');
-    expect(rowFor('Lines, 1 item')).not.toBeNull();
+    expect(rowFor('Lines 1 item')).toBeInstanceOf(HTMLElement);
     expect(rowFor('Paid')?.textContent).toContain('Yes');
     expect(rowFor('Note')?.textContent).toContain('None');
   });
