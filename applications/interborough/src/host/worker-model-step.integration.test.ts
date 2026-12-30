@@ -11,7 +11,7 @@ import { describe, expect, spyOn, test } from 'bun:test';
 import { openComputers } from './worker-computer.test-support.ts';
 import { barrier, SECRET_MARKER, SharedStorage } from './worker-enrollment.test-support.ts';
 import { PAST_A_LEASE, withTicks } from './worker-hosts.test-support.ts';
-import { modelWorld, tasksOf, type ModelWorld } from './worker-model-step.test-support.ts';
+import { modelWorld, taskIn, tasksOf, type ModelWorld } from './worker-model-step.test-support.ts';
 
 const ANSWER = 'The answer of the Worker.';
 const LOST =
@@ -215,6 +215,47 @@ const refusedByTheStore = await outcomeOf(async () => {
   expect(asked).toHaveLength(1);
 });
 
+/** The most that Weft takes in one message, in which an answer has company. */
+const MESSAGE = 4 * 1024 * 1024;
+
+/** A step whose answer has `length` letters, and an ordinary one that waits behind it. */
+const besideAnswerOf = async (length: number) => {
+  await using opened = await open();
+  const { world, first, asked, gate, held } = opened;
+  await first.run();
+  const text = 'a'.repeat(length);
+  gate.says = { question: 'Tell me everything.', text };
+  const answer = held();
+  const long = await world.ask('Tell me everything.');
+  await answer.entered;
+  // The Worker takes one step at a time, so this one is queued until the other has ended.
+  const ordinary = await world.ask('What is two and two?');
+  await taskIn(world, ordinary, 'queued');
+  gate.wait = undefined;
+  answer.release();
+  for (const run of [long, ordinary])
+    await waitUntil(
+      async () => {
+        const task = await world.host().bureau.tasks.get(run);
+        return task?.status === 'completed';
+      },
+      { message: `the ${run === long ? 'long' : 'ordinary'} step to end` },
+    );
+  expect(await world.ending(ordinary)).toEqual({ status: 'completed', content: ANSWER });
+  expect(asked).toHaveLength(2);
+  // Compared here, so that a failure does not print the letters.
+  const ending = JSON.stringify(await world.ending(long));
+  return ending.replace(text, 'all of it');
+};
+const underTheLimit = await outcomeOf(async () => {
+  const ending = JSON.parse(await besideAnswerOf(MESSAGE - 5 * 1024)) as unknown;
+  expect(ending).toEqual({ status: 'completed', content: 'all of it' });
+});
+const overTheLimit = await outcomeOf(async () => {
+  const ending = JSON.parse(await besideAnswerOf(MESSAGE)) as unknown;
+  expect(ending).toEqual({ status: 'completed', error: LOST });
+});
+
 describe('a model step on the shipped Worker', () => {
   test('waits for its Worker, is answered by it alone after one request, and shows no secret', () => {
     rethrow(answered);
@@ -230,5 +271,11 @@ describe('a model step on the shipped Worker', () => {
   });
   test('the store refuses the answer for its size, and the call is not made again', () => {
     rethrow(refusedByTheStore);
+  });
+  test('an answer that just fits in one message arrives, and so does the one behind it', () => {
+    rethrow(underTheLimit);
+  });
+  test('an answer too large for one message ends its step once, and the one behind it arrives', () => {
+    rethrow(overTheLimit);
   });
 });

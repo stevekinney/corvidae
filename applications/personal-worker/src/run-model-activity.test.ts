@@ -3,10 +3,11 @@
  * the text and the counts the provider stated out. Anything else is denied before the module that
  * records and sends a call hears of it.
  */
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import type { WorkerConnectionActivities, WorkerProviderCall } from '@lostgradient/worker-host';
 import { describe, expect, test } from 'bun:test';
 
-import { modelActivity, withModelInput } from './run-model-activity.ts';
+import { MAXIMUM_RESULT_BYTES, modelActivity, withModelInput } from './run-model-activity.ts';
 
 const ASKED = {
   messages: [
@@ -20,9 +21,8 @@ const ASKED = {
 type Body = { instructions?: unknown; input: unknown };
 
 /** Sends `input` through the real provider client, over a `fetch` that answers with `usage`. */
-async function send(input: unknown, usage: unknown) {
+async function send(input: unknown, usage: unknown, text = 'A raven.', reports: unknown[] = []) {
   const bodies: Body[] = [];
-  const reports: unknown[] = [];
   const activity = modelActivity({
     onRejected: () => undefined,
     fetch: async (_url, init) => {
@@ -41,7 +41,7 @@ async function send(input: unknown, usage: unknown) {
             id: 'msg_test',
             role: 'assistant',
             status: 'completed',
-            content: [{ type: 'output_text', text: 'A raven.', annotations: [] }],
+            content: [{ type: 'output_text', text, annotations: [] }],
           },
         ],
         usage,
@@ -106,6 +106,30 @@ describe('the model Activity', () => {
   ])('leaves a count the provider did not state out: %s', async (_name, usage, counts) => {
     const { answer } = await send(ASKED, usage);
     expect(answer).toEqual({ text: 'A raven.', usage: counts });
+  });
+
+  // What a message holds besides the letters: `{"text":"…","usage":{…}}` in the result around it.
+  const usage = { inputTokens: 11, outputTokens: 7 };
+  const around = JSON.stringify({
+    status: 'completed',
+    dispatched: true,
+    output: { text: '', usage },
+  });
+  const room = MAXIMUM_RESULT_BYTES - around.length;
+  test.each([
+    ['letters', 'a', 1],
+    ['letters of three bytes', '\u20ac', 3],
+    ['quotes, which JSON escapes', '"', 2],
+  ])('gives back %s that just fit in a message, and not one more', async (_name, letter, bytes) => {
+    const stated = { input_tokens: 11, output_tokens: 7 };
+    const text = letter.repeat(Math.floor(room / bytes));
+    const { answer } = await send(ASKED, stated, text);
+    expect((answer as { text: string }).text === text).toBe(true);
+    const reports: unknown[] = [];
+    const oneMore = send(ASKED, stated, text + letter, reports);
+    expect(await throwingRejectionOf(oneMore)).toThrow('too large');
+    // It was paid for, so its counts are still told.
+    expect(reports).toEqual([{ usage }]);
   });
 });
 

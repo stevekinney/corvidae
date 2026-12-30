@@ -35,6 +35,22 @@ const outputSchema = z.object({
   }),
 });
 
+/**
+ * The most bytes a result may have as JSON. Weft closes the connection on a message over 4 MiB
+ * (`WEBSOCKET_MAX_PAYLOAD_BYTES`, which it does not export), and its client then sends the same
+ * message again for good, with every later answer behind it. The 4 KiB are for what the message
+ * says besides the result: its kind, the operation's ID and the attempt's token.
+ *
+ * @internal Exported so its test measures against it.
+ */
+export const MAXIMUM_RESULT_BYTES = 4 * 1024 * 1024 - 4 * 1024;
+
+/** Whether Weft takes `output` in the one message that carries it, in the result it is sent in. */
+function fitsInAMessage(output: z.infer<typeof outputSchema>): boolean {
+  const result = { status: 'completed', dispatched: true, output };
+  return Buffer.byteLength(JSON.stringify(result), 'utf8') <= MAXIMUM_RESULT_BYTES;
+}
+
 type Usage = NonNullable<OpenAIConnectionFailureDetail['usage']>;
 
 /** The counts as the provider reported them: its input count includes the cached tokens. */
@@ -87,7 +103,10 @@ export function modelActivity({ fetch, onRejected }: ModelActivityOptions): Work
           signal: call.signal,
         });
         report(response.usage);
-        return { text: response.content, usage: reportedCounts(response.usage) };
+        const output = { text: response.content, usage: reportedCounts(response.usage) };
+        // The step then ends as one whose answer was lost, and is never sent again.
+        if (!fitsInAMessage(output)) throw new Error('The answer is too large to send.');
+        return output;
       } catch (error) {
         report(usageOfFailure(error));
         if (!(error instanceof OpenAIConnectionError) || error.failure === undefined) throw error;

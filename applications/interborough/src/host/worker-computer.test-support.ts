@@ -57,7 +57,11 @@ export async function openComputers() {
   /** Everything each program printed. */
   const printed: string[] = [];
   /** Held before a model call is answered, while a test says so. */
-  const gate: { wait: (() => Promise<void>) | undefined } = { wait: undefined };
+  const gate: {
+    wait: (() => Promise<void>) | undefined;
+    /** What the provider says to a request that holds `question`, in place of its usual answer. */
+    says: { readonly question: string; readonly text: string } | undefined;
+  } = { wait: undefined, says: undefined };
   const children: { kill(signal: NodeJS.Signals): void; exited: Promise<number> }[] = [];
   const provider = Bun.serve({
     hostname: '127.0.0.1',
@@ -71,12 +75,12 @@ export async function openComputers() {
           object: 'list',
           data: [{ id: MODEL, object: 'model', created: 1, owned_by: 'test' }],
         });
-      asked.push({
-        body: (await request.json()) as Record<string, unknown>,
-        authorization: request.headers.get('authorization') ?? '',
-      });
+      const body = (await request.json()) as Record<string, unknown>;
+      asked.push({ body, authorization: request.headers.get('authorization') ?? '' });
       await gate.wait?.();
-      return Response.json(answerOf('The answer of the Worker.'));
+      const { says } = gate;
+      const special = says !== undefined && JSON.stringify(body).includes(says.question);
+      return Response.json(answerOf(special ? says.text : 'The answer of the Worker.'));
     },
   });
 
