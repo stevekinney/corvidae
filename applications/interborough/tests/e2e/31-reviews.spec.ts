@@ -17,6 +17,7 @@ import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
 import { REVIEW_REMEMBER_MARKER, REVIEW_REMEMBER_TOOL } from './access-provider.ts';
 import { createAgentFile, removeAgent } from './agent-support.ts';
 import { decisionPrimary } from './approval-primary.ts';
+import { captureClock } from './capture-clock.ts';
 import {
   conversation,
   deleteChats,
@@ -26,8 +27,9 @@ import {
 } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
-import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
+import { expect, goOffline, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
+import { EXPIRING_APPROVAL_AGENT } from './regeneration-proof-agent.ts';
 import { sampleCatalogModels } from './sample-catalog.ts';
 import {
   approveReview,
@@ -1680,6 +1682,244 @@ async function waitingCount(request: APIRequestContext): Promise<number> {
 
 /** The navigation's Reviews entry says exactly `count`, which is no number at all for none. */
 const showsCount = (count: number) => new RegExp(`Reviews\\s*${count === 0 ? '' : count}$`);
+
+/** Starts `agent` over A2A, as another agent does, and gives the chat its call waits in. */
+async function askOverA2A(request: APIRequestContext, agent: string, text: string) {
+  const response = await request.post(`/bureau/a2a/${encodeURIComponent(agent)}`, {
+    headers: { 'A2A-Version': '1.0' },
+    data: {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'SendMessage',
+      params: {
+        message: { messageId: crypto.randomUUID(), role: 'ROLE_USER', parts: [{ text }] },
+        configuration: { returnImmediately: true },
+      },
+    },
+  });
+  const body = (await response.json()) as { result?: { task: { id: string; contextId: string } } };
+  if (body.result === undefined) throw new Error(`SendMessage answered ${JSON.stringify(body)}`);
+  return body.result.task;
+}
+
+/** Shares `agent` over A2A, or gives `a2a.agents` back what it held. */
+async function shareOverA2A(request: APIRequestContext, value: unknown): Promise<unknown> {
+  const { revision, values } = (await bureauCall(request, 'bureau.settings.get', {})) as {
+    revision: number;
+    values: Record<string, unknown>;
+  };
+  await bureauCall(request, 'bureau.settings.update', {
+    // Null clears a setting: one that held nothing reads as `undefined`, which JSON leaves out.
+    patch: { 'a2a.agents': value ?? null },
+    expectedRevision: revision,
+  });
+  return values['a2a.agents'];
+}
+
+test('/reviews says a remote agent asked, after the rest, and links neither its chat nor its run', async ({
+  page,
+  request,
+  checkA11y,
+}) => {
+  const own = newThreadId('reviews-own');
+  const held = await shareOverA2A(request, { 'demo:tool-runner': true });
+  const chats = [own];
+  try {
+    const remoteChat = await askOverA2A(request, 'demo:tool-runner', 'Refund order-1001');
+    chats.push(remoteChat.contextId);
+    const remote = await waitingReviewOf(request, remoteChat.contextId);
+    await runToEnd(request, 'demo:tool-runner', own, 'Refund order-1001');
+    const mine = await waitingReviewOf(request, own);
+    const chatReads: string[] = [];
+    page.on('request', (outgoing) => {
+      const text = outgoing.postData() ?? '';
+      if (text.includes('bureau.contexts.get') && text.includes(remoteChat.contextId)) {
+        chatReads.push(text);
+      }
+    });
+
+    const asked = 'Asked by a remote agent';
+    for (const width of [320, 375, 390, 1280, 1920] as const) {
+      await resizeAndSettle(page, { width, height: 900 });
+      await page.goto('/reviews');
+      await expect(rowOf(page, mine)).toBeVisible();
+      await expect(rowOf(page, mine)).not.toContainText('remote agent');
+      const group = page.locator('.cinder-data-list-group', {
+        hasText: 'From remote agents and API keys',
+      });
+      await expect(group.locator(`[data-review-row="bureau:${remote.id}"]`)).toHaveCount(1);
+      await expect(group.locator(`[data-review-row="bureau:${mine.id}"]`)).toHaveCount(0);
+      // The words are whole: nothing cuts them, and they stay inside their row.
+      const line = rowOf(page, remote).getByText(asked, { exact: true });
+      await line.scrollIntoViewIfNeeded();
+      const { words, room } = await readBoxes(page, {
+        words: line,
+        room: rowOf(page, remote).locator('.ib-review-row__from'),
+      });
+      expect(words.x + words.width).toBeLessThanOrEqual(room.x + room.width + 1);
+      expect(words.y + words.height).toBeLessThanOrEqual(room.y + room.height + 1);
+      // An ellipsis for the fact after them would take their last letters, so none is drawn.
+      const cut = await rowOf(page, remote)
+        .locator('.ib-review-row__from')
+        .evaluate((facts) => facts.scrollWidth - facts.clientWidth);
+      expect(cut).toBeLessThanOrEqual(0);
+      await captureForDesignReview(page, {
+        route: '/reviews',
+        state: 'remote-agent-list',
+        source: '31-reviews.spec.ts',
+      });
+
+      await page.goto(inboxAt(remote));
+      const source = paneOf(page).getByTestId('review-source');
+      await expect(source).toContainText('Asked by Tool runner for a remote agent');
+      await expect(source.getByRole('link')).toHaveCount(1);
+      await captureForDesignReview(page, {
+        route: '/reviews',
+        state: 'remote-agent-review',
+        source: '31-reviews.spec.ts',
+      });
+    }
+    await checkA11y('a remote agent’s review at 1920px');
+    expect(chatReads).toEqual([]);
+
+    await approveReview(paneOf(page));
+    await expect(rowOf(page, remote)).toHaveCount(0);
+    await page.goto(inboxAt(remote, 'done'));
+    await expect(rowOf(page, remote)).toContainText(asked);
+    await expect(paneOf(page).getByTestId('review-source')).toContainText(
+      'Asked by Tool runner for a remote agent',
+    );
+  } finally {
+    await shareOverA2A(request, held);
+    await deleteChats(chats);
+  }
+});
+
+for (const [settled, settle] of [
+  [
+    'answered in another session',
+    async (request: APIRequestContext, { review }: { review: string }) => {
+      await bureauCall(request, 'bureau.reviews.resolve', { id: review, decision: 'deny' });
+    },
+  ],
+  [
+    'canceled',
+    async (request: APIRequestContext, { task }: { task: string }) => {
+      await bureauCall(request, 'bureau.tasks.cancel', { taskId: task });
+    },
+  ],
+] as const) {
+  test(`/reviews says a remote agent’s review that was ${settled} needs nothing, and takes its buttons away`, async ({
+    page,
+    request,
+  }) => {
+    const held = await shareOverA2A(request, { 'demo:tool-runner': true });
+    const chats: string[] = [];
+    try {
+      const task = await askOverA2A(request, 'demo:tool-runner', 'Refund order-1001');
+      chats.push(task.contextId);
+      const review = await waitingReviewOf(request, task.contextId);
+      // The page keeps the waiting list it read until its person decides, as one that is behind does.
+      let behind = true;
+      let list: unknown;
+      await page.route('**/jsonrpc', async (route) => {
+        const body = route.request().postDataJSON() as Record<string, any>;
+        if (body['method'] === 'bureau.reviews.get') behind = false;
+        const waitingList =
+          body['method'] === 'bureau.reviews.list' && body['params']?.status !== 'resolved';
+        if (!waitingList || !behind) return route.fallback();
+        if (list === undefined) {
+          const response = await route.fetch();
+          list = ((await response.json()) as { result: unknown }).result;
+        }
+        return route.fulfill({ json: { jsonrpc: '2.0', id: body['id'], result: list } });
+      });
+      await resizeAndSettle(page, { width: 1280, height: 900 });
+      await page.goto(inboxAt(review));
+      await expect(paneOf(page).getByRole('button', { name: 'Deny', exact: true })).toBeVisible();
+      await settle(request, { review: review.id, task: task.id });
+
+      await approveReview(paneOf(page));
+
+      const gone = page.getByTestId('review-gone');
+      await expect(gone).toContainText(
+        'No longer waiting. It was answered or canceled, or it expired, so you don’t need to do anything.',
+      );
+      await expect(page.getByRole('button', { name: 'Deny', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('main')).not.toContainText(review.id);
+      await captureForDesignReview(page, {
+        route: '/reviews',
+        state: `remote-agent-${settled.replaceAll(' ', '-')}`,
+        source: '31-reviews.spec.ts',
+      });
+    } finally {
+      await shareOverA2A(request, held);
+      await deleteChats(chats);
+    }
+  });
+}
+
+test.describe('an open approval whose time runs out', () => {
+  // A capture holds the page's clock still, so no deadline passes on it.
+  test.skip(captureClock() !== undefined, 'the page has to live through a real deadline');
+
+  /** An approval that waits for 20 real seconds, open in Reviews beside one that goes on waiting. */
+  async function openExpiring(page: Page, request: APIRequestContext, chats: string[]) {
+    const kept = newThreadId('reviews-kept');
+    const ending = newThreadId('reviews-ending');
+    chats.push(kept, ending);
+    await runToEnd(request, 'demo:tool-runner', kept, 'Refund order-1001');
+    const other = await waitingReviewOf(request, kept);
+    await runToEnd(request, EXPIRING_APPROVAL_AGENT, ending, 'Prove the expiry');
+    const review = await waitingReviewOf(request, ending);
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await page.goto(inboxAt(review));
+    await expect(paneOf(page).getByRole('button', { name: 'Deny', exact: true })).toBeVisible();
+    return { other, review };
+  }
+  const statusOf = async (request: APIRequestContext, id: string) => {
+    const read = (await bureauCall(request, 'bureau.reviews.get', { id })) as { status: string };
+    return read.status;
+  };
+
+  test('says when it expired, as the Bureau does', async ({ page, request }) => {
+    const chats: string[] = [];
+    try {
+      const { other, review } = await openExpiring(page, request, chats);
+      const gone = page.getByTestId('review-gone');
+      await expect(gone).toContainText(
+        /It expired at \d+:\d\d\s[AP]M \S+, so you don’t need to do/,
+      );
+      expect(await statusOf(request, review.id)).toBe('expired');
+      await expect(rowOf(page, other)).toBeVisible();
+    } finally {
+      await deleteChats(chats);
+    }
+  });
+
+  test('does not say so of one answered elsewhere while the page is offline', async ({
+    context,
+    page,
+    pageErrors,
+    request,
+  }) => {
+    const chats: string[] = [];
+    try {
+      const { other, review } = await openExpiring(page, request, chats);
+      const gone = page.getByTestId('review-gone');
+      await goOffline(context, pageErrors);
+      await bureauCall(request, 'bureau.reviews.resolve', { id: review.id, decision: 'deny' });
+      await expect(gone).toContainText('It was answered or canceled, or it expired');
+      await context.setOffline(false);
+      await expect(rowOf(page, review)).toHaveCount(0);
+      await expect(rowOf(page, other)).toBeVisible();
+      await expect(gone).not.toContainText('It expired at');
+    } finally {
+      await context.setOffline(false);
+      await deleteChats(chats);
+    }
+  });
+});
 
 test.describe('the count in the navigation', () => {
   test('is what is waiting across both services, and follows it with no reload', async ({

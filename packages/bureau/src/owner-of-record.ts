@@ -17,6 +17,9 @@
 /** The owner of a resource created with no stated principal, and of a record written before owners existed. */
 export const ANONYMOUS_LOCAL_OWNER = 'anonymous:local';
 
+/** What the owner of an API-key caller's work starts with ({@link apiKeyOwner}). */
+export const API_KEY_OWNER_PREFIX = 'api-key:';
+
 /** The actor on a schedule's `schedule.fired` audit entry. */
 export const SCHEDULER_ACTOR = 'system:scheduler';
 
@@ -83,7 +86,7 @@ export function ownerFromPrincipal(
  * (which encodes `:`), so no two distinct subjects produce the same string.
  */
 export function apiKeyOwner(subject: string): string {
-  return `api-key:${encodeURIComponent(subject)}`;
+  return `${API_KEY_OWNER_PREFIX}${encodeURIComponent(subject)}`;
 }
 
 /**

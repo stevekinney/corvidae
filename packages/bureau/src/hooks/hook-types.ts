@@ -1,5 +1,6 @@
 import type { RunWorkspaceAuthority } from 'armorer';
 import type { DefinitionEditor } from '../definition-editor';
+import type { RunStarter } from '../run-starter.ts';
 /**
  * The records and errors of Bureau hooks (COR-1939): a stored hook, a delivery of one event to it,
  * and the port the signing secrets are kept through.
@@ -447,6 +448,12 @@ export interface HookDeliveryRecord extends HookDelivery {
    * delivery queued before it was stored has none, and its instance reads as not fully known.
    */
   readonly definitionEditor?: DefinitionEditor | undefined;
+  /**
+   * How the workflow a `start-workflow` delivery starts begins, when a person does not begin it
+   * ({@link RunStarter}): as the run its event is about, or as whoever sent the delivery again. No
+   * view of a delivery carries it, and one queued without it starts its workflow as a person's.
+   */
+  readonly startedBy?: RunStarter | undefined;
   /** The stored shape's version. */
   readonly version: 1;
   /** Epoch milliseconds before which another process must not resume the delivery; `0` once released. */

@@ -210,6 +210,19 @@ describe('ToolApprovalPart', () => {
     );
   });
 
+  test('an expired approval on its detail page writes when it lapsed once', async () => {
+    const part = pendingPart({ state: 'expired' });
+    const expired = { ...part, action: { ...part.action, expiresAt: '2026-11-02T10:15:00.000Z' } };
+    const { container, rerender } = render(ToolApprovalPart, {
+      props: { part: expired, layout: 'detail' },
+    });
+    expect(container.textContent?.match(/10:15/g)).toHaveLength(1);
+
+    // A notice of the host's stands in place of the card's own sentence, so the time goes under it.
+    await rerender({ appearance: { notice: 'Nothing was refunded.' } });
+    expect(container.textContent?.match(/10:15/g)).toHaveLength(1);
+  });
+
   test('a pending approval writes no time line under its card', () => {
     const { container } = render(ToolApprovalPart, { props: { part: pendingPart() } });
     expect(container.querySelector('.chat-approval-time')).toBeNull();

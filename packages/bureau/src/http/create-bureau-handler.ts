@@ -90,7 +90,10 @@ import {
 import { isReservedOwnerSubject } from '../owner-of-record.ts';
 import { runFailureStateOf } from '../run-failure-read.ts';
 import { readRunVerdicts } from '../run-failure-verdicts.ts';
+import type { SaysHowRunsBegin } from '../run-starter.ts';
+import { isChatOrigin } from '../task-origin.ts';
 import { type AgUiOptions, createAgUiMount } from './ag-ui-mount.ts';
+import { forA2ACallers } from './a2a-caller-view.ts';
 import { type BureauA2AMountOptions, createBureauA2AMount } from './a2a-mount.ts';
 import { type BureauMcpOptions, createBureauMcpMount } from './mcp-mount.ts';
 import {
@@ -104,7 +107,7 @@ import { createA2APushProjector } from './a2a-push-projector.ts';
 import { type A2ATaskRecords, createA2ATaskRecords } from './a2a-task-record.ts';
 import { mediaInputModesOf, mediaOutputModesOf } from './a2a-agent-card.ts';
 import { createTaskReader } from './a2a-task-reader.ts';
-import { a2aOptInOverridesOf, isOptedIntoA2A } from './a2a-opt-in.ts';
+import { a2aOptInOverridesOf, isOptedIntoA2A, servesOverA2A } from './a2a-opt-in.ts';
 import type { Bureau, BureauInternals } from '../bureau-types/facade.ts';
 import type { BureauAgents, BureauTasks } from '../bureau-types/tasks.ts';
 import type { BureauAudit } from '../bureau-types/audit.ts';
@@ -432,6 +435,9 @@ export type BureauHandlerSource = Pick<
   readonly internals: Pick<
     BureauInternals,
     | 'hasExplicitId'
+    | 'approvals'
+    | 'runStarter'
+    | 'lapsedApprovalOf'
     | 'reviewPolicy'
     | 'reviewedProvenance'
     | 'reviewedRunState'
@@ -480,7 +486,7 @@ type AgentDescription = { readonly name: string; readonly description?: string |
 
 /** What every operation `createBureauHandler` serves reads from `host`. */
 export type BureauHandlerHost = {
-  readonly reviewedTasks: Pick<BureauTasks, 'start'>;
+  readonly reviewedTasks: SaysHowRunsBegin<Pick<BureauTasks, 'start'>, 'start'>;
   readonly reviewedRunState: BureauInternals['reviewedRunState'];
 } & WithheldAgentsHost &
   BureauEventsOperationHost &
@@ -1180,7 +1186,7 @@ function listedAgentsOf(
           (agent.name === '' || agent.name === '(agent)' ? listing.id : agent.name),
         description: agent.description ?? null,
         definitionRevision: readGenerationProfile(agent as never).revision,
-        a2a: isOptedIntoA2A(overrides, listing.id, a2aAgents.includes(listing.id)),
+        a2a: isOptedIntoA2A(overrides, listing, a2aAgents),
         media: mediaCapabilitiesOf(readGenerationProfile(agent as never).descriptors),
         ...toolsOf(readCodeToolNames(agent)),
         ...examplesOf(readCodeExamples(agent)),
@@ -1199,7 +1205,7 @@ function listedAgentsOf(
         displayName: listing.name,
         description: listing.description,
         definitionRevision: readGenerationProfile(agent as never).revision,
-        a2a: isOptedIntoA2A(overrides, listing.id, listing.a2a),
+        a2a: isOptedIntoA2A(overrides, listing, a2aAgents),
         media: mediaCapabilitiesOf(readGenerationProfile(agent as never).descriptors),
         ...toolsOf(readFileAgentBinding(agent)?.definition.tools),
         ...examplesOf(readFileAgentBinding(agent)?.definition.examples),
@@ -1258,17 +1264,7 @@ function createA2AOptIn(
   const overrides = a2aOptInOverridesOf(bureau.settings);
   return {
     ready: overrides.ready,
-    includes: (agentName) =>
-      isOptedIntoA2A(
-        overrides,
-        agentName,
-        a2aAgents.includes(agentName) ||
-          bureau.agents
-            .list()
-            .some(
-              (listing) => listing.source === 'file' && listing.id === agentName && listing.a2a,
-            ),
-      ),
+    includes: (agentName) => servesOverA2A(overrides, agentName, bureau.agents.list(), a2aAgents),
   };
 }
 
@@ -1277,10 +1273,12 @@ function createA2AOptIn(
  * the mount deletes it when the run leaves the store (`run.removed`).
  */
 function createA2AMount(
-  bureau: BureauHandlerSource,
+  source: BureauHandlerSource,
   options: BureauHandlerOptions,
   host: BureauHandlerHost,
 ): OperationHandlerMount {
+  // Everything below reads tasks as an A2A caller sees them (COR-3664).
+  const bureau = forA2ACallers(source);
   const a2aAgents = options.a2aAgents ?? [];
   const kv = bureau.internals.kv ?? textValueStore(new MemoryStorage());
   const records = createA2ATaskRecords(kv);
@@ -1396,7 +1394,8 @@ function createA2AMount(
     records,
     ledger,
     push,
-    respond: (principal, input) => respondToTask(host, principal, input),
+    respond: (principal, input) =>
+      respondToTask(host, principal, input, bureau.heldTasks !== undefined),
     ...(options.maxRequestBodyBytes === undefined
       ? {}
       : { maxRequestBodyBytes: options.maxRequestBodyBytes }),
@@ -1484,6 +1483,13 @@ export function buildBureauHandlerHost(
     ...(bureau.internals.reviewPolicy === undefined
       ? {}
       : { reviewPolicy: bureau.internals.reviewPolicy }),
+    ...(bureau.internals.approvals === undefined ? {} : { approvals: bureau.internals.approvals }),
+    runStarter: (runId) => bureau.internals.runStarter(runId),
+    lapsedApprovalOf: (id) => bureau.internals.lapsedApprovalOf(id),
+    isChatRun: async (runId) => {
+      const record = await bureau.internals.taskRegistry.record(runId);
+      return isChatOrigin(record?.origin);
+    },
     reviewedProvenance: bureau.internals.reviewedProvenance,
     reviewedRunState: bureau.internals.reviewedRunState,
     displayClock: bureau.displayClock,
@@ -1598,8 +1604,8 @@ export function buildBureauHandlerHost(
     },
     agentDefinitions: {
       agents: bureau.agents,
-      optsCodeAgentIntoA2A: (id) => a2aAgents.includes(id),
-      a2aOverride: (id) => a2aOptInOverridesOf(bureau.settings).of(id),
+      optsIntoA2A: (listing) =>
+        isOptedIntoA2A(a2aOptInOverridesOf(bureau.settings), listing, a2aAgents),
       // The rows an agent can choose from: a row that only decides is not one (COR-2156). A retired
       // row stays listed, so the agent editor can say why a file's model cannot be chosen.
       models: () =>

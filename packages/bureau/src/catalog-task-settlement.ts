@@ -23,6 +23,7 @@ import type {
   CatalogRunRecoveryLoad,
   CatalogRunRecoveryRecord,
 } from './catalog-run-recovery-record';
+import { startedByField } from './run-starter';
 import type { StoredTaskOrigin } from './task-origin';
 import type { TaskFailure } from './task-failure';
 import {
@@ -40,6 +41,7 @@ export interface SubordinateClaim {
   readonly input: CatalogRunRecoveryRecord['input'];
   readonly contextId?: string | undefined;
   readonly taskOrigin: StoredTaskOrigin;
+  readonly startedBy?: CatalogRunRecoveryRecord['startedBy'] | undefined;
 }
 
 /**
@@ -64,6 +66,7 @@ export function subordinateTaskAdmission(
     agentName: claim.agentName,
     owner: options.ownerOf(claim.principal),
     origin: claim.taskOrigin,
+    ...startedByField(claim.startedBy),
     message: options.originatingMessage(claim.input),
     ...(options.createdAt === undefined ? {} : { createdAt: options.createdAt }),
   };

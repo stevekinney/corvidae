@@ -24,7 +24,8 @@
  *
  * Of the reviews waiting in one chat, the one waiting longest stands for them all (an approval
  * before a question when they asked at the same moment). A chat that is waiting on the person hides
- * its failures, so it is not listed twice. A failure is one item per notification, which is one per run, so a chat
+ * its failures, so it is not listed twice. A review of a run a remote caller began is an item of its
+ * own that opens the review, because its chat is that caller's. A failure is one item per notification, which is one per run, so a chat
  * with two failed runs lists both until each is read. The Bureau also writes a
  * `review.waiting` notification for each pending review; the bell does not list it, because the
  * pending review above says the same thing and leaves the list the moment it is decided.
@@ -41,7 +42,12 @@ import type { BureauReview } from '~/src/lib/bureau-reviews.ts';
 import { formatBytes } from '~/src/lib/format/index.ts';
 import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
 import { scheduleDetailPath } from '~/src/lib/router.svelte.ts';
-import { reviewTitle } from '~/src/routes/reviews/review-items.ts';
+import {
+  inboxKey,
+  outsideAskerOf,
+  reviewPath,
+  reviewTitle,
+} from '~/src/routes/reviews/review-items.ts';
 import { CHAT_COPY } from './copy/chat.ts';
 import { NOTIFICATION_COPY } from './copy/shell.ts';
 import type { MissedFireSource } from './notification-sources.ts';
@@ -142,7 +148,10 @@ function reviewEntry(
   chats: ReadonlyMap<string, string | null>,
   display: AgentDisplayName,
 ): NotificationEntry {
-  const sessionId = review.sessionId;
+  // One that a remote caller or an API key is behind opens the review, which says so, and names no
+  // chat: it may be one the viewer can't open.
+  const outside = outsideAskerOf(review) !== undefined;
+  const sessionId = outside ? undefined : review.sessionId;
   const approval = review.kind === 'tool-approval';
   const agent = agentOf(review.agentName, display);
   return {
@@ -160,9 +169,13 @@ function reviewEntry(
     title: reviewTitle(review),
     detail: NOTIFICATION_COPY.waiting(approval ? 'approval' : 'answer', agent),
     agent,
-    chat: chatTitle(chats, sessionId),
+    ...(outside ? {} : { chat: chatTitle(chats, sessionId) }),
     ...(sessionId === undefined ? {} : { sessionId }),
-    href: sessionId === undefined ? '/reviews' : chatSessionPath(sessionId),
+    href: outside
+      ? reviewPath(inboxKey(review))
+      : sessionId === undefined
+        ? '/reviews'
+        : chatSessionPath(sessionId),
     emittedAtMs: review.requestedAt,
   };
 }
@@ -300,19 +313,23 @@ function standsForChat(left: BureauReview, right: BureauReview): number {
   );
 }
 
-/** One review per chat: reviews that belong to no chat (a run with no session) each stand alone. */
+/** The chat of the person's that `review` waits in: none for a run with no session, or one with an outside asker. */
+function ownChatOf(review: BureauReview): string | undefined {
+  return outsideAskerOf(review) === undefined ? review.sessionId : undefined;
+}
+
+/** One review per chat: reviews that wait in no chat of the person's each stand alone. */
 function onePerChat(pending: readonly BureauReview[]): BureauReview[] {
   const byChat = new Map<string, BureauReview>();
   const alone: BureauReview[] = [];
   for (const review of pending) {
-    if (review.sessionId === undefined) {
+    const chat = ownChatOf(review);
+    if (chat === undefined) {
       alone.push(review);
       continue;
     }
-    const standing = byChat.get(review.sessionId);
-    if (standing === undefined || standsForChat(review, standing) < 0) {
-      byChat.set(review.sessionId, review);
-    }
+    const standing = byChat.get(chat);
+    if (standing === undefined || standsForChat(review, standing) < 0) byChat.set(chat, review);
   }
   return [...byChat.values(), ...alone];
 }
@@ -330,7 +347,10 @@ export function buildNotificationEntries(sources: NotificationSources): Notifica
     reviewEntry(review, chats, display),
   );
   const waiting = new Set(
-    pending.flatMap((review) => (review.sessionId === undefined ? [] : [review.sessionId])),
+    pending.flatMap((review) => {
+      const chat = ownChatOf(review);
+      return chat === undefined ? [] : [chat];
+    }),
   );
 
   // A notification stays until it is read, and a read one for a day, like a finished run.

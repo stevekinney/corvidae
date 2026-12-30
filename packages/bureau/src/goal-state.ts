@@ -49,6 +49,7 @@ import {
 } from '@lostgradient/operative';
 
 import { principalDefect } from './owner-of-record';
+import { isRunStarter, type RunStarter, startedByField } from './run-starter';
 import { isPluginName } from '@lostgradient/interborough-plugin';
 import {
   decodeStoredValidatorDefinition,
@@ -344,6 +345,8 @@ export interface GoalState {
   readonly bounds: GoalBudget;
   /** The principal that owns this goal. */
   readonly principal?: string | undefined;
+  /** How the goal was made ({@link RunStarter}); absent for one a person made. */
+  readonly startedBy?: RunStarter | undefined;
   /**
    * COR-1879 — the plugin whose host API created the goal. Every `goal.*` event projected from
    * the record carries it as its `source`, including the events of transitions after a restart.
@@ -1080,6 +1083,7 @@ const TOP_LEVEL_KEYS = [
   'retryPolicy',
   'bounds',
   'principal',
+  'startedBy',
   'source',
   'status',
   'terminalReason',
@@ -1592,6 +1596,7 @@ function isShape(value: PlainRecord): boolean {
     (value['retryPolicy'] === undefined || isRetryPolicy(value['retryPolicy'])) &&
     isBounds(value['bounds']) &&
     isOptionalString(value['principal']) &&
+    (value['startedBy'] === undefined || isRunStarter(value['startedBy'])) &&
     (value['source'] === undefined ||
       (typeof value['source'] === 'string' && isPluginName(value['source']))) &&
     isGoalRunStatus(value['status']) &&
@@ -1654,6 +1659,8 @@ export interface CreateGoalStateInput {
   readonly retryPolicy?: GoalRetryPolicy | undefined;
   readonly bounds: GoalBudget;
   readonly principal?: string | undefined;
+  /** See {@link GoalState.startedBy}. */
+  readonly startedBy?: RunStarter | undefined;
   /** COR-1879 — the plugin whose host API creates the goal; see {@link GoalState.source}. */
   readonly source?: string | undefined;
   /** ISO-8601, from Bureau's runtime clock. */
@@ -1824,6 +1831,7 @@ export function createGoalState(input: CreateGoalStateInput): GoalState {
       ...(input.workspaceAuthority === undefined
         ? {}
         : { workspaceAuthority: input.workspaceAuthority }),
+      ...startedByField(input.startedBy),
       ...(input.source === undefined ? {} : { source: input.source }),
       status: 'pending',
       currentTransition: {

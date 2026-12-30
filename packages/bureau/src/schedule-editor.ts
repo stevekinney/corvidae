@@ -52,8 +52,15 @@ const SCHEDULE_FIELD_DECIDES = {
   queuedRuns: false,
 } as const satisfies Record<keyof ScheduleSummary | 'input', boolean>;
 
-/** The parts of an agent schedule's input that say who it runs as, which an edit does not change. */
-const AUTHORITY_INPUT_KEYS: ReadonlySet<string> = new Set(['workspaceAuthority', 'authorityHold']);
+/**
+ * The parts of an agent schedule's input that say who it runs as and how its runs began, and not
+ * what they do.
+ */
+const AUTHORITY_INPUT_KEYS: ReadonlySet<string> = new Set([
+  'workspaceAuthority',
+  'authorityHold',
+  'startedBy',
+]);
 
 /** A schedule's stored state, as far as this module reads it. */
 export interface StoredScheduleState {

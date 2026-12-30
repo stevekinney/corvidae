@@ -32,9 +32,11 @@
     /** Who the caller is, recorded as the reviewer of a decision made without the form. */
     readonly viewer?: string | undefined;
     readonly onSubmit: (reviewId: string, submission: ReviewDecisionSubmission) => void;
+    /** The page's clock, in epoch milliseconds. */
+    readonly now: number;
   }
 
-  let { review, submitting, submitGate, viewer, onSubmit }: EngineReviewPaneProps = $props();
+  let { review, submitting, submitGate, viewer, onSubmit, now }: EngineReviewPaneProps = $props();
 
   const waiting = $derived(review.status === 'pending');
   const sections = $derived(extractReviewSections(review.artifact));
@@ -76,7 +78,7 @@
 <div class="ib-review-detail" data-kind="engine-review" data-review={review.id}>
   <p class="ib-review-detail__eyebrow">{REVIEWS_COPY.workflowEyebrow}</p>
   <h2 class="ib-review-detail__question">{heading}</h2>
-  <ReviewSource {review} {waiting} />
+  <ReviewSource {review} {waiting} {now} />
   {#if review.message !== undefined}
     <!-- COR-2426, row 25o: what the workflow's author says to the reviewer. -->
     <p class="ib-review-detail__intro" data-testid="review-intro">{review.message}</p>
@@ -86,7 +88,7 @@
     <div class="ib-review-resolution" data-testid="review-resolution">
       <p class="ib-review-resolution__line">
         <Badge variant="neutral" size="sm">{resolutionLabel(review)}</Badge>
-        <span>{REVIEWS_COPY.by} {decidedByName(resolution.decidedBy, viewer)}</span>
+        <span>{REVIEWS_COPY.by} {decidedByName(resolution, viewer)}</span>
         <RelativeTime date={resolution.decidedAt} />
       </p>
       {#if resolution.reason !== undefined && resolution.reason !== ''}

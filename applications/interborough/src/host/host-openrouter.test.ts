@@ -6,6 +6,7 @@
  * cost OpenRouter reports. No test here reaches the network: the list and the model client are
  * stubs.
  */
+import { principalFromUnauthenticatedLocal } from '@lostgradient/backchannel';
 import { openBungalow } from '@lostgradient/bungalow';
 import { createDemoPlugin } from '@lostgradient/plugin-demo';
 import { createOpenRouterPlugin } from '@lostgradient/plugin-openrouter';
@@ -353,6 +354,7 @@ describe('a run parked on an approval', () => {
       id: review!.id,
       decision: 'approve',
       principal: OWNER,
+      reviewer: principalFromUnauthenticatedLocal(),
     });
 
     // The approval a run parked on before the restart is decided after it, and the tool runs. The

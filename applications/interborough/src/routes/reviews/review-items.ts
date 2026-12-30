@@ -2,7 +2,8 @@
  * What `/reviews` lists: the merged list of `bureau.reviews.list`, which holds the Bureau's tool
  * approvals and questions and the engine's workflow reviews together. An item is one of them with a
  * key that is unique across the sources, for selection and keyed rendering. The server orders the
- * list (waiting: the longest first; decided: the latest decision first), and this keeps its order.
+ * list (waiting: the longest first; decided: the latest decision first), and this keeps its order,
+ * except that the waiting reviews a remote caller or an API key is behind come after the others.
  */
 import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
 import type { ListedReview } from '~/src/lib/bureau-reviews.ts';
@@ -26,11 +27,56 @@ export function inboxKey(review: Pick<ListedReview, 'source' | 'id'>): string {
   return `${review.source}:${review.id}`;
 }
 
+/** Reviews with the review named by `key` open. */
+export function reviewPath(key: string): string {
+  return `/reviews?review=${encodeURIComponent(key)}`;
+}
+
 function toItem(review: ListedReview): InboxItem {
   return { key: inboxKey(review), review };
 }
 
-/** The reviews still waiting, in the order the list gave them, each once. */
+/**
+ * Who else is behind a review, which the Bureau says with `caller`: a remote caller, whose run it
+ * is, or an API key, whose text is in the chat its run belongs to. `undefined` for a person's alone.
+ */
+export function outsideAskerOf(
+  review: ListedReview,
+): keyof typeof REVIEWS_COPY.outside | undefined {
+  if (review.caller === undefined) return undefined;
+  return review.kind !== 'engine-review' && review.caller.chat === true ? 'chat' : 'remoteAgent';
+}
+
+/** What a review's row says of who else is behind it, in Reviews and on Home. */
+export function outsideFactOf(review: ListedReview): string | undefined {
+  const asker = outsideAskerOf(review);
+  return asker === undefined ? undefined : REVIEWS_COPY.outside[asker].fact;
+}
+
+/** When a waiting approval stops being answerable, in epoch milliseconds; `undefined` for no limit. */
+export function deadlineOf(review: ListedReview): number | undefined {
+  if (review.status !== 'pending' || review.kind !== 'tool-approval') return undefined;
+  const { action } = review.approval;
+  if (action.type !== 'approval' || action.expiresAt === undefined) return undefined;
+  const at = Date.parse(action.expiresAt);
+  return Number.isNaN(at) ? undefined : at;
+}
+
+/** Whether a review still waits at `now`: it is pending, and its time, when it has one, is not up. */
+export function stillWaits(review: ListedReview, now: number): boolean {
+  const deadline = deadlineOf(review);
+  return review.status === 'pending' && (deadline === undefined || deadline > now);
+}
+
+/** `items` with those that have an {@link outsideAskerOf} after the others, each half in the order given. */
+export function ownFirst(items: readonly InboxItem[]): InboxItem[] {
+  return [
+    ...items.filter(({ review }) => outsideAskerOf(review) === undefined),
+    ...items.filter(({ review }) => outsideAskerOf(review) !== undefined),
+  ];
+}
+
+/** The reviews still waiting, each once, {@link ownFirst} and otherwise in the order the list gave them. */
 export function waitingItems(reviews: readonly ListedReview[]): InboxItem[] {
   const seen = new Set<string>();
   const items: InboxItem[] = [];
@@ -41,7 +87,7 @@ export function waitingItems(reviews: readonly ListedReview[]): InboxItem[] {
     seen.add(item.key);
     items.push(item);
   }
-  return items;
+  return ownFirst(items);
 }
 
 /**
@@ -164,6 +210,8 @@ export function resolutionLabel(review: ListedReview): string {
       return REVIEWS_COPY.decided.rejected;
     case 'expired':
       return REVIEWS_COPY.decided.expired;
+    case 'canceled':
+      return REVIEWS_COPY.decided.canceled;
     default:
       return REVIEWS_COPY.decided.closed;
   }
@@ -179,10 +227,19 @@ export function resolutionTone(review: ListedReview): 'success' | 'neutral' {
 
 /**
  * Who decided a review, as a person says it: "you" when it was the caller, or the Interborough's one
- * local principal (`anonymous:local`), and the identifier otherwise.
+ * local principal (`anonymous:local`), and otherwise the name the workspace's directory gives. One
+ * it has no name for is said by what it is, never by its identifier.
  */
-export function decidedByName(decidedBy: string, viewer: string | undefined): string {
-  return decidedBy === viewer || decidedBy.startsWith('anonymous:') ? REVIEWS_COPY.you : decidedBy;
+export function decidedByName(
+  resolution: { readonly decidedBy: string; readonly decidedByName?: string | undefined },
+  viewer: string | undefined,
+): string {
+  const { decidedBy, decidedByName: name } = resolution;
+  if (decidedBy === viewer || decidedBy.startsWith('anonymous:')) return REVIEWS_COPY.you;
+  if (name !== undefined) return name;
+  if (decidedBy.startsWith('api-key:')) return REVIEWS_COPY.decider.apiKey;
+  if (decidedBy.startsWith('system:')) return REVIEWS_COPY.decider.interborough;
+  return REVIEWS_COPY.decider.unnamed;
 }
 
 /**
@@ -192,8 +249,8 @@ export function decidedByName(decidedBy: string, viewer: string | undefined): st
 export function resolutionWord(review: ListedReview, viewer: string | undefined): string {
   const word = resolutionLabel(review);
   const decidedBy = review.resolution?.decidedBy;
-  const closedByBureau =
-    word === REVIEWS_COPY.decided.closed || word === REVIEWS_COPY.decided.expired;
+  const { closed, expired, canceled } = REVIEWS_COPY.decided;
+  const closedByBureau = word === closed || word === expired || word === canceled;
   if (viewer === undefined || decidedBy !== viewer || closedByBureau) {
     return word;
   }

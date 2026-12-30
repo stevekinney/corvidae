@@ -14,11 +14,16 @@ import type {
   PendingReview,
   ResolveReviewInput,
   ResolveReviewResult,
+  ResolvedReview,
   ReviewResolutionFields,
   ReviewStatus,
   SessionPendingReview,
 } from '../bureau-types/reviews';
-import { type ApprovedCallAudit, approvalGrantsOf } from '../approval-state-records';
+import {
+  type ApprovedCallAudit,
+  approvalGrantsOf,
+  readApprovalResolutionStarted,
+} from '../approval-state-records';
 import type { BureauChildChat } from '../child-topology-store';
 import type {
   BureauCore,
@@ -61,6 +66,8 @@ import { recoveredRequestContextFromMetadata } from '../session-request-context'
 import type { SessionAgentRun } from '../runtime-composition-types';
 import { AGENT_SCHEDULE_WORKFLOW_TYPE } from '../workflow-schedule';
 import { CHILD_APPROVAL_ID_PREFIX } from '../child-approvals';
+import { startedByField, type RunStarter } from '../run-starter';
+import { isChatOrigin } from '../task-origin';
 
 /** The callables review records reads from elsewhere in `constructBureau`. */
 export interface ReviewRecordsPeers {
@@ -116,6 +123,10 @@ export interface ReviewRecordsPeers {
     principal: string | undefined,
     incarnation: string | undefined,
   ) => Promise<void>;
+  /** Whether a run's approvals are answered by someone other than its caller. */
+  readonly isKeyRun: (runId: string) => Promise<boolean>;
+  /** How a run began, when a person did not begin it. */
+  readonly runStarter: (runId: string) => Promise<RunStarter | undefined>;
   /** Returns the owner of a run. */
   readonly runOwner: (runId: string) => Promise<string | undefined>;
   /** Returns the steering state of a session. */
@@ -325,6 +336,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
     if (review.kind !== 'tool-approval') return false;
     try {
       if (core.options.reviewPolicy?.matches(review)) return false;
+      if (await peers.isKeyRun(review.runId)) return false;
       const definition = await weighableDefinitionOf(review.agentName);
       // No definition to weigh: the grant is not read for this agent, so it loosens nothing.
       if (definition === undefined) return false;
@@ -473,8 +485,15 @@ export function createReviewRecords<D extends AgentDefinitions>(
     decidedAt: number,
   ): Promise<void> {
     if (!payload.type.startsWith('review.')) return;
-    const resolved = resolvedReviewOfAudit(payload, decidedAt);
-    if (resolved === undefined) return;
+    const decided = resolvedReviewOfAudit(payload, decidedAt);
+    if (decided === undefined) return;
+    // Kept with the decision, so it is still known once the run's own record is gone.
+    const task = await core.tasks.record(payload.runId);
+    const resolved: ResolvedReview = {
+      ...decided,
+      ...startedByField(await peers.runStarter(payload.runId)),
+      ...(isChatOrigin(task?.origin) ? { inChat: true } : {}),
+    };
     if (await core.resolvedReviewStore.record(resolved)) return;
     // A record already held is the same decision replayed, unless another decision won the review.
     const held = await core.resolvedReviewStore.get(resolved.review.id);
@@ -600,6 +619,8 @@ export function createReviewRecords<D extends AgentDefinitions>(
     const sessions = runtime.sessionStore;
     if (sessions === undefined) return new Set();
     try {
+      // What a person allowed for the rest of the chat, they allowed for their own runs there.
+      if (await peers.isKeyRun(runId)) return new Set();
       const sessionId = await sessionIdOfRun(runId);
       if (sessionId === undefined) return new Set();
       const session = await sessions.load(sessionId);
@@ -673,7 +694,9 @@ export function createReviewRecords<D extends AgentDefinitions>(
     }
     // A run with no incarnation yet (a fresh schedule fire whose session does not exist) has no
     // chat to steer.
-    return await permissionModeOfSession(sessionId, incarnation);
+    const mode = await permissionModeOfSession(sessionId, incarnation);
+    // `allow-all` skips the asks of a chat's person, who did not start this run.
+    return mode === 'allow-all' && (await peers.isKeyRun(runId)) ? 'on-changes' : mode;
   }
 
   /** The mode a session's steering holds, `on-changes` before any was set. */
@@ -1173,6 +1196,8 @@ export function createReviewRecords<D extends AgentDefinitions>(
         ...(found.answerDigest === undefined ? {} : { answerDigest: found.answerDigest }),
         ...(found.secretRefs === undefined ? {} : { secretRefs: found.secretRefs }),
         ...(found.decisionSurface === undefined ? {} : { decisionSurface: found.decisionSurface }),
+        ...startedByField(found.startedBy),
+        ...(found.inChat === true ? { inChat: true } : {}),
       };
     };
     if (!core.auditTrailInstance) return recorded();
@@ -1205,6 +1230,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
       { runId, type: match.type, detail: match.detail, principal: match.principal ?? '' },
       match.timestampMs,
     );
+    const own = await core.resolvedReviewStore.get(id);
     return {
       ...reviewDetail,
       ...(reviewDetail.kind === 'tool-approval' ? { round: reviewDetail.round ?? 0 } : {}),
@@ -1218,6 +1244,97 @@ export function createReviewRecords<D extends AgentDefinitions>(
       ...(decision?.decisionSurface === undefined
         ? {}
         : { decisionSurface: decision.decisionSurface }),
+      ...startedByField(own?.startedBy),
+      ...(own?.inChat === true ? { inChat: true } : {}),
+    };
+  }
+
+  /**
+   * The undecided approval `id` that this process holds past its binding's expiry, read as expired
+   * at that expiry before {@link sweepExpiredReviews} records it, from the moment the list leaves it
+   * out. Nothing is written. `undefined` for one with no binding, one still waiting, one whose
+   * decision is in flight or stored here or by another process, and one gated again elsewhere.
+   */
+  async function lapsedApprovalOf(
+    id: string,
+  ): Promise<(PendingReview & ReviewResolutionFields) | undefined> {
+    const runId = reviewRunId(id);
+    if (runId === undefined || !id.startsWith('approval:') || catalogRunIds.has(runId)) {
+      return undefined;
+    }
+    const undecided = (): boolean =>
+      !resolvedReviewIds.has(id) &&
+      !invalidApprovalReviewIds.has(id) &&
+      !resolvingReviewIds.has(id) &&
+      !reviewResolutionCleanupPending.has(id);
+    if (!undecided()) return undefined;
+
+    const now = runtimeServices.clock.now();
+    const runState = store.getState().runs.get(runId);
+    const terminalReview = terminalReviewSessions.get(runId);
+    const stepIndex =
+      runState?.steps.findIndex((step) =>
+        step.results.some(
+          (result) =>
+            result.outcome === 'action_required' &&
+            result.pendingApproval !== undefined &&
+            `approval:${runId}:${result.pendingApproval.callId}` === id,
+        ),
+      ) ?? -1;
+    const asked = runState?.steps[stepIndex]?.results.find(
+      (result) =>
+        result.pendingApproval !== undefined &&
+        `approval:${runId}:${result.pendingApproval.callId}` === id,
+    );
+    const approval = pendingApprovalOverrides.get(id) ?? asked?.pendingApproval;
+    const expiresAt = approval?.approvalBinding?.expiresAt;
+    // The clock a binding's expiry was signed on, as the list reads it.
+    if (approval === undefined || expiresAt === undefined || expiresAt > core.shownClock.now()) {
+      return undefined;
+    }
+    let held: { sessionId: string; agentName: string | undefined; requestedAt: number };
+    if (runState !== undefined && asked !== undefined) {
+      const completed = runState.actions.filter((action) => action.type === 'step.completed');
+      held = {
+        sessionId: peers.getRunSessionIdentifier(runState),
+        agentName: findRunAgentName(runState),
+        requestedAt: completed[stepIndex]?.timestamp ?? now,
+      };
+    } else if (terminalReview !== undefined) {
+      held = {
+        sessionId: terminalReview.sessionId,
+        agentName: terminalReview.agentName,
+        requestedAt: approvalRequestedAt.get(id) ?? terminalReview.requestedAt,
+      };
+    } else {
+      return undefined;
+    }
+    const round = pendingApprovalRounds.get(id) ?? 0;
+
+    // Another process on this storage may have decided it, be deciding it, or have gated it again.
+    const session = await runtime.sessionStore?.load(held.sessionId);
+    const metadata = session?.metadata;
+    const decided = metadata?.['resolvedReviewIds'];
+    if (Array.isArray(decided) && decided.includes(id)) return undefined;
+    const started = readApprovalResolutionStarted(metadata?.['approvalResolutionStartedIds']);
+    if (started.some((record) => record.id === id)) return undefined;
+    const rounds = metadata?.['pendingApprovalRounds'];
+    if (rounds !== null && typeof rounds === 'object' && Object.hasOwn(rounds, id)) {
+      const current: unknown = Reflect.get(rounds, id);
+      if (typeof current === 'number' && current > round) return undefined;
+    }
+    if (!undecided()) return undefined;
+    return {
+      kind: 'tool-approval',
+      id,
+      runId,
+      ...held,
+      approval,
+      ageMilliseconds: now - held.requestedAt,
+      round,
+      status: 'expired',
+      resolvedBy: EXPIRY_ACTOR,
+      resolvedAt: expiresAt,
     };
   }
 
@@ -1357,6 +1474,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
     prepareHumanWaitDelivery,
     resolveAnyReview,
     getReview,
+    lapsedApprovalOf,
     sweepExpiredReviews,
   };
 }

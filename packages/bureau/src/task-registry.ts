@@ -74,6 +74,7 @@ import {
   withInheritedAccounting,
 } from './task-usage';
 import { isTryAgentName } from './agent-try';
+import { isRunStarter, type RunStarter, startedByField } from './run-starter';
 import { runRefusalOf, type RunRefusal } from './run-refusal';
 import {
   failureViewOf,
@@ -303,6 +304,13 @@ export interface TaskRecord {
    * know) stays readable and keeps the value as stored; the view shows `null`.
    */
   readonly origin?: StoredTaskOrigin | undefined;
+  /**
+   * How the run began when a person did not begin it ({@link RunStarter}), its own start's or that
+   * of the goal, schedule, workflow or run it is part of. Absent for a run a person began and in a
+   * record written before it was kept. A value this release does not know leaves the record
+   * unreadable, as it decides who answers the run's approvals.
+   */
+  readonly startedBy?: RunStarter | undefined;
   readonly createdAt: string;
   readonly history: readonly TaskMessage[];
   readonly settled?: TaskSettlement | undefined;
@@ -468,6 +476,8 @@ export interface TaskAdmission {
    * this release does not know ({@link StoredTaskOrigin}); it is kept as written.
    */
   readonly origin: StoredTaskOrigin | undefined;
+  /** See {@link TaskRecord.startedBy}. */
+  readonly startedBy?: RunStarter | undefined;
   /** The originating user message's text, when the request had one. */
   readonly message: string | undefined;
   /** See {@link TaskRecord.tools}. */
@@ -599,6 +609,11 @@ export interface TaskRegistryHost {
    * reported canceled. `false` means the approval was resolved before this request reached it.
    */
   readonly cancelParkedToolApproval?: (taskId: string) => Promise<boolean>;
+  /**
+   * Whether canceling any task that waits on a tool approval closes the approval. Otherwise only a
+   * tried agent's does, and every other such task has already ended.
+   */
+  readonly cancelsParkedTasks?: boolean | undefined;
   /**
    * Cancels the child run a task of origin `agent` stands for, through the topology that owns it
    * (`children.cancel`), which is the one cancel a child has (COR-1868). `requested` when the
@@ -774,6 +789,11 @@ export interface TaskListQuery<T = TaskView> {
   /** Entries per page. It is not bound to the snapshot, so it may vary between pages. */
   readonly limit: number;
   readonly pageToken?: string | undefined;
+  /**
+   * COR-3664 — the caller's own view of a task that has a record, applied before the filters judge
+   * it, so a listing by status answers with the status its caller reads. A2A's listing sets it.
+   */
+  readonly viewAs?: ((view: TaskView) => TaskView) | undefined;
   /**
    * What each entry is, computed once from the entry's view when the snapshot is built and
    * returned from the snapshot on every later page. It must return JSON-serializable data.
@@ -1375,6 +1395,7 @@ function isTaskRecord(value: unknown): value is TaskRecord {
     (value['actor'] === undefined || typeof value['actor'] === 'string') &&
     (value['kind'] === undefined || value['kind'] === 'schedule-fire') &&
     (value['external'] === undefined || value['external'] === true) &&
+    (value['startedBy'] === undefined || isRunStarter(value['startedBy'])) &&
     (value['ownerProcess'] === undefined || typeof value['ownerProcess'] === 'string') &&
     (value['pendingWakeup'] === undefined || isPendingWakeup(value['pendingWakeup'])) &&
     (value['attention'] === undefined || isStoredTaskAttention(value['attention'])) &&
@@ -1776,7 +1797,8 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       | 'attention'
       | 'failedStep'
       | 'retrying'
-    >,
+    > &
+      Pick<TaskListQuery, 'viewAs'>,
     siblings: TaskListingSiblings | null,
   ): Promise<TaskView[]> {
     let records =
@@ -1819,7 +1841,8 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       records = records.filter((record) => isTopLevelTaskOrigin(record.origin));
     }
     const grouped = reviewsByRun(host.pendingReviews());
-    const views = records.map((record) => viewOf(record, grouped.get(record.taskId)));
+    const { viewAs = (view: TaskView) => view } = query;
+    const views = records.map((record) => viewAs(viewOf(record, grouped.get(record.taskId))));
     return views.filter(
       (view) =>
         (query.status === undefined || view.status === query.status) &&
@@ -2458,6 +2481,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         ...(admission.kind === undefined ? {} : { kind: admission.kind }),
         ...(admission.external === undefined ? {} : { external: admission.external }),
         ...(admission.origin === undefined ? {} : { origin: admission.origin }),
+        ...startedByField(admission.startedBy),
         ...(options.processId === undefined ? {} : { ownerProcess: options.processId }),
         createdAt,
         history,
@@ -2493,6 +2517,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
             existing.agentName !== admission.agentName ||
             existing.owner !== admission.owner ||
             JSON.stringify(existing.origin) !== JSON.stringify(admission.origin) ||
+            existing.startedBy !== admission.startedBy ||
             existing.history[0]?.text !== admission.message ||
             existing.reservationFence === undefined ||
             existing.reservationFence > admission.reservationFence
@@ -3254,7 +3279,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         // review lifecycle before committing the task's cancellation; this is deliberately not
         // used for a human wait, whose live workflow is stopped by `abort` above.
         if (
-          isTryAgentName(record.agentName ?? '') &&
+          (host.cancelsParkedTasks === true || isTryAgentName(record.agentName ?? '')) &&
           before.status === 'input-required' &&
           reviews.some((review) => review.kind === 'tool-approval') &&
           (await host.cancelParkedToolApproval?.(taskId)) === true
