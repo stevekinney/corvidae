@@ -6,7 +6,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as client from 'openid-client';
-import { createBrowserSignIn, github, oidc } from './browser-sign-in.ts';
+import {
+  createBrowserSignIn,
+  github,
+  oidc,
+  type BrowserSignInOptions,
+  type GithubEmail,
+} from './browser-sign-in.ts';
 
 test('requires storage with atomic conditional writes', () => {
   using storage = new MemoryStorage();
@@ -397,13 +403,16 @@ type GithubFault = {
   tokenBody?: unknown;
   userStatus?: number;
   userBody?: unknown;
+  scope?: string | null;
+  emails?: () => Response | Promise<Response>;
 };
 
 function githubSetup(
   options: {
     fault?: GithubFault;
     onRefused?: (request: Request, reason: 'account' | 'membership') => Response;
-    resolveAccount?: (identity: { issuer: string; subject: string }) => Promise<string | null>;
+    email?: boolean;
+    resolveAccount?: BrowserSignInOptions['resolveAccount'];
     resolveMembership?: (identity: {
       subjectId: string;
       workspaceId: string;
@@ -437,13 +446,18 @@ function githubSetup(
         return Response.json(fault.tokenBody, { status: fault.tokenStatus ?? 200 });
       if (challenge !== digestOfVerifier)
         return Response.json({ error: 'bad_verification_code' }, { status: 200 });
-      return Response.json({ access_token: accessToken, token_type: 'bearer', scope: '' });
+      return Response.json({
+        access_token: accessToken,
+        token_type: 'bearer',
+        ...(fault.scope === null ? {} : { scope: fault.scope ?? '' }),
+      });
     }
     if (url === 'https://api.github.com/user') {
       if (fault.userStatus !== undefined && fault.userStatus >= 300)
         return Response.json({ message: 'nope' }, { status: fault.userStatus });
       return Response.json('userBody' in fault ? fault.userBody : { id: 4242, login: 'octocat' });
     }
+    if (url === 'https://api.github.com/user/emails' && fault.emails) return fault.emails();
     return new Response('Not Found', { status: 404 });
   };
   const storage = new MemoryStorage();
@@ -455,6 +469,7 @@ function githubSetup(
     provider: github({
       clientId: 'github-client',
       clientSecret: 'github-secret',
+      ...(options.email === undefined ? {} : { email: options.email }),
       fetch: githubFetch,
     }),
     resolveAccount: options.resolveAccount ?? (async ({ subject }) => `account-${subject}`),
@@ -715,6 +730,117 @@ test('github access token never reaches storage, cookies, redirects or bodies', 
   }
   expect(scanned).toBeGreaterThan(0);
 });
+
+const primaryEmail = { email: 'octocat@example.test', primary: true, verified: true };
+const answer =
+  (body: unknown, status = 200) =>
+  () =>
+    Response.json(body, { status });
+const githubEmails: [string, GithubFault, GithubEmail][] = [
+  [
+    'the primary address is verified',
+    {
+      scope: 'user:email',
+      emails: answer([
+        { email: 'other@example.test', primary: false, verified: true },
+        primaryEmail,
+      ]),
+    },
+    { status: 'verified', address: 'octocat@example.test' },
+  ],
+  [
+    'the token names no scope and the request succeeds',
+    { scope: null, emails: answer([primaryEmail]) },
+    { status: 'verified', address: 'octocat@example.test' },
+  ],
+  [
+    'a wider scope was granted',
+    { scope: 'repo,user', emails: answer([primaryEmail]) },
+    { status: 'verified', address: 'octocat@example.test' },
+  ],
+  [
+    'the primary address is unverified',
+    {
+      scope: 'user:email',
+      emails: answer([
+        { ...primaryEmail, verified: false },
+        { email: 'other@example.test', primary: false, verified: true },
+      ]),
+    },
+    { status: 'none' },
+  ],
+  ['GitHub lists no address', { scope: 'user:email', emails: answer([]) }, { status: 'none' }],
+  ['the scope was not granted', { scope: '', emails: answer([primaryEmail]) }, { status: 'none' }],
+  [
+    'GitHub answers 503',
+    { scope: 'user:email', emails: answer({ message: 'nope' }, 503) },
+    { status: 'unreadable' },
+  ],
+  [
+    'GitHub answers something other than a list',
+    { scope: 'user:email', emails: answer({ email: 'octocat@example.test' }) },
+    { status: 'unreadable' },
+  ],
+  [
+    'GitHub answers something other than JSON',
+    { scope: 'user:email', emails: () => new Response('<html>') },
+    { status: 'unreadable' },
+  ],
+  [
+    'the primary entry holds no address',
+    { scope: 'user:email', emails: answer([{ primary: true, verified: true }]) },
+    { status: 'unreadable' },
+  ],
+  [
+    'the request times out',
+    {
+      scope: 'user:email',
+      emails: () => Promise.reject(new DOMException('timed out', 'TimeoutError')),
+    },
+    { status: 'unreadable' },
+  ],
+];
+
+for (const [name, fault, email] of githubEmails) {
+  test(`github({ email: true }) signs in and reports the address when ${name}`, async () => {
+    const received: unknown[][] = [];
+    const { start, finish, storage, calls } = githubSetup({
+      email: true,
+      fault,
+      resolveAccount: async (...details) => {
+        received.push(details);
+        return 'account';
+      },
+    });
+    const attempt = await start();
+    expect(attempt.authorization.searchParams.get('scope')).toBe('user:email');
+    const response = await finish(attempt);
+    expect(response.status).toBe(303);
+    expect(received).toEqual([[{ issuer: 'https://github.com', subject: '4242' }, { email }]]);
+    expect(calls.some((call) => call.url.endsWith('/user/emails'))).toBe(fault.scope !== '');
+    for await (const [key, value] of storage.scan(''))
+      expect(key + new TextDecoder().decode(value)).not.toContain('octocat@example.test');
+  });
+}
+
+for (const email of [undefined, false]) {
+  test(`github sign-in asks for no address with email: ${email}`, async () => {
+    const received: unknown[][] = [];
+    const { start, finish, calls } = githubSetup({
+      ...(email === undefined ? {} : { email }),
+      fault: { scope: 'user:email', emails: answer([primaryEmail]) },
+      resolveAccount: async (...details) => {
+        received.push(details);
+        return 'account';
+      },
+    });
+    const attempt = await start();
+    expect(attempt.authorization.searchParams.get('scope')).toBeNull();
+    expect((await finish(attempt)).status).toBe(303);
+    expect(received).toEqual([[{ issuer: 'https://github.com', subject: '4242' }]]);
+    expect(calls.some((call) => call.url.endsWith('/user/emails'))).toBe(false);
+  });
+}
 
 test('the transaction shape is unchanged on the github path', async () => {
   const { start, storage } = githubSetup();
