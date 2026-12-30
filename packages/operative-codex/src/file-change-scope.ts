@@ -21,13 +21,12 @@ function isProtected(name: string): boolean {
 /** The real path of `path`, or `undefined` when nothing is there. Throws when a link leads nowhere. */
 async function realPathOf(path: string): Promise<string | undefined> {
   try {
-    return await realpath(path);
+    await lstat(path);
   } catch (error) {
-    if (!(error instanceof Error) || Reflect.get(error, 'code') !== 'ENOENT') throw error;
+    if (error instanceof Error && Reflect.get(error, 'code') === 'ENOENT') return undefined;
+    throw error;
   }
-  const link = await lstat(path).catch(() => undefined);
-  if (link === undefined) return undefined;
-  throw new Error('A link leads to a file that does not exist.');
+  return realpath(path);
 }
 
 /**

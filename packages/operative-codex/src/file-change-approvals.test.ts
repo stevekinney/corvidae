@@ -408,7 +408,12 @@ describe('commands and file changes', () => {
     // Codex is told to accept this one change; the host applies the rest of the answer.
     expect(await change(files('first.md'), { remember: true })).toMatchObject({ answer: 'accept' });
     expect(await change(files('second.md'))).toMatchObject(unasked);
-    for (const preview of [files('../outside/new.md'), files('.git/config'), undefined]) {
+    for (const preview of [
+      files('../outside/new.md'),
+      files('.git/config'),
+      files('named-twice.md'),
+      undefined,
+    ]) {
       expect(await change(preview)).toMatchObject(askedAbout);
     }
     expect(await change(files('new.md'), { grantRoot: folder })).toMatchObject(askedAbout);
