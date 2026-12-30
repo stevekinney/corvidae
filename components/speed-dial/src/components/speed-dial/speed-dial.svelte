@@ -27,6 +27,7 @@
   } from '@lostgradient/portal/components/portal/portal.utilities.svelte.ts';
   import { setSpeedDialContext } from './speed-dial.context.ts';
   import { waitForSpeedDialExit } from './speed-dial-exit.ts';
+  import { chooseSidewaysDirection } from './speed-dial-side.ts';
   import {
     createQueuedFocusRestoration,
     getFocusTargetBeforeSpeedDial,
@@ -73,15 +74,13 @@
 
   const reducedMotion = useReducedMotion();
   const accessibleLabel = $derived(normalizeAriaLabel(ariaLabel));
-  const placement = $derived<Placement>(
-    direction === 'up'
-      ? 'top'
-      : direction === 'down'
-        ? 'bottom'
-        : direction === 'left'
-          ? 'left'
-          : 'right',
-  );
+  const sideways = $derived(direction === 'left' || direction === 'right');
+  // A sideways dial's side, chosen once when it opens and again only when the window changes size.
+  let sidewaysChoice = $state<SpeedDialDirection | null>(null);
+  const placement = $derived.by<Placement>(() => {
+    const side = sidewaysChoice ?? direction;
+    return side === 'up' ? 'top' : side === 'down' ? 'bottom' : side;
+  });
 
   const actionsPortalScope = createPortalAttachment({
     disabled: () => !actionsScopeActive || hidden || sourceSubtreeUnavailable,
@@ -95,10 +94,12 @@
     target: () => actionsPortalScopeElement,
   });
   const anchoredActions = createAnchoredOverlay({
-    open: () => open,
+    open: () => open && (!sideways || sidewaysChoice !== null),
     anchor: () => getTriggerElement(),
     panel: () => actionsElement,
     placement: () => placement,
+    // The side is already chosen, so nothing may move it while the dial is open.
+    fallbackPlacements: () => (sideways ? [] : undefined),
     offset: () => {
       void spacingVersion;
       return getSpacingOffset();
@@ -131,6 +132,41 @@
     const observer = new ResizeObserver(() => spacingVersion++);
     observer.observe(spacingProbeElement);
     return () => observer.disconnect();
+  });
+
+  $effect(() => {
+    const panel = actionsElement;
+    if (!open || hidden || !sideways || !actionsScopeActive || !panel) {
+      sidewaysChoice = null;
+      return;
+    }
+    const requested = direction as 'left' | 'right';
+    const choose = () => {
+      const triggerElement = getTriggerElement();
+      if (!triggerElement) return;
+      const around = triggerElement.getBoundingClientRect();
+      const { clientWidth, clientHeight } = document.documentElement;
+      // The offset, and the 8px the panel is kept inside the screen.
+      const spent = getSpacingOffset() + 8;
+      const drawnAs = panel.getAttribute('data-cinder-direction');
+      sidewaysChoice = chooseSidewaysDirection(
+        requested,
+        (side) => {
+          panel.setAttribute('data-cinder-direction', side);
+          return { width: panel.offsetWidth, height: panel.offsetHeight };
+        },
+        {
+          left: around.left - spent,
+          right: clientWidth - around.right - spent,
+          up: around.top - spent,
+          down: clientHeight - around.bottom - spent,
+        },
+      );
+      if (drawnAs !== null) panel.setAttribute('data-cinder-direction', drawnAs);
+    };
+    untrack(choose);
+    window.addEventListener('resize', choose);
+    return () => window.removeEventListener('resize', choose);
   });
 
   $effect.pre(() => {

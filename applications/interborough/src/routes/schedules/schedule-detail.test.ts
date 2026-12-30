@@ -10,6 +10,7 @@ import { describe, expect, test } from 'bun:test';
 import { HttpClient } from '@lostgradient/weft';
 
 import { waitUntil } from '@lostgradient/testing/wait-until';
+import { findDisclosure, isDisclosureOpen } from '~/src/lib/disclosure.test-support.ts';
 import { startLiveSourceTestServer } from '~/src/lib/live-source/live-source-test-server.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import ScheduleDetailHarness from './schedule-detail-test-harness.test-harness.svelte';
@@ -240,7 +241,7 @@ describe('ScheduleDetail', () => {
     try {
       // Each mount reads the rows the engine persisted, as a page reload does.
       for (let mount = 0; mount < 2; mount += 1) {
-        const { findByRole, findByTestId, findByText, unmount } = render(ScheduleDetailHarness, {
+        const { findByTestId, findByText, unmount } = render(ScheduleDetailHarness, {
           props: { client, id: 'missed-probe' },
         });
 
@@ -255,7 +256,10 @@ describe('ScheduleDetail', () => {
         // They are one band below Now, which says how many, and open to each miss.
         const band = await findByText(/^Missed 3 times since /);
         expect(band).not.toBeNull();
-        await fireEvent.click(await findByRole('button', { name: /Show each/ }));
+        const showEach = await findDisclosure(document.body, /Show each/);
+        expect(isDisclosureOpen(showEach)).toBe(false);
+        await fireEvent.click(showEach);
+        expect(isDisclosureOpen(showEach)).toBe(true);
         const misses = await findByTestId('schedule-misses');
         expect(misses.querySelectorAll('time').length).toBeGreaterThan(0);
         unmount();

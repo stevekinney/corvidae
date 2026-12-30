@@ -443,7 +443,10 @@ for (const width of widths) {
           const frame = button.closest('.cinder-code-block, .cinder-table-copy')!;
           const box = button.getBoundingClientRect();
           const around = frame.getBoundingClientRect();
-          return box.x + box.width / 2 > around.x + around.width / 2;
+          // A header bar and a table follow the page. Floating controls stay at the code's right
+          // edge on every page, where the code never starts.
+          const onRight = box.x + box.width / 2 > around.x + around.width / 2;
+          return onRight !== frame.matches('.cinder-code-block--floating-meta');
         }).length,
     );
     expect(misplaced).toBe(0);
@@ -493,11 +496,11 @@ test.describe('the picture of a right-to-left block', () => {
         const meta = element.querySelector('.cinder-code-block__meta')!;
         const line = element.querySelector('.cinder-code-block__line')!;
         const row = line.getBoundingClientRect();
+        // The code's padding is at the header's start.
+        const header = getComputedStyle(meta);
+        const start = header.direction === 'rtl' ? header.paddingRight : header.paddingLeft;
         return {
-          padding:
-            meta.getBoundingClientRect().left -
-            around.left +
-            Number.parseFloat(getComputedStyle(meta).paddingLeft),
+          padding: meta.getBoundingClientRect().left - around.left + Number.parseFloat(start),
           row: row.top - around.top + row.height / 2,
           bar: getComputedStyle(line, '::after').backgroundColor,
         };
@@ -511,36 +514,35 @@ test.describe('the picture of a right-to-left block', () => {
       // The code reaches both sides, so none of the picture is left blank.
       expect(Math.min(...drawn.map((run) => run.left))).toBeLessThanOrEqual(48);
       expect(Math.max(...drawn.map((run) => run.right))).toBeGreaterThanOrEqual(full - 48);
+      // Code starts at its left edge on every page, and the highlighted line's bar with it.
       const [atEdge, color] = await page.evaluate(
-        async ({ data, row, bar, fromRight }) => {
+        async ({ data, row, bar }) => {
           const picture = await createImageBitmap(new Blob([new Uint8Array(data)]));
           const canvas = new OffscreenCanvas(picture.width, picture.height);
           const context = canvas.getContext('2d')!;
           context.drawImage(picture, 0, 0);
-          const x = fromRight ? picture.width - 5 : 4;
-          const pixel = [...context.getImageData(x, Math.round(row * 2), 1, 1).data];
+          const pixel = [...context.getImageData(4, Math.round(row * 2), 1, 1).data];
           context.fillStyle = bar;
           context.fillRect(0, 0, 1, 1);
           return [pixel, [...context.getImageData(0, 0, 1, 1).data]];
         },
-        { data: [...bytes], row: shown.row, bar: shown.bar, fromRight: block === 'rtl' },
+        { data: [...bytes], row: shown.row, bar: shown.bar },
       );
       expect(atEdge).toEqual(color);
       const named = (text: string) => drawn.find((run) => run.text.includes(text))!;
       const label = named('TYPESCRIPT');
       // The first line's number stands where its line starts.
       const number = drawn.find((run) => run.text === '1')!;
+      expect(number.right).toBeLessThan(48);
+      // A note stands under the code column.
+      expect(named('note').left).toBeLessThan(full / 2);
       if (block === 'rtl') {
         expect(Math.abs(label.left - shown.padding)).toBeLessThanOrEqual(2);
-        expect(named('note').right).toBeGreaterThan(full / 2);
         const end = drawn.find((run) => run.text.endsWith('.ts'))!;
         expect(Math.abs(full - end.right - besideName)).toBeLessThanOrEqual(2);
-        expect(number.left).toBeGreaterThan(full - 48);
       } else {
         expect(Math.abs(full - label.right - shown.padding)).toBeLessThanOrEqual(2);
-        expect(named('note').left).toBeLessThan(full / 2);
         expect(named('src').left).toBeLessThanOrEqual(24);
-        expect(number.right).toBeLessThan(48);
       }
     });
   }
@@ -751,8 +753,8 @@ test.describe('the picture shows what the block shows', () => {
           await block.screenshot({ path: join(images, `screen-${name}`) });
           const bytes = await takePicture(page, index, `picture-${name}`);
           const label = await drawnRun(page, 'TYPESCRIPT');
-          // At the block's end, where the buttons left out stood.
-          const fromEnd = dir === 'rtl' ? label.left : label.width - label.right;
+          // At the code's right edge on every page, where the buttons left out stood.
+          const fromEnd = label.width - label.right;
           expect(Math.abs(fromEnd - inset)).toBeLessThanOrEqual(1);
           const points: number[][] = [];
           for (let y = screen.top * 2; y < screen.bottom * 2; y += 1) {
@@ -802,9 +804,9 @@ test.describe('the picture shows what the block shows', () => {
           const bytes = await takePicture(page, 0, `picture-${name}`);
           pictures.push(bytes);
           const run = await drawnRun(page, 'note');
-          const [drawn, shown] =
-            dir === 'rtl' ? [run.width - run.right, word.right] : [run.left, word.left];
-          expect.soft(Math.abs(drawn - shown), `the note, ${position}`).toBeLessThanOrEqual(1);
+          expect
+            .soft(Math.abs(run.left - word.left), `the note, ${position}`)
+            .toBeLessThanOrEqual(1);
           const y = colors.row * 2;
           const { width } = await pixelsAt(page, bytes, []);
           // Just inside each edge of the picture, past its hairline.

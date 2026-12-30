@@ -578,8 +578,9 @@
     if (releaseFocusedToastEscape) return;
     releaseFocusedToastEscape = pushEscapeHandler(() => {
       const toast = getFocusedToast();
-      if (!toast?.dismissible || toast.leaving) return;
+      if (!toast?.dismissible || toast.leaving) return false;
       beginDismiss(toast.id, 'keyboard');
+      return true;
     });
   }
 

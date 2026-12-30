@@ -87,7 +87,7 @@ An option can carry more than a label. `description` is a second line (add `desc
 
 ## Footer
 
-The `footer` snippet draws content under the options, outside the `role="listbox"` element, so it stays visible while the list scrolls and when nothing matches. It receives `{ query, matchCount, totalCount }`. A link or button in it is a keyboard stop of its own: Tab from the field lands on it with the list still open.
+The `footer` snippet draws content under the options, outside the `role="listbox"` element, so it stays visible while the list scrolls and when nothing matches. It receives `{ query, matchCount, totalCount }`. A link or button in it is a keyboard stop of its own: Tab from the field lands on it with the list still open. There is one exception to its place: where a list above its field has room for no more than one option, the footer is drawn above the options, so that the option stays next to the field and the footer passes the edge of the screen instead. A `presentation="picker"` footer stays below.
 
 ```svelte
 <script lang="ts">

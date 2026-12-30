@@ -19,6 +19,7 @@ export const appFixtureDeclarations = {
   'date-fields': ['assertion'],
   'dialog-divided': ['assertion'],
   'popover-in-modal': ['assertion'],
+  'anchored-panel-placement': ['assertion'],
   'edge-to-edge-list': ['assertion'],
   'file-upload': ['assertion'],
   'focus-trap': ['assertion'],

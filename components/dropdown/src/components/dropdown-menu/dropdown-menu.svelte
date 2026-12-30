@@ -273,22 +273,25 @@
 
   $effect(() => {
     if (!context.supportsPopover || !context.isOpen) return;
-    const releaseEscape = pushEscapeHandler((event?: KeyboardEvent) => {
-      // Still must not preventDefault (see above) — the browser's own
-      // Escape close-request is what actually hides the popover. It DOES
-      // still call stopPropagation(): the two are independent (propagation
-      // only controls whether the event keeps reaching other listeners in
-      // its path; only preventDefault() cancels the browser's own default
-      // action), so stopping propagation here is safe and is what keeps a
-      // focused descendant's own keydown listener, or a page-level Escape
-      // handler, from also reacting to the same keystroke while the
-      // top-most overlay's stack registration is supposed to own it.
-      event?.stopPropagation();
-      // Focus goes back to the trigger here rather than through native popover restoration,
-      // which only acts while focus is still inside, and not at all for a menu opened inside
-      // another open popover: focus then lands on `body`.
-      context.focusTrigger();
-    });
+    const releaseEscape = pushEscapeHandler(
+      (event?: KeyboardEvent) => {
+        // Still must not preventDefault (see above) — the browser's own
+        // Escape close-request is what actually hides the popover. It DOES
+        // still call stopPropagation(): the two are independent (propagation
+        // only controls whether the event keeps reaching other listeners in
+        // its path; only preventDefault() cancels the browser's own default
+        // action), so stopping propagation here is safe and is what keeps a
+        // focused descendant's own keydown listener, or a page-level Escape
+        // handler, from also reacting to the same keystroke while the
+        // top-most overlay's stack registration is supposed to own it.
+        event?.stopPropagation();
+        // Focus goes back to the trigger here rather than through native popover restoration,
+        // which only acts while focus is still inside, and not at all for a menu opened inside
+        // another open popover: focus then lands on `body`.
+        context.focusTrigger();
+      },
+      { leavesKeyToBrowser: true },
+    );
     return releaseEscape;
   });
 

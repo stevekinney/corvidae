@@ -164,7 +164,7 @@ describe('StackedListItem group row tint', () => {
   });
 
   test('a group row defaults to the neutral tint and shows all of line two when it is open', async () => {
-    const { container, getByRole } = render(StackedListItem, {
+    const { container } = render(StackedListItem, {
       props: {
         status: textSnippet('Missed runs, 4'),
         title: textSnippet('Daily summary'),
@@ -174,7 +174,7 @@ describe('StackedListItem group row tint', () => {
     });
     const row = container.querySelector('.cinder-stacked-list-item');
     expect(row?.classList.contains('cinder-stacked-list-item--tone-neutral')).toBe(true);
-    await fireEvent.click(getByRole('button', { name: /show/i }));
+    await fireEvent.click(container.querySelector('summary')!);
     expect(row?.hasAttribute('data-cinder-expanded')).toBe(true);
     expect(stylesheet).toMatch(
       /--group\[data-cinder-expanded\] \.cinder-stacked-list-item__meta\s*\{[^}]*white-space:\s*normal/,
@@ -199,7 +199,7 @@ describe('StackedListItem band group row', () => {
   }
 
   test('draws the dot outside one band that holds the chevron, title, muted text and the toggle label', () => {
-    const { container, getByRole } = renderBand();
+    const { container } = renderBand();
     const row = container.querySelector('.cinder-stacked-list-item');
     expect(row?.classList.contains('cinder-stacked-list-item--band')).toBe(true);
     expect(row?.classList.contains('cinder-stacked-list-item--lines')).toBe(false);
@@ -207,7 +207,7 @@ describe('StackedListItem band group row', () => {
     const surface = row?.querySelector('.cinder-stacked-list-item__band-surface');
     expect(status?.textContent).toContain('dot');
     expect(surface?.contains(status ?? null)).toBe(false);
-    const toggle = getByRole('button', { name: /show each/i });
+    const toggle = container.querySelector('summary')!;
     expect(surface?.contains(toggle)).toBe(true);
     expect(toggle.querySelector('svg')).not.toBeNull();
     expect(toggle.textContent).toContain('Missed 4 times since Oct 30');
@@ -222,18 +222,14 @@ describe('StackedListItem band group row', () => {
     expect(stylesheet).toMatch(/__band-surface\s*\{[^}]*background:\s*color-mix/);
   });
 
-  test('the toggle opens and closes the details and says Hide while open', async () => {
-    const { container, getByRole } = renderBand();
-    const toggle = getByRole('button', { name: /show each/i });
+  test('the toggle opens and closes the details', async () => {
+    const { container } = renderBand();
+    const toggle = container.querySelector('summary')!;
     const details = container.querySelector('.cinder-stacked-list-item__details');
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(details?.hasAttribute('hidden')).toBe(true);
-    expect(toggle.getAttribute('aria-controls')).toBe(details?.getAttribute('id') ?? null);
+    expect(toggle.closest('details')?.open).toBe(false);
 
     await fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(toggle.textContent).toContain('Hide');
-    expect(details?.hasAttribute('hidden')).toBe(false);
+    expect(toggle.closest('details')?.open).toBe(true);
     expect(details?.textContent).toContain('Mon Nov 2, 3:00 AM');
   });
 
@@ -347,7 +343,7 @@ describe('StackedListItem metaLines', () => {
     expect(block?.[1]).toMatch(/white-space:\s*normal/);
     // The Runs list follows the window (`phoneWidth="viewport"`), whose phone mark carries the rule.
     const viewport =
-      /\.cinder-stacked-list-item--lines\[data-cinder-phone-width='viewport'\]\[data-cinder-phone\]\s*\.cinder-stacked-list-item__meta\[data-cinder-meta-lines='2'\] \{([^}]*)\}/.exec(
+      /\.cinder-stacked-list-item--lines\[data-cinder-phone-width='viewport'\]\[data-cinder-phone-width\]\s*\.cinder-stacked-list-item__meta\[data-cinder-meta-lines='2'\] \{([^}]*)\}/.exec(
         stylesheet,
       );
     expect(viewport?.[1]).toMatch(/-webkit-line-clamp:\s*2/);

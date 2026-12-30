@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3656",
+  "branch": "steve/cor-3656-native-disclosure",
+  "checkedAt": "f8d39cfe77",
+  "briefVersion": "a7b05bc9adb1",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Region spec unhydrated and script-on cases pass."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Region spec: every input row shows once the input is open, with no Show all."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "details/summary; a caller's onclickcapture runs; a double press selects no text in three engines."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "No disclosure in the region spec moves in three engines; the recorded exceptions of amendments 4, 5 and 6 are named in the pull request, README and test fixture."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "MAIN_BOXES cases pass; the missed-runs band fills its row with and without marked events at 320 and 1280, captured beside main."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Behavior cases pass; the time is in the row trigger's name; focus list tests."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "disclosure-trigger basic example uses region; README rewritten."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "The check measures inside an opened details; contract 522 passed at 9562337328."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "Changed existing tests are listed in the pull request."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "Band cases pass."
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "Order spec passes."
+    }
+  ]
+}

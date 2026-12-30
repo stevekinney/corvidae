@@ -37,6 +37,14 @@ type ModalBaseProps = {
    * `chrome="none"`, which draws no header.
    */
   headerTrailing?: Snippet;
+  /**
+   * Where focus returns on close; without it, the element that held focus before the dialog opened.
+   * If neither is still in the page at close (a deleted row), focus goes to the nearest element that
+   * was around the opener, such as the row's list. To choose the place yourself, point this at it
+   * before closing; an element that is not focusable of its own needs `tabindex="-1"`. In a long
+   * list, point it at the next row, so a person carries on where they were. Safari focuses no
+   * button on a press; a dialog mounted only as it opens has not seen the press, so pass this there.
+   */
   triggerRef?: HTMLElement | null;
   /** Called with the new state when the modal closes itself. Not called when the parent sets `open`. */
   onOpenChange?: (open: boolean) => void;

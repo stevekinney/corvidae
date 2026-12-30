@@ -751,11 +751,35 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
     }
     return hider;
   };
+  /**
+   * Whether `element` can be seen once `from` is opened, when it is a closed `<details>`, along
+   * with every closed `<details>` around it. The page is put back as it was before this returns.
+   */
+  const shownOnOpening = (element: Element, from: Element | null = element.parentElement) => {
+    const closed: { details: Element; name: string | null }[] = [];
+    for (let at = from; at !== null && at !== scope; at = at.parentElement) {
+      if (at.localName !== 'details' || at.hasAttribute('open')) continue;
+      const name = at.getAttribute('name');
+      // Opening a named one would close another of its group.
+      at.removeAttribute('name');
+      at.setAttribute('open', '');
+      closed.push({ details: at, name });
+    }
+    const shown = hiderOf(element) === undefined;
+    for (const { details, name } of closed) {
+      details.removeAttribute('open');
+      if (name !== null) details.setAttribute('name', name);
+    }
+    return shown;
+  };
   /** Hidden in a way the person can undo with no script. */
   const reachable = (element: Element) => {
+    // Opening measures every closed `<details>` around the element at once, so it is asked once.
+    let measured = false;
     for (let at: Element | null = element; at !== null && at !== scope; at = at.parentElement) {
-      if (at.localName === 'details' && !at.hasAttribute('open')) {
-        if (element.closest('summary')?.parentElement !== at) return true;
+      if (!measured && at.localName === 'details' && !at.hasAttribute('open')) {
+        if (shownOnOpening(element)) return true;
+        measured = true;
       }
       if (at.getAttribute('hidden') === 'until-found') return true;
       if (at.hasAttribute('popover') && at.id !== '' && !at.matches(':popover-open')) {
@@ -764,6 +788,15 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
     }
     return false;
   };
+  /**
+   * Whether opening a closed `<details>` of the same component shows `element`, wherever it
+   * stands in that component. Measured, never taken from a position or a class name.
+   */
+  const revealedBy = (component: Element | null, element: Element) =>
+    component !== null &&
+    [...component.querySelectorAll('details:not([open])')].some((details) =>
+      shownOnOpening(element, details),
+    );
   const textOf = (element: Element) =>
     [...element.childNodes]
       .filter((node) => node.nodeType === 3)
@@ -815,6 +848,7 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
     const component = componentOf(hider) ?? input.fallback;
     // A component that draws the same words twice, and lets CSS show one, hides nothing.
     const whole = element.closest(`.cinder-${component}`);
+    if (revealedBy(whole, element)) continue;
     if (seen.some((other) => other.key === key && whole?.contains(other.element))) continue;
     // Nor does a copy kept out of use until it is wanted: the title a sticky bar repeats is
     // `aria-hidden`, and its actions are `inert`, while the reader has the originals.

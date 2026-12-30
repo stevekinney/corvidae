@@ -51,11 +51,5 @@
     "detail-remember",
     "row-context",
     "row-unreachable"
-  ],
-  "unhydratedExemptions": [
-    {
-      "rule": "content-visible",
-      "reason": "A row's input stays hidden until its button, which needs a script, expands it."
-    }
   ]
 }

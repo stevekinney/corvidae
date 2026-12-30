@@ -346,13 +346,17 @@
     }
   }
 
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone].cinder-stacked-list-item--status-leading-always
-    > .cinder-stacked-list-item__layout {
-    --_cinder-status-track: max-content;
-    grid-template-areas:
-      'status leading title time trailing'
-      'line line line line trailing'
-      '. . details details .';
+  /* A row that follows the window asks the viewport, in the stylesheet, so server HTML is already
+     laid out. The attribute is written twice to hold the weight these rules had. */
+  @media (width < 640px) {
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width].cinder-stacked-list-item--status-leading-always
+      > .cinder-stacked-list-item__layout {
+      --_cinder-status-track: max-content;
+      grid-template-areas:
+        'status leading title time trailing'
+        'line line line line trailing'
+        '. . details details .';
+    }
   }
 
   .cinder-stacked-list-item--lines
@@ -428,12 +432,14 @@
     }
   }
 
-  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__title-row
-    > .cinder-stacked-list-item__title {
-    display: block;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  @media (width < 640px) {
+    .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__title-row
+      > .cinder-stacked-list-item__title {
+      display: block;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 
   /* The dot centres on the word's line box while the word's baseline is the flex baseline. */
@@ -534,22 +540,24 @@
     }
   }
 
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__description {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    white-space: normal;
-  }
+  @media (width < 640px) {
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__description {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+    }
 
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__meta[data-cinder-meta-lines='2'] {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    white-space: normal;
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__meta[data-cinder-meta-lines='2'] {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+    }
   }
 
   /* `wrapMeta`: line two carries a control, so it wraps and nothing on it is cut. */
@@ -821,56 +829,67 @@
   }
 
   /* The phone form by the window (`phoneWidth="viewport"`): the rules of the container queries
-     above, for a row the script marks as a phone while the viewport is below 640px. A
+     above, while the viewport is below 640px. A
      list that fills the page's content column follows the window, so a tablet whose navigation
      rail narrows the row below 640px still leads with the status column (rows 05w, 05x). */
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone].cinder-stacked-list-item--status-leading
-    .cinder-stacked-list-item__status::before {
-    display: none;
-  }
+  @media (width < 640px) {
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width].cinder-stacked-list-item--status-leading
+      .cinder-stacked-list-item__status::before {
+      display: none;
+    }
 
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__detail {
-    grid-column: 2 / 5;
-  }
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__detail {
+      grid-column: 2 / 5;
+    }
 
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone].cinder-stacked-list-item--status-leading
-    > .cinder-stacked-list-item__layout {
-    --_cinder-status-track: max-content;
-    grid-template-columns:
-      [leading] auto [status] var(--_cinder-status-track) [title] minmax(0, 1fr) [time] auto
-      [trailing] auto;
-    grid-template-areas:
-      'leading title title time trailing'
-      'leading status line line trailing'
-      '. . details details .';
-  }
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width].cinder-stacked-list-item--status-leading
+      > .cinder-stacked-list-item__layout {
+      --_cinder-status-track: max-content;
+      grid-template-columns:
+        [leading] auto [status] var(--_cinder-status-track) [title] minmax(0, 1fr) [time] auto
+        [trailing] auto;
+      grid-template-areas:
+        'leading title title time trailing'
+        'leading status line line trailing'
+        '. . details details .';
+    }
 
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone].cinder-stacked-list-item--status-leading
-    .cinder-stacked-list-item__status {
-    flex: none;
-    align-items: center;
-    min-inline-size: max-content;
-    min-block-size: calc(var(--cinder-text-xs) * var(--cinder-leading-normal));
-    padding-inline-end: 0;
-  }
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width].cinder-stacked-list-item--status-leading
+      .cinder-stacked-list-item__status {
+      flex: none;
+      align-items: center;
+      min-inline-size: max-content;
+      min-block-size: calc(var(--cinder-text-xs) * var(--cinder-leading-normal));
+      padding-inline-end: 0;
+    }
 
-  /* A viewport-width phone row gives the status its full word. Its timestamp must then reflow at
-     large text rather than widening the list past the viewport; the run list uses a time snippet,
-     so this belongs on the time cell rather than only on the text-value form below. */
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone].cinder-stacked-list-item--status-leading:not(
-      .cinder-stacked-list-item--group
-    )
-    .cinder-stacked-list-item__time {
-    text-align: end;
-    white-space: normal;
-  }
+    /* A viewport-width phone row gives the status its full word. Its timestamp must then reflow at
+       large text rather than widening the list past the viewport; the run list uses a time snippet,
+       so this belongs on the time cell rather than only on the text-value form below. */
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width].cinder-stacked-list-item--status-leading:not(
+        .cinder-stacked-list-item--group
+      )
+      .cinder-stacked-list-item__time {
+      text-align: end;
+      white-space: normal;
+    }
 
-  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone].cinder-stacked-list-item--status-leading:not(
-      .cinder-stacked-list-item--no-line-two
-    )
-    .cinder-stacked-list-item__status:has(*) {
-    margin-inline-end: var(--cinder-space-3);
+    .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone-width].cinder-stacked-list-item--status-leading:not(
+        .cinder-stacked-list-item--no-line-two
+      )
+      .cinder-stacked-list-item__status:has(*) {
+      margin-inline-end: var(--cinder-space-3);
+    }
+
+    /* A `wrapMeta` row moves its status into line two only once the script runs. Until then its
+       details start where they will afterwards, under the status. */
+    .cinder-stacked-list-item--lines.cinder-stacked-list-item--wrap-meta[data-cinder-phone-width='viewport'].cinder-stacked-list-item--status-leading:not(
+        .cinder-stacked-list-item--status-inline
+      ):has(.cinder-stacked-list-item__line-two:not(.cinder-stacked-list-item__error))
+      .cinder-stacked-list-item__details {
+      grid-column: status / trailing-start;
+    }
   }
 
   /* The generic narrow rule predates lines, whose body wrapper is flattened into this grid. Keep a
@@ -988,7 +1007,12 @@
     background: color-mix(in oklch, var(--cinder-status-warning-background), transparent 40%);
   }
 
-  /* Open, a group row shows all of its line two instead of ending it in an ellipsis. */
+  /* Open, a group row shows all of its line two instead of ending it in an ellipsis. A page that
+     never hydrates carries no `data-cinder-expanded`, so it reads the `<details>` itself. */
+  .cinder-stacked-list-item--group:has(.cinder-stacked-list-item__disclosure-details[open])
+    .cinder-stacked-list-item__description,
+  .cinder-stacked-list-item--group:has(.cinder-stacked-list-item__disclosure-details[open])
+    .cinder-stacked-list-item__meta,
   .cinder-stacked-list-item--group[data-cinder-expanded] .cinder-stacked-list-item__description,
   .cinder-stacked-list-item--group[data-cinder-expanded] .cinder-stacked-list-item__meta {
     overflow: visible;
@@ -1011,10 +1035,17 @@
     background: transparent;
   }
 
+  /* The status and the surface share a line. A grid, so the surface fills it whether or not the
+     `<details>` around it adds a box. */
   .cinder-stacked-list-item__band-line {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
-    gap: var(--cinder-space-2);
+    column-gap: var(--cinder-space-2);
+  }
+
+  .cinder-stacked-list-item__band-line:has(> .cinder-stacked-list-item__band-status) {
+    grid-template-columns: auto minmax(0, 1fr);
   }
 
   .cinder-stacked-list-item__band-status {
@@ -1037,6 +1068,7 @@
 
   .cinder-stacked-list-item__band-toggle {
     display: flex;
+    box-sizing: border-box;
     /* A narrow band wraps its muted text under the title instead of squeezing it into a sliver. */
     flex-wrap: wrap;
     align-items: center;
@@ -1055,7 +1087,8 @@
     cursor: pointer;
   }
 
-  .cinder-stacked-list-item__band-toggle:focus-visible {
+  /* The summary is the focusable trigger; it is the tinted surface the toggle fills. */
+  .cinder-stacked-list-item__band-surface:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
@@ -1092,7 +1125,8 @@
     }
   }
 
-  .cinder-stacked-list-item__band-toggle:active {
+  .cinder-stacked-list-item__band-toggle:active,
+  .cinder-stacked-list-item__band-surface:active > .cinder-stacked-list-item__band-toggle {
     background: color-mix(in oklch, currentColor 14%, transparent);
   }
 
@@ -1155,42 +1189,44 @@
   }
 
   /* A row that follows the window (phoneWidth="viewport") takes the same arrangement from the
-     script's phone mark. */
-  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__band-toggle {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    row-gap: 0;
-    align-items: center;
-  }
+     viewport's width. */
+  @media (width < 640px) {
+    .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__band-toggle {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      row-gap: 0;
+      align-items: center;
+    }
 
-  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__band-title {
-    text-wrap: balance;
-    white-space: normal;
-  }
+    .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__band-title {
+      text-wrap: balance;
+      white-space: normal;
+    }
 
-  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__band-meta {
-    grid-column: 2 / -1;
-    grid-row: 2;
-    min-inline-size: 0;
-  }
+    .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__band-meta {
+      grid-column: 2 / -1;
+      grid-row: 2;
+      min-inline-size: 0;
+    }
 
-  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__band-label {
-    grid-column: 3;
-    grid-row: 1;
-  }
+    .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__band-label {
+      grid-column: 3;
+      grid-row: 1;
+    }
 
-  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__band-line {
-    align-items: flex-start;
-  }
+    .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__band-line {
+      align-items: flex-start;
+    }
 
-  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
-    .cinder-stacked-list-item__band-status {
-    min-block-size: max(var(--cinder-list-row-min-height), var(--cinder-space-8));
+    .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone-width]
+      .cinder-stacked-list-item__band-status {
+      min-block-size: max(var(--cinder-list-row-min-height), var(--cinder-space-8));
+    }
   }
 
   .cinder-stacked-list-item--band .cinder-stacked-list-item__details {
@@ -1202,9 +1238,97 @@
       border: 1px solid CanvasText;
     }
 
-    .cinder-stacked-list-item__band-toggle:focus-visible {
+    /* A `<summary>`'s words are painted as a link's here; they read as the button's they were.
+       The doubled class outranks each word's own token color. */
+    .cinder-stacked-list-item.cinder-stacked-list-item details > summary,
+    .cinder-stacked-list-item.cinder-stacked-list-item details > summary * {
+      color: ButtonText;
+    }
+
+    .cinder-stacked-list-item__band-surface:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: 2px;
+    }
+  }
+
+  /* Large text on a phone leaves no room for the label beside the title, so the label takes its own
+     line under it. 13em of the row is narrower than any phone row at the normal text size. */
+  @container cinder-stacked-list-item (max-width: 13em) {
+    .cinder-stacked-list-item--band
+      .cinder-stacked-list-item__band-toggle.cinder-stacked-list-item__band-toggle {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .cinder-stacked-list-item--band
+      .cinder-stacked-list-item__band-label.cinder-stacked-list-item__band-label {
+      grid-column: 2;
+      grid-row: auto;
+      margin-inline-start: 0;
+      text-align: start;
+    }
+
+    .cinder-stacked-list-item--band .cinder-stacked-list-item__band-meta {
+      grid-column: 2;
+    }
+
+    .cinder-stacked-list-item--band .cinder-stacked-list-item__band-title {
+      overflow-wrap: anywhere;
+    }
+  }
+
+  /* ----------------------------------------
+ * The disclosure of a group row: a `<details>` that adds no box, so the summary and the details
+ * take their places in the row's own grid. A browser without `::details-content` keeps the
+ * `<details>` box, and the details open where it stands.
+ * ---------------------------------------- */
+
+  .cinder-stacked-list-item__disclosure-details > summary {
+    list-style: none;
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .cinder-stacked-list-item__disclosure-details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .cinder-stacked-list-item__band-surface {
+    display: block;
+  }
+
+  /* The ring is drawn on the word, so the summary draws none of its own. */
+  .cinder-stacked-list-item__disclosure-summary:focus-visible {
+    outline: none;
+  }
+
+  /* Both labels are served and the `<details>` picks one; the other is out of the name too. */
+  .cinder-stacked-list-item__when-closed,
+  .cinder-stacked-list-item__when-open {
+    display: contents;
+  }
+
+  .cinder-stacked-list-item__disclosure-details:not([open])
+    > summary
+    .cinder-stacked-list-item__when-open,
+  .cinder-stacked-list-item__disclosure-details[open]
+    > summary
+    .cinder-stacked-list-item__when-closed {
+    display: none;
+  }
+
+  .cinder-stacked-list-item--lines .cinder-stacked-list-item__disclosure-details {
+    grid-area: time;
+  }
+
+  @supports selector(::details-content) {
+    .cinder-stacked-list-item__disclosure-details {
+      display: contents;
+    }
+
+    /* The `<details>` holds its summary alone, so its content slot takes no cell. */
+    .cinder-stacked-list-item__disclosure-details::details-content {
+      position: absolute;
     }
   }
 
@@ -1314,24 +1438,36 @@
     inset-inline: min(0px, calc((100% - var(--_cinder-disclosure-target)) / 2));
   }
 
-  .cinder-stacked-list-item__disclosure:focus-visible {
+  .cinder-stacked-list-item__disclosure-summary:focus-visible
+    > .cinder-stacked-list-item__disclosure {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
   @media (forced-colors: active) {
-    .cinder-stacked-list-item__disclosure:focus-visible {
+    .cinder-stacked-list-item__disclosure-summary:focus-visible
+      > .cinder-stacked-list-item__disclosure {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: 2px;
     }
   }
 
+  /* A sibling after line two, not the `<details>`'s own content, so the order it is read and
+     tabbed in is the order it is drawn in. Hidden unless its open `<details>` says otherwise. */
   .cinder-stacked-list-item__details {
+    display: none;
     grid-area: details;
     min-inline-size: 0;
     padding-block: var(--cinder-space-2) var(--cinder-space-1);
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
+  }
+
+  /* A row's `<details>` is an earlier sibling of what it opens. A band's sits in the line above. */
+  .cinder-stacked-list-item__disclosure-details[open] ~ .cinder-stacked-list-item__details,
+  .cinder-stacked-list-item__band-line:has(> .cinder-stacked-list-item__disclosure-details[open])
+    ~ .cinder-stacked-list-item__details {
+    display: block;
   }
 
   /* ----------------------------------------
