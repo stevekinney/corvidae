@@ -56,6 +56,10 @@ class Bureau {
   /** Whether the next rejoin finds the page's cursor no longer held. */
   expired = false;
   receipts: Receipt[] = [];
+  /** Whether the run going has taken an input. */
+  took = false;
+  /** Whether the next read of the thread fails. */
+  unreadable = false;
   /** Starts refused for adding nothing. */
   refused = 0;
 
@@ -135,6 +139,7 @@ class Bureau {
     this.step += 1;
     const taken = this.held.splice(0);
     this.rows.push(...taken);
+    this.took ||= taken.length > 0;
     this.write(
       { type: 'STEP_FINISHED', stepName: `step-${this.step - 1}` },
       { type: 'STEP_STARTED', stepName: `step-${this.step}` },
@@ -167,7 +172,10 @@ class Bureau {
       this.rows.push({ id, role: 'tool', toolCallId: this.call, content: 'stopped' });
       this.call = undefined;
     }
-    if (how === 'finished') this.write(this.snapshot(), finished);
+    // A run that took input ends with the thread as a snapshot, however it ends; one that took
+    // none ends bare.
+    if (this.took) this.write(this.snapshot());
+    if (how === 'finished') this.write(finished);
     else this.write({ type: 'RUN_ERROR', code: 'RUN_FAILED', message: 'Failed', metadata });
     this.stream?.close();
     this.stream = undefined;
@@ -188,6 +196,7 @@ class Bureau {
     if (this.rows.length > added.length)
       return sse({ ...started, ...own }, { ...finished, ...own });
     this.going = true;
+    this.took = false;
     this.log = [];
     return this.open();
   }
@@ -239,6 +248,10 @@ async function play(seed: number, script?: readonly string[]) {
     agentName: () => 'assistant',
     fetch: async (input, init) => {
       const url = String(input instanceof Request ? input.url : input);
+      if (url.endsWith('/messages') && bureau.unreadable) {
+        bureau.unreadable = false;
+        throw new TypeError('unreadable');
+      }
       if (url.endsWith('/messages'))
         return Response.json({ threadId: THREAD, messages: bureau.rows });
       if (init?.method === 'POST') {
@@ -318,17 +331,25 @@ async function play(seed: number, script?: readonly string[]) {
         },
       ]);
     // A new message after a run the page lost or saw fail has ended, before it has rejoined.
-    if (!sent.includes('msg-9') && !bureau.going && !page.streaming && !page.attaching)
-      choices.push([
-        'next',
-        () => {
-          sent.push('msg-9');
-          // The composer's own send.
-          void page.adapter
-            .sendMessage({ role: 'user', content: 'msg-9' }, [])
-            .catch(() => undefined);
-        },
-      ]);
+    if (!sent.includes('msg-9') && !bureau.going && !page.streaming && !page.attaching) {
+      const sendNext = () => {
+        sent.push('msg-9');
+        // The composer's own send.
+        void page.adapter
+          .sendMessage({ role: 'user', content: 'msg-9' }, [])
+          .catch(() => undefined);
+      };
+      choices.push(['next', sendNext]);
+      // Written orders only: after a failed read, nothing need ever ask the thread again.
+      if (script !== undefined)
+        choices.push([
+          'next unread',
+          () => {
+            bureau.unreadable = true;
+            sendNext();
+          },
+        ]);
+    }
     for (const receipt of bureau.receipts)
       for (const how of ['accepted', 'lost', 'offline'] as const)
         choices.push([`${how} ${receipt.text}`, () => answer(receipt, how)]);
@@ -366,6 +387,18 @@ async function play(seed: number, script?: readonly string[]) {
     watch();
   }
 
+  // What stands on the page before the settling read can put anything right.
+  // The opener is left out: a dropped stream marks it until the thread is read.
+  const atRest = rowsOnPage()
+    .filter((message) => message.content !== 'Start')
+    .map((message) => {
+      const status: unknown = message.metadata['_deliveryStatus'];
+      return `${textOf(message.content)}${typeof status === 'string' ? ` ${status}` : ''}`;
+    });
+
+  // An error the person is shown before anything else puts the page right counts too.
+  const refusalAtRest = page.failure === REFUSAL;
+
   // Everything settles: the receipts arrive, the run ends, and the page reads what it missed.
   for (const receipt of Array.from(bureau.receipts)) answer(receipt, 'accepted');
   if (bureau.going) bureau.end('finished');
@@ -380,6 +413,7 @@ async function play(seed: number, script?: readonly string[]) {
   const inThread = bureau.rows.map((row) => String(row['content']));
   return {
     steps,
+    atRest,
     // A send refused before a row was drawn keeps its text in the composer, not on the page.
     sent: sent
       .filter((text) => drawn.has(text) || inThread.includes(text))
@@ -394,7 +428,7 @@ async function play(seed: number, script?: readonly string[]) {
       }),
     order: onPage.map((message) => textOf(message.content)).filter((t) => inThread.includes(t)),
     threadOrder: inThread,
-    refusalShown: page.failure === REFUSAL,
+    refusalShown: refusalAtRest || page.failure === REFUSAL,
     refused: bureau.refused,
     // A message crosses a reply at most once. Two messages may cross twice, each moving once: one
     // moves past the other when it is taken, and the other past it when it is. A message the
@@ -424,7 +458,8 @@ function wrongIn(result: Awaited<ReturnType<typeof play>>) {
     result.order.join() !== result.threadOrder.filter((text) => result.order.includes(text)).join();
   return lost.length > 0 ||
     misplaced ||
-    result.refused > 0 ||
+    // A thread that could not be read leaves the send to be refused, which is not shown.
+    (result.refused > 0 && !result.steps.some((step) => step.startsWith('next unread'))) ||
     result.refusalShown ||
     result.flipped.length > 0
     ? { lost, misplaced, ...result }
@@ -439,7 +474,7 @@ function reset() {
 }
 
 /** Orders that have each broken one rule, so that they run whatever the seeds draw. */
-const FOUND: [string, string][] = [
+const FOUND: [string, string, string[]?][] = [
   [
     'not taken, the run fails while the stream is down, then a new message',
     'send ~3, accepted msg-0 ~3, drop ~3, error ~3, next ~3',
@@ -455,10 +490,18 @@ const FOUND: [string, string][] = [
   [
     'taken, rejoined from the cursor while the run goes on',
     'send ~3, accepted msg-0 ~3, drop ~3, step ~3, rejoin by replay ~3',
+    // The replayed delivery moves it.
+    ['msg-0', 'reply-1'],
   ],
   [
     'not taken, rejoined from the cursor, then the run fails',
     'send ~3, accepted msg-0 ~3, drop ~3, rejoin by replay ~3, error ~3',
+    // Sent again as a turn of its own.
+    ['msg-0'],
+  ],
+  [
+    'taken, then a new message while the thread cannot be read',
+    'send ~3, accepted msg-0 ~3, drop ~3, step ~3, error ~3, next unread ~5',
   ],
   // The rest were found by drawing, and keep the number they were drawn from.
   [
@@ -488,10 +531,14 @@ const FOUND: [string, string][] = [
 ];
 
 describe('messages sent during a run, in random orders with faults', () => {
-  test.each(FOUND)('end right: %s', async (_name, script) => {
-    const result = await play(1, script.split(', '));
-    expect(wrongIn(result)).toBeUndefined();
-  });
+  test.each(FOUND)(
+    'end right: %s', // Rest parameters, so that a row without the third value is not handed `done` for it.
+    async (...[, script, atRest]) => {
+      const result = await play(1, script.split(', '));
+      if (atRest !== undefined) expect(result.atRest).toEqual(atRest);
+      expect(wrongIn(result)).toBeUndefined();
+    },
+  );
 
   test('are never lost or drawn twice, say whether they were sent, and keep the thread’s order', async () => {
     const failures: unknown[] = [];

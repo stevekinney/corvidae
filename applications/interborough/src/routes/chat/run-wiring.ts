@@ -117,6 +117,8 @@ export type Refusal = {
    * repeats it. Every other refusal is a failure to be told.
    */
   readonly busy: boolean;
+  /** The row a refused start was to open its turn with. */
+  readonly opener?: string | undefined;
 };
 
 /**
@@ -1584,13 +1586,14 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
   async function* untilAnswered(
     events: AsyncIterable<unknown>,
     sent: readonly ResumeEntry[],
+    opener: string | undefined,
   ): AsyncGenerator<unknown> {
     let answered = false;
     for await (const event of events) {
       if (!answered) {
         answered = true;
         const refused = refusalOf(event, sent.length > 0);
-        if (refused !== undefined) refusal = refused;
+        if (refused !== undefined) refusal = refused.resume ? refused : { ...refused, opener };
         if (refused?.resume === true) refusedResume = true;
         // A refusal is the mount's answer to a start, but not to a resume: the entries it carried
         // are still owed, and what is still pending is read again before they are sent.
@@ -1635,6 +1638,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
         },
       ),
       resume.entries,
+      input.messages.at(-1)?.id,
     );
     return { events, answerRowIds: resume.answerRowIds, held: false };
   }

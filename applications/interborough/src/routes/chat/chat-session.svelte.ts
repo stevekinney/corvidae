@@ -553,6 +553,16 @@ export class ChatSessionState {
             return;
           }
           if (refusal?.resume === true) this.#refused = refusal;
+          // A start the thread already holds adds nothing, and is refused for that: a follow-up
+          // the run took while the page was not reading, sent again. The thread says which it was.
+          if (
+            refusal?.code === 'INVALID_INPUT' &&
+            !refusal.resume &&
+            refusal.opener !== undefined
+          ) {
+            void this.#readAfterRepeatedStart(refusal.opener, failure);
+            return;
+          }
           // A busy thread is not told when it refused a resume: the next send repeats it. A start
           // refused as busy, and every other refusal, is.
           if (refusal?.resume !== true || !refusal.busy) this.failure = failure;
@@ -642,6 +652,22 @@ export class ChatSessionState {
     // transcript before admitting the new turn so an old action-required row cannot keep the
     // controller's ordinary pending-approval gate closed.
     if (!(await this.refresh())) throw new Error(CHAT_COPY.answersNotApplied);
+  }
+
+  /** Reads the thread after a refused start, and tells of it only if the thread lacks its row. */
+  async #readAfterRepeatedStart(opener: string, failure: string): Promise<void> {
+    const historyToken = this.controller.captureHistoryToken();
+    const historyGeneration = this.#historyGeneration;
+    const history = await this.#wiring
+      .history(this.sessionId, this.#abort.signal)
+      .catch(() => undefined);
+    if (this.#abort.signal.aborted) return;
+    if (history === undefined || !Object.hasOwn(history.messages, opener)) {
+      this.failureWasTransport = false;
+      this.failure = failure;
+      return;
+    }
+    this.#restoreHistory(history, historyToken, historyGeneration);
   }
 
   /** Whether a follow-up still reads as unsent or not sent, with no run being read. */
