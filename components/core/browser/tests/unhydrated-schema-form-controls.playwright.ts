@@ -601,7 +601,9 @@ for (const [id, typedEarly, typedLater, what] of [
         value: element.value,
         unfinished: element.validity.badInput,
       }));
-      await submitOf(form).click();
+      // Pressed from the keyboard: the page is long enough that WebKit can still be scrolling to the
+      // field when a pointer lands, and the click then misses the button.
+      await submitOf(form).press('Enter');
       // A served date with a segment out is refused; a blank one half typed is sent without it, as
       // after mount. The form is not read while a sent one is being answered, which WebKit holds up.
       if (id === 'date' && state.unfinished) await expect(form).toContainText(/complete date/iu);
