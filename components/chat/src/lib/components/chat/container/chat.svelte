@@ -2677,6 +2677,8 @@
     // waiting for the real scroll listener's rAF-deferred recompute.
     scrollState.setAtBottom(true);
     updateAtBottomBinding(true);
+    // Whoever calls this is at the end again: what arrives after is followed, after a press too.
+    autoScroll.pageScrolled();
     // Use the scroll-state guard for both transcript modes. It forces real row
     // geometry before capturing the smooth-scroll target and owns settlement
     // after the compositor finishes the animation.

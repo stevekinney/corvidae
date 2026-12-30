@@ -218,12 +218,13 @@ export function keepPinnedThroughResize(
   // The disclosure a person pressed, until they scroll or the page rests the transcript again.
   let opened: Element | null = null;
   // A press before the script started was never heard: the server's markup tells of it, and it
-  // leaves the transcript the person's, as a press heard here does.
+  // leaves the transcript the person's, as a press heard here does. A person who is at the end
+  // when the script takes over is following, whatever they opened, and is followed.
   const early = takeEarlyToggle(transcript);
-  let readingEarly = early !== null;
-  if (early !== null) {
+  let readingEarly = early !== null && !fitsWhole() && !atRest();
+  if (readingEarly) {
     following = false;
-    opened = early.querySelector(':scope > summary');
+    opened = early?.querySelector(':scope > summary') ?? null;
   }
   let revealFrame = 0;
   const personInput = (event: Event): void => {
@@ -265,7 +266,10 @@ export function keepPinnedThroughResize(
     if (control.closest('details')?.open !== true) return;
     const id = control.getAttribute('aria-controls');
     const details = id === null ? null : transcript.ownerDocument.getElementById(id);
-    const code = details?.querySelector('.cinder-code-block__pre code');
+    // Plain code, or the highlighted markup that takes its place.
+    const code = details?.querySelector(
+      '.cinder-code-block__pre code, .cinder-code-block__highlighted code',
+    );
     if (!code || !transcript.contains(code)) return;
     const range = transcript.ownerDocument.createRange();
     range.selectNodeContents(code);

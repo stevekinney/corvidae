@@ -502,7 +502,7 @@ test.describe('through hydration', () => {
         const { trigger, region } = fold(page, name);
         for (const how of ['pointer', 'Enter', 'opened again'] as const) {
           await restAtBottomEdge(page, trigger);
-          if (how === 'pointer') await trigger.click();
+          if (how === 'pointer') await press(trigger);
           else {
             await trigger.focus();
             await page.keyboard.press('Enter');
@@ -513,7 +513,7 @@ test.describe('through hydration', () => {
           await expect
             .poll(() => beyondView(page, trigger, input), { message: `${name} by ${how}` })
             .toEqual({ inputBelow: false, rowAbove: false });
-          await trigger.click();
+          await press(trigger);
           await expectDrawn(region, false);
         }
       }
