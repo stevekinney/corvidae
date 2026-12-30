@@ -999,6 +999,38 @@ describe('createWorkflowClaimRenewalTask · start/stop (interval mode, no real t
       hangingList.resolve([]);
       await flushMicrotasks();
     });
+
+    it('a tick looks for Activity answers while an earlier reclaim scan is still hanging (COR-3679)', async () => {
+      const reclaimTarget = createFakeReclaimTarget(['wf-stranded']);
+      const hangingList = createDeferred<readonly string[]>();
+      reclaimTarget.listReclaimCandidateWorkflowIds = () => hangingList.promise;
+      const scheduler = createFakeScheduler();
+      let looked = 0;
+      const task = createWorkflowClaimRenewalTask({
+        target: createFakeTarget([]),
+        reclaimTarget,
+        activityPollTarget: {
+          listPendingActivities: () => {
+            looked += 1;
+            return [];
+          },
+          deliverRecordedAnswer: async () => false,
+        },
+        getNow: makeClock().now,
+        intervalMs: 1_000,
+        scheduler,
+      });
+
+      task.start();
+      for (const expected of [1, 2]) {
+        scheduler.fire();
+        await flushMicrotasks();
+        expect(looked).toBe(expected);
+      }
+
+      hangingList.resolve([]);
+      await flushMicrotasks();
+    });
   });
 
   it('does not leak an unhandled rejection when an interval-driven pass rejects, and recovers on the next tick', async () => {

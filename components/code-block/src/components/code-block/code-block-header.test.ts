@@ -197,15 +197,12 @@ describe('CodeBlock highlightedLines', () => {
     );
   });
 
-  test('places the bar by `dir`, never by language', async () => {
+  test("puts the bar at the code's left edge on every page", async () => {
     const source = await Bun.file(new URL('./code-block.css', import.meta.url)).text();
     const css = source.replaceAll(/\/\*[\s\S]*?\*\//g, '');
-    // The browser spec measures these under a `dir` and a `lang` that disagree.
+    // Code reads left to right whatever the page says; the browser spec measures it under `dir`.
     expect(css).toMatch(
-      /__line--highlighted:where\(\s*:not\(\[dir='rtl'\], \[dir='rtl'\] \*\),[^{]*\)::after \{\s*left: 0;\s*\}/,
-    );
-    expect(css).toMatch(
-      /__line--highlighted:where\(\s*:is\(\[dir='rtl'\], \[dir='rtl'\] \*\):not\([^{]*\)::after \{\s*right: 0;\s*\}/,
+      /\.cinder-code-block__line--highlighted::after,\s*\.cinder-code-block__annotation--highlighted::after \{\s*left: 0;\s*\}/,
     );
     expect(css).not.toMatch(/:lang\(|inset-inline-start/);
   });

@@ -56,14 +56,16 @@ export type OverlayLayer = keyof typeof Z_LAYERS;
  * twice (or releasing a handler already gone) is a no-op.
  */
 /**
- * An escape-stack handler. Receives the originating `KeyboardEvent` so a
- * handler that owns the keystroke (e.g. a nested interactive popup closing on
- * Escape) can call `event.preventDefault()` to stop the key from also reaching
- * the page's default action. Most overlays ignore the argument and just close.
+ * An escape-stack handler. Receives the originating `KeyboardEvent`. The stack
+ * claims the key for it, so the browser does not also act on it (closing the
+ * `<dialog>` around the overlay, clearing a search field). A handler that did
+ * nothing with this press returns `false`, which leaves the key alone.
  */
-type EscapeHandler = (event: KeyboardEvent) => void;
+type EscapeHandler = (event: KeyboardEvent) => unknown;
 
-const escapeStack: EscapeHandler[] = [];
+type EscapeEntry = { handler: EscapeHandler; leavesKeyToBrowser: boolean };
+
+const escapeStack: EscapeEntry[] = [];
 
 /**
  * Register a handler to be called when ESC is pressed and this overlay is at
@@ -73,8 +75,14 @@ const escapeStack: EscapeHandler[] = [];
  * The first handler pushed installs the global keydown listener; the last
  * handler popped removes it.
  */
-export function pushEscapeHandler(handler: EscapeHandler): () => void {
-  escapeStack.push(handler);
+export function pushEscapeHandler(
+  handler: EscapeHandler,
+  // For an overlay the browser itself closes on Escape: a native modal `<dialog>`
+  // or an `auto` popover. Claiming the key would leave it open.
+  { leavesKeyToBrowser = false }: { leavesKeyToBrowser?: boolean } = {},
+): () => void {
+  const entry: EscapeEntry = { handler, leavesKeyToBrowser };
+  escapeStack.push(entry);
   if (escapeStack.length === 1 && typeof window !== 'undefined') {
     window.addEventListener('keydown', onEscapeKeydown, { capture: true });
   }
@@ -82,7 +90,7 @@ export function pushEscapeHandler(handler: EscapeHandler): () => void {
   return () => {
     if (released) return;
     released = true;
-    const index = escapeStack.lastIndexOf(handler);
+    const index = escapeStack.indexOf(entry);
     if (index !== -1) escapeStack.splice(index, 1);
     if (escapeStack.length === 0 && typeof window !== 'undefined') {
       window.removeEventListener('keydown', onEscapeKeydown, { capture: true });
@@ -92,13 +100,8 @@ export function pushEscapeHandler(handler: EscapeHandler): () => void {
 
 function onEscapeKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape') return;
-  const handler = escapeStack.at(-1);
-  if (!handler) return;
-  // We don't preventDefault here — whether the keystroke should be swallowed is
-  // the topmost handler's call, so we pass the event through and let it decide
-  // (a nested popup that owns Escape calls event.preventDefault(); a plain
-  // overlay that's fine letting native dialog ESC also fire does not).
-  //
+  const entry = escapeStack.at(-1);
+  if (!entry) return;
   // `handler` is invoked via a plain `window.addEventListener` callback, not
   // one of Svelte's own event-delegated listeners, so state writes inside it
   // (e.g. `open = false`) wouldn't otherwise flush to the DOM — or release
@@ -107,9 +110,15 @@ function onEscapeKeydown(event: KeyboardEvent): void {
   // release, if it closes synchronously) to land within this same keydown
   // dispatch, so a second Escape immediately after reaches the next handler
   // down the stack rather than the one that just closed.
+  let outcome: unknown;
   flushSync(() => {
-    handler(event);
+    outcome = entry.handler(event);
   });
+  // Claimed here rather than by each handler, so an overlay that forgets cannot
+  // close the dialog around it with the same press.
+  // A key that ends or cancels an input method's composition is that method's own.
+  const composing = event.isComposing || event.keyCode === 229;
+  if (!entry.leavesKeyToBrowser && !composing && outcome !== false) event.preventDefault();
 }
 
 /**
@@ -218,12 +227,16 @@ export function resetScrollLock(): void {
  * Returns null on the server or when no element has focus (focus is on the
  * body). Callers should fall back to a sensible default (e.g. the trigger
  * element) when null.
+ *
+ * A place holding focus only because `restoreFocusNear` put it there is no opener, and returns
+ * null too: it stops taking focus once focus leaves it, and in Safari the button pressed since
+ * takes none.
  */
 export function captureFocus(): HTMLElement | null {
   if (typeof document === 'undefined') return null;
   const active = document.activeElement;
   if (active && active !== document.body && active instanceof HTMLElement) {
-    return active;
+    return active.hasAttribute('data-cinder-focus-return') ? null : active;
   }
   return null;
 }

@@ -11,14 +11,21 @@
     coverBelowKeyboard,
     trackKeyboardInset,
   } from '@lostgradient/foundation/_internal/keyboard-inset.ts';
-  import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
+  import { captureFocus, pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import { reducedMotionFadeIn } from '@lostgradient/foundation/_internal/reduced-motion-fade.ts';
   import {
     overflowFade,
     overflowFadeEdges,
   } from '@lostgradient/foundation/utilities/attachments.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import { restoreFocusTo } from '@lostgradient/foundation/utilities/focus.ts';
+  import {
+    canTakeFocus,
+    forgetPressesWithin,
+    openerReturnPath,
+    restoreFocusNearLater,
+    restoreFocusTo,
+    trackPressedControl,
+  } from '@lostgradient/foundation/utilities/focus.ts';
   import { createFocusTrap } from '@lostgradient/focus-trap/components/focus-trap/index.ts';
   import {
     clampDragHeight,
@@ -90,6 +97,7 @@
   let nonModalAsideElement: HTMLElement | undefined = $state();
   let nonModalPanelElement: HTMLDivElement | undefined = $state();
   let nonModalReturnFocusTarget: HTMLElement | null = null;
+  let nonModalReturnPath: HTMLElement[] = [];
   let wasNonModalOpen = false;
   let wasModal = $state(untrack(() => modal));
   /**
@@ -237,6 +245,20 @@
     dialogState.syncOpenState();
   });
 
+  // A non-modal drawer has no dialog to watch from, and Safari focuses no button on a press.
+  let pressedControls: ReturnType<typeof trackPressedControl> | null = null;
+  // The panel last drawn, which is gone from the binding by the time its close is seen.
+  let shownAside: HTMLElement | null = null;
+  $effect(() => {
+    if (nonModalAsideElement) shownAside = nonModalAsideElement;
+  });
+  $effect(() => {
+    if (modal) return;
+    const tracked = trackPressedControl(() => nonModalAsideElement);
+    pressedControls = tracked;
+    return tracked.release;
+  });
+
   $effect(() => {
     if (modal || !dialogState.hydrated || !open) return;
     return pushEscapeHandler((event) => {
@@ -253,12 +275,14 @@
     }
 
     if (open && !wasNonModalOpen) {
-      const activeElement =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const activeElement = captureFocus();
+      const pressed = pressedControls?.current() ?? null;
+      pressedControls?.forget();
       nonModalReturnFocusTarget =
         (isValidNonModalFocusTarget(triggerRef) && triggerRef) ||
         (isValidNonModalFocusTarget(activeElement) && activeElement) ||
-        null;
+        (pressed?.control ?? null);
+      nonModalReturnPath = openerReturnPath(nonModalReturnFocusTarget, pressed);
       wasNonModalOpen = true;
       // Opt-in: the panel mounts in this same update, so focus moves once it has rendered.
       if (untrack(() => focusOnOpen)) {
@@ -277,13 +301,16 @@
       wasNonModalOpen = false;
       const returnTarget =
         (isValidNonModalFocusTarget(triggerRef) ? triggerRef : null) ?? nonModalReturnFocusTarget;
+      forgetPressesWithin(shownAside, nonModalReturnFocusTarget);
       nonModalReturnFocusTarget = null;
       const activeElement = document.activeElement;
       if (
         activeElement === document.body ||
         (activeElement instanceof HTMLElement && nonModalPanelElement?.contains(activeElement))
       ) {
-        restoreFocusTo(returnTarget);
+        if (!(returnTarget && canTakeFocus(returnTarget) && restoreFocusTo(returnTarget))) {
+          restoreFocusNearLater(nonModalReturnPath, nonModalPanelElement);
+        }
       }
       activePlacement = undefined;
       onExitComplete?.();
@@ -292,14 +319,17 @@
 
   onDestroy(() => {
     if (!modal && wasNonModalOpen) {
+      forgetPressesWithin(shownAside, nonModalReturnFocusTarget);
       const activeElement = document.activeElement;
       if (
         activeElement === document.body ||
         (activeElement instanceof HTMLElement && nonModalPanelElement?.contains(activeElement))
       ) {
-        restoreFocusTo(
-          (isValidNonModalFocusTarget(triggerRef) ? triggerRef : null) ?? nonModalReturnFocusTarget,
-        );
+        const returnTarget =
+          (isValidNonModalFocusTarget(triggerRef) ? triggerRef : null) ?? nonModalReturnFocusTarget;
+        if (!(returnTarget && canTakeFocus(returnTarget) && restoreFocusTo(returnTarget))) {
+          restoreFocusNearLater(nonModalReturnPath, nonModalPanelElement);
+        }
       }
     }
     dialogState.destroy();

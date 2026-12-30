@@ -273,7 +273,8 @@
     {:else}
       <TriangleAlert size={14} aria-hidden="true" />
     {/if}
-    {annotation.message}
+    <!-- The note is prose, not code: it takes its direction from its own words. -->
+    <bdi>{annotation.message}</bdi>
   </small>
 {/snippet}
 

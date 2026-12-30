@@ -41,11 +41,8 @@ function paintLineNumber(context: Painter, line: Element, box: DOMRect, offset: 
   const number = String(Array.from(lines ?? []).indexOf(line) + 1);
   const ascent = setFont(context, style);
   const descent = context.measureText('M').fontBoundingBoxDescent;
-  const lineStyle = getComputedStyle(line);
-  const rowHeight = pixels(lineStyle.lineHeight) || box.height;
-  const width = pixels(style.width);
-  const rtl = lineStyle.direction === 'rtl';
-  const end = rtl ? box.right - pixels(style.right) : box.left + pixels(style.left) + width;
+  const rowHeight = pixels(getComputedStyle(line).lineHeight) || box.height;
+  const end = box.left + pixels(style.left) + pixels(style.width);
   context.textAlign = 'right';
   context.fillText(
     number,
@@ -113,12 +110,6 @@ function paintText(context: Painter, node: Text, parent: Element, offset: Offset
 }
 
 /**
- * What the picture holds beyond the block's own width, and how much of that lies to its left: all of
- * it when the code runs right to left, so overflows that way.
- */
-type Widening = { scrolled: number; origin: number };
-
-/**
  * A note sticks to the start of the code on screen, as wide as what is on screen. The picture holds
  * all of the code, so this is the note where it stands unscrolled, as wide as the lines around it.
  */
@@ -132,9 +123,10 @@ function unstuck(note: Element, box: DOMRect, style: CSSStyleDeclaration): DOMRe
 /**
  * How far a part of the header moves in a picture wider than the block: to the side of the picture
  * it stood against. A language label beside a filename, or floating, stands before the buttons, so
- * moves to the block's padding, past where they were left out.
+ * moves to the block's padding, past where they were left out. Code runs left to right on every
+ * page, so the `scrolled` width the picture adds is all on the right.
  */
-function headerShift(element: Element, box: DOMRect, { scrolled, origin }: Widening): number {
+function headerShift(element: Element, box: DOMRect, scrolled: number): number {
   const meta = element.parentElement;
   if (!meta?.matches('.cinder-code-block__meta')) return 0;
   const bar = meta.getBoundingClientRect();
@@ -146,23 +138,19 @@ function headerShift(element: Element, box: DOMRect, { scrolled, origin }: Widen
     const afterName = element.previousElementSibling?.matches('.cinder-code-block__filename');
     // A label alone in its header stands at the start, and stays there.
     if (!afterName && !meta.closest('.cinder-code-block--floating-meta')) {
-      return style.direction === 'rtl' ? scrolled - origin : -origin;
+      return style.direction === 'rtl' ? scrolled : 0;
     }
-    // The bar's padding is physical: its left is the code's padding in either direction.
-    const padding = pixels(style.paddingLeft);
-    if (style.direction === 'rtl') return bar.left + padding - box.left - origin;
-    return bar.right - padding - box.right + scrolled - origin;
+    // The bar's padding is physical: the code's padding is at its start, on the right when the
+    // header is right to left.
+    const padding = pixels(style.direction === 'rtl' ? style.paddingRight : style.paddingLeft);
+    if (style.direction === 'rtl') return bar.left + padding - box.left;
+    return bar.right - padding - box.right + scrolled;
   }
   const leftHalf = box.left + box.width / 2 < bar.left + bar.width / 2;
-  return leftHalf ? -origin : scrolled - origin;
+  return leftHalf ? 0 : scrolled;
 }
 
-function paintElement(
-  context: Painter,
-  element: Element,
-  offset: Offset,
-  widening: Widening,
-): void {
+function paintElement(context: Painter, element: Element, offset: Offset, scrolled: number): void {
   if (element.matches(LEFT_OUT)) return;
   const style = getComputedStyle(element);
   if (style.display === 'none' || style.visibility === 'hidden') return;
@@ -190,7 +178,7 @@ function paintElement(
   const inner = viewport
     ? { x: offset.x + element.scrollLeft, y: offset.y + element.scrollTop }
     : offset;
-  const own = { x: inner.x + back + headerShift(element, box, widening), y: inner.y };
+  const own = { x: inner.x + back + headerShift(element, box, scrolled), y: inner.y };
   context.save();
   // A header part cut with an ellipsis is cut here too. The code's own boxes clip nothing.
   if (style.overflowX === 'hidden') {
@@ -204,10 +192,10 @@ function paintElement(
     : null;
   for (const child of element.childNodes) {
     if (child === floating) continue;
-    if (child instanceof Element) paintElement(context, child, own, widening);
+    if (child instanceof Element) paintElement(context, child, own, scrolled);
     else if (child instanceof Text) paintText(context, child, element, own);
   }
-  if (floating) paintElement(context, floating, own, widening);
+  if (floating) paintElement(context, floating, own, scrolled);
   context.restore();
   paintBar(context, element, box, offset);
 }
@@ -255,11 +243,7 @@ export async function drawCodeBlock(block: Element): Promise<Blob> {
   context.clip(outline);
   context.fillStyle = style.backgroundColor;
   context.fillRect(0, 0, whole.width, whole.height);
-  // Right-to-left code overflows to the left, so the block stands that much further along.
-  const rtl = viewport !== null && getComputedStyle(viewport).direction === 'rtl';
-  const origin = rtl ? scrolled.x : 0;
-  const widening = { scrolled: scrolled.x, origin };
-  paintElement(context, block, { x: origin - box.left, y: -box.top }, widening);
+  paintElement(context, block, { x: -box.left, y: -box.top }, scrolled.x);
   // The block's hairline, which it draws as an inset shadow over its content.
   const edge = /^(?:rgb|rgba|color|oklab|oklch|lab|lch|hsl)\([^)]*\)/.exec(
     getComputedStyle(block, '::after').boxShadow,

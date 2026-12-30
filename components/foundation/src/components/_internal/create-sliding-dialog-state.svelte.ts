@@ -3,7 +3,14 @@ import { tick } from 'svelte';
 import { captureFocus, lockBodyScroll, pushEscapeHandler } from '../../_internal/overlay.ts';
 import { playReducedMotionFade } from '../../_internal/reduced-motion-fade.ts';
 import { waitForTransitionCompletion } from '../../_internal/transition-completion.ts';
-import { restoreFocusTo } from '../../utilities/focus.ts';
+import {
+  canTakeFocus,
+  forgetPressesWithin,
+  openerReturnPath,
+  restoreFocusNearLater,
+  restoreFocusTo,
+  trackPressedControl,
+} from '../../utilities/focus.ts';
 import { INPUT_MODALITY_ATTRIBUTE } from '../../utilities/input-modality.ts';
 
 // `onClosed` now fires from inside a `tick().then()` continuation (see
@@ -51,6 +58,12 @@ export class SlidingDialogState {
   readonly #options: SlidingDialogStateOptions;
   #closeGeneration = $state(0);
   #capturedFocus: HTMLElement | null = null;
+  // What surrounds the opener, for the close that finds it gone (a deleted row).
+  #returnPath: HTMLElement[] = [];
+  // The dialog last shown, which its host may no longer hold by the time it closes.
+  #shown: HTMLElement | null = null;
+  // The control pressed to open the dialog, for a browser that doesn't focus it.
+  #pressed: ReturnType<typeof trackPressedControl> | null = null;
   #releaseScrollLock: (() => void) | null = null;
   #releaseEscape: (() => void) | null = null;
   #cancelPendingClose: (() => void) | null = null;
@@ -158,9 +171,14 @@ export class SlidingDialogState {
       }
 
       if (!dialogElement.open) {
-        this.#capturedFocus = captureFocus();
-        const focusWasVisible = this.#capturedFocus?.matches(':focus-visible') ?? false;
+        const pressed = this.#pressed?.current() ?? null;
+        this.#pressed?.forget();
+        this.#capturedFocus = captureFocus() ?? pressed?.control ?? null;
+        const opener = this.#capturedFocus ?? this.#options.getTriggerRef();
+        this.#returnPath = openerReturnPath(opener, pressed);
+        const focusWasVisible = document.activeElement?.matches(':focus-visible') ?? false;
         dialogElement.showModal();
+        this.#shown = dialogElement;
         this.#acquireScrollLock();
         this.#acquireEscapeMarker();
         this.#options.onOpen?.({ focusWasVisible });
@@ -402,7 +420,11 @@ export class SlidingDialogState {
     };
     dialogElement.addEventListener('pointerdown', recordPress, true);
     dialogElement.addEventListener('pointercancel', clearPress, true);
+    // Attached before the dialog opens, so the press that opens it is seen.
+    const pressed = trackPressedControl(() => dialogElement);
+    this.#pressed = pressed;
     return () => {
+      pressed.release();
       dialogElement.removeEventListener('pointerdown', recordPress, true);
       dialogElement.removeEventListener('pointercancel', clearPress, true);
       clearPress();
@@ -503,6 +525,10 @@ export class SlidingDialogState {
     const dialogElement = this.#options.getDialogElement();
     if (dialogElement?.open) {
       this.#pendingNativeCloseGenerations.push(generation);
+      // The one part of cleanup that can't wait for the event: an Escape in between would be left
+      // to the browser, which has nothing to close, and never reach a non-modal overlay beneath.
+      this.#releaseEscape?.();
+      this.#releaseEscape = null;
       dialogElement.close();
       return;
     }
@@ -631,7 +657,8 @@ export class SlidingDialogState {
 
   #acquireEscapeMarker(): void {
     if (this.#releaseEscape) return;
-    this.#releaseEscape = pushEscapeHandler(() => {});
+    // The dialog's own `cancel` event is what closes it, so the key has to reach the browser.
+    this.#releaseEscape = pushEscapeHandler(() => {}, { leavesKeyToBrowser: true });
   }
 
   #returnFocus(): void {
@@ -639,10 +666,17 @@ export class SlidingDialogState {
       this.#options.getTriggerRef(),
       this.#capturedFocus,
     ];
+    // Neither the press that opened this dialog nor one inside it opens anything from here on.
+    forgetPressesWithin(this.#shown, this.#capturedFocus);
+    const returnPath = this.#returnPath;
     this.#capturedFocus = null;
+    this.#returnPath = [];
     for (const candidate of candidates) {
-      if (restoreFocusTo(candidate)) break;
+      if (candidate !== null && !canTakeFocus(candidate)) continue;
+      if (restoreFocusTo(candidate)) return;
     }
+    // A click on the backdrop focuses the dialog itself, which is on its way out.
+    restoreFocusNearLater(returnPath, this.#options.getDialogElement() ?? null);
   }
 }
 

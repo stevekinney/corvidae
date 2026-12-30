@@ -1866,6 +1866,7 @@ describe('AC9 an audit record that cannot be written is said', () => {
       auditTrail: () => trail,
       pairingOrigin: () => 'http://127.0.0.1:4000',
       registry: () => undefined,
+      processLease: () => undefined,
     });
     const warn = spyOn(console, 'warn').mockImplementation(() => {});
     try {
@@ -2397,7 +2398,6 @@ describe('COR-3663: where a Worker’s home stands', () => {
       standing: async () => 'administrator',
       audit: async () => {},
       presence: {
-        reserve() {},
         disconnect() {},
         read: async () => () => ({ state: 'offline', connections: [] }),
       },

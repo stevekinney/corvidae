@@ -59,6 +59,9 @@ export type WorkerAdmissionDecision =
  * never claims the manifest makes about itself as if they were credentials,
  * since a manifest is worker-asserted data, not proof of identity.
  *
+ * It may return a promise. A throw or a rejection refuses the registration, and a worker whose
+ * socket closed while it decided is not registered.
+ *
  * @example
  * ```ts
  * import type { WorkerAdmissionPolicy } from '@lostgradient/weft';
@@ -69,4 +72,6 @@ export type WorkerAdmissionDecision =
  *     : { status: 'rejected', reason: 'only the billing deployment may register' };
  * ```
  */
-export type WorkerAdmissionPolicy = (request: WorkerAdmissionRequest) => WorkerAdmissionDecision;
+export type WorkerAdmissionPolicy = (
+  request: WorkerAdmissionRequest,
+) => WorkerAdmissionDecision | Promise<WorkerAdmissionDecision>;

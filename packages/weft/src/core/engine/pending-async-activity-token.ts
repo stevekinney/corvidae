@@ -40,6 +40,11 @@ export function isPendingAsyncActivityToken(engine: object, token: string): bool
   return internals !== undefined && internals.pendingAsyncActivities.has(token);
 }
 
+/**
+ * Whether `token` is pending for this run of a workflow that `engine` can resume. An engine that
+ * recovers shared storage loads the tokens of workflows other engines hold as well, and an answer to
+ * one of those is delivered by its holder (see `owner-side-activity-poll.ts`).
+ */
 export function isPendingAsyncActivityTokenForWorkflowExecution(
   engine: object,
   token: string,
@@ -47,5 +52,9 @@ export function isPendingAsyncActivityTokenForWorkflowExecution(
 ): boolean {
   const internals = peekInternals(engine);
   const pending = internals?.pendingAsyncActivities.get(token);
-  return pending !== undefined && pending.workflowExecutionToken === workflowExecutionToken;
+  if (pending === undefined || pending.workflowExecutionToken !== workflowExecutionToken) {
+    return false;
+  }
+  const claims = internals?.workflowClaimRegistry ?? null;
+  return claims === null || claims.currentEpoch(pending.workflowId) !== null;
 }
