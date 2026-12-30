@@ -784,11 +784,15 @@ test.describe('through hydration', () => {
       expect(early.outcome).toBe(late.outcome);
       // A press taken back leaves no trace in the page, so the chat rests that reader at takeover
       // as it rests one in the same place who pressed nothing.
-      const unpressed =
-        presses === 'closed again'
-          ? (await pressAndListen(browser, { ...steps, presses: 'none' }, 'before the script'))
-              .takeover
-          : 0;
+      let unpressed = 0;
+      if (presses === 'closed again') {
+        const control = await pressAndListen(
+          browser,
+          { ...steps, presses: 'none' },
+          'before the script',
+        );
+        unpressed = control.takeover;
+      }
       console.log(
         `ROW ${test.info().project.name} ${chat} ${from} ${presses} ${then}: late ${late.outcome}, early ${early.outcome}, takeover ${early.takeover}, unpressed ${unpressed}`,
       );
