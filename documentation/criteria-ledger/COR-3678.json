@@ -1,9 +1,9 @@
 {
   "issue": "COR-3678",
   "branch": "steve/cor-3678-chat-order",
-  "checkedAt": "a0b8ef35c30f12e65f3b23d287390470017ebd86",
+  "checkedAt": "13078e3e1f9c65d2d7f1de71f2dc86384009b53b",
   "briefVersion": "07eddc38b898",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
@@ -17,13 +17,13 @@
     },
     {
       "id": "AC3",
-      "status": "met-on-branch",
-      "evidence": "Controller tests; chat-session-follow-up-order.svelte.test.ts; chat-session-follow-up-random.svelte.test.ts (500 seeded orders and 12 named ones; 8,000 each with mixed, snapshot-only and replay-only rejoins); five real-Bureau orders on a Sprite (amendment 2, points 7 to 9)."
+      "status": "not-met",
+      "evidence": "Third contract review, amendment 3 points 11 and 13: the read before sending can lose a message, and a refused Retry of the opening message clears the error."
     },
     {
       "id": "AC4",
-      "status": "met-on-branch",
-      "evidence": "The random test asserts each sent text is on the page once, in the thread at most once, reads sent only if the thread holds it, and no start is refused or shown as failed."
+      "status": "not-met",
+      "evidence": "Third contract review, amendment 3 points 11 and 13: the read before sending can lose a message, and a refused Retry of the opening message clears the error."
     },
     {
       "id": "AC5",
