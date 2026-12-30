@@ -41,6 +41,7 @@
   import { tick, untrack } from 'svelte';
   import type { Placement, VirtualElement } from '@floating-ui/dom';
   import { createAnchoredOverlay } from '../../../_internal/anchored-overlay.svelte.ts';
+  import { setFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { Button, Input, LinkIcon, Unlink, X } from '@lostgradient/cinder';
   import { createClickOutside } from '@lostgradient/foundation/utilities/attachments.ts';
@@ -59,6 +60,10 @@
     onremove,
     onOutsideDismiss,
   }: LinkPopoverProps = $props();
+
+  // The panel sits inside whatever field holds the editor. Its inputs are not that field's control,
+  // so they must not take its name, description or requirement.
+  setFormFieldContext(undefined);
 
   let popoverElement = $state<HTMLDivElement | null>(null);
   const anchoredOverlay = createAnchoredOverlay({

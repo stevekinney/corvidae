@@ -302,6 +302,12 @@
     if (!dismissOnEscape) return;
     dismiss();
   }
+
+  // Chrome closes a dialog on a second Escape in a row whatever `cancel` does. Cancelling the key
+  // here, after everything inside has had it, asks the browser to close nothing.
+  function handleKeydown(event: KeyboardEvent) {
+    if (!dismissOnEscape && event.key === 'Escape' && !event.isComposing) event.preventDefault();
+  }
 </script>
 
 {#if mounted}
@@ -337,6 +343,7 @@
     {@attach (element) => dialogState.trackBackdropPress(element)}
     onclick={handleBackdropClick}
     oncancel={handleNativeCancel}
+    onkeydown={handleKeydown}
   >
     {#if dialogState.renderPanel}
       <!--

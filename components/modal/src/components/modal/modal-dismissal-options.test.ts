@@ -113,6 +113,24 @@ describe('Modal', () => {
     expect(openValue).toBe(true);
   });
 
+  // Chrome closes a dialog on a second Escape whatever its `cancel` listener does, so a Modal
+  // that takes no Escape has to cancel the key itself, after what is inside has had it.
+  for (const dismissOnEscape of [false, true]) {
+    test(`Escape from inside, dismissOnEscape=${dismissOnEscape}`, async () => {
+      const { container } = render(Modal, {
+        props: { open: true, title: 'Sticky modal', dismissOnEscape, children: emptySnippet },
+      });
+      const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      dialog.firstElementChild?.dispatchEvent(event) ?? dialog.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(!dismissOnEscape);
+    });
+  }
+
   // Dialog-model boundary tests
   // These tests document the public contract separating Modal (generic shell),
   // ConfirmDialog (user-initiated binary decision), and AlertDialog (urgent

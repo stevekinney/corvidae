@@ -269,6 +269,16 @@ describe('MarkdownField formatting commands', () => {
       expect(String(field.submitted()[0]).trim()).toBe(command.expected);
     });
   }
+
+  test('the link panel inputs keep their own labels, apart from the field', async () => {
+    const field = await mount({ initialValue: 'word', description: 'What happened' });
+    await fireEvent.click(field.getByRole('button', { name: /^Insert Link/ }));
+    for (const name of ['URL', 'Link text']) {
+      // The field's own description belongs to the surface alone.
+      const input = field.getByRole('textbox', { name });
+      expect(input.getAttribute('aria-describedby')).toBeNull();
+    }
+  });
 });
 
 describe('MarkdownField with a native form', () => {

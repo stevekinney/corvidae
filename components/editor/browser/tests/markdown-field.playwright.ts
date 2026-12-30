@@ -813,6 +813,12 @@ test('Escape closes the formatting panel first, then the Modal', async ({ compon
   await more.click();
   const panel = page.getByRole('group', { name: 'Additional formatting' });
   await expect(panel).toBeVisible();
+  // Focus lands on the first button, so its tooltip is the top layer and takes the first press.
+  const tooltip = page.getByRole('tooltip').filter({ hasText: 'Heavy' });
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tooltip).toBeHidden();
+  await expect(panel).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(sheet(page)).toBeVisible();
