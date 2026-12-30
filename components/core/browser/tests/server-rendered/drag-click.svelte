@@ -46,7 +46,7 @@
 <!-- What the page made draggable, and a control that is dragged itself. -->
 {#snippet held(owner: string)}
   <p><a href="#{owner}" draggable="true">Move me</a></p>
-  <p><img src={pixel} alt="Picture" draggable="true" width="80" height="40" /></p>
+  <p><img src={pixel} alt="Sunset" draggable="true" width="80" height="40" /></p>
   <p><input type="range" aria-label="Level" min="0" max="100" value="20" style="width: 12rem" /></p>
 {/snippet}
 

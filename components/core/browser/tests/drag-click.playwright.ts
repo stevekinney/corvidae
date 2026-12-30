@@ -213,7 +213,7 @@ for (const name of ['held-carousel', 'held-area']) {
 
   for (const [role, label] of [
     ['link', 'Move me'],
-    ['img', 'Picture'],
+    ['img', 'Sunset'],
   ] as const) {
     test(`${name}: a draggable ${role} starts the page's own drag`, async ({ page }) => {
       const target = page.getByTestId(name).getByRole(role, { name: label });
