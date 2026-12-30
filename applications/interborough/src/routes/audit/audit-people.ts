@@ -2,8 +2,8 @@
  * The people one visit to the audit log has named. The Who filter keeps someone's name and number
  * whatever the period and action list, and the address says who by a token: an owner can be an
  * email address or a name, so it never reaches the history, a shared link or the server. The tab
- * keeps each token's owner and name, so a reload still knows whom the address means when the
- * directory no longer does.
+ * keeps each token's owner, name and numbers, so a reload still knows whom the address means when
+ * the directory no longer does, and counts namesakes as before.
  */
 import { AUDIT_EVENT_COPY } from '~/src/application/copy/audit.ts';
 
@@ -26,8 +26,8 @@ export interface AuditPeople {
   knows(filter: PersonFilter): boolean;
   remember(filter: PersonFilter, name: string): void;
   /**
-   * The name, numbered when the visit has seen it on two people, or the one the tab kept from an
-   * earlier load; `undefined` if unseen.
+   * The name, numbered when the tab has seen it on two people, or `undefined` if it never named
+   * the filter.
    */
   nameOf(filter: PersonFilter): string | undefined;
   /** Everyone named since the page opened. */
@@ -40,19 +40,49 @@ function newToken(): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** An owner, its token and, once it has been named, the name the page showed. */
-type Held = [owner: string, token: string, name: string | undefined];
+/** What the tab holds of one owner. */
+interface Person {
+  token: string;
+  /** The name last shown, without a number. */
+  name: string | undefined;
+  /** The number this owner got under each name it has held; a number is never passed on. */
+  readonly numbers: Map<string, number>;
+}
 
-function storedPeople(stored: string | null): Held[] {
+/** A person as the tab's storage holds them; an entry in any other shape is ignored. */
+interface StoredPerson {
+  readonly owner: string;
+  readonly token: string;
+  readonly name: string | undefined;
+  readonly numbers: readonly (readonly [string, number])[];
+}
+
+function storedNumbers(value: unknown): [string, number][] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((pair: unknown): [string, number][] => {
+    if (!Array.isArray(pair)) return [];
+    const [name, number]: unknown[] = pair;
+    return typeof name === 'string' && typeof number === 'number' ? [[name, number]] : [];
+  });
+}
+
+function storedPeople(stored: string | null): StoredPerson[] {
   if (stored === null) return [];
   try {
     const read: unknown = JSON.parse(stored);
     if (!Array.isArray(read)) return [];
-    return read.flatMap((entry: unknown): Held[] => {
-      if (!Array.isArray(entry)) return [];
-      const [owner, token, name]: unknown[] = entry;
+    return read.flatMap((entry: unknown): StoredPerson[] => {
+      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return [];
+      const { owner, token, name, numbers } = entry as Record<string, unknown>;
       if (typeof owner !== 'string' || typeof token !== 'string') return [];
-      return [[owner, token, typeof name === 'string' ? name : undefined]];
+      return [
+        {
+          owner,
+          token,
+          name: typeof name === 'string' ? name : undefined,
+          numbers: storedNumbers(numbers),
+        },
+      ];
     });
   } catch {
     return [];
@@ -62,76 +92,102 @@ function storedPeople(stored: string | null): Held[] {
 export function createAuditPeople(
   storage: () => AuditPeopleStorage = () => NO_STORAGE,
 ): AuditPeople {
-  const tokens = new Map<string, string>();
-  const names = new Map<PersonFilter, string>();
-  /** The names the tab kept, for those not named since the page opened. */
-  const kept = new Map<PersonFilter, string>();
-  /** Who has held each name, in the order their numbers were given; a number is never passed on. */
-  const holders = new Map<string, PersonFilter[]>();
+  const people = new Map<string, Person>();
+  /** Those named since the page opened, in the order they were. */
+  const named = new Set<PersonFilter>();
 
   /**
-   * Takes the tab's tokens, which win over any made in memory: whose storage it is may be known
-   * only after the page opens, so it is read at each use. Answers the owners the tab holds.
+   * Takes what the tab holds, which wins over what was made in memory: whose storage it is may be
+   * known only after the page opens, so it is read at each use. Answers the owners it holds.
    */
   function restore(): ReadonlySet<string> {
     const held = new Set<string>();
     try {
-      for (const [owner, token, name] of storedPeople(storage().getItem(STORAGE_KEY))) {
-        tokens.set(owner, token);
-        held.add(owner);
-        if (name !== undefined) kept.set(`person:${token}`, name);
+      for (const stored of storedPeople(storage().getItem(STORAGE_KEY))) {
+        const person: Person = people.get(stored.owner) ?? {
+          token: stored.token,
+          name: stored.name,
+          numbers: new Map(),
+        };
+        person.token = stored.token;
+        person.name ??= stored.name;
+        for (const [name, number] of stored.numbers) person.numbers.set(name, number);
+        people.set(stored.owner, person);
+        held.add(stored.owner);
       }
     } catch {
-      // A browser that refuses storage keeps the tokens of this visit in memory.
+      // A browser that refuses storage keeps the people of this visit in memory.
     }
     return held;
   }
 
-  function nameOf(filter: PersonFilter): string | undefined {
-    const name = names.get(filter);
-    if (name === undefined) return kept.get(filter);
-    const held = holders.get(name);
-    if (held === undefined || held.length < 2) return name;
-    return AUDIT_EVENT_COPY.namesake(name, held.indexOf(filter) + 1);
-  }
-
   function save(): void {
-    const people = [...tokens].map(([owner, token]) => [owner, token, nameOf(`person:${token}`)]);
+    const entries: StoredPerson[] = [...people].map(([owner, { token, name, numbers }]) => ({
+      owner,
+      token,
+      name,
+      numbers: [...numbers],
+    }));
     try {
-      storage().setItem(STORAGE_KEY, JSON.stringify(people));
+      storage().setItem(STORAGE_KEY, JSON.stringify(entries));
     } catch {
       // A reload then shows everyone, as a link opened elsewhere does.
     }
   }
 
+  function personOf(filter: PersonFilter): Person | undefined {
+    const token = filter.slice('person:'.length);
+    return [...people.values()].find((person) => person.token === token);
+  }
+
+  function labelOf(filter: PersonFilter): string | undefined {
+    const person = personOf(filter);
+    if (person?.name === undefined) return undefined;
+    const { name, numbers } = person;
+    const number = numbers.get(name);
+    const holders = [...people.values()].filter((other) => other.numbers.has(name));
+    if (number === undefined || holders.length < 2) return name;
+    return AUDIT_EVENT_COPY.namesake(name, number);
+  }
+
   return {
     filterOf(owner) {
       const stored = restore();
-      const token = tokens.get(owner) ?? newToken();
-      tokens.set(owner, token);
+      const person = people.get(owner) ?? {
+        token: newToken(),
+        name: undefined,
+        numbers: new Map<string, number>(),
+      };
+      people.set(owner, person);
       if (!stored.has(owner)) save();
-      return `person:${token}`;
+      return `person:${person.token}`;
     },
     heldFilterOf(owner) {
       restore();
-      const token = tokens.get(owner);
-      return token === undefined ? undefined : `person:${token}`;
+      const person = people.get(owner);
+      return person === undefined ? undefined : `person:${person.token}`;
     },
     knows(filter) {
       restore();
-      return [...tokens.values()].includes(filter.slice('person:'.length));
+      return personOf(filter) !== undefined;
     },
     remember(filter, name) {
-      names.set(filter, name);
-      const held = holders.get(name) ?? [];
-      if (!held.includes(filter)) holders.set(name, [...held, filter]);
-      // A second namesake changes the first one's number, so every name is written again.
-      if (kept.get(filter) !== nameOf(filter)) save();
+      restore();
+      const person = personOf(filter);
+      if (person === undefined) return;
+      named.add(filter);
+      if (person.name === name && person.numbers.has(name)) return;
+      person.name = name;
+      if (!person.numbers.has(name)) {
+        const taken = [...people.values()].map((other) => other.numbers.get(name) ?? 0);
+        person.numbers.set(name, Math.max(0, ...taken) + 1);
+      }
+      save();
     },
     nameOf(filter) {
       restore();
-      return nameOf(filter);
+      return labelOf(filter);
     },
-    seen: () => [...names.keys()].map((filter) => [filter, nameOf(filter) ?? ''] as const),
+    seen: () => [...named].map((filter) => [filter, labelOf(filter) ?? ''] as const),
   };
 }
