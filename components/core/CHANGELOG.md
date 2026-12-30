@@ -57,6 +57,8 @@
 - A `ContextMenu` near the edge of the page can open elsewhere: near a side edge of a narrow page it goes below or above the point, where it ran off the screen, and near the bottom it stays beside the point and is moved up, where it opened upward from it.
 - A `SpeedDial` that fans `left` or `right` chooses its side and shape once, when it opens or the window changes size. Where neither side has room its actions stand in a column below or above the trigger, on the screen, with round buttons.
 - Cinder no longer installs `@lucide/svelte` 1.97.0, whose published `exports` name files that are not in the package, so every `@lucide/svelte/icons/…` import failed. The accepted range is now `>=1.56.0 <1.97.0`; later versions stay out until a release's icons resolve.
+- A section that sets `--cinder-ring-color`, `--cinder-ring-width` or `--cinder-ring-offset` now changes the focus ring of every component inside it. Most components read the page's own values before, so a ring could be dark on a dark section.
+- A `Combobox` or `Select` option's `suffix`, a `ToolPicker` group's count and a `PayloadInspector` field's count are set off by a space and a step in weight or color. No comma is drawn before them, so a test that reads "Chat with an agent, built in" from the page now finds "Chat with an agent built in". The option's accessible name keeps its comma.
 
 ## 0.43.0
 
