@@ -15,12 +15,12 @@
   let {
     arrived = 0,
     onExpandedChange = () => undefined,
-    endsOnRun = false,
+    table,
   }: {
     /** Calls that reached the first run before the page was hydrated. */
     arrived?: number;
-    /** Ends the transcript on a closed run, long enough to take a reader well off the end. */
-    endsOnRun?: boolean;
+    /** A transcript of two closed runs, the second its last message, with this many paragraphs. */
+    table?: number | undefined;
     onExpandedChange?: (expanded: boolean) => void;
   } = $props();
 
@@ -80,7 +80,31 @@
     return { randomId: () => `${part}-${next++}` };
   }
 
+  const answers = () =>
+    Array.from({ length: replies }, () => ({ role: 'assistant' as const, content: paragraph }));
+
+  function twoRuns(paragraphs: number) {
+    const run = (part: string, calls: number) =>
+      Array.from({ length: calls }, (_, index) =>
+        exchange(`${part}-${index}`, `${part}_${index}`, 'success'),
+      ).flat();
+    return appendMessages(
+      createConversation({ id: 'chat-tool-calls' }),
+      { role: 'user', content: 'Check the order.' },
+      ...run('check', 6),
+      ...Array.from({ length: paragraphs }, () => ({
+        role: 'assistant' as const,
+        content: paragraph,
+      })),
+      { role: 'user', content: 'Once more.' },
+      ...run('verify', 8),
+      ...answers(),
+      numbered('table'),
+    );
+  }
+
   const conversation = $derived.by(() => {
+    if (table !== undefined) return twoRuns(table);
     const before = appendMessages(
       createConversation({ id: 'chat-tool-calls' }),
       { role: 'user', content: 'Where is order 4471?' },
@@ -108,18 +132,7 @@
       { role: 'user', content: 'Ship it again.' },
       ...exchange('ship', 'ship_order', 'error'),
       { role: 'assistant', content: paragraph },
-      ...(endsOnRun
-        ? [
-            { role: 'user' as const, content: 'Once more.' },
-            ...Array.from({ length: 8 }, (_, index) =>
-              exchange(`last-${index}`, `verify_${index}`, 'success'),
-            ).flat(),
-          ]
-        : []),
-      ...Array.from({ length: replies }, () => ({
-        role: 'assistant' as const,
-        content: paragraph,
-      })),
+      ...answers(),
       numbered('after'),
     );
   });

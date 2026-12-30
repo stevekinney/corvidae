@@ -88,8 +88,10 @@ async function nextFrames(page: Page): Promise<void> {
 
 let styles: string;
 let rendered: ServerRenderedPage;
-/** The same chat with a long, closed run as its last message. */
-let endingOnRun: ServerRenderedPage;
+/** How many paragraphs stand between the two runs of each table transcript. */
+const TABLES = { short: 0, 'nearly full': 2, long: 12 } as const;
+/** A transcript of two closed runs, the second its last message, by its number of paragraphs. */
+const tables = new Map<number, ServerRenderedPage>();
 let clientOutputs: { path: string; type: string; body: Buffer }[] = [];
 
 async function buildHydration() {
@@ -121,16 +123,15 @@ test.beforeAll(async () => {
   ]);
   styles = componentStyles;
   rendered = serverRenderedPage(host, body, `<style>${styles}</style>`);
-  endingOnRun = serverRenderedPage(
-    host,
-    await renderSvelteOnServer(SOURCE, { endsOnRun: true }),
-    `<style>${styles}</style>`,
-  );
+  for (const paragraphs of Object.values(TABLES)) {
+    const markup = await renderSvelteOnServer(SOURCE, { table: paragraphs });
+    tables.set(paragraphs, serverRenderedPage(host, markup, `<style>${styles}</style>`));
+  }
   clientOutputs = await buildHydration();
 });
 
 /** The served page in a context that can run the script that hydrates it, which `hydrate` runs. */
-async function openHydratable(browser: Browser, viewport = VIEWPORT, endsOnRun = false) {
+async function openHydratable(browser: Browser, viewport = VIEWPORT, table?: number) {
   const context = await browser.newContext({ javaScriptEnabled: true, viewport });
   const page = await context.newPage();
   const warnings: string[] = [];
@@ -143,18 +144,19 @@ async function openHydratable(browser: Browser, viewport = VIEWPORT, endsOnRun =
       route.fulfill({ status: 200, contentType: output.type, body: output.body }),
     );
   }
-  await openServerRenderedPage(page, endsOnRun ? endingOnRun : rendered, { path: PATH });
+  const served = table === undefined ? rendered : tables.get(table)!;
+  await openServerRenderedPage(page, served, { path: PATH });
   await page.addScriptTag({ url: '/hydrate-chat-tool-calls.js', type: 'module' });
   await expect(page.locator('body[data-ready]')).toBeAttached();
   async function hydrate(arrived = 0): Promise<void> {
     await page.evaluate(
-      ([count, ending]) =>
+      ([count, paragraphs]) =>
         (
           window as unknown as {
-            hydrateToolCalls: (arrived: number, endsOnRun: boolean) => void;
+            hydrateToolCalls: (arrived: number, table?: number) => void;
           }
-        ).hydrateToolCalls(count, ending),
-      [arrived, endsOnRun] as const,
+        ).hydrateToolCalls(count, paragraphs),
+      [arrived, table] as const,
     );
     await nextFrames(page);
     expect(warnings).toEqual([]);
@@ -251,6 +253,111 @@ async function beyondView(page: Page, trigger: Locator, input: Locator) {
     inputBelow: panel!.y + panel!.height > box!.y + box!.height + 1,
     rowAbove: control!.y < box!.y - 1,
   };
+}
+
+type Steps = {
+  chat: keyof typeof TABLES;
+  from: 'top' | number;
+  presses: 'one' | 'two' | 'run and call' | 'closed again';
+  then: 'nothing' | 'wheel' | 'shift+tab';
+};
+
+/**
+ * Puts a reader `from` there, presses, and hands the chat two replies; the presses come before the
+ * script or after it. Says how far takeover moved them, and where the replies left them.
+ */
+async function pressAndListen(
+  browser: Browser,
+  { chat, from, presses, then }: Steps,
+  when: 'before the script' | 'after takeover',
+): Promise<{ takeover: number; outcome: string }> {
+  const server = await openHydratable(browser, VIEWPORT, TABLES[chat]);
+  try {
+    const { page } = server;
+    const timeline = page.locator('.chat-timeline');
+    const top = () => timeline.evaluate((element) => Math.round(element.scrollTop));
+    const distanceFromEnd = () =>
+      timeline.evaluate((element) =>
+        Math.round(element.scrollHeight - element.clientHeight - element.scrollTop),
+      );
+    /** Where the transcript is once it has stopped moving. */
+    const rested = async () => {
+      let last = Number.NaN;
+      await expect
+        .poll(async () => {
+          await nextFrames(page);
+          await nextFrames(page);
+          const now = await top();
+          const still = now === last;
+          last = now;
+          return still;
+        })
+        .toBe(true);
+      return last;
+    };
+    if (when === 'after takeover') {
+      await server.hydrate();
+      await rested();
+    }
+    await timeline.evaluate((element, place) => {
+      element.scrollTop =
+        place === 'top' ? 0 : element.scrollHeight - element.clientHeight - (place as number);
+    }, from);
+    await rested();
+
+    const runs = page.locator('.chat-tool-call-timeline');
+    const first = runs.first().locator('.chat-tool-call-toggle');
+    const lastRun = runs.last();
+    const near = from === 'top' ? first : lastRun.locator('.chat-tool-call-toggle');
+    if (presses === 'two') {
+      await press(first);
+      await press(lastRun.locator('.chat-tool-call-toggle'));
+    } else {
+      await press(near);
+      if (presses === 'closed again') await press(near);
+      if (presses === 'run and call') {
+        await press(lastRun.locator('.chat-tool-call-row').first());
+      }
+    }
+
+    let takeover = 0;
+    if (when === 'before the script') {
+      const before = await rested();
+      await server.hydrate();
+      takeover = (await rested()) - before;
+    }
+
+    if (then === 'wheel') {
+      const before = await rested();
+      await timeline.hover();
+      await page.mouse.wheel(0, -200);
+      if (before > 0) await expect.poll(top).toBeLessThan(before);
+    }
+    if (then === 'shift+tab') {
+      await lastRun.locator('.chat-tool-call-toggle').focus();
+      await expect(async () => {
+        await page.keyboard.press('Shift+Tab');
+        expect(await focused(first)).toBe(true);
+      }).toPass({ intervals: [0] });
+    }
+
+    const before = await rested();
+    for (let reply = 0; reply < 2; reply += 1) {
+      await change(page, 'say');
+      await rested();
+    }
+    const now = await top();
+    const outcome =
+      (await distanceFromEnd()) <= 40
+        ? 'followed'
+        : Math.abs(now - before) <= 1
+          ? 'stayed'
+          : `moved ${now - before}px`;
+    expect(server.warnings).toEqual([]);
+    return { takeover, outcome };
+  } finally {
+    await server.context.close();
+  }
 }
 
 /**
@@ -621,73 +728,38 @@ test.describe('through hydration', () => {
     });
   }
 
-  // Where the reader is before the press is what counts: opening the last run takes them well off
-  // the end, and they are followed all the same.
-  for (const short of [0, 3]) {
-    test(`follows a reader ${short}px from the end who opened the last run before the script`, async ({
-      browser,
-    }) => {
-      const server = await openHydratable(browser, VIEWPORT, true);
-      try {
-        const { page } = server;
-        const timeline = page.locator('.chat-timeline');
-        const distanceFromEnd = () =>
-          timeline.evaluate((element) =>
-            Math.round(element.scrollHeight - element.clientHeight - element.scrollTop),
-          );
-        const top = () => timeline.evaluate((element) => element.scrollTop);
-        // Firefox drops a wheel sent before the new page has drawn, so it is sent until it takes.
-        await timeline.hover();
-        await expect(async () => {
-          await page.mouse.wheel(0, 100_000);
-          await nextFrames(page);
-          expect(await distanceFromEnd()).toBeLessThanOrEqual(1);
-        }).toPass();
-        if (short > 0) {
-          await page.mouse.wheel(0, -short);
-          await expect.poll(distanceFromEnd).toBeGreaterThanOrEqual(short - 1);
-        }
-        const run = page.locator('.chat-tool-call-timeline').last();
-        const before = await top();
-        await press(run.locator('.chat-tool-call-toggle'));
-        await expectDrawn(run.locator('.chat-tool-call-list'), true);
-        // Opened, not scrolled: and further off the end than counts as being there.
-        expect(await top()).toBe(before);
-        expect(await distanceFromEnd()).toBeGreaterThan(150);
-        await server.hydrate();
-        await nextFrames(page);
-        expect(await top(), 'at takeover').toBe(before);
-        for (const reply of ['first', 'second']) {
-          await change(page, 'say');
-          await expect.poll(distanceFromEnd, { message: `${reply} reply` }).toBeLessThanOrEqual(40);
-        }
-        expect(server.warnings).toEqual([]);
-      } finally {
-        await server.context.close();
-      }
+  // A press before the script does what the same press does after takeover: the same steps, taken
+  // both ways, end the same way, and takeover itself moves nothing.
+  for (const [chat, from, presses, then] of [
+    ['short', 'top', 'one', 'nothing'],
+    ['short', 'top', 'two', 'nothing'],
+    ['nearly full', 'top', 'one', 'nothing'],
+    ['nearly full', 'top', 'two', 'nothing'],
+    ['nearly full', 0, 'one', 'nothing'],
+    ['nearly full', 3, 'one', 'wheel'],
+    ['nearly full', 140, 'two', 'nothing'],
+    ['long', 'top', 'one', 'nothing'],
+    ['long', 'top', 'two', 'nothing'],
+    ['long', 0, 'one', 'nothing'],
+    ['long', 0, 'two', 'nothing'],
+    ['long', 0, 'two', 'wheel'],
+    ['long', 0, 'one', 'wheel'],
+    ['long', 0, 'one', 'shift+tab'],
+    ['long', 0, 'run and call', 'nothing'],
+    ['long', 0, 'run and call', 'shift+tab'],
+    ['long', 0, 'closed again', 'nothing'],
+    ['long', 3, 'one', 'nothing'],
+    ['long', 3, 'run and call', 'nothing'],
+    ['long', 140, 'one', 'nothing'],
+    ['long', 140, 'closed again', 'nothing'],
+  ] as const) {
+    test(`early as late: ${chat}, from ${from}, ${presses}, then ${then}`, async ({ browser }) => {
+      const steps = { chat, from, presses, then };
+      const late = await pressAndListen(browser, steps, 'after takeover');
+      const early = await pressAndListen(browser, steps, 'before the script');
+      expect(early).toEqual({ takeover: 0, outcome: late.outcome });
     });
   }
-
-  test('leaves a reader far up where they are, whatever they opened', async ({ browser }) => {
-    const server = await openHydratable(browser);
-    try {
-      const { page } = server;
-      const timeline = page.locator('.chat-timeline');
-      const top = () => timeline.evaluate((element) => element.scrollTop);
-      await press(fold(page, 'run').trigger);
-      await expectDrawn(fold(page, 'run').region, true);
-      const before = await top();
-      await server.hydrate();
-      for (const reply of ['first', 'second']) {
-        await change(page, 'say');
-        await nextFrames(page);
-        expect(await top(), `${reply} reply`).toBe(before);
-      }
-      expect(server.warnings).toEqual([]);
-    } finally {
-      await server.context.close();
-    }
-  });
 
   test('still follows the newest message', async ({ browser }) => {
     const server = await openHydratable(browser);
