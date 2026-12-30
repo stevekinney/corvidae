@@ -1739,80 +1739,49 @@ const REMOTE_CALLERS = [
   ['arabic-name', 'مخطط الليل', undefined],
 ] as const;
 
-/** Issues a key that A2A calls are made with. */
-async function issueA2AKey(request: APIRequestContext) {
-  return (await apiKeys(request, 'api.keys.issue', {
-    subject: 'a2a',
-    label: 'Nightly planner',
-    scopes: ['bureau.assets:read', 'bureau.assets:write'],
-  })) as { id: string; secret: string };
-}
-
-async function apiKeys(request: APIRequestContext, method: string, params: object) {
-  const response = await request.post('/host/api-keys/jsonrpc', {
-    data: { jsonrpc: '2.0', id: 1, method, params },
-  });
-  const body = (await response.json()) as { result?: unknown };
-  if (body.result === undefined) throw new Error(`${method} answered ${JSON.stringify(body)}`);
-  return body.result;
-}
-
-test('/reviews says what became of a remote agent’s review, and of one a key asked for', async ({
-  page,
-  request,
-}) => {
+test('/reviews says what became of a remote agent’s review', async ({ page, request }) => {
   const agents = { 'demo:tool-runner': true, [EXPIRING_APPROVAL_AGENT]: true };
   const held = await shareOverA2A(request, agents);
   const chats: string[] = [];
-  let key: Awaited<ReturnType<typeof issueA2AKey>> | undefined;
   try {
-    const asked = async (agent: string, secret?: string) => {
-      const text = 'Refund order-1001';
-      const chat = await askOverA2A(request, agent, text, 'Nightly planner', secret);
-      // The local owner can delete only the chats that are the owner's own.
-      if (secret === undefined) chats.push(chat.contextId);
+    const asked = async (agent: string) => {
+      const chat = await askOverA2A(request, agent, 'Refund order-1001', 'Nightly planner');
+      chats.push(chat.contextId);
       return waitingReviewOf(request, chat.contextId);
     };
+    const approved = await asked('demo:tool-runner');
     const denied = await asked('demo:tool-runner');
     const expired = await asked(EXPIRING_APPROVAL_AGENT);
-    key = await issueA2AKey(request);
-    const approved = await asked('demo:tool-runner', key.secret);
-    const capture = (state: string) =>
-      captureForDesignReview(page, { route: '/reviews', state, source: '31-reviews.spec.ts' });
-
-    await page.goto(inboxAt(approved));
-    const source = paneOf(page).getByTestId('review-source');
-    await expect(source).toContainText('for remote agent “Nightly planner”');
-    await expect(paneOf(page).getByRole('button', { name: 'Deny', exact: true })).toBeVisible();
-    // The chat and the run are the key's, so only the agent is a link.
-    await expect(source.getByRole('link')).toHaveCount(1);
-    for (const width of [390, 1280] as const) {
-      await resizeAndSettle(page, { width, height: 900 });
-      await capture('remote-agent-review-with-key');
-    }
-
     const resolve = (review: WaitingReview, decision: object) =>
       bureauCall(request, 'bureau.reviews.resolve', { id: review.id, ...decision });
     await resolve(approved, { decision: 'approve' });
     await resolve(denied, { decision: 'deny', reason: 'The order is a wholesale one.' });
-    const statusOf = async ({ id }: WaitingReview) =>
-      ((await bureauCall(request, 'bureau.reviews.get', { id })) as { status: string }).status;
-    await expect.poll(() => statusOf(expired)).toBe('expired');
+    await expect
+      .poll(async () => {
+        const read = await bureauCall(request, 'bureau.reviews.get', { id: expired.id });
+        return (read as { status: string }).status;
+      })
+      .toBe('expired');
 
-    for (const [state, review, words] of [
-      ['approved', approved, 'Approved'],
-      ['denied', denied, REVIEWS_COPY.taskNote.denied],
-      ['expired', expired, 'xpired'],
+    // Nobody decided the one that expired, so its own address says what became of it.
+    for (const [state, address, words] of [
+      ['approved', inboxAt(approved, 'done'), 'Approved'],
+      ['denied', inboxAt(denied, 'done'), REVIEWS_COPY.taskNote.denied],
+      ['expired', inboxAt(expired), REVIEWS_COPY.noLongerWaiting.message],
     ] as const) {
       for (const width of [390, 1280] as const) {
         await resizeAndSettle(page, { width, height: 900 });
-        await page.goto(inboxAt(review, 'done'));
-        await expect(paneOf(page)).toContainText(words);
-        await capture(`remote-agent-done-${state}`);
+        await page.goto(address);
+        const place = state === 'expired' ? page.getByTestId('review-gone') : paneOf(page);
+        await expect(place).toContainText(words);
+        await captureForDesignReview(page, {
+          route: '/reviews',
+          state: `remote-agent-done-${state}`,
+          source: '31-reviews.spec.ts',
+        });
       }
     }
   } finally {
-    if (key !== undefined) await apiKeys(request, 'api.keys.revoke', { id: key.id });
     await shareOverA2A(request, held);
     await deleteChats(chats);
   }
@@ -1895,8 +1864,11 @@ test('/reviews says which remote agent asked, after the rest, and links the chat
         await expect(source).toContainText(words);
         await expect(source.locator('b, img')).toHaveCount(0);
         // A name stays inside the pane, however long its one word is, and the decision in view.
-        const over = await source.evaluate((line) => line.scrollWidth - line.clientWidth);
-        expect(over).toBeLessThanOrEqual(0);
+        const { asker, room } = await readBoxes(page, {
+          asker: source.locator('.ib-review-source__outside'),
+          room: source,
+        });
+        expect(asker.x + asker.width).toBeLessThanOrEqual(room.x + room.width + 1);
         if (width === 1280) {
           const deny = paneOf(page).getByRole('button', { name: 'Deny', exact: true });
           await expect(deny).toBeInViewport({ ratio: 1 });
@@ -2238,5 +2210,51 @@ test('/reviews captures a Codex command approval on phone and desktop', async ({
       });
   } finally {
     await deleteChats([threadId]);
+  }
+});
+
+// Last: the first key makes every A2A call to this host need one, and those above go without.
+test('/reviews links neither the chat nor the run of a review that a remote agent’s key asked for', async ({
+  page,
+  request,
+}) => {
+  const apiKeys = async (method: string, params: object): Promise<unknown> => {
+    const response = await request.post('/host/api-keys/jsonrpc', {
+      data: { jsonrpc: '2.0', id: 1, method, params },
+    });
+    const body = (await response.json()) as { result?: unknown };
+    if (body.result === undefined) throw new Error(`${method} answered ${JSON.stringify(body)}`);
+    return body.result;
+  };
+  const agent = 'demo:tool-runner';
+  const held = await shareOverA2A(request, { [agent]: true });
+  const key = (await apiKeys('api.keys.issue', {
+    subject: 'a2a',
+    label: 'Nightly planner',
+    scopes: ['bureau.assets:read', 'bureau.assets:write'],
+  })) as { id: string; secret: string };
+  try {
+    const text = 'Refund order-1001';
+    const chat = await askOverA2A(request, agent, text, 'Nightly planner', key.secret);
+    const review = await waitingReviewOf(request, chat.contextId);
+    await page.goto(inboxAt(review));
+    const source = paneOf(page).getByTestId('review-source');
+    await expect(source).toContainText('for remote agent “Nightly planner”');
+    await expect(paneOf(page).getByRole('button', { name: 'Deny', exact: true })).toBeVisible();
+    // The chat and the run are the key's, so only the agent is a link.
+    await expect(source.getByRole('link')).toHaveCount(1);
+    for (const width of [390, 1280] as const) {
+      await resizeAndSettle(page, { width, height: 900 });
+      await captureForDesignReview(page, {
+        route: '/reviews',
+        state: 'remote-agent-review-with-key',
+        source: '31-reviews.spec.ts',
+      });
+    }
+    await approveReview(paneOf(page));
+    await expect(rowOf(page, review)).toHaveCount(0);
+  } finally {
+    await apiKeys('api.keys.revoke', { id: key.id });
+    await shareOverA2A(request, held);
   }
 });
