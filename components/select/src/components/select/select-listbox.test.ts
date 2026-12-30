@@ -351,7 +351,7 @@ describe('Select listbox presentation: opening and choosing', () => {
     });
     expect(
       container.querySelector('.cinder-select__value')?.textContent?.replace(/\s+/g, ' ').trim(),
-    ).toBe('Claude Sonnet 5.5, Anthropic');
+    ).toBe('Claude Sonnet 5.5 Anthropic');
     await openByClick(container);
     const [sonnet, archiver] = options();
     expect(sonnet?.querySelector('.cinder-select__option-label')?.textContent?.trim()).toBe(
@@ -362,7 +362,9 @@ describe('Select listbox presentation: opening and choosing', () => {
         ?.querySelector('.cinder-select__option-label')
         ?.textContent?.replace(/\s+/g, ' ')
         .trim(),
-    ).toBe('Nightly archiver, no description');
+    ).toBe('Nightly archiver no description');
+    // No comma is drawn; the accessible name keeps the pause.
+    expect(archiver?.getAttribute('aria-label')).toBe('Nightly archiver, no description');
     expect(archiver?.querySelector('.cinder-select__suffix')).not.toBeNull();
   });
 

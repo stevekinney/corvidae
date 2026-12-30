@@ -229,16 +229,16 @@
                     aria-hidden="true"
                   />{:else}<ChevronRight class="cinder-icon-sm" aria-hidden="true" />{/if}
                 <!-- One flex item, so the toggle's gap sits after the chevron and never between
-                     the label and its ", 2 fields" count. -->
+                     the label and its "2 fields" count. -->
                 <span class="cinder-payload-inspector__toggle-label"
-                  >{labelFor(entry.key)}<span class="cinder-payload-inspector__count"
-                    >, {describeContents(entry.value)}</span
+                  >{labelFor(entry.key)}{' '}<span class="cinder-payload-inspector__count"
+                    >{describeContents(entry.value)}</span
                   ></span
                 >
               </button>
             {:else}
-              {labelFor(entry.key)}<span class="cinder-payload-inspector__count"
-                >, {describeContents(entry.value)}</span
+              {labelFor(entry.key)}{' '}<span class="cinder-payload-inspector__count"
+                >{describeContents(entry.value)}</span
               >
             {/if}
           </dt>
