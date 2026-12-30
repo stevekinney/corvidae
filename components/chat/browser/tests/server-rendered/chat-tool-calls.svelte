@@ -15,9 +15,12 @@
   let {
     arrived = 0,
     onExpandedChange = () => undefined,
+    endsOnRun = false,
   }: {
     /** Calls that reached the first run before the page was hydrated. */
     arrived?: number;
+    /** Ends the transcript on a closed run, long enough to take a reader well off the end. */
+    endsOnRun?: boolean;
     onExpandedChange?: (expanded: boolean) => void;
   } = $props();
 
@@ -105,6 +108,14 @@
       { role: 'user', content: 'Ship it again.' },
       ...exchange('ship', 'ship_order', 'error'),
       { role: 'assistant', content: paragraph },
+      ...(endsOnRun
+        ? [
+            { role: 'user' as const, content: 'Once more.' },
+            ...Array.from({ length: 8 }, (_, index) =>
+              exchange(`last-${index}`, `verify_${index}`, 'success'),
+            ).flat(),
+          ]
+        : []),
       ...Array.from({ length: replies }, () => ({
         role: 'assistant' as const,
         content: paragraph,

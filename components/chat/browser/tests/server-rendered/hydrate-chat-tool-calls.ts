@@ -11,10 +11,14 @@ if (!target) throw new Error('Expected the server page to hold #app');
 const reports: boolean[] = [];
 Object.assign(window, {
   expandedReports: reports,
-  hydrateToolCalls: (arrived = 0) => {
+  hydrateToolCalls: (arrived = 0, endsOnRun = false) => {
     hydrate(ChatToolCalls, {
       target,
-      props: { arrived, onExpandedChange: (expanded: boolean) => reports.push(expanded) },
+      props: {
+        arrived,
+        endsOnRun,
+        onExpandedChange: (expanded: boolean) => reports.push(expanded),
+      },
     });
     document.body.dataset['hydrated'] = 'true';
   },
