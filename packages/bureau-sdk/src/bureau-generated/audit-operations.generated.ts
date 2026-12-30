@@ -19,6 +19,7 @@ export type AuditOperationTypes = {
       | {
           readonly nextCursor: string | null;
           readonly records: ReadonlyArray<{
+            readonly actedBy?: { readonly kind: string; readonly name?: string };
             readonly detail: Record<string, string | number | boolean> | null;
             readonly principal: string | null;
             readonly resource: string;

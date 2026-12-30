@@ -17,9 +17,13 @@ export type WorkspaceCredential = Readonly<Pick<AuthenticatedPrincipal, 'method'
 export type WorkspaceMembershipOptions = {
   /** The configured runtime identity; a result for any other workspace is refused. */
   readonly workspaceId: string;
-  /** Resolve an opaque owner for durable execution and explicit shares; absent denies these admissions. */
+  /**
+   * Resolve an opaque owner for durable execution and explicit shares; absent denies these
+   * admissions. `null` says the owner is gone, and `undefined` that the directory cannot say.
+   * A lookup must settle, since what asks it waits: a directory that can hang sets its own limit.
+   */
   readonly resolveOwnerMembership?:
-    ((owner: string) => Promise<WorkspaceMembership | null>) | undefined;
+    ((owner: string) => Promise<WorkspaceMembership | null | undefined>) | undefined;
   /** Resolve current membership after verification; null removes access and errors fail closed. */
   readonly resolveMembership: (
     credential: WorkspaceCredential,
@@ -194,6 +198,36 @@ export async function resolveWorkspaceOwner(
     });
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * What the directory says of an owner, for a reader that must tell someone it no longer has
+ * (`gone`) from a lookup that answered nothing usable (`unknown`). Never an authority:
+ * admission reads {@link resolveWorkspaceOwner}, which fails closed for both.
+ */
+export type WorkspaceOwnerStanding =
+  | { readonly standing: 'member'; readonly member: WorkspaceMembership }
+  | { readonly standing: 'gone' }
+  | { readonly standing: 'unknown' };
+
+/** Look one owner up: `null` from the directory is `gone`, and anything else unusable is `unknown`. */
+export async function lookUpWorkspaceOwner(
+  options: WorkspaceRuntimeAuthority,
+  owner: string,
+): Promise<WorkspaceOwnerStanding> {
+  try {
+    const value = await options.resolveOwnerMembership?.(owner);
+    if (value === null) return { standing: 'gone' };
+    const parsed = membershipSchema.safeParse(value);
+    return parsed.success &&
+      parsed.data.owner === owner &&
+      parsed.data.workspaceId === options.workspaceId
+      ? { standing: 'member', member: parsed.data }
+      : { standing: 'unknown' };
+  } catch {
+    // The reason is dropped on purpose: it may name the person.
+    return { standing: 'unknown' };
   }
 }
 
