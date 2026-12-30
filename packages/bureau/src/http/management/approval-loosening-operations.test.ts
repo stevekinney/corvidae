@@ -556,12 +556,14 @@ describe('a copy made by a key (COR-3682)', () => {
     const made = await world();
     const { overrides } = made.harness.bureau.agents;
     for (const [level, copied] of [
+      // The agent states no level, and the plugin's tool has the same default in both.
+      [undefined, undefined],
       ['never', undefined],
       ['always', 'always'],
     ] as const) {
       await overrides.save(
         'demo:sender',
-        { approvals: { send: level } },
+        level === undefined ? {} : { approvals: { send: level } },
         { expectedHash: await overridesHash(made, 'demo:sender') },
       );
       const copy = await made.call('key', 'agents.definitions.duplicate', { id: 'demo:sender' });
