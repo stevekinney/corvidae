@@ -150,8 +150,10 @@ test("written source maps lead back to the authored component and rune lines", a
       plugins: [createSveltePlugin()],
     });
     const entry = result.outputs.find(({ kind }) => kind === "entry-point")!;
-    const lines = (await entry.text()).split("\n");
-    const map = new TraceMap(await Bun.file(`${entry.path}.map`).text());
+    const code = await entry.text();
+    const lines = code.split("\n");
+    const written = await Bun.file(`${entry.path}.map`).text();
+    const map = new TraceMap(written);
     for (const [message, file, line] of [
       ["component-line-four", "App.svelte", 4],
       ["rune-line-five", "rune.svelte.ts", 5],
@@ -159,7 +161,7 @@ test("written source maps lead back to the authored component and rune lines", a
       const index = lines.findIndex((text) => text.includes(message));
       const position = originalPositionFor(map, {
         line: index + 1,
-        column: lines[index]!.indexOf("new Error"),
+        column: lines[index].indexOf("new Error"),
       });
       expect(position.source).toEndWith(`src/${file}`);
       expect(position.line).toBe(line);
