@@ -223,7 +223,10 @@ async function restAtBottomEdge(page: Page, trigger: Locator): Promise<void> {
   const { distance, box } = await short();
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
   await page.mouse.wheel(0, distance);
-  const remaining = async () => Math.abs((await short()).distance);
+  const remaining = async () => {
+    const now = await short();
+    return Math.abs(now.distance);
+  };
   await expect.poll(remaining).toBeLessThanOrEqual(2);
   await nextFrames(page);
 }

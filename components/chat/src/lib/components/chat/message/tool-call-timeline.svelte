@@ -556,14 +556,17 @@
     );
     if (!focused) return;
     const call = focused.dataset['cinderToolCallRow'];
-    void tick().then(() => {
-      if (focused.isConnected) return;
-      const drawn = timeline?.querySelectorAll<HTMLElement>('[data-cinder-tool-call-row]') ?? [];
-      [...drawn]
-        .find((row) => row.dataset['cinderToolCallRow'] === call)
-        ?.focus({ preventScroll: true });
-    });
+    void focusRedrawnRow(focused, call);
   });
+
+  async function focusRedrawnRow(row: HTMLElement, call: string | undefined): Promise<void> {
+    await tick();
+    if (row.isConnected) return;
+    const drawn = timeline?.querySelectorAll<HTMLElement>('[data-cinder-tool-call-row]') ?? [];
+    [...drawn]
+      .find((candidate) => candidate.dataset['cinderToolCallRow'] === call)
+      ?.focus({ preventScroll: true });
+  }
 
   function isStructured(value: unknown): boolean {
     return value === null || typeof value === 'object';
