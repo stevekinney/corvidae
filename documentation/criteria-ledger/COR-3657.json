@@ -1,7 +1,7 @@
 {
   "issue": "COR-3657",
   "branch": "steve/cinder-submit-and-segments",
-  "checkedAt": "501a61ee0a6043f3160c96d222d9f043a18861c4",
+  "checkedAt": "3f4ab9eee6bd2c1d9e72c61cab5f186809eb4f9a",
   "briefVersion": "5e6ac84c536f",
   "status": "READY",
   "criteria": [
@@ -48,7 +48,7 @@
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "Two existing carousel tests changed because they asserted that auto puts slides away and that server HTML collapses them; both listed on the pull request."
+      "evidence": "Two existing carousel tests changed because they asserted that auto puts slides away and that server HTML collapses them, and a third now sends pointerType mouse for the drag fix; all listed on the pull request."
     }
   ]
 }

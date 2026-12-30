@@ -1,7 +1,7 @@
 {
   "issue": "COR-3666",
   "branch": "steve/cinder-submit-and-segments",
-  "checkedAt": "501a61ee0a6043f3160c96d222d9f043a18861c4",
+  "checkedAt": "3f4ab9eee6bd2c1d9e72c61cab5f186809eb4f9a",
   "briefVersion": "28b613247c72",
   "status": "READY",
   "criteria": [
@@ -38,7 +38,7 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "Existing SchemaForm unit and browser tests pass with no SchemaForm assertion edited. Elsewhere on this branch, three existing tests changed (two carousel, one chat focus ring), listed on the pull request."
+      "evidence": "Existing SchemaForm unit and browser tests pass with no SchemaForm assertion edited. Elsewhere on this branch, four existing tests changed (three carousel, one chat focus ring), listed on the pull request."
     },
     {
       "id": "AC8",

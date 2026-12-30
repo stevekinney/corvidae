@@ -1,7 +1,7 @@
 {
   "issue": "COR-3655",
   "branch": "steve/cinder-submit-and-segments",
-  "checkedAt": "501a61ee0a6043f3160c96d222d9f043a18861c4",
+  "checkedAt": "3f4ab9eee6bd2c1d9e72c61cab5f186809eb4f9a",
   "briefVersion": "ed930a8dc5d0",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "Same spec: chosen, focus (WebKit arrows included), disabled segment and control, forced colors; captures at 320, 375, 390, 1280."
+      "evidence": "Same spec: chosen, focus (WebKit arrows included), disabled segment and control, the focus ring on a chosen disabled option, forced colors; captures at 320, 375, 390, 1280."
     },
     {
       "id": "AC3",

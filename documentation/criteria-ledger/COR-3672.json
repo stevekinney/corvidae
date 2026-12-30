@@ -1,7 +1,7 @@
 {
   "issue": "COR-3672",
   "branch": "steve/cinder-submit-and-segments",
-  "checkedAt": "501a61ee0a6043f3160c96d222d9f043a18861c4",
+  "checkedAt": "3f4ab9eee6bd2c1d9e72c61cab5f186809eb4f9a",
   "briefVersion": "1653e1923111",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "unhydrated-schema-form-controls.playwright.ts runs every field kind untouched, answered early, reloaded and gone back to in three engines; buttons and chips take nothing until mount."
+      "evidence": "unhydrated-schema-form-controls.playwright.ts runs every field kind untouched, answered early, half typed with focus, reloaded and gone back to in three engines; buttons and chips take nothing until mount."
     },
     {
       "id": "AC5",
