@@ -103,6 +103,9 @@
   const resolvedDisabled = $derived(field.disabled);
 
   const isNativeDateInput = $derived(type === 'date');
+  // A blank date gets no `value` at all. Writing one, or removing a served `value=""` as hydration
+  // does, throws away the segments of a date half typed, which has no value of its own to restore.
+  const valueAttribute = $derived(isNativeDateInput && !value ? {} : { value });
   const hasUnits = $derived(units !== undefined && units.length > 0);
   const rendersNativeDateIcon = $derived(isNativeDateInput && !trailing && !hasUnits);
   const hasTrailing = $derived(!!trailing || hasUnits || isNativeDateInput);
@@ -216,7 +219,7 @@
     {...rest}
     disabled={resolvedDisabled}
     required={resolvedRequired}
-    {value}
+    {...valueAttribute}
     oninput={handleInput}
     class={classNames('cinder-input', className)}
     data-cinder-full-width

@@ -209,6 +209,9 @@ export function readEarlyAnswers(form: Element | null): EarlyAnswers {
     enter: () => {
       focused = undefined;
       enter();
+      // A served date with a segment taken out: the form hears it is unfinished, as it would have,
+      // and does not send the date it was served. An empty date stays unsaid, as typing leaves it.
+      if (unfinished && changed(unfinished)) announce(unfinished, 'input');
     },
     settle: () => {
       restoreCursor();

@@ -575,21 +575,22 @@ for (const finish of ['Enter', 'a click on Submit'] as const) {
 
 // An unfinished date has no value, only what its segments show, and WebKit here takes no keys. What
 // the same keys give once the page is ready is what they give when typed before it.
-for (const [typedEarly, typedLater] of [
-  ['12', ''],
-  ['12', '252026'],
+for (const [id, typedEarly, typedLater, what] of [
+  ['date-empty', '12', '', 'only the month'],
+  ['date-empty', '12', '252026', 'only the month, then the rest'],
+  ['date', 'Backspace', '', 'with its month taken out'],
 ] as const) {
-  const what = typedLater ? 'only the month, then the rest' : 'only the month';
   test(`a date typed ${what} keeps what was typed`, async ({ page }) => {
     const run = async (tab: Page, early: boolean) => {
-      const { posts, form, release } = await open(tab, 'date-empty');
+      const { posts, form, release } = await open(tab, id);
       const date = firstInput(form);
       if (!early) {
         release();
         await ready(tab, form);
       }
       await date.focus();
-      await tab.keyboard.type(typedEarly);
+      if (typedEarly === 'Backspace') await tab.keyboard.press(typedEarly);
+      else await tab.keyboard.type(typedEarly);
       if (early) {
         release();
         await ready(tab, form);
@@ -601,7 +602,9 @@ for (const [typedEarly, typedLater] of [
         unfinished: element.validity.badInput,
       }));
       await submitOf(form).click();
-      const refused = async () => /complete date/iu.test((await form.textContent()) ?? '');
+      const refused = async () =>
+        (await form.locator('[aria-invalid="true"]').count()) > 0 ||
+        /complete date/iu.test((await form.textContent()) ?? '');
       await expect.poll(async () => posts.length > 0 || (await refused())).toBe(true);
       return { ...state, sent: posts.length ? sentOf(posts) : 'nothing' };
     };
