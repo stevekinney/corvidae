@@ -138,7 +138,8 @@ test('forced colors keep selection, linked focus and highlight visible', async (
   await expect(page.getByTestId('highlighted').getByText('New')).toBeVisible();
   // The accent bar is a gradient, which forced colors would drop.
   const bar = await page
-    .getByTestId('highlighted')
+    .locator('.cinder-grid-list__item[data-cinder-highlighted]')
+    .first()
     .evaluate((item) => getComputedStyle(item, '::before').backgroundImage);
   expect(bar).toContain('linear-gradient');
   await attachScreen(page, testInfo, 'forced-colors-highlighted');
