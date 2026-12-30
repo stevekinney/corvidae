@@ -107,11 +107,10 @@
   // told of a `defaultValue`, and dropping it, or writing the blank value back, costs Firefox the
   // other parts. Setting the same default again costs nothing.
   const heldDefault = untrack(() => {
-    const served = typeof document === 'undefined' ? null : document.getElementById(id);
-    return served instanceof HTMLInputElement &&
-      served.type === 'date' &&
-      served.validity.badInput &&
-      served.defaultValue !== ''
+    // Asked of the tag and not of `instanceof`: a server may have a `document` and no element classes.
+    const element = typeof document === 'undefined' ? null : document.getElementById(id);
+    const served = element?.localName === 'input' ? (element as HTMLInputElement) : null;
+    return served?.type === 'date' && served.validity.badInput && served.defaultValue !== ''
       ? served.defaultValue
       : undefined;
   });
@@ -184,13 +183,14 @@
   // A whole date typed into the server's blank field before the script ran is on screen and nowhere
   // else: it is reported as typing it would be. Asked a tick after mount, so a form that enters the
   // answers itself has done so, and it is not said twice.
+  async function reportEarlyDate(): Promise<void> {
+    await tick();
+    if (inputNode?.isConnected && !value && inputNode.value !== '') {
+      inputNode.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
   onMount(() => {
-    if (!isNativeDateInput) return;
-    void tick().then(() => {
-      if (inputNode?.isConnected && !value && inputNode.value !== '') {
-        inputNode.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-    });
+    if (isNativeDateInput) void reportEarlyDate();
   });
 
   function handleInput(event: Event): void {

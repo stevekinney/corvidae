@@ -346,7 +346,7 @@ for (const inView of [1, 2, 3]) {
     expect(later).toBeGreaterThan(first);
     const back = await settledAfter(page, name, () => restedDrag(page, name, -330));
     expect(back).toBe(first);
-    const next = page.getByTestId(name).getByRole('button', { name: 'Next slide' });
+    const next = page.getByTestId(name).getByRole('button', { name: 'Next', exact: true });
     await next.click();
     await expect.poll(() => startingSlide(scrollerOf(page, name))).toBe(first + 1);
     await expect(page.getByTestId(name).locator('[aria-current="true"]')).toHaveAccessibleName(
