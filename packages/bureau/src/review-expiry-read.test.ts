@@ -26,7 +26,7 @@ import {
 
 const LIFETIME_MILLISECONDS = 1_000;
 const fixtures: PersistentBureauStorageFixture[] = [];
-const cleanups: Array<() => Promise<void>> = [];
+const cleanups: Array<() => Promise<unknown>> = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
   for (const fixture of fixtures.splice(0)) await fixture.dispose();
