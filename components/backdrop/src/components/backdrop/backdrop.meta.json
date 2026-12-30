@@ -21,7 +21,7 @@
   "unhydratedExemptions": [
     {
       "rule": "content-in-html",
-      "reason": "Draws nothing until hydrated, even when open, so what a caller passes as children is not in the server HTML."
+      "reason": "Served, it would cover a page that has no script to dismiss it."
     }
   ]
 }
