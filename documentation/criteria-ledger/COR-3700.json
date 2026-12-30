@@ -1,7 +1,7 @@
 {
   "issue": "COR-3700",
   "branch": "steve/cor-3700-codex-file-changes",
-  "checkedAt": "2afcdbcdedb41368f25356330858acbc06851411",
+  "checkedAt": "1d344852b45f63a80e4406a1ec530e260f159ecd",
   "briefVersion": "b432dac4e813",
   "status": "READY",
   "criteria": [
@@ -38,7 +38,7 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "packages/codex-app-server/src/approvals.test.ts, \"a preview names both ends of a move, also when its diff is cut\" and the unreadable kinds; packages/operative-codex/src/file-change-approvals.test.ts, \"a question about a move carries both ends to the person and to what the host keeps\"; packages/bureau/src/child-approvals.test.ts, \"serves where a file moves to beside the file\"; applications/interborough/src/routes/reviews/codex-file-change.test.ts; applications/interborough/tests/e2e/chat-tool-call-turn.spec.ts, \"keeps several files and a long move inside the approval\"; the wire golden files and the generated SDK"
+      "evidence": "packages/codex-app-server/src/approvals.test.ts, \"a preview names both ends of a move, also when its diff is cut\" and the unreadable kinds; packages/operative-codex/src/file-change-approvals.test.ts, \"a question about a move carries both ends to the person and to what the host keeps\"; packages/bureau/src/child-approvals.test.ts, \"serves what happens to each file, and where\"; applications/interborough/src/routes/reviews/codex-file-change.test.ts; applications/interborough/tests/e2e/chat-tool-call-turn.spec.ts, \"keeps several files and a long move inside the approval\"; the wire golden files and the generated SDK"
     },
     {
       "id": "AC8",
