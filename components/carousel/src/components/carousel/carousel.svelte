@@ -394,12 +394,8 @@
     if (motion.kind === 'user' && motion.source === 'drag') return true;
     const currentOrder = initialSlideOrder(currentIndex);
     const settledOrder = initialSlideOrder(settledIndex);
-    // One beyond the slides in view at either end.
     const lowerBound = Math.max(0, Math.min(currentOrder, settledOrder) - 1);
-    const upperBound = Math.min(
-      clampedLength - 1,
-      Math.max(currentOrder, settledOrder) + visibleRangeSize,
-    );
+    const upperBound = Math.min(clampedLength - 1, Math.max(currentOrder, settledOrder) + 1);
     const slideOrder = initialSlideOrder(index);
     return slideOrder >= lowerBound && slideOrder <= upperBound;
   }

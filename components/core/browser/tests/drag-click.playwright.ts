@@ -128,28 +128,30 @@ for (const name of scrollers) {
 }
 
 // Where a drag ends: at most one slide on, or one view with two in view. A pointer that rests before
-// it lets go has no speed left, so the nearest slide wins; one let go while moving goes on.
+// it lets go has no speed left, so the nearest slide wins; one let go while moving may go on. How
+// much speed reaches the release depends on the host, so such a drag is held to those two slides
+// here, and the exact one is asserted with stated times in `use-drag-scroll.svelte.test.ts`.
 const LANDINGS = [
-  // Scroller, sideways pixels, rested, and the slide the row ends on.
-  ['one', -90, true, 1],
-  ['one', -200, true, 1],
-  ['one', -330, true, 2],
-  ['one', -90, false, 2],
-  ['one', -200, false, 2],
-  ['one', -330, false, 2],
-  ['two', -90, true, 1],
-  ['two', -200, true, 2],
-  ['two', -330, true, 2],
-  ['two', -200, false, 3],
-  ['two', -330, false, 3],
-  ['rtl', 90, true, 1],
-  ['rtl', 330, true, 2],
-  ['rtl', 200, false, 2],
+  // Scroller, sideways pixels, rested, and the slides the row may end on.
+  ['one', -90, true, [1]],
+  ['one', -200, true, [1]],
+  ['one', -330, true, [2]],
+  ['one', -90, false, [1, 2]],
+  ['one', -200, false, [1, 2]],
+  ['one', -330, false, [2]],
+  ['two', -90, true, [1]],
+  ['two', -200, true, [2]],
+  ['two', -330, true, [2]],
+  ['two', -200, false, [2, 3]],
+  ['two', -330, false, [2, 3]],
+  ['rtl', 90, true, [1]],
+  ['rtl', 330, true, [2]],
+  ['rtl', 200, false, [1, 2]],
 ] as const;
 
-for (const [name, by, rested, slide] of LANDINGS) {
+for (const [name, by, rested, slides] of LANDINGS) {
   const how = rested ? 'and rested' : 'while moving';
-  test(`${name}: a drag of ${Math.abs(by)}px let go ${how} lands on slide ${slide}`, async ({
+  test(`${name}: a drag of ${Math.abs(by)}px let go ${how} lands on slide ${slides.join(' or ')}`, async ({
     page,
   }) => {
     const carousel = page.getByTestId(name);
@@ -163,14 +165,17 @@ for (const [name, by, rested, slide] of LANDINGS) {
     await page.mouse.move(x + by, y, { steps: rested ? 8 : 2 });
     // The rest is part of the gesture: the release speed is read from its last moments.
     if (rested) await page.waitForTimeout(250);
-    // Held past any number of slides, each one that passes is drawn.
-    await expect(carousel.locator('[data-cinder-collapsed]')).toHaveCount(0);
+    // Held past any number of slides, each one that passes is drawn. Not asked before a release that
+    // has to follow its last move closely.
+    if (rested) await expect(carousel.locator('[data-cinder-collapsed]')).toHaveCount(0);
     await page.mouse.up();
 
     await expect(viewport).not.toHaveAttribute('data-cinder-dragging', '');
-    await expect(carousel.locator('[aria-current="true"]')).toHaveAccessibleName(
-      `Go to Slide ${slide}`,
+    const current = carousel.locator('[aria-current="true"]');
+    await expect(current).toHaveAccessibleName(
+      new RegExp(`^Go to Slide (${slides.join('|')})$`, 'u'),
     );
+    const slide = Number((await current.getAttribute('aria-label'))!.split(' ').at(-1));
     const landed = carousel.locator('.cinder-carousel__slide').nth(slide - 1);
     await expect
       .poll(async () => {
