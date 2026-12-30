@@ -831,8 +831,7 @@ describe('an install with one person (COR-3669)', () => {
   it('names a key for the versions it saved of a workflow, beside theirs', async () => {
     const world = await alone({ shared: false });
     const definition = { ...workflowDefinition('digest'), trigger: { kind: 'manual' as const } };
-    await world.bureau.workflows!.create('digest', definition, { actor: BOB });
-    const { hash } = (await world.bureau.workflows!.get('digest'))!;
+    const { hash } = await world.bureau.workflows!.create('digest', definition, { actor: BOB });
     // Another title leaves the engine's version, so which of the two ran can't be told.
     await world.bureau.workflows!.update(
       'digest',
