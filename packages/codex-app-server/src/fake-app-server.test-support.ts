@@ -55,10 +55,11 @@ const SEVERAL_CHANGES: readonly Message[] = [
     diff: '@@ -1 +1 @@\n-old\n+new',
   },
   {
-    path: 'packages/documentation/chapters/an-introduction-to-the-whole-application.md',
+    // Names without a place to break a line.
+    path: 'packages/documentation/introduction_to_the_whole_application.md',
     kind: {
       type: 'update',
-      move_path: 'archive/documentation/chapters/an-introduction-to-the-whole-application.md',
+      move_path: 'archive/documentation/introduction_to_the_whole_application.md',
     },
     diff: '@@ -1 +1 @@\n-one\n+two',
   },

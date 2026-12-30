@@ -229,8 +229,6 @@
   }
   .codex-review-body {
     display: grid;
-    /* The column is as wide as the card, never as wide as a path or a line of a patch. */
-    grid-template-columns: minmax(0, 1fr);
     gap: var(--cinder-space-2);
     min-inline-size: 0;
   }

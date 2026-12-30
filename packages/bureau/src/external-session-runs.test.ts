@@ -27,6 +27,7 @@ import { createMemoryAssetStorage } from './assets/storage';
 import { BureauError, ContextBusyError } from './bureau-errors';
 import { TASK_RECORD_KEY_PREFIX } from './task-registry';
 import type { Bureau } from './bureau-types/facade';
+import type { BureauOptions } from './bureau-types/options';
 import { createBureau } from './create-bureau';
 import { admitSessionInput, createSessionInputMailbox } from './session-input-durability';
 import { CURRENT_SCHEMA_VERSION } from 'conversationalist';
