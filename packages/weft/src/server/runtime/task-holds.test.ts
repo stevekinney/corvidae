@@ -239,13 +239,13 @@ describe('a read that returns an older task than the one this server tracks by t
       expect(server.context.taskQueue.peekPending('default')).toMatchObject([{ input: 'new' }]);
       const { context, options } = server;
       const claim = await markTaskClaimedByLongPollWorker(context, options, server.hint('new'));
-      expect(claim).not.toBeNull();
+      if (claim === null || typeof claim === 'string') throw new Error('the claim was lost');
       const stored = await server.stored();
       if (stored?.state !== 'leased') throw new Error(`the new task is ${stored?.state}`);
       expect(server.tracked()).toEqual({
         run: 'new',
         queue: true,
-        attempt: claim!.attemptToken,
+        attempt: claim.attemptToken,
         deadline: stored.leaseDeadline,
       });
     });
