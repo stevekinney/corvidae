@@ -8,7 +8,6 @@ import type { BatchOperation, Storage } from '@lostgradient/storage';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
-import { TASK_CONTINUATIONS_METADATA_KEY } from '../a2a-continuation.ts';
 import { createSqliteStorageFixture } from '../test/storage-fixtures.ts';
 import {
   type ApprovalWorld,
@@ -22,8 +21,6 @@ import {
   dayForKeyRuns,
   decide,
   person,
-} from '../testing/expired-reviews.test-support.ts';
-import {
   CANCELED,
   charge,
   cleanUp,
@@ -43,7 +40,7 @@ import {
   statesOf,
   taskIn,
   WORKING,
-} from './a2a-approval.test-support.ts';
+} from '../testing/expired-reviews.test-support.ts';
 import { call as callPush, openPushBureau, webhook } from './a2a-push.test-support.ts';
 
 afterEach(cleanUp);
@@ -83,6 +80,9 @@ function heldAfterApproval(opened: Promise<void>, seen: Seen = []): GenerateFunc
     return generate(context);
   };
 }
+
+/** Where a session keeps the continuations of its tasks. */
+const TASK_CONTINUATIONS_METADATA_KEY = 'taskContinuations';
 
 /** When a tool approval runs out, as its signed binding says. */
 const deadlineOf = (review: Json): number => review.approval.approvalBinding.expiresAt;
@@ -916,6 +916,22 @@ describe('a canceled task', () => {
 });
 
 describe('a task whose agent is gone', () => {
+  it('fails once its approval expires', async () => {
+    const store = stoppingStore();
+    const first = await openServed({ storage: store.storage, generate: chargesThenReports() });
+    const { id } = await heldTask(first);
+    const left = await store.stop();
+    const world = await nextWorld(left, { bureauOptions: { agents: {} } });
+    const bureau = await world.open();
+    await expire({ bureau, world });
+    await bureau.dispose();
+
+    const again = await nextHost(left, { generate: chargesThenReports() }, DAY + 120_000);
+    const task = await taskIn(again, id, FAILED);
+    expect(textOf(task)).toBe('The agent could not continue this task.');
+    expectNoCall(task);
+  });
+
   it('fails, naming no call or tool, and stays failed', async () => {
     const store = stoppingStore();
     const first = await openServed({ storage: store.storage, generate: chargesThenReports() });

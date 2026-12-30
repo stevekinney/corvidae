@@ -23,9 +23,6 @@ import {
   dayForKeyRuns,
   decide,
   person,
-} from '../testing/expired-reviews.test-support.ts';
-import { A2UI_EXTENSION_URI } from '../a2ui/catalogs.ts';
-import {
   asksFirst,
   CANCELED,
   charge,
@@ -43,7 +40,8 @@ import {
   type Served,
   statesOf,
   WORKING,
-} from './a2a-approval.test-support.ts';
+} from '../testing/expired-reviews.test-support.ts';
+import { A2UI_EXTENSION_URI } from '../a2ui/catalogs.ts';
 import { COMMAND_RECEIPTS_EXTENSION_URI } from './a2a-command-receipts.ts';
 import { call as callPush, openPushBureau, webhook } from './a2a-push.test-support.ts';
 

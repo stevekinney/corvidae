@@ -74,7 +74,7 @@ export interface TaskContinuations {
   /** Looks again at the tasks a run that ended was holding up. */
   runSettled(record: Pick<TaskRecord, 'contextId'>): void;
   /** Looks again at every task known to be owed a run. */
-  resume(): void;
+  lookAgain(): void;
   /** Takes up what a stopped process left on `session`. Called once per session, at boot. */
   restore(session: Pick<AgentSession, 'id' | 'metadata'>): void;
   /** Where `taskId` stands. */
@@ -512,7 +512,7 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     runSettled({ contextId }) {
       if (owed.has(contextId)) look(contextId);
     },
-    resume() {
+    lookAgain() {
       for (const contextId of owed.keys()) look(contextId);
     },
     restore(session) {

@@ -12,11 +12,7 @@ import {
 } from '../events';
 import type { TaskView } from '../task-registry';
 import { PLAIN_TASK_WORKFLOW } from '../task-workflow.test-support';
-import {
-  notificationForSettledTask,
-  type RemoteApproval,
-  startBuiltInNotifications,
-} from './built-in-notifications';
+import { notificationForSettledTask, startBuiltInNotifications } from './built-in-notifications';
 import { createNotificationStore } from './notification-store';
 import { NOTIFICATION_FIELD_LIMITS, type NotificationInput } from './notification-types';
 
@@ -103,7 +99,10 @@ describe('notificationForSettledTask', () => {
 });
 
 describe('startBuiltInNotifications', () => {
-  function open(tasks: Record<string, TaskView> = {}, remote?: RemoteApproval) {
+  function open(
+    tasks: Record<string, TaskView> = {},
+    remote?: { readonly owner: string | undefined; readonly callerName: string | undefined },
+  ) {
     const listeners = new Set<(event: Event) => void>();
     const created: NotificationInput[] = [];
     const dismissed: string[] = [];

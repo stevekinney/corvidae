@@ -88,7 +88,7 @@ export interface BuiltInNotificationsOptions {
 }
 
 /** See {@link BuiltInNotificationsOptions.remoteApprovalOf}. */
-export interface RemoteApproval {
+interface RemoteApproval {
   /** The owner whose notifications say so, or `undefined` for nobody's. */
   readonly owner: string | undefined;
   readonly callerName: string | undefined;

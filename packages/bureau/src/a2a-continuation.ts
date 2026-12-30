@@ -19,7 +19,7 @@ import { type ConversationHistory, getOwn, resolveToolResult } from 'conversatio
 import { isJsonObject } from './approval-state-records';
 
 /** The session metadata key the continuations of its A2A tasks are kept under, by task id. */
-export const TASK_CONTINUATIONS_METADATA_KEY = 'taskContinuations';
+const TASK_CONTINUATIONS_METADATA_KEY = 'taskContinuations';
 
 /** What the agent reads as the outcome of a call whose approval nobody answered in time. */
 export const APPROVAL_EXPIRED_OUTCOME = 'The approval expired before anyone answered it.';
@@ -30,7 +30,7 @@ export const CONTINUATION_FAILED_MESSAGE = 'The agent could not continue this ta
 const STATES = ['owed', 'starting', 'started', 'failed', 'canceled'] as const;
 
 /** An outcome that waits for the run to store the row it belongs in. */
-export interface UnplacedOutcome {
+interface UnplacedOutcome {
   /** The settled result, as `resolveToolResult` takes it. */
   readonly result: JSONValue;
   /** The metadata the row gains. */

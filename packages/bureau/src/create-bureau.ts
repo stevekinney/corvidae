@@ -6910,8 +6910,8 @@ async function constructBureau<const D extends AgentDefinitions>(
   }
   // The A2A tasks a stopped process owed a run go on once recovery has said which of its runs still
   // go. Looked at again as the lease is renewed: another process may have been starting one.
-  void durableRecoveryBarrier.then(() => taskContinuations.resume());
-  stopForwarding.push(processLease.onRenewed(() => taskContinuations.resume()));
+  void durableRecoveryBarrier.then(() => taskContinuations.lookAgain());
+  stopForwarding.push(processLease.onRenewed(() => taskContinuations.lookAgain()));
 
   trackScheduledFireReviewState(bureau, scheduledFireReviewState);
   trackFireReviewSeeds(bureau, fireReviewSeeds);

@@ -38,6 +38,7 @@ type HostApprovalsDependencies = {
   readonly warn: ((message: string) => void) | undefined;
 };
 
+/** Who answers for the runs API keys began on this host, and what closes the calls nobody may answer. */
 export type HostApprovals = {
   /** The Bureau's `approvalAuthority`. */
   readonly authority: ApprovalAuthority;

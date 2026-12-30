@@ -648,13 +648,13 @@ export function createReviewResolution<D extends AgentDefinitions>(
   }
 
   /** Leaves a decided approval's outcome in the conversation, unless its settlement already did. */
-  async function outcomeWrittenBy(
+  function outcomeWrittenBy(
     settlement: TaskSettlementWrite | undefined,
     review: PendingReview,
     input: ResolveReviewInput,
     result: unknown,
     reviewed: boolean,
-  ): Promise<ApprovalOutcomeNotWrittenError | undefined> {
+  ): ReturnType<typeof writeApprovalOutcomeToSession> | ApprovalOutcomeNotWrittenError | undefined {
     if (settlement !== undefined) return settlement.written();
     if (review.kind !== 'tool-approval') return undefined;
     return writeApprovalOutcomeToSession(review, input, result, reviewed);
