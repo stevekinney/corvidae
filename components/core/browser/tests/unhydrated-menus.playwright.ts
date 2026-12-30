@@ -184,10 +184,11 @@ for (const javaScriptEnabled of [false, true]) {
       page,
     }) => {
       await open(page);
-      const button = item(page, 'actions', 'Archive');
+      // Found as a `button` element: with JavaScript off, Firefox cannot read a `tagName`.
+      const button = menu(page, 'actions').locator('button', { hasText: 'Archive' });
       const link = menu(page, 'actions').locator('a', { hasText: 'Billing' });
       await trigger(page, 'Actions').click();
-      await expect(button).toHaveJSProperty('tagName', 'BUTTON');
+      await expect(button).toBeVisible();
       await expect(button).toHaveAttribute('tabindex', '-1');
       await expect(button).toHaveAttribute('aria-disabled', 'true');
       await expect(link).toHaveAttribute('href', '#billing');
@@ -253,37 +254,40 @@ for (const javaScriptEnabled of [false, true]) {
 
     for (const width of [PHONE_WIDTH, DESKTOP_WIDTH]) {
       for (const direction of ['ltr', 'rtl'] as const) {
-        test(`each menu opens beside its trigger at ${width}px, ${direction}`, async ({ page }) => {
-          await resizeAndSettle(page, { width, height: 800 });
-          await open(page, { direction });
-          for (const { id, name } of MENUS) {
-            await trigger(page, name).click();
-            await expect(menu(page, id)).toBeVisible();
-            const button = await box(trigger(page, name));
-            const panel = await box(menu(page, id));
-            expect(panel.x).toBeGreaterThanOrEqual(0);
-            expect(panel.x + panel.width).toBeLessThanOrEqual(width);
-            expect(panel.y).toBeGreaterThanOrEqual(0);
-            expect(panel.y + panel.height).toBeLessThanOrEqual(800);
-            if (width < 640) {
-              // A phone menu is docked across the bottom before any script.
-              expect(Math.round(panel.y + panel.height)).toBe(800);
-              expect(Math.round(panel.width)).toBe(width);
+        // The viewport is set before the page exists: with JavaScript off, Firefox draws no
+        // frame a settling resize could wait for.
+        test.describe(`at ${width}px, ${direction}`, () => {
+          test.use({ viewport: { width, height: 800 } });
+
+          test('each menu opens beside its trigger', async ({ page }) => {
+            await open(page, { direction });
+            for (const { id, name } of MENUS) {
+              await trigger(page, name).click();
+              await expect(menu(page, id)).toBeVisible();
+              const button = await box(trigger(page, name));
+              const panel = await box(menu(page, id));
+              expect(panel.x).toBeGreaterThanOrEqual(0);
+              expect(panel.x + panel.width).toBeLessThanOrEqual(width);
+              expect(panel.y).toBeGreaterThanOrEqual(0);
+              expect(panel.y + panel.height).toBeLessThanOrEqual(800);
+              if (width < 640) {
+                // A phone menu is docked across the bottom before any script.
+                expect(Math.round(panel.y + panel.height)).toBe(800);
+                expect(Math.round(panel.width)).toBe(width);
+              } else {
+                // Directly under or over the trigger, and sharing part of its inline span.
+                const gap = Math.min(
+                  Math.abs(panel.y - (button.y + button.height)),
+                  Math.abs(button.y - (panel.y + panel.height)),
+                );
+                expect(gap).toBeLessThanOrEqual(8);
+                expect(panel.x).toBeLessThan(button.x + button.width);
+                expect(panel.x + panel.width).toBeGreaterThan(button.x);
+              }
               await page.keyboard.press('Escape');
               await expect(menu(page, id)).toBeHidden();
-              continue;
             }
-            // Directly under or over the trigger, and sharing part of its inline span.
-            const gap = Math.min(
-              Math.abs(panel.y - (button.y + button.height)),
-              Math.abs(button.y - (panel.y + panel.height)),
-            );
-            expect(gap).toBeLessThanOrEqual(8);
-            expect(panel.x).toBeLessThan(button.x + button.width);
-            expect(panel.x + panel.width).toBeGreaterThan(button.x);
-            await page.keyboard.press('Escape');
-            await expect(menu(page, id)).toBeHidden();
-          }
+          });
         });
       }
     }
