@@ -177,6 +177,15 @@ export function createChatSessionController(
     stopRequested = true;
     await stopRunner();
   };
+  // Messages whose turn failed before it wrote anything. One may be retried wherever it stands.
+  const unanswered = new Set<string>();
+  /** Whether a reply or a tool row stands after this one. */
+  const wroteAfter = (messageId: string): boolean => {
+    const history = options.getConversation();
+    return history.ids
+      .slice(history.ids.indexOf(messageId) + 1)
+      .some((id) => getOwn(history.messages, id)?.role !== 'user');
+  };
   /** Runs one turn to its end, then deals with the follow-ups still waiting for it. */
   const executeRun = async (
     userMessageId: string,
@@ -186,10 +195,12 @@ export function createChatSessionController(
     terminalIds = undefined;
     let outcome: RunOutcome = 'completed';
     let dropped = false;
+    unanswered.delete(userMessageId);
     try {
       await executeRunner(userMessageId, attachments);
       if (stopRequested) outcome = 'stopped';
     } catch (error) {
+      if (!wroteAfter(userMessageId)) unanswered.add(userMessageId);
       outcome = stopRequested ? 'stopped' : 'failed';
       // A stream that broke without the run saying it failed leaves the run going on a
       // host that holds follow-ups for it: they wait for the run the host rejoins.
@@ -405,20 +416,25 @@ export function createChatSessionController(
         message.role !== 'user' ||
         message.metadata['_deliveryStatus'] !== 'failed' ||
         // A follow-up sent later in the run never took ownership of it.
-        history.ids
-          .slice(position + 1)
-          .some(
-            (id) =>
-              getOwn(history.messages, id)?.role === 'user' &&
-              !isFollowUpMessage(getOwn(history.messages, id)),
-          )
+        (!unanswered.has(messageId) &&
+          history.ids
+            .slice(position + 1)
+            .some(
+              (id) =>
+                getOwn(history.messages, id)?.role === 'user' &&
+                !isFollowUpMessage(getOwn(history.messages, id)),
+            ))
       )
         throw new Error('Only the latest failed owning user turn can be retried');
+      const retried = cleanIncompleteToolRows(
+        clearMessageDeliveryStatus(options.getConversation(), messageId),
+        messageId,
+      );
+      // The host appends it to the thread now, so a message that wrote nothing goes last.
       update(
-        cleanIncompleteToolRows(
-          clearMessageDeliveryStatus(options.getConversation(), messageId),
-          messageId,
-        ),
+        unanswered.has(messageId)
+          ? { ...retried, ids: [...retried.ids.filter((id) => id !== messageId), messageId] }
+          : retried,
       );
       await executeRun(messageId, messageAttachments.get(messageId) ?? []);
     },

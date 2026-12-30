@@ -161,6 +161,7 @@
     notSent,
     composerCompact = false,
     liveFollowUps = false,
+    sendNowUnavailable = false,
     onRemoveQueued,
     noteAction,
     bottomThreshold = DEFAULT_SCROLL_CONFIGURATION.bottomThreshold,
@@ -2348,10 +2349,13 @@
 
   // Follow-ups typed while a run works wait in the Up next drawer, on this page, until the run
   // finishes; only Send now instead hands them to the run as live input (owner decision, COR-2289).
+  // A follow-up already waiting keeps the ones typed after it behind it, even once the host can
+  // take live input again.
+  const sendsLive: boolean = $derived(liveFollowUps && followUps.items.length === 0);
   const followUps = useChatFollowUpQueue({
-    isEnabled: () => followUpsEnabled && !composerCompact && !liveFollowUps,
+    isEnabled: () => followUpsEnabled && !composerCompact && !sendsLive,
     isRunActive: () => composerSending || approvalWaiting,
-    isSendNowAvailable: () => composerStatus?.kind !== 'offline',
+    isSendNowAvailable: () => !sendNowUnavailable && composerStatus?.kind !== 'offline',
     getRunOutcome: () => {
       const anchor = toolEndedTurnAnchor(messages);
       const latestAssistant = messages.findLast((message) => message.role === 'assistant');
@@ -3572,7 +3576,7 @@
           id={inputId}
           bind:this={inputRef}
           bind:value={composerDraft}
-          queueNote={approvalWaiting && !liveFollowUps ? chatLabels.approvalQueueNote : undefined}
+          queueNote={approvalWaiting && !sendsLive ? chatLabels.approvalQueueNote : undefined}
           onsubmit={handleComposerSubmit}
           placeholder={composerAnswerPlaceholder ?? composerPlaceholder}
           answering={questions.composerTarget !== undefined || composerAnswering}
@@ -3588,8 +3592,8 @@
           starting={composerStarting ?? composerWaitsForHistory}
           clearOnSubmit={clearComposerOnSubmit}
           allowFollowUp={followUpsEnabled && !composerCompact}
-          {liveFollowUps}
-          queueing={!liveFollowUps && (approvalWaiting || followUps.holding)}
+          liveFollowUps={sendsLive}
+          queueing={!sendsLive && (approvalWaiting || followUps.holding)}
           compact={composerCompact}
           actions={composerActions}
           toolbar={composerToolbar}

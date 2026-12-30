@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   createHarness,
   deliveryStatus,
+  eventsOf,
   isFollowUp,
   settle,
 } from './session-controller-run-input-test-support.ts';
@@ -169,6 +170,47 @@ describe('a turn of its own that did not go out', () => {
 
     expect(harness.rowNamed(WORDS)).toBeDefined();
     expect(deliveryStatus(harness.conversation(), WORDS)).toBeUndefined();
+  });
+});
+
+describe('Retry on an earlier message that never went out', () => {
+  const offline = () => {
+    throw new TypeError('offline');
+  };
+  const contents = (harness: ReturnType<typeof createHarness>) =>
+    harness
+      .rows()
+      .filter((row) => !row.hidden)
+      .map((row) => row.content);
+
+  test('sends the first of two, and moves it to where the thread gets it', async () => {
+    const harness = createHarness({ turns: [offline, offline] });
+    for (const words of ['one', 'two'])
+      await harness.controller.adapter
+        .sendMessage({ role: 'user', content: words }, [])
+        .catch(() => undefined);
+    const first = harness.rowNamed('one')!.id;
+
+    await harness.controller.adapter.retryMessage!(first);
+
+    expect(harness.turns).toHaveLength(3);
+    expect(deliveryStatus(harness.conversation(), 'one')).toBeUndefined();
+    expect(contents(harness)).toEqual(['two', 'one', 'reply']);
+  });
+
+  test('stands after a reply that arrived while it was unsent', async () => {
+    const harness = createHarness({
+      turns: [offline, () => eventsOf([{ type: 'text', text: 'First.' }])],
+    });
+    await harness.controller.adapter
+      .sendMessage({ role: 'user', content: 'next' }, [])
+      .catch(() => undefined);
+    await harness.controller.sendHiddenMessage();
+    const id = harness.rowNamed('next')!.id;
+
+    await harness.controller.adapter.retryMessage!(id);
+
+    expect(contents(harness)).toEqual(['First.', 'next', 'reply']);
   });
 });
 

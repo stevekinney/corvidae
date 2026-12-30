@@ -2183,6 +2183,7 @@
   const failureShownInTranscript = $derived(
     retryNoteId !== undefined ||
       reconnectOnTurn() ||
+      session.failureSaidByRow ||
       (session.failureWasTransport &&
         Object.values(session.conversation.messages).some(
           (row) => row.metadata['_deliveryStatus'] === 'failed',
@@ -3545,7 +3546,8 @@
                 : undefined}
           composerStarting={startingFirstMessage ? CHAT_COPY.newChatWelcome.starting : undefined}
           clearComposerOnSubmit={!choosing}
-          liveFollowUps={codexAgent}
+          liveFollowUps={codexAgent && !session.runDropped}
+          sendNowUnavailable={session.runDropped}
           composerPlacement={choosing && !phone.current ? 'centered' : 'docked'}
           composerFormattingToolbar
           composerAnswering={answering}

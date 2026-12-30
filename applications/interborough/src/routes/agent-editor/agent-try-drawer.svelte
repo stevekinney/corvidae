@@ -95,7 +95,7 @@
       noProvider,
       connectHref: router.href('/settings/models'),
       newChatHref: router.href('/chats/new'),
-      reconnectAttempt: 0,
+      reconnectAttempt: trial.chat?.runDropped ? trial.chat.reconnectAttempt || 1 : 0,
       queuedFollowUps: 0,
       working: false,
     }),
@@ -248,7 +248,7 @@
           codeHighlighter={chatCodeHighlighter}
           conversation={answered(chat.conversation)}
           adapter={describedBy(chat.chatAdapter)}
-          streaming={chat.streaming}
+          streaming={chat.streaming || chat.runDropped}
           onStopParkedApproval={() => trial.stopParkedRun(chat)}
           surfaceMode="transparent"
           variant="transcript"

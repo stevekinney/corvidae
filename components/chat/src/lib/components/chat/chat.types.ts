@@ -283,6 +283,8 @@ export type ChatProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'onsubmit'> 
   composerStatus?: ChatComposerStatus | undefined;
   /** Deliver follow-ups to the current turn as soon as the person sends them. */
   liveFollowUps?: boolean;
+  /** Send now is not offered and waiting follow-ups are held back, as while offline: the host is reading the run again after its stream broke. */
+  sendNowUnavailable?: boolean;
   /** Set while the conversation cannot be shown as it is: `{ kind: 'loading' }` draws skeleton turns and a status line that counts the seconds, keeps the editor and has Send wait for the history, and once the read is slow adds Cancel (`onCancel`); `{ kind: 'canceled', onRetry }` offers Retry; `{ kind: 'error', cause, onRetry }` replaces the transcript and the composer with Cinder's `ErrorState`, with Try again and `allConversations`; `{ kind: 'deleted', allConversations }` does the same for a conversation that no longer exists; `{ kind: 'unconfigured', onConnect }` says a model provider is missing, in place of the transcript and the composer while the conversation has no message, and with messages keeps them readable and replaces only the composer, with one blocked row and the primary Connect provider. Left out, the conversation shows as usual. */
   availability?: ChatAvailability | undefined;
   empty?: Snippet;
