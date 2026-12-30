@@ -262,7 +262,7 @@ describe('the Edit goal page', () => {
     await fireEvent.input(page.getByLabelText(copy.promptLabel), {
       target: { value: 'Summarize open refunds, and say why each one waits.' },
     });
-    await chooseOption(view.container, 'Accepts any answer, version 1', CHECK_ID);
+    await chooseOption(view.container, 'Accepts any answer version 1', CHECK_ID);
     await setAttemptLimit(page, '8');
 
     await fireEvent.click(page.getByRole('button', { name: copy.edit.saveAction }));

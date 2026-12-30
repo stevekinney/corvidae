@@ -37,8 +37,8 @@ for (const touch of [false, true]) {
 
     test('a nested Fields disclosure owns its vertical target', async ({ page }) => {
       const payload = page.getByRole('group', { name: 'Checkout payload', exact: true });
-      const cart = payload.getByRole('button', { name: /^cart,/i });
-      const flags = payload.getByRole('button', { name: /^flags,/i });
+      const cart = payload.getByRole('button', { name: /^cart\b/i });
+      const flags = payload.getByRole('button', { name: /^flags\b/i });
       const wasExpanded = await cart.getAttribute('aria-expanded');
       const flagsExpanded = await flags.getAttribute('aria-expanded');
 

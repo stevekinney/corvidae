@@ -159,7 +159,7 @@ The recipe is `var(--_cinder-focus-ring-filled-shadow)`, a private formula in `f
 }
 ```
 
-The gap width is the private constant `--_cinder-focus-ring-filled-gap` (`2px`), not a public token. No consumer has needed to tune it, and a public token would be one more knob to keep consistent across themes; promote it through the token source if that changes. The formula resolves its colors on `:root` (and again under `[data-theme]`), so a component whose filled ring must keep a per-state hook color, such as an invalid checked Checkbox keeping its danger ring, writes the two stops inline with the gap constant and its hook:
+The gap width is the private constant `--_cinder-focus-ring-filled-gap` (`2px`), not a public token. No consumer has needed to tune it, and a public token would be one more knob to keep consistent across themes; promote it through the token source if that changes. The formula resolves its colors on `:root`, again under `[data-theme]`, and again on the focused element and its ancestors, so a `--cinder-ring-*` token set on any part of a page reaches the rings inside it. It does not read a component's private hook, so a component whose filled ring must keep a per-state hook color, such as an invalid checked Checkbox keeping its danger ring, writes the two stops inline with the gap constant and its hook:
 
 ```css
 .cinder-checkbox:checked:focus-visible {

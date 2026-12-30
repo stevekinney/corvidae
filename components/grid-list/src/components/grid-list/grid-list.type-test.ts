@@ -8,7 +8,7 @@
  * stops compiling — surfacing the drift as a type error instead of silently
  * keeping the old declared type.
  */
-import type { Component } from 'svelte';
+import type { Component, Snippet } from 'svelte';
 
 import GridListItem from '../grid-list-item/grid-list-item.svelte';
 import { GridList } from './index.ts';
@@ -18,3 +18,9 @@ const item: typeof GridListItem = GridList.Item;
 GridList satisfies Component<never>;
 
 void item;
+
+type ItemProps = Parameters<typeof GridListItem>[1];
+const title = (() => undefined) as unknown as Snippet;
+({ href: '/a', title, current: 'page' }) satisfies ItemProps;
+// @ts-expect-error An item with no link has nothing to carry `aria-current`.
+({ title, current: true }) satisfies ItemProps;
