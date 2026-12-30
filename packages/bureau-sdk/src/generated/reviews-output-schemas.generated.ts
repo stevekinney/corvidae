@@ -188,6 +188,7 @@ export const reviewsOutputSchemas = {
                   additionalProperties: false,
                   properties: {
                     diff: { type: 'string' },
+                    kind: { enum: ['add', 'delete'], type: 'string' },
                     movePath: { type: 'string' },
                     path: { type: 'string' },
                   },
@@ -200,6 +201,7 @@ export const reviewsOutputSchemas = {
               command: { type: 'string' },
               cwd: { type: 'string' },
               fileCount: { maximum: 9007199254740991, minimum: 0, type: 'integer' },
+              grantRoot: { type: 'string' },
               insideFolder: { const: true, type: 'boolean' },
               protocol: { type: 'string' },
               reason: { type: 'string' },
@@ -489,6 +491,7 @@ export const reviewsOutputSchemas = {
                         additionalProperties: false,
                         properties: {
                           diff: { type: 'string' },
+                          kind: { enum: ['add', 'delete'], type: 'string' },
                           movePath: { type: 'string' },
                           path: { type: 'string' },
                         },
@@ -501,6 +504,7 @@ export const reviewsOutputSchemas = {
                     command: { type: 'string' },
                     cwd: { type: 'string' },
                     fileCount: { maximum: 9007199254740991, minimum: 0, type: 'integer' },
+                    grantRoot: { type: 'string' },
                     insideFolder: { const: true, type: 'boolean' },
                     protocol: { type: 'string' },
                     reason: { type: 'string' },
@@ -874,6 +878,7 @@ export const reviewsOutputSchemas = {
                         additionalProperties: false,
                         properties: {
                           diff: { type: 'string' },
+                          kind: { enum: ['add', 'delete'], type: 'string' },
                           movePath: { type: 'string' },
                           path: { type: 'string' },
                         },
@@ -886,6 +891,7 @@ export const reviewsOutputSchemas = {
                     command: { type: 'string' },
                     cwd: { type: 'string' },
                     fileCount: { maximum: 9007199254740991, minimum: 0, type: 'integer' },
+                    grantRoot: { type: 'string' },
                     insideFolder: { const: true, type: 'boolean' },
                     protocol: { type: 'string' },
                     reason: { type: 'string' },

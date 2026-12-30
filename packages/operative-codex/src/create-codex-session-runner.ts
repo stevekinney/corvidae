@@ -103,7 +103,14 @@ const savedFilePreview = z.object({
   requestId: z.string(),
   fileCount: z.number().int().nonnegative(),
   changes: z
-    .array(z.object({ path: z.string(), diff: z.string(), movePath: z.string().optional() }))
+    .array(
+      z.object({
+        path: z.string(),
+        diff: z.string(),
+        movePath: z.string().optional(),
+        kind: z.enum(['add', 'delete']).optional(),
+      }),
+    )
     .max(32),
 });
 
@@ -198,9 +205,8 @@ function approvalsFor(
     },
     async fileChange(request, { requestId, fileChange }) {
       // Only the live preview decides; a stored one is shown to the person.
-      const scope =
-        request.grantRoot == null ? await fileChangeScope(directory, fileChange) : 'unknown';
-      const free = scope === 'free';
+      const scope = await fileChangeScope(directory, fileChange);
+      const free = scope === 'free' && request.grantRoot == null;
       if (free && mode === 'commands-only') return 'accept';
       const chat = free ? await rememberingChat(input, directory) : undefined;
       if (chat !== undefined && rememberedFileChanges.has(chat)) return 'accept';
@@ -212,10 +218,11 @@ function approvalsFor(
           requestedAt: request.startedAtMs,
           action: 'file-change',
           rememberScope: chat === undefined ? undefined : { kind: 'file-change' },
-          cwd: request.grantRoot ?? directory,
+          cwd: directory,
           changes: shown?.changes,
           fileCount: shown?.fileCount,
           insideFolder: scope === 'unknown' ? undefined : true,
+          grantRoot: request.grantRoot ?? undefined,
           reason: request.reason ?? undefined,
           prompt: 'Codex asks to change files',
           signal: input.signal,
@@ -341,10 +348,11 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
                 files: [...filePreviews].map(([requestId, preview]) => ({
                   requestId,
                   fileCount: preview.fileCount,
-                  changes: preview.changes.map(({ path, diff, movePath }) => ({
+                  changes: preview.changes.map(({ path, diff, movePath, kind }) => ({
                     path,
                     diff,
                     ...(movePath === undefined ? {} : { movePath }),
+                    ...(kind === undefined ? {} : { kind }),
                   })),
                 })),
               });

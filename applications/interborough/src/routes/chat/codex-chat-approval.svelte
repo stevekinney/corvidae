@@ -4,7 +4,6 @@
     Button,
     Card,
     Checkbox,
-    countPatchChanges,
     DescriptionList,
     type DescriptionListItem,
     formatRelativeTime,
@@ -14,7 +13,13 @@
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import { router } from '~/src/lib/router.svelte.ts';
   import CodexFileChangePreview from '~/src/routes/reviews/codex-file-change-preview.svelte';
-  import { fileChangeWords, reviewTitle } from '~/src/routes/reviews/review-items.ts';
+  import { spellUnseen } from '~/src/lib/plain-text.ts';
+  import { fileChangeAmount } from '~/src/routes/reviews/file-change-amount.ts';
+  import {
+    fileChangePlace,
+    fileChangeWords,
+    reviewTitle,
+  } from '~/src/routes/reviews/review-items.ts';
 
   interface Props {
     review: BureauHumanWait;
@@ -40,13 +45,7 @@
   );
   const facts = $derived.by((): DescriptionListItem[] => {
     if (words !== undefined && child?.fileCount !== undefined && changes?.length) {
-      const { added, removed } = changes.reduce(
-        (total, file) => {
-          const counts = countPatchChanges(file.diff);
-          return { added: total.added + counts.added, removed: total.removed + counts.removed };
-        },
-        { added: 0, removed: 0 },
-      );
+      const amount = fileChangeAmount(changes);
       return [
         {
           id: 'file',
@@ -62,11 +61,11 @@
                 definition: { type: 'code' as const, value: words.movePath },
               },
             ]),
-        ...(added + removed === 0
-          ? []
-          : [{ id: 'change', term: 'Change', definition: `${added} added, ${removed} removed` }]),
+        ...(amount === undefined ? [] : [{ id: 'change', term: 'Change', definition: amount }]),
       ];
     }
+    // The sentence under the question names the folder.
+    if (words !== undefined) return [];
     return [
       ...(child?.command === undefined
         ? []
@@ -135,9 +134,19 @@
         </time>
       </p>
       <h3 class="codex-review-question">{question}</h3>
+      {#if child?.action === 'file-change' && child.insideFolder !== true}
+        <p class="codex-review-place">
+          {fileChangePlace(child)} <code>{spellUnseen(child.cwd ?? 'the working folder')}</code>.
+        </p>
+      {/if}
       {#if facts.length > 0}<DescriptionList variant="two-column" sideBySide items={facts} />{/if}
       {#if child?.action === 'file-change'}
-        <CodexFileChangePreview changes={child.changes} fileCount={child.fileCount} inline />
+        <CodexFileChangePreview
+          changes={child.changes}
+          fileCount={child.fileCount}
+          grantRoot={child.grantRoot}
+          inline
+        />
       {/if}
       {#if child?.reason !== undefined}
         <details>
@@ -236,6 +245,10 @@
     margin: 0;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
+  }
+  .codex-review-place {
+    margin: 0;
+    overflow-wrap: anywhere;
   }
   .codex-review-question {
     margin: 0;

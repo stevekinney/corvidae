@@ -36,6 +36,15 @@ test('a preview names both ends of a move, also when its diff is cut', () => {
   expect(preview?.changes[1]).not.toHaveProperty('movePath');
 });
 
+test('a preview marks a file that is new and one that goes away, and no other', () => {
+  const preview = previewOf([
+    add('/work/a.md'),
+    { path: '/work/b.md', kind: { type: 'delete' }, diff: 'old' },
+    { path: '/work/c.md', kind: { type: 'update', move_path: null }, diff: '+new' },
+  ]);
+  expect(preview?.changes.map(({ kind }) => kind)).toEqual(['add', 'delete', undefined]);
+});
+
 test('a preview shows where an entry moves a file, also when its kind has no moves', () => {
   const entry = { ...add('/work/a.md'), kind: { type: 'add', move_path: '/outside/b.md' } };
   expect(previewOf([entry])?.changes).toMatchObject([{ movePath: '/outside/b.md' }]);

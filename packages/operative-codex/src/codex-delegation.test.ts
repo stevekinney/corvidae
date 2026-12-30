@@ -410,7 +410,7 @@ describe('createCodexDelegationTool: what Codex does becomes what Bureau holds',
       [
         ['new.md', true, {}],
         ['../new.md', undefined, {}],
-        ['new.md', undefined, { grantRoot: '/elsewhere' }],
+        ['../new.md', undefined, { grantRoot: '/elsewhere' }],
       ] as const
     ).entries()) {
       const changes = [{ path, diff: '+new' }];
@@ -418,6 +418,8 @@ describe('createCodexDelegationTool: what Codex does becomes what Bureau holds',
       const decision = client.askFileChange(`req-${index}`, extra, preview);
       const request = await h.approvals.requestAt(index);
       expect(request.insideFolder).toBe(inside);
+      expect(request.cwd).toBe(import.meta.dir);
+      expect(request.grantRoot).toBe('grantRoot' in extra ? extra.grantRoot : undefined);
       h.approvals.answer(index, 'approve');
       expect(await decision).toBe('accept');
     }

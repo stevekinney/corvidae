@@ -25,6 +25,7 @@ interface PreviewedFile {
   readonly path: string;
   readonly diff: string;
   readonly movePath?: string;
+  readonly kind?: 'add' | 'delete';
 }
 interface Preview {
   readonly fileCount: number;
@@ -259,6 +260,14 @@ describe('commands only: changes that are asked about', () => {
     ['a link to a file outside that is missing', () => files(join(folder, 'link-to-nothing.md'))],
     ['a move out of the folder', () => files(['notes/today.md', join(root, 'outside', 'new.md')])],
     ['a move into the folder', () => files([join(root, 'outside', 'file.md'), 'new.md'])],
+    ['a file in .git before an ordinary one', () => files('.git/x', 'notes.md')],
+    ['a file in .git after an ordinary one', () => files('notes.md', '.git/x')],
+    [
+      'a file with a second name between ordinary ones',
+      () => files('new.md', 'named-twice.md', 'other.md'),
+    ],
+    ['a move out of .git before an ordinary file', () => files(['.git/x', 'x.md'], 'notes.md')],
+    ['a file outside before an ordinary one', () => files('../outside/new.md', 'new.md')],
     ['one file outside among others', () => files('new.md', '../outside/new.md', 'other.md')],
     ['a file in .git', () => files('.git/hooks/pre-commit')],
     ['a file in .codex, which does not exist', () => files('.codex/config.toml')],
@@ -341,15 +350,28 @@ describe('commands only: changes that are asked about', () => {
       files: [
         {
           requestId: '7',
-          fileCount: 1,
-          changes: [{ path: 'notes/today.md', diff: '+new', movePath: 'moved.md' }],
+          fileCount: 2,
+          changes: [
+            { path: 'notes/today.md', diff: '+new', movePath: 'moved.md' },
+            { path: 'old.md', diff: 'old', kind: 'delete' },
+          ],
         },
       ],
     };
     const { question } = await host()(undefined, { restore: stored });
-    expect(question).toMatchObject({ fileCount: 1, changes: stored.files[0]!.changes });
+    expect(question).toMatchObject({ fileCount: 2, changes: stored.files[0]!.changes });
     expect(question?.rememberScope).toBeUndefined();
   });
+});
+
+test('a question says which files are new or go away, and the host keeps that', async () => {
+  const changes = [
+    { path: '../outside/new.md', diff: 'new', kind: 'add' as const },
+    { path: 'old.md', diff: 'old', kind: 'delete' as const },
+  ];
+  const { question, checkpoints } = await host()({ fileCount: 2, complete: true, changes });
+  expect(question?.changes).toEqual(changes);
+  expect(checkpoints).toMatchObject([{ files: [{ requestId: '7', changes }] }]);
 });
 
 describe('a question names the folder of the files only when they are all inside it', () => {
@@ -371,9 +393,11 @@ describe('a question names the folder of the files only when they are all inside
 
   test('extra write access to another folder', async () => {
     const outside = join(root, 'outside');
-    const { question } = await host()(files('new.md'), { grantRoot: outside });
-    expect(question).toMatchObject({ cwd: outside });
-    expect(question?.insideFolder).toBeUndefined();
+    const inside = await host()(files('new.md'), { grantRoot: outside });
+    expect(inside.question).toMatchObject({ cwd: folder, grantRoot: outside, insideFolder: true });
+    const beyond = await host()(files('../outside/new.md'), { grantRoot: outside });
+    expect(beyond.question).toMatchObject({ cwd: folder, grantRoot: outside });
+    expect(beyond.question?.insideFolder).toBeUndefined();
   });
 });
 

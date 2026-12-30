@@ -384,16 +384,16 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
               }),
             ),
           fileChange: async (request, { requestId, fileChange }) => {
-            const scope =
-              request.grantRoot == null ? await fileChangeScope(directory, fileChange) : 'unknown';
+            const scope = await fileChangeScope(directory, fileChange);
             return decisionOf(
               await ask({
                 requestId: String(requestId),
                 action: 'file-change',
-                cwd: request.grantRoot ?? directory,
+                cwd: directory,
                 changes: fileChange?.changes,
                 fileCount: fileChange?.fileCount,
                 insideFolder: scope === 'unknown' ? undefined : true,
+                grantRoot: request.grantRoot ?? undefined,
                 reason: request.reason ?? undefined,
               }),
             );

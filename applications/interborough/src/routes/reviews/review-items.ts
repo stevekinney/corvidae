@@ -130,6 +130,18 @@ export function fileChangeWords(change: CodexFileChange): {
     : { verb: 'move', target, movePath: spellUnseen(file.movePath) };
 }
 
+/**
+ * The words before the agent's folder that say where the files of a change are. The folder reads as
+ * their place only when every file is known to be inside it.
+ */
+export function fileChangePlace(
+  change: CodexFileChange & Pick<NonNullable<BureauHumanWait['child']>, 'insideFolder'>,
+): string {
+  const count = filesOf(change);
+  const files = count === 0 ? 'files' : count === 1 ? '1 file' : `${count} files`;
+  return `It wants to change ${files}${change.insideFolder === true ? ' in' : ', possibly outside'}`;
+}
+
 /** The step of a chat in which Codex asked: "Asked to move notes.txt". */
 export function fileChangeStep(change: CodexFileChange): string {
   const { verb, target } = fileChangeWords(change);

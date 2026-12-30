@@ -129,7 +129,7 @@ export function codexDelegationAgent(
               fileChange: {
                 fileCount: write.changes.length,
                 complete: true,
-                changes: write.changes,
+                changes: write.changes.map(({ path, diff }) => ({ path, diff })),
               },
             },
           ),

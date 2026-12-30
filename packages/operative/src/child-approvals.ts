@@ -31,13 +31,15 @@ export interface ChildApprovalRequest {
   readonly cwd?: string | undefined;
   /**
    * Files described by the native action before it asked for approval. `movePath` is where a file
-   * moves to, when the change moves it; the `diff` may be cut.
+   * moves to, when the change moves it; `kind` says that a file is new or goes away; the `diff` may
+   * be cut.
    */
   readonly changes?:
     | readonly {
         readonly path: string;
         readonly diff: string;
         readonly movePath?: string | undefined;
+        readonly kind?: 'add' | 'delete' | undefined;
       }[]
     | undefined;
   /** Total files described by the approval before the preview is bounded. */
@@ -47,6 +49,8 @@ export interface ChildApprovalRequest {
    * that isn't known, so a reader never names `cwd` as the place of the files without it.
    */
   readonly insideFolder?: true | undefined;
+  /** A folder the child also asks to write to from now on, when it asks for one. */
+  readonly grantRoot?: string | undefined;
   /** Why the child asks, in its own words, when it says. */
   readonly reason?: string | undefined;
   /** If present, an explicit approval can also remember this permission in the native session. */

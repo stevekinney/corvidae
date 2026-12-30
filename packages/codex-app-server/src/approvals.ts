@@ -28,6 +28,8 @@ export interface ApprovalContext {
       readonly diff: string;
       /** Where the file moves to, when the change moves it. */
       readonly movePath?: string;
+      /** Set for a file that is new or that goes away; its `diff` is then the file's content. */
+      readonly kind?: 'add' | 'delete';
     }[];
   };
 }
@@ -114,6 +116,12 @@ function moveOf(kind: unknown): { readonly movePath?: string; readonly readable:
   return { readable: (type === 'add' || type === 'delete') && target == null };
 }
 
+/** Whether a change makes or removes the whole file; `undefined` for any other kind. */
+function wholeFileKind(kind: unknown): 'add' | 'delete' | undefined {
+  const type = isRecord(kind) ? kind['type'] : undefined;
+  return type === 'add' || type === 'delete' ? type : undefined;
+}
+
 /** A notification and the approval request can arrive in one read from Codex. Capture the file
  * changes at that boundary, before an async turn iterator has a chance to consume them.
  */
@@ -156,6 +164,7 @@ export function pendingFileChanges() {
         }
         const { path } = file;
         const { movePath, readable } = moveOf(file['kind']);
+        const kind = wholeFileKind(file['kind']);
         if (!readable) complete = false;
         // Codex ends the patch of a move with the target that `movePath` already names.
         const ending = `\n\nMoved to: ${movePath}`;
@@ -168,6 +177,7 @@ export function pendingFileChanges() {
             path,
             diff: diff.length <= 4000 ? diff : `${diff.slice(0, 3999)}…`,
             ...(movePath === undefined ? {} : { movePath }),
+            ...(kind === undefined ? {} : { kind }),
           },
         ];
       });

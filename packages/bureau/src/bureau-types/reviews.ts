@@ -184,13 +184,15 @@ export interface ChildReviewOrigin {
   readonly rememberScope?: ChildApprovalRememberScope | undefined;
   /**
    * The patch described by the child for the exact item it asks permission to change. `movePath` is
-   * where a file moves to, when the change moves it; the `diff` may be cut.
+   * where a file moves to, when the change moves it; `kind` says that a file is new or goes away; the
+   * `diff` may be cut.
    */
   readonly changes?:
     | readonly {
         readonly path: string;
         readonly diff: string;
         readonly movePath?: string | undefined;
+        readonly kind?: 'add' | 'delete' | undefined;
       }[]
     | undefined;
   /** Total files described by the approval before the preview is bounded. */
@@ -200,6 +202,8 @@ export interface ChildReviewOrigin {
    * isn't known.
    */
   readonly insideFolder?: true | undefined;
+  /** A folder the child also asks to write to from now on, when it asks for one. */
+  readonly grantRoot?: string | undefined;
   /** Why the child asks, in its own words, when it says. */
   readonly reason?: string | undefined;
 }

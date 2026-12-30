@@ -16,8 +16,8 @@ const move = { path: '/work/notes.md', movePath: '/elsewhere/notes.md', diff: '@
 const other = { path: '/work/other.md', diff: '@@ -1 +1 @@\n-a\n+b' };
 
 const review = (
-  changes: { path: string; movePath?: string; diff: string }[],
-  place: { insideFolder?: true } = {},
+  changes: { path: string; movePath?: string; diff: string; kind?: 'add' | 'delete' }[],
+  place: { insideFolder?: true; grantRoot?: string } = {},
 ) =>
   humanWaitFixture({
     child: {
@@ -43,6 +43,51 @@ test('the question names the folder only when every file is inside it', () => {
   expect(reviewTitle(review([other, move], { insideFolder: true }))).toBe(
     'Change 2 files in /work?',
   );
+});
+
+test('a chat says when files may be outside the folder, and which folder Codex asks to write to', () => {
+  const props = { agent: 'Codex', decide: async () => {} };
+  const card = (place: Parameters<typeof review>[1]) => {
+    const { container } = render(CodexChatApproval, {
+      ...props,
+      review: review([other, move], place),
+    });
+    const text = textOf(container);
+    cleanup();
+    return text;
+  };
+  const outside = 'It wants to change 2 files, possibly outside /work.';
+  const asksFor = 'It also asks to write to /srv.';
+  expect(card({})).toContain(outside);
+  expect(card({})).not.toContain('It also asks');
+  expect(card({ insideFolder: true })).not.toContain('outside');
+  expect(card({ grantRoot: '/srv' })).toContain(outside);
+  expect(card({ grantRoot: '/srv' })).toContain(asksFor);
+  expect(card({ grantRoot: '/srv', insideFolder: true })).toContain(asksFor);
+});
+
+test('a new file says new, and one that goes away says deleted', () => {
+  // The content of a whole file is not a patch, so its lines are not counted.
+  const whole = (kind: 'add' | 'delete') => ({ path: `/work/${kind}.md`, diff: '+a\n-b', kind });
+  const props = { agent: 'Codex', decide: async () => {} };
+  for (const [kind, word] of [
+    ['add', 'new'],
+    ['delete', 'deleted'],
+  ] as const) {
+    const one = render(CodexChatApproval, { ...props, review: review([whole(kind)]) });
+    expect(textOf(one.container.querySelector('dl')!)).toMatch(new RegExp(`Change ${word}`));
+    cleanup();
+  }
+  const { container } = render(CodexFileChangePreview, {
+    changes: [whole('add'), whole('delete'), other],
+    fileCount: 3,
+  });
+  const lines = [...container.querySelectorAll('p')].map((line) => textOf(line).trim());
+  expect(lines).toEqual([
+    '/work/add.md new',
+    '/work/delete.md deleted',
+    '/work/other.md 1 added, 1 removed',
+  ]);
 });
 
 test('a name writes out each character that hides or turns the words around it', () => {

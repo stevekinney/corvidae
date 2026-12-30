@@ -393,15 +393,25 @@ const humanWaitReviewSchema = z.object({
       cwd: z.string().optional(),
       /**
        * File changes supplied for the same native approval request. `movePath` is where a file moves
-       * to, when the change moves it; the `diff` may be cut.
+       * to, when the change moves it; `kind` says that a file is new or goes away; the `diff` may be
+       * cut.
        */
       changes: z
-        .array(z.object({ path: z.string(), diff: z.string(), movePath: z.string().optional() }))
+        .array(
+          z.object({
+            path: z.string(),
+            diff: z.string(),
+            movePath: z.string().optional(),
+            kind: z.enum(['add', 'delete']).optional(),
+          }),
+        )
         .optional(),
       /** Number of files described by the original approval request. */
       fileCount: z.number().int().nonnegative().optional(),
       /** Present when every file is inside `cwd` once links are followed. */
       insideFolder: z.literal(true).optional(),
+      /** A folder the child also asks to write to from now on. */
+      grantRoot: z.string().optional(),
       /** The permission offered for the rest of the native session. */
       rememberScope: z
         .discriminatedUnion('kind', [
@@ -644,6 +654,7 @@ function projectChildOrigin(origin: ChildReviewOrigin): {
   changes?: NonNullable<ChildReviewOrigin['changes']>[number][];
   fileCount?: number;
   insideFolder?: true;
+  grantRoot?: string;
   reason?: string;
   rememberScope?: NonNullable<ChildReviewOrigin['rememberScope']>;
 } {
@@ -656,6 +667,7 @@ function projectChildOrigin(origin: ChildReviewOrigin): {
     ...(origin.changes === undefined ? {} : { changes: [...origin.changes] }),
     ...(origin.fileCount === undefined ? {} : { fileCount: origin.fileCount }),
     ...(origin.insideFolder === undefined ? {} : { insideFolder: origin.insideFolder }),
+    ...(origin.grantRoot === undefined ? {} : { grantRoot: origin.grantRoot }),
     ...(origin.rememberScope === undefined ? {} : { rememberScope: origin.rememberScope }),
     ...(origin.reason === undefined ? {} : { reason: origin.reason }),
   };
