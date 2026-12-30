@@ -17,9 +17,12 @@ export type WorkspaceCredential = Readonly<Pick<AuthenticatedPrincipal, 'method'
 export type WorkspaceMembershipOptions = {
   /** The configured runtime identity; a result for any other workspace is refused. */
   readonly workspaceId: string;
-  /** Resolve an opaque owner for durable execution and explicit shares; absent denies these admissions. */
+  /**
+   * Resolve an opaque owner for durable execution and explicit shares; absent denies these
+   * admissions. `null` says the owner is gone, and `undefined` that the directory cannot say.
+   */
   readonly resolveOwnerMembership?:
-    ((owner: string) => Promise<WorkspaceMembership | null>) | undefined;
+    ((owner: string) => Promise<WorkspaceMembership | null | undefined>) | undefined;
   /** Resolve current membership after verification; null removes access and errors fail closed. */
   readonly resolveMembership: (
     credential: WorkspaceCredential,

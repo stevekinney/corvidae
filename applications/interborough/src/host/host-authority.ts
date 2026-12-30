@@ -61,9 +61,7 @@ export function hostWorkspaceWithA2a(
     // A directory that cannot look an owner up answers nothing, never `null`: `null` says they are
     // gone, and the audit log would call them a former member. Every other reader takes both alike.
     resolveOwnerMembership: async (owner) =>
-      (await (owner === serviceOwner ? local : configured).resolveOwnerMembership?.(
-        owner,
-      )) as WorkspaceMembership | null,
+      (owner === serviceOwner ? local : configured).resolveOwnerMembership?.(owner),
   };
 }
 
