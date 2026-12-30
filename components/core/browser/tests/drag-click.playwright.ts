@@ -111,16 +111,18 @@ for (const name of scrollers) {
         const target = page.getByTestId(name).locator(pressed);
         await middleOf(target);
         const before = await position(scroller);
-        await drag(page, target, -120);
+        await drag(page, target, -200);
         await expect.poll(() => position(scroller)).toBeGreaterThan(before);
         await expect(page.getByTestId('clicked')).toHaveText('');
         await expect(page.getByTestId(name).locator('details')).not.toHaveAttribute('open', '');
       });
     }
 
+    // Over half a slide of the narrowest row, so where it lands does not turn on how fast a loaded
+    // engine delivers the moves: a release after a rest goes to the nearest slide.
     for (const [where, by, down] of [
-      ['inside', -120, 0],
-      ['below the scroller', -120, 500],
+      ['inside', -200, 0],
+      ['below the scroller', -200, 500],
       ['outside the window', -2000, 0],
     ] as const) {
       test(`a drag released ${where} scrolls, clicks nothing and ends`, async ({ page }) => {
