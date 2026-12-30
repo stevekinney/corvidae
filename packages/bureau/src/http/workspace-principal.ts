@@ -207,6 +207,7 @@ export type WorkspaceOwnerStanding =
   | { readonly standing: 'gone' }
   | { readonly standing: 'unknown' };
 
+/** Look one owner up: `null` from the directory is `gone`, and anything else unusable is `unknown`. */
 export async function lookUpWorkspaceOwner(
   options: WorkspaceRuntimeAuthority,
   owner: string,

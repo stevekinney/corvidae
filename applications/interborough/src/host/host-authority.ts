@@ -58,8 +58,12 @@ export function hostWorkspaceWithA2a(
       credential.method === 'api-key' && credential.subject === A2A_SUBJECT
         ? local.resolveMembership(credential)
         : configured.resolveMembership(credential),
+    // A directory that cannot look an owner up answers nothing, never `null`: `null` says they are
+    // gone, and the audit log would call them a former member. Every other reader takes both alike.
     resolveOwnerMembership: async (owner) =>
-      (await (owner === serviceOwner ? local : configured).resolveOwnerMembership?.(owner)) ?? null,
+      (await (owner === serviceOwner ? local : configured).resolveOwnerMembership?.(
+        owner,
+      )) as WorkspaceMembership | null,
   };
 }
 
