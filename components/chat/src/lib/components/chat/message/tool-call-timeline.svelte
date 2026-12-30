@@ -11,7 +11,7 @@
 </script>
 
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import {
     drawsWhenFolded,
     hydratedHiddenAttribute,
@@ -546,6 +546,25 @@
   const hiddenWhenClosed = (open: boolean): true | undefined =>
     stateRead ? hydratedHiddenAttribute(open) : undefined;
 
+  // A call that fails into an inspector changes its row from a `<summary>` to a `<button>`, a new
+  // element: the focus that was on the row goes to it. Read before the rows are drawn again.
+  let timeline = $state<HTMLElement>();
+  $effect.pre(() => {
+    void rows.map((row) => row.inspects);
+    const focused = untrack(() => timeline)?.querySelector<HTMLElement>(
+      '[data-cinder-tool-call-row]:focus',
+    );
+    if (!focused) return;
+    const call = focused.dataset['cinderToolCallRow'];
+    void tick().then(() => {
+      if (focused.isConnected) return;
+      const drawn = timeline?.querySelectorAll<HTMLElement>('[data-cinder-tool-call-row]') ?? [];
+      [...drawn]
+        .find((row) => row.dataset['cinderToolCallRow'] === call)
+        ?.focus({ preventScroll: true });
+    });
+  });
+
   function isStructured(value: unknown): boolean {
     return value === null || typeof value === 'object';
   }
@@ -755,6 +774,7 @@
 {/snippet}
 
 <section
+  bind:this={timeline}
   id={`${instanceId}-tool-call-timeline`}
   data-message-id={navigationMessageId}
   class="chat-tool-call-timeline chat-navigation-row"
