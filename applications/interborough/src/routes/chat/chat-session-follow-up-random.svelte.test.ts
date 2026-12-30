@@ -575,12 +575,6 @@ async function play(seed: number, script?: readonly string[]) {
   };
 }
 
-/** Openers count down from `msg-9`. */
-function isLaterOpener(text: string, than: string) {
-  const [later, earlier] = [Number(text.slice(4)), Number(than.slice(4))];
-  return later >= 5 && later < earlier;
-}
-
 /** What a played order left wrong on the page, judged against the thread. */
 function wrongIn(result: Awaited<ReturnType<typeof play>>) {
   const lost = result.sent.filter(
@@ -588,14 +582,15 @@ function wrongIn(result: Awaited<ReturnType<typeof play>>) {
       message.onPage !== 1 ||
       message.inThread > 1 ||
       (message.status !== (message.inThread === 1 ? undefined : 'failed') &&
-        // As on `main`: a later start carries an opener that was not sent into the thread with
-        // it, still marked.
+        // As on `main`: a later start, a new message's or a resent follow-up's, carries an
+        // opener that was not sent into the thread with it, still marked. Openers are `msg-5`
+        // and up.
         !(
           message.status === 'failed' &&
           Number(message.text.slice(4)) >= 5 &&
-          result.threadOrder.some(
-            (row) => row.startsWith('msg') && isLaterOpener(row, message.text),
-          )
+          result.threadOrder
+            .slice(result.threadOrder.indexOf(message.text) + 1)
+            .some((row) => row.startsWith('msg'))
         )),
   );
   const misplaced =
