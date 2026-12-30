@@ -74,6 +74,8 @@ class Bureau {
   rejoins: ((ok: boolean) => void)[] = [];
   /** The messages a start failed to bring to the thread: it never arrived, or found the run busy. */
   unstarted = new Set<string>();
+  /** Messages whose input is refused because the run has ended. */
+  ended = new Set<string>();
   /** Rejoins of the run asked for. */
   joins = 0;
   /** Starts refused for adding nothing. */
@@ -284,7 +286,16 @@ async function play(seed: number, script?: readonly string[]) {
       const sentText = /msg-\d+/.exec(body)![0];
       const answer = Promise.withResolvers<boolean>();
       bureau.receipts.push({ text: sentText, answer: answer.resolve });
-      if (!(await answer.promise)) throw new TypeError('offline');
+      const arrived = await answer.promise;
+      if (bureau.ended.has(sentText)) {
+        const data = { reason: 'session-terminal', weftCode: 'Conflict' };
+        const error = { code: -32_000, message: 'This context has ended', data };
+        return Response.json(
+          { jsonrpc: '2.0', id: (JSON.parse(body) as { id: unknown }).id, error },
+          { status: 409 },
+        );
+      }
+      if (!arrived) throw new TypeError('offline');
     }
     return admitted({ outcome: 'admitted', receipt: { id: 'row', state: 'accepted' }, tasks: [] });
   });
@@ -521,6 +532,16 @@ async function play(seed: number, script?: readonly string[]) {
     for (const receipt of bureau.receipts)
       for (const how of ['accepted', 'lost', 'offline'] as const)
         choices.push([`${how} ${receipt.text}`, () => answer(receipt, how)]);
+    // Written orders only: the input finds its run ended.
+    if (script !== undefined)
+      for (const receipt of bureau.receipts)
+        choices.push([
+          `ended ${receipt.text}`,
+          () => {
+            bureau.ended.add(receipt.text);
+            answer(receipt, 'offline');
+          },
+        ]);
     if (bureau.going) {
       if (bureau.call === undefined) choices.push(['call', () => bureau.callTool()]);
       choices.push(['step', () => bureau.nextStep()], ['step', () => bureau.nextStep()]);
@@ -672,6 +693,12 @@ function reset() {
 
 /** Orders that have each broken one rule, so that they run whatever the seeds draw. */
 const FOUND: [string, string, string[]?][] = [
+  [
+    'an input that finds its run ended goes out as the next turn',
+    // Still being sent at rest: the run of its own has started and not spoken yet.
+    'send ~3, ended msg-0 ~3, finished ~5',
+    ['msg-0 sending'],
+  ],
   [
     'a follow-up the run took while the receipt of its Retry was still owed reads as sent',
     'send ~3, lost msg-0 ~3, retry msg-0 ~3, step ~3, lost msg-0 ~3',

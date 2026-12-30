@@ -565,6 +565,9 @@ export class ChatSessionState {
           );
           return assertRunInputAccepted(result.receipt);
         } catch (error) {
+          // The run ended and the page has not read that yet: nothing took the message, and it
+          // goes as a turn of its own once the end is read.
+          if (forkRefusalReason(error) === 'session-terminal') return undefined;
           if (error instanceof Error) this.#inputFailures.set(error, messageId);
           throw error;
         }
@@ -635,11 +638,16 @@ export class ChatSessionState {
           if (agentNotFound || isNotFound(error)) options.onNotFound?.();
           if (agentNotFound) options.onAgentNotFound?.();
           // The door's own words for that name the thread, by its identifier.
-          const failure = agentNotFound
+          const said = agentNotFound
             ? CHAT_COPY.composer.agentWentAway
             : (runFailureMessage(error, { hadAttachments: this.#turnHadAttachments }) ??
               (error instanceof Error ? error.message : String(error)));
           const refusal = this.#wiring.takeRefusal();
+          // The mount names the thread by its identifier when it only finds it busy.
+          const failure =
+            refusal?.busy === true && said.includes(options.sessionId)
+              ? CHAT_COPY.composer.threadBusy
+              : said;
           // Another window archived the chat: the Archived bar says so once the chat is read
           // again, and the refusal's own words are not shown. The message stays on its row.
           if (isArchivedRefusal(error, refusal)) {

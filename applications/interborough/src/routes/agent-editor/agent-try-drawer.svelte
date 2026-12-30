@@ -109,6 +109,11 @@
   const tools = $derived(new Map(editor.toolChoices.map((tool) => [tool.name, tool])));
 
   /** The name a person reads for the tool a call names. */
+  /** `reason` with a full stop, for the sentence the block says after it. */
+  function asSentence(reason: string): string {
+    return /[.!?…]$/u.test(reason.trimEnd()) ? reason : `${reason.trimEnd()}.`;
+  }
+
   function toolName(name: string): string {
     return toolDisplayName(name, tools.get(name)?.title);
   }
@@ -319,7 +324,7 @@
             {#if chat.failure !== undefined && !chat.streaming}
               <div class="weft-agent-try__failure" data-testid="agent-try-answer-failure">
                 <Alert variant="danger" heading={copy.failureTitle}>
-                  {chat.failure}
+                  {asSentence(chat.failure)}
                   {copy.nothingSaved}
                   {#snippet actions()}
                     <Button

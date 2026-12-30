@@ -590,6 +590,7 @@ export const CHAT_COPY = {
     openModelSettings: 'Open model settings',
     /** What failed when the agent went away while the chat was open; the composer then says why. */
     agentWentAway: 'This message didn’t get an answer because the agent can’t run now.',
+    threadBusy: 'The agent is still busy with another message.',
     /** The confirmation that enables the plugin: what it does to work that is running. */
     enableDialog: {
       title: (plugin: string): string => `Enable the ${plugin} plugin and restart?`,

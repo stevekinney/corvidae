@@ -10,18 +10,26 @@ export const CHATGPT_RUN_FAILURE = {
 export type ChatgptRunFailure = keyof typeof CHATGPT_RUN_FAILURE;
 
 /** Task summaries can hold a serialized AgentRunError. Read only its public message. */
-export function chatgptRunFailure(reason: string | undefined): ChatgptRunFailure | undefined {
-  let message: unknown = reason;
-  if (reason?.startsWith('{')) {
-    try {
-      const envelope: unknown = JSON.parse(reason);
-      if (typeof envelope === 'object' && envelope !== null && 'message' in envelope) {
-        message = envelope.message;
-      }
-    } catch {
-      return undefined;
-    }
+export function messageOfRunReason(reason: string): string {
+  if (!reason.startsWith('{')) return reason;
+  try {
+    const envelope: unknown = JSON.parse(reason);
+    if (
+      typeof envelope === 'object' &&
+      envelope !== null &&
+      'message' in envelope &&
+      typeof envelope.message === 'string' &&
+      envelope.message !== ''
+    )
+      return envelope.message;
+  } catch {
+    // Not an envelope: the words are the run's own.
   }
+  return reason;
+}
+
+export function chatgptRunFailure(reason: string | undefined): ChatgptRunFailure | undefined {
+  const message = reason === undefined ? undefined : messageOfRunReason(reason);
   if (message === CHATGPT_RUN_FAILURE['usage-limit']) return 'usage-limit';
   if (message === CHATGPT_RUN_FAILURE['not-eligible']) return 'not-eligible';
   if (message === CHATGPT_RUN_FAILURE['sign-in-again']) return 'sign-in-again';
