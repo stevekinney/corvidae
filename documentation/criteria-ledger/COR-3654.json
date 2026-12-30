@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3654",
+  "branch": "steve/cor-3654-unhydrated-menus",
+  "checkedAt": "043c581fc2bc8324e5cb3888814b09234863f43c",
+  "briefVersion": "34d807456095",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-menus.playwright.ts; on main source the menus are not found; 63 passed, exit 0, Sprite at 0dfb0cc847"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-menus.playwright.ts at 320 and 1280, ltr and rtl; 63 passed, exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-menus.playwright.ts hydration cases; 63 passed, exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-menus.playwright.ts served and hydrated aria-expanded; exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-menus.playwright.ts stubs showPopover and anchoring; dropdown-styles.test.ts 15 pass, exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "citation-server-markup.integration.test.ts exit 0; fails with node_invalid_placement_ssr when the wrapper is a div"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "exemptions removed; unhydrated-contract integration exit 0, browser contract within 944 passed"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "meta reasons and README sections for ContextMenu, HoverCard, Backdrop, Modal, Drawer"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "OVERLAY-POLICY.md SSR rule"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "pull request body: 63,394/1,851 before, 200,164/5,186 after (raw/gzip bytes)"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "no existing test case edited; package tests of the nine named components exit 0"
+    }
+  ]
+}
