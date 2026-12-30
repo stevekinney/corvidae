@@ -1,7 +1,7 @@
 {
   "issue": "COR-3700",
   "branch": "steve/cor-3700-codex-file-changes",
-  "checkedAt": "67e94cebb6627ef17718d3c26be778b79133e86e",
+  "checkedAt": "3ee891e3bf5e8ff7bcb527a6cdbcabcda7a7c805",
   "briefVersion": "b432dac4e813",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "packages/operative-codex/src/file-change-approvals.test.ts, \"commands only: changes that are asked about\": paths outside by \"..\", by a link and by a link that leads nowhere, and .git, .codex and .agents at any depth, in any case and behind a link; \"the protected names were compared with this release of Codex\" holds the pinned version"
+      "evidence": "packages/operative-codex/src/file-change-approvals.test.ts, \"commands only: changes that are asked about\": paths outside by \"..\", by a link and by a link that leads nowhere, and .git, .codex, .agents and .aws at any depth, in any case and behind a link; \"the protected names were compared with this release of Codex\" holds the pinned version"
     },
     {
       "id": "AC3",
