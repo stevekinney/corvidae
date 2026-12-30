@@ -172,11 +172,12 @@ export function askingToolbox(
   }) as unknown as Toolbox;
 }
 
-/** Charges once in each turn, under a call id of its own, then ends the turn. */
+/** Charges once for each message, under a call id of its own, and ends the turn on a call's outcome. */
 export function chargesOnce(): GenerateFunction {
   let calls = 0;
-  return async ({ step }) => {
-    if (step > 0) return { content: 'Done.', toolCalls: [] };
+  return async ({ step, conversation }) => {
+    const answersCall = conversation.getMessages().at(-1)?.role === 'tool-result';
+    if (step > 0 || answersCall) return { content: 'Done.', toolCalls: [] };
     calls += 1;
     return {
       content: 'Asking first.',

@@ -2,188 +2,49 @@
  * What an A2A caller sees of its task while someone else decides an approval in it: the task is
  * working. A question the agent asks is still the caller's to answer.
  */
-import type { AuthenticatedPrincipal } from '@lostgradient/backchannel';
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
-import { type GenerateFunction, stopWhen } from '@lostgradient/operative';
+import { stopWhen } from '@lostgradient/operative';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
-import { afterEach, describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'bun:test';
 
-import type { AgentDefinitions } from '../agent-catalog.ts';
 import type { ApprovalAuthority } from '../approval-authority.ts';
-import type { Bureau } from '../bureau-types/facade.ts';
 import { digestCommandPayload } from '../command-ledger.ts';
 import { INTERACTIVE_SURFACE_CONTRACT_VERSION } from '../interactive-surface/types.ts';
 import { createTasksRespondLedger } from '../run-request-validation.ts';
 import { TASKS_RESPOND_OPERATION_VERSION } from '../tasks/respond-to-task.ts';
-import { createSqliteStorageFixture } from '../test/storage-fixtures.ts';
 import {
-  apiKey,
   approvalOf,
-  type ApprovalWorld,
-  type ApprovalWorldOptions,
   askForChild,
   askingToolbox,
   chargesOnce,
   chargeTool,
-  createApprovalWorld,
   DAY,
   dayForKeyRuns,
   decide,
   person,
-  serveCallers,
 } from '../testing/expired-reviews.test-support.ts';
 import { A2UI_EXTENSION_URI } from '../a2ui/catalogs.ts';
+import {
+  asksFirst,
+  CANCELED,
+  charge,
+  cleanups,
+  COMPLETED,
+  expectNoCall,
+  heldTask,
+  INPUT_REQUIRED,
+  type Json,
+  message,
+  openServed as serve,
+  question,
+  readTask,
+  type Served,
+  statesOf,
+  WORKING,
+} from './a2a-approval.test-support.ts';
 import { COMMAND_RECEIPTS_EXTENSION_URI } from './a2a-command-receipts.ts';
 import { call as callPush, openPushBureau, webhook } from './a2a-push.test-support.ts';
-
-// A JSON-RPC body read back from the wire: each test asserts the shape it needs.
-type Json = any;
-
-const WORKING = 'TASK_STATE_WORKING';
-const INPUT_REQUIRED = 'TASK_STATE_INPUT_REQUIRED';
-const CANCELED = 'TASK_STATE_CANCELED';
-const COMPLETED = 'TASK_STATE_COMPLETED';
-
-const cleanups: Array<() => Promise<void> | void> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
-});
-
-const question = (signalName = 'which') => ({
-  id: `ask-${signalName}`,
-  name: 'requestHumanInput',
-  arguments: { signalName, prompt: 'Which card?' },
-});
-const charge = { id: 'charge-1', name: 'charge-card', arguments: { cents: 4242 } };
-
-/** Asks a question, then ends the turn with the answer it was given. */
-function asksFirst(): GenerateFunction {
-  let calls = 0;
-  return async () => {
-    calls += 1;
-    return calls === 1
-      ? { content: '', toolCalls: [question()] }
-      : { content: 'Done.', toolCalls: [] };
-  };
-}
-
-interface Served {
-  readonly world: ApprovalWorld;
-  readonly bureau: Bureau<AgentDefinitions>;
-  /** One A2A method, as the key. */
-  rpc(method: string, params: Json, headers?: Record<string, string>): Promise<Json>;
-  /** Sends a message and answers with its task at once. */
-  start(text?: string, headers?: Record<string, string>): Promise<Json>;
-  /** Every `result` a stream sends, collected as they come. */
-  follow(method: string, params: Json, headers?: Record<string, string>): Promise<Json[]>;
-}
-
-let messages = 0;
-const message = (text: string, extra: Json = {}): Json => {
-  messages += 1;
-  return { messageId: `held-${messages}`, role: 'ROLE_USER', parts: [{ text }], ...extra };
-};
-
-async function serve(
-  options: ApprovalWorldOptions & { readonly durableHistory?: boolean } = {},
-): Promise<Served> {
-  const { durableHistory = true, ...rest } = options;
-  const fixture = durableHistory
-    ? createSqliteStorageFixture({ runtime: createDefaultRuntimeServices() })
-    : undefined;
-  if (fixture !== undefined) cleanups.push(() => fixture.dispose());
-  const world = await createApprovalWorld({
-    authority: dayForKeyRuns,
-    ...(fixture === undefined ? {} : { storage: fixture.storage }),
-    ...rest,
-  });
-  cleanups.push(() => world.dispose());
-  const bureau = await world.open();
-  const { post } = serveCallers(
-    bureau,
-    { key: apiKey as AuthenticatedPrincipal },
-    { publicUrl: 'http://localhost', a2aAgents: [world.agentName] },
-  );
-  const request = (method: string, params: Json, headers: Record<string, string> = {}) =>
-    post(
-      'key',
-      `/a2a/${world.agentName}`,
-      { jsonrpc: '2.0', id: 1, method, params },
-      { 'A2A-Version': '1.0', ...headers },
-    );
-  const rpc = async (method: string, params: Json, headers?: Record<string, string>) => {
-    const response = await request(method, params, headers);
-    return response.json();
-  };
-  return {
-    world,
-    bureau,
-    rpc,
-    start: async (text = 'Charge it', headers) => {
-      const sent: Json = await rpc(
-        'SendMessage',
-        { message: message(text), configuration: { returnImmediately: true } },
-        headers,
-      );
-      return sent.result.task;
-    },
-    follow: async (method, params, headers) => {
-      const response = await request(method, params, headers);
-      const reader = (response.body as ReadableStream<Uint8Array>).getReader();
-      cleanups.push(() => reader.cancel().catch(() => undefined));
-      const results: Json[] = [];
-      void (async () => {
-        const decoder = new TextDecoder();
-        let buffered = '';
-        for (;;) {
-          const chunk = await reader.read();
-          if (chunk.done) return;
-          buffered += decoder.decode(chunk.value, { stream: true });
-          const frames = buffered.split('\n\n');
-          buffered = frames.pop() ?? '';
-          for (const frame of frames) {
-            const data = frame.split('\n').find((line) => line.startsWith('data:'));
-            if (data !== undefined) results.push(JSON.parse(data.slice(5)).result ?? {});
-          }
-        }
-      })().catch(() => undefined);
-      return results;
-    },
-  };
-}
-
-/** The state each streamed event says the task is in, artifacts left out. */
-const statesOf = (results: readonly Json[]): string[] =>
-  results
-    .map((result) => result.task?.status?.state ?? result.statusUpdate?.status?.state)
-    .filter((state) => state !== undefined);
-
-/** Nothing the caller reads names the approval, its call or its tool. */
-function expectNoCall(value: unknown): void {
-  const text = JSON.stringify(value);
-  for (const name of ['charge-card', 'charge-1', 'approval:', 'codex-1', 'Operator approval']) {
-    expect(text).not.toContain(name);
-  }
-}
-
-async function readTask(
-  served: Served,
-  id: string,
-  headers?: Record<string, string>,
-): Promise<Json> {
-  const answer = await served.rpc('GetTask', { id }, headers);
-  return answer.result;
-}
-
-/** A task held by its tool approval. */
-async function heldTask(
-  served: Served,
-): Promise<{ id: string; contextId: string; review: string }> {
-  const task = await served.start();
-  const review = await approvalOf(served.bureau, task.id);
-  return { id: task.id, contextId: task.contextId, review: review.id };
-}
 
 describe('a task an approval holds', () => {
   it('reads as working, with no message, wherever the caller reads it', async () => {
