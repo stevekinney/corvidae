@@ -103,6 +103,21 @@ for (const [name, files, styles, reference] of [
     "https://example.test/b.png",
   ],
   [
+    "the given styles name a remote image in an image set",
+    { "page.ts": "" },
+    `a { background-image: image-set("https://example.test/d.png" 1x); }`,
+    "https://example.test/d.png",
+  ],
+  [
+    "a stylesheet names a remote image in an image set",
+    {
+      "page.ts": `import "./page.css";\n`,
+      "page.css": `a { background-image: image-set(linear-gradient(red, rgb(0 0 0)) 1x, "https://example.test/e.png" 2x); }\n`,
+    },
+    "",
+    "https://example.test/e.png",
+  ],
+  [
     "the given styles import a stylesheet",
     { "page.ts": "" },
     `@import "https://example.test/c.css";`,
@@ -122,7 +137,7 @@ for (const [name, files, styles, reference] of [
 }
 
 test("accepts references that stay inside the document", async () => {
-  const inside = `/* url(https://example.test/a.png) */ a { mask: url(#mask); background: url( "data:image/png;base64,AA==" ); content: "url(https://example.test/b.png)"; }`;
+  const inside = `/* url(https://example.test/a.png) */ a { mask: url(#mask); background: url( "data:image/png;base64,AA==" ); content: "url(https://example.test/b.png)"; } b { background: image-set("data:image/png;base64,AA==" type("image/png") 1x); }`;
   const directory = await fixture({
     "page.ts": `import "./page.css";\n`,
     "page.css": inside,
@@ -148,6 +163,32 @@ test("an escaped comment opener keeps the script valid", async () => {
   const scope: { found?: unknown } = {};
   new Function("globalThis", script)(scope);
   expect(scope.found).toEqual([true, "<!--"]);
+});
+
+test("lists a file that was removed while the build ran", async () => {
+  const directory = await fixture({
+    "page.ts": `import { label } from "./label.ts";\ndocument.title = label;\n`,
+    "label.ts": `export const label = "gone";\n`,
+  });
+  const label = join(directory, "label.ts");
+  const { html, inputs } = await buildInlinePage({
+    entry: join(directory, "page.ts"),
+    title: "Fixture",
+    plugins: [
+      {
+        name: "remove-after-reading",
+        setup(build) {
+          build.onLoad({ filter: /label\.ts$/ }, async ({ path }) => {
+            const contents = await Bun.file(path).text();
+            await rm(path);
+            return { contents, loader: "ts" };
+          });
+        },
+      },
+    ],
+  });
+  expect(html).toContain("gone");
+  expect(inputs).toContain(label);
 });
 
 test("reports a build that fails", async () => {

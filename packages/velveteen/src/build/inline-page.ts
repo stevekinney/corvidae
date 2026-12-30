@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 /** What {@link buildInlinePage} is given. */
@@ -23,7 +22,10 @@ export type InlinePage = {
   readonly html: string;
   /** `sha256:` and the 64 hex digits of the digest of `html` as UTF-8. */
   readonly contentDigest: string;
-  /** The absolute path of every file on disk the build read. */
+  /**
+   * The absolute path of every file the build read. A module that a plugin other than Velveteen's
+   * compiler made up is listed under the path the plugin gave it.
+   */
   readonly inputs: readonly string[];
 };
 
@@ -47,12 +49,31 @@ export async function buildInlinePage(
   const escapeText = (text: string) =>
     text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 
-  // Comments and strings match first, so a `url(` inside one is not taken for a reference.
-  const styleToken =
-    /\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|@import\b[^;]*|url\(\s*["']?(?!["'\s#]|data:)[^)]*\)?/gi;
-  const styleReferences = [...(options.styles ?? "").matchAll(styleToken)]
-    .map(([token]) => token)
-    .filter((token) => /^(?:@import|url\()/i.test(token));
+  // What a stylesheet would load. A string is only text unless it is an argument of `image-set()`
+  // or `src()`, so the open functions are tracked while the comments and strings are stepped over.
+  const styleReferences = (css: string) => {
+    const token =
+      /\/\*[\s\S]*?\*\/|("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')|(@import\b[^;]*)|url\(\s*("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|[^)]*)\s*\)|([\w-]*)\(|(\))/gi;
+    const functions: string[] = [];
+    const found: string[] = [];
+    for (const [, string, atImport, url, opened, closed] of css.matchAll(
+      token,
+    )) {
+      if (opened !== undefined) functions.push(opened.toLowerCase());
+      else if (closed !== undefined) functions.pop();
+      else if (atImport !== undefined) found.push(atImport);
+      else if (url !== undefined) found.push(url);
+      else if (
+        string !== undefined &&
+        /^(?:(?:-webkit-)?image-set|src)$/.test(functions.at(-1) ?? "")
+      )
+        found.push(string);
+    }
+    return found
+      .map((reference) => reference.trim().replace(/^(["'])([\s\S]*)\1$/, "$2"))
+      .filter((reference) => reference !== "");
+  };
+  const loads = (reference: string) => !/^\s*(?:data:|#)/i.test(reference);
 
   const result = await Bun.build({
     entrypoints: [options.entry],
@@ -68,16 +89,6 @@ export async function buildInlinePage(
     throw new AggregateError(
       result.logs,
       `The ${options.title} page did not build`,
-    );
-  }
-  const references = Object.values(result.metafile?.inputs ?? {})
-    .flatMap((input) => input.imports)
-    .filter(({ external, path }) => external && !/^(?:data:|#)/i.test(path))
-    .map(({ path }) => path);
-  references.push(...styleReferences);
-  if (references.length > 0) {
-    throw new Error(
-      `The ${options.title} page loads something from outside itself: ${references.join(", ")}`,
     );
   }
   const scripts = result.outputs.filter(
@@ -105,14 +116,29 @@ export async function buildInlinePage(
   const styles = [...builtStyles, options.styles ?? ""]
     .filter((css) => css !== "")
     .join("\n");
+  const references = new Set(
+    [
+      ...Object.values(result.metafile?.inputs ?? {})
+        .flatMap((input) => input.imports)
+        .filter(({ external }) => external)
+        .map(({ path }) => path),
+      ...styleReferences(styles),
+    ].filter(loads),
+  );
+  if (references.size > 0) {
+    throw new Error(
+      `The ${options.title} page loads something from outside itself: ${[...references].join(", ")}`,
+    );
+  }
   const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeText(options.title)}</title><style>${inlineStyle(styles)}</style><div id="root"></div><script type="module">${inlineScript(code)}</script>`;
   return {
     html,
     contentDigest: `sha256:${createHash("sha256").update(html).digest("hex")}`,
-    // The metafile names inputs relative to the working directory the build ran in, and names the
-    // modules a plugin made up, such as a component's extracted styles, which are not on disk.
+    // The metafile names inputs relative to the working directory the build ran in. Velveteen's
+    // compiler names a component's extracted styles as a file beside it, which is never on disk. A
+    // real file stays listed even if it was removed while the build ran, so a cache can tell.
     inputs: Object.keys(result.metafile?.inputs ?? {})
-      .map((path) => resolve(path))
-      .filter((path) => existsSync(path)),
+      .filter((path) => !path.endsWith(".svelte.velveteen.css"))
+      .map((path) => resolve(path)),
   };
 }
