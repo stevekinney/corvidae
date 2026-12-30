@@ -178,6 +178,26 @@ async function places(page: Page) {
   };
 }
 
+/**
+ * Scrolls the transcript with the wheel, as a person does, until the run's header is just inside
+ * it, so what they read from there down is on the screen.
+ */
+async function readFromRun(page: Page): Promise<void> {
+  const timeline = page.locator('.chat-timeline');
+  const offset = async () => {
+    const [header, box] = await Promise.all([
+      fold(page, 'run').trigger.boundingBox(),
+      timeline.boundingBox(),
+    ]);
+    return { distance: Math.round(header!.y - box!.y - 8), box: box! };
+  };
+  const { distance, box } = await offset();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, distance);
+  await expect.poll(async () => Math.abs((await offset()).distance)).toBeLessThanOrEqual(1);
+  await nextFrames(page);
+}
+
 for (const javaScriptEnabled of [false, true]) {
   test.describe(`unhydrated, JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, () => {
     test.use({ javaScriptEnabled, viewport: VIEWPORT });
@@ -329,12 +349,14 @@ test.describe('through hydration', () => {
         if (hydratedFirst) await server.hydrate();
         for (const name of ['run', 'call', 'list'] as const) await fold(page, name).trigger.click();
         await page.mouse.move(0, 0);
-        const before = await places(page);
         if (!hydratedFirst) {
+          const opened = await places(page);
           // Calls that reached the page before the script did.
           await server.hydrate(2);
-          expect(await places(page)).toEqual(before);
+          expect(await places(page)).toEqual(opened);
         }
+        await readFromRun(page);
+        const before = await places(page);
         const steps: [keyof Calls, ...string[]][] = [
           // The list's own tool again, which grows the open list.
           ['add', 'read-4', 'success', 'read_file'],
