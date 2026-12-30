@@ -1,7 +1,7 @@
 {
   "issue": "COR-3669",
   "branch": "steve/cor-3669-worker-model-step",
-  "checkedAt": "fc57ca059e31324c456667b7dd2f139e07afdf96",
+  "checkedAt": "5125d2e5481b573d5348deb31e45b1510c00dc86",
   "briefVersion": "4cffcb30e329",
   "status": "READY",
   "criteria": [
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "worker-model-step.test.ts, \"before a dispatch\", one test per row, and worker-model-step-endings.test.ts, \"each check before a step is sent\" and \"a run that an API key or an A2A caller sets off\", exit 0"
+      "evidence": "worker-model-step.test.ts, \"before a dispatch\", one test per row, and worker-model-step-endings.test.ts, \"each check before a step is sent\" and \"a run that an API key or an A2A caller sets off\", and worker-model-step-shapers.test.ts, whose work is sent on a one-person install and with members, exit 0"
     },
     {
       "id": "AC4",
