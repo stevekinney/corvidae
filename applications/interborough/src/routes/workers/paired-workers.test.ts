@@ -582,6 +582,25 @@ describe('a paired Worker that is running', () => {
       expect(window.history.length).toBe(entries);
     });
 
+    test('it keeps the entry a Back has reached before the router has followed', async () => {
+      const page = await alone([enrolled({ presence: draining })], [session]);
+      const open = () =>
+        within(page.section).getByRole('button', {
+          name: `Open deployment, Studio laptop, ${FIRST}`,
+        });
+      await fireEvent.click(open());
+      await settle();
+      const opened = window.location.href;
+      // As during a Back: the browser is there, and the router still has the address it left.
+      window.history.replaceState(null, '', '/health/workers');
+      expect(router.search.get('deployment')).toBe(ITS_DEPLOYMENT);
+      const entries = window.history.length;
+      await fireEvent.click(open());
+      await settle();
+      expect(window.location.href).toBe(opened);
+      expect(window.history.length).toBe(entries + 1);
+    });
+
     test('someone who may not operate it is offered neither, and may still look', async () => {
       const page = await alone([enrolled({ presence: draining })], [session], '?tab=deployments');
       page.store.denyScope('system:admin');
