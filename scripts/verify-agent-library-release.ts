@@ -1288,6 +1288,7 @@ try {
       import { strictEqual } from 'node:assert';
       import { join } from 'node:path';
       import { buildProduction } from '@lostgradient/velveteen/build';
+      import { buildInlinePage } from '@lostgradient/velveteen/build/inline-page';
       import { createSveltePlugin } from '@lostgradient/velveteen/compiler';
       import { createApplication } from '@lostgradient/velveteen/server';
 
@@ -1317,6 +1318,13 @@ try {
       if (!entry) throw new Error('The server entry was not emitted');
       const { rendered } = await import(entry.path);
       strictEqual(rendered.body.includes('Count: 3'), true);
+      const inline = await buildInlinePage({
+        entry: join(root, 'src/client.ts'),
+        title: 'Installed page',
+        plugins: [createSveltePlugin({ css: 'external', hmr: false })],
+      });
+      strictEqual(inline.html.includes('Count: '), true);
+      strictEqual(/<link\\b|<script[^>]*\\ssrc=/.test(inline.html), false);
 
       const generation = await buildProduction({
         projectDirectory: root,
