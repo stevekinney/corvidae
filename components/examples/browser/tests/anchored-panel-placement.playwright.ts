@@ -648,12 +648,21 @@ for (const [surface, width, height] of [
     });
     const query = { kind: 'combobox', surface, align: 'center', placement: 'bottom' } as const;
     await openPanel(page, width, query, height);
-    for (const key of 'Option number 12') {
-      await page.keyboard.type(key);
-      await page.evaluate(async () => {
+    const settle = () =>
+      page.evaluate(async () => {
         for (let frame = 0; frame < 6; frame += 1) await new Promise(requestAnimationFrame);
       });
+    await settle();
+    // Each letter narrows the list; clearing brings all of it back.
+    for (const key of 'Option number 12') {
+      await page.keyboard.type(key);
+      await settle();
     }
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Backspace');
+    await settle();
+    await page.keyboard.type('Op');
+    await settle();
     expect(
       await page.evaluate(() => (window as unknown as { errorMessages: string[] }).errorMessages),
     ).toEqual([]);
