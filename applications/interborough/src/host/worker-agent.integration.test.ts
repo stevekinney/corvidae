@@ -59,12 +59,13 @@ const ran = await outcomeOf(async () => {
     await during('a chat', async () => {
       throughMessageId = await chat('kept');
     });
-    await during('a try', async () => {
+    const tryOnce = async () => {
       const { result, error } = await world.try('local', definition);
       expect(error).toBeUndefined();
       const run = await world.host().bureau.tasks.wait(result.taskId);
       expect(run?.result).toMatchObject({ content: ANSWER });
-    });
+    };
+    await during('a try', tryOnce);
 
     // One saved and one tried agent wait for the Worker while the host stops and starts.
     await running.kill();
@@ -81,13 +82,15 @@ const ran = await outcomeOf(async () => {
       return runs.every((run) => run?.status === 'working');
     });
     await world.restart();
-    await during('two runs begun before a restart', async () => {
+    // An unsaved agent lives in memory, so its run ends with the host and asks for nothing.
+    await during('a run and a try begun before a restart', async () => {
       await first.run();
-      for (const id of [taskId, saved.id]) {
-        const run = await world.host().bureau.tasks.wait(id);
-        expect(run?.result).toMatchObject({ content: ANSWER });
-      }
+      const run = await world.host().bureau.tasks.wait(saved.id);
+      expect(run?.result).toMatchObject({ content: ANSWER });
+      const ended = await world.host().bureau.tasks.get(taskId);
+      expect(ended?.status).toBe('failed');
     });
+    await during('a try after a restart', () => tryOnce());
 
     await during('a new chat after a restart', () => chat('new'));
     await during('the chat, resumed', () => chat('kept'));
@@ -120,7 +123,8 @@ test('a saved agent runs on its Worker alone, once each time, with no tool offer
   expect(counted).toEqual({
     'a chat': 1,
     'a try': 1,
-    'two runs begun before a restart': 2,
+    'a run and a try begun before a restart': 1,
+    'a try after a restart': 1,
     'a new chat after a restart': 1,
     'the chat, resumed': 1,
     'a fork of the chat': 1,
