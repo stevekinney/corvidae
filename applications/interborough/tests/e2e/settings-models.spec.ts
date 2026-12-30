@@ -430,7 +430,7 @@ test.describe('Settings › Models, provider connected', () => {
     await expect(fallback).toContainText(
       MODELS_COPY.decisions.fallbackModel.unusable('Jev, TypeSafe'),
     );
-    await expect(fallback.getByRole('combobox')).toContainText('Jev, TypeSafe');
+    await expect(fallback.getByRole('combobox')).toContainText('Jev TypeSafe');
     await expect(fallback.locator('[aria-invalid="true"]')).toHaveCount(0);
     await checkA11y('settings models, fallback model unusable, at 1280px');
     await captureAtEveryWidth(page, 'fallback-unusable');

@@ -81,6 +81,9 @@ An application now answers at one public origin, checks every write, renders unm
 - **Mounts**: a group's `start` and a function mount receive `{ publicOrigin, mountPath }` instead of the base path string. `mountPath` is the mount's full path.
 - **`waitUntil`**: `RequestEvent` and `FetchArrival` require it. Code that builds either by hand adds one.
 - **Prerendering**: `prerender`'s `origin` must be HTTPS or loopback, and defaults to `https://velveteen.invalid`.
+- **Navigating while a Back or Forward is loading**: a new entry follows the one the browser reached, and `goto` with `replace: true` still replaces the one it reached. With `shallow: true` as well, `goto` now adds an entry after the one reached, unless the address is the same. The entries ahead are then gone, as after any new entry. Before, it overwrote the entry reached and kept those ahead.
+- **Focus after a Back or Forward**: what a person moved the focus to while the page loaded now keeps it. Otherwise the focus is still reset.
+- **Back from a shallow entry after a reload**: the page stays and loads nothing, as it already did without a reload.
 - **`velveteen dev`**: visited at `http://localhost:<port>`, and replaces `PUBLIC_ORIGIN` from `vars` and `.dev.vars`.
 
 ## Private routes
@@ -194,6 +197,24 @@ The option adds a browser graph analysis pass. Use it for features rendered on d
 ## Document template
 
 `createApplication` and prerendering accept a `template` string for the HTML document. The first `%sveltekit.head%` in it becomes the rendered head and stylesheet links, and the first `%sveltekit.body%` becomes the application element and its scripts. Keep both. Without a `template`, the document sets `lang="en"`, a UTF-8 `charset` and a `width=device-width, initial-scale=1` viewport, so supply your own for another language.
+
+## Self-contained pages
+
+`buildInlinePage` from `@lostgradient/velveteen/build/inline-page` bundles a browser entry into one HTML document with its script and styles inline, such as the page of an MCP App, which a host shows under a policy that lets it load nothing.
+
+```ts
+import { buildInlinePage } from "@lostgradient/velveteen/build/inline-page";
+import { createSveltePlugin } from "@lostgradient/velveteen/compiler";
+
+const { html, contentDigest, inputs } = await buildInlinePage({
+  entry: new URL("./round-card.ts", import.meta.url).pathname,
+  title: "Round",
+  styles: "body { margin: 0; }",
+  plugins: [createSveltePlugin({ css: "external", hmr: false })],
+});
+```
+
+The entry mounts itself into `#root`. `contentDigest` is `sha256:` and the digest of `html`, and `inputs` lists every file the build read. The build fails when it makes more than one script or any other file, such as an imported image, and when the page would load something from outside itself, such as a remote font. A `data:` URL is fine. The module imports no Svelte compiler, so pass one as a plugin when the entry imports a component.
 
 ## Page metadata
 

@@ -21,6 +21,10 @@ declare global {
     invalidateAll(): Promise<void>;
     dispose(): Promise<void>;
   };
+  /** Stands in for the client's `fetch` option. */
+  var lifecycleFetch: typeof fetch | undefined;
+  /** Runs inside the universal load of a chat page. */
+  var lifecycleLoad: ((id: string) => Promise<void>) | undefined;
   var lifecycleBlock: boolean;
   var lifecycleBeforeUnload: boolean;
   var lifecycleBeforeAttempts: number;
@@ -478,6 +482,349 @@ for (const mode of ["development", "production"] as const)
         document.querySelector("#lifecycle-pending")?.hasAttribute("hidden"),
       );
       expect(await page.locator("[data-page]").textContent()).toBe("fast");
+    });
+
+    test("after a reload, Back from a shallow entry stays on the page without loading it", async () => {
+      runtime = await startNavigationLifecycleRuntime(mode);
+      browser = await chromium.launch({ headless: true });
+      page = await createPage(browser);
+      const address = `${runtime.basePath}/chat/new`;
+      await page.goto(new URL(address, runtime.server.url).href);
+      await page.waitForFunction(() => Boolean(globalThis.lifecycle));
+      await page.reload();
+      await page.waitForFunction(() => Boolean(globalThis.lifecycle));
+      await page.evaluate(() =>
+        globalThis.lifecycle.goto("/lifecycle-fixture/chat/new?selected=one", {
+          shallow: true,
+        }),
+      );
+      const asked: string[] = [];
+      page.on("request", (request) => asked.push(request.url()));
+      await page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            addEventListener("popstate", resolve, { once: true });
+            history.back();
+          }),
+      );
+      expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(
+        address,
+      );
+      expect(asked).toEqual([]);
+    });
+
+    describe("while a Back or Forward is still loading", () => {
+      /** The address of a chat page, or of the page a path such as `form/a` names. */
+      const chat = (id: string) =>
+        `/lifecycle-fixture/${id.includes("/") ? id : `chat/${id}`}`;
+
+      /** A page whose entries are `ids`, at the last of them. */
+      async function visit(ids: string[]) {
+        page = await createPage(browser!);
+        await page.goto(new URL(chat(ids[0]!), runtime!.server.url).href);
+        await page.waitForFunction(() => Boolean(globalThis.lifecycle));
+        for (const id of ids.slice(1))
+          await page.evaluate(
+            (url) => globalThis.lifecycle.goto(url),
+            chat(id),
+          );
+        return page;
+      }
+      /** Goes back or forward to `id`, and answers once its data is asked for. */
+      async function hold(target: Page, step: -1 | 1, id: string) {
+        const asked = Promise.withResolvers<void>();
+        const release = Promise.withResolvers<void>();
+        await target.route(`**${chat(id)}`, async (route) => {
+          asked.resolve();
+          await release.promise;
+          await route.fallback();
+        });
+        await target.evaluate((by) => history.go(by), step);
+        await asked.promise;
+        return async () => {
+          release.resolve();
+          await target.unroute(`**${chat(id)}`);
+        };
+      }
+      /** The address, the page shown and the position in the history. */
+      const standing = (target: Page) =>
+        target.evaluate(() => ({
+          address: location.pathname + location.search,
+          shown: document.querySelector("[data-page]")?.textContent,
+          index: history.state.__velveteen.index,
+        }));
+      async function step(target: Page, by: -1 | 1, shown: string) {
+        await target.evaluate((distance) => history.go(distance), by);
+        await target.waitForFunction(
+          (id) => document.querySelector("[data-page]")?.textContent === id,
+          shown,
+        );
+      }
+      /** Does `act`, and answers once one more navigation has finished. */
+      async function finish(target: Page, act: () => Promise<unknown>) {
+        const count = () =>
+          (globalThis.lifecycleEvents ?? []).filter(
+            ({ stage }) => stage === "after",
+          ).length;
+        const before = await target.evaluate(count);
+        await act();
+        await target.waitForFunction(
+          (previous) =>
+            globalThis.lifecycleEvents.filter(({ stage }) => stage === "after")
+              .length > previous,
+          before,
+        );
+      }
+
+      test("the next navigation wins, and only a full replacement takes the entry that was reached", async () => {
+        runtime = await startNavigationLifecycleRuntime(mode);
+        browser = await chromium.launch({ headless: true });
+        const next = [
+          { options: { shallow: true }, address: chat("next") },
+          { options: { shallow: true, replace: true }, address: chat("next") },
+          { options: {}, address: chat("next") },
+          { options: { replace: true }, address: chat("next"), replaces: true },
+          { options: "link", address: chat("link") },
+        ] as const;
+        for (const direction of ["back", "forward"] as const)
+          for (const { options, address, ...rest } of next) {
+            const replaces = "replaces" in rest;
+            const target = await visit(["first", "second", "third"]);
+            const back = direction === "back";
+            if (!back) await step(target, -1, "second");
+            const left = back ? "third" : "second";
+            const reached = back ? "second" : "third";
+            const letGo = await hold(target, back ? -1 : 1, reached);
+            if (options === "link") {
+              await target.locator("#lifecycle-link").click();
+              await target.waitForFunction(
+                () =>
+                  document.querySelector("[data-page]")?.textContent === "link",
+              );
+            } else
+              await target.evaluate(
+                ([url, settings]) => globalThis.lifecycle.goto(url, settings),
+                [address, options] as const,
+              );
+            await letGo();
+            const shallow = options !== "link" && "shallow" in options;
+            const name = `${direction}, then ${JSON.stringify(options)}`;
+            expect({ name, ...(await standing(target)) }).toEqual({
+              name,
+              address,
+              shown: shallow ? left : address.split("/").at(-1)!,
+              index: (back ? 1 : 2) + (replaces ? 0 : 1),
+            });
+            const before = replaces ? (back ? "first" : "second") : reached;
+            await step(target, -1, before);
+            expect({ name, ...(await standing(target)) }).toEqual({
+              name,
+              address: chat(before),
+              shown: before,
+              index: (back ? 1 : 2) - (replaces ? 1 : 0),
+            });
+            await target.close();
+          }
+      });
+
+      for (const from of ["the client's fetch", "a universal load"] as const)
+        test(`a sign-in redirect from ${from} leaves Back a way to the first page`, async () => {
+          runtime = await startNavigationLifecycleRuntime(mode);
+          browser = await chromium.launch({ headless: true });
+          const target = await visit(["start", "a", "b", "public"]);
+          await target.evaluate(
+            ([inFetch, signIn]) => {
+              const redirect = () =>
+                globalThis.lifecycle.goto(signIn, { replace: true });
+              if (inFetch)
+                globalThis.lifecycleFetch = (async (
+                  input: URL,
+                  init?: RequestInit,
+                ) => {
+                  if (!/\/chat\/[ab]$/.test(input.pathname))
+                    return fetch(input, init);
+                  void redirect();
+                  return new Response(null, { status: 401 });
+                }) as typeof fetch;
+              else
+                globalThis.lifecycleLoad = async (id) => {
+                  if (["a", "b"].includes(id)) await redirect();
+                };
+            },
+            [from === "the client's fetch", chat("sign-in")] as const,
+          );
+          const presses = [];
+          for (let press = 0; press < 3; press++) {
+            await finish(target, () => target.evaluate(() => history.back()));
+            presses.push(await standing(target));
+          }
+          const signIn = { address: chat("sign-in"), shown: "sign-in" };
+          expect(presses).toEqual([
+            { ...signIn, index: 2 },
+            { ...signIn, index: 1 },
+            { address: chat("start"), shown: "start", index: 0 },
+          ]);
+        });
+
+      test("a full replacement keeps the entries ahead, and a shallow one starts from the entry reached", async () => {
+        runtime = await startNavigationLifecycleRuntime(mode);
+        browser = await chromium.launch({ headless: true });
+        for (const shallow of [false, true]) {
+          const target = await visit(["one", "two", "three", "four", "five"]);
+          await step(target, -1, "four");
+          await step(target, -1, "three");
+          const entries = await target.evaluate(() => history.length);
+          const letGo = await hold(target, -1, "two");
+          await target.evaluate(
+            ([url, settings]) => globalThis.lifecycle.goto(url, settings),
+            [chat("next"), { replace: true, shallow }] as const,
+          );
+          await letGo();
+          expect({
+            shallow,
+            ...(await standing(target)),
+            entries: await target.evaluate(() => history.length),
+          }).toEqual({
+            shallow,
+            address: chat("next"),
+            shown: shallow ? "three" : "next",
+            index: shallow ? 2 : 1,
+            entries: shallow ? entries - 2 : entries,
+          });
+          if (!shallow)
+            for (const [ahead, id] of ["three", "four", "five"].entries()) {
+              await step(target, 1, id);
+              expect(await standing(target)).toEqual({
+                address: chat(id),
+                shown: id,
+                index: ahead + 2,
+              });
+            }
+          await target.close();
+        }
+      });
+
+      test("a form submitted to the path that was reached adds no entry", async () => {
+        runtime = await startNavigationLifecycleRuntime(mode);
+        browser = await chromium.launch({ headless: true });
+        const target = await visit(["z", "form/a", "form/a?view=wide"]);
+        const letGo = await hold(target, -1, "form/a");
+        await finish(target, () =>
+          target.getByRole("button", { name: "Save" }).click(),
+        );
+        await letGo();
+        expect(await standing(target)).toEqual({
+          address: chat("form/a"),
+          shown: "a",
+          index: 1,
+        });
+        await step(target, -1, "z");
+        expect((await standing(target)).index).toBe(0);
+      });
+
+      test("a replacement at the address that was reached adds no entry", async () => {
+        runtime = await startNavigationLifecycleRuntime(mode);
+        browser = await chromium.launch({ headless: true });
+        const target = await visit(["first", "second", "third"]);
+        const letGo = await hold(target, -1, "second");
+        await target.evaluate(
+          (url) =>
+            globalThis.lifecycle.goto(url, { shallow: true, replace: true }),
+          chat("second"),
+        );
+        await letGo();
+        expect(await standing(target)).toEqual({
+          address: chat("second"),
+          shown: "third",
+          index: 1,
+        });
+        await step(target, -1, "first");
+      });
+
+      test("another Back wins, and one that is canceled returns to where the browser was", async () => {
+        runtime = await startNavigationLifecycleRuntime(mode);
+        browser = await chromium.launch({ headless: true });
+        const again = await visit(["first", "second", "third"]);
+        let letGo = await hold(again, -1, "second");
+        await step(again, -1, "first");
+        await letGo();
+        expect(await standing(again)).toEqual({
+          address: chat("first"),
+          shown: "first",
+          index: 0,
+        });
+        await again.close();
+
+        const target = await visit(["first", "second", "third"]);
+        const canceledBack = async () => {
+          await target.evaluate(() => {
+            globalThis.lifecycleBlock = true;
+            globalThis.lifecyclePopCount = 0;
+            addEventListener("popstate", () => globalThis.lifecyclePopCount++);
+            history.back();
+          });
+          await target.waitForFunction(() => globalThis.lifecyclePopCount >= 2);
+          await target.evaluate(() => (globalThis.lifecycleBlock = false));
+        };
+        // Canceled while the first Back is loading, which goes on to finish.
+        letGo = await hold(target, -1, "second");
+        await canceledBack();
+        await letGo();
+        await target.waitForFunction(
+          () => document.querySelector("[data-page]")?.textContent === "second",
+        );
+        expect(await standing(target)).toEqual({
+          address: chat("second"),
+          shown: "second",
+          index: 1,
+        });
+
+        // Canceled after a shallow navigation took the place of a loading Back.
+        letGo = await hold(target, -1, "first");
+        await target.evaluate(
+          (url) => globalThis.lifecycle.goto(url, { shallow: true }),
+          chat("next"),
+        );
+        await letGo();
+        expect((await standing(target)).index).toBe(1);
+        await canceledBack();
+        expect(await standing(target)).toEqual({
+          address: chat("next"),
+          shown: "second",
+          index: 1,
+        });
+      });
+
+      test("the focus stays where a person moved it, and is reset otherwise", async () => {
+        runtime = await startNavigationLifecycleRuntime(mode);
+        browser = await chromium.launch({ headless: true });
+        const target = await visit(["same", "same?view=wide"]);
+        const field = target.locator("[data-dirty]");
+        const settled = () =>
+          target.waitForFunction(() =>
+            document
+              .querySelector("#lifecycle-pending")
+              ?.hasAttribute("hidden"),
+          );
+        let letGo = await hold(target, -1, "same");
+        await field.focus();
+        await letGo();
+        await settled();
+        await target.keyboard.type("typed");
+        expect(await field.inputValue()).toBe("typed");
+
+        await target.evaluate(
+          (url) => globalThis.lifecycle.goto(url),
+          chat("same?view=wide"),
+        );
+        await field.focus();
+        letGo = await hold(target, -1, "same");
+        await letGo();
+        await settled();
+        expect(
+          await target.evaluate(() => document.activeElement === document.body),
+        ).toBe(true);
+      });
     });
 
     test("rejects keepView without replace before committing", async () => {
