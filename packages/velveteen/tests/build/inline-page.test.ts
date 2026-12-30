@@ -71,12 +71,34 @@ test("refuses a build with a file the document would have to load", async () => 
   ).rejects.toThrow(/Fixture page did not build into one script/);
 });
 
+test("accepts an external import removed from the emitted script", async () => {
+  const directory = await fixture({
+    "page.ts": `import { label } from "./shared.ts";\ndocument.title = label;\n`,
+    "shared.ts": `export const label = "inline label";\nexport async function unused() { return import("https://example.test/unused.js"); }\n`,
+  });
+  const { html, inputs } = await buildInlinePage({
+    entry: join(directory, "page.ts"),
+    title: "Fixture",
+  });
+  expect(html).toContain("inline label");
+  expect(html).not.toContain("https://example.test/unused.js");
+  expect(inputs).toContain(join(directory, "shared.ts"));
+});
+
 for (const [name, files, styles, reference] of [
   [
     "a script imports a remote module",
     { "page.ts": `import x from "https://example.test/x.js";\nconsole.log(x);\n` },
     "",
     "https://example.test/x.js",
+  ],
+  [
+    "a script dynamically imports a remote module",
+    {
+      "page.ts": `document.addEventListener("click", () => import("https://example.test/dynamic.js"));\n`,
+    },
+    "",
+    "https://example.test/dynamic.js",
   ],
   [
     "a stylesheet imports a remote one",

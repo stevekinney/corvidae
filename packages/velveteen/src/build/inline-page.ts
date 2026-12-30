@@ -118,9 +118,11 @@ export async function buildInlinePage(
     .join("\n");
   const references = new Set(
     [
-      ...Object.values(result.metafile?.inputs ?? {})
-        .flatMap((input) => input.imports)
-        .filter(({ external }) => external)
+      // Input metadata includes unused imports; Bun 1.4.4's output metadata omits even emitted
+      // externals. Parse the emitted script so only imports the document carries are checked.
+      ...new Bun.Transpiler({ loader: "js", target: "browser" })
+        .scan(code)
+        .imports
         .map(({ path }) => path),
       ...styleReferences(styles),
     ].filter(loads),
