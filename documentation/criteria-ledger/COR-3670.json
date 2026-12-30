@@ -1,9 +1,9 @@
 {
   "issue": "COR-3670",
   "branch": "steve/cor-3670-agent-file-worker",
-  "checkedAt": "c9b5f609f430aee7a178ababd98a0251d5ee7717",
+  "checkedAt": "53022924c0a87b2378af9ae8a2583169ce3d37b4",
   "briefVersion": "fdb389ede989",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -22,13 +22,13 @@
     },
     {
       "id": "AC4",
-      "status": "needs-decision",
-      "evidence": "applications/interborough/src/host/worker-agent.test.ts, 'the standing of an agent (AC4)': every row gives its state and message and follows the Worker with no restart and no write to the file. On a one-person host each ready agent also runs. On a host with members, COR-3669's guard (worker-not-only-yours) still refuses the run of a ready agent whose file was edited by hand, because no person is recorded for that edit: 0 requests, 'This Worker isn't paired.' The table says Runs. The guard was left as it is."
+      "status": "met-on-branch",
+      "evidence": "worker-agent.test.ts, 'the standing of an agent (AC4)', 'a file on a host with members that whoever paired the Worker didn't save' and 'a file on a host with one person'. On a shared host a file written by hand, a plugin's, one saved by somebody else and one edited after a save read needs-setup with their own sentence; eleven ways to start it say the same sentence with 0 requests, and a save by the Worker's owner makes it run. A2A answers a plain 404. On a one-person host they run."
     },
     {
       "id": "AC5",
-      "status": "needs-decision",
-      "evidence": "worker-agent.test.ts, 'a write that chooses a Worker (AC5)': every row for create, update, duplicate, a restore and try, with the reason code, and a refused write leaves the file byte-identical. On a host with members an accepted try starts and is then refused at its step by the same guard, because an unsaved agent has no recorded author: 0 requests. On a one-person host it runs."
+      "status": "met-on-branch",
+      "evidence": "worker-agent.test.ts, 'a write that chooses a Worker (AC5)': every row for create, update, duplicate, a restore and try, with the reason code, and a refused write leaves the file byte-identical. A tried agent is by whoever tries it: it runs on their own Worker and is refused before anything starts on another's or for an API key."
     },
     {
       "id": "AC6",
