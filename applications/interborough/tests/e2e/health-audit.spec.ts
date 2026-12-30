@@ -622,8 +622,8 @@ test.describe('Health › Audit log on the sample world', () => {
     await expect(cells.nth(1)).toHaveText(name);
     // Each value is the one element of its line, after the label the card draws.
     const { who, what } = await readBoxes(page, {
-      who: cells.nth(1).locator('span'),
-      what: cells.nth(2).locator('span'),
+      who: cells.nth(1).locator('.ib-audit__who'),
+      what: cells.nth(2).locator('.ib-audit__what'),
     });
     expect(who.x).toBe(what.x);
     expect(who.x + who.width).toBeLessThanOrEqual(320);
