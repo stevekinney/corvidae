@@ -8,7 +8,7 @@
  */
 import { loadManifest, type Viewport } from '@lostgradient/testing';
 import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 const narrowPhone = { name: 'mobile', width: 320, height: 640 } as const satisfies Viewport;
 const phone = { name: 'mobile', width: 375, height: 812 } as const satisfies Viewport;
@@ -52,6 +52,12 @@ async function useDensity(page: Page, density: (typeof DENSITIES)[number]): Prom
   );
 }
 
+/** The card's "Input" summary and the `<details>` it opens. */
+function inputDisclosure(card: Locator) {
+  const toggle = card.locator('summary').filter({ hasText: /^\s*Input\s*$/ });
+  return { toggle, details: toggle.locator('xpath=..') };
+}
+
 /** The row card's title and its input pairs, read in one layout pass. */
 async function readRowCard(page: Page) {
   return page.evaluate(() => {
@@ -88,8 +94,8 @@ test.describe('Approval input grid', () => {
       });
       await useDensity(page, density);
       const card = page.locator('#approval-card-row-chat');
-      const inputToggle = card.getByRole('button', { name: 'Input' });
-      await expect(inputToggle).toHaveAttribute('aria-expanded', 'false');
+      const { toggle: inputToggle, details } = inputDisclosure(card);
+      await expect(details).toHaveJSProperty('open', false);
       await inputToggle.click();
       await expect(card.getByRole('group', { name: 'Input' })).toBeVisible();
 
@@ -109,7 +115,7 @@ test.describe('Approval input grid', () => {
       expect(second.termLeft).toBeGreaterThan(first.termLeft);
       expect(third.top).toBeGreaterThan(first.top);
       await expect(card.getByRole('button', { name: /^Show all/ })).toHaveCount(0);
-      await expect(inputToggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(details).toHaveJSProperty('open', true);
     });
 
     test(`in a wide card (${density}) the three short pairs share one row, each starting its own column`, async ({
@@ -122,7 +128,7 @@ test.describe('Approval input grid', () => {
       });
       await useDensity(page, density);
       const card = page.locator('#approval-card-row-chat');
-      await card.getByRole('button', { name: 'Input' }).click();
+      await inputDisclosure(card).toggle.click();
       await expect(card.getByRole('group', { name: 'Input' })).toBeVisible();
 
       const read = await readRowCard(page);
@@ -173,7 +179,7 @@ test.describe('Approval input grid', () => {
       viewport: desktop,
     });
     const card = page.locator('#approval-card-decision-long');
-    await card.getByRole('button', { name: 'Input' }).click();
+    await inputDisclosure(card).toggle.click();
     const input = card.getByRole('group', { name: 'Input' });
     await expect(input).toBeVisible();
 

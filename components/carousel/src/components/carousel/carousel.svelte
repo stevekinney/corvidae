@@ -308,7 +308,7 @@
 
   function isNestedKeyboardWidget(target: Element): boolean {
     const widget = target.closest(
-      'button, input, select, textarea, [role="button"], [role="checkbox"], [role="combobox"], [role="grid"], [role="listbox"], [role="menu"], [role="menubar"], [role="menuitem"], [role="option"], [role="radio"], [role="scrollbar"], [role="searchbox"], [role="slider"], [role="spinbutton"], [role="switch"], [role="tab"], [role="textbox"], [role="tree"], [tabindex]:not([tabindex="-1"])',
+      'summary, button, input, select, textarea, [role="button"], [role="checkbox"], [role="combobox"], [role="grid"], [role="listbox"], [role="menu"], [role="menubar"], [role="menuitem"], [role="option"], [role="radio"], [role="scrollbar"], [role="searchbox"], [role="slider"], [role="spinbutton"], [role="switch"], [role="tab"], [role="textbox"], [role="tree"], [tabindex]:not([tabindex="-1"])',
     );
     return widget !== null && widget !== viewportElement;
   }

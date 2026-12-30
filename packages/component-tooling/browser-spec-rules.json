@@ -2,6 +2,7 @@
   "$comment": "Placements place-browser-specs.ts cannot derive (COR-2092), by package name. components.playwright.ts and remaining-public-mounts.playwright.ts open Cinder, chat and editor fixtures alike; no package depends on both chat and editor, and every package's suite serves the same fixture page, so they stay with Cinder's core. `engines` lists the Firefox and WebKit projects a spec runs in outside every gate (the root suite's firefox-keyboard and webkit-keyboard).",
   "specs": {
     "unhydrated-composite-fields.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-disclosure-order.playwright.ts": "@lostgradient/cinder",
     "folder-drop.playwright.ts": "@lostgradient/cinder",
     "unhydrated-date-fields.playwright.ts": "@lostgradient/cinder",
     "unhydrated-own-forms.playwright.ts": "@lostgradient/cinder",
@@ -47,6 +48,7 @@
     "unhydrated-image.playwright.ts": "@lostgradient/cinder",
     "unhydrated-list-links.playwright.ts": "@lostgradient/cinder",
     "unhydrated-navigation.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-region-disclosures.playwright.ts": "@lostgradient/cinder",
     "unhydrated-relative-time.playwright.ts": "@lostgradient/cinder",
     "unhydrated-side-navigation.playwright.ts": "@lostgradient/cinder",
     "unhydrated-table-of-contents.playwright.ts": "@lostgradient/cinder",
@@ -56,6 +58,14 @@
     "unhydrated-schema-form.playwright.ts": "@lostgradient/cinder"
   },
   "engines": {
+    "unhydrated-disclosure-order.playwright.ts": [
+      { "name": "firefox-disclosure-order", "device": "Desktop Firefox" },
+      { "name": "webkit-disclosure-order", "device": "Desktop Safari" }
+    ],
+    "unhydrated-region-disclosures.playwright.ts": [
+      { "name": "firefox-region-disclosures", "device": "Desktop Firefox" },
+      { "name": "webkit-region-disclosures", "device": "Desktop Safari" }
+    ],
     "keyboard-scroll.playwright.ts": [
       { "name": "firefox-keyboard", "device": "Desktop Firefox" },
       { "name": "webkit-keyboard", "device": "Desktop Safari" }

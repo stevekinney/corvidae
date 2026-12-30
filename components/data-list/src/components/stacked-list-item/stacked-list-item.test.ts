@@ -10,7 +10,7 @@ import { setupHappyDom } from '@lostgradient/testing';
 // so we register happy-dom's globals first and then dynamic-import testing-library below.
 setupHappyDom();
 
-const { render } = await import('@testing-library/svelte');
+const { render, fireEvent } = await import('@testing-library/svelte');
 const { default: StackedListItem } = await import('./stacked-list-item.svelte');
 
 /** Build a minimal Svelte snippet that renders a single text node. */
@@ -317,4 +317,43 @@ describe('StackedListItem', () => {
     expect(li?.classList.contains('cinder-stacked-list-item')).toBe(true);
     expect(li?.classList.contains('my-row')).toBe(true);
   });
+});
+
+describe('StackedListItem details that close (COR-3656)', () => {
+  test('are marked hidden while closed, so focus lists skip them', async () => {
+    const details = createRawSnippet(() => ({
+      render: () => '<button type="button">Inside</button>',
+      setup: () => {},
+    }));
+    const { container } = render(StackedListItem, {
+      props: { title: textSnippet('t'), details },
+    });
+    const region = container.querySelector<HTMLElement>('.cinder-stacked-list-item__details')!;
+    expect(region.hidden).toBe(true);
+
+    await fireEvent.click(container.querySelector('summary')!);
+    expect(region.hidden).toBe(false);
+  });
+
+  for (const [name, layout] of [
+    ['a row', 'row'],
+    ['a band', 'band'],
+  ] as const) {
+    test(`hands focus from inside ${name}'s details to its summary`, async () => {
+      const details = createRawSnippet(() => ({
+        render: () => '<button type="button">Inside</button>',
+        setup: () => {},
+      }));
+      const properties = { title: textSnippet('t'), details, groupLayout: layout, expanded: true };
+      const { container, rerender } = render(StackedListItem, { props: properties });
+      container
+        .querySelector<HTMLButtonElement>('.cinder-stacked-list-item__details button')!
+        .focus();
+
+      await rerender({ ...properties, expanded: false });
+
+      expect(container.querySelector('details')!.open).toBe(false);
+      expect(document.activeElement).toBe(container.querySelector('summary'));
+    });
+  }
 });

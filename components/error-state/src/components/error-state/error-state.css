@@ -24,9 +24,12 @@
   }
 
   /* A phone has less height to spare, so the padding is shallower, as the empty state's is. The
-   * mark is set by the component from the shared `phoneViewport`. Later variants override it. */
-  .cinder-error-state[data-cinder-phone] {
-    padding-block: var(--cinder-space-6) var(--cinder-space-12);
+   * stylesheet decides, so the served page already has it and hydration moves nothing. Later
+   * variants override it. */
+  @media (width < 640px) {
+    .cinder-error-state {
+      padding-block: var(--cinder-space-6) var(--cinder-space-12);
+    }
   }
 
   /* An opt-in readable width: the state stops at about 70 characters, so a row in a wide column
