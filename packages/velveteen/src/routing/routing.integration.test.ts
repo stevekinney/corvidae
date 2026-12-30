@@ -1,7 +1,7 @@
 import { throwingRejectionOf } from "@lostgradient/testing/promise-outcome";
 import { spawnWithHangGuard } from "@lostgradient/testing/hang-guard";
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 import {
@@ -11,6 +11,7 @@ import {
   matchRoute,
 } from "./index.ts";
 import { RouteDiagnostic } from "./grammar.ts";
+import { makeTemporaryDirectory } from "../../tests/temporary-directory.ts";
 
 const parent = join(import.meta.dir, "../../.velveteen/routing");
 const fixtures = {
@@ -76,8 +77,7 @@ const cases: Array<
   ["/absent", null],
 ];
 async function fixture(files: Record<string, string> = fixtures) {
-  await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(join(parent, "fixture-"));
+  const root = await makeTemporaryDirectory(join(parent, "fixture-"));
   for (const [file, source] of Object.entries(files)) {
     await mkdir(join(root, file, ".."), { recursive: true });
     await Bun.write(join(root, file), source);
@@ -204,7 +204,7 @@ const referenceResult = await prepareReference();
 
 test("C03: pinned oracle, actual HTTP and Chromium share selected route results", async () => {
   const root = await fixture();
-  const directory = await mkdtemp(join(parent, "browser-"));
+  const directory = await makeTemporaryDirectory(join(parent, "browser-"));
   try {
     const manifest = await buildRouteManifest(root);
     const [referenceOutput, referenceError, referenceExit] = referenceResult;

@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { chromium, expect as browserExpect } from "@playwright/test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 type Control = {
   calls: { url: string; method: string; body: string; signal: AbortSignal }[];
   settle: (index: number, success: boolean) => void;
@@ -13,8 +14,7 @@ type Control = {
 };
 test("G03: enhanced forms respect submitters and clobbered DOM names; stale/disposed completions cannot reset fields", async () => {
   const parent = resolve(".velveteen/actions");
-  await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(join(parent, "enhance-"));
+  const root = await makeTemporaryDirectory(join(parent, "enhance-"));
   const browser = await chromium.launch();
   let server: ReturnType<typeof Bun.serve> | undefined;
   try {

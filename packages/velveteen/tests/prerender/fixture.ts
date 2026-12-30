@@ -1,13 +1,13 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { buildProduction } from "../../src/build/index.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 export async function staticFixture(
   files: Record<string, string>,
   basePath = "/docs",
 ) {
   const parent = resolve(".velveteen/prerender");
-  await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(join(parent, "contract-"));
+  const root = await makeTemporaryDirectory(join(parent, "contract-"));
   const write = async (entries: Record<string, string>) => {
     for (const [path, text] of Object.entries(entries)) {
       const file = join(root, path);

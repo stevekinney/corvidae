@@ -1,15 +1,9 @@
 import { waitUntil } from "@lostgradient/testing/wait-until";
 import { expect, test } from "bun:test";
 import { watch } from "node:fs";
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  rename,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 type RouteHandler = () => Response | Promise<Response>;
 const evidencePath = join(
@@ -19,8 +13,7 @@ const evidencePath = join(
 
 test("P09: filesystem entry add, rename, and delete publish on one listener", async () => {
   const parent = join(import.meta.dir, "../../.velveteen/lifecycle");
-  await mkdir(parent, { recursive: true });
-  const directory = await mkdtemp(join(parent, "entries-"));
+  const directory = await makeTemporaryDirectory(join(parent, "entries-"));
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const slowHandler: RouteHandler = async () => {
