@@ -67,6 +67,8 @@
     decidedTime: string | undefined;
     /** Requests a fresh approval after expiration. */
     onAskAgain: (() => void) | undefined;
+    /** Says under the note field where the note goes. */
+    noteDescription: string;
     /** The note the approver left with the decision. */
     decisionNote: string | undefined;
     /** The note's durable context, such as where a refusal was sent. */
@@ -147,6 +149,7 @@
     decidedInHref,
     decidedTime,
     onAskAgain,
+    noteDescription,
     decisionNote,
     decisionNoteCaption,
     context,
@@ -486,7 +489,7 @@
           id={noteId}
           bind:value={note}
           label="Note"
-          description="Saved with your decision. If you deny, the agent reads it as the reason."
+          description={noteDescription}
           placeholder="Add a note"
           rows={2}
           size="sm"
