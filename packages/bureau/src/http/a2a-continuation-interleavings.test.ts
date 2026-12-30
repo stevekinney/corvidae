@@ -6,8 +6,9 @@
 import type { GenerateFunction } from '@lostgradient/operative';
 import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 
+import { MODEL_WORKFLOW_TYPE } from '../model-workflow.ts';
 import {
   approvalOf,
   charge,
@@ -378,6 +379,38 @@ describe('what a session keeps of its tasks', () => {
     await waitUntil(async () => (await keptOf(served, contextId, id)) === undefined, {
       message: 'the entry to go',
     });
+  });
+
+  it('stays with a run whose model workflows cannot be removed yet, and goes with it later', async () => {
+    const served = await openServed({
+      bureauOptions: { retention: { tasks: { olderThan: DAY } } },
+      generate: chargesThenReports(),
+    });
+    const { id, contextId, review } = await heldTask(served);
+    await settle(served, review, 'approved');
+    await taskIn(served, id, COMPLETED);
+    const engine = served.bureau.durableEngine()!;
+    const list = engine.list.bind(engine);
+    let refused = 0;
+    const listing = spyOn(engine, 'list').mockImplementation((async (
+      filter: Parameters<typeof list>[0],
+    ) => {
+      if (filter?.type !== MODEL_WORKFLOW_TYPE) return list(filter);
+      refused += 1;
+      throw new Error('The store is away.');
+    }) as typeof engine.list);
+    served.world.runtime.moveTo(3 * DAY);
+    await served.bureau.maintain();
+    await served.bureau.maintain();
+    expect(refused).toBeGreaterThan(0);
+    expect(await runsOf(served, contextId)).toContain(id);
+    expect(await keptOf(served, contextId, id)).toBeDefined();
+
+    listing.mockRestore();
+    await served.bureau.maintain();
+    await served.bureau.maintain();
+    expect(await runsOf(served, contextId)).toEqual([]);
+    expect(await keptOf(served, contextId, id)).toBeUndefined();
   });
 
   it('is not an intent for ever when the run it follows has failed', async () => {
