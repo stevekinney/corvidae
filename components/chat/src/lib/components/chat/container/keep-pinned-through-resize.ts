@@ -139,7 +139,10 @@ function wasAtEnd(
     const box = transcriptReadingBox(transcript);
     const pressed = summary.getBoundingClientRect();
     if (pressed.top >= box.top - REST_TOLERANCE && pressed.bottom <= box.bottom + REST_TOLERANCE) {
-      added = disclosure.offsetHeight - summary.offsetHeight;
+      // Read from what it draws: a run's `<details>` is `display: contents`, with no box.
+      const drawn = transcript.ownerDocument.createRange();
+      drawn.selectNodeContents(disclosure);
+      added = Math.max(0, drawn.getBoundingClientRect().bottom - pressed.bottom);
     }
   }
   const { scrollTop, scrollHeight, clientHeight } = transcript;
