@@ -161,6 +161,7 @@ type Calls = {
   add: (id: string, outcome: string, name?: string) => void;
   settle: (id: string, outcome: string) => void;
   say: () => void;
+  toEnd: () => void;
 };
 
 async function change(page: Page, ...step: [keyof Calls, ...string[]]): Promise<void> {
@@ -210,6 +211,34 @@ async function readFromRun(page: Page): Promise<void> {
   };
   await expect.poll(remaining).toBeLessThanOrEqual(1);
   await nextFrames(page);
+}
+
+/** Scrolls the transcript, with the wheel, until the trigger is at the bottom of what shows. */
+async function restAtBottomEdge(page: Page, trigger: Locator): Promise<void> {
+  const timeline = page.locator('.chat-timeline');
+  const short = async () => {
+    const [control, box] = await Promise.all([trigger.boundingBox(), timeline.boundingBox()]);
+    return { distance: Math.round(control!.y + control!.height - box!.y - box!.height + 24), box };
+  };
+  const { distance, box } = await short();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await page.mouse.wheel(0, distance);
+  const remaining = async () => Math.abs((await short()).distance);
+  await expect.poll(remaining).toBeLessThanOrEqual(2);
+  await nextFrames(page);
+}
+
+/** Whether the Input ends below the transcript, and whether the row left it at the top. */
+async function beyondView(page: Page, trigger: Locator, input: Locator) {
+  const [box, control, panel] = await Promise.all([
+    page.locator('.chat-timeline').boundingBox(),
+    trigger.boundingBox(),
+    input.boundingBox(),
+  ]);
+  return {
+    inputBelow: panel!.y + panel!.height > box!.y + box!.height + 1,
+    rowAbove: control!.y < box!.y - 1,
+  };
 }
 
 /**
@@ -454,6 +483,93 @@ test.describe('through hydration', () => {
         // must hold is that the opened call keeps its own row, open.
         await expectDrawn(note.locator('.chat-tool-call-details'), true);
         await expect(page.locator('[data-cinder-tool-call-id="note-2"]')).toBeVisible();
+        expect(server.warnings).toEqual([]);
+      } finally {
+        await server.context.close();
+      }
+    });
+  }
+
+  test('brings a call’s Input into view as it opens, keeping its row on screen', async ({
+    browser,
+  }) => {
+    const server = await openHydratable(browser);
+    try {
+      const { page } = server;
+      await server.hydrate();
+      await press(fold(page, 'run').trigger);
+      for (const name of ['call', 'list'] as const) {
+        const { trigger, region } = fold(page, name);
+        for (const how of ['pointer', 'Enter', 'opened again'] as const) {
+          await restAtBottomEdge(page, trigger);
+          if (how === 'pointer') await trigger.click();
+          else {
+            await trigger.focus();
+            await page.keyboard.press('Enter');
+          }
+          await expectDrawn(region, true, `${name} by ${how}`);
+          const input = region.locator('.cinder-code-block').first();
+          await expect(input.locator('.cinder-code-block__highlighted')).toBeAttached();
+          await expect
+            .poll(() => beyondView(page, trigger, input), { message: `${name} by ${how}` })
+            .toEqual({ inputBelow: false, rowAbove: false });
+          await trigger.click();
+          await expectDrawn(region, false);
+        }
+      }
+      expect(server.warnings).toEqual([]);
+    } finally {
+      await server.context.close();
+    }
+  });
+
+  test('keeps focus on a running call’s row as it fails into an inspector', async ({ browser }) => {
+    const server = await openHydratable(browser);
+    try {
+      const { page } = server;
+      await server.hydrate();
+      await press(fold(page, 'run').trigger);
+      await change(page, 'add', 'doomed-1', 'pending');
+      const row = page.locator('[data-cinder-tool-call-row="doomed-1"]');
+      await press(row);
+      await row.focus();
+      await change(page, 'settle', 'doomed-1', 'error');
+      await expect.poll(() => row.evaluate((element) => element.tagName)).toBe('BUTTON');
+      await expect.poll(() => focused(row)).toBe(true);
+      expect(server.warnings).toEqual([]);
+    } finally {
+      await server.context.close();
+    }
+  });
+
+  for (const reader of ['at the end', 'sent to the end by scrollToBottom'] as const) {
+    test(`follows a reader ${reader} who opened a run before the script`, async ({ browser }) => {
+      const server = await openHydratable(browser);
+      try {
+        const { page } = server;
+        const timeline = page.locator('.chat-timeline');
+        const distanceFromEnd = () =>
+          timeline.evaluate((element) =>
+            Math.round(element.scrollHeight - element.clientHeight - element.scrollTop),
+          );
+        await press(fold(page, 'run').trigger);
+        await expectDrawn(fold(page, 'run').region, true);
+        if (reader === 'at the end') {
+          await timeline.hover();
+          await page.mouse.wheel(0, 100_000);
+          await expect.poll(distanceFromEnd).toBeLessThanOrEqual(1);
+        }
+        await server.hydrate();
+        if (reader !== 'at the end') {
+          await change(page, 'toEnd');
+          await expect.poll(distanceFromEnd).toBeLessThanOrEqual(40);
+        }
+        const rested = await distanceFromEnd();
+        const top = () => timeline.evaluate((element) => element.scrollTop);
+        const startingTop = await top();
+        await change(page, 'say');
+        await expect.poll(top).toBeGreaterThan(startingTop);
+        await expect.poll(distanceFromEnd).toBeLessThanOrEqual(rested + 1);
         expect(server.warnings).toEqual([]);
       } finally {
         await server.context.close();

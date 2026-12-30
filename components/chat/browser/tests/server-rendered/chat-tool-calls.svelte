@@ -31,10 +31,18 @@
     }),
   };
 
+  // As a host that opens a failed call in its own panel does: a `doomed` call turns into an
+  // inspector's button when it fails.
   const toolCallHost: ToolCallHost = {
-    facts: (id) => (id === 'inspect' ? { inspect: true } : undefined),
+    facts: (id) =>
+      id === 'inspect' ||
+      added.some((entry) => entry.id === id && id.startsWith('doomed') && entry.outcome === 'error')
+        ? { inspect: true }
+        : undefined,
     onInspect: () => undefined,
   };
+
+  let chat = $state<{ scrollToBottom: () => void }>();
 
   type Outcome = 'pending' | 'success' | 'error';
 
@@ -115,6 +123,7 @@
           added = added.map((entry) => (entry.id === id ? { ...entry, outcome } : entry));
         },
         say: () => (replies += 1),
+        toEnd: () => chat?.scrollToBottom(),
       },
     });
   }
@@ -122,6 +131,7 @@
 
 <div style="block-size: 34rem;">
   <Chat
+    bind:this={chat}
     id="unhydrated-tool-calls"
     {conversation}
     {adapter}
