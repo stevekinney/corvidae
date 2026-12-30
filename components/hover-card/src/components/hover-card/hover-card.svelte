@@ -215,9 +215,10 @@
   }
 
   function handleEscape(event: KeyboardEvent | undefined = undefined) {
-    if (!open) return;
+    if (!open) return false;
     event?.preventDefault();
     setOpen(false);
+    return true;
   }
 
   onDestroy(clearTimers);

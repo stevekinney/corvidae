@@ -114,6 +114,7 @@ export type InternalsMembers = AssertNever<
     | 'eventFeed'
     | 'runEventFeeds'
     | 'kv'
+    | 'processLease'
     | 'sessionStore'
     | 'store'
     | 'hasExplicitId'

@@ -8,7 +8,7 @@ import { principalFromApiKey } from '@lostgradient/backchannel';
 import { openBungalow } from '@lostgradient/bungalow';
 import { BUREAU_SCOPES, type WorkspaceMembership } from '@lostgradient/bureau';
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
-import { MemoryStorage, type Storage } from '@lostgradient/storage';
+import { MemoryStorage, type Storage, type StorageCapabilities } from '@lostgradient/storage';
 import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
 import { createWorkerBinding, type WorkerController } from '@lostgradient/worker-host';
 import { expect } from 'bun:test';
@@ -26,7 +26,18 @@ export const ROWS = 'interborough:worker-enrollment:';
 export const SECRET_MARKER = 'sk-planted-worker-key';
 export const PROVIDER_MARKER = 'sk-planted-provider-credential';
 
-type Family = 'scope' | 'principal:' | 'code:' | 'pairing:' | 'position:';
+type Family = 'scope' | 'principal:' | 'code:' | 'pairing:' | 'position:' | 'presence:';
+
+/** One storage that several hosts share and none of them closes. It lasts longer than they do. */
+export class SharedStorage extends MemoryStorage {
+  override capabilities(): StorageCapabilities {
+    return { ...super.capabilities(), persistence: 'local' };
+  }
+
+  override [Symbol.dispose](): void {
+    // The test's own reference is the last one.
+  }
+}
 
 /** One property of what `pending` settles to. */
 export async function pluck<Value, Key extends keyof NonNullable<Value>>(
@@ -50,7 +61,8 @@ export function barrier() {
   };
 }
 
-type Operation = 'read' | 'commit';
+/** `guarded` is a write of anything else on the condition that an enrollment row has not changed. */
+type Operation = 'read' | 'commit' | 'guarded';
 
 /** What a test does to the host's enrollment rows: pause, fail, lose a write, and count. */
 function createSeams() {
@@ -58,6 +70,8 @@ function createSeams() {
   const seams = {
     failReads: false,
     failWrites: false,
+    /** The leases of the Bureaus' processes can't be read. */
+    failLeases: false,
     /** This many conditional writes answer `false` without writing, as a lost race does. */
     loseWrites: 0,
     reads: 0,
@@ -96,6 +110,8 @@ function instrument(real: Storage, shared: Storage | undefined, seams: Seams): S
     get(target, property) {
       if (property === 'get') {
         return async (key: string) => {
+          if (seams.failLeases && key.startsWith('bureau-process:v1:'))
+            throw new Error('The planted lease failure.');
           if (!ours(key)) return target.get(key);
           seams.reads += 1;
           if (seams.failReads) throw new Error('The planted read failure.');
@@ -118,7 +134,13 @@ function instrument(real: Storage, shared: Storage | undefined, seams: Seams): S
       if (property === 'conditionalBatch') {
         return async (...parameters: Parameters<NonNullable<Storage['conditionalBatch']>>) => {
           const keys = parameters[1].map((operation) => operation.key);
-          if (!keys.some(ours)) return target.conditionalBatch!(...parameters);
+          if (!keys.some(ours)) {
+            await seams.passed(
+              'guarded',
+              parameters[0].map((condition) => condition.key),
+            );
+            return target.conditionalBatch!(...parameters);
+          }
           await seams.passed('commit', keys);
           if (seams.failWrites) throw new Error('The planted write failure.');
           if (seams.loseWrites > 0) {
@@ -188,6 +210,8 @@ export type Listed = {
 export type WorldOptions = {
   /** Enrollment rows held here rather than in the home's own storage. */
   readonly rows?: Storage;
+  /** Everything the host stores is held here, which is two real hosts over one storage. */
+  readonly storage?: Storage;
   readonly apiPrincipal?: () => ApiPrincipal;
   readonly environment?: Readonly<Record<string, string>>;
   readonly host?: Partial<HostOptions>;
@@ -255,7 +279,8 @@ export async function createWorld(options: WorldOptions = {}) {
     const services = createDefaultRuntimeServices();
     running = await startHost({
       environment: { INTERBOROUGH_HOME: home, ...options.environment },
-      workspaceId,
+      // A host on a shared database and bucket reads its workspace from there, not from this home.
+      ...(options.environment?.['INTERBOROUGH_DATABASE_URL'] === undefined ? { workspaceId } : {}),
       port,
       plugins: [],
       buildDirectory,
@@ -267,8 +292,9 @@ export async function createWorld(options: WorldOptions = {}) {
       },
       ...(options.apiPrincipal === undefined ? {} : { apiPrincipal: options.apiPrincipal }),
       decorateStorageForTesting: (real) => {
-        storage = options.rows ?? real;
-        return instrument(real, options.rows, seams);
+        const whole = options.storage ?? real;
+        storage = options.rows ?? whole;
+        return instrument(whole, options.rows, seams);
       },
       ...(options.solo === true ? {} : { workspaceAuthentication }),
       ...options.host,

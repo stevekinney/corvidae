@@ -82,6 +82,14 @@ async function openWorkflowPicker(page: Page): Promise<void> {
  * Opens the picker once its workflows have loaded (a loading picker ignores a press, so a click
  * that lands while it reads would be lost), and chooses the option with this name.
  */
+async function settleFrames(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    for (let count = 0; count < 4; count += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  });
+}
+
 async function choose(page: Page, name: RegExp): Promise<void> {
   await openWorkflowPicker(page);
   await page.getByRole('option', { name }).click();
@@ -315,6 +323,24 @@ test('leaving after typing asks first, with Keep editing focused', async ({ page
   await cancelLink(page).click();
   await dialog.getByRole('button', { name: 'Discard and leave' }).click();
   await expect(page).toHaveURL(/\/schedules$/);
+});
+
+// With reduced motion the dialog is gone too soon to show this.
+test('leaving through the dialog puts no focus on the next page, with motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(ROUTE);
+  await choose(page, /Chat with an agent/);
+  await cancelLink(page).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Discard this schedule?' });
+  await expect(dialog.getByRole('button', { name: 'Keep editing' })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Discard and leave' }).focus();
+  await page.keyboard.press('Enter');
+
+  await expect(page).toHaveURL(/\/schedules$/);
+  await expect(dialog).toHaveCount(0);
+  await settleFrames(page);
+  await expect(page.locator('body')).toBeFocused();
 });
 
 test('a workflow with input draws its fields from its schema under an Input section that names it', async ({

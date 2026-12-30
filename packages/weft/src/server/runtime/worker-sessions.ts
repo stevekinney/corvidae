@@ -21,6 +21,7 @@ import {
   handleTaskHeartbeatRequest,
   markTaskClaimedByLongPollWorker,
   MAX_POLL_TIMEOUT,
+  respondToLostClaim,
   type LongPollClaim,
 } from './task-polling.ts';
 import { parseTaskResultBody } from './task-request-body.ts';
@@ -188,7 +189,7 @@ async function registerWorkerSession(
   }
   // Made before the checks, which decide on it as they decide on a WebSocket worker's own.
   const sessionId = crypto.randomUUID();
-  const refusal = refuseWorkerSession(options, registration, principal, sessionId);
+  const refusal = await refuseWorkerSession(options, registration, principal, sessionId);
   if (refusal !== null) return refusal;
   const consistency = context.registry.checkDeploymentConsistency(
     registration.manifest.deployment.name,
@@ -205,16 +206,16 @@ async function registerWorkerSession(
 }
 
 /** The host's two checks on a registration, before anything records its deployment. */
-function refuseWorkerSession(
+async function refuseWorkerSession(
   options: ServeOptions,
   { queue, manifest }: ValidatedWorkerSessionRegistration,
   principal: Principal | undefined,
   workerId: string,
-): Response | null {
+): Promise<Response | null> {
   const queueRefusal = refuseSessionQueue(options, principal, queue, workerId);
   if (queueRefusal !== null) return queueRefusal;
   if (options.workerAdmissionPolicy === undefined) return null;
-  const decision = evaluateWorkerAdmissionPolicy(options.workerAdmissionPolicy, {
+  const decision = await evaluateWorkerAdmissionPolicy(options.workerAdmissionPolicy, {
     principal,
     workerId,
     queue,
@@ -346,8 +347,8 @@ async function handleWorkerSessionTaskRequest(
     request.signal,
   );
   if (task === null) return new Response(null, { status: 204 });
-  const claim = await markTaskClaimedByLongPollWorker(context, options, task, sessionId);
-  if (claim === null) return new Response(null, { status: 204 });
+  const claim = await markTaskClaimedByLongPollWorker(context, options, task, sessionId, principal);
+  if (claim === null || typeof claim === 'string') return respondToLostClaim(claim);
   return Response.json(workerSessionTaskResponse(task, claim));
 }
 

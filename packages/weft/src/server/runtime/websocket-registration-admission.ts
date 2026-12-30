@@ -30,17 +30,17 @@ export function principalMayRegisterWorker(principal: WebSocketData['principal']
 }
 
 /**
- * Run the operator-supplied admission policy, converting a thrown error into
- * a rejection decision instead of letting it propagate. A throwing policy
+ * Run the operator-supplied admission policy, converting a thrown error or a
+ * rejected promise into a rejection decision instead of letting it propagate. A throwing policy
  * must not leave the client hanging with no `registerError` and no closed
  * socket — `registerWorker`'s caller only logs an unhandled rejection.
  */
-export function evaluateWorkerAdmissionPolicy(
+export async function evaluateWorkerAdmissionPolicy(
   policy: WorkerAdmissionPolicy,
   request: WorkerAdmissionRequest,
-): WorkerAdmissionDecision {
+): Promise<WorkerAdmissionDecision> {
   try {
-    return policy(request);
+    return await policy(request);
   } catch (error) {
     return {
       status: 'rejected',

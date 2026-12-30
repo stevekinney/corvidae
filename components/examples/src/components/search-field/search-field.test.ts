@@ -606,8 +606,10 @@ describe('SearchField clear hit area', () => {
     );
     const hit = /\.cinder-search-field__clear::after \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(hit).toContain('inset-inline: 0');
-    expect(hit).toContain(
-      'margin-inline-start: calc(var(--cinder-space-5) - var(--cinder-touch-target-min))',
+    // The margin's default; with `--cinder-search-field-icon-size` set the button is wider and the
+    // reach is only what 44px still needs.
+    expect(hit.replace(/\s+/g, ' ')).toContain(
+      'margin-inline-start: var( --_cinder-search-field-clear-reach, calc(var(--cinder-space-5) - var(--cinder-touch-target-min)) )',
     );
     expect(hit).toContain('block-size: var(--cinder-touch-target-min)');
     expect(hit).not.toMatch(/inline-size:\s*44px/);
@@ -622,8 +624,10 @@ describe('SearchField clear hit area', () => {
       'utf8',
     );
     const box = /\.cinder-search-field__clear \{([^}]*)\}/.exec(css)?.[1] ?? '';
-    expect(box).toContain('min-inline-size: 1.5rem');
-    expect(box).toContain('min-block-size: 1.5rem');
+    expect(box).toContain('min-inline-size: var(--_cinder-search-field-clear-width, 1.5rem)');
+    expect(box).toContain(
+      'min-block-size: max(1.5rem, var(--cinder-search-field-icon-size, 1rem))',
+    );
     expect(box).not.toMatch(/\n\s*(inline|block)-size:/);
   });
 });

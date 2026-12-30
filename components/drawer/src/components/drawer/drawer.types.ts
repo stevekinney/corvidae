@@ -78,7 +78,12 @@ type DrawerComponentProps = {
   /**
    * Optional reference to the element that opened the drawer. When supplied,
    * focus returns to this element on close. When omitted, focus restores to
-   * the element that held focus before the drawer opened.
+   * the element that held focus before the drawer opened. If neither is still in the page at close
+   * (a deleted row), focus goes to the nearest element that was around the opener, such as the row's
+   * list. To choose the place yourself, point this at it before closing.
+   * An element that is not focusable of its own needs `tabindex="-1"`. In a long list, point it at
+   * the next row, so a person carries on where they were. Safari focuses no button on a press; a
+   * drawer mounted only as it opens has not seen the press, so pass this there.
    */
   triggerRef?: HTMLElement | null;
   /**

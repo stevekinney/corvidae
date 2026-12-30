@@ -35,9 +35,11 @@
     flex: 0 0 auto;
   }
 
+  /* `--cinder-search-field-icon-size`, on the field or an ancestor, sizes both icons; a page that
+     enlarges the field's text sets it too. */
   .cinder-search-field__icon {
-    inline-size: 1rem;
-    block-size: 1rem;
+    inline-size: var(--cinder-search-field-icon-size, 1rem);
+    block-size: var(--cinder-search-field-icon-size, 1rem);
   }
 
   /* Suppress the WebKit native clear button — we render our own. */
@@ -58,8 +60,15 @@
     flex: 0 0 auto;
     /* Drawn at 24px, the WCAG 2.5.8 target floor, and allowed to grow with the text size: a fixed
        box clipped the glyph and its hit area at 200% text. */
-    min-inline-size: 1.5rem;
-    min-block-size: 1.5rem;
+    /* With the icon size set, 32px wide at least: the 44px target then reaches back no further than
+       the space before the button, and never over the text. Unset, both of these are invalid, and
+       their uses fall back. The height stays the icon's, so a field doesn't grow as you type. */
+    --_cinder-search-field-clear-width: max(2rem, var(--cinder-search-field-icon-size));
+    --_cinder-search-field-clear-reach: calc(
+      var(--cinder-search-field-icon-size) * 0 + min(0px, 100% - var(--cinder-touch-target-min))
+    );
+    min-inline-size: var(--_cinder-search-field-clear-width, 1.5rem);
+    min-block-size: max(1.5rem, var(--cinder-search-field-icon-size, 1rem));
     padding: 0;
     background: transparent;
     border: none;
@@ -80,7 +89,10 @@
        44px across. Nothing passes the button's end edge, so neither the button nor the field
        reads as wider than its box. */
     inset-inline: 0;
-    margin-inline-start: calc(var(--cinder-space-5) - var(--cinder-touch-target-min));
+    margin-inline-start: var(
+      --_cinder-search-field-clear-reach,
+      calc(var(--cinder-space-5) - var(--cinder-touch-target-min))
+    );
     block-size: var(--cinder-touch-target-min);
     transform: translateY(-50%);
   }

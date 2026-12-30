@@ -65,6 +65,198 @@ export function restoreFocusTo(target: HTMLElement | null): boolean {
   return true;
 }
 
+/**
+ * Which page is showing: its path, and the route of a `#/` router. A query or an anchor only
+ * changes what the same page shows.
+ */
+function currentPage(): string {
+  const { pathname, hash } = window.location;
+  return hash.startsWith('#/') ? pathname + hash : pathname;
+}
+
+/** The page and the address each {@link focusReturnPath} was read on. */
+const readings = new WeakMap<readonly HTMLElement[], { page: string; address: string }>();
+
+/**
+ * The elements around an overlay's opener, nearest first, read while it is still in the page.
+ * {@link restoreFocusNearLater} uses them if the opener is gone by the time the overlay closes.
+ */
+export function focusReturnPath(opener: HTMLElement | null): HTMLElement[] {
+  const path: HTMLElement[] = [];
+  if (typeof window !== 'undefined') {
+    readings.set(path, { page: currentPage(), address: window.location.href });
+  }
+  let current = opener === null ? null : composedParentElement(opener);
+  while (current && current !== current.ownerDocument.body && isHtmlElementNode(current)) {
+    path.push(current);
+    current = composedParentElement(current);
+  }
+  // With nothing around it left, the page's main region is the nearest thing still standing.
+  const main = opener?.ownerDocument.querySelector<HTMLElement>('main, [role="main"]');
+  if (main && !path.includes(main)) path.push(main);
+  return path;
+}
+
+/** The control last pressed, and what was around it while it was still in the page. */
+export type PressedControl = { control: HTMLElement; path: HTMLElement[] };
+
+/**
+ * The {@link focusReturnPath} of an overlay that is opening. A `pressed` opener keeps the path read
+ * at its press, so it may already be gone. With no opener at all, a place holding focus only
+ * because {@link restoreFocusNear} put it there still says where the person was.
+ */
+export function openerReturnPath(
+  opener: HTMLElement | null,
+  pressed: PressedControl | null,
+): HTMLElement[] {
+  if (pressed !== null && opener === pressed.control) return pressed.path;
+  if (opener !== null || typeof document === 'undefined') return focusReturnPath(opener);
+  const held = document.activeElement;
+  if (!(held instanceof HTMLElement && held.hasAttribute('data-cinder-focus-return'))) return [];
+  const path = focusReturnPath(held);
+  path.unshift(held);
+  return path;
+}
+
+/** Every live tracker's way to drop a press made in an overlay that has closed. */
+const trackers = new Set<(spent: readonly (Element | null)[]) => void>();
+
+/**
+ * Drops the remembered presses of each `spent` element and of the controls inside it. An overlay
+ * calls this as it closes with itself and its opener: by then the person has finished with those
+ * presses, wherever focus goes next.
+ */
+export function forgetPressesWithin(...spent: (Element | null)[]): void {
+  for (const forget of trackers) forget(spent);
+}
+
+/**
+ * Safari focuses no button on a press, so an overlay opened by one finds focus on the body. This
+ * remembers the control pressed outside `surface`, the overlay's own element.
+ */
+export function trackPressedControl(surface: () => Element | null | undefined): {
+  current: () => PressedControl | null;
+  forget: () => void;
+  release: () => void;
+} {
+  let pressed: PressedControl | null = null;
+  const remember = (event: MouseEvent): void => {
+    if (!(event.target instanceof Element) || surface()?.contains(event.target)) return;
+    const control = event.target.closest<HTMLElement>('button, [popovertarget]');
+    // Read at the press: the handler it runs may remove the control before anything opens.
+    pressed = control === null ? null : { control, path: focusReturnPath(control) };
+  };
+  // The path, not the live tree: what a closed overlay held is often gone already.
+  const forgetSpent = (spent: readonly (Element | null)[]): void => {
+    const press = pressed;
+    if (press === null) return;
+    if ([press.control, ...press.path].some((element) => spent.includes(element))) pressed = null;
+  };
+  document.addEventListener('click', remember, true);
+  trackers.add(forgetSpent);
+  return {
+    current: () => pressed,
+    forget: () => {
+      pressed = null;
+    },
+    release: () => {
+      document.removeEventListener('click', remember, true);
+      trackers.delete(forgetSpent);
+    },
+  };
+}
+
+/**
+ * Whether focus can go to an element: a disabled, inert or unrendered one takes none, so a caller
+ * goes on to what was around it.
+ */
+export function canTakeFocus(element: HTMLElement): boolean {
+  return (
+    !element.matches(':disabled') &&
+    closestComposed(element, '[inert]') === null &&
+    isRendered(element)
+  );
+}
+
+/**
+ * {@link restoreFocusNear} once the page has had its turn. A page often names a better place after
+ * a close, and only if focus is still on the body, so this waits out its handlers, its `tick()`
+ * and the frame after: it then finds that place taken and leaves it.
+ *
+ * This is for an opener that went away while its page stayed. If the page has changed since `path`
+ * was read, whether before, during or after the close, it does nothing. A page rebuilt for a new
+ * query or anchor has changed too: there `main` alone is not somewhere the person was.
+ */
+export function restoreFocusNearLater(
+  path: readonly HTMLElement[],
+  leaving: HTMLElement | null = null,
+): void {
+  if (typeof requestAnimationFrame === 'undefined') return;
+  // Two frames: a frame the page asked for in the same task runs before the second.
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const read = readings.get(path);
+      if (read?.page !== currentPage()) return;
+      if (read.address === window.location.href) {
+        restoreFocusNear(path, leaving);
+        return;
+      }
+      const main = document.querySelector('main, [role="main"]');
+      restoreFocusNear(
+        path.filter((element) => !element.contains(main)),
+        leaving,
+      );
+    }),
+  );
+}
+
+/**
+ * Focus the nearest element of a {@link focusReturnPath} that is still in the page, so a person is
+ * left where they were working rather than on `document.body` (a deleted row leaves them on its
+ * list). Does nothing when focus has already gone somewhere outside `leaving`, the surface that is
+ * going away. An element with no visible size, such as an emptied list, is passed over. A surviving
+ * element is focusable only until focus leaves it, and until then carries
+ * `data-cinder-focus-return`, which draws its focus ring inside it.
+ */
+export function restoreFocusNear(
+  path: readonly HTMLElement[],
+  leaving: HTMLElement | null = null,
+): boolean {
+  if (typeof document === 'undefined') return false;
+  const active = document.activeElement;
+  const elsewhere = active !== null && active !== document.body && !leaving?.contains(active);
+  // Where an overlay that closed at the same time left focus is no one's choice: a nearer place
+  // inside it, such as the outer opener's list within `main`, still wins.
+  if (elsewhere && !active.hasAttribute('data-cinder-focus-return')) return false;
+  for (const element of path) {
+    if (!element.isConnected) continue;
+    if (elsewhere && (element === active || !active.contains(element))) continue;
+    // A ring round nothing is never seen.
+    const box = element.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) continue;
+    const added = !element.hasAttribute('tabindex');
+    if (added) element.setAttribute('tabindex', '-1');
+    // Never scroll: what survives can be far taller than the screen. A tap asks for no ring.
+    const tapped = document.documentElement.getAttribute(INPUT_MODALITY_ATTRIBUTE) === 'pointer';
+    element.focus({ preventScroll: true, ...(tapped && { focusVisible: false }) });
+    // Hidden and inert elements refuse focus, so only `activeElement` says whether it took.
+    if (document.activeElement === element) {
+      element.setAttribute('data-cinder-focus-return', '');
+      element.addEventListener(
+        'blur',
+        () => {
+          element.removeAttribute('data-cinder-focus-return');
+          if (added) element.removeAttribute('tabindex');
+        },
+        { once: true },
+      );
+      return true;
+    }
+    if (added) element.removeAttribute('tabindex');
+  }
+  return false;
+}
+
 const sequentialFocusCandidateSelector = [
   'a[href]',
   'area[href]',

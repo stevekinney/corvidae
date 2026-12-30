@@ -18,8 +18,8 @@ import {
 import {
   buildAsyncActivityResolutionWrite,
   recoverPendingAsyncActivities,
-  takePendingAsyncActivityResolution,
 } from './async-activity-records.ts';
+import { takePendingAsyncActivityResolution } from './async-activity-resolution-queue.ts';
 import { getInternals } from './internals.ts';
 
 const awaitCallback = activity({
