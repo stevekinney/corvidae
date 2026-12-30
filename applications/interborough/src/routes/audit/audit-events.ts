@@ -90,6 +90,11 @@ export interface AuditEvent {
   readonly actor: AuditActor;
   /** What the Who select narrows to for this actor. */
   readonly actorFilter: AuditActorFilter;
+  /**
+   * The label's own choice, for a record listed under a person while its row reads the label:
+   * it matches both.
+   */
+  readonly labelFilter?: AuditActorFilter;
   /** What was done, as a sentence that starts with a verb: "Removed the Anthropic key". */
   readonly action: string;
   /** What it was done to, as one short line: "Anthropic provider". */
@@ -631,7 +636,7 @@ export function describeRecords(
  * The events with each named actor's token, and a number after a name two people share. New people
  * are numbered in the order of their owner strings, and nobody's number changes afterwards. A
  * record the Bureau can no longer name, by an owner the tab has named, stays listed under that
- * person, still worded as the Bureau answered it.
+ * person, still worded as the Bureau answered it and still found under that wording.
  */
 function tellApart(events: AuditEvent[], people: AuditPeople): AuditEvent[] {
   const named = new Map(
@@ -655,7 +660,7 @@ function tellApart(events: AuditEvent[], people: AuditPeople): AuditEvent[] {
       const { principal } = event.record;
       if (principal === null || !isUnnamed(actorFilter)) return event;
       const held = people.heldFilterOf(principal);
-      return held === undefined ? event : { ...event, actorFilter: held };
+      return held === undefined ? event : { ...event, actorFilter: held, labelFilter: actorFilter };
     }
     const name = people.nameOf(filter) ?? actor.name;
     return {
@@ -693,6 +698,9 @@ export function actorChoicesOf(
     ]),
   );
   for (const [filter, name] of people.seen()) seen.set(filter, name);
+  for (const { actor, labelFilter } of events) {
+    if (labelFilter !== undefined) seen.set(labelFilter, actor.name);
+  }
   if (isPersonFilter(chosen) && !seen.has(chosen)) {
     const unnamedYet = reading ? AUDIT_COPY.actorReading : AUDIT_COPY.actorUnseen;
     seen.set(chosen, people.nameOf(chosen) ?? unnamedYet);
@@ -724,7 +732,7 @@ export function narrowEvents(
 ): AuditEvent[] {
   const wanted = query.trim().toLowerCase();
   return events.filter((event) => {
-    if (actor !== '' && event.actorFilter !== actor) return false;
+    if (actor !== '' && event.actorFilter !== actor && event.labelFilter !== actor) return false;
     return (
       wanted === '' ||
       `${event.actor.name} ${event.action} ${event.target}`.toLowerCase().includes(wanted)

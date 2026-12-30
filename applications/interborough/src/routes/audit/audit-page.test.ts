@@ -1525,6 +1525,44 @@ describe('who did it, on a host with several people (COR-3681)', () => {
     },
   );
 
+  test.each([
+    ['former', 'A former member', true],
+    ['unknown', 'A member', true],
+    ['former', 'A former member', false],
+    ['unknown', 'A member', false],
+  ])(
+    'once the directory answers %s, "%s" finds every row reading it (someone never named too: %p)',
+    async (kind, label, withKim) => {
+      let named = true;
+      const answer = (): Page => ({
+        records: [
+          removed(
+            1,
+            'team:grace',
+            named ? { kind: 'person', name: 'Grace Hopper' } : { kind },
+            'openai',
+          ),
+          ...(withKim ? [removed(2, 'team:kim', { kind })] : []),
+        ],
+        nextCursor: null,
+      });
+      const view = open(answer, {}, { workspace: WORKSPACE });
+      await view.findAllByText('Grace Hopper');
+      named = false;
+      await choose(view, AUDIT_COPY.actionLabel, AUDIT_COPY.actions.removed);
+      const everyone = withKim ? [label, label] : [label];
+      await waitFor(() => expect(whoOf(view.container)).toEqual(everyone));
+      const targetsOf = () => rowsOf(view.container).map((row) => cellsOf(row)[3]);
+      const [graces] = targetsOf();
+
+      await choose(view, AUDIT_COPY.actorLabel, label);
+      await waitFor(() => expect(whoOf(view.container)).toEqual(everyone));
+
+      await choose(view, AUDIT_COPY.actorLabel, 'Grace Hopper');
+      await waitFor(() => expect(targetsOf()).toEqual([graces]));
+    },
+  );
+
   test('Copy as JSON copies the record as the trail holds it, with no name', async () => {
     render(ToastHost);
     const written: string[] = [];
