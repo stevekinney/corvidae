@@ -42,7 +42,7 @@ const browser = createBrowserSignIn({
 });
 ```
 
-To sign in with GitHub, pass `github` as the provider. A GitHub OAuth app issues no ID token, so `github` skips OpenID Connect discovery and identifies the account from the numeric user ID that `GET https://api.github.com/user` returns. It requests no scope and never reads or stores an email address, login, or token. It uses S256 PKCE and fixed `github.com` endpoints; GitHub Enterprise Server is not supported. Register the OAuth app's authorization callback URL as `<publicOrigin>/auth/callback`; the service keeps that path even when it is mounted under a prefix. Pass the optional `fetch` to route GitHub requests through an injected Fetch implementation.
+To sign in with GitHub, pass `github` as the provider. A GitHub OAuth app issues no ID token, so `github` skips OpenID Connect discovery and identifies the account from the numeric user ID that `GET https://api.github.com/user` returns. It never stores an email address, login, or token, and by default it requests no scope and reads no address. It uses S256 PKCE and fixed `github.com` endpoints; GitHub Enterprise Server is not supported. Register the OAuth app's authorization callback URL as `<publicOrigin>/auth/callback`; the service keeps that path even when it is mounted under a prefix. Pass the optional `fetch` to route GitHub requests through an injected Fetch implementation.
 
 ```ts
 import { createBrowserSignIn, github } from '@lostgradient/credentials/browser-sign-in';
@@ -72,7 +72,15 @@ const browser = createBrowserSignIn({
 });
 ```
 
-The GitHub identity is the numeric user ID with the issuer `https://github.com`, because a login can be renamed and reused. The callback is checked against another value, `https://github.com/login/oauth`, the issuer GitHub sends there. Check organization or team membership in `resolveMembership`. Every GitHub failure ends in the same generic 400 response.
+The GitHub identity is the numeric user ID with the issuer `https://github.com`, because a login can be renamed and reused. The callback is checked against another value, `https://github.com/login/oauth`, the issuer GitHub sends there. Check organization or team membership in `resolveMembership`. Every GitHub failure ends in the same generic 400 response, except one while reading the address below.
+
+To get the person's email address, pass `email: true` to `github`. GitHub's consent screen then also asks for read-only access to the person's email addresses (the `user:email` scope), and `resolveAccount` receives a second argument, `{ email }`:
+
+- `{ status: 'verified', address }`: the primary address, which GitHub has verified.
+- `{ status: 'none' }`: the person has no such address, or did not grant the scope.
+- `{ status: 'unreadable' }`: GitHub could not be read within five seconds, or answered something else. Keep the address you already have.
+
+None of them stops the sign-in. Use the address only to reach the person. It can change hands, so never look an account up by it.
 
 A verified identity can still be refused: `resolveAccount` returns `null`, or `resolveMembership` finds no membership. By default that ends in the generic 400 `Invalid sign-in`. Pass `onRefused(request, reason)` to answer with your own page instead, such as a 403 that says the account is not invited. `reason` is `'account'` or `'membership'`, and the function returns a `Response` or a promise of one. The service still clears the transaction cookie on that response and creates no session. Every other failure, such as a bad state, a missing cookie, a replayed or expired attempt, or a token error, keeps the generic 400 and never calls `onRefused`.
 

@@ -273,6 +273,8 @@
 
   @media (forced-colors: active) {
     .cinder-grid-list__item[data-cinder-highlighted]::before {
+      /* Forced colors drops every gradient, which would leave the card looking like a plain one. */
+      forced-color-adjust: none;
       background: linear-gradient(Highlight 0 0) no-repeat top / 100% var(--cinder-space-1);
     }
   }
@@ -281,13 +283,24 @@
      too, so selection survives without the outline and stays distinct from a focused card. */
   .cinder-grid-list .cinder-grid-list__item[data-cinder-selected] {
     background: var(--cinder-accent-soft-background);
+  }
+
+  /* The current card, the one being viewed, wears the same outline and no fill. */
+  .cinder-grid-list .cinder-grid-list__item:is([data-cinder-selected], [data-cinder-current]) {
     border-color: var(--cinder-accent-solid);
     outline: var(--cinder-ring-width) solid var(--cinder-accent-solid);
     outline-offset: calc(var(--cinder-border-width) * -1);
   }
 
+  /* A card that is both keeps the fill and doubles the outline, so among several selected cards the
+     one being viewed still shows. It grows inward, clear of the focus ring. */
+  .cinder-grid-list .cinder-grid-list__item[data-cinder-selected][data-cinder-current] {
+    outline-width: calc(var(--cinder-ring-width) * 2);
+    outline-offset: calc(var(--cinder-border-width) * -1 - var(--cinder-ring-width));
+  }
+
   @media (forced-colors: active) {
-    .cinder-grid-list .cinder-grid-list__item[data-cinder-selected] {
+    .cinder-grid-list .cinder-grid-list__item:is([data-cinder-selected], [data-cinder-current]) {
       outline-color: Highlight;
     }
   }
