@@ -155,6 +155,37 @@ describe('a review that left while it was open', () => {
     );
   });
 
+  for (const [refused, elsewhere] of [
+    ['bureau.reviews.get', 'was answered in another session'],
+    ['bureau.reviews.resolve', 'was canceled as it was approved'],
+  ] as const) {
+    test(`says so for a review the Bureau does not return, which ${elsewhere}`, async () => {
+      measuredAt(1200);
+      const { container, getByRole, getByTestId, queryByRole } = open({
+        reviews: [APPROVAL, QUESTION],
+      });
+      await until(() => expect(getByRole('button', { name: 'Approve' })).not.toBeNull());
+      stub?.on(refused, () => {
+        world.reviews = world.reviews.filter((review) => review.id !== APPROVAL.id);
+        throw new StubFault('NotFound', 404, `No review with id "${APPROVAL.id}"`, {
+          resource: 'review',
+        });
+      });
+
+      await fireEvent.click(getByRole('button', { name: 'Approve' }));
+      await fireEvent.click(getByRole('button', { name: 'Press again to approve' }));
+
+      await until(() => expect(getByTestId('review-gone')).not.toBeNull());
+      expect(getByTestId('review-gone').textContent).toContain(
+        'No longer waiting. It was answered or canceled, or it expired, so you don’t need to do anything.',
+      );
+      expect(queryByRole('button', { name: 'Approve' })).toBeNull();
+      expect(queryByRole('button', { name: 'Deny' })).toBeNull();
+      expect(container.textContent).not.toContain(APPROVAL.id);
+      expect(container.textContent).not.toContain(REVIEWS_COPY.approvalFailed.approve);
+    });
+  }
+
   test('says a NotFound for a review the Bureau still lists is a failure, and hides nothing (COR-2426)', async () => {
     measuredAt(1200);
     const { container, getByRole, queryByTestId } = open({
@@ -163,7 +194,9 @@ describe('a review that left while it was open', () => {
     await until(() => expect(getByRole('button', { name: 'Approve' })).not.toBeNull());
     // A caller who may not decide it is answered NotFound, though it is still waiting.
     stub?.on('bureau.reviews.resolve', () => {
-      throw new StubFault('NotFound', 404, 'No review', { resource: 'review' });
+      throw new StubFault('NotFound', 404, `No review with id "${APPROVAL.id}"`, {
+        resource: 'review',
+      });
     });
 
     await fireEvent.click(getByRole('button', { name: 'Approve' }));
@@ -176,5 +209,6 @@ describe('a review that left while it was open', () => {
     );
     expect(queryByTestId('review-gone')?.outerHTML ?? null).toBeNull();
     expect(getByRole('button', { name: 'Approve' })).not.toBeNull();
+    expect(container.textContent).not.toContain(APPROVAL.id);
   });
 });

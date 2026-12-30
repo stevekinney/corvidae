@@ -17,8 +17,9 @@
  * @module workflow-run-start
  */
 
-import type { WorkflowScheduleProvenance } from '@lostgradient/weft';
+import type { WorkflowScheduleProvenance, WorkflowServicesResolverInfo } from '@lostgradient/weft';
 
+import { isRunStarter, type RunStarter, startedByField } from './run-starter';
 import { isTaskOrigin, type TaskOrigin, taskOriginTag } from './task-origin';
 
 /** The engine, as far as {@link startOfRun} reads it. */
@@ -44,6 +45,37 @@ export interface RunStart {
   readonly scheduleId: string | null;
   /** Present when a person triggered the schedule instead of its cadence firing. */
   readonly scheduleManual?: true;
+  /**
+   * How the run began, when its own tag says that a person did not begin it. A run a schedule fired
+   * has one only when a caller asked for it ahead of its time, and else began as the schedule did.
+   */
+  readonly startedBy?: RunStarter;
+}
+
+/** What begins the tag of {@link runStarterTag}. */
+const RUN_STARTER_TAG_PREFIX = 'started-by:';
+
+/** The Weft tag Bureau sets on an instance a person did not begin, in the write that starts it. */
+export function runStarterTag(startedBy: RunStarter): string {
+  return `${RUN_STARTER_TAG_PREFIX}${startedBy}`;
+}
+
+/** What the tag of {@link runStarterTag} says, or `undefined` for an instance without one. */
+function starterFromTags(tags: readonly string[] | undefined): RunStarter | undefined {
+  const tag = tags?.find((each) => each.startsWith(RUN_STARTER_TAG_PREFIX));
+  const startedBy = tag?.slice(RUN_STARTER_TAG_PREFIX.length);
+  return isRunStarter(startedBy) ? startedBy : undefined;
+}
+
+/**
+ * How a run of a schedule began: one a caller asked for ahead of its time as its own tag says,
+ * whoever made the schedule, and any other as `ofSchedule` does.
+ */
+export function scheduledRunStarter(
+  { launchOptions }: Pick<WorkflowServicesResolverInfo, 'launchOptions'>,
+  ofSchedule: RunStarter | undefined,
+): RunStarter | undefined {
+  return starterFromTags(launchOptions?.tags) ?? ofSchedule;
 }
 
 /**
@@ -70,7 +102,12 @@ export async function startOfRun(engine: RunStartEngine, run: RunStartSource): P
       origin: null,
       scheduleId: provenance.scheduleId,
       ...(provenance.manual === true ? { scheduleManual: true } : {}),
+      ...startedByField(starterFromTags(run.tags)),
     };
   }
-  return { origin: declaredOrigin(run), scheduleId: null };
+  return {
+    origin: declaredOrigin(run),
+    scheduleId: null,
+    ...startedByField(starterFromTags(run.tags)),
+  };
 }

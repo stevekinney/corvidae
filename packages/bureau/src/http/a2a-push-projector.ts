@@ -50,6 +50,7 @@ import type {
   A2APushCheckpoint,
   A2APushCheckpoints,
 } from './a2a-push-checkpoint.ts';
+import { callerView } from './a2a-caller-view.ts';
 import { isTerminal } from './a2a-task-projection.ts';
 import type { A2ATaskReader } from './a2a-task-reader.ts';
 import { type FormsAuditInternals, formsOf } from './a2a-input-forms.ts';
@@ -57,6 +58,7 @@ import {
   type A2AStreamBureau,
   createFoldProjector,
   eventsOf,
+  foldStart,
   readRetained,
   type RetainedEvents,
   statusElementOf,
@@ -274,11 +276,12 @@ export function createA2APushProjector(options: A2APushProjectorOptions): A2APus
       await checkpoints.remove(taskId, configId);
       return true;
     }
-    const initial = await bureau.internals.taskRegistry.get(taskId);
-    if (initial === undefined) return true;
+    const start = await foldStart(bureau, taskId);
+    if (start === undefined) return true;
+    const initial = bureau.heldTasks === undefined ? start : callerView(start);
     const retained = await readRetained(bureau, taskId, checkpoint.cursor);
     if (retained === undefined) return true;
-    const projector = createFoldProjector(taskId, initial, retained);
+    const projector = createFoldProjector(bureau, start, retained);
     const destination = pushDestinationRef(context, taskId, configId);
     const sender = senderOf(configId);
 

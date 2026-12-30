@@ -18,15 +18,18 @@ export type PendingApprovalBindingContext = {
   readonly approvalRevision: string;
 };
 
-export function bindPendingApproval(context: PendingApprovalBindingContext): void {
+export async function bindPendingApproval(context: PendingApprovalBindingContext): Promise<void> {
   const { result, tool, options, approvalSecret, approvalStateStore } = context;
   if (!result.pendingApproval || !approvalSecret || !approvalStateStore) return;
   const validatedContext = validateBindingInputs(tool, options.requestContext);
   const { requestContext, agentId, runId, audience } = validatedContext;
+  const requestedLifetime = await requestedApprovalLifetime(options);
   const issuedAt = context.approvalNow();
-  const expiresAt = issuedAt + context.approvalBindingTtlMs;
+  const expiresAt = issuedAt + (requestedLifetime ?? context.approvalBindingTtlMs);
   if (!Number.isFinite(expiresAt) || expiresAt <= issuedAt) {
-    throw new Error('approvalBindingTtlMs produces an invalid approval expiry.');
+    throw new Error(
+      `${requestedLifetime === undefined ? 'approvalBindingTtlMs' : 'approvalLifetimeMilliseconds'} produces an invalid approval expiry.`,
+    );
   }
   result.pendingApproval.approvalBinding = {
     version: 1,
@@ -49,6 +52,18 @@ export function bindPendingApproval(context: PendingApprovalBindingContext): voi
     nonce: context.approvalNonce(),
     replayScope: `${requestContext.authority.tenantId}:${requestContext.runId}`,
   };
+}
+
+/** The lifetime this execution asks for, or `undefined` to keep the toolbox's own. */
+async function requestedApprovalLifetime(
+  options: ToolboxExecuteOptions,
+): Promise<number | undefined> {
+  const requested = options.approvalLifetimeMilliseconds;
+  const lifetime = typeof requested === 'function' ? await requested() : requested;
+  if (lifetime !== undefined && (!Number.isFinite(lifetime) || lifetime <= 0)) {
+    throw new Error('approvalLifetimeMilliseconds must be finite and positive.');
+  }
+  return lifetime;
 }
 
 function validateBindingInputs(

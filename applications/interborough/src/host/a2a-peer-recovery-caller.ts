@@ -1,3 +1,4 @@
+import { principalFromUnauthenticatedLocal } from '@lostgradient/backchannel';
 import { resolveProviderGenerate } from '@lostgradient/bureau';
 import { createEgressPolicy } from '@lostgradient/weft/a2a';
 import { rename } from 'node:fs/promises';
@@ -233,7 +234,12 @@ if (environment['RESTART'] === '1') {
     const reviewFile = await Bun.file(value('REVIEW_FILE')).text();
     const reviewId = reviewFile.trim();
     void host.bureau.reviews
-      .resolve({ id: reviewId, decision: 'approve', principal: 'anonymous:local' })
+      .resolve({
+        id: reviewId,
+        decision: 'approve',
+        principal: 'anonymous:local',
+        reviewer: principalFromUnauthenticatedLocal(),
+      })
       .catch(() => undefined);
     while (!(await Bun.file(value('GO_FILE')).exists()))
       await new Promise<void>((resolve) => setImmediate(resolve));

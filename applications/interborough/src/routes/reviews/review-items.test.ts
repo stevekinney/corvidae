@@ -9,6 +9,7 @@ import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
 import { humanWaitFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import type { EngineReview, ListedReview } from '~/src/lib/bureau-reviews.ts';
 import {
+  decidedByName,
   doneItems,
   inboxKey,
   neighbourKey,
@@ -53,6 +54,16 @@ describe('what waits', () => {
   test('is the pending reviews, in the order the list gave them', () => {
     const reviews = [toolApprovalFixture({ id: 'b' }), decided({ id: 'c' }), engine({ id: 'a' })];
     expect(waitingItems(reviews).map((item) => item.key)).toEqual(['bureau:b', 'engine:a']);
+  });
+
+  test('puts what remote agents ask after the rest, each in the order given', () => {
+    const reviews = [
+      toolApprovalFixture({ id: 'r1', caller: {} }),
+      toolApprovalFixture({ id: 'a' }),
+      toolApprovalFixture({ id: 'r2', caller: {} }),
+      toolApprovalFixture({ id: 'b' }),
+    ];
+    expect(waitingItems(reviews).map((item) => item.review.id)).toEqual(['a', 'b', 'r1', 'r2']);
   });
 
   test('lists a review once, even when the list repeats it', () => {
@@ -128,6 +139,8 @@ describe('what became of a review, in a word', () => {
   test('is closed for a review the Bureau closed itself, and waiting while it waits', () => {
     expect(resolutionLabel(decided({ status: 'revoked' }))).toBe('Closed');
     expect(resolutionLabel(decided({ status: 'expired' }))).toBe('Expired');
+    expect(resolutionLabel(decided({ status: 'canceled' }))).toBe('Canceled');
+    expect(resolutionWord(decided({ status: 'canceled' }), 'steve')).toBe('Canceled');
     expect(resolutionLabel(humanWaitFixture({ status: 'canceled' }))).toBe('Closed');
     expect(resolutionLabel(toolApprovalFixture())).toBe('Waiting');
   });
@@ -142,6 +155,22 @@ describe('what became of a review, in a word', () => {
     expect(resolutionLabel(review('rejected'))).toBe('Rejected');
     expect(resolutionLabel(review('needs-changes'))).toBe('Changes requested');
     expect(resolutionLabel(engine({ status: 'completed' }))).toBe('Closed');
+  });
+});
+
+describe('who decided a review', () => {
+  test('is the viewer as "you", and anyone else by name, never by identifier', () => {
+    const by = (decidedBy: string, decidedByName_?: string) =>
+      decidedByName(
+        { decidedBy, ...(decidedByName_ === undefined ? {} : { decidedByName: decidedByName_ }) },
+        'steve',
+      );
+    expect(by('steve', 'Steve')).toBe('you');
+    expect(by('anonymous:local')).toBe('you');
+    expect(by('owner:priya', 'Priya')).toBe('Priya');
+    expect(by('owner:priya')).toBe('someone else');
+    expect(by('api-key:a2a')).toBe('an API key');
+    expect(by('system:expiry')).toBe('Interborough');
   });
 });
 

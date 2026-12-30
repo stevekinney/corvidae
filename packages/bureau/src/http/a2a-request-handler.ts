@@ -97,6 +97,7 @@ import type { BureauContexts } from '../bureau-types/contexts.ts';
 import type { BureauReviews } from '../bureau-types/reviews.ts';
 import type { BureauTasks } from '../bureau-types/tasks.ts';
 import { A2UI_EXTENSION_URI, supportedCatalogIdsOf } from '../a2ui/catalogs.ts';
+import type { HeldTasks } from './a2a-caller-view.ts';
 import { surfaceActionOf } from './a2a-surface-actions.ts';
 import { declaredExtensionsOf } from './a2a-agent-card.ts';
 import {
@@ -148,6 +149,7 @@ import {
 } from './a2a-input-forms.ts';
 import { createTaskReader } from './a2a-task-reader.ts';
 import { ownerOfPrincipal } from './owner-predicate.ts';
+import { type RunStarter, type SaysHowRunsBegin, starterOf } from '../run-starter.ts';
 
 /** The version of the A2A send command's contract, part of every ledger identity. */
 export const A2A_SEND_OPERATION_VERSION = 'bureau.a2a.send.v1';
@@ -304,11 +306,19 @@ export type A2ABureau = Pick<
   Bureau,
   'ownerOf' | 'addEventListener' | 'removeEventListener' | 'assets' | 'surfaces'
 > & {
-  readonly tasks: Pick<BureauTasks, 'detail' | 'receipt' | 'events' | 'subscribeEvents' | 'start'>;
+  /** Present when the caller does not see its tasks' approvals (`forA2ACallers`). */
+  readonly heldTasks?: HeldTasks | undefined;
+  readonly tasks: SaysHowRunsBegin<
+    Pick<BureauTasks, 'detail' | 'receipt' | 'events' | 'subscribeEvents' | 'start'>,
+    'start'
+  >;
 } & {
   readonly reviews: Pick<BureauReviews, 'get'>;
 } & {
-  readonly contexts: Pick<BureauContexts, 'get' | 'input' | 'inputsDeliveredBy'>;
+  readonly contexts: SaysHowRunsBegin<
+    Pick<BureauContexts, 'get' | 'input' | 'inputsDeliveredBy'>,
+    'input'
+  >;
 } & {
   readonly internals: FormsAuditInternals & {
     readonly taskRegistry: Pick<
@@ -402,6 +412,11 @@ function ownerOf(context: ServerCallContext | undefined): Owner {
   // The mount refuses a principal that can own nothing before the handler runs.
   if (owner === undefined) throw new UnsupportedOperationError('This caller can own no task.');
   return owner;
+}
+
+/** What a task an A2A caller starts records: its API key, or `a2a` where no key is needed. */
+function a2aStarterOf(principal: Principal): RunStarter {
+  return starterOf(principal) ?? 'a2a';
 }
 
 function headerOf(context: ServerCallContext | undefined, name: string): string | undefined {
@@ -1196,6 +1211,7 @@ export function createBureauA2ARequestHandler(
   async function createTask(
     message: Message,
     owner: Owner,
+    startedBy: RunStarter,
     version: string,
     onEffect: () => void,
     inbound: Inbound,
@@ -1234,6 +1250,7 @@ export function createBureauA2ARequestHandler(
             },
         {
           principal: owner,
+          startedBy,
           ...(message.contextId === '' ? {} : { contextId: message.contextId }),
           commandId: `a2a:${version}:${message.messageId}`,
         },
@@ -1315,6 +1332,7 @@ export function createBureauA2ARequestHandler(
   async function createExpiredTask(
     message: Message,
     owner: Owner,
+    startedBy: RunStarter,
     version: string,
     onEffect: () => void,
     resuming: boolean,
@@ -1344,6 +1362,7 @@ export function createBureauA2ARequestHandler(
         incarnation: '',
         agentName,
         owner,
+        startedBy,
         // An A2A peer has no Bureau surface to name.
         origin: { kind: 'api' },
         message: textOf(message),
@@ -1386,6 +1405,16 @@ export function createBureauA2ARequestHandler(
         `Task '${view.id}' is ${view.status}, so it accepts no further message.`,
       );
     }
+    // A tool approval holds the run itself, so no input would reach it until someone decides. A
+    // child run's approval holds only the child: the task goes on taking messages.
+    if (view.status === 'working' && bureau.heldTasks !== undefined) {
+      const task = await bureau.heldTasks.view(view.id);
+      if (task?.openWaits.some((wait) => wait.kind === 'tool-approval') === true) {
+        throw new UnsupportedOperationError(
+          `Task '${view.id}' is still working and takes no message yet. A message without a taskId starts another task.`,
+        );
+      }
+    }
     return view;
   }
 
@@ -1394,6 +1423,7 @@ export function createBureauA2ARequestHandler(
     message: Message,
     view: TaskView,
     owner: Owner,
+    startedBy: RunStarter,
     deadline: number | undefined,
     command: Extract<ContinuationCommand, { path: 'input' }>,
     inbound: Inbound,
@@ -1406,6 +1436,7 @@ export function createBureauA2ARequestHandler(
       outcome = await bureau.contexts.input(view.contextId, {
         id: message.messageId,
         principal: owner,
+        startedBy,
         ...(stored === undefined || stored.incarnation === ''
           ? {}
           : { incarnation: stored.incarnation }),
@@ -1449,6 +1480,7 @@ export function createBureauA2ARequestHandler(
   async function currentInputResult(
     message: Message,
     owner: Owner,
+    startedBy: RunStarter,
     deadline: number | undefined,
     stored: A2ASendResult,
   ): Promise<A2ASendResult> {
@@ -1464,7 +1496,15 @@ export function createBureauA2ARequestHandler(
       if (command.path !== 'input') return stored;
       // The replay delivers the input it delivered, from the projection the first attempt recorded.
       const inbound = inboundOf(message, stored.inbound);
-      const outcome = await submitInput(message, view, owner, deadline, command, inbound);
+      const outcome = await submitInput(
+        message,
+        view,
+        owner,
+        startedBy,
+        deadline,
+        command,
+        inbound,
+      );
       return { ...stored, state: inputReceiptState(outcome.receipt.state) };
     } catch {
       // A task that has ended takes no input, so the mailbox cannot be asked again; its run's
@@ -1513,7 +1553,15 @@ export function createBureauA2ARequestHandler(
         );
       }
     } else {
-      const outcome = await submitInput(message, view, owner, deadline, command, inbound);
+      const outcome = await submitInput(
+        message,
+        view,
+        owner,
+        a2aStarterOf(principal),
+        deadline,
+        command,
+        inbound,
+      );
       onEffect();
       answered = { path: 'input', state: inputReceiptState(outcome.receipt.state) };
     }
@@ -1779,7 +1827,13 @@ export function createBureauA2ARequestHandler(
     if (located.state === 'retained' && located.entry.state === 'completed') {
       if (located.entry.payloadDigest !== digest) throw conflict(located.entry.result);
       return admitted(
-        await currentInputResult(message, owner, request.deadline, located.entry.result),
+        await currentInputResult(
+          message,
+          owner,
+          a2aStarterOf(user.principal),
+          request.deadline,
+          located.entry.result,
+        ),
       );
     }
     // A claim an earlier attempt left pending already took effect, or may have: it is finished
@@ -1947,7 +2001,13 @@ export function createBureauA2ARequestHandler(
     if (claimed.outcome === 'existing') await discardMine();
     if (claimed.outcome === 'existing' && claimed.entry.state === 'completed') {
       return admitted(
-        await currentInputResult(message, owner, request.deadline, claimed.entry.result),
+        await currentInputResult(
+          message,
+          owner,
+          a2aStarterOf(user.principal),
+          request.deadline,
+          claimed.entry.result,
+        ),
       );
     }
     const delivered: readonly AdmittedAsset[] = claimedAssets ?? [];
@@ -1982,6 +2042,7 @@ export function createBureauA2ARequestHandler(
               taskId: await createExpiredTask(
                 message,
                 owner,
+                a2aStarterOf(user.principal),
                 version,
                 markEffected,
                 pending !== undefined,
@@ -1994,6 +2055,7 @@ export function createBureauA2ARequestHandler(
               taskId: await createTask(
                 message,
                 owner,
+                a2aStarterOf(user.principal),
                 version,
                 markEffected,
                 inbound,
@@ -2229,10 +2291,15 @@ export function createBureauA2ARequestHandler(
       }
       // The registry is not asked to wait for the cleanup: the wait below, for the task's terminal
       // state, is what the answer needs.
-      const outcome = await bureau.internals.taskRegistry.cancel(view.id, 0);
-      if (outcome === undefined) throw taskNotFound(view.id);
-      if (outcome.reason === 'already-terminal') {
-        throw new TaskNotCancelableError(`Task '${view.id}' finished before it could be canceled.`);
+      // A task an approval holds is closed with that approval, which this answers `true` for.
+      if ((await bureau.heldTasks?.close(view.id)) !== true) {
+        const outcome = await bureau.internals.taskRegistry.cancel(view.id, 0);
+        if (outcome === undefined) throw taskNotFound(view.id);
+        if (outcome.reason === 'already-terminal') {
+          throw new TaskNotCancelableError(
+            `Task '${view.id}' finished before it could be canceled.`,
+          );
+        }
       }
       const current = await stoppedView(view.id, context);
       return respondWith(current, { includeArtifacts: true, activated });

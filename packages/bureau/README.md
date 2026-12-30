@@ -192,6 +192,7 @@ The agent fields say what a Bureau can run and where the definitions come from.
 | `agents` | `AgentDefinitions` | The typed agent catalog, exposed as `bureau.agents` and started by name through `bureau.tasks.start`. Omitted means `{}`. |
 | `agentSource` | `AgentSource` | Where agent definitions are loaded from, watched in, and written back to. Requires `models.generate`. |
 | `agentApprovalSecret` | `string` | Signs the tool approvals file agents raise (a file's `approvals`); keep it the same across restarts. Without it an approval can only be denied. |
+| `approvalAuthority` | `ApprovalAuthority` | Who answers the approvals of a run, and for how long they wait. Omitted, the run's own principal does. See [Who answers approvals](#who-answers-approvals). |
 | `agentContributions` | `AgentContributions` | The plugin guardrails and interceptors an agent file chooses with `guardrails: [plugin:name]` and `interceptors: [plugin:name]`; build it with `createAgentContributions`. Operative's default guardrail preset still guards every agent, and a chosen guardrail runs beside it. A file that lists an id this does not hold is `invalid` with `reference-unresolved`. A `guardrails` entry may also be `{ id: plugin:name, configuration }` for a guardrail contributed as a factory (COR-2118): each id appears once (a repeat is `invalid-frontmatter`, naming the id), and a configuration the guardrail's schema refuses is `invalid-guardrail-configuration`, naming the field. `bureau.plugins.guardrails()` (served as `bureau.guardrails.list`) lists every installed guardrail with its description and configuration schema. An interceptor that declares `appliesTo: 'every-agent'` runs for every run Bureau starts, resumes or dispatches, in a `plugin` hook tier between Bureau's and the agent's, whether or not a file lists it. |
 | `workflowSource` | `WorkflowSource` | Where workflow definitions are loaded from, watched in, and written back to. Needs a durable engine. |
 | `modelWorkflow` | `{ definition: AnyWorkflowDefinition; interceptor: Interceptor }` | The durable workflow that makes one model call on a Worker. The engine registers it as the reserved type `model`, adds its interceptor at construction, enqueues only its Activities for Workers, and resumes its runs after a restart. It cannot be scheduled or started through Bureau, does not count toward `maxConcurrentRuns`, and has no task record. Needs a durable engine. |
@@ -603,6 +604,31 @@ for (const waiting of bureau.reviews.list()) {
 const parks = await bureau.reviews.pendingOf('task-1');
 console.log(parks.map((park) => park.id));
 ```
+
+### Who answers approvals
+
+By default the principal whose run asks answers its approvals. A host that wants its own rule passes `approvalAuthority` to `createBureau`: an async function that is given the run (its `owner`, `runId`, `agentName`, and `startedBy`: `'api-key'`, `'a2a'`, or absent when a person began it, and `decided: true` when the approval is already decided or closed, so the answer says only who reads it) each time an approval is read or decided, and answers one of:
+
+- `undefined`: the run's own principal answers.
+- `{ mayAnswer, lifetimeMilliseconds? }`: only a principal `mayAnswer` accepts lists, reads or decides the approval, and it waits `lifetimeMilliseconds` when that is given. A child's approval waits as long as its child does.
+- `'closed'`: nobody answers. Bureau closes the approval, cancels its task, and does not run the tool.
+
+```ts
+import { createBureau } from '@lostgradient/bureau';
+
+const bureau = await createBureau({
+  approvalAuthority: async (run) =>
+    run.startedBy === 'api-key'
+      ? {
+          mayAnswer: async (principal) => principal.method === 'browser-session',
+          lifetimeMilliseconds: 24 * 60 * 60 * 1_000,
+        }
+      : undefined,
+});
+await bureau.dispose();
+```
+
+With the option set, an API key and a call with no principal never decide an approval, whoever owns the run, and a function that throws refuses. Every path that decides (the operations, `bureau.reviews.resolve`, AG-UI, MCP) asks the same rule. A run an API key began asks again for a tool whatever its chat's permission mode or remembered grants say. A run that takes text from an API key, whether a message, an answer to its question or a signal to its workflow, counts as begun by one from then on, and so does a run that continues, retries or forks it; an approval that already waits stays with who may answer it. The same holds for every later run of a schedule or a goal that an API key makes or changes, whoever edits it afterward; reading, skipping, pausing and deleting one do not count as a change. Any other manual run of a schedule belongs to whoever started it. A2A takes no approval decision: its caller sees a task that waits on one as working, can cancel it, and still answers the questions the agent asks. `approvalAuthority` can't be combined with `execution`.
 
 ### Human waits and tool approvals
 
@@ -1254,7 +1280,7 @@ The handler has no run-starting operation of its own, so the host starts the run
 **Opting an agent into A2A.**
 
 - A code-defined agent opts in only through the `a2aAgents` allowlist of `createBureauHandler`; an agent file opts in with `a2a: true` in its frontmatter. The opt-in is read on every request, so opting in or out takes effect without a restart. An agent that has not opted in has no card, starts no task, and reads as not found. To a caller holding `bureau.agents:read` it is still listed and can still be chatted with over AG-UI; a caller without that scope, such as a key handed to A2A clients, is listed, can start over AG-UI, and can schedule or set goals for only the agents that opt in, any other answering as an unknown name does, and `bureau.deployment.get` requires the scope (COR-1904).
-- The `a2a.agents` setting, a record of agent names to booleans, overrides the opt-in for the agents it names: `true` shares an agent, a code-defined one included, and `false` withdraws it. An agent the record leaves out follows its allowlist or its file as before. The setting is live: the mount reads it on every request.
+- The `a2a.agents` setting, a record of agent names to booleans, overrides the opt-in for the agents it names: `true` shares an agent, a code-defined one included, and `false` withdraws it. An agent the record leaves out follows its allowlist or its file. The setting is live: the mount reads it on every request. An agent that runs on Codex can't answer remote calls: it is not served or listed whatever the record or its file says, and a write that newly sets it `true` is refused.
 - `<publicUrl>/a2a/.well-known/agent-card.json` is the deployment's directory: a card with one interface and one skill per shared agent and an `agents` list naming each agent's own card. It is public like the agents' cards and lists only agents that opted in.
 - One agent, one interface: `<publicUrl>/a2a/<catalog-name>` for JSON-RPC, `<publicUrl>/a2a/<catalog-name>/.well-known/agent-card.json` for the card, and, when `signing` is set, `<publicUrl>/a2a/<catalog-name>/.well-known/jwks.json` for the key. The catalog name is a URL path segment, and the handler throws at construction for an `a2aAgents` name that is not in the agent catalog.
 - The card is projected from the catalog and the agent's definition: `name` (the display name, else the catalog name), `description`, `version` (the definition revision), the agent's skill descriptors as `skills` (or one skill standing for the agent), and the input and output modes. It carries no tools, no internal endpoint, no credential, and no capability the deployment does not serve; `securitySchemes` and `securityRequirements` describe the credentials the handler enforces and nothing more.

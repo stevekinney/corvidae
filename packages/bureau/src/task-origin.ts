@@ -275,6 +275,11 @@ export function taskOriginView(stored: StoredTaskOrigin | undefined): TaskOrigin
   return stored !== undefined && isTaskOrigin(stored) ? stored : null;
 }
 
+/** Whether the run a stored origin belongs to is a chat's own, which a decided approval continues. */
+export function isChatOrigin(stored: StoredTaskOrigin | null | undefined): boolean {
+  return taskOriginView(stored ?? undefined)?.kind === 'chat';
+}
+
 /** Whether `value` names a kind of origin. */
 export function isTaskOriginKind(value: unknown): value is TaskOriginKind {
   return (TASK_ORIGIN_KINDS as readonly unknown[]).includes(value);

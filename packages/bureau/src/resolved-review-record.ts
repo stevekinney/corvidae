@@ -8,7 +8,9 @@
  *   decided once, so the review id is the whole key; the id embeds a model-chosen call id or signal
  *   name, so it is bounded the way the decision fence bounds it (`boundedReviewId`).
  * - value: JSON `{ version: 1, review, decision, decidedBy, decidedAt, owner?, reason?,
- *   answerDigest?, secretRefs?, decisionSurface? }`. `review` is an allowlisted snapshot of the
+ *   answerDigest?, secretRefs?, decisionSurface?, startedBy?, inChat? }`. `startedBy` is how the
+ *   review's run began, for one a person did not begin, and `inChat` is `true` for the run of a
+ *   chat. `review` is an allowlisted snapshot of the
  *   review as it was asked (never a tool approval's signed token or binding); `decidedBy` is the
  *   principal that decided; `decidedAt` is epoch milliseconds; `owner` is the owner of record of
  *   the review's run, read while the run is live and carried in the decision's audit entry, so the
@@ -41,6 +43,7 @@ import { type ConditionalTextValueStore, encodeStorageKeyComponent } from '@lost
 import { isApprovalDecisionSurface } from './approval-decision-metadata';
 import { ANONYMOUS_LOCAL_OWNER } from './owner-of-record';
 import { boundedReviewId } from './review-decision-record';
+import { isRunStarter, startedByField } from './run-starter';
 import { secretAnswerReference } from './secret-answers';
 import type { PendingReview, ResolvedReview, ReviewStatus } from './bureau-types/reviews';
 
@@ -207,6 +210,8 @@ function serialize(resolved: ResolvedReview): string {
     ...(resolved.decisionSurface === undefined
       ? {}
       : { decisionSurface: resolved.decisionSurface }),
+    ...startedByField(resolved.startedBy),
+    ...(resolved.inChat === true ? { inChat: true } : {}),
   });
 }
 
@@ -247,6 +252,8 @@ function parse(raw: string): ResolvedReview | undefined {
     // COR-2292: a record written before the field existed, or holding a value outside the closed
     // set, reads as unknown.
     ...(isApprovalDecisionSurface(decisionSurface) ? { decisionSurface } : {}),
+    ...(isRunStarter(value['startedBy']) ? { startedBy: value['startedBy'] } : {}),
+    ...(value['inChat'] === true ? { inChat: true } : {}),
   };
 }
 

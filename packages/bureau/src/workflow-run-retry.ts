@@ -13,6 +13,7 @@
 
 import type { WorkflowTimelineEntry } from '@lostgradient/weft';
 
+import type { RunStarter } from './run-starter';
 import { workflowFileStepsInCanonicalOrder, type WorkflowFileStep } from './workflow-file';
 
 /**
@@ -82,6 +83,11 @@ export interface WorkflowRetryOptions {
    * instance is running again.
    */
   readonly retryId?: string | undefined;
+  /**
+   * How the retry is made, when a person does not make it ({@link RunStarter}). The instance and
+   * what it starts from there count as begun so.
+   */
+  readonly startedBy?: RunStarter | undefined;
 }
 
 /** The longest `retryId`, in characters. */

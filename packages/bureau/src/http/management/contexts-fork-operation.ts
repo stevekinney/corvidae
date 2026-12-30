@@ -40,6 +40,7 @@ import { z } from 'zod';
 
 import { BureauShuttingDownError } from '../../bureau-errors.ts';
 import { bureauFaultOf } from '../bureau-fault-policy.ts';
+import { type SaysHowRunsBegin, starterOf } from '../../run-starter.ts';
 import { SessionForkRefusedError } from '../../session-fork.ts';
 import type { BureauContexts } from '../../bureau-types/contexts.ts';
 import type { BureauInternals } from '../../bureau-types/facade.ts';
@@ -53,7 +54,7 @@ import {
 
 /** What `bureau.contexts.fork` reads from the handler's `host`. */
 export type BureauContextsForkOperationHost = BureauOwnershipHost & {
-  readonly contexts: Pick<BureauContexts, 'get' | 'fork'> & {
+  readonly contexts: SaysHowRunsBegin<Pick<BureauContexts, 'get' | 'fork'>, 'fork'> & {
     readonly internals: Pick<BureauInternals, 'sessionStore'>;
   };
 };
@@ -170,6 +171,7 @@ export const contextsForkOperation = defineOperation<
         owner,
         commandId: input.commandId,
         throughMessageId: input.throughMessageId,
+        startedBy: starterOf(principal),
       });
       const carried = result.carriedOverride;
       if (carried !== null && carried.outcome === 'not-found') {

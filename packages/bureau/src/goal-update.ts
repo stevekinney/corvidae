@@ -62,6 +62,7 @@ import {
   type GoalConfigurationIssue,
   parseValidatorConfiguration,
 } from './goal-validator-configuration';
+import { startedByField } from './run-starter';
 
 /** What an update reads and writes. */
 export interface GoalUpdateDependencies {
@@ -290,6 +291,7 @@ export async function updateGoal(
       ? {}
       : { validatorDefinition: prepared.validatorDefinition }),
     ...(request.maximumAttempts === undefined ? {} : { maximumAttempts: request.maximumAttempts }),
+    ...startedByField(request.startedBy),
   };
   const written = await dependencies.store.updateConfiguration(
     record.goalRunId,
