@@ -504,7 +504,7 @@ export interface AgentCatalogChange {
 }
 
 /** COR-3670 — an agent that can't start because of its Worker, and why. */
-export interface WorkerAgentProblem {
+interface WorkerAgentProblem {
   readonly agentName: string;
   readonly message: string;
 }

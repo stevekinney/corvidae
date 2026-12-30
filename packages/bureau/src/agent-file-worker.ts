@@ -65,7 +65,7 @@ export const WORKER_STANDING_MESSAGES: Readonly<Record<WorkerStanding, string>> 
  * a Worker runs only what the person who paired it saved, so nobody spends another person's money.
  * It has no code of its own: a save is what puts it right, so no write is refused for it.
  */
-export const WORKER_FILE_UNSAVED_MESSAGE =
+const WORKER_FILE_UNSAVED_MESSAGE =
   'This host has several people, so this file has to be saved in Interborough by the person who paired the Worker.';
 
 /** The host's paired Workers, as the agent file catalog asks for them. */
