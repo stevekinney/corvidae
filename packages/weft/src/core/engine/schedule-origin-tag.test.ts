@@ -148,6 +148,73 @@ describe('the origin:schedule tag', () => {
     ]);
   });
 
+  it('comes with the tags a run now is asked for with, which only that run has', async () => {
+    const clock = { now: START };
+    const opened = openHeldEngine(clock);
+    engine = opened;
+    const handle = await opened.schedule('report', null, '0 9 * * *', {
+      id: 'tagged',
+      overlap: 'allow',
+    });
+    const result = await opened.triggerSchedule('tagged', { tags: ['asked-for-by:support'] });
+    await tickEngine(opened, clock, requireNextFireAt(await handle.describe()));
+
+    expect(await scheduleOriginRunIds(opened)).toHaveLength(2);
+    const asked = await opened.list({ tags: ['asked-for-by:support'] });
+    expect(asked.items.map((item) => item.id)).toEqual([
+      result.outcome === 'started' ? result.workflowId : '',
+    ]);
+  });
+
+  it('comes with the tags of a queued run once it starts, after a restart too', async () => {
+    const clock = { now: START };
+    const shared = new BunSQLiteStorage(':memory:');
+    const open = () => {
+      const opened = createEngine(clock, shared);
+      registerWorkflow(opened, 'across-workflow', async function* (ctx) {
+        yield* ctx.waitForSignal('release');
+        return 'done';
+      });
+      return opened;
+    };
+    const before = open();
+    await before.schedule('across-workflow', null, '0 9 * * *', {
+      id: SCHEDULE_ID,
+      overlap: 'queue',
+    });
+    const first = await before.triggerSchedule(SCHEDULE_ID);
+    await drainEngine();
+    const queued = await before.triggerSchedule(SCHEDULE_ID, { tags: ['asked-for-by:support'] });
+    const untagged = await before.triggerSchedule(SCHEDULE_ID);
+    expect([queued.outcome, untagged.outcome]).toEqual(['queued', 'queued']);
+    expect((await stateOf(shared)).queuedRuns.map((run) => run.tags)).toEqual([
+      ['asked-for-by:support'],
+      undefined,
+    ]);
+    before[Symbol.dispose]();
+
+    const after = open();
+    engine = after;
+    await after.recoverAll();
+    await after.signal(first.outcome === 'started' ? first.workflowId : '', 'release');
+    await drainEngine();
+
+    const asked = await after.list({ tags: ['asked-for-by:support', SCHEDULE_ORIGIN_TAG] });
+    expect(asked.items.map((item) => item.id)).toEqual([
+      queued.outcome === 'queued' ? queued.workflowId : '',
+    ]);
+  });
+
+  it('refuses tags a start would refuse, and starts nothing', async () => {
+    const clock = { now: START };
+    const opened = openHeldEngine(clock);
+    engine = opened;
+    await opened.schedule('report', null, '0 9 * * *', { id: 'refused' });
+
+    await expect(opened.triggerSchedule('refused', { tags: [''] })).rejects.toThrow('options.tags');
+    expect(await scheduleOriginRunIds(opened)).toEqual([]);
+  });
+
   it('survives a process that dies right after the tick committed', async () => {
     const clock = { now: START };
     const shared = new BunSQLiteStorage(':memory:');

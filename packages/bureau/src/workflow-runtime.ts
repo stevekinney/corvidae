@@ -977,8 +977,8 @@ export interface WorkflowRuntimeOptions {
   /** How a run began, when a person did not begin it: an instance its tool starts began so too. */
   readonly runStarter?: ((runId: string) => Promise<RunStarter | undefined>) | undefined;
   /**
-   * Records, before a signal reaches a waiting instance, that its payload came with a key. Absent,
-   * such a signal is not delivered.
+   * Records that an instance goes on because of a key, before a signal's payload or a retry reaches
+   * it. Absent, neither is let through.
    */
   readonly recordWords?:
     ((runId: string, from: RunStarter | undefined) => Promise<void>) | undefined;
@@ -1933,6 +1933,13 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     const step = retryOptions.step ?? (await failedStepNumber(runId)) ?? 1;
     await checkRetryStep(state, written.steps, step);
     await registerRevisionForRetry(id, workflowVersion, runId);
+    // Recorded before the instance goes on, so the step that runs again reads it.
+    if (retryOptions.startedBy !== undefined) {
+      if (options.recordWords === undefined) {
+        throw new Error('nothing records that a retry came from an API key');
+      }
+      await options.recordWords(runId, retryOptions.startedBy);
+    }
     const request: WorkflowRetryRequest = {
       retryId,
       step,
@@ -3864,7 +3871,9 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
       return { runId, status: 'cancel-requested' as const };
     },
 
-    retryRun(runId, retryOptions) {
+    retryRun(runId, givenOptions) {
+      // The caller owns them, and an earlier request of the instance may be awaited first.
+      const retryOptions = { ...givenOptions };
       // One request per instance at a time in this process, so two requests never both bump the
       // generation; the engine's own status check stops a second reactivation in any case.
       const result = (retriesInFlight.get(runId) ?? Promise.resolve()).then(

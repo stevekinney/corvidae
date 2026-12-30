@@ -1,4 +1,5 @@
 import type { WorkspaceRuntimeAuthority } from '../http/workspace-principal.ts';
+import { type RunStarter, startedByField } from '../run-starter.ts';
 import { captureRunWorkspaceAuthority } from '../run-authority.ts';
 /**
  * `Bureau.hooks` (COR-1939): owner-scoped hooks over the Bureau's published events, each delivered
@@ -329,6 +330,15 @@ export interface HookCallOptions {
   readonly principal?: string;
 }
 
+/** What `hooks.retryDelivery` takes beyond the hook and the delivery. */
+export interface HookRetryOptions extends HookCallOptions {
+  /**
+   * How the retry is made, when a person does not make it ({@link RunStarter}). A workflow the
+   * delivery starts begins so.
+   */
+  readonly startedBy?: RunStarter | undefined;
+}
+
 /**
  * A hook as `hooks.create` and `hooks.replaceSigningSecret` answer it: the hook, and the signing
  * secret the Bureau generated for it, the one time it is shown (COR-2009). Nothing reads it back
@@ -466,7 +476,7 @@ export interface BureauHooks {
   retryDelivery(
     hookId: string,
     deliveryId: string,
-    options?: HookCallOptions,
+    options?: HookRetryOptions,
   ): Promise<HookDelivery | undefined>;
   /** The hook's deliveries, newest first, at most `limit` (default 50, at most 200). */
   deliveries(
@@ -528,6 +538,11 @@ export interface HooksDependencies {
    * so hooks cannot chain. It may throw; the event is then treated as a hook's own.
    */
   readonly startedByHook?: ((runId: string) => Promise<string | undefined>) | undefined;
+  /**
+   * How a run began, when a person did not begin it: a workflow a hook starts for an event of that
+   * run begins so too. Absent, every such workflow begins as a person's.
+   */
+  readonly runStarter?: ((runId: string) => Promise<RunStarter | undefined>) | undefined;
   /**
    * The Bureau's records a hook's scope is matched against, read only when a scoped hook lists the
    * event's kind. Omitted, a scope matches what the event's own payload says and nothing further.
@@ -621,6 +636,7 @@ function deliveryViewOf(record: HookDeliveryRecord): HookDelivery {
     version: _version,
     workspaceAuthority: _authority,
     definitionEditor: _editor,
+    startedBy: _startedBy,
     leaseUntil: _lease,
     revision: _revision,
     ...delivery
@@ -1441,6 +1457,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
             idempotencyKey: key,
             // Marks the instance as a hook's, so the events of its runs start nothing (see `dispatch`).
             tags: [hookOriginTag(context.hookId)],
+            ...startedByField(context.startedBy),
           };
           const startFromHook = dependencies.startFromHook?.();
           const started =
@@ -2122,7 +2139,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
     },
     async retryDelivery(hookId, deliveryId, options) {
       // The caller owns `options`: read before the first await.
-      const principal = options?.principal;
+      const { principal, startedBy } = options ?? {};
       const stored = await store.getDelivery(deliveryId);
       // A delivery is reached through its own hook, so another hook's identifier finds nothing.
       if (stored === undefined || stored.record.hookId !== hookId) return undefined;
@@ -2137,7 +2154,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
           detail: { hookId, owner: stored.record.owner, deliveryId },
         })
         .catch((cause: unknown) => dependencies.diagnose('Failed to audit a hook retry', cause));
-      await deliveries.retry(deliveryId);
+      await deliveries.retry(deliveryId, startedBy);
       const after = await store.getDelivery(deliveryId);
       return after === undefined ? undefined : deliveryViewOf(after.record);
     },
@@ -2364,6 +2381,18 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
     }
   }
 
+  /** How the run an event is about began, or why a `start-workflow` hook starts nothing for it. */
+  async function beginningOf(
+    runId: string,
+  ): Promise<{ readonly startedBy?: RunStarter | undefined; readonly skip?: string }> {
+    try {
+      return { startedBy: await dependencies.runStarter?.(runId) };
+    } catch (cause) {
+      dependencies.diagnose('Could not tell how a run began', cause);
+      return { skip: 'Skipped: could not tell how the run this event is about began' };
+    }
+  }
+
   /** Why a `start-workflow` hook starts nothing for an event, or `undefined` when it starts it. */
   function chainSkipReason(
     startedByHook: string | undefined,
@@ -2455,6 +2484,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
         const runId = runOfPayload(event.payload);
         const origin = originOfKind(event.kind);
         let starter: Promise<string | undefined> | undefined;
+        let beginning: ReturnType<typeof beginningOf> | undefined;
         let subjects: Promise<HookEventSubjects | undefined> | undefined;
         for (const hook of await matching(event.kind)) {
           // A reaction does not fire on its own plugin's events, or one that raises the kind it lists
@@ -2482,15 +2512,22 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
             if (about === undefined || !scopeMatches(hook.scope, about)) continue;
           }
           let skip: string | undefined;
+          let begins: RunStarter | undefined;
           if (hook.action.type === 'start-workflow') {
             skip = placementSkipReason(origin, runId, hook, event);
             if (skip === undefined && origin === 'run' && runId !== undefined) {
               // Asked once per event, and only when a hook would start something.
               starter ??= startedBy(runId);
               skip = chainSkipReason(await starter, hook, event);
+              if (skip === undefined) {
+                beginning ??= beginningOf(runId);
+                ({ startedBy: begins, skip } = await beginning);
+              }
             }
           }
-          driving.push(deliveries.drive(await deliveries.enqueue(hook, projected, false, skip)));
+          driving.push(
+            deliveries.drive(await deliveries.enqueue(hook, projected, false, skip, begins)),
+          );
         }
       } finally {
         await Promise.allSettled(driving);

@@ -147,7 +147,7 @@ export function createRunOwnership<D extends AgentDefinitions>(
   /**
    * How run `runId` began: `api-key` once it took words from a key, and else as its own record says:
    * its task's, its claim's for one whose task is not admitted yet, or, for a workflow instance, the
-   * tag its start set, the schedule that fired it, or the instance it is part of or a fork of.
+   * tag its start set, else the schedule that fired it, or the instance it is part of or a fork of.
    * `undefined` for a run a person began and for one whose record does not say. Rejects when the
    * records cannot be read.
    */
@@ -170,6 +170,7 @@ export function createRunOwnership<D extends AgentDefinitions>(
         ? await runStarter(source)
         : start.startedBy;
     }
+    if (start.startedBy !== undefined) return start.startedBy;
     const schedule = await storedScheduleRecord(start.scheduleId);
     return schedule === undefined ? undefined : scheduleStarterOf(schedule);
   }

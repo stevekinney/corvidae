@@ -78,7 +78,8 @@ import type { BureauDryRunHost } from './dry-run-references.ts';
 
 /** What the workflow operations read from the handler's `host`. */
 export type BureauWorkflowsOperationHost = BureauOwnershipHost & {
-  readonly workflows: SaysHowRunsBegin<BureauWorkflows, 'start' | 'signal'> | undefined;
+  readonly workflows:
+    SaysHowRunsBegin<BureauWorkflows, 'start' | 'signal' | 'retryRun'> | undefined;
   /** The durable engine's live concurrency snapshot, absent when this Bureau has no durable engine. */
   readonly workflowConcurrency: () =>
     { readonly max: number; readonly running: readonly string[] } | undefined;
@@ -1498,6 +1499,7 @@ export const workflowsRunsRetryOperation = defineOperation<
       return await workflows.retryRun(input.runId, {
         ...(input.step === undefined ? {} : { step: input.step }),
         ...(input.retryId === undefined ? {} : { retryId: input.retryId }),
+        startedBy: starterOf(principal),
       });
     } catch (error) {
       if (error instanceof WorkflowRetryRefusedError) {

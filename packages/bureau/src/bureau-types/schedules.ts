@@ -207,7 +207,7 @@ export interface BureauSchedules {
    * no durable engine is composed. A schedule that does not exist, and a workflow file's schedule,
    * reject with `NOT_FOUND`; a cancelled one rejects. `pressed.actor` is who asks, recorded with
    * the run as someone who shaped it: without one, who did is not known. `pressed.startedBy` is how
-   * a run of an agent began when a person did not ask for it; omitted, it is the schedule's own.
+   * the run begins when a person does not ask for it; omitted, it is the schedule's own.
    */
   runNow(
     scheduleId: string,

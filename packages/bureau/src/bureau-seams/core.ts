@@ -38,7 +38,6 @@ import type { ContextDeletionReport } from '../bureau-types/contexts';
 import type { ServerFrame } from '../bureau-types/frames';
 import type { BureauEventMap } from '../events';
 import type { RunContributorStore } from '../run-contributors';
-import type { RunStarter } from '../run-starter';
 import type { AgentContributors } from '../run-definition-contributors';
 import type {
   BureauSteeringGate,
@@ -671,11 +670,6 @@ export interface BureauCore<D extends AgentDefinitions> {
   readonly workflowReviewWaits: ReturnType<typeof createWorkflowReviewWaits>;
   /** The approvals child runs that are not Operative agents put to a person. */
   readonly childApprovals: ReturnType<typeof createChildApprovals>;
-  /**
-   * How each run of a schedule that a caller asked for began, when that was not a person, from the
-   * press until the run's task records it.
-   */
-  readonly pressedRunStarters: Map<string, RunStarter>;
   /** The child topology store. */
   readonly childTopologyStore: ReturnType<typeof createChildTopologyStore>;
   /** The child topology. */

@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const STARTING_CALL =
-  /\b(?:(?:tasks|execution)[?!]?\s*\.\s*start|workflows[?!]?\s*\.\s*(?:start|signal)|goals[?!]?\s*\.\s*(?:create|update)|schedules[?!]?\s*\.\s*(?:create|createWorkflow|update|resume|unskip|runNow)|agents[?!]?\s*\.\s*try|contexts[?!]?\s*\.\s*(?:fork|input|resumeTurn))\(/g;
+  /\b(?:(?:tasks|execution)[?!]?\s*\.\s*start|workflows[?!]?\s*\.\s*(?:start|signal|retryRun)|hooks[?!]?\s*\.\s*retryDelivery|goals[?!]?\s*\.\s*(?:create|update)|schedules[?!]?\s*\.\s*(?:create|createWorkflow|update|resume|unskip|runNow)|agents[?!]?\s*\.\s*try|contexts[?!]?\s*\.\s*(?:fork|input|resumeTurn))\(/g;
 
 const STARTING_CALLS: Readonly<Record<string, string>> = {
   'a2a-peer-recovery-caller.ts': 'a test’s own process, which acts as the person at the host',

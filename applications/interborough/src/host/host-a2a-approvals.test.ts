@@ -184,6 +184,13 @@ async function post(host: Host, path: string, body: unknown, caller?: Caller): P
 const rpc = (host: Host, path: string, method: string, params: unknown, caller?: Caller) =>
   post(host, path, { jsonrpc: '2.0', id: 1, method, params }, caller);
 
+/** What `method` answers `caller`, which must not be refused. */
+async function call(host: Host, caller: Caller, method: string, params: object): Promise<Json> {
+  const answered = await rpc(host, '/bureau/jsonrpc', method, params, caller);
+  expect(answered.error).toBeUndefined();
+  return answered.result;
+}
+
 /** What an A2A key may hold: it can also be one that only reads. */
 const KEY_SCOPES = [['bureau.assets:read', 'bureau.assets:write'], ['bureau.assets:read']] as const;
 
@@ -950,6 +957,65 @@ describe('on a host with an administrator and a member', () => {
 
     expect(await pendingIds(host)).toEqual([reviewId]);
     expect(charges).toEqual([]);
+  });
+
+  test('a manual run of a schedule belongs to whoever started it', async () => {
+    const { host, charges, signIn } = await membersHome(KEY_SCOPES[0], [
+      'bureau.schedules:write',
+      'bureau.reviews:read',
+      'bureau.reviews:resolve',
+    ]);
+    const admin = await signIn('admin');
+    const schedule = await call(host, admin, 'bureau.schedules.create', {
+      agentName: 'payer',
+      input: 'Charge it',
+      spec: '30d',
+    });
+    for (const [caller, startedBy] of [
+      ['admin-key', 'api-key'],
+      [admin, undefined],
+    ] as const) {
+      const run = await call(host, caller, 'bureau.schedules.runnow', { scheduleId: schedule.id });
+      const reviewId = await firstPending(host);
+      const review = await host.bureau.reviews.get(reviewId);
+      expect(review?.runId).toBe(run.taskId);
+      expect(await host.bureau.internals.runStarter(run.taskId)).toBe(startedBy);
+      expect(await decide(host, reviewId, 'admin-key')).toBe('NOT_FOUND');
+      expect(await decide(host, reviewId, admin)).toBe('approve');
+      await waitUntil(async () => (await stateOf(host, run.taskId)) === 'completed', {
+        message: 'the run to end',
+      });
+    }
+    expect(charges).toEqual([4242, 4242]);
+  });
+
+  test('a retried workflow belongs to whoever retries it', async () => {
+    const { host, signIn } = await membersHome(KEY_SCOPES[0], ['bureau.workflows:write']);
+    const admin = await signIn('admin');
+    await call(host, admin, 'bureau.workflows.create', {
+      id: 'digest',
+      definition: {
+        trigger: { kind: 'schedule', spec: '30d' },
+        steps: [
+          { kind: 'activity', handler: 'agent', input: { agent: 'payer', message: 'Charge it' } },
+        ],
+      },
+    });
+    for (const [caller, startedBy] of [
+      [admin, undefined],
+      ['admin-key', 'api-key'],
+    ] as const) {
+      const { runId } = await call(host, admin, 'bureau.workflows.start', { id: 'digest' });
+      const failed = async () =>
+        (await call(host, admin, 'bureau.workflows.runs.get', { runId })).status === 'failed';
+      await waitUntil(failed, { message: 'the instance to fail' });
+      const { runStarter } = host.bureau.internals;
+      expect(await runStarter(runId)).toBeUndefined();
+
+      await call(host, caller, 'bureau.workflows.runs.retry', { runId });
+      expect(await runStarter(runId)).toBe(startedBy);
+      await waitUntil(failed, { message: 'the retried instance to end' });
+    }
   });
 });
 

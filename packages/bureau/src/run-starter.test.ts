@@ -5,6 +5,7 @@
  */
 import { type AuthenticatedPrincipal, principalFromApiKey } from '@lostgradient/backchannel';
 import type { GenerateFunction } from '@lostgradient/operative';
+import { generateEncryptionKey } from '@lostgradient/cryptography';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import {
   approvalOnlyPolicy,
@@ -26,6 +27,7 @@ import type { BureauTasks, StartTaskOptions } from './bureau-types/tasks.ts';
 import type { SaysHowRunsBegin } from './run-starter.ts';
 import { workflowFileDirectory } from './sources/workflow-file-directory.ts';
 import { KNOWN_MODEL } from './testing/agent-file-fixtures.test-support.ts';
+import { TASK_RECORD_KEY_PREFIX } from './task-registry.ts';
 import { reviewedToolOperations } from './tool-operations.ts';
 import {
   approvalOf,
@@ -55,7 +57,7 @@ import {
  * are listed in its `run-starts.test.ts`.
  */
 const STARTING_CALL =
-  /\b(?:(?:tasks|reviewedTasks|execution)[?!]?\s*\.\s*start|workflows[?!]?\s*\.\s*(?:start|signal)|goals[?!]?\s*\.\s*(?:create|update)|schedules[?!]?\s*\.\s*(?:create|createWorkflow|update|resume|unskip|runNow)|agents[?!]?\s*\.\s*try|contexts[?!]?\s*\.\s*(?:fork|input|resumeTurn))\(/g;
+  /\b(?:(?:tasks|reviewedTasks|execution)[?!]?\s*\.\s*start|workflows[?!]?\s*\.\s*(?:start|signal|retryRun)|hooks[?!]?\s*\.\s*retryDelivery|goals[?!]?\s*\.\s*(?:create|update)|schedules[?!]?\s*\.\s*(?:create|createWorkflow|update|resume|unskip|runNow)|agents[?!]?\s*\.\s*try|contexts[?!]?\s*\.\s*(?:fork|input|resumeTurn))\(/g;
 const STARTING_CALLS: Readonly<Record<string, { readonly count: number; readonly why: string }>> = {
   'http/a2a-request-handler.ts': { count: 1, why: 'says: a message sent to a running task' },
   'http/ag-ui-mount.ts': { count: 1, why: 'says: a message sent to a chat' },
@@ -73,13 +75,20 @@ const STARTING_CALLS: Readonly<Record<string, { readonly count: number; readonly
   'http/management/contexts-resume-turn-operation.ts': { count: 1, why: 'says: a resumed turn' },
   'http/management/goals-operations.ts': { count: 2, why: 'says: create and update' },
   'http/management/schedules-operations.ts': { count: 6, why: 'says: six writes of a schedule' },
-  'http/management/workflows-operations.ts': { count: 2, why: 'says: a start and a signal' },
+  'http/management/hooks-operations.ts': { count: 1, why: 'says: a delivery sent again' },
+  'http/management/workflows-operations.ts': {
+    count: 3,
+    why: 'says: a start, a signal and a retry',
+  },
   'http/review-continuation.ts': {
     count: 1,
     why: 'says: what the run whose review is decided says',
   },
   'tool-operations.ts': { count: 2, why: 'says: a reviewed tool call, asked for or reserved' },
-  'hooks/create-hooks.ts': { count: 1, why: 'an event starts it' },
+  'hooks/create-hooks.ts': {
+    count: 1,
+    why: 'an event starts it: the delivery says how the run it is about began',
+  },
   'plugins/plugin-registry.ts': { count: 2, why: 'the code of a plugin starts it' },
   'tasks/engine-tasks.ts': { count: 1, why: 'an engine that asks for its own approvals runs it' },
   'weft-execution-driver.ts': { count: 1, why: 'a run handed over by such an engine' },
@@ -154,7 +163,12 @@ const callers = {
 const callersWithoutWorkspace: typeof callers = {
   key: principalFromApiKey({
     subject: 'service',
-    scopes: ['bureau.schedules:read', 'bureau.schedules:write', 'bureau.workflows:write'],
+    scopes: [
+      'bureau.schedules:read',
+      'bureau.schedules:write',
+      'bureau.workflows:write',
+      'bureau.hooks:write',
+    ],
   }),
   administrator: person as AuthenticatedPrincipal,
 };
@@ -810,6 +824,188 @@ describe('a schedule', () => {
     expect(await bureau.internals.runStarter(instance)).toBe('api-key');
     expect(await bureau.internals.runStarter(await theRun(bureau))).toBe('api-key');
   });
+});
+
+/** Work a person made: how a run of it begins is up to who sets it off. */
+describe('work a person made that is set off', () => {
+  const SCHEDULES = {
+    'a schedule of a workflow': { workflowType: 'digest', workflowInput: null, spec: '30d' },
+    'a schedule of an agent': { agentName: 'payer', input: 'Charge it', spec: '30d' },
+  } as const;
+  const SETTERS = [
+    ['key', 'api-key'],
+    ['administrator', undefined],
+  ] as const;
+
+  /** The run of the step an instance took last. */
+  async function stepRun(bureau: Bureau<AgentDefinitions>, taken = 0): Promise<string> {
+    let steps: string[] = [];
+    await waitUntil(
+      async () => {
+        const page = await bureau.internals.taskRegistry.enumerate({ limit: 20, offset: 0 });
+        steps = page.tasks.map(({ id }) => id).filter((id) => id.startsWith('workflow-agent-'));
+        return steps.length > taken;
+      },
+      { message: 'the step to run' },
+    );
+    return steps[0]!;
+  }
+
+  async function reaches(bureau: Bureau<AgentDefinitions>, runId: string, status: string) {
+    await waitUntil(
+      async () => {
+        const run = await bureau.workflows!.getRun(runId);
+        return run?.status === status;
+      },
+      { message: `the instance to be ${status}` },
+    );
+  }
+
+  /** Runs a schedule the administrator made ahead of its time, as `who`, and answers the run's id. */
+  async function runNow(served: Served, who: Who, target: object): Promise<string> {
+    const created = await served.rpc('administrator', 'bureau.schedules.create', target);
+    expect(created.error).toBeUndefined();
+    const { id: scheduleId } = created.result;
+    const started = await served.rpc(who, 'bureau.schedules.runnow', { scheduleId });
+    expect(started.result.outcome).toBe('started');
+    return started.result.taskId;
+  }
+
+  for (const [who, starter] of SETTERS) {
+    for (const [what, target] of Object.entries(SCHEDULES)) {
+      it(`is the ${who}’s run of ${what} asked for ahead of its time, also after a restart`, async () => {
+        const { world, bureau } = await open();
+        const runId = await runNow(serve(bureau, callersWithoutWorkspace, ['payer']), who, target);
+        const asks = 'agentName' in target ? runId : await stepRun(bureau);
+        expect(await bureau.internals.runStarter(runId)).toBe(starter);
+        expect(await bureau.internals.runStarter(asks)).toBe(starter);
+
+        const reopened = await world.open();
+
+        expect(await reopened.internals.runStarter(runId)).toBe(starter);
+        expect(await reopened.internals.runStarter(asks)).toBe(starter);
+      });
+    }
+
+    it(`is the ${who}’s run of a schedule when the Bureau stops before it records the task`, async () => {
+      const { world, bureau } = await open();
+      const served = serve(bureau, callersWithoutWorkspace, ['payer']);
+      const runId = await runNow(served, who, SCHEDULES['a schedule of an agent']);
+      await theReview(bureau);
+      const kv = bureau.internals.kv!;
+      const [at] = await kv.list(TASK_RECORD_KEY_PREFIX);
+      await kv.delete(at!);
+
+      const reopened = await world.open();
+
+      expect(await reopened.internals.runStarter(runId)).toBe(starter);
+    });
+
+    it(`is the ${who}’s run once the ${who} retries one that failed, also after a restart`, async () => {
+      let fails = true;
+      const { world, bureau } = await open({
+        generate: async () => {
+          if (fails) throw new Error('the model failed');
+          return { content: 'Done.', toolCalls: [] };
+        },
+      });
+      const served = serve(bureau, callersWithoutWorkspace, ['payer']);
+      const started = await served.rpc('administrator', 'bureau.workflows.start', { id: 'digest' });
+      const { runId } = started.result;
+      await reaches(bureau, runId, 'failed');
+      const failed = await stepRun(bureau);
+      expect(await bureau.internals.runStarter(runId)).toBeUndefined();
+
+      fails = false;
+      const retried = await served.rpc(who, 'bureau.workflows.runs.retry', { runId });
+
+      expect(retried.error).toBeUndefined();
+      await reaches(bureau, runId, 'completed');
+      const again = await stepRun(bureau, 1);
+      expect(again).not.toBe(failed);
+      for (const opened of [bureau, await world.open()]) {
+        expect(await opened.internals.runStarter(runId)).toBe(starter);
+        expect(await opened.internals.runStarter(again)).toBe(starter);
+        expect(await opened.internals.runStarter(failed)).toBeUndefined();
+      }
+    });
+
+    it(`is the ${who}’s run of a workflow a hook starts for a run the ${who} began`, async () => {
+      const { world, bureau, served, hookId } = await openWithHook();
+
+      const { result } = await bureau.tasks
+        .start('payer', 'Hello', { principal: owner, startedBy: starter })
+        .then(async (run) => ({ result: await run.result() }));
+      expect(result.content).toBe('Hello.');
+
+      const runId = await startedByHook(served, hookId);
+      for (const opened of [bureau, await world.open()]) {
+        expect(await opened.internals.runStarter(runId)).toBe(starter);
+      }
+    });
+
+    it(`is the ${who}’s run of a workflow a hook starts once the ${who} sends its delivery again`, async () => {
+      const { bureau, served, hookId } = await openWithHook();
+      const paused = async (state: 'pause' | 'resume') => {
+        const read = await served.rpc('administrator', 'bureau.workflows.get', { id: 'digest' });
+        const changed = await served.rpc('administrator', `bureau.workflows.${state}`, {
+          id: 'digest',
+          expectedHash: read.result.hash,
+        });
+        expect(changed.error).toBeUndefined();
+      };
+      await paused('pause');
+      const run = await bureau.tasks.start('payer', 'Hello', { principal: owner });
+      await run.result();
+      const { id: deliveryId } = await settledDelivery(served, hookId, 'failed');
+      await paused('resume');
+
+      const retried = await served.rpc(who, 'bureau.hooks.deliveries.retry', {
+        hookId,
+        deliveryId,
+      });
+
+      expect(retried.result.status).toBe('delivered');
+      const runId = await startedByHook(served, hookId);
+      expect(await bureau.internals.runStarter(runId)).toBe(starter);
+    });
+  }
+
+  /** The hook's one delivery, once it is `status`. */
+  async function settledDelivery(served: Served, hookId: string, status: string) {
+    let found: { id: string; attempts: { receipt?: { runId: string } }[] } | undefined;
+    await waitUntil(
+      async () => {
+        const listed = await served.rpc('administrator', 'bureau.hooks.deliveries', { hookId });
+        found = listed.result.deliveries.find(
+          (delivery: { status: string }) => delivery.status === status,
+        );
+        return found !== undefined;
+      },
+      { message: `the delivery to be ${status}` },
+    );
+    return found!;
+  }
+
+  /** The instance the hook started. */
+  async function startedByHook(served: Served, hookId: string): Promise<string> {
+    const { attempts } = await settledDelivery(served, hookId, 'delivered');
+    return attempts.at(-1)!.receipt!.runId;
+  }
+
+  /** A Bureau whose administrator made a hook that starts a workflow when a run ends. */
+  async function openWithHook() {
+    const { world, bureau } = await open({
+      generate: chargesWhenAsked(),
+      bureauOptions: { hooks: {}, answerEncryption: { current: await generateEncryptionKey() } },
+    });
+    const served = serve(bureau, callersWithoutWorkspace, ['payer']);
+    const hook = await bureau.hooks!.create({
+      action: { type: 'start-workflow', workflowId: 'digest' },
+      events: ['run.settled'],
+    });
+    return { world, bureau, served, hookId: hook.id };
+  }
 });
 
 describe('a goal', () => {

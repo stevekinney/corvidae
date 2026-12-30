@@ -13,6 +13,7 @@ import type {
   TextValueStoreBatchOperation,
 } from '@lostgradient/storage';
 
+import { isRunStarter } from '../run-starter.ts';
 import { type AnswerEncryptionKeys, openSealedAnswer, sealValue } from '../secret-answers.ts';
 import {
   HookError,
@@ -209,6 +210,7 @@ function parseDelivery(raw: string): HookDeliveryRecord | undefined {
     typeof value['owner'] !== 'string' ||
     (value['workspaceAuthority'] !== undefined &&
       readRunWorkspaceAuthority(value['workspaceAuthority']) === undefined) ||
+    (value['startedBy'] !== undefined && !isRunStarter(value['startedBy'])) ||
     typeof value['status'] !== 'string' ||
     !Array.isArray(value['attempts']) ||
     typeof value['revision'] !== 'number' ||

@@ -239,14 +239,19 @@ function decodeScheduleCurrentWorkflowId(
   return { ok: true, value: currentWorkflowId };
 }
 
+function isTagList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((tag) => typeof tag === 'string');
+}
+
 /** One persisted queued run, or `null` when a field is invalid: `manual` is only ever `true`. */
 function decodeQueuedRun(queuedRun: Record<string, unknown>): ScheduleQueuedRun | null {
-  const { workflowId, queuedAt, occurrence, manual } = queuedRun;
+  const { workflowId, queuedAt, occurrence, manual, tags } = queuedRun;
   if (
     !isValidScheduleIdentifier(workflowId) ||
     !isValidScheduleTimestamp(queuedAt) ||
     (occurrence !== undefined && !isValidScheduleTimestamp(occurrence)) ||
-    (manual !== undefined && manual !== true)
+    (manual !== undefined && manual !== true) ||
+    (tags !== undefined && !isTagList(tags))
   ) {
     return null;
   }
@@ -255,6 +260,7 @@ function decodeQueuedRun(queuedRun: Record<string, unknown>): ScheduleQueuedRun 
     queuedAt,
     ...(occurrence !== undefined && { occurrence }),
     ...(manual === true && { manual }),
+    ...(tags !== undefined && { tags }),
   };
 }
 

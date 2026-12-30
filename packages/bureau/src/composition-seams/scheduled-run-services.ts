@@ -94,6 +94,7 @@ import {
 import { mayUseAutomationInput, recoverRunWorkspaceAuthority } from '../run-authority.ts';
 import { ownerOrLocal } from '../owner-of-record';
 import { startedByField } from '../run-starter';
+import { starterFromTags } from '../workflow-run-start';
 import { ContextArchivedError } from '../bureau-errors';
 import { registerTrailingOnStep, scheduledFireApprovalMetadata } from '../bureau-invariant-hooks';
 import { scheduledAgentRunOptions } from '../session-agent-options';
@@ -677,7 +678,8 @@ export function createScheduledRunServices(
       sessionId,
       agentName,
       owner,
-      ...startedByField(scheduledInput.startedBy),
+      // A run a caller asked for ahead of its time began as its own tag says, whoever made the schedule.
+      ...startedByField(starterFromTags(info.launchOptions?.tags) ?? scheduledInput.startedBy),
       message: payloadText(scheduledInput.input),
       ...(info.schedule?.manual === true ? { manual: true as const } : {}),
     });

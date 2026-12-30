@@ -259,7 +259,7 @@ import { createEngineRunTasksOf } from './engine-run-tasks';
 import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of-record';
 import { approvalLifetimeOption, governReviews } from './approval-authority';
 import { sharedAgentFailures } from './http/a2a-opt-in';
-import { type RunStarter, startedByField } from './run-starter';
+import { startedByField } from './run-starter';
 import { createBureauDefinitionEditors, editorOfActor, UNKNOWN_EDITOR } from './definition-editor';
 import type { CodeAgentOverrides } from './code-agent-overrides';
 import {
@@ -1442,7 +1442,6 @@ async function constructBureau<const D extends AgentDefinitions>(
   // attribution deliberately outlives that release, since `eventHistory`'s
   // principal gate reads it.
   const runAttribution = new Map<string, RunAttribution>();
-  const pressedRunStarters = new Map<string, RunStarter>();
   // AB-67/AB-199 — one SteeringGate per session, created (or reused)
   // EAGERLY by `createRunFromRequest` at the start of every in-memory run —
   // NOT lazily on the first `submitSteeringCommand` call, which would miss
@@ -2077,7 +2076,6 @@ async function constructBureau<const D extends AgentDefinitions>(
     get childApprovals() {
       return childApprovals;
     },
-    pressedRunStarters,
     get childTopologyStore() {
       return childTopologyStore;
     },
@@ -6283,6 +6281,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     // hook acts on. The instance carries the hook's tag; a step, child or attempt reaches it
     // through the parent its task records.
     startedByHook,
+    runStarter,
     // COR-2099: a delivery's failures, on the emitter like any other event this process raises.
     publish: (event) => emitter.dispatch(event),
     // COR-2226: the kinds running plugins declare, which a hook may list pinned to their version.
@@ -6392,7 +6391,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         incarnation: '',
         agentName: fire.agentName,
         owner: fire.owner,
-        ...startedByField(pressedRunStarters.get(fire.runId) ?? fire.startedBy),
+        ...startedByField(fire.startedBy),
         actor: SCHEDULER_ACTOR,
         kind: 'schedule-fire',
         // COR-1867: the fire is its run id. Without a schedule id (a branch the composition's own
@@ -6411,7 +6410,6 @@ async function constructBureau<const D extends AgentDefinitions>(
         // COR-1710: the fire's grant, recorded once with it; a rebuilt fire reads it back.
         tools: toolGrantNow(),
       });
-      pressedRunStarters.delete(fire.runId);
     } catch (error) {
       diagnose({
         level: 'error',

@@ -93,6 +93,7 @@ import { toScheduleSpec } from '../schedule-spec';
 import { unopenableNewSessionIdentifierReason } from '../reserved-identifiers';
 import type { EngineScheduleRecords } from '../schedules/engine-schedules';
 import { notingPressedRun } from '../schedule-hand-run';
+import { runStarterTag } from '../workflow-run-start';
 import type { AgentExecutionDriver, AgentExecutionSchedules } from '../weft-execution-driver';
 
 /** The callables schedule operations reads from elsewhere in `constructBureau`. */
@@ -1159,27 +1160,19 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     if (engine === undefined) return undefined;
     refuseWorkflowSchedule(scheduleId);
     await refuseUnstartableWorkflowSchedule(scheduleId);
-    const press = () => engine.triggerSchedule(scheduleId);
+    // The tag is written with the run, so the run says how it began from the moment it exists.
+    const press = () =>
+      engine.triggerSchedule(
+        scheduleId,
+        startedBy === undefined ? undefined : { tags: [runStarterTag(startedBy)] },
+      );
     const principal = pressed.actor?.principal;
     if (principal === undefined) return press();
     // COR-3235 — whoever asked is on the run's record before it goes, or with it while queued.
-    const noted: string[] = [];
-    let result: import('@lostgradient/weft').ScheduleTriggerResult | undefined;
-    try {
-      result = await notingPressedRun((runId) => {
-        const who = core.runContributors.changeContribution(principal, runId);
-        void core.runContributors.begin(runId, who);
-        if (startedBy === undefined) return;
-        noted.push(runId);
-        core.pressedRunStarters.set(runId, startedBy);
-      }, press);
-      return result;
-    } finally {
-      // Only the run this press made is still to be admitted; its admission takes the entry.
-      const made =
-        result === undefined || result.outcome === 'skipped' ? undefined : result.workflowId;
-      for (const runId of noted) if (runId !== made) core.pressedRunStarters.delete(runId);
-    }
+    return notingPressedRun((runId) => {
+      const who = core.runContributors.changeContribution(principal, runId);
+      void core.runContributors.begin(runId, who);
+    }, press);
   }
 
   /**
