@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
 import { watch } from "node:fs";
-import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 
 type RouteHandler = () => Response | Promise<Response>;
@@ -10,9 +17,9 @@ const evidencePath = join(
 );
 
 test("P09: filesystem entry add, rename, and delete publish on one listener", async () => {
-  const directory = await mkdtemp(
-    join(import.meta.dir, "../../.velveteen/lifecycle/entries-"),
-  );
+  const parent = join(import.meta.dir, "../../.velveteen/lifecycle");
+  await mkdir(parent, { recursive: true });
+  const directory = await mkdtemp(join(parent, "entries-"));
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const slowHandler: RouteHandler = async () => {
