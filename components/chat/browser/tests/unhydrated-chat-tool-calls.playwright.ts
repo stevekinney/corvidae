@@ -258,7 +258,7 @@ async function beyondView(page: Page, trigger: Locator, input: Locator) {
 type Steps = {
   chat: keyof typeof TABLES;
   from: 'top' | number;
-  presses: 'one' | 'two' | 'run and call' | 'closed again';
+  presses: 'none' | 'one' | 'two' | 'run and call' | 'closed again';
   then: 'nothing' | 'wheel' | 'shift+tab';
 };
 
@@ -308,7 +308,9 @@ async function pressAndListen(
     const first = runs.first().locator('.chat-tool-call-toggle');
     const lastRun = runs.last();
     const near = from === 'top' ? first : lastRun.locator('.chat-tool-call-toggle');
-    if (presses === 'two') {
+    if (presses === 'none') {
+      // The reader a press taken back is compared with: the same place, nothing pressed.
+    } else if (presses === 'two') {
       await press(first);
       await press(lastRun.locator('.chat-tool-call-toggle'));
     } else {
@@ -640,6 +642,27 @@ test.describe('through hydration', () => {
     }
   });
 
+  test('brings a call’s Input into view for a reader far up', async ({ browser }) => {
+    const server = await openHydratable(browser, VIEWPORT, TABLES.long);
+    try {
+      const { page } = server;
+      await server.hydrate();
+      const run = page.locator('.chat-tool-call-timeline').first();
+      await press(run.locator('.chat-tool-call-toggle'));
+      const row = run.locator('.chat-tool-call-row').first();
+      await restAtBottomEdge(page, row);
+      await press(row);
+      const input = run.locator('.cinder-code-block').first();
+      await expect(input.locator('.cinder-code-block__highlighted')).toBeAttached();
+      await expect
+        .poll(() => beyondView(page, row, input))
+        .toEqual({ inputBelow: false, rowAbove: false });
+      expect(server.warnings).toEqual([]);
+    } finally {
+      await server.context.close();
+    }
+  });
+
   test('keeps focus on a running call’s row as it fails into an inspector', async ({ browser }) => {
     const server = await openHydratable(browser);
     try {
@@ -734,6 +757,9 @@ test.describe('through hydration', () => {
     ['nearly full', 'top', 'one', 'nothing'],
     ['nearly full', 'top', 'two', 'nothing'],
     ['nearly full', 0, 'one', 'nothing'],
+    ['nearly full', 0, 'two', 'nothing'],
+    ['long', 1000, 'run and call', 'nothing'],
+    ['long', 1000, 'one', 'shift+tab'],
     ['nearly full', 3, 'one', 'wheel'],
     ['nearly full', 140, 'two', 'nothing'],
     ['long', 'top', 'one', 'nothing'],
@@ -756,9 +782,17 @@ test.describe('through hydration', () => {
       const late = await pressAndListen(browser, steps, 'after takeover');
       const early = await pressAndListen(browser, steps, 'before the script');
       expect(early.outcome).toBe(late.outcome);
-      // A press taken back leaves no trace in the page, so the chat rests that reader as it rests
-      // anyone at the end who pressed nothing, a few pixels either way.
-      if (presses !== 'closed again') expect(early.takeover, 'moved at takeover').toBe(0);
+      // A press taken back leaves no trace in the page, so the chat rests that reader at takeover
+      // as it rests one in the same place who pressed nothing.
+      const unpressed =
+        presses === 'closed again'
+          ? (await pressAndListen(browser, { ...steps, presses: 'none' }, 'before the script'))
+              .takeover
+          : 0;
+      console.log(
+        `ROW ${test.info().project.name} ${chat} ${from} ${presses} ${then}: late ${late.outcome}, early ${early.outcome}, takeover ${early.takeover}, unpressed ${unpressed}`,
+      );
+      expect(early.takeover, 'moved at takeover').toBe(unpressed);
       // What the browser says of the same steps taken late is not the early press's doing.
       expect(early.warnings.filter((warning) => !late.warnings.includes(warning))).toEqual([]);
     });

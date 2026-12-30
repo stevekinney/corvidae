@@ -193,9 +193,9 @@ export function keepPinnedThroughResize(
     const layout = layoutNow();
     const browsers = !touched && leftIn !== undefined && layout !== leftIn && top > restingTop;
     leftIn = layout;
-    // A move back toward the start, by a key that moves focus too, leaves what was pressed: its
-    // output is not to be brought into view after that.
-    if (top < restingTop - REST_TOLERANCE) opened = null;
+    // A move back toward the start from where it was pressed, by a key that moves focus too, leaves
+    // it behind: its output is not to be brought into view after that.
+    if (top < openedTop - REST_TOLERANCE) opened = null;
     if (fitsWhole()) following = true;
     else if (Math.abs(top - restingTop) > REST_TOLERANCE && !(browsers && following)) {
       following = atRest();
@@ -220,6 +220,7 @@ export function keepPinnedThroughResize(
   let toEnd = false;
   // The disclosure a person pressed, until they scroll or the page rests the transcript again.
   let opened: Element | null = null;
+  let openedTop = transcript.scrollTop;
   // A press before the script started was never heard: the server's markup tells of it. It leaves
   // the transcript as the same press leaves it after takeover, and nothing moves at takeover.
   // From here on a press made early is not told apart from one made late.
@@ -254,6 +255,7 @@ export function keepPinnedThroughResize(
     following = false;
     toEnd = false;
     opened = control;
+    openedTop = transcript.scrollTop;
     cancelAnimationFrame(revealFrame);
     if (control.matches('.chat-tool-call-row[aria-controls]')) {
       revealFrame = requestAnimationFrame(() => {
