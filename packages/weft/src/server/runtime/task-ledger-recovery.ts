@@ -21,13 +21,14 @@
  *                 `reassignOrExpireTask` CAS path `scanExpiredTasks` and
  *                 `reconcileOrphanedRecords` use; deletion is never correct
  *                 here (see `RequeueExpiredAttemptInput`'s contract).
- *  - `completing` — rehydrate registry ownership only. The pending result
- *                 value isn't persisted (only its digest), so recovery
- *                 cannot resolve this state itself; only the worker's
+ *  - `completing` — with its answer in the record (COR-3669), rehydrate
+ *                 ownership and the deadline tracker, so its worker can
+ *                 still redeliver; once the lease is over, apply the answer.
+ *                 A record of an older server holds only a digest, so for it
+ *                 recovery rehydrates ownership alone, and only the worker's
  *                 redelivered `taskResult`, landing on
  *                 `commitTaskLedgerCompletion`'s crash-resumption branch,
- *                 can. Recovery's job is to make sure that redelivery still
- *                 passes the WebSocket ownership guard after a restart.
+ *                 can resolve it.
  *  - `cancelling` — rehydrate registry ownership (so the worker's
  *                 redelivered `taskResult(status: 'cancelled')` still passes
  *                 the WebSocket ownership guard after a restart, same as
@@ -57,6 +58,7 @@ import {
 } from '../../core/task-ledger/task-ledger.ts';
 import type { ServeOptions } from '../index.ts';
 import type { ServerContext } from './context.ts';
+import { applyAcceptedAnswer, holdsAnswer } from './task-accepted-answer.ts';
 import { taskDispatchFromLedgerRecord } from './task-dispatch-envelope.ts';
 import { scheduleDelayedDispatch } from './task-dispatch.ts';
 import { trackAttempt } from './task-holds.ts';
@@ -147,7 +149,13 @@ async function recoverTaskLedgerRecord(
       return;
     }
     case 'completing': {
-      rehydrateWorkerOwnership(context, decoded, now);
+      if (!holdsAnswer(decoded)) {
+        rehydrateWorkerOwnership(context, decoded, now);
+      } else if (decoded.leaseDeadline > now) {
+        rehydrateWorkerOwnership(context, decoded, now, decoded.leaseDeadline);
+      } else {
+        await applyAcceptedAnswer(context, options, decoded);
+      }
       return;
     }
     case 'cancelling': {

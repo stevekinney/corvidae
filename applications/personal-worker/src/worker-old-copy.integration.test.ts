@@ -17,13 +17,13 @@ import { controllerPaths } from './controller-client.ts';
 import { changeDatabase, putRow, rewriteJson } from './home-fixture.test-support.ts';
 import { expectUntouched, picture, reportSchema } from './worker-doctor.test-support.ts';
 import {
-  ANSWER,
   answered,
   createEngine,
   createWorld,
+  MESSAGES,
   modelOf,
+  OUTPUT,
   prepared,
-  PROMPT,
   readyWorld,
   runHere,
   scenario,
@@ -41,7 +41,7 @@ const TOO_OLD =
 const REVOKED =
   'The Worker stopped. The controller revoked this installation. Run unpair, then pair again.';
 
-const completed = { status: 'completed', dispatched: true, output: { text: ANSWER } };
+const completed = { status: 'completed', dispatched: true, output: OUTPUT };
 const ambiguous = { status: 'ambiguous', dispatched: true };
 const disconnected = { status: 'disconnected', dispatched: false };
 const denied = { status: 'denied', dispatched: false };
@@ -214,7 +214,7 @@ const both = await scenario(async () => {
   // They hold one position, so neither is behind the other yet.
   await copy.shows('\nReady.\n');
 
-  const input = { model: modelOf.openai, tools: [], input: { prompt: PROMPT } };
+  const input = { model: modelOf.openai, tools: [], input: MESSAGES };
   const first = await engine.ask('model', input, claim);
   expect(await first.result).toEqual(completed);
   expect(world.requests).toHaveLength(2);

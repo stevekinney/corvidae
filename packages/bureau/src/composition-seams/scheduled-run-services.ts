@@ -89,6 +89,7 @@ import {
   defaultBureauAgentName,
   grantedTools,
   hasDispatchEvent,
+  runToolsField,
   wireDurableOptInTools,
 } from '../run-request-context';
 import { mayUseAutomationInput, recoverRunWorkspaceAuthority } from '../run-authority.ts';
@@ -920,7 +921,12 @@ export function createScheduledRunServices(
     const humanInputServices: { current?: DurableRunDeps } = {};
     // COR-1709: a fire is offered `decide` as it is offered `requestHumanInput`, as its owner.
     // COR-1710 — the grant recorded on the fire's task when it was first admitted.
-    const fireGrant = grantedTools(await dependencies.toolGrantFor?.(runId), options);
+    const { runTools } = runToolsField(fireAgent);
+    const fireGrant = grantedTools(
+      await dependencies.toolGrantFor?.(runId, runTools),
+      options,
+      runTools,
+    );
     const fireDecide =
       durable === undefined ? undefined : dependencies.decideToolFor?.(owner, fireGrant.decide);
     const fireToolbox =

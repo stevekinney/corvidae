@@ -189,8 +189,9 @@ export function taskUsageOf(
     ...own,
     ...(childBilling.length === 0 ? {} : { costIncomplete: true }),
     billing: billing.length === 0 ? undefined : billing,
-    // Every run whose events reach this process is one it executes itself.
-    runtime: 'local',
+    // Every run whose events reach this process is one it executes itself, so its model calls are
+    // made here too, except where one says it was made on a customer's own computer (COR-3669).
+    runtime: own.runtime ?? 'local',
   });
 }
 
@@ -201,8 +202,9 @@ export function taskUsageOf(
 function ownAccounting(figures: RunFigures, counts: TaskUsage): RunAccounting {
   const stated = fieldsOf(figures.accounting) as RunAccounting;
   if (Object.keys(stated).length > 0 && isTaskUsage({ ...counts, ...stated })) {
-    const { costBasis, costIncomplete, billing, tokensUnstated } = stated;
+    const { costBasis, costIncomplete, billing, tokensUnstated, runtime } = stated;
     return {
+      ...(runtime === undefined ? {} : { runtime }),
       ...(costBasis === undefined ? {} : { costBasis }),
       ...(costIncomplete === undefined ? {} : { costIncomplete }),
       ...(billing === undefined ? {} : { billing }),

@@ -329,6 +329,7 @@ export function createRunWorkflow(
               totalUsage: cursor.totalUsage,
               cost: cursor.cost,
               billing: cursor.billing,
+              ...(cursor.runtime ? { runtime: cursor.runtime } : {}),
               ...(cursor.callWithoutUsage ? { callWithoutUsage: true as const } : {}),
               lastContent: cursor.lastContent,
               lastParts: cursor.lastParts,
