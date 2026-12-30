@@ -1,7 +1,7 @@
 {
   "issue": "COR-3664",
   "branch": "steve/cor-3664-approval-owner",
-  "checkedAt": "0d1500d15a67fe10aa0fffd76c3081f358be2a82",
+  "checkedAt": "1d8236829ec4e21f4588dacc914b149645938f32",
   "briefVersion": "2cf455a624d3",
   "status": "READY",
   "criteria": [
@@ -108,7 +108,7 @@
     {
       "id": "AC21",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/run-starter.test.ts exit 0: a schedule and a goal that a key edits ask for approval, whoever edits them afterward; packages/bureau/src/words-sent-to-a-run.test.ts exit 0: a run that takes text from a key asks, through a stop, a retry, a fork and a continued turn; applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: the same on the real host; typecheck exit 0: a start that leaves out how it begins does not compile; packages/bureau/src/run-starter.test.ts exit 0: a key's resume of a schedule on a host with a workspace"
+      "evidence": "packages/bureau/src/run-starter.test.ts exit 0: a schedule and a goal that a key edits ask for approval, whoever edits them afterward; packages/bureau/src/words-sent-to-a-run.test.ts exit 0: a run that takes text from a key asks, through a stop, a retry, a fork and a continued turn; applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: the same on the real host; typecheck exit 0: a start that leaves out how it begins does not compile; packages/bureau/src/run-starter.test.ts exit 0: a key's resume of a schedule on a host with a workspace; packages/bureau/src/run-starter.test.ts exit 0 at this head: a manual run of a schedule belongs to whoever started it, and so does a retried workflow and a delivery that is sent again; applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: the same on a real host"
     }
   ]
 }
