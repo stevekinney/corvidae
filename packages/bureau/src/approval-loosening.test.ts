@@ -55,7 +55,21 @@ const TOOLS: readonly Row[] = [
     NOT,
   ],
   ['a tool removed', agent('read change'), agent('read'), NOT],
-  ['a blocked tool removed', agent('read change', { change: 'blocked' }), agent('read'), NOT],
+  ['a tool with a looser entry removed', agent('change', { change: 'never' }), agent(''), NOT],
+  ['a tool with its default stated removed', agent('danger', { danger: 'always' }), agent(''), NOT],
+  [
+    'a tool with a stricter entry removed',
+    agent('change', { change: 'always' }),
+    agent(''),
+    LOOSER,
+  ],
+  ['a blocked tool removed', agent('read change', { change: 'blocked' }), agent('read'), LOOSER],
+  [
+    'a tool removed whose entry stays',
+    agent('change', { change: 'always' }),
+    agent('', { change: 'always' }),
+    NOT,
+  ],
   ['a tool added at its default', agent('read'), agent('read danger'), NOT],
   ['a tool added stricter', agent('read'), agent('read change', { change: 'always' }), NOT],
   ['a tool added looser', agent('read'), agent('read danger', { danger: 'never' }), LOOSER],
@@ -103,6 +117,21 @@ const UNKNOWN: readonly Row[] = [
   ['a rule that cannot be read stays', { unread: 'rules' }, { unread: 'rules' }, NOT],
 ];
 
+/** A tool that asks always until the next start, and on changes from then. */
+const waiting: ApprovalComparison = {
+  defaultOf: () => 'always',
+  lowestOf: () => 'on-changes',
+};
+const WAITING: readonly Row[] = [
+  ['nothing changed', agent('tool'), agent('tool'), NOT],
+  ['added at its default', agent(''), agent('tool'), NOT],
+  ['given the looser level', agent('tool'), agent('tool', { tool: 'on-changes' }), LOOSER],
+  ['given the stricter level', agent('tool'), agent('tool', { tool: 'always' }), NOT],
+  ['whose stricter entry goes', agent('tool', { tool: 'always' }), agent('tool'), LOOSER],
+  ['removed with the stricter entry', agent('tool', { tool: 'always' }), agent(''), LOOSER],
+  ['whose looser entry goes', agent('tool', { tool: 'never' }), agent('tool'), NOT],
+];
+
 const CODEX: readonly Row[] = [
   ['commands-only from the default', {}, { codex: 'commands-only' }, LOOSER],
   [
@@ -137,15 +166,16 @@ const CHAT: readonly Row[] = [
 ];
 
 describe('whether a change loosens approvals (COR-3682)', () => {
-  for (const [title, rows] of [
-    ['a tool', TOOLS],
-    ['a tool whose default cannot be read', UNKNOWN],
-    ['Codex', CODEX],
-    ['a chat’s mode', CHAT],
+  for (const [title, rows, read] of [
+    ['a tool', TOOLS, comparison],
+    ['a tool whose default cannot be read', UNKNOWN, comparison],
+    ['a tool whose default changes at the next start', WAITING, waiting],
+    ['Codex', CODEX, comparison],
+    ['a chat’s mode', CHAT, comparison],
   ] as const) {
     describe(title, () => {
       it.each(rows.map((row) => [...row] as [...Row]))('%s', (_what, before, after, loosens) => {
-        expect(loosensApprovals(before, after, comparison)).toBe(loosens);
+        expect(loosensApprovals(before, after, read)).toBe(loosens);
       });
     });
   }
@@ -192,7 +222,7 @@ describe('the levels a comparison reads', () => {
           { name: 'gone', entry: undefined, sourceDefault: undefined },
           { name: 'lost', entry: 'never', sourceDefault: undefined },
         ],
-        comparison.defaultOf,
+        comparison,
       ),
     ).toEqual({ danger: 'blocked', 'read@2': 'on-changes', lost: 'always' });
   });

@@ -146,11 +146,10 @@ import {
   type ToolApprovalMode,
 } from './tool-approval';
 import {
-  type ApprovalChanges,
   approvalsOfDefinition,
   assertApprovalChange,
-  defaultLevelOf,
-  loosensApprovals,
+  defaultLevels,
+  type SavedToolLevels,
 } from './approval-loosening';
 import { type AgentRevisionRecord, createAgentRevisionStore } from './agent-revision-store';
 import {
@@ -603,6 +602,8 @@ export interface AgentFileCatalogOptions {
   readonly reservedIdentifiers: ReadonlySet<string>;
   /** The deployment's tool catalog, by the name an agent file uses. */
   readonly tools: Readonly<Record<string, Tool>>;
+  /** The levels saved for those tools, as {@link BureauOptions.savedToolApprovals} says. */
+  readonly savedToolApprovals?: (() => Promise<SavedToolLevels>) | undefined;
   /**
    * The names in {@link AgentFileCatalogOptions.tools} that Bureau added itself rather than the
    * host (`AgentToolDescription.source`). Omitted, every tool is the host's.
@@ -768,13 +769,13 @@ export interface AgentFileCatalog extends AgentFileWriter {
    * the caller holds it. `id` names the agent in the run records it makes; it is not checked as a
    * file identifier, because no file is named for it. A definition that lists `references` is
    * refused (`references`), since the documents are read from beside a file and there is none. With
-   * `approvalChanges` `stricter`, a definition looser than its tools' defaults is refused with an
-   * `ApprovalLooseningError`.
+   * `stricterThan`, a definition looser than its tools' defaults, the levels `saved` for them
+   * included, is refused with an `ApprovalLooseningError`.
    */
   ephemeral(
     id: string,
     definition: AgentFileDefinitionInput,
-    approvalChanges?: ApprovalChanges,
+    stricterThan?: { readonly saved: SavedToolLevels | undefined },
   ): AnyRunnableAgent;
   /** Rescan the directory; resolves once the catalog reflects it. */
   refresh(): Promise<void>;
@@ -2260,7 +2261,12 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       const resolved = resolveCodex(definition);
       return 'code' in resolved ? undefined : resolved.billing;
     },
-    defaultApproval: (tool) => defaultLevelOf(options.tools, tool),
+    defaultApprovals: async () =>
+      defaultLevels(options.tools, await options.savedToolApprovals?.()),
+    async lastSaved(id) {
+      const [latest] = await versionStore.list(id);
+      return latest?.definition;
+    },
     async validate(id, definition, before, referenceDefinitionId, kept) {
       // A file may name the tools of a disabled plugin (COR-2236): it is written, and listed
       // `needs-setup` until the plugin is enabled. So is one that keeps a payer Codex does not use
@@ -2479,7 +2485,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       return publishedRenameView.entries.get(publishedRenameView.aliases.get(id) ?? id)?.agent;
     },
 
-    ephemeral(id, definition, approvalChanges) {
+    ephemeral(id, definition, stricterThan) {
       const refuse = (problem: AgentFileProblem): never => {
         throw new AgentFileError(problem.code, problem.message, problem);
       };
@@ -2517,11 +2523,11 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       if (forbidden !== undefined) return refuse(forbidden);
       const unsupported = checkDefaultEffort(parsedDefinition);
       if (unsupported !== undefined) return refuse(unsupported);
-      assertApprovalChange(approvalChanges, () =>
-        loosensApprovals({}, approvalsOfDefinition(parsedDefinition), {
-          defaultOf: (tool) => defaultLevelOf(options.tools, tool),
-        }),
-      );
+      if (stricterThan !== undefined) {
+        assertApprovalChange('stricter', {}, approvalsOfDefinition(parsedDefinition), {
+          ...defaultLevels(options.tools, stricterThan.saved),
+        });
+      }
       try {
         return buildAgent(
           id,

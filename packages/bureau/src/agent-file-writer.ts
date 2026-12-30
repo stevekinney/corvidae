@@ -42,7 +42,7 @@ import {
   approvalsOfDefinition,
   assertApprovalChange,
   copiedApprovals,
-  loosensApprovals,
+  type ToolDefaults,
   unversionedTool,
 } from './approval-loosening';
 import { isNamespacedIdentifier } from './namespaced-identifier';
@@ -82,10 +82,15 @@ export interface AgentFileWriterDependencies {
   /** COR-3265 — the payer Codex would use for `definition` now, or none while it cannot run. */
   codexBilling(definition: AgentFileDefinition): CodexAgentBilling | undefined;
   /**
-   * The level a tool with no `approvals` entry is enforced at, or `undefined` for one the deployment
-   * does not hold. A write that may only make approvals stricter is compared with it.
+   * Reads the level each tool with no `approvals` entry is enforced at, `undefined` for one the
+   * deployment does not hold. A write that may only make approvals stricter is compared with it.
    */
-  defaultApproval?(tool: string): ToolApprovalMode | undefined;
+  defaultApprovals?(): Promise<ToolDefaults>;
+  /**
+   * The definition `id` was last saved with, also after its file was deleted. A file created under
+   * the identifier is compared with it.
+   */
+  lastSaved?(id: string): Promise<AgentFileDefinition | undefined>;
   /** The definition as the source holds it now, read from the source and not from the last scan. */
   read(id: string): Promise<DefinitionEntry | undefined>;
   /** Reload the source after a write; resolves once the catalog reflects it, rejects if it cannot. */
@@ -404,24 +409,50 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     return billing === undefined ? input : { ...input, codex: { ...input.codex, billing } };
   }
 
-  const defaultOf = (tool: string) => dependencies.defaultApproval?.(tool);
+  const readDefaults = async (): Promise<ToolDefaults> =>
+    (await dependencies.defaultApprovals?.()) ?? { defaultOf: () => undefined };
 
   /**
    * Refuses a write that loosens approvals when its caller may not: `next` is compared with the
-   * definition the write replaces, or with the defaults when it replaces none.
+   * definition it replaces.
    */
-  function checkApprovals(
+  async function checkReplaced(
     changes: ApprovalChanges | undefined,
-    before: AgentFileDefinition | undefined,
+    before: AgentFileDefinition,
     next: AgentFileDefinition,
-  ): void {
-    assertApprovalChange(changes, () =>
-      loosensApprovals(
-        before === undefined ? {} : approvalsOfDefinition(before),
-        approvalsOfDefinition(next),
-        { defaultOf, identityOf: unversionedTool },
-      ),
-    );
+  ): Promise<void> {
+    if (changes !== 'stricter') return;
+    assertApprovalChange(changes, approvalsOfDefinition(before), approvalsOfDefinition(next), {
+      ...(await readDefaults()),
+      identityOf: unversionedTool,
+    });
+  }
+
+  /**
+   * Refuses a new file that is looser than its caller may make one: `next` is compared with the
+   * defaults, with the last definition saved under `id`, and with `copied`, the definition it is a
+   * copy of.
+   */
+  async function checkCreated(
+    changes: ApprovalChanges | undefined,
+    id: string,
+    next: AgentFileDefinition,
+    copied?: AgentFileDefinition,
+  ): Promise<void> {
+    if (changes !== 'stricter') return;
+    const comparison = { ...(await readDefaults()), identityOf: unversionedTool };
+    const after = approvalsOfDefinition(next);
+    assertApprovalChange(changes, {}, after, comparison);
+    const last = await dependencies.lastSaved?.(id);
+    if (last !== undefined) {
+      assertApprovalChange(changes, approvalsOfDefinition(last), after, comparison);
+    }
+    if (copied === undefined) return;
+    // A copy may leave a tool of its source out: it is compared by the tools it has.
+    const has = new Set(next.tools.map(unversionedTool));
+    const held = approvalsOfDefinition(copied);
+    const shared = [...(held.tools ?? [])].filter(([tool]) => has.has(unversionedTool(tool)));
+    assertApprovalChange(changes, { ...held, tools: new Map(shared) }, after, comparison);
   }
 
   /** The definition the file `id` holds, or none where there is none or it cannot be read. */
@@ -445,22 +476,23 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
   }
 
   /** What the copy of `definition` asks: as its source does, or the stricter of that and the defaults. */
-  function approvalsOfCopy(
+  async function approvalsOfCopy(
     definition: AgentFileDefinition,
     changes: ApprovalChanges | undefined,
-  ): Record<string, ToolApprovalMode> | null {
+  ): Promise<Record<string, ToolApprovalMode> | null> {
     const stated = new Map(Object.entries(definition.approvals ?? {}));
+    const defaults = changes === 'stricter' ? await readDefaults() : undefined;
     const approvals =
-      changes === 'stricter'
-        ? copiedApprovals(
+      defaults === undefined
+        ? Object.fromEntries([...stated].map(([tool, mode]) => [unversionedTool(tool), mode]))
+        : copiedApprovals(
             definition.tools.map((tool) => ({
               name: unversionedTool(tool),
               entry: stated.get(tool),
-              sourceDefault: defaultOf(tool),
+              sourceDefault: defaults.defaultOf(tool),
             })),
-            defaultOf,
-          )
-        : Object.fromEntries([...stated].map(([tool, mode]) => [unversionedTool(tool), mode]));
+            defaults,
+          );
     return definition.approvals === undefined && Object.keys(approvals).length === 0
       ? null
       : { ...approvals };
@@ -510,7 +542,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         // A file without a `name` is labelled by its identifier, which the copy changes.
         name: Object.hasOwn(raw, 'name') ? definition.name : undefined,
         tools: definition.tools.map(unversionedTool),
-        approvals: approvalsOfCopy(definition, changes),
+        approvals: await approvalsOfCopy(definition, changes),
         // COR-2234: the copy records the agent it came from and the `hash` of its file now, which
         // replaces any `from` the source's own file holds.
         from: { agent: id, version: entry.hash },
@@ -647,8 +679,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         const next = await checkWritable(id, bytes, undefined, {
           kept: payer === undefined ? undefined : { ...payer, hides },
         });
-        checkApprovals(approvalChanges, undefined, next);
-        if (copied !== undefined) checkApprovals(approvalChanges, copied, next);
+        await checkCreated(approvalChanges, id, next, copied);
         return replace(id, bytes, null, savedBy);
       });
     },
@@ -688,7 +719,8 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         if (problem !== undefined) refuse(problem);
         const next = serializeUpdatedAgentFile(id, parsed.file, definition);
         if (next === undefined) return { id, hash: expectedHash };
-        checkApprovals(approvalChanges, before, await checkWritable(id, next, before, { kept }));
+        const after = await checkWritable(id, next, before, { kept });
+        await checkReplaced(approvalChanges, before, after);
         return replace(id, next, expectedHash, savedBy);
       });
     },
@@ -699,7 +731,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         const { name, bytes, kept } = await duplicateBytes(id, approvalChanges);
         checkIdentifier(name);
         const copy = await checkWritable(name, bytes, undefined, { kept });
-        checkApprovals(approvalChanges, undefined, copy);
+        await checkCreated(approvalChanges, name, copy);
         return replace(name, bytes, null, savedBy);
       });
     },
@@ -866,7 +898,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           skipReferences: true,
           kept: payerOf(before),
         });
-        checkApprovals(approvalChanges, before, next);
+        await checkReplaced(approvalChanges, before, next);
         if (frozen !== undefined) return frozen;
         return {
           hash: hashAgentFileBytes(bytes),

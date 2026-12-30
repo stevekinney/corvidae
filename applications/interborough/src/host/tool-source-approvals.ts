@@ -12,7 +12,12 @@ import {
 } from '@lostgradient/bureau';
 import type { ToolSourceDescription } from 'armorer/tool-sources';
 
-import type { ConfiguredToolSettings, ConfiguredToolSource } from './tool-sources-configuration.ts';
+import type { NamedTool } from './tool-source-agents.ts';
+import {
+  type ConfiguredToolSettings,
+  type ConfiguredToolSource,
+  qualifiedToolName,
+} from './tool-sources-configuration.ts';
 
 /** The level each tool of a source has by default, by the server's name for the tool. */
 export type ToolSourceDefaults = ReadonlyMap<string, ToolApprovalMode>;
@@ -71,6 +76,27 @@ export function savingLoosens(
     unread: before === undefined ? undefined : toolsDefinedBy(after.source),
   };
   return loosensApprovals(held, next, { defaultOf: (tool) => defaults.get(tool) });
+}
+
+/**
+ * Whether a tool in `named` could ask for less once `source` is saved and stands for other tools than
+ * the agent that names it knew: any that does not always ask, or is blocked, by the agent's own
+ * level or by the one the source saves.
+ */
+export function namedToolsLoosen(
+  source: ConfiguredToolSource,
+  named: readonly NamedTool[],
+): boolean {
+  const saved = new Map(
+    [...source.tools].flatMap(([tool, { approval }]) => {
+      const qualified = qualifiedToolName(source.source.id, tool);
+      return 'name' in qualified ? [[qualified.name, approval] as const] : [];
+    }),
+  );
+  return named.some(({ tool, level }) => {
+    const asked = level ?? saved.get(tool.split('@')[0] ?? tool);
+    return asked !== 'always' && asked !== 'blocked';
+  });
 }
 
 /**

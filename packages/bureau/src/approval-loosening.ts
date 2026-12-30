@@ -23,10 +23,18 @@ import {
 /** What a caller who may not loosen approvals is told. */
 export const APPROVAL_LOOSENING_MESSAGE = "Only a signed-in person can loosen an agent's approvals";
 
-/** A write that would loosen approvals, asked for by a caller who is not a signed-in person. */
+/**
+ * A write that would loosen approvals, asked for by a caller who is not a signed-in person. When all
+ * it does is remove tools whose level is stricter than their default, `removed` names them and the
+ * message says to set them to `blocked`, which takes a tool away and keeps a level for it.
+ */
 export class ApprovalLooseningError extends Error {
-  constructor() {
-    super(APPROVAL_LOOSENING_MESSAGE);
+  constructor(removed: readonly string[] = []) {
+    super(
+      removed.length === 0
+        ? APPROVAL_LOOSENING_MESSAGE
+        : `${APPROVAL_LOOSENING_MESSAGE}. Set ${removed.map((tool) => `"${tool}"`).join(', ')} to "blocked" instead of removing ${removed.length === 1 ? 'it' : 'them'}.`,
+    );
     this.name = 'ApprovalLooseningError';
   }
 }
@@ -108,10 +116,20 @@ function strictest(first: ToolApprovalMode, ...levels: ToolApprovalMode[]): Tool
   return levels.reduce((held, level) => (isLower(TOOL_LEVELS, held, level) ? held : level), first);
 }
 
-/** How {@link loosensApprovals} reads the tools it compares. */
-export interface ApprovalComparison {
+/** The levels tools are enforced at when nothing states one, by name. */
+export interface ToolDefaults {
   /** The level a tool without an entry is enforced at, or `undefined` when it cannot be read. */
   readonly defaultOf: (tool: string) => ToolApprovalMode | undefined;
+  /**
+   * The lower level a tool without an entry can come to be enforced at, for one whose saved level
+   * waits for a restart. A tool that relies on its default is compared with it. Defaults to
+   * {@link ToolDefaults.defaultOf}.
+   */
+  readonly lowestOf?: (tool: string) => ToolApprovalMode | undefined;
+}
+
+/** How {@link loosensApprovals} reads the tools it compares. */
+export interface ApprovalComparison extends ToolDefaults {
   /** One name for a tool that can be listed under several. Defaults to the name itself. */
   readonly identityOf?: (tool: string) => string;
 }
@@ -124,34 +142,57 @@ function toolLoosens(
   name: string,
   after: ToolStanding,
   before: ReadonlyMap<string, ToolStanding>,
-  { defaultOf, identityOf = (tool) => tool }: ApprovalComparison,
+  { defaultOf, lowestOf = defaultOf, identityOf = (tool) => tool }: ApprovalComparison,
 ): boolean {
   const held = before.get(name);
   if (held?.offered === after.offered && held.entry === after.entry) return false;
   const standard = defaultOf(name);
-  const to = after.entry ?? standard ?? 'never';
+  const to = after.entry ?? lowestOf(name) ?? 'never';
   if (held?.offered === true) {
     if (held.entry === after.entry) return false;
     return isLower(TOOL_LEVELS, held.entry ?? standard ?? 'always', to);
   }
-  // An added tool starts at its default, or at a stricter entry the same tool already has.
+  // An added tool starts at its default, or at a stricter level the same tool already has.
   const identity = identityOf(name);
-  const entries = [...before].flatMap(([tool, { entry }]) =>
-    entry !== undefined && identityOf(tool) === identity ? [entry] : [],
-  );
-  if (after.entry === undefined && entries.length === 0) return false;
-  return isLower(TOOL_LEVELS, strictest(standard ?? 'always', ...entries), to);
+  const levels = [...before].flatMap(([tool, { entry, offered }]) => {
+    if (identityOf(tool) !== identity) return [];
+    const level = entry ?? (offered ? defaultOf(tool) : undefined);
+    return level === undefined || (entry === undefined && level === standard) ? [] : [level];
+  });
+  if (after.entry === undefined && levels.length === 0) return false;
+  return isLower(TOOL_LEVELS, strictest(standard ?? 'always', ...levels), to);
 }
 
 /**
- * Whether approvals ask for less `after` a change than `before` it. Removing a tool does not loosen
- * them. An added tool, and a new agent, are compared with the defaults. A changed value that cannot
- * be compared loosens; an unchanged one does not.
+ * The entries stricter than their tool's default that a change leaves nowhere: the tool goes, and
+ * its level with it, so the tool would come back at the default. An entry that the same tool has
+ * under another name is not lost.
  */
-export function loosensApprovals(
+export function lostEntries(
   before: EffectiveApprovals,
   after: EffectiveApprovals,
-  comparison: ApprovalComparison = { defaultOf: () => undefined },
+  { defaultOf, lowestOf = defaultOf, identityOf = (tool) => tool }: ApprovalComparison,
+): Readonly<Record<string, ToolApprovalMode>> {
+  const left = [...(after.tools ?? [])];
+  return Object.fromEntries(
+    [...(before.tools ?? [])].flatMap(([name, { entry }]) => {
+      if (entry === undefined || !isLower(TOOL_LEVELS, entry, lowestOf(name) ?? 'never')) return [];
+      const kept = left.some(
+        ([tool, standing]) =>
+          standing.entry !== undefined &&
+          identityOf(tool) === identityOf(name) &&
+          !isLower(TOOL_LEVELS, entry, standing.entry),
+      );
+      return kept ? [] : [[name, entry] as const];
+    }),
+  );
+}
+
+/** Whether something that is there after a change asks for less than it does on the side before it. */
+function asksForLess(
+  before: EffectiveApprovals,
+  after: EffectiveApprovals,
+  comparison: ApprovalComparison,
 ): boolean {
   if (before.unread !== after.unread) return true;
   if (
@@ -169,12 +210,40 @@ export function loosensApprovals(
   );
 }
 
-/** Throws {@link ApprovalLooseningError} when `changes` allows only stricter approvals and these loosen. */
+const NO_DEFAULTS: ApprovalComparison = { defaultOf: () => undefined };
+
+/**
+ * Whether approvals ask for less `after` a change than `before` it. An added tool, and a new agent,
+ * are compared with the defaults. Removing a tool loosens approvals only when an entry stricter than
+ * its default goes with it. A changed value that cannot be compared loosens; an unchanged one does
+ * not.
+ */
+export function loosensApprovals(
+  before: EffectiveApprovals,
+  after: EffectiveApprovals,
+  comparison: ApprovalComparison = NO_DEFAULTS,
+): boolean {
+  return (
+    asksForLess(before, after, comparison) ||
+    Object.keys(lostEntries(before, after, comparison)).length > 0
+  );
+}
+
+/**
+ * Throws {@link ApprovalLooseningError} when `changes` allows only stricter approvals and these
+ * loosen ({@link loosensApprovals}), naming the tools whose level would go with them. A tool whose
+ * default cannot be read is not named: the deployment may not hold it, and then it cannot be set.
+ */
 export function assertApprovalChange(
   changes: ApprovalChanges | undefined,
-  compare: () => boolean,
+  before: EffectiveApprovals,
+  after: EffectiveApprovals,
+  comparison: ApprovalComparison = NO_DEFAULTS,
 ): void {
-  if (changes === 'stricter' && compare()) throw new ApprovalLooseningError();
+  if (changes !== 'stricter' || !loosensApprovals(before, after, comparison)) return;
+  const lost = Object.keys(lostEntries(before, after, comparison));
+  const settable = lost.every((tool) => comparison.defaultOf(tool) !== undefined);
+  throw new ApprovalLooseningError(settable && !asksForLess(before, after, comparison) ? lost : []);
 }
 
 /** What a tool declares about itself that its default level is read from. */
@@ -186,19 +255,48 @@ export function declaredDefaultLevel(declaration: ToolDeclaration): ToolApproval
   return enforcedDefaultApproval(metadata, resolveCapabilityTier(metadata, tags));
 }
 
-/** The level the tool `name` of `tools` is enforced at, or `undefined` when `tools` does not hold it. */
-export function defaultLevelOf(
-  tools: Readonly<Record<string, Tool>>,
-  name: string,
-): ToolApprovalMode | undefined {
-  const tool = Object.hasOwn(tools, name) ? tools[name] : undefined;
-  return tool === undefined ? undefined : declaredDefaultLevel(tool);
-}
-
 /** `name` without a pinned `@version`. */
 export function unversionedTool(name: string): string {
   const at = name.indexOf('@');
   return at === -1 ? name : name.slice(0, at);
+}
+
+/**
+ * The levels a host has saved for its tools, by the name an agent uses: `unknown` for a tool whose
+ * saved level cannot be read, and `undefined` for one it saves none for. A level that is saved can
+ * wait for a restart before the tool carries it.
+ */
+export type SavedToolLevels = (tool: string) => ToolApprovalMode | 'unknown' | undefined;
+
+/**
+ * The levels the tools of `tools` are enforced at when an agent states none: the stricter of the one
+ * a tool carries and the one `saved` has for it, and as the lowest the looser of the two. A pinned
+ * version that `tools` does not hold is read as the version it does.
+ */
+export function defaultLevels(
+  tools: Readonly<Record<string, Tool>>,
+  saved: SavedToolLevels = () => undefined,
+): Required<ToolDefaults> {
+  const levelsOf = (tool: string) => {
+    const name = Object.hasOwn(tools, tool) ? tool : unversionedTool(tool);
+    const loaded = Object.hasOwn(tools, name) ? tools[name] : undefined;
+    return { loaded: loaded && declaredDefaultLevel(loaded), waiting: saved(name) };
+  };
+  return {
+    defaultOf(tool) {
+      const { loaded, waiting } = levelsOf(tool);
+      if (waiting === undefined) return loaded;
+      // The strictest a tool source can save.
+      const level = waiting === 'unknown' ? 'always' : waiting;
+      return loaded === undefined ? level : strictest(loaded, level);
+    },
+    lowestOf(tool) {
+      const { loaded, waiting } = levelsOf(tool);
+      if (waiting === undefined) return loaded;
+      if (waiting === 'unknown') return undefined;
+      return loaded !== undefined && isLower(TOOL_LEVELS, waiting, loaded) ? loaded : waiting;
+    },
+  };
 }
 
 /** The tools `names` lists with what `approvals` states for each, and any entry it has besides. */
@@ -245,7 +343,7 @@ export interface CopiedTool {
  */
 export function copiedApprovals(
   tools: readonly CopiedTool[],
-  defaultOf: ApprovalComparison['defaultOf'],
+  { defaultOf, lowestOf = defaultOf }: ToolDefaults,
 ): Readonly<Record<string, ToolApprovalMode>> {
   return Object.fromEntries(
     tools.flatMap(({ name, entry, sourceDefault }) => {
@@ -253,7 +351,7 @@ export function copiedApprovals(
       // A tool nothing here holds, and nothing states a level for, is the same tool in the copy.
       if (entry === undefined && standard === undefined) return [];
       const level = strictest(standard ?? 'always', entry ?? sourceDefault ?? 'always');
-      return level === standard ? [] : [[name, level] as const];
+      return level === lowestOf(name) ? [] : [[name, level] as const];
     }),
   );
 }

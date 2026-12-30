@@ -21,6 +21,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 
 import { APPROVAL_LOOSENING_MESSAGE } from '../../approval-loosening.ts';
+import type { ToolApprovalMode } from '../../tool-approval.ts';
 import { agentFileDirectory } from '../../sources/agent-file-directory.ts';
 import {
   type AgentFileOperations,
@@ -62,7 +63,13 @@ const toolOf = (
 const refund = toolOf('issue-refund', { mutates: true });
 /** Always asks by default, as the tools of a source a person saved do. */
 const wipe = toolOf('wipe-orders', { dangerous: true, defaultApproval: 'always' });
-const TOOLS = { 'lookup-order': lookupTool, 'issue-refund': refund, 'wipe-orders': wipe };
+const TOOLS = {
+  'lookup-order': lookupTool,
+  'issue-refund': refund,
+  'issue-refund@1.0.0': refund,
+  'wipe-orders': wipe,
+  'wipe-orders@1.0.0': wipe,
+};
 
 const generate = async () => ({ content: 'Done.', toolCalls: [] });
 /** The plugin's own tool, which asks on changes. */
@@ -114,21 +121,51 @@ interface World {
   readonly state: () => Promise<unknown>;
 }
 
-async function world(operations?: Partial<AgentFileOperations>): Promise<World> {
+interface WorldOptions {
+  readonly operations?: Partial<AgentFileOperations>;
+  /** Levels saved for the tools, which the tools themselves carry from the next start. */
+  readonly saved?: Readonly<Record<string, ToolApprovalMode | 'unknown'>>;
+  /** The agent files of the plugin `files`, by file name. */
+  readonly pluginFiles?: Readonly<Record<string, string>>;
+  /** Keeps chats and their steering in memory only. */
+  readonly inMemory?: boolean;
+  /** What the model answers. */
+  readonly reply?: () => string | Promise<string>;
+}
+
+async function world(options: WorldOptions = {}): Promise<World> {
+  const { operations, saved = {}, pluginFiles, inMemory = false, reply } = options;
   const directory = await mkdtemp(join(tmpdir(), 'bureau-approvals-'));
   directories.push(directory);
+  const agentSource = [
+    agentFileDirectory(directory, {
+      tools: TOOLS,
+      operations: { ...nodeAgentFileOperations, ...operations },
+    }),
+  ];
+  if (pluginFiles !== undefined) {
+    const files = await mkdtemp(join(tmpdir(), 'bureau-approvals-plugin-'));
+    directories.push(files);
+    for (const [name, body] of Object.entries(pluginFiles)) {
+      await writeFile(join(files, name), body);
+    }
+    agentSource.push(agentFileDirectory(files, { plugin: 'files', tools: TOOLS }));
+  }
   const harness = await startFileBureau({
     directory,
+    scripts: { [KNOWN_MODEL.split('/')[1] as string]: () => reply?.() ?? 'Done.' },
     agents: {
       helper: createAgent({ name: 'helper', generate, tools: { 'issue-refund': refund } }),
       keeper: createAgent({ name: 'keeper', generate, toolbox: createToolbox([refund]) }),
     },
     overrides: {
       id: 'approvals-bureau',
-      agentSource: agentFileDirectory(directory, {
-        tools: TOOLS,
-        operations: { ...nodeAgentFileOperations, ...operations },
-      }),
+      agentSource,
+      savedToolApprovals: async () => (tool) =>
+        Object.hasOwn(saved, tool) ? saved[tool] : undefined,
+      ...(inMemory
+        ? { durable: false }
+        : { savedAgentRenameRecovery: { exclusiveSourceAndScheduleOwner: true } }),
       codexFileAgent: (definition) => ({
         runner: {
           name: 'codex',
@@ -145,14 +182,13 @@ async function world(operations?: Partial<AgentFileOperations>): Promise<World> 
           model: definition.model.slice('codex/'.length),
         },
       }),
-      savedAgentRenameRecovery: { exclusiveSourceAndScheduleOwner: true },
       plugins: [{ descriptor: plugin, source: 'package', location: '@example/demo' }],
     },
   });
   harnesses.push(harness);
   const { bureau } = harness;
   await bureau.plugins.ready();
-  const { rpc } = serveCallers(bureau, CALLERS);
+  const { rpc } = serveCallers(bureau, CALLERS, inMemory ? { agUi: false } : {});
   return {
     harness,
     call: (who, method, params) => rpc(who, `bureau.${method}`, params),
@@ -533,7 +569,353 @@ describe('a copy made by a key (COR-3682)', () => {
       made.call(who, 'agents.definitions.create', { id, copyOf: 'writer', definition: body });
     expect(await create('key', 'looser', definition(null))).toMatchObject({ error: forbidden });
     expect(await create('key', 'same', STRICT)).toHaveProperty('result');
+    // It may leave a tool of the source out.
+    const without = definition(null, { tools: ['lookup-order'] });
+    expect(await create('key', 'smaller', without)).toHaveProperty('result');
     expect(await create('person', 'by-person', definition(null))).toHaveProperty('result');
+  });
+});
+
+/** The answer that refuses to drop `tools`, whose level is stricter than their default. */
+const kept = (...tools: string[]) => ({
+  message: `${APPROVAL_LOOSENING_MESSAGE}. Set ${tools.map((tool) => `"${tool}"`).join(', ')} to "blocked" instead of removing ${tools.length === 1 ? 'it' : 'them'}.`,
+  data: { httpStatus: 403 },
+});
+
+describe('a level saved for a tool that waits for a restart (COR-3682)', () => {
+  const ON_CHANGES = definition({ 'issue-refund': 'on-changes' });
+
+  it.each(NOT_SIGNED_IN)(
+    'is what a new, a tried and a changed agent of the %s is compared with',
+    async (who) => {
+      const made = await world({ saved: { 'issue-refund': 'always' } });
+      const held = await made.state();
+      const create = { id: 'writer', definition: ON_CHANGES };
+      expect(await made.call(who, 'agents.definitions.create', create)).toMatchObject({
+        error: forbidden,
+      });
+      const tried = { definition: ON_CHANGES, message: 'Go.' };
+      expect(await made.call(who, 'agents.try', tried)).toMatchObject({ error: forbidden });
+      expect(await made.state()).toEqual(held);
+      await made.put('writer', text);
+      const update = {
+        id: 'writer',
+        expectedHash: made.hashOf('writer'),
+        definition: ON_CHANGES,
+      };
+      expect(await made.call(who, 'agents.definitions.update', update)).toMatchObject({
+        error: forbidden,
+      });
+      expect(await made.call('person', 'agents.definitions.update', update)).toHaveProperty(
+        'result',
+      );
+    },
+  );
+
+  it('is what the overrides of a code agent are compared with', async () => {
+    const made = await world({ saved: { 'demo:send': 'always' } });
+    const save = async (who: Caller) =>
+      made.call(who, 'agents.overrides.update', {
+        id: 'helper',
+        expectedHash: await overridesHash(made, 'helper'),
+        overrides: { tools: ['demo:send'], approvals: { 'demo:send': 'on-changes' } },
+      });
+    expect(await save('key')).toMatchObject({ error: forbidden });
+    expect(await save('person')).toHaveProperty('result');
+  });
+
+  it('is what an agent that states its own level comes to rely on, when it is the looser', async () => {
+    const made = await world({ saved: { 'wipe-orders': 'on-changes' } });
+    const strict = { tools: ['wipe-orders'] };
+    await made.put('writer', {
+      ...text,
+      tools: '[wipe-orders]',
+      approvals: '{ wipe-orders: always }',
+    });
+    const answer = await made.call('key', 'agents.definitions.update', {
+      id: 'writer',
+      expectedHash: made.hashOf('writer'),
+      definition: definition(null, strict),
+    });
+    expect(answer.error).toMatchObject(forbidden);
+  });
+
+  it('is the strictest there is when it cannot be read', async () => {
+    const made = await world({ saved: { 'issue-refund': 'unknown' } });
+    const create = (id: string, body: object) =>
+      made.call('key', 'agents.definitions.create', { id, definition: body });
+    expect(await create('one', ON_CHANGES)).toMatchObject({ error: forbidden });
+    expect(await create('two', definition(null))).toHaveProperty('result');
+    expect(await create('three', STRICT)).toHaveProperty('result');
+  });
+});
+
+describe('one change after another (COR-3682)', () => {
+  const update = (made: World, who: Caller, body: object) =>
+    made.call(who, 'agents.definitions.update', {
+      id: 'writer',
+      expectedHash: made.hashOf('writer'),
+      definition: body,
+    });
+  const NONE = definition(null, { tools: [] });
+
+  it('a key sets a tool with a stricter level to blocked, and does not remove it', async () => {
+    const made = await world();
+    await made.put('writer', { ...text, approvals: '{ issue-refund: always }' });
+    const held = await made.state();
+    for (const who of NOT_SIGNED_IN) {
+      expect(await update(made, who, NONE)).toMatchObject({ error: kept('issue-refund') });
+      expect(await made.state()).toEqual(held);
+    }
+    expect(await update(made, 'key', definition({ 'issue-refund': 'blocked' }))).toHaveProperty(
+      'result',
+    );
+    expect(await update(made, 'key', definition(null))).toMatchObject({ error: forbidden });
+    expect(await update(made, 'person', NONE)).toHaveProperty('result');
+  });
+
+  it('a key removes a tool with a looser level, and adds it at its default', async () => {
+    const made = await world();
+    await made.put('writer', { ...text, approvals: '{ issue-refund: never }' });
+    expect(await update(made, 'key', NONE)).toHaveProperty('result');
+    expect(await update(made, 'key', LOOSE)).toMatchObject({ error: forbidden });
+    expect(await update(made, 'key', definition(null))).toHaveProperty('result');
+  });
+
+  it('a rename does not remove a tool with a stricter level for a key', async () => {
+    const made = await world();
+    await made.put('writer', { ...text, approvals: '{ issue-refund: always }' });
+    const rename = (who: Caller) =>
+      made.call(who, 'agents.definitions.rename', {
+        id: 'writer',
+        to: 'author',
+        expectedHash: made.hashOf('writer'),
+        definition: NONE,
+      });
+    expect(await rename('key')).toMatchObject({ error: kept('issue-refund') });
+    expect(await rename('person')).toHaveProperty('result');
+  });
+
+  it('an agent created under an id that was used is compared with its last version', async () => {
+    const made = await world();
+    const { agents } = made.harness.bureau;
+    const create = (who: Caller, body: object) =>
+      made.call(who, 'agents.definitions.create', { id: 'writer', definition: body });
+    await create('person', STRICT);
+    for (const who of NOT_SIGNED_IN) {
+      const deleted = await made.call(who, 'agents.definitions.delete', {
+        id: 'writer',
+        expectedHash: made.hashOf('writer'),
+      });
+      expect(deleted.error).toBeUndefined();
+      const held = await made.state();
+      expect(await create(who, definition(null))).toMatchObject({ error: forbidden });
+      expect(await create(who, NONE)).toMatchObject({ error: kept('issue-refund') });
+      expect(await made.state()).toEqual(held);
+      expect(await create(who, STRICT)).toHaveProperty('result');
+    }
+    await agents.delete('writer', { expectedHash: made.hashOf('writer') });
+    expect(await create('person', definition(null))).toHaveProperty('result');
+  });
+
+  it('an agent created under the id a rename left is compared with its last version', async () => {
+    const made = await world();
+    await made.put('writer', { ...text, approvals: '{ issue-refund: always }' });
+    const renamed = await made.call('key', 'agents.definitions.rename', {
+      id: 'writer',
+      to: 'author',
+      expectedHash: made.hashOf('writer'),
+    });
+    expect(renamed.error).toBeUndefined();
+    const create = (body: object) =>
+      made.call('key', 'agents.definitions.create', { id: 'writer', definition: body });
+    expect(await create(definition(null))).toMatchObject({ error: forbidden });
+    expect(await create(STRICT)).toHaveProperty('result');
+  });
+
+  it('an agent created under the id a rename gave is compared with its last version', async () => {
+    const made = await world();
+    await made.put('writer', { ...text, approvals: '{ issue-refund: always }' });
+    const renamed = await made.call('key', 'agents.definitions.rename', {
+      id: 'writer',
+      to: 'author',
+      expectedHash: made.hashOf('writer'),
+    });
+    expect(renamed.error).toBeUndefined();
+    const deleted = await made.call('key', 'agents.definitions.delete', {
+      id: 'author',
+      expectedHash: made.hashOf('author'),
+    });
+    expect(deleted.error).toBeUndefined();
+    const create = (body: object) =>
+      made.call('key', 'agents.definitions.create', { id: 'author', definition: body });
+    expect(await create(definition(null))).toMatchObject({ error: forbidden });
+  });
+
+  it('a key does not remove a tool whose level it cannot compare', async () => {
+    const made = await world();
+    await made.put('writer', {
+      ...text,
+      tools: '[issue-refund, gone]',
+      approvals: '{ gone: on-changes }',
+    });
+    const answer = await update(made, 'key', definition(null));
+    expect(answer.error).toMatchObject(forbidden);
+  });
+
+  const save = async (made: World, who: Caller, id: string, overrides: object) =>
+    made.call(who, 'agents.overrides.update', {
+      id,
+      expectedHash: await overridesHash(made, id),
+      overrides,
+    });
+  const inForce = async ({ harness }: World, id: string) =>
+    (await harness.bureau.agents.overrides.get(id))!.overrides;
+
+  it.each(NOT_SIGNED_IN)(
+    'the %s takes a code agent’s tool away, and its level stays for when it is back',
+    async (who) => {
+      const made = await world();
+      await save(made, 'person', 'helper', { approvals: { 'issue-refund': 'always' } });
+      expect(await save(made, who, 'helper', { tools: [] })).toHaveProperty('result');
+      const without = { tools: [], approvals: { 'issue-refund': 'always' } };
+      expect(await inForce(made, 'helper')).toEqual(without as never);
+      // The same request again changes nothing, and the overrides as read can be saved.
+      expect(await save(made, who, 'helper', { tools: [] })).toHaveProperty('result');
+      expect(await save(made, who, 'helper', without)).toHaveProperty('result');
+      expect(await save(made, 'person', 'helper', without)).toHaveProperty('result');
+      expect(await inForce(made, 'helper')).toEqual(without as never);
+      const back = { tools: ['issue-refund'] };
+      expect(await save(made, who, 'helper', back)).toMatchObject({ error: forbidden });
+      expect(
+        await save(made, who, 'helper', { ...back, approvals: { 'issue-refund': 'always' } }),
+      ).toHaveProperty('result');
+      // A person may drop the level with the tool.
+      expect(await save(made, 'person', 'helper', { tools: [] })).toHaveProperty('result');
+      expect(await inForce(made, 'helper')).toEqual({ tools: [] });
+    },
+  );
+
+  it('a version a key restores keeps the level of a tool it does not offer', async () => {
+    const made = await world();
+    await save(made, 'person', 'helper', { tools: [] });
+    await save(made, 'person', 'helper', { approvals: { 'issue-refund': 'always' } });
+    const restored = await made.call('key', 'agents.versions.restore', {
+      id: 'helper',
+      revision: 1,
+      expectedHash: await overridesHash(made, 'helper'),
+    });
+    expect(restored.error).toBeUndefined();
+    expect(await inForce(made, 'helper')).toEqual({
+      tools: [],
+      approvals: { 'issue-refund': 'always' },
+    });
+  });
+
+  it('a plugin’s tool is one tool, by its own name and by the plugin’s', async () => {
+    const made = await world();
+    const id = 'demo:sender';
+    await save(made, 'person', id, { approvals: { send: 'always' } });
+    const swapped = { tools: ['demo:send'] };
+    expect(await save(made, 'key', id, swapped)).toMatchObject({ error: forbidden });
+    expect(
+      await save(made, 'key', id, { ...swapped, approvals: { 'demo:send': 'on-changes' } }),
+    ).toMatchObject({ error: forbidden });
+    expect(
+      await save(made, 'key', id, { ...swapped, approvals: { 'demo:send': 'always' } }),
+    ).toHaveProperty('result');
+    expect(await save(made, 'key', id, { tools: ['send'] })).toMatchObject({ error: forbidden });
+  });
+});
+
+describe('a copy of a plugin’s agent file made by a key (COR-3682)', () => {
+  const PLUGIN_FILES = {
+    'loose.md': agentFileText({
+      ...text,
+      tools: '[issue-refund, wipe-orders]',
+      approvals: '{ issue-refund: never, wipe-orders: blocked }',
+    }),
+    'pinned.md': agentFileText({
+      ...text,
+      tools: '["lookup-order@1.0.0", "issue-refund@1.0.0"]',
+      approvals: '{ "issue-refund@1.0.0": always }',
+    }),
+    'coder.md': agentFileText({
+      model: 'codex/gpt-5',
+      codex: '{ workingDirectory: /work, approvals: commands-only }',
+    }),
+  };
+  const copyOf = async (who: Caller, name: string) => {
+    const made = await world({ pluginFiles: PLUGIN_FILES });
+    const copy = await made.call(who, 'agents.definitions.duplicate', { id: `files:${name}` });
+    expect(copy.error).toBeUndefined();
+    const detail = await made.harness.bureau.agents.detail(name);
+    return detail?.definition;
+  };
+
+  it('asks at the stricter of the file’s level and the default', async () => {
+    const byKey = await copyOf('key', 'loose');
+    expect(byKey?.approvals).toEqual({ 'wipe-orders': 'blocked' });
+    const byPerson = await copyOf('person', 'loose');
+    expect(byPerson?.approvals).toEqual({ 'issue-refund': 'never', 'wipe-orders': 'blocked' });
+  });
+
+  it('asks for a pinned tool as the file does', async () => {
+    const copy = await copyOf('key', 'pinned');
+    expect(copy?.tools).toEqual(['lookup-order', 'issue-refund']);
+    expect(copy?.approvals).toEqual({ 'issue-refund': 'always' });
+  });
+
+  it('has Codex ask about commands and file changes', async () => {
+    const byKey = await copyOf('key', 'coder');
+    expect(byKey?.codex).toBeDefined();
+    expect(byKey?.codex?.approvals).not.toBe('commands-only');
+    const byPerson = await copyOf('person', 'coder');
+    expect(byPerson?.codex?.approvals).toBe('commands-only');
+  });
+
+  it('is compared with the last version of an agent that had its id', async () => {
+    const made = await world({ pluginFiles: PLUGIN_FILES });
+    await made.put('loose', { ...text, approvals: '{ issue-refund: always }' });
+    await made.harness.bureau.agents.delete('loose', { expectedHash: made.hashOf('loose') });
+    const copy = (who: Caller) =>
+      made.call(who, 'agents.definitions.duplicate', { id: 'files:loose' });
+    expect(await copy('key')).toMatchObject({ error: forbidden });
+    expect(await copy('person')).toHaveProperty('result');
+  });
+});
+
+describe('another version of a tool (COR-3682)', () => {
+  const pinnedAt = (approvals: Record<string, string> | null) =>
+    definition(approvals, { tools: ['issue-refund@1.0.0'] });
+
+  it('has the level of the one an agent file names', async () => {
+    const made = await world();
+    await made.put('writer', { ...text, approvals: '{ issue-refund: always }' });
+    const update = (body: object) =>
+      made.call('key', 'agents.definitions.update', {
+        id: 'writer',
+        expectedHash: made.hashOf('writer'),
+        definition: body,
+      });
+    expect(await update(pinnedAt(null))).toMatchObject({ error: forbidden });
+    expect(await update(pinnedAt({ 'issue-refund@1.0.0': 'always' }))).toHaveProperty('result');
+  });
+
+  it('has the level of the one a code agent’s overrides name', async () => {
+    const made = await world();
+    const save = async (who: Caller, overrides: object) =>
+      made.call(who, 'agents.overrides.update', {
+        id: 'helper',
+        expectedHash: await overridesHash(made, 'helper'),
+        overrides,
+      });
+    await save('person', { tools: ['wipe-orders'], approvals: { 'wipe-orders': 'blocked' } });
+    const pinned = { tools: ['wipe-orders@1.0.0'] };
+    expect(await save('key', pinned)).toMatchObject({ error: forbidden });
+    expect(
+      await save('key', { ...pinned, approvals: { 'wipe-orders@1.0.0': 'blocked' } }),
+    ).toHaveProperty('result');
   });
 });
 
@@ -541,12 +923,14 @@ describe('finishing an interrupted rename (COR-3682)', () => {
   it('judges the definition again for whoever resumes it', async () => {
     let fail = true;
     const made = await world({
-      async rename(from, to) {
-        if (fail && basename(to) === 'author.md') {
-          fail = false;
-          throw new Error('interrupted');
-        }
-        await nodeAgentFileOperations.rename(from, to);
+      operations: {
+        async rename(from, to) {
+          if (fail && basename(to) === 'author.md') {
+            fail = false;
+            throw new Error('interrupted');
+          }
+          await nodeAgentFileOperations.rename(from, to);
+        },
       },
     });
     await made.put('writer', text);
@@ -649,6 +1033,35 @@ describe('a chat’s permission mode (COR-3682)', () => {
     for (const who of NOT_SIGNED_IN) {
       expect((await branch(who, 'allow-all', `b-${who}`)) ?? 'on-changes').toBe('on-changes');
       expect(await branch(who, 'read-only', `c-${who}`)).toBe('read-only');
+    }
+  });
+});
+
+describe('a chat’s permission mode on a Bureau that keeps chats in memory (COR-3682)', () => {
+  it('is loosened by a signed-in person, and by no key', async () => {
+    const release = Promise.withResolvers<string>();
+    const made = await world({ inMemory: true, reply: () => release.promise });
+    await made.put('writer', text);
+    const { bureau } = made.harness;
+    const run = await bureau.tasks.start('writer', 'Go.', {
+      principal: CALLERS.key.workspace?.owner ?? '',
+    });
+    try {
+      const steer = (who: Caller, permissionMode: string) =>
+        made.call(who, 'contexts.steer', {
+          contextId: run.contextId,
+          commandId: `${who}-${permissionMode}`,
+          permissionMode,
+        });
+      for (const who of NOT_SIGNED_IN) {
+        expect(await steer(who, 'allow-all')).toMatchObject({ error: forbidden });
+      }
+      expect(await steer('key', 'always')).toMatchObject({ result: { outcome: 'accepted' } });
+      expect(await steer('key', 'on-changes')).toMatchObject({ error: forbidden });
+      expect(await steer('person', 'allow-all')).toMatchObject({ result: { outcome: 'accepted' } });
+    } finally {
+      release.resolve('Done.');
+      await run.result();
     }
   });
 });

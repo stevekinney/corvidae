@@ -16,11 +16,7 @@ import {
 } from '@lostgradient/operative';
 import type { AgentDefinitions } from '../agent-catalog';
 import type { HiddenModel } from '../agent-models';
-import {
-  type ApprovalChanges,
-  assertApprovalChange,
-  loosensApprovals,
-} from '../approval-loosening';
+import { type ApprovalChanges, assertApprovalChange } from '../approval-loosening';
 import {
   type BureauCore,
   STEERING_APPEND_ATTEMPTS,
@@ -136,11 +132,10 @@ function checkPermissionMode(
 ): void {
   const { requestedValue } = command;
   if (requestedValue.target !== 'permission-mode') return;
-  assertApprovalChange(changes, () =>
-    loosensApprovals(
-      { mode: gate.getDesiredState().permissionMode },
-      { mode: requestedValue.override },
-    ),
+  assertApprovalChange(
+    changes,
+    { mode: gate.getDesiredState().permissionMode },
+    { mode: requestedValue.override },
   );
 }
 

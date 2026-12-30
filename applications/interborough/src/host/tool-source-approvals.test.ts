@@ -11,6 +11,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { createHostAuthority } from './host-authority.ts';
 import { createToolListingMemory } from './tool-listing-memory.ts';
+import { type NamedTool, toolsNamedBy } from './tool-source-agents.ts';
 import { createToolSourceManager, type ToolSourceManager } from './tool-source-manager.ts';
 import { keysOf, memoryHome } from './tool-source-memory-home.test-support.ts';
 import { toolSourceRoutes } from './tool-source-routes.ts';
@@ -48,14 +49,18 @@ const pets = (changes: object = {}) => ({
 
 type Settings = Readonly<Record<string, object>>;
 
-/** The routes of a host whose administrator calls them by each of the four methods. */
-async function open() {
+/**
+ * The routes of a host whose administrator calls them by each of the four methods, and whose agents
+ * name the tools in `named`.
+ */
+async function open(named: readonly NamedTool[] = []) {
   const home = memoryHome();
   const manager = createToolSourceManager({
     bungalow: home.bungalow,
     keys: await keysOf(),
     audit: async () => {},
     origin: () => 'http://127.0.0.1:1',
+    namedTools: async () => named,
     listings: createToolListingMemory(new MemoryStorage(), () => 0),
   });
   managers.push(manager);
@@ -297,6 +302,33 @@ describe('loosening approvals on a tool source (COR-3682)', () => {
     expect(host.state()).toBe(before);
   });
 
+  test.each([
+    ['save', undefined, { source: pets(), tools: { 'create-pet': never } }],
+    ['remove', { 'create-pet': always }, {}],
+  ] as const)(
+    'a %s that a person’s request prepared is judged again for whoever retries it',
+    async (way, held, body) => {
+      const host = await open();
+      await host.saved(held);
+      const replay = { operationId: 'interrupted', expectedRevision: await host.revision() };
+      const { secretProvider } = host.home.bungalow;
+      const { transitionOperation } = secretProvider;
+      // Stopped once the write is prepared, before the configuration is written.
+      Object.assign(secretProvider, {
+        transitionOperation: () => Promise.reject(new Error('interrupted')),
+      });
+      const interrupted = await host.send('browser-session', way, body, replay);
+      expect(interrupted.status).toBe(503);
+      Object.assign(secretProvider, { transitionOperation });
+      const before = host.state();
+      for (const caller of NOT_SIGNED_IN) {
+        expect(await host.send(caller, way, body, replay)).toMatchObject(refused);
+        expect(host.state()).toBe(before);
+      }
+      expect(await host.send('browser-session', way, body, replay)).toMatchObject({ status: 200 });
+    },
+  );
+
   test('a retry of a save a key made is answered as the save it repeats', async () => {
     const host = await open();
     const replay = { operationId: 'save-once', expectedRevision: await host.revision() };
@@ -304,4 +336,88 @@ describe('loosening approvals on a tool source (COR-3682)', () => {
     expect(await save()).toMatchObject({ status: 200, body: { changed: true } });
     expect(await save()).toMatchObject({ status: 200, body: { changed: false } });
   });
+});
+
+describe('a source that is removed and added again (COR-3682)', () => {
+  const other = pets({ baseUrl: 'http://127.0.0.1:10/' });
+  const removed = async (named: readonly NamedTool[]) => {
+    const host = await open(named);
+    await host.saved();
+    expect(await host.send('api-key', 'remove')).toMatchObject(changed);
+    return host;
+  };
+
+  test.each([undefined, 'never', 'on-changes'] as const)(
+    'stands for the same tools for a key, while an agent names one at %s',
+    async (level) => {
+      const host = await removed([{ tool: 'pets__delete-pet', level }]);
+      const before = host.state();
+      for (const caller of NOT_SIGNED_IN) {
+        expect(await host.send(caller, 'save', { source: other })).toMatchObject(refused);
+        expect(host.state()).toBe(before);
+      }
+      expect(await host.send('api-key', 'save', { source: pets() })).toMatchObject(changed);
+    },
+  );
+
+  test('stands for any tools for a signed-in person', async () => {
+    const host = await removed([{ tool: 'pets__delete-pet', level: 'never' }]);
+    expect(await host.send('browser-session', 'save', { source: other })).toMatchObject(changed);
+  });
+
+  test('stands for any tools for a key when every tool an agent names always asks', async () => {
+    const named: NamedTool[] = [
+      { tool: 'pets__delete-pet@1.0.0', level: 'always' },
+      { tool: 'pets__list-pets', level: 'blocked' },
+    ];
+    const host = await removed(named);
+    expect(await host.send('api-key', 'save', { source: other })).toMatchObject(changed);
+    const saved = await removed([{ tool: 'pets__create-pet', level: undefined }]);
+    const saving = { source: other, tools: { 'create-pet': always } };
+    expect(await saved.send('api-key', 'save', saving)).toMatchObject(changed);
+  });
+
+  test('stands for any tools for a key when no agent names one of them', async () => {
+    const host = await removed([{ tool: 'petshop__list-pets', level: 'never' }]);
+    expect(await host.send('api-key', 'save', { source: other })).toMatchObject(changed);
+  });
+});
+
+describe('the levels saved for the tools of sources (COR-3682)', () => {
+  test('are the ones a person picked, else the ones their tiers have', async () => {
+    const host = await open();
+    await host.saved({ 'create-pet': always });
+    const levels = await host.manager.savedToolApprovals();
+    expect(
+      ['pets__list-pets', 'pets__create-pet', 'pets__delete-pet', 'issue-refund'].map(levels),
+    ).toEqual(['never', 'always', 'always', undefined]);
+  });
+
+  test('cannot be read for a tool the host has not listed, unless one is picked', async () => {
+    const host = await open();
+    const tools = { 'create-pet': { approval: 'on-changes' } };
+    await host.send('browser-session', 'save', { source: pets(), tools });
+    const levels = await host.manager.savedToolApprovals();
+    expect(['pets__create-pet', 'pets__list-pets'].map(levels)).toEqual(['on-changes', 'unknown']);
+  });
+});
+
+test('the tools agents name are read from their files and from their overrides (COR-3682)', async () => {
+  const listing = (id: string, source: 'file' | 'code') => ({ id, name: id, source });
+  const read = toolsNamedBy({
+    list: () => [listing('writer', 'file'), listing('broken', 'file'), listing('helper', 'code')],
+    detail: async (id: string) =>
+      id === 'writer'
+        ? { definition: { tools: ['pets__a', 'pets__b'], approvals: { pets__b: 'never' } } }
+        : { definition: null },
+    overrides: {
+      saved: async () => ({ tools: ['pets__c'], approvals: { pets__d: 'always' } }),
+    },
+  } as unknown as Parameters<typeof toolsNamedBy>[0]);
+  expect(await read()).toEqual([
+    { tool: 'pets__a', level: undefined },
+    { tool: 'pets__b', level: 'never' },
+    { tool: 'pets__c', level: undefined },
+    { tool: 'pets__d', level: 'always' },
+  ]);
 });

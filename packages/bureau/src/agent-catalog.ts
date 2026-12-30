@@ -76,8 +76,11 @@ import {
   assertApprovalChange,
   copiedApprovals,
   declaredDefaultLevel,
-  defaultLevelOf,
+  defaultLevels,
+  type SavedToolLevels,
   type ToolDeclaration,
+  type ToolDefaults,
+  unversionedTool,
 } from './approval-loosening';
 import type { ToolApprovalMode } from './tool-approval';
 import type { AgentRevision, AgentSnapshotStore } from './agent-snapshot-store';
@@ -576,6 +579,8 @@ export interface CreateAgentCatalogOptions {
    * until the plugin is enabled, instead of being refused with `unknown-tool`.
    */
   readonly unavailableTools?: readonly string[] | undefined;
+  /** The levels saved for the deployment's tools, as {@link BureauOptions.savedToolApprovals} says. */
+  readonly savedToolApprovals?: (() => Promise<SavedToolLevels>) | undefined;
   /**
    * COR-2009 — what applying a built-in agent's overrides to its runs needs from the deployment:
    * the model resolver, the tool catalog, the plugin guardrails, the approval secret and the
@@ -736,8 +741,10 @@ export function createAgentCatalog<D extends AgentDefinitions>(
       // COR-2009: a version is stamped on the Bureau's clock when the catalog has one.
       nowISO: options?.codeAgentRuns?.runtime?.clock.nowISO ?? (() => new Date().toISOString()),
     });
-  const defaultApproval = (tool: string) =>
-    defaultLevelOf(options?.codeAgentRuns?.toolCatalog?.() ?? {}, tool);
+  const defaultApprovals = async (): Promise<ToolDefaults> => {
+    const saved = await options?.savedToolApprovals?.();
+    return defaultLevels(options?.codeAgentRuns?.toolCatalog?.() ?? {}, saved);
+  };
   const overrides = createCodeAgentOverrides({
     store: overrideStore,
     codeAgents: new Map(
@@ -754,7 +761,7 @@ export function createAgentCatalog<D extends AgentDefinitions>(
           ] as const,
       ),
     ),
-    defaultApproval,
+    defaultApprovals,
     isUnavailable: (id) => unavailable.has(id),
     listsOtherAgent: (id) => (files?.list() ?? []).some((listing) => listing.id === id),
     toolNames: () => new Set((files?.tools() ?? []).map((tool) => tool.name)),
@@ -1029,7 +1036,7 @@ export function createAgentCatalog<D extends AgentDefinitions>(
       if (writeOptions?.approvalChanges === 'stricter') {
         const saved = await overrideStore.current(id);
         const names = definition.tools ?? [];
-        approvals = approvalsOfCodeCopy(agent, names, saved.overrides, defaultApproval);
+        approvals = approvalsOfCodeCopy(agent, names, saved.overrides, await defaultApprovals());
       }
       const written = await writer.create(
         id.slice(id.indexOf(':') + 1),
@@ -1157,12 +1164,10 @@ function approvalsOfCodeCopy(
   agent: AnyRunnableAgent,
   names: readonly string[],
   overrides: AgentOverrides,
-  defaultApproval: (tool: string) => ToolApprovalMode | undefined,
+  copyDefaults: ToolDefaults,
 ): Readonly<Record<string, ToolApprovalMode>> {
-  assertApprovalChange(
-    'stricter',
-    () => holdsOwnApprovalRules(agent) && !rebuildsToolbox(overrides),
-  );
+  const ruled = holdsOwnApprovalRules(agent) && !rebuildsToolbox(overrides);
+  assertApprovalChange('stricter', { unread: ruled ? 'own-toolbox' : undefined }, {});
   const own = codeToolNames(agent);
   const defaults = ownToolDefaults(agent);
   const stated = new Map(Object.entries(overrides.approvals ?? {}));
@@ -1172,10 +1177,14 @@ function approvalsOfCodeCopy(
       return {
         name,
         entry: stated.get(source) ?? stated.get(name),
-        sourceDefault: defaults.get(source),
+        // A tool the agent has from the deployment is enforced there as it is in the copy.
+        sourceDefault:
+          defaults.get(source) ??
+          defaults.get(unversionedTool(source)) ??
+          copyDefaults.defaultOf(source),
       };
     }),
-    defaultApproval,
+    copyDefaults,
   );
 }
 

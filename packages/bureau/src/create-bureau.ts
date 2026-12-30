@@ -3409,6 +3409,7 @@ async function constructBureau<const D extends AgentDefinitions>(
               definitionEditors,
               reservedIdentifiers: new Set(Object.keys(agentsSnapshot)),
               tools: agentToolCatalog,
+              savedToolApprovals: options.savedToolApprovals,
               bureauToolNames,
               pluginToolNames,
               unavailableTools: new Set(composedPlugins.unavailableTools),
@@ -3535,6 +3536,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         nowISO: runtimeServices.clock.nowISO,
       }),
       disabled: agentDisabled,
+      savedToolApprovals: options.savedToolApprovals,
       codeAgentRuns: codeAgentRunsDeployment(),
     });
     // COR-2009: the overrides in force of the built-in agents, read before any run can start.

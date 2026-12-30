@@ -91,6 +91,8 @@ export type {
   ApprovalChanges,
   ApprovalComparison,
   EffectiveApprovals,
+  SavedToolLevels,
+  ToolDefaults,
   ToolStanding,
 } from './approval-loosening';
 export {

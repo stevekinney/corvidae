@@ -117,6 +117,7 @@ import {
   APPROVAL_LOOSENING_MESSAGE,
   auditTrailToolSourceOwnerId,
   type AnswerEncryptionKeys,
+  type SavedToolLevels,
   type SettingLockReason,
   type WorkspaceMembershipOptions,
 } from '@lostgradient/bureau';
@@ -150,8 +151,18 @@ import {
   type RememberedToolInput,
   type ToolListingMemory,
 } from './tool-listing-memory.ts';
-import { affectedAgents, type AffectedAgent, type AgentToolUse } from './tool-source-agents.ts';
-import { removalLoosens, savingLoosens, type ToolSourceDefaults } from './tool-source-approvals.ts';
+import {
+  affectedAgents,
+  type AffectedAgent,
+  type AgentToolUse,
+  type NamedTool,
+} from './tool-source-agents.ts';
+import {
+  namedToolsLoosen,
+  removalLoosens,
+  savingLoosens,
+  type ToolSourceDefaults,
+} from './tool-source-approvals.ts';
 import {
   copiedTokenStorage,
   createPendingSignIns,
@@ -184,6 +195,7 @@ import {
   MAXIMUM_TOOL_SOURCE_DESCRIPTION_LENGTH,
   MAXIMUM_TOOL_SOURCE_NAME_LENGTH,
   parseToolSourcesConfiguration,
+  qualifiedToolName,
   qualifyToolNames,
   readToolSourcesConfiguration,
   RESERVED_TOOL_SOURCE_IDENTIFIERS,
@@ -191,6 +203,7 @@ import {
   sourceLabelProblem,
   sourceToolApprovalProblem,
   tierApproval,
+  TOOL_NAME_SEPARATOR,
   TOOL_SOURCE_IDENTIFIER,
   type ConfiguredToolSettings,
   type ConfiguredToolSource,
@@ -782,6 +795,12 @@ export type ToolSourceManager = {
    */
   goLive(add: (tools: Readonly<Record<string, Tool>>) => Promise<void>): void;
   /**
+   * Reads the Default asks level of each tool as the sources are saved, by the name an agent file
+   * uses, which the tools carry from the next start: Bureau's `savedToolApprovals`. A tool of a
+   * saved source that the host has not listed as it is saved is `unknown`.
+   */
+  savedToolApprovals(): Promise<SavedToolLevels>;
+  /**
    * Contact a saved source the way the host loads it, with the credentials and sign-in it holds,
    * and report the tools it lists, as {@link probe} reports them (COR-2022, Test connection on a
    * saved source). It changes nothing saved and holds no connection afterwards; a source that
@@ -887,6 +906,11 @@ export type ToolSourceManagerOptions = {
    * previewed or made. Defaults to no agent files.
    */
   readonly agentToolUse?: () => Promise<readonly AgentToolUse[]>;
+  /**
+   * Every tool an agent names and the level it states for it (`tool-source-agents.ts`), read when a
+   * source is added by a caller who may not loosen approvals, or removed. Defaults to none.
+   */
+  readonly namedTools?: () => Promise<readonly NamedTool[]>;
   /** The owner a change is made by. Defaults to the local owner, the one principal of a single-user host. */
   readonly owner?: string;
   /** Receives one line per source that did not load. It names the source and the kind of failure, never a URL or a value. */
@@ -1602,19 +1626,43 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
    * and its level cannot be read.
    */
   async function defaultsOf(entry: ConfiguredToolSource): Promise<ToolSourceDefaults> {
+    const tools = await listedTools(entry);
+    return new Map(tools.map(({ tool, tier }) => [tool, tierApproval(tier)]));
+  }
+
+  /** The tools of `entry` as it is saved, as far as the host has listed them. */
+  async function listedTools(
+    entry: ConfiguredToolSource,
+  ): Promise<
+    readonly { readonly tool: string; readonly name: string; readonly tier: string | null }[]
+  > {
     const loaded = booted.get(entry.source.id);
-    let tools: readonly { readonly tool: string; readonly tier: string | null }[] = [];
     if (
       loaded !== undefined &&
       loaded.standing.tools.length > 0 &&
       loaded.description === JSON.stringify(entry.source)
     ) {
-      tools = loaded.standing.tools;
-    } else {
-      const listing = await lastListingOf(entry).catch(() => undefined);
-      if (listing !== undefined) tools = listing.tools;
+      return loaded.standing.tools;
     }
-    return new Map(tools.map(({ tool, tier }) => [tool, tierApproval(tier)]));
+    const listing = await lastListingOf(entry).catch(() => undefined);
+    return listing?.tools ?? [];
+  }
+
+  /** The tools of source `id` that an agent names. */
+  async function namedToolsOf(id: string): Promise<readonly NamedTool[]> {
+    const named = (await options.namedTools?.()) ?? [];
+    return named.filter(({ tool }) => tool.startsWith(`${id}${TOOL_NAME_SEPARATOR}`));
+  }
+
+  /**
+   * Whether `next`, saved under an identifier no source has, stands for other tools than the agents
+   * that name its tools knew, and one of them could then ask for less.
+   */
+  async function returnsLooser(next: ConfiguredToolSource): Promise<boolean> {
+    const named = await namedToolsOf(next.source.id);
+    if (!namedToolsLoosen(next, named)) return false;
+    // A listing that is still kept for this very description says the tools are the same ones.
+    return (await lastListingOf(next).catch(() => undefined)) === undefined;
   }
 
   /**
@@ -2508,8 +2556,12 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
             return { id, changed: false, restartRequired: true };
           // A retry of a save that is already made, or was given up, writes nothing.
           if (priorOperation === undefined || priorOperation.state === 'prepared')
-            await assertApprovals(mutation, revision, async () =>
-              savingLoosens(existing, next, await defaultsOf(existing ?? next)),
+            await assertApprovals(
+              mutation,
+              revision,
+              async () =>
+                savingLoosens(existing, next, await defaultsOf(existing ?? next)) ||
+                (existing === undefined && (await returnsLooser(next))),
             );
 
           // Fence the old recipient before activation; credentials and description commit together.
@@ -2589,6 +2641,26 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
     },
     goLive(add) {
       live = add;
+    },
+    async savedToolApprovals() {
+      const { sources } = await readDocument();
+      const levels = new Map<string, SourceToolApproval>();
+      for (const entry of sources) {
+        for (const { tool, name, tier } of await listedTools(entry)) {
+          levels.set(name, entry.tools.get(tool)?.approval ?? tierApproval(tier));
+        }
+        for (const [tool, { approval }] of entry.tools) {
+          const qualified = qualifiedToolName(entry.source.id, tool);
+          if (approval !== undefined && 'name' in qualified) levels.set(qualified.name, approval);
+        }
+      }
+      return (tool) => {
+        const level = levels.get(tool);
+        if (level !== undefined) return level;
+        return sources.some(({ source }) => tool.startsWith(`${source.id}${TOOL_NAME_SEPARATOR}`))
+          ? 'unknown'
+          : undefined;
+      };
     },
     async configureTools(request, input) {
       assertWritable();
@@ -2679,6 +2751,7 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
           }
           // Read before anything is written: a failure here changes nothing. Agent files are only read.
           const affected = await agentsUsing(id);
+          const named = await namedToolsOf(id);
           const remaining = sources.filter((entry) => entry !== existing);
           const { toolSources: _removed, ...rest } = document;
           const nextDocument =
@@ -2704,9 +2777,11 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
             return { id, changed: false, restartRequired: true, affectedAgents: affected };
           retired.add(id);
           booted.delete(id);
-          // A source added later under this id starts with no listing: its revision would not
-          // match anyway, so a failure to forget only leaves an unreadable record behind.
-          await options.listings?.forget(sourceListingOwner(id)).catch(() => undefined);
+          // A source added later under this id starts with no listing, unless an agent still names
+          // one of its tools: the listing then says whether the source that returns is the same one.
+          if (named.length === 0) {
+            await options.listings?.forget(sourceListingOwner(id)).catch(() => undefined);
+          }
           // Its connection was opened with credentials a removal cannot take back (a local command
           // got them in its environment), so it is closed: the tools fail until the next start.
           const connection = loadedById.get(id);
