@@ -1,0 +1,126 @@
+<!--
+  Runs of tool calls in a `Chat` for `unhydrated-chat-tool-calls.playwright.ts` (COR-3685): server
+  HTML that a page opens with no script, and that the spec also hydrates in place. The window hooks
+  let the spec add, finish and fail calls in the open run once it is hydrated.
+-->
+<script lang="ts">
+  import {
+    appendMessages,
+    appendUserMessage,
+    Chat,
+    createConversation,
+    type ChatAdapter,
+    type ToolCallHost,
+  } from '@lostgradient/chat';
+
+  let {
+    arrived = 0,
+    onExpandedChange = () => undefined,
+  }: {
+    /** Calls that reached the first run before the page was hydrated. */
+    arrived?: number;
+    onExpandedChange?: (expanded: boolean) => void;
+  } = $props();
+
+  const adapter: ChatAdapter = {
+    sendMessage: async () => undefined,
+    describeToolCall: (call, result) => ({
+      verb: result === undefined ? 'Reading' : 'Read',
+      tense: result === undefined ? 'present' : 'past',
+      detail: call.name.replaceAll('_', ' '),
+      kind: 'search',
+    }),
+  };
+
+  const toolCallHost: ToolCallHost = {
+    facts: (id) => (id === 'inspect' ? { inspect: true } : undefined),
+    onInspect: () => undefined,
+  };
+
+  type Outcome = 'pending' | 'success' | 'error';
+
+  function call(id: string, name: string, outcome: Outcome) {
+    const asked = {
+      role: 'tool-call' as const,
+      content: '',
+      toolCall: { id, name, arguments: { subject: `asked of ${id}` } },
+    };
+    if (outcome === 'pending') return [asked];
+    return [
+      asked,
+      {
+        role: 'tool-result' as const,
+        content: '',
+        toolResult:
+          outcome === 'success'
+            ? { callId: id, outcome, content: { answer: `answer of ${id}` } }
+            : { callId: id, outcome, content: `${id} could not finish` },
+      },
+    ];
+  }
+
+  const paragraph = 'The order left the warehouse on Tuesday and is on its way. '.repeat(6);
+
+  let added = $state<{ id: string; name: string; outcome: Outcome }[]>([]);
+  let replies = $state(0);
+
+  const conversation = $derived.by(() => {
+    const before = appendMessages(
+      appendUserMessage(createConversation({ id: 'chat-tool-calls' }), 'Where is order 4471?'),
+      { role: 'assistant', content: paragraph },
+      { role: 'assistant', content: paragraph },
+    );
+    const firstRun = appendMessages(
+      appendUserMessage(before, 'Check the order.'),
+      ...call('lookup', 'lookup_order', 'success'),
+      ...call('inspect', 'open_record', 'success'),
+      ...call('read-1', 'read_file', 'success'),
+      ...call('read-2', 'read_file', 'success'),
+      ...call('read-3', 'read_file', 'success'),
+      ...Array.from({ length: arrived }, (_, index) =>
+        call(`early-${index}`, `check_${index}`, 'success'),
+      ).flat(),
+      ...added.flatMap(({ id, name, outcome }) => call(id, name, outcome)),
+    );
+    const secondRun = appendMessages(
+      appendUserMessage(
+        appendMessages(firstRun, { role: 'assistant', content: paragraph }),
+        'Ship it again.',
+      ),
+      ...call('ship', 'ship_order', 'error'),
+    );
+    return appendMessages(
+      secondRun,
+      { role: 'assistant', content: paragraph },
+      ...Array.from({ length: replies }, () => ({
+        role: 'assistant' as const,
+        content: paragraph,
+      })),
+    );
+  });
+
+  if (typeof window !== 'undefined') {
+    Object.assign(window, {
+      toolCalls: {
+        add: (id: string, outcome: Outcome, name = id.replaceAll('-', '_')) => {
+          added.push({ id, name, outcome });
+        },
+        settle: (id: string, outcome: Outcome) => {
+          added = added.map((entry) => (entry.id === id ? { ...entry, outcome } : entry));
+        },
+        say: () => (replies += 1),
+      },
+    });
+  }
+</script>
+
+<div style="block-size: 34rem;">
+  <Chat
+    id="unhydrated-tool-calls"
+    {conversation}
+    {adapter}
+    {toolCallHost}
+    {onExpandedChange}
+    capabilities={{ attachments: false }}
+  />
+</div>

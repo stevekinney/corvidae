@@ -1,0 +1,412 @@
+/// <reference lib="dom" />
+/**
+ * COR-3685: a `Chat` draws its runs of tool calls, each call's details and a repeated call's list
+ * with `<details>`, so a page that is never hydrated opens them.
+ * `server-rendered/chat-tool-calls.svelte` is served with every script removed, once with
+ * JavaScript off and once with it on, and then hydrated in place.
+ */
+
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+
+import { buildBrowser, renderSvelteOnServer } from '@lostgradient/testing';
+import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import {
+  fetchHostPage,
+  openServerRenderedPage,
+  serverRenderedPage,
+  type ServerRenderedPage,
+} from '../../../examples/browser/fixture-support/scripts/server-rendered-page.ts';
+import { allComponentStyles } from '../../../examples/browser/fixture-support/scripts/unhydrated-contract.ts';
+
+const SOURCE = new URL('./server-rendered/chat-tool-calls.svelte', import.meta.url).pathname;
+const PATH = '/server-rendered/chat-tool-calls';
+const VIEWPORT = { width: 1280, height: 900 };
+
+type Fold = 'run' | 'call' | 'list';
+
+/** Each fold of the first run: what a person presses, and what it shows. */
+function fold(page: Page, name: Fold): { trigger: Locator; region: Locator } {
+  const run = page.locator('.chat-tool-call-timeline').first();
+  const call = run.locator('[data-cinder-tool-call-id="lookup"]');
+  const list = run.locator('[data-cinder-tool-call-repeat]');
+  if (name === 'run') {
+    return {
+      trigger: run.locator('.chat-tool-call-toggle'),
+      region: run.locator('.chat-tool-call-list'),
+    };
+  }
+  const item = name === 'call' ? call : list;
+  return {
+    trigger: item.locator('.chat-tool-call-row'),
+    region: item.locator('.chat-tool-call-details'),
+  };
+}
+
+/** `toBeHidden` misreads content `::details-content` skips in some engines, so the browser is asked. */
+async function expectDrawn(region: Locator, drawn: boolean): Promise<void> {
+  await expect.poll(() => region.evaluate((element) => element.checkVisibility())).toBe(drawn);
+}
+
+/** Tab from the top of the page until the focus is on the trigger. */
+async function tabTo(page: Page, trigger: Locator): Promise<void> {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.mouse.click(1, 1);
+  for (let presses = 0; presses < 60; presses += 1) {
+    await page.keyboard.press('Tab');
+    if (await trigger.evaluate((element) => document.activeElement === element)) return;
+  }
+  throw new Error('Tab never reached the trigger');
+}
+
+async function focused(trigger: Locator): Promise<boolean> {
+  return trigger.evaluate((element) => document.activeElement === element);
+}
+
+/** Lets a queued `toggle` event and the state it writes settle. */
+async function nextFrames(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(0))),
+      ),
+  );
+}
+
+let styles: string;
+let rendered: ServerRenderedPage;
+let clientOutputs: { path: string; type: string; body: Buffer }[] = [];
+
+async function buildHydration() {
+  const directory = await mkdtemp(join(tmpdir(), 'cinder-hydrate-chat-tool-calls-'));
+  try {
+    const entry = new URL('./server-rendered/hydrate-chat-tool-calls.ts', import.meta.url).pathname;
+    const result = await buildBrowser({
+      entrypoints: [entry],
+      outdir: directory,
+      development: true,
+    });
+    return await Promise.all(
+      result.outputs.map(async (output) => ({
+        path: output.path,
+        type: output.type,
+        body: Buffer.from(await output.arrayBuffer()),
+      })),
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+test.beforeAll(async () => {
+  const [host, componentStyles, body] = await Promise.all([
+    fetchHostPage(),
+    allComponentStyles(),
+    renderSvelteOnServer(SOURCE),
+  ]);
+  styles = componentStyles;
+  rendered = serverRenderedPage(host, body, `<style>${styles}</style>`);
+  clientOutputs = await buildHydration();
+});
+
+/** The served page in a context that can run the script that hydrates it, which `hydrate` runs. */
+async function openHydratable(browser: Browser, viewport = VIEWPORT) {
+  const context = await browser.newContext({ javaScriptEnabled: true, viewport });
+  const page = await context.newPage();
+  const warnings: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'warning' || message.type() === 'error') warnings.push(message.text());
+  });
+  page.on('pageerror', (error) => warnings.push(error.message));
+  for (const output of clientOutputs) {
+    await page.route(new URL(`/${basename(output.path)}`, FIXTURE_ORIGIN).href, (route) =>
+      route.fulfill({ status: 200, contentType: output.type, body: output.body }),
+    );
+  }
+  await openServerRenderedPage(page, rendered, { path: PATH });
+  await page.addScriptTag({ url: '/hydrate-chat-tool-calls.js', type: 'module' });
+  await expect(page.locator('body[data-ready]')).toBeAttached();
+  async function hydrate(arrived = 0): Promise<void> {
+    await page.evaluate(
+      (count) =>
+        (window as unknown as { hydrateToolCalls: (arrived: number) => void }).hydrateToolCalls(
+          count,
+        ),
+      arrived,
+    );
+    await nextFrames(page);
+    expect(warnings).toEqual([]);
+  }
+  return { context, page, hydrate, warnings };
+}
+
+async function reports(page: Page): Promise<boolean[]> {
+  return page.evaluate(() => (window as unknown as { expandedReports: boolean[] }).expandedReports);
+}
+
+type Calls = {
+  add: (id: string, outcome: string, name?: string) => void;
+  settle: (id: string, outcome: string) => void;
+  say: () => void;
+};
+
+async function change(page: Page, ...step: [keyof Calls, ...string[]]): Promise<void> {
+  await page.evaluate(([method, ...args]) => {
+    const calls = (window as unknown as { toolCalls: Record<string, (...a: string[]) => void> })
+      .toolCalls;
+    calls[method!]!(...args);
+  }, step);
+  await nextFrames(page);
+}
+
+/** Where an element is drawn on the screen. */
+async function place(locator: Locator) {
+  return locator.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return [box.x, box.y, box.width, box.height].map((value) => Math.round(value));
+  });
+}
+
+async function places(page: Page) {
+  return {
+    run: await place(fold(page, 'run').trigger),
+    call: await place(fold(page, 'call').trigger),
+    list: await place(fold(page, 'list').trigger),
+  };
+}
+
+for (const javaScriptEnabled of [false, true]) {
+  test.describe(`unhydrated, JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, () => {
+    test.use({ javaScriptEnabled, viewport: VIEWPORT });
+
+    test.beforeEach(async ({ page }) => {
+      await openServerRenderedPage(page, rendered, { path: PATH });
+    });
+
+    for (const [name, shows] of [
+      ['run', 'lookup order'],
+      ['call', 'answer of lookup'],
+      ['list', 'answer of read-3'],
+    ] as const) {
+      test(`opens and closes the ${name} by pointer, Enter and Space`, async ({ page }) => {
+        const run = fold(page, 'run');
+        if (name !== 'run') await run.trigger.click();
+        const { trigger, region } = fold(page, name);
+        await expectDrawn(region, false);
+        await trigger.click();
+        await expectDrawn(region, true);
+        await expect(region).toContainText(shows);
+        await trigger.click();
+        await expectDrawn(region, false);
+        for (const key of ['Enter', 'Space']) {
+          await tabTo(page, trigger);
+          await page.keyboard.press(key);
+          await expectDrawn(region, true);
+          await page.keyboard.press(key);
+          await expectDrawn(region, false);
+        }
+      });
+    }
+
+    test('tabs through an open run in the order it is drawn', async ({ page }) => {
+      const run = fold(page, 'run');
+      await run.trigger.click();
+      await tabTo(page, run.trigger);
+      const order: string[] = [];
+      for (let presses = 0; presses < 3; presses += 1) {
+        await page.keyboard.press('Tab');
+        order.push(
+          await page.evaluate(() => {
+            const item = document.activeElement?.closest('.chat-tool-call-item');
+            return (
+              item?.getAttribute('data-cinder-tool-call-id') ??
+              item?.getAttribute('data-cinder-tool-call-repeat') ??
+              'elsewhere'
+            );
+          }),
+        );
+      }
+      expect(order).toEqual(['lookup', 'inspect', '3']);
+    });
+
+    test('keeps a call that opens an inspector a button', async ({ page }) => {
+      const row = page.locator('[data-cinder-tool-call-row="inspect"]');
+      expect(await row.evaluate((element) => element.tagName)).toBe('BUTTON');
+      await expect(row).toHaveAttribute('aria-pressed', 'false');
+    });
+  });
+}
+
+test.describe('through hydration', () => {
+  for (const width of [VIEWPORT.width, 390, 320]) {
+    test(`keeps what a person opened or closed, moving nothing, at ${width}px`, async ({
+      browser,
+    }) => {
+      const server = await openHydratable(browser, { ...VIEWPORT, width });
+      try {
+        const { page } = server;
+        const failed = page.locator('.chat-tool-call-timeline').nth(1);
+        const failedToggle = failed.locator('.chat-tool-call-toggle');
+        const failedList = failed.locator('.chat-tool-call-list');
+        await expectDrawn(failedList, true);
+        await failedToggle.click();
+        for (const name of ['run', 'call', 'list'] as const) await fold(page, name).trigger.click();
+        await page.mouse.move(0, 0);
+        const before = await places(page);
+        await server.hydrate();
+        for (const name of ['run', 'call', 'list'] as const) {
+          await expectDrawn(fold(page, name).region, true);
+        }
+        await expectDrawn(failedList, false);
+        expect(await places(page)).toEqual(before);
+        expect((await reports(page)).toSorted()).toEqual([false, true]);
+        expect(await focused(fold(page, 'list').trigger)).toBe(true);
+      } finally {
+        await server.context.close();
+      }
+    });
+  }
+
+  test('neither loses nor reports twice a press as the script starts', async ({ browser }) => {
+    const server = await openHydratable(browser);
+    try {
+      const { page } = server;
+      // The press and the hydration in one task, so the `toggle` event is still queued.
+      await fold(page, 'run').trigger.evaluate((element) => {
+        (element as HTMLElement).focus();
+        (element as HTMLElement).click();
+        (window as unknown as { hydrateToolCalls: () => void }).hydrateToolCalls();
+      });
+      await nextFrames(page);
+      await expectDrawn(fold(page, 'run').region, true);
+      expect(await reports(page)).toEqual([true]);
+      expect(await focused(fold(page, 'run').trigger)).toBe(true);
+      expect(server.warnings).toEqual([]);
+    } finally {
+      await server.context.close();
+    }
+  });
+
+  test('hydrated, opens and closes with focus kept, reported once each', async ({ browser }) => {
+    const server = await openHydratable(browser);
+    try {
+      const { page } = server;
+      await server.hydrate();
+      for (const name of ['run', 'call', 'list'] as const) {
+        const { trigger, region } = fold(page, name);
+        await trigger.click();
+        await expectDrawn(region, true);
+        await trigger.click();
+        await expectDrawn(region, false);
+        await trigger.focus();
+        await page.keyboard.press('Enter');
+        await expectDrawn(region, true);
+        await page.keyboard.press('Escape');
+        await expectDrawn(region, true);
+        await page.keyboard.press('Space');
+        await expectDrawn(region, false);
+        expect(await focused(trigger)).toBe(true);
+        await trigger.click();
+      }
+      // The run's presses alone are reported: open, close, open, close, open.
+      expect(await reports(page)).toEqual([true, false, true, false, true]);
+    } finally {
+      await server.context.close();
+    }
+  });
+
+  for (const hydratedFirst of [false, true]) {
+    test(`keeps an open run where it is as calls arrive, opened ${hydratedFirst ? 'after' : 'before'} the script`, async ({
+      browser,
+    }) => {
+      const server = await openHydratable(browser);
+      try {
+        const { page } = server;
+        if (hydratedFirst) await server.hydrate();
+        for (const name of ['run', 'call', 'list'] as const) await fold(page, name).trigger.click();
+        await page.mouse.move(0, 0);
+        const before = await places(page);
+        if (!hydratedFirst) {
+          // Calls that reached the page before the script did.
+          await server.hydrate(2);
+          expect(await places(page)).toEqual(before);
+        }
+        for (const step of [
+          // The list's own tool again, which grows the open list.
+          ['add', 'read-4', 'success', 'read_file'],
+          ['add', 'later-1', 'pending'],
+          ['settle', 'later-1', 'success'],
+          ['add', 'later-2', 'pending'],
+          ['settle', 'later-2', 'error'],
+        ] as const) {
+          await change(page, ...step);
+          for (const name of ['run', 'call', 'list'] as const) {
+            await expectDrawn(fold(page, name).region, true);
+          }
+          expect(await places(page)).toEqual(before);
+        }
+        if (hydratedFirst) {
+          await expect(page.locator('.chat-tool-call-repeated-call')).toHaveCount(4);
+        }
+
+        // A call a person opened does not fold into the same call arriving after it.
+        await change(page, 'add', 'note-1', 'success', 'send_note');
+        const note = page.locator('[data-cinder-tool-call-id="note-1"]');
+        await note.locator('.chat-tool-call-row').click();
+        await expectDrawn(note.locator('.chat-tool-call-details'), true);
+        const read = await place(note.locator('.chat-tool-call-row'));
+        await change(page, 'add', 'note-2', 'success', 'send_note');
+        await expectDrawn(note.locator('.chat-tool-call-details'), true);
+        expect(await place(note.locator('.chat-tool-call-row'))).toEqual(read);
+        expect(server.warnings).toEqual([]);
+      } finally {
+        await server.context.close();
+      }
+    });
+  }
+
+  test('still follows the newest message', async ({ browser }) => {
+    const server = await openHydratable(browser);
+    try {
+      const { page } = server;
+      await server.hydrate();
+      const distanceFromEnd = () =>
+        page
+          .locator('.chat-timeline')
+          .evaluate((element) =>
+            Math.round(element.scrollHeight - element.clientHeight - element.scrollTop),
+          );
+      const rested = await distanceFromEnd();
+      const top = () => page.locator('.chat-timeline').evaluate((element) => element.scrollTop);
+      const startingTop = await top();
+      await change(page, 'say');
+      await expect.poll(top).toBeGreaterThan(startingTop);
+      await expect.poll(distanceFromEnd).toBe(rested);
+    } finally {
+      await server.context.close();
+    }
+  });
+
+  for (const hydrated of [false, true]) {
+    test(`a double press selects no text, ${hydrated ? 'hydrated' : 'before the script'}`, async ({
+      browser,
+    }) => {
+      const server = await openHydratable(browser);
+      try {
+        const { page } = server;
+        if (hydrated) await server.hydrate();
+        for (const name of ['run', 'call', 'list'] as const) {
+          const { trigger } = fold(page, name);
+          await trigger.dblclick();
+          expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('');
+          // Open it again for the folds inside.
+          if (name === 'run') await trigger.click();
+        }
+      } finally {
+        await server.context.close();
+      }
+    });
+  }
+});
