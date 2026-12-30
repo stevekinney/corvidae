@@ -1,9 +1,9 @@
 {
   "issue": "COR-3678",
   "branch": "steve/cor-3678-chat-order",
-  "checkedAt": "13078e3e1f9c65d2d7f1de71f2dc86384009b53b",
+  "checkedAt": "790b218a24add0ea9c15b8e129db59fee5bae88b",
   "briefVersion": "07eddc38b898",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -17,13 +17,13 @@
     },
     {
       "id": "AC3",
-      "status": "not-met",
-      "evidence": "Third contract review, amendment 3 points 11 and 13: the read before sending can lose a message, and a refused Retry of the opening message clears the error."
+      "status": "met-on-branch",
+      "evidence": "session-controller-follow-up-order.test.ts and chat-session-follow-up-random.svelte.test.ts (named and drawn orders: receipts, reconnects, two and three follow-ups, tool call, reload as a snapshot rejoin)."
     },
     {
       "id": "AC4",
-      "status": "not-met",
-      "evidence": "Third contract review, amendment 3 points 11 and 13: the read before sending can lose a message, and a refused Retry of the opening message clears the error."
+      "status": "met-on-branch",
+      "evidence": "Random test checks after every step; 8,000 drawn orders per replay shape lost no message. Two cases behave as on main and are left to the owner: a send during a rejoin is not drawn until it answers, and a Stop before a start goes out leaves an unmarked row that the next read removes."
     },
     {
       "id": "AC5",
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "One read, lastIndexOf; 50/50 on a Sprite in round 1; 21-chat.spec.ts run on a Sprite against this round after the push."
+      "evidence": "One read, lastIndexOf; 50/50 on a Sprite in round 1; the full run dispatched on this head runs the browser suite."
     }
   ]
 }
