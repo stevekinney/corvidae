@@ -1,5 +1,10 @@
 # Cinder changelog
 
+## 0.45.0
+
+- A linked `GridList.Item` accepts `current`, which marks the one card being viewed: it puts `aria-current` on the card's link and draws an accent outline, with no checkbox. A card that is also selected has a thicker outline.
+- A highlighted `GridList.Item` keeps its accent bar in forced colors, where the bar disappeared.
+
 ## 0.44.0
 
 - `Dropdown`'s compound menu is in the server HTML as a closed native popover, so on a page that is never hydrated its trigger opens it, Tab reaches its items and an item with `href` works. A menu opened before hydration stays open with its focus, a served phone menu is docked from the start, and a legacy `trigger` menu is in the server HTML, closed unless it starts with `open`, and on a phone one that does docks only when the script arrives. A served trigger has no `aria-expanded`. In forced colors a disabled item is now `GrayText`, with the script too. Breaking: server HTML now holds every menu's items, about 1,390 bytes for each menu of four (33 gzipped, on a page of 100).

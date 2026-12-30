@@ -97,6 +97,12 @@
   },
   {
     "package": "@lostgradient/velveteen",
+    "subpath": "./build/inline-page",
+    "finding": "Bun.build",
+    "reason": "Velveteen's page builder bundles with Bun, as its build tool does."
+  },
+  {
+    "package": "@lostgradient/velveteen",
     "subpath": "./build/publication",
     "finding": "Bun.write",
     "reason": "Build-time publication writes generated output with Bun."

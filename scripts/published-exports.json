@@ -663,6 +663,7 @@
       "exports": {
         "./compiler": "./src/compiler/index.ts",
         "./build": "./src/build/index.ts",
+        "./build/inline-page": "./src/build/inline-page.ts",
         "./build/publication": "./src/build/publication.ts",
         "./build/serving": "./src/build/serving.ts",
         "./development": "./src/development/develop.ts",
