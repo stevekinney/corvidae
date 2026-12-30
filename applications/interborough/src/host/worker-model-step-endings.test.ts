@@ -39,6 +39,20 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
 });
 
+/** Storage that holds the read of whose work is in a run, while a test says so. */
+class HoldsPeople extends SharedStorage {
+  people: ReturnType<typeof barrier> | undefined;
+
+  override async get(key: string): Promise<Uint8Array | null> {
+    const { people } = this;
+    if (people !== undefined && key.startsWith('bureau-run-contributors:v1:')) {
+      this.people = undefined;
+      await people.pause();
+    }
+    return super.get(key);
+  }
+}
+
 /** Storage that holds the write which starts a `model` workflow, while a test says so. */
 class HoldsStarts extends SharedStorage {
   start: ReturnType<typeof barrier> | undefined;
@@ -424,8 +438,9 @@ describe('each check before a step is sent', () => {
     expect(await tasksOf(b, run)).toMatchObject([{ state: 'terminal' }]);
   });
 
-  test('a Worker paired again during the last check is not sent the step', async () => {
-    const world = await opened();
+  test('a Worker paired again during the last checks is not sent the step', async () => {
+    const storage = new HoldsPeople();
+    const world = await opened({ storage });
     const own = await pairedAt(world);
     const { calls } = await connected(world, own);
     // The step has read the old pairing and what the Worker offers. Only its last check is left to
@@ -434,8 +449,13 @@ describe('each check before a step is sent', () => {
     cleanups.push(presence.release);
     const run = await world.ask();
     await presence.entered;
-    expect(await pluck(own.rotate(newKey()), 'json')).toEqual({ ok: true });
+    const people = barrier();
+    cleanups.push(people.release);
+    storage.people = people;
     presence.release();
+    await people.entered;
+    expect(await pluck(own.rotate(newKey()), 'json')).toEqual({ ok: true });
+    people.release();
     expect(await world.ending(run)).toMatchObject({
       error: 'This Worker was paired again. Run the agent again.',
     });
