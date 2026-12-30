@@ -114,6 +114,29 @@ test.describe('focus-ring sweep — rendered keyboard-focus rings', () => {
     expect(result.boxShadow).not.toContain('inset');
   });
 
+  test('the shared ring reads ring tokens set on part of the page, not only on the root', async ({
+    page,
+  }) => {
+    await page.goto('/page/rating?snapshot=1', { waitUntil: 'load' });
+    await page.waitForLoadState('networkidle');
+    const option = page.locator('.cinder-rating__option').first();
+    await expect(option).toBeVisible();
+    await option.evaluate((element) => {
+      const section = element.parentElement!;
+      section.style.setProperty('--cinder-ring-color', 'rgb(1, 2, 3)');
+      section.style.setProperty('--cinder-ring-width', '3px');
+      section.style.setProperty('--cinder-ring-offset', '4px');
+      section.style.setProperty('--cinder-ring-offset-color', 'rgb(4, 5, 6)');
+    });
+
+    expect(await tabUntilFocused(page, option), 'Tab walk should reach the option').toBe(true);
+
+    await expect(option).toHaveCSS(
+      'box-shadow',
+      'rgb(4, 5, 6) 0px 0px 0px 4px, rgb(1, 2, 3) 0px 0px 0px 7px',
+    );
+  });
+
   test('Accordion trigger (Strategy B-inset): keyboard ring is an inset ring inside the overflow:clip container', async ({
     page,
   }) => {

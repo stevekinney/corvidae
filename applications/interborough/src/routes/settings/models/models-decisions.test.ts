@@ -696,7 +696,8 @@ describe('a fallback model the Bureau’s fallback never uses', () => {
     const { container, findByRole } = open({ served });
     await findByRole('group', { name: SETTINGS_COPY.formLabel });
 
-    // The model is named one way on the screen: the select and the warning both say "Jev, TypeSafe".
+    // The select and the warning name the same model and provider: the warning in a sentence, the
+    // select as two parts told apart by weight, with no comma.
     await waitFor(() =>
       expect(row(container, 'decisions.fallbackModel').textContent).toContain(
         copy.fallbackModel.unusable('Jev, TypeSafe'),
@@ -704,7 +705,7 @@ describe('a fallback model the Bureau’s fallback never uses', () => {
     );
     expect(
       trigger(container, 'decisions.fallbackModel').textContent?.replace(/\s+/g, ' ').trim(),
-    ).toBe('Jev, TypeSafe');
+    ).toBe('Jev TypeSafe');
     expect(row(container, 'decisions.fallbackModel').textContent).not.toContain('typesafe/jev');
     expect(row(container, 'decisions.model').textContent).not.toContain(
       copy.fallbackModel.unusable('Jev, TypeSafe'),

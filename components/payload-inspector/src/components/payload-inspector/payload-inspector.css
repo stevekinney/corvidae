@@ -338,7 +338,15 @@
     font-weight: var(--cinder-font-normal);
   }
 
-  /* The count that follows a nested label: "Parts, 3 items". */
+  /* A label with a count heads what is nested under it: a step stronger than a plain label, so the
+   * two pieces read apart with no comma between them. */
+  .cinder-payload-inspector__field-view
+    .cinder-payload-inspector__field-label:has(.cinder-payload-inspector__count) {
+    color: var(--cinder-text-default);
+    font-weight: var(--cinder-font-medium);
+  }
+
+  /* The count that follows a nested label, a space apart, muted and lighter: "Parts 3 items". */
   .cinder-payload-inspector__count {
     color: var(--cinder-text-muted);
     font-weight: var(--cinder-font-normal);
