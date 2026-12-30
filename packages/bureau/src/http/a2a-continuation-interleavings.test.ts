@@ -4,6 +4,7 @@
  * test holds that moment open, so the order it is about is the order it runs in.
  */
 import type { GenerateFunction } from '@lostgradient/operative';
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
@@ -314,7 +315,7 @@ describe('a decision whose outcome was not saved', () => {
         return settles && failing;
       });
     const { id, contextId, review } = await heldTask(served);
-    await expect(settle(served, review, 'approved')).rejects.toThrow();
+    expect(await throwingRejectionOf(settle(served, review, 'approved'))).toThrow();
     failing = false;
     expect(await stateOf(served, id)).toBe(WORKING);
 
