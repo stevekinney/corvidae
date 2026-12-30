@@ -830,7 +830,8 @@ test('the email request gives up after five seconds, and no other request does',
       email: true,
       fault: { scope: 'user:email', emails: answer([primaryEmail]) },
     });
-    expect((await finish(await start())).status).toBe(303);
+    const response = await finish(await start());
+    expect(response.status).toBe(303);
     const waits = timeout.mock.calls.map(([milliseconds]) => milliseconds);
     expect(waits.filter((milliseconds) => milliseconds === 5_000)).toHaveLength(1);
     expect(waits.length).toBeGreaterThan(1);
@@ -852,7 +853,8 @@ for (const email of [undefined, false]) {
     });
     const attempt = await start();
     expect(attempt.authorization.searchParams.get('scope')).toBeNull();
-    expect((await finish(attempt)).status).toBe(303);
+    const response = await finish(attempt);
+    expect(response.status).toBe(303);
     expect(received).toEqual([[{ issuer: 'https://github.com', subject: '4242' }]]);
     expect(calls.some((call) => call.url.includes('/user/emails'))).toBe(false);
   });

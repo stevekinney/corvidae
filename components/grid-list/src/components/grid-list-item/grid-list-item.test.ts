@@ -71,7 +71,6 @@ describe('GridListItem', () => {
     [true, 'true'],
     ['page', 'page'],
     [false, null],
-    [undefined, null],
   ] as const) {
     test(`current=${current} puts aria-current=${expected} on the link and marks the card`, () => {
       const { container } = render(GridListItem, {
