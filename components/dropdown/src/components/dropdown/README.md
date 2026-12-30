@@ -31,6 +31,12 @@ The trigger shrinks to fit its container. For a long trigger label, wrap the tex
 
 `Dropdown` supports two mutually exclusive APIs: the compound `Dropdown.Trigger`/`Dropdown.Menu` composition shown above, and a legacy `trigger`/`open` snippet-prop API. Do not mix the two on the same instance.
 
+## Without a script
+
+On a page that is never hydrated, the compound form's menu is in the server HTML as a closed native popover that `Dropdown.Trigger` opens, by pointer, Enter or Space. Tab reaches every enabled item, and Escape or a press outside closes the menu. Where the browser has popovers but no CSS anchor positioning, the menu opens in the middle of the screen; without popovers it does not open. An item with only `onclick` does nothing until a script runs, so give an item that must work without one an `href`. A menu opened before hydration stays open, with focus where the person has it.
+
+The legacy `trigger` snippet still needs a script: a button of your own has nothing that opens the menu.
+
 ## Props
 
 <!-- generated:props:start -->

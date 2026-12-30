@@ -516,6 +516,29 @@
     }
   }
 
+  /* The menu is served as a closed popover. A browser with no popovers ignores the attribute, so
+   * it is hidden here until a script takes the menu over and removes it (COR-3654). */
+  @supports not selector(:popover-open) {
+    .cinder-dropdown-menu[popover],
+    .cinder-dropdown__menu[popover] {
+      display: none;
+    }
+  }
+
+  /* With popovers and no anchor positioning, a menu opened with no script sits where the browser
+   * puts a popover, in the middle of the screen: the rules that place it against a parent would
+   * put it past the end of the viewport, which contains a top-layer element. */
+  @supports not ((anchor-name: --x) and (position-anchor: --x) and (top: anchor(bottom))) {
+    .cinder-dropdown-menu[popover],
+    .cinder-dropdown__menu[popover] {
+      position: fixed;
+      inset: 0;
+      margin: auto;
+      inline-size: fit-content;
+      block-size: fit-content;
+    }
+  }
+
   /* Without the popover API, the menu positions against its dropdown root. */
   .cinder-dropdown[data-cinder-placement^='bottom-'] .cinder-dropdown__menu:not([popover]) {
     position: absolute;

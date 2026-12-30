@@ -194,6 +194,38 @@ for (const javaScriptEnabled of [false, true]) {
       }
     });
 
+    test('where anchor positioning is missing, each menu opens on screen', async ({ page }) => {
+      // Every stylesheet's anchor query is answered as a browser without it would answer.
+      const withoutAnchoring = (css: string) =>
+        css.replaceAll(/anchor-name:\s*--x/gu, 'cinder-no-anchor:--x');
+      await page.route('**/*.css', async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: withoutAnchoring(await response.text()) });
+      });
+      await openServerRenderedPage(
+        page,
+        {
+          ...rendered,
+          document: () =>
+            rendered
+              .document()
+              .replace('</head>', () => `<style>${withoutAnchoring(styles)}</style></head>`),
+        },
+        { path: PATH },
+      );
+      const viewport = page.viewportSize()!;
+      for (const { id, name } of MENUS) {
+        await trigger(page, name).click();
+        await expect(menu(page, id)).toBeVisible();
+        const panel = await box(menu(page, id));
+        // In the middle of the screen, not anchored to the trigger.
+        expect(Math.abs(panel.x + panel.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(2);
+        expect(Math.abs(panel.y + panel.height / 2 - viewport.height / 2)).toBeLessThanOrEqual(2);
+        await page.keyboard.press('Escape');
+        await expect(menu(page, id)).toBeHidden();
+      }
+    });
+
     for (const width of [PHONE_WIDTH, DESKTOP_WIDTH]) {
       for (const direction of ['ltr', 'rtl'] as const) {
         test(`each menu opens beside its trigger at ${width}px, ${direction}`, async ({ page }) => {

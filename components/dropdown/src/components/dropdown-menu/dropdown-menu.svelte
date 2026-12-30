@@ -4,7 +4,7 @@
 
 <script lang="ts">
   import type { DropdownMenuProps } from './dropdown-menu.types.ts';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
 
   import { createAnchoredOverlay } from '@lostgradient/foundation/_internal/anchored-overlay.svelte.ts';
   import { getLocaleContext } from '@lostgradient/foundation/_internal/locale-context.ts';
@@ -23,6 +23,7 @@
     getDropdownContext,
     getDropdownRegister,
     getDropdownSetOpen,
+    isPopoverOpen,
   } from '../dropdown/dropdown.context.ts';
   import { createPortalAttachment } from '@lostgradient/portal/components/portal/index.ts';
   import '@lostgradient/foundation/components/_floating-surface.css';
@@ -118,6 +119,20 @@
     return () => registerMenu(null);
   });
 
+  // The served menu opens with no script (COR-3654), so it may already be open when this one
+  // starts, its `toggle` delivered or still queued. Take up that state and leave focus where the
+  // person has it.
+  let openedBeforeScript = false;
+  $effect(() => {
+    const element = menuElement;
+    if (!element) return;
+    untrack(() => {
+      if (!context.supportsPopover || context.isOpen || !isPopoverOpen(element)) return;
+      openedBeforeScript = true;
+      setOpen(true);
+    });
+  });
+
   $effect(() => {
     return () => typeaheadBuffer.reset();
   });
@@ -200,7 +215,9 @@
       rovingItem = null;
       return;
     }
-    syncRovingTabindex();
+    // A person may already be on an item of a menu opened before the script started.
+    const focused = element.ownerDocument.activeElement;
+    syncRovingTabindex(focused instanceof HTMLElement ? focused : null);
     // Items arrive, leave, and become disabled while the menu is open.
     const observer = new MutationObserver(() => syncRovingTabindex());
     observer.observe(element, {
@@ -337,9 +354,12 @@
 
   function handleToggle(event: ToggleEvent): void {
     const isOpenNow = event.newState === 'open';
+    // The queued report of an open made before the script is not a new open: focus stays.
+    const alreadyTaken = openedBeforeScript && isOpenNow;
+    openedBeforeScript = false;
     setOpen(isOpenNow);
 
-    if (isOpenNow) {
+    if (isOpenNow && !alreadyTaken) {
       if (context.initialFocus === 'none') return;
       void tick().then(focusInitialItem);
     }

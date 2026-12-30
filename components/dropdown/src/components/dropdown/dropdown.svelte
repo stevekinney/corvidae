@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { createAnchoredOverlayExitState } from '@lostgradient/foundation/_internal/anchored-overlay-exit.svelte.ts';
   import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import {
@@ -15,6 +15,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import {
+    isPopoverOpen,
     setDropdownContext,
     setDropdownRegister,
     setDropdownRegisterTrigger,
@@ -60,11 +61,11 @@
   let compoundTriggerElement = $state<HTMLElement | null>(null);
   let compoundOpen = $state(false);
 
-  // Popover + CSS Anchor Positioning detection is deferred to after mount so
-  // the server and client produce identical initial markup (both start with the
-  // fallback {#if open} branch). Popover alone is not enough: without anchor()
-  // support, top-layer menus cannot stay positioned relative to the trigger.
-  let supportsPopover = $state(false);
+  // Popover and CSS anchor positioning are assumed until mounted: the server draws the menu in a
+  // closed native popover that the trigger opens with no script (COR-3654), and hydration keeps that
+  // element. Popover alone is not enough for a script: without anchor() support, top-layer menus
+  // cannot stay positioned relative to the trigger, so detection then takes the fallback.
+  let supportsPopover = $state(true);
 
   // $props.id() returns a framework-managed SSR-stable identifier — always a
   // valid CSS ident, so it can be safely interpolated into the inline
@@ -151,7 +152,7 @@
 
   $effect(() => {
     // Runs only on the client after mount — safe to check browser APIs.
-    supportsPopover =
+    const supported =
       typeof HTMLElement !== 'undefined' &&
       'showPopover' in HTMLElement.prototype &&
       typeof CSS !== 'undefined' &&
@@ -159,6 +160,20 @@
       CSS.supports('anchor-name: --x') &&
       CSS.supports('position-anchor: --x') &&
       CSS.supports('top: anchor(bottom)');
+    if (supported) return;
+
+    // A menu the person opened before this script stays where it is, with its focus; the fallback
+    // takes over once it closes.
+    const served = untrack(() => compoundMenuElement);
+    if (!served || !isPopoverOpen(served)) {
+      supportsPopover = false;
+      return;
+    }
+    const takeOver = (event: Event): void => {
+      if ((event as ToggleEvent).newState === 'closed') supportsPopover = false;
+    };
+    served.addEventListener('toggle', takeOver);
+    return () => served.removeEventListener('toggle', takeOver);
   });
 
   // Escape ownership (CIN-428).

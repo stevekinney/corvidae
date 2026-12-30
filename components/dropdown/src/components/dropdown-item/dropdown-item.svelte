@@ -35,6 +35,11 @@
 
   const context = getDropdownContext();
 
+  // Served, an enabled item is in the tab order, so a menu opened with no script is walked with
+  // Tab (COR-3654). With a script the menu owns the tab order. Fixed for the item's life: a
+  // re-render must never take back the `0` the menu wrote.
+  const scripted = typeof document !== 'undefined';
+
   const isLink = $derived(href !== undefined);
 
   // A disabled item says why on a second line, and names that line as its description; the label
@@ -203,7 +208,7 @@
     aria-checked={ariaChecked}
     class={sharedClass}
     data-cinder-variant={variant}
-    tabindex={-1}
+    tabindex={scripted || disabled ? -1 : undefined}
     data-disabled={disabled ? '' : undefined}
     data-cinder-reason={reasonText ? '' : undefined}
     aria-disabled={disabled ? 'true' : undefined}
@@ -222,7 +227,7 @@
     aria-checked={ariaChecked}
     class={sharedClass}
     data-cinder-variant={variant}
-    tabindex={-1}
+    tabindex={scripted || disabled ? -1 : undefined}
     data-disabled={disabled ? '' : undefined}
     data-cinder-reason={reasonText ? '' : undefined}
     aria-disabled={disabled ? 'true' : undefined}

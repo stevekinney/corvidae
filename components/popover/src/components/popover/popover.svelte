@@ -101,7 +101,7 @@
     };
   };
 
-  let triggerWrapper: HTMLDivElement | undefined = $state();
+  let triggerWrapper: HTMLSpanElement | undefined = $state();
   let portalScopeElement: HTMLDivElement | undefined = $state();
   let panelElement: HTMLDivElement | undefined = $state();
   let arrowElement: HTMLSpanElement | undefined = $state();
@@ -608,13 +608,14 @@
 </script>
 
 {#if trigger}
-  <div
+  <!-- A span, not a div: a browser moves a div out of a paragraph, where a citation sits. -->
+  <span
     bind:this={triggerWrapper}
     class="cinder-popover__trigger"
     data-cinder-portal-owner={open ? `${panelId}-scope` : undefined}
   >
     {@render trigger()}
-  </div>
+  </span>
 {/if}
 
 {#if sheetForm === 'drawer'}
