@@ -27,6 +27,7 @@ import {
   startedContinuation,
   type TaskContinuation,
   unplacedOutcomesOf,
+  waitingTasksOf,
   withContinuation,
   withoutContinuation,
 } from '../a2a-continuation';
@@ -41,7 +42,7 @@ import {
 } from '../http/review-continuation';
 import type { InternalTaskStart } from '../run-request-validation';
 import { serializeUnknownError } from '../serialization';
-import type { TaskRecord } from '../task-registry';
+import { TASK_OWNER_LOST_FINISH_REASON, type TaskRecord } from '../task-registry';
 import type { WeftTaskStart } from '../tasks/engine-tasks';
 import type { BureauCore } from './core';
 
@@ -61,6 +62,8 @@ export interface TaskContinuationPeers {
   readonly getDurableRun: (
     runId: string,
   ) => Promise<{ readonly status: string; readonly startedAt?: number } | null | undefined>;
+  /** Cancels a run a stopped process prepared and never launched, unless a live one holds it. */
+  readonly cancelPreparedRun: (runId: string) => Promise<void>;
 }
 
 /** Where a task stands, as its session records it. */
@@ -85,7 +88,7 @@ export interface TaskContinuations {
   lookAgain(): void;
   /** Whether a task is known here that is owed a run. */
   readonly owesRuns: () => boolean;
-  /** Notes the tasks of a stored session that are owed a run, for the next {@link lookAgain}. */
+  /** Notes the tasks of a stored session that wait for a run, for the next {@link lookAgain}. */
   readonly takeUp: (session: Pick<AgentSession, 'id' | 'metadata'>) => void;
   /** Takes up what a stopped process left on `session`. Called once per session, at boot. */
   restore(session: Pick<AgentSession, 'id' | 'metadata'>): void;
@@ -146,9 +149,27 @@ function passes(error: unknown): boolean {
   );
 }
 
-/** Whether the conversation ends in what `runId` is to answer: a settled call, or a message. */
-function endsInAnAnswerableRow(session: AgentSession, runId: string): boolean {
-  if (session.metadata['lastRunId'] !== runId) return false;
+/**
+ * Whether a settled run that has no workflow stopped with its process before one was prepared for
+ * it. An external agent's run never has a workflow, so its record says nothing of the kind.
+ */
+function endedBeforeItsWorkflow(record: TaskRecord | undefined): boolean {
+  return (
+    record?.settled?.finishReason === TASK_OWNER_LOST_FINISH_REASON && record.external !== true
+  );
+}
+
+/**
+ * Whether the conversation ends in what `runId` is to answer: a settled call, or a message. A run
+ * that never launched after it adds nothing to the conversation.
+ */
+function endsInAnAnswerableRow(
+  session: AgentSession,
+  runId: string,
+  neverLaunched: string | undefined,
+): boolean {
+  const latest = session.metadata['lastRunId'];
+  if (latest !== runId && (latest === undefined || latest !== neverLaunched)) return false;
   const { ids, messages } = session.conversationHistory;
   const lastId = ids.at(-1);
   const last = lastId === undefined ? undefined : getOwn(messages, lastId);
@@ -220,6 +241,16 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     return core.processLease.isLive(process);
   }
 
+  /** Whether the process that prepared the run's workflow has stopped and left it to be launched. */
+  async function wasLeftPrepared(
+    continuation: TaskContinuation,
+    record: TaskRecord | undefined,
+  ): Promise<boolean> {
+    const preparer = continuation.process ?? record?.ownerProcess;
+    if (preparer === undefined || preparer === core.processLease.processId) return false;
+    return !(await core.processLease.isLive(preparer));
+  }
+
   /**
    * What a start that never reported back came to. The run is named on the intent by the write that
    * starts it, so it is either the task's run, or one the engine never let begin.
@@ -232,25 +263,34 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     const runId = lastRunOf(taskId, continuation);
     const record = await core.tasks.record(runId);
     const settled = record?.settled;
-    // A run recorded as started is doubted only when it was canceled: recovery cancels a run that
-    // was prepared and never launched.
-    if (continuation.state === 'started' && settled?.status !== 'canceled') return undefined;
-    const workflow = await peers.getDurableRun(runId);
+    const started = continuation.state === 'started';
+    // A run recorded as started had its workflow. It is doubted only when that was canceled, as
+    // recovery cancels one that was prepared and never launched, or still waits for its launch.
+    if (started && settled !== undefined && settled.status !== 'canceled') return undefined;
+    let workflow = await peers.getDurableRun(runId);
+    if (started && settled === undefined && workflow?.status !== 'pending') return undefined;
+    if (workflow?.status === 'pending' && (await wasLeftPrepared(continuation, record))) {
+      await peers.cancelPreparedRun(runId);
+      workflow = await peers.getDurableRun(runId);
+    }
     // Unread, or still being prepared: looked at again.
     if (workflow === undefined || workflow?.status === 'pending') return undefined;
     const launched =
       workflow === null
-        ? settled !== undefined
+        ? settled !== undefined && !endedBeforeItsWorkflow(record)
         : !(workflow.status === 'cancelled' && workflow.startedAt === undefined);
-    if (!launched && settled === undefined) await core.tasks.remove(runId);
+    let owedAgain = false;
     await amend(contextId, (current) => {
+      owedAgain = false;
       const latest = continuationsOf(current.metadata).get(taskId);
       if (latest === undefined || lastRunOf(taskId, latest) !== runId) return undefined;
       if (latest.state !== 'starting' && latest.state !== 'started') return undefined;
-      return launched
-        ? withContinuation(current, taskId, startedContinuation(taskId, latest))
-        : withoutRun(current, taskId, latest, runId);
+      if (launched) return withContinuation(current, taskId, startedContinuation(taskId, latest));
+      owedAgain = true;
+      return withoutRun(current, taskId, latest, runId);
     });
+    // Whatever its record says ended it, a run that never began is none of the task's.
+    if (owedAgain) await core.tasks.remove(runId);
     announce(taskId);
     return launched ? undefined : runId;
   }
@@ -409,7 +449,7 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     const unplaced = unplacedOutcomesOf(session, taskId);
     const internal: InternalTaskStart = {
       a2aTask: () => taskId,
-      ...(unplaced.length === 0 && endsInAnAnswerableRow(session, last.taskId)
+      ...(unplaced.length === 0 && endsInAnAnswerableRow(session, last.taskId, neverLaunched)
         ? {}
         : {
             appendMessagesForRun: (runId: string) => [
@@ -560,8 +600,9 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     },
     owesRuns: () => owed.size > 0,
     takeUp(session) {
-      for (const [taskId, { state }] of continuationsOf(session.metadata)) {
-        if (state === 'owed' || state === 'starting') note(session.id, taskId);
+      for (const [taskId, runId] of waitingTasksOf(session.metadata)) {
+        // A run that is going here has begun.
+        if (core.store.getRun(runId)?.status !== 'running') note(session.id, taskId);
       }
     },
     restore(session) {

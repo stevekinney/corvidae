@@ -50,6 +50,9 @@
     },
     {
       "path": "../storage-node-sqlite/tsconfig.source.json"
+    },
+    {
+      "path": "../storage-postgres/tsconfig.source.json"
     }
   ]
 }

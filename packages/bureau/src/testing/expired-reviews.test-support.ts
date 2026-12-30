@@ -787,6 +787,7 @@ export function stoppingStore() {
   let gone = false;
   let refused: ((written: string) => boolean) | undefined;
   let held: { matches(written: string): boolean; reach(): void; opened: Promise<void> } | undefined;
+  let leaving: { after(written: string): boolean; reach(): void } | undefined;
   let kept: Storage | undefined;
 
   async function stop(): Promise<Storage> {
@@ -816,11 +817,16 @@ export function stoppingStore() {
       held = undefined;
       reach();
       await opened;
+      if (gone) throw new Error('This host has stopped.');
     }
     const chosen = kept === undefined && side !== undefined && savesIntent(operations);
     if (chosen && side === 'before') await stop();
     const answer = await write();
     if (chosen && side === 'after') await stop();
+    if (leaving !== undefined && !gone && leaving.after(writtenBy(operations))) {
+      gone = true;
+      leaving.reach();
+    }
     return answer;
   };
   const storage = new Proxy(target, {
@@ -849,6 +855,12 @@ export function stoppingStore() {
     /** The host is gone from here on: nothing it does reaches the store any more. */
     leave() {
       gone = true;
+    },
+    /** {@link leave}, once a write that `matches` has landed. Resolves when the host is gone. */
+    leaveAfter(matches: (written: string) => boolean): Promise<void> {
+      const { opened, open: reach } = gate();
+      leaving = { after: matches, reach };
+      return opened;
     },
     /** Refuses the next write that `matches`. */
     refuse(matches: (written: string) => boolean) {

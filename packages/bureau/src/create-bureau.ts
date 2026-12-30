@@ -2510,6 +2510,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     get getDurableRun() {
       return getDurableRun;
     },
+    get cancelPreparedRun() {
+      return cancelPreparedRun;
+    },
     get whenRunRecorded() {
       return whenRunRecorded;
     },
@@ -2848,6 +2851,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     revokePendingApprovalsForRun,
     deleteRun,
     getDurableRun,
+    cancelPreparedRun,
     durableEngine,
     waitForDurableRun,
     cancelDurableRun,

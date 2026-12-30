@@ -597,6 +597,18 @@ export function createRunOperations<D extends AgentDefinitions>(
   }
 
   /**
+   * Cancels a run whose workflow is prepared and whose process has stopped before it launched the
+   * workflow, as boot recovery does. A workflow another process holds a live claim on is left to it.
+   */
+  async function cancelPreparedRun(runId: string): Promise<void> {
+    if (!runtime.durable) return;
+    const { engine } = runtime.durable;
+    const claim = await engine.claimHolder(runId);
+    if (claim?.heldByAnyProcess === true && !claim.heldByThisProcess) return;
+    await engine.cancel(runId);
+  }
+
+  /**
    * The durable engine this bureau composed — see the {@link Bureau.durableEngine} doc comment.
    */
   function durableEngine() {
@@ -1126,6 +1138,7 @@ export function createRunOperations<D extends AgentDefinitions>(
     closeRunApprovals,
     deleteRun,
     getDurableRun,
+    cancelPreparedRun,
     durableEngine,
     waitForDurableRun,
     cancelDurableRun,

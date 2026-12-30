@@ -109,6 +109,26 @@ export function owedRunsOf(metadata: Metadata): readonly string[] {
     .map(([taskId, continuation]) => lastRunOf(taskId, continuation));
 }
 
+/**
+ * The tasks whose next run is owed or was never known to begin, each with its last run: one that is
+ * owed, one whose start has not reported back, and one whose last run is still the session's running
+ * one, which a host that stopped may have left before its launch.
+ */
+export function waitingTasksOf(metadata: Metadata): ReadonlyMap<string, string> {
+  const waiting = new Map<string, string>();
+  for (const [taskId, continuation] of continuationsOf(metadata)) {
+    const { state, runs } = continuation;
+    const runId = lastRunOf(taskId, continuation);
+    const running =
+      state === 'started' &&
+      runs.length > 0 &&
+      metadata['lastRunId'] === runId &&
+      metadata['lastRunStatus'] === 'running';
+    if (state === 'owed' || state === 'starting' || running) waiting.set(taskId, runId);
+  }
+  return waiting;
+}
+
 /** The task's run that started last: the one that asks, answers or ends for it. */
 export function lastRunOf(taskId: string, continuation: TaskContinuation | undefined): string {
   return continuation?.runs.at(-1) ?? taskId;
