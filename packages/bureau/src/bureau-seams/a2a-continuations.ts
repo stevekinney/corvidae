@@ -462,7 +462,7 @@ export function createTaskContinuations<D extends AgentDefinitions>(
         try {
           if (await advance(contextId, taskId)) continue;
           forget(contextId, taskId);
-          // A task reads differently once a run it may have started is no longer in doubt.
+          // A task reads differently once it is known whether a run of it started.
           announce(taskId);
         } catch (error) {
           // Nothing was decided: the intent stands, and the next look reads it again.

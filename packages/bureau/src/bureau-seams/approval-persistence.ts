@@ -774,7 +774,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
   }
 
   /**
-   * Records the expiry of an A2A task's approval in its session: the approval no longer waits, the
+   * Records the expiry of an A2A task's approval in its session: the approval is settled, the
    * agent's call has its outcome, and the task is owed the run that goes on. One write, so a host
    * that stops finds all of it or none. Answers what became of the approval instead: `settled`
    * elsewhere, or `deciding`, when a decision is under way in another process and has the last word.

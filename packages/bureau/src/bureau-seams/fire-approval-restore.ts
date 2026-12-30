@@ -1726,7 +1726,7 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
           if (scheduledFireApprovalRuns.has(runId)) {
             await releaseScheduledFireApproval(runId, reviewId, 'invalid', { sessionId });
           } else {
-            // Nobody can answer this approval any more, so the task ends, and says so.
+            // Nobody can answer this approval, so the task ends, and says so.
             if (a2aTask !== undefined) await peers.failA2ATask(sessionId, a2aTask, runId);
             invalidApprovalReviewIds.add(reviewId);
             core.dropPendingApprovalOverride(reviewId);

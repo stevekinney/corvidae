@@ -414,7 +414,7 @@ export function createShutdown<D extends AgentDefinitions>(
         await awaitAbortedRunTerminals([core.childTopology.settlementsKnown()]);
       }
       await core.childTopology.drain();
-      // An A2A task's next run that was being started is refused by now, and its intent is kept.
+      // A closing Bureau refuses to start an A2A task's next run, and the intent is kept.
       await peers.taskContinuationsIdle();
       await core.sessionPersistence.drain();
       await peers.drainSessionInputSettlements();
