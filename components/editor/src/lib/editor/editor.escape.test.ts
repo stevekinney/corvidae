@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { setupHappyDom } from '@lostgradient/testing';
-import { TextSelection } from '@milkdown/prose/state';
+import { $prose } from '@milkdown/kit/utils';
+import { Plugin, TextSelection } from '@milkdown/prose/state';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { drainMount, installFakeClock } from '../test/fake-clock.js';
 import { createEditor } from './editor.js';
@@ -56,6 +57,26 @@ describe('Escape in the editor', () => {
     const editor = await mount({ initialContent: 'word', onbeforekeydown: () => true });
 
     expect(press(editor, 'Escape', 27).defaultPrevented).toBe(true);
+  });
+
+  test('is not offered to the plugins while an input method holds it', async () => {
+    const offered: string[] = [];
+    const editor = await mount({
+      initialContent: 'word',
+      plugins: [
+        $prose(
+          () =>
+            new Plugin({
+              props: { handleKeyDown: (_view, event) => (offered.push(event.key), false) },
+            }),
+        ),
+      ],
+    });
+
+    editor.view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    expect(editor.view.composing).toBe(true);
+    press(editor, 'Escape', 27);
+    expect(offered).toEqual([]);
   });
 
   test('leaves Enter as the editor takes it', async () => {

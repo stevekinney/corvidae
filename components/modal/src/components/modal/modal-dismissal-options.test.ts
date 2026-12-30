@@ -131,6 +131,30 @@ describe('Modal', () => {
     });
   }
 
+  // A search input clears itself on Escape, which is nothing to do with the dialog.
+  for (const [value, prevented] of [
+    ['typed', false],
+    ['', true],
+  ] as const) {
+    test(`Escape in a search input holding ${JSON.stringify(value)}`, async () => {
+      const { container } = render(Modal, {
+        props: { open: true, title: 'Sticky', dismissOnEscape: false, children: emptySnippet },
+      });
+      const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.value = value;
+      dialog.append(search);
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      search.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(prevented);
+    });
+  }
+
   // The browser closes the topmost thing on Escape, so the key is left alone while that is a
   // second dialog open inside this one. The same for an open popover needs a browser to show.
   test('a dialog open inside keeps its Escape', async () => {

@@ -1,4 +1,5 @@
-import { $inputRule, $prose, $remark, getMarkdown, replaceAll } from '@milkdown/kit/utils';
+import type { Node as ProseMirrorNode } from '@milkdown/kit/prose/model';
+import { $inputRule, $prose, $remark, replaceAll } from '@milkdown/kit/utils';
 import { Plugin, EditorState as ProseMirrorState, Selection } from 'prosemirror-state';
 import {
   createCaretContextPlugin,
@@ -9,7 +10,12 @@ import {
 import { preloadCommandRuntime } from './commands.ts';
 import type { DocumentEditHook } from './document-edit-hook.ts';
 import { notifySelection } from './editor-selection.ts';
-import { trimBlankEnds, withoutEmptyBlocks, type EmptyBlocksOption } from './empty-blocks.ts';
+import {
+  trimBlankEnds,
+  withoutEmptyBlocks,
+  type EmptyBlocksOption,
+  type ValueComparison,
+} from './empty-blocks.ts';
 import { createFlankingMarkInputRules } from './flanking-input-rules.ts';
 import { createEditorKeymap } from './keymap-plugin.ts';
 import { markdownTextSlice, type MarkdownParser } from './markdown-text.ts';
@@ -488,13 +494,15 @@ export async function createEditor(
   let hasPendingInternalChange = false;
   const versions = createDocumentVersions();
   const { omitEmptyBlocks } = config as EditorConfig & EmptyBlocksOption;
-  /** The document as `getMarkdown`, a flush and the change callback all write it. */
-  function writtenMarkdown(): string {
-    if (!omitEmptyBlocks) return editor.action(getMarkdown());
-    const doc = withoutEmptyBlocks(editor.ctx.get(editorViewCtx).state.doc);
+  /** `document` as `getMarkdown`, a flush and the change callback all write the live one. */
+  function written(document: ProseMirrorNode): string {
+    const serialize = editor.ctx.get(core.serializerCtx);
+    if (!omitEmptyBlocks) return serialize(document);
+    const doc = withoutEmptyBlocks(document);
     // The serializer cannot write a document with no blocks at all.
-    return doc.childCount === 0 ? '' : trimBlankEnds(editor.ctx.get(core.serializerCtx)(doc));
+    return doc.childCount === 0 ? '' : trimBlankEnds(serialize(doc));
   }
+  const writtenMarkdown = (): string => written(editor.ctx.get(editorViewCtx).state.doc);
   const onmarkdownupdated = createMarkdownChangeHandler(
     () => isDestroyed,
     () => isExternalUpdate,
@@ -607,9 +615,19 @@ export async function createEditor(
     hasPendingInternalChange = false;
   }
 
-  const state: EditorState = {
+  const state: EditorState & ValueComparison = {
     editor,
     view,
+
+    writesAsLiveDocument(content: string) {
+      // A parser that cannot read it leaves the answer to `setMarkdown`.
+      try {
+        const document = editor.ctx.get(parserCtx)(content);
+        return !!document && written(document) === writtenMarkdown();
+      } catch {
+        return false;
+      }
+    },
 
     focus() {
       view?.focus();

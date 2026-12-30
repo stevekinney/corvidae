@@ -90,6 +90,27 @@ describe('MarkdownField toolbar options', () => {
     expect(names).not.toContain('Insert Link');
   });
 
+  test('takes a new name for every button that has one', async () => {
+    const toolbarButtonLabels = {
+      undo: 'Back',
+      redo: 'Again',
+      'block-type': 'Style',
+      bold: 'Heavy',
+      italic: 'Slanted',
+      code: 'Snippet',
+      strikethrough: 'Struck',
+      link: 'Add link',
+      'bullet-list': 'Bulleted',
+      'ordered-list': 'Numbered',
+      blockquote: 'Quoted',
+    };
+    const field = await mount({ initialValue: 'text', toolbarButtonLabels });
+    const names = field.names().map((label) => label?.split(' (')[0]);
+    for (const name of Object.values(toolbarButtonLabels)) {
+      expect(names).toContain(name === 'Style' ? 'Style: Paragraph' : name);
+    }
+  });
+
   test('keeps a button’s own name when the name given is empty', async () => {
     const field = await mount({
       initialValue: 'text',

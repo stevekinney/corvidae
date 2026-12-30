@@ -135,6 +135,41 @@ describe('MarkdownField', () => {
     expect(field.submitted()).toEqual([value]);
   });
 
+  // A value this field writes differently from how it is stored is the same document.
+  for (const stored of ['one\n\n<br />\n\ntwo\n', 'one\n', '* one\n', '\n\none']) {
+    test(`loading ${JSON.stringify(stored)} leaves nothing to undo`, async () => {
+      const field = await mount({ initialValue: stored });
+      await quietFor(SETTLED_MILLISECONDS);
+      expect(field.getByRole<HTMLButtonElement>('button', { name: /^Undo/ }).disabled).toBe(true);
+      expect(field.component.getValue()).toBe(stored);
+      expect(field.submitted()).toEqual([stored]);
+    });
+  }
+
+  test('a value in another spelling adds nothing to undo, and a new one arrives', async () => {
+    const field = await mount({ initialValue: '- a' });
+    const undo = () => field.getByRole<HTMLButtonElement>('button', { name: /^Undo/ });
+    for (const spelling of ['* a', '- a\n', '+ a']) {
+      field.component.setValue(spelling);
+      await quietFor(SETTLED_MILLISECONDS);
+      expect(undo().disabled).toBe(true);
+      expect(field.submitted()).toEqual([spelling]);
+    }
+    field.component.setValue('something else');
+    await waitUntil(() => field.surface().textContent === 'something else', {
+      message: 'the new value renders',
+    });
+    // It is a change to the document, so it can be undone, back to what was there. The editor's
+    // listener has to have seen it first.
+    await quietFor(SETTLED_MILLISECONDS);
+    await field.press('z');
+    await waitUntil(() => field.surface().textContent === 'a', { message: 'it is undone' });
+    await waitUntil(() => field.component.getValue() === field.submitted()[0], {
+      message: 'the bound value and the submitted one agree',
+    });
+    expect(field.submitted()).toEqual(['* a']);
+  });
+
   test('offers a key to onBeforeKeyDown first, and a key it takes goes no further', async () => {
     const keys: string[] = [];
     const field = await mount({

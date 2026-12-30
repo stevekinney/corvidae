@@ -303,18 +303,25 @@
     dismiss();
   }
 
-  // Chrome closes a dialog on a second Escape in a row whatever `cancel` does. Cancelling the key
-  // here, after everything inside has had it, asks the browser to close nothing. With a menu or a
-  // second dialog open inside, the key is left alone: the browser closes that one.
-  function handleKeydown(event: KeyboardEvent) {
-    if (dismissOnEscape || event.key !== 'Escape' || event.isComposing) return;
-    const inside = dialogElement?.querySelectorAll(
+  // The browser closes a dialog on a repeated Escape whatever `cancel` does. Cancelling the key
+  // here, after everything inside has had it, asks the browser to close nothing. Cancelling also
+  // takes what the browser would do with the key, so it is left alone where that is something
+  // else: closing a menu, a second dialog or a select's list, or clearing a search input.
+  function browserUsesEscape(target: EventTarget | null): boolean {
+    const layers = dialogElement?.querySelectorAll(
       'dialog[open], [popover]:not([popover="manual"])',
     );
-    const layerIsOpen = [...(inside ?? [])].some(
-      (layer) => layer.matches('dialog') || layer.matches(':popover-open'),
-    );
-    if (!layerIsOpen) event.preventDefault();
+    if ([...(layers ?? [])].some((layer) => layer.matches('dialog, :popover-open'))) return true;
+    if (!(target instanceof Element)) return false;
+    if (target instanceof HTMLInputElement) return target.type === 'search' && target.value !== '';
+    const select = target.closest('select');
+    // A browser with no `:open` has no customizable select, whose list is what sends keys here.
+    return select !== null && CSS.supports('selector(:open)') && select.matches(':open');
+  }
+
+  function handleKeydown(event: KeyboardEvent) {
+    if (dismissOnEscape || event.key !== 'Escape' || event.isComposing) return;
+    if (!browserUsesEscape(event.target)) event.preventDefault();
   }
 </script>
 

@@ -47,6 +47,7 @@
     createMarkdownEditorPreview,
     planPreviewFill,
   } from './markdown-editor-preview.svelte.ts';
+  import type { ValueComparison } from '../../editor/empty-blocks.ts';
   import { getDocumentEditListener } from './document-edit-context.ts';
   import { getMarkdownFieldEditorOptions } from './field-options-context.ts';
   import { buildToolbarContext } from './markdown-editor-toolbar-context.ts';
@@ -667,7 +668,12 @@
         try {
           // Behind preview, a replacement becomes the retained editor's new baseline.
           if (untrack(() => currentMode) === 'preview') editorState.resetDocument(externalValue);
-          else editorState.setMarkdown(externalValue);
+          // Another spelling of the same document is not set again: that would be a step to undo,
+          // and would move the caret.
+          else if (
+            !(editorState as EditorState & ValueComparison).writesAsLiveDocument(externalValue)
+          )
+            editorState.setMarkdown(externalValue);
         } catch {
           // Ignore errors during teardown or transient editor state.
         }
