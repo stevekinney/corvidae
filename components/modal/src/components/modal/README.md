@@ -12,6 +12,10 @@ See the [dialog preset boundary](https://github.com/stevekinney/cinder/blob/main
 
 A modal whose body scrolls draws a rule under its header and over its footer. `divided={false}` draws neither, centred or docked as a sheet, and whether or not the body scrolls. Content that scrolls behind the header fades out under it instead, as it already does at the body's end. Forced colors draws no fade under the header, so there the header is set apart by its own space, as the rows of a `GroupedList` with `divided={false}` are.
 
+## Unhydrated pages
+
+On a page that is never hydrated, no dialog is drawn, open or closed. A modal interaction needs a script, and the rest of the page stays usable without it. Content a person must reach on a page without a script belongs in the page.
+
 ## Choosing this component
 
 - Presenting rich or structured content (forms, multi-step wizards, detail views) inside a blocking overlay.

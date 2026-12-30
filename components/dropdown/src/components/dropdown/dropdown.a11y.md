@@ -30,6 +30,10 @@ The trigger shrinks to fit its container. Put a long label in an element that tr
 | Typeahead (compound API) | Printable-character keys buffer via `TypeaheadBuffer` and jump focus to the next item whose label starts with the buffered text (`dropdown-menu.svelte:250-263`, `utilities/typeahead.ts`). |
 | Arrow Up / Down (legacy API) | Not implemented — Dropdown does not attach key handlers to legacy `children`. The prior revision's "not yet implemented" note is accurate for this path only. |
 
+## Unhydrated pages
+
+In server HTML the compound menu is a closed `popover="auto"` that the trigger opens with `popovertarget`. The trigger writes no `aria-expanded` there, so it cannot contradict the state the browser reports, and enabled items write no `tabindex`, so Tab walks them; a disabled one keeps `tabindex="-1"`. Arrow keys and typeahead need the script. At mount, a menu that is already open is taken up as it is: focus stays where it was, and the item holding it becomes the one in the tab order. `components/core/browser/tests/unhydrated-menus.playwright.ts` asserts each of these.
+
 ## Focus management
 
 - **Initial focus, compound API:** on open, focus moves to the first enabled item by default; `Dropdown`'s context exposes `initialFocus?: 'first' | 'last' | 'none'` (`dropdown.types.ts:16`) for the fallback (non-popover) path, wired in `dropdown-menu.svelte:126-135` and, for the native-popover `toggle` event, `dropdown-menu.svelte:266-274`. `dropdown.test.ts` "compound fallback menu focuses the first enabled item when opened" asserts the default. The root `Dropdown` component (`dropdown.svelte:111-113`) always reports `initialFocus: undefined` (equivalent to `'first'`); no shipped consumer currently opts into `'last'`/`'none'`, so those branches are exercised only by `dropdown-menu.test.ts`, not by an end-to-end `Dropdown` consumer.
