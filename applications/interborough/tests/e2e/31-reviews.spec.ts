@@ -1796,7 +1796,7 @@ test('/reviews says what became of a remote agent’s review, and of one a key a
     await resolve(denied, { decision: 'deny', reason: 'The order is a wholesale one.' });
     const statusOf = async ({ id }: WaitingReview) =>
       ((await bureauCall(request, 'bureau.reviews.get', { id })) as { status: string }).status;
-    await expect.poll(() => statusOf(expired), { timeout: 40_000 }).toBe('expired');
+    await expect.poll(() => statusOf(expired)).toBe('expired');
 
     for (const [state, review, words] of [
       ['approved', approved, 'Approved'],

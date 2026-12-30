@@ -489,7 +489,7 @@ export const message = (text: string, extra: Json = {}): Json => {
 };
 
 /** Serves `bureau` over A2A to the key. */
-export function serveOverA2A(
+function serveOverA2A(
   world: ApprovalWorld,
   bureau: Bureau<AgentDefinitions>,
 ): Omit<Served, 'reopen'> {
@@ -750,7 +750,7 @@ export const INTERRUPTED =
   'The approval was answered, but the host stopped before the outcome was saved. The call may have run.';
 
 /** What one write changes, as text. */
-export function writtenBy(operations: readonly BatchOperation[]): string {
+function writtenBy(operations: readonly BatchOperation[]): string {
   const decoder = new TextDecoder();
   return operations
     .map((operation) =>

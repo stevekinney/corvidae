@@ -369,8 +369,10 @@ describe('how a run began', () => {
         const { id } = await theReview(bureau);
         const read = await served.rpc('administrator', 'bureau.reviews.get', { id });
         expect(read.result).toMatchObject({ id });
-        // An AG-UI run is a chat's, and the review of one a caller began says so.
-        const caller = what === 'an AG-UI run' ? { chat: true } : {};
+        // An AG-UI run is a chat's and an A2A message a task's, and the review of one a caller began
+        // says so.
+        const caller =
+          { 'an AG-UI run': { chat: true }, 'an A2A message': { task: true } }[what] ?? {};
         expect(read.result.caller).toEqual(starter === undefined ? undefined : caller);
       });
     }
