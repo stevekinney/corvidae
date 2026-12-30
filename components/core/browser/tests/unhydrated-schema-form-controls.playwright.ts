@@ -573,6 +573,90 @@ for (const finish of ['Enter', 'a click on Submit'] as const) {
   });
 }
 
+// An unfinished date has no value, only what its segments show, and WebKit here takes no keys. What
+// the same keys give once the page is ready is what they give when typed before it.
+for (const [typedEarly, typedLater] of [
+  ['12', ''],
+  ['12', '252026'],
+] as const) {
+  const what = typedLater ? 'only the month, then the rest' : 'only the month';
+  test(`a date typed ${what} keeps what was typed`, async ({ page }) => {
+    const run = async (tab: Page, early: boolean) => {
+      const { posts, form, release } = await open(tab, 'date-empty');
+      const date = firstInput(form);
+      if (!early) {
+        release();
+        await ready(tab, form);
+      }
+      await date.focus();
+      await tab.keyboard.type(typedEarly);
+      if (early) {
+        release();
+        await ready(tab, form);
+        await expect(date).toBeFocused();
+      }
+      await tab.keyboard.type(typedLater);
+      const state = await date.evaluate((element: HTMLInputElement) => ({
+        value: element.value,
+        unfinished: element.validity.badInput,
+      }));
+      await submitOf(form).click();
+      if (state.unfinished) await expect(form).toContainText(/complete date/iu);
+      else await expect.poll(() => posts.length).toBe(1);
+      return { ...state, sent: posts.length ? sentOf(posts) : 'nothing' };
+    };
+    const after = await page.context().newPage();
+    const reference = await run(after, false);
+    await after.close();
+    expect(await run(page, true)).toEqual(reference);
+  });
+}
+
+/** Leaves the page and comes back to it, where the browser fills the form in again. */
+async function goBackTo(page: Page, form: Locator): Promise<void> {
+  await page.goto(`${URL_OF_PAGE}/elsewhere`);
+  await page.goBack({ waitUntil: 'load' });
+  await ready(page, form);
+}
+
+test('a duration whose unit was changed is sent after Back', async ({ page }) => {
+  const { posts, form, release } = await open(page, 'duration');
+  release();
+  await ready(page, form);
+  await unitOf(form).selectOption('s');
+  await expect(numberOf(form)).toHaveValue('60');
+  await goBackTo(page, form);
+  const shown = await durationShown(form);
+  expect(await send(form, posts)).toEqual(shown);
+  expect(shown).toEqual({ timeoutMs: 60_000 });
+});
+
+test('an empty duration is sent empty after Back', async ({ page }) => {
+  const { posts, form, release } = await open(page, 'duration-empty');
+  release();
+  await ready(page, form);
+  await unitOf(form).selectOption('s');
+  await goBackTo(page, form);
+  await submitOf(form).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(sentOf(posts)).toEqual({});
+});
+
+for (const when of ['before', 'after'] as const) {
+  test(`1 typed over "1 minute" ${when} the script is sent`, async ({ page }) => {
+    const { posts, form, release } = await open(page, 'duration');
+    const field = numberOf(form);
+    if (when === 'before') await field.fill('1');
+    release();
+    await ready(page, form);
+    if (when === 'after') await field.fill('1');
+    await field.blur();
+    await submitOf(form).click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(sentOf(posts)).toEqual({ timeoutMs: 60_000 });
+  });
+}
+
 for (const [id, answer] of Object.entries(KEYED) as [
   ControlCaseId,
   NonNullable<(typeof KEYED)[ControlCaseId]>,

@@ -5,12 +5,17 @@
 <script lang="ts">
   import { SchemaForm } from '@lostgradient/cinder';
 
-  import { CONTROL_CASES, formSchema, formValue } from './schema-form-controls-cases.ts';
+  import {
+    CONTROL_CASES,
+    EMPTY_CASES,
+    formSchema,
+    formValue,
+  } from './schema-form-controls-cases.ts';
 
   const secrets = { keys: [{ key: 'token', set: true }] };
 </script>
 
-{#each CONTROL_CASES as entry (entry.id)}
+{#each [...CONTROL_CASES, ...EMPTY_CASES] as entry (entry.id)}
   <SchemaForm
     id={entry.id}
     schema={formSchema(entry)}

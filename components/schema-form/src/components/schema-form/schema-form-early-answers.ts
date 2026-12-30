@@ -190,19 +190,28 @@ export function readEarlyAnswers(form: Element | null): EarlyAnswers {
   const changed = (control: Control): boolean => held(control) !== served(control);
   const enter = read(form, left, changed);
   const restoreCursor = cursorKeeper(form);
+  // A date, time or date and time being typed has no value, only segments: `badInput` says so.
   let focused = left.find(
-    (control) =>
+    (control): control is HTMLInputElement | HTMLTextAreaElement =>
       control === document.activeElement &&
       !(control instanceof HTMLSelectElement) &&
       !isChoice(control) &&
-      changed(control),
+      (changed(control) || control.validity.badInput),
   );
   const text = focused?.value;
+  const unfinished = focused?.validity.badInput ? focused : undefined;
+  const unannounced = unfinished && !changed(unfinished) ? unfinished : undefined;
   return {
-    typing: (id) => (focused?.id === id ? text : undefined),
+    // Unfinished, it is drawn empty for as long as it stays so: drawing anything clears it.
+    typing: (id) => {
+      if (unfinished?.id === id && unfinished.validity.badInput) return '';
+      return focused?.id === id ? text : undefined;
+    },
     enter: () => {
       focused = undefined;
       enter();
+      // The form hears that the field holds something unfinished, and will not send without it.
+      if (unannounced) announce(unannounced, 'input');
     },
     settle: () => {
       restoreCursor();

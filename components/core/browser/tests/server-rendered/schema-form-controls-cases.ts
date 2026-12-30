@@ -104,6 +104,23 @@ export const CONTROL_CASES = [
   { id: 'secret', kind: 'secret', property: { type: 'string', secret: true }, value: undefined },
 ] as const satisfies readonly ControlCase[];
 
+/** Fields served with nothing in them, drawn after the rest and left out of the loops over them. */
+export const EMPTY_CASES: readonly ControlCase[] = [
+  {
+    id: 'date-empty',
+    kind: 'string',
+    property: { type: 'string', format: 'date' },
+    value: undefined,
+  },
+  {
+    id: 'duration-empty',
+    kind: 'integer',
+    property: durations,
+    key: 'timeoutMs',
+    value: undefined,
+  },
+];
+
 export type ControlCaseId = (typeof CONTROL_CASES)[number]['id'];
 
 export function formSchema(entry: ControlCase): Record<string, unknown> {
@@ -112,5 +129,6 @@ export function formSchema(entry: ControlCase): Record<string, unknown> {
 
 export function formValue(entry: ControlCase): Record<string, unknown> {
   if (entry.id === 'secret') return { v: { $secret: 'token' } };
+  if (entry.value === undefined) return {};
   return { [entry.key ?? 'v']: entry.value };
 }

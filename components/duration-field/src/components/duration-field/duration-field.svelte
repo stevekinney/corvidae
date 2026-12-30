@@ -60,6 +60,8 @@
   // field keeps its own model and asked for it.
   const reports = reportsEarlyAnswers();
   let taken = false;
+  /** Text entered since the last report. */
+  let typed = false;
   const fieldKey = $props.id();
   const localeContext = getLocaleContext();
   const served = serverField(fieldKey);
@@ -142,6 +144,7 @@
   data-cinder-fixed-unit={unitSelectable ? undefined : ''}
   data-cinder-adopt={fieldKey}
   data-cinder-takes-early-input={reports ? '' : undefined}
+  oninputcapture={() => (typed = true)}
 >
   <NumberInput
     {id}
@@ -159,7 +162,10 @@
     value={shown}
     onValueChange={(next) => {
       const milliseconds = next === null ? null : toMilliseconds(next, shownUnit, integer, units);
-      if (milliseconds === value) return;
+      // A form around the field keeps what was typed as its draft until it hears a number back,
+      // the same time or not. Elsewhere, the same time is no news.
+      if (milliseconds === value && !(reports && typed)) return;
+      typed = false;
       lastSent = milliseconds;
       value = milliseconds;
       onValueChange?.(milliseconds);

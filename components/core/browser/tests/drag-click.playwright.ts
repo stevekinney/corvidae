@@ -126,3 +126,105 @@ for (const name of scrollers) {
     }
   });
 }
+
+// Where a drag ends: at most one slide on, or one view with two in view. A pointer that rests before
+// it lets go has no speed left, so the nearest slide wins; one let go while moving goes on.
+const LANDINGS = [
+  // Scroller, sideways pixels, rested, and the slide the row ends on.
+  ['one', -90, true, 1],
+  ['one', -200, true, 1],
+  ['one', -330, true, 2],
+  ['one', -90, false, 2],
+  ['one', -200, false, 2],
+  ['one', -330, false, 2],
+  ['two', -90, true, 1],
+  ['two', -200, true, 2],
+  ['two', -330, true, 2],
+  ['two', -200, false, 3],
+  ['two', -330, false, 3],
+  ['rtl', 90, true, 1],
+  ['rtl', 330, true, 2],
+  ['rtl', 200, false, 2],
+] as const;
+
+for (const [name, by, rested, slide] of LANDINGS) {
+  const how = rested ? 'and rested' : 'while moving';
+  test(`${name}: a drag of ${Math.abs(by)}px let go ${how} lands on slide ${slide}`, async ({
+    page,
+  }) => {
+    const carousel = page.getByTestId(name);
+    const viewport = scrollerOf(page, name);
+    await viewport.scrollIntoViewIfNeeded();
+    const box = (await viewport.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + 8;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + by, y, { steps: rested ? 8 : 2 });
+    // The rest is part of the gesture: the release speed is read from its last moments.
+    if (rested) await page.waitForTimeout(250);
+    await page.mouse.up();
+
+    await expect(viewport).not.toHaveAttribute('data-cinder-dragging', '');
+    await expect(carousel.locator('[aria-current="true"]')).toHaveAccessibleName(
+      `Go to Slide ${slide}`,
+    );
+    const landed = carousel.locator('.cinder-carousel__slide').nth(slide - 1);
+    await expect
+      .poll(async () => {
+        const [view, shown] = [await viewport.boundingBox(), await landed.boundingBox()];
+        const edge =
+          name === 'rtl' ? (b: typeof view) => b!.x + b!.width : (b: typeof view) => b!.x;
+        return Math.abs(edge(view) - edge(shown));
+      })
+      .toBeLessThan(2);
+    // Its own button takes the first click.
+    const pick =
+      slide === 1 && name !== 'rtl'
+        ? landed.getByRole('button', { name: 'Add' })
+        : landed.getByRole('button', { name: `Pick Slide ${slide}` });
+    await pick.click();
+    await expect(page.getByTestId('clicked')).toHaveText(
+      slide === 1 && name !== 'rtl' ? `${name} button` : `${name} Slide ${slide}`,
+    );
+  });
+}
+
+// What a press stays with: the scroller neither takes the pointer nor moves under it.
+for (const name of ['held-carousel', 'held-area']) {
+  const scroller = (page: Page) =>
+    page
+      .getByTestId(name)
+      .locator(name === 'held-area' ? '.cinder-scroll-area' : '.cinder-carousel__viewport');
+
+  test(`${name}: a range is dragged by its own thumb`, async ({ page }) => {
+    const range = page.getByTestId(name).getByRole('slider', { name: 'Level' });
+    await range.scrollIntoViewIfNeeded();
+    const box = (await range.boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width * 0.2, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.2 + 90, y, { steps: 8 });
+    await page.mouse.up();
+    // 90px of a 192px track is far past the 10px at which the scroller would have taken over.
+    expect(Number(await range.inputValue())).toBeGreaterThan(55);
+    expect(await position(scroller(page))).toBe(0);
+  });
+
+  for (const [role, label] of [
+    ['link', 'Move me'],
+    ['img', 'Picture'],
+  ] as const) {
+    test(`${name}: a draggable ${role} starts the page's own drag`, async ({ page }) => {
+      const target = page.getByTestId(name).getByRole(role, { name: label });
+      await target.evaluate((element) => {
+        element.addEventListener('dragstart', (event) => {
+          document.body.dataset['dragged'] = event.defaultPrevented ? 'cancelled' : 'started';
+        });
+      });
+      await drag(page, target, -90);
+      await expect(page.locator('body')).toHaveAttribute('data-dragged', 'started');
+      expect(await position(scroller(page))).toBe(0);
+    });
+  }
+}

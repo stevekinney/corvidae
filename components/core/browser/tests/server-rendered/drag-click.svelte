@@ -16,6 +16,9 @@
     { name: 'two-playing', slidesPerView: 2, autoplay: true },
   ];
 
+  /** One pixel of GIF, so an image has something to be dragged by. */
+  const pixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs=';
+
   let clicked = $state<string[]>([]);
 </script>
 
@@ -40,6 +43,13 @@
   </details>
 {/snippet}
 
+<!-- What the page made draggable, and a control that is dragged itself. -->
+{#snippet held(owner: string)}
+  <p><a href="#{owner}" draggable="true">Move me</a></p>
+  <p><img src={pixel} alt="Picture" draggable="true" width="80" height="40" /></p>
+  <p><input type="range" aria-label="Level" min="0" max="100" value="20" style="width: 12rem" /></p>
+{/snippet}
+
 <p data-testid="clicked">{clicked.join(', ')}</p>
 
 {#each carousels as carousel (carousel.name)}
@@ -57,11 +67,47 @@
           {@render targets(carousel.name)}
         {:else}
           <p style="min-height: 10rem">{item.label}</p>
+          <button
+            type="button"
+            onclick={() => (clicked = [...clicked, `${carousel.name} ${item.label}`])}
+            >Pick {item.label}</button
+          >
         {/if}
       {/snippet}
     </Carousel>
   </div>
 {/each}
+
+<div data-testid="held-carousel" style="width: 40rem; margin-inline-start: 12rem">
+  <Carousel {slides} label="held carousel">
+    {#snippet slide(item)}
+      {#if item.id === 'slide-0'}
+        {@render held('carousel')}
+      {:else}
+        <p>{item.label}</p>
+      {/if}
+    {/snippet}
+  </Carousel>
+</div>
+
+<div data-testid="held-area" style="width: 20rem; margin-inline-start: 12rem">
+  <ScrollArea direction="horizontal" dragToScroll label="Held content">
+    <div style="width: 60rem">
+      {@render held('area')}
+    </div>
+  </ScrollArea>
+</div>
+
+<div data-testid="rtl" dir="rtl" style="width: 40rem; margin-inline-start: 12rem">
+  <Carousel {slides} label="right to left">
+    {#snippet slide(item)}
+      <p style="min-height: 10rem">{item.label}</p>
+      <button type="button" onclick={() => (clicked = [...clicked, `rtl ${item.label}`])}
+        >Pick {item.label}</button
+      >
+    {/snippet}
+  </Carousel>
+</div>
 
 <div data-testid="area" style="width: 20rem; margin-inline-start: 12rem">
   <ScrollArea direction="horizontal" dragToScroll label="Wide content">

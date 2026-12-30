@@ -4,8 +4,8 @@ import {
   DRAG_DAMPING,
   DRAG_FRICTION,
   damp,
-  dragSnap,
   project,
+  reachableSnapPositions,
   shouldSnap,
   snapSelect,
 } from './drag-scroll-physics.ts';
@@ -81,39 +81,6 @@ describe('project', () => {
   });
 });
 
-describe('dragSnap', () => {
-  test('is the inverse of project: feeding its result back through project lands on distance', () => {
-    const distance = 240;
-    const velocity = dragSnap(distance, DRAG_FRICTION);
-    const landed = project(0, velocity, DRAG_FRICTION);
-    expect(landed).toBeCloseTo(distance, 5);
-  });
-
-  test('a negative distance yields a negative velocity', () => {
-    expect(dragSnap(-100, DRAG_FRICTION)).toBeLessThan(0);
-  });
-
-  test('zero distance yields zero velocity', () => {
-    expect(dragSnap(0, DRAG_FRICTION)).toBe(0);
-  });
-
-  test('returns 0 when friction is zero', () => {
-    expect(dragSnap(100, 0)).toBe(0);
-  });
-
-  test('returns 0 when friction is negative', () => {
-    expect(dragSnap(100, -0.1)).toBe(0);
-  });
-
-  test('returns 0 when friction is exactly 1', () => {
-    expect(dragSnap(100, 1)).toBe(0);
-  });
-
-  test('returns 0 when friction exceeds 1', () => {
-    expect(dragSnap(100, 1.2)).toBe(0);
-  });
-});
-
 describe('snapSelect', () => {
   test('picks the nearest snap position', () => {
     expect(snapSelect(120, [0, 100, 200, 300])).toBe(100);
@@ -173,5 +140,17 @@ describe('shouldSnap', () => {
 
   test("'proximity' never snaps for a negative snapport size", () => {
     expect(shouldSnap(0, -10, 'proximity')).toBe(false);
+  });
+});
+
+describe('reachableSnapPositions', () => {
+  test.each([
+    ['one slide in view', [0, 300, 600, 900], 300, 300, [0, 300, 600]],
+    ['two in view', [0, 150, 300, 450, 600], 300, 300, [0, 150, 300, 450, 600]],
+    ['a slide wider than the view', [0, 500, 1000, 1500], 500, 300, [0, 500, 1000]],
+    ['right to left', [-600, -300, 0], 0, 300, [-300, 0]],
+    ['no snap positions', [], 0, 300, []],
+  ])('%s', (_name, positions, start, view, reachable) => {
+    expect(reachableSnapPositions(positions, start, view)).toEqual(reachable);
   });
 });

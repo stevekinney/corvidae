@@ -390,10 +390,16 @@
     // including tapping the active slide's own link — must not pop a taller
     // neighbor's height in and back out.
     if (motion.kind === 'idle') return false;
+    // A held mouse drag can be pulled past any slide, and each one passing has to be drawn.
+    if (motion.kind === 'user' && motion.source === 'drag') return true;
     const currentOrder = initialSlideOrder(currentIndex);
     const settledOrder = initialSlideOrder(settledIndex);
+    // One beyond the slides in view at either end.
     const lowerBound = Math.max(0, Math.min(currentOrder, settledOrder) - 1);
-    const upperBound = Math.min(clampedLength - 1, Math.max(currentOrder, settledOrder) + 1);
+    const upperBound = Math.min(
+      clampedLength - 1,
+      Math.max(currentOrder, settledOrder) + visibleRangeSize,
+    );
     const slideOrder = initialSlideOrder(index);
     return slideOrder >= lowerBound && slideOrder <= upperBound;
   }
@@ -489,8 +495,19 @@
   function getSlideSnapPositions(): number[] {
     const viewport = viewportElement;
     if (viewport === null) return [];
+    const rightToLeft = window.getComputedStyle(viewport).direction === 'rtl';
     return [...viewport.children].map((child) => {
       const slide = child as HTMLElement;
+      // Right to left, the row scrolls through negative positions and a slide starts at its right.
+      if (rightToLeft) {
+        const view = viewport.getBoundingClientRect();
+        const box = slide.getBoundingClientRect();
+        const distance =
+          align === 'center'
+            ? box.left + box.width / 2 - (view.left + view.width / 2)
+            : box.right - view.right;
+        return viewport.scrollLeft + distance;
+      }
       if (align !== 'center') return slide.offsetLeft;
       return slide.offsetLeft - (viewport.clientWidth - slide.offsetWidth) / 2;
     });
@@ -505,6 +522,7 @@
   const dragScroll = useDragScroll({
     enabled: () => finePointer.current && !reducedMotion.current,
     getSnapPositions: getSlideSnapPositions,
+    onSettle: () => handleSettle(),
   });
 
   function removePointerEndListeners(): void {
@@ -535,6 +553,9 @@
       nativeScrollEndTimer = null;
     }
     if (activePointerIds.size > 0) return;
+    // A mouse drag moves the row by setting its position, and each step ends a scroll of its own.
+    // Nothing is settled until the drag is; it says so itself.
+    if (viewportElement?.hasAttribute('data-cinder-dragging')) return;
     if (!force && motion.kind !== 'user') return;
     setMotion({ kind: 'idle' });
     if (viewportElement === null) return;
