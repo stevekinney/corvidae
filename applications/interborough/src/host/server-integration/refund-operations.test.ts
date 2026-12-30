@@ -40,7 +40,7 @@ import { refundOperations, reviewedRefundContribution } from '../refund-operatio
 import { durableApprovalStore } from './refund.test-support.ts';
 
 describe('refund operations', () => {
-  for (const fault of ['none', 'claim', 'attachment'] as const)
+  for (const fault of ['none', 'claim', 'attachment', 'canceled'] as const)
     it(`releases a reservation after deletion before review linkage (boundary: ${fault})`, async () => {
       const directory = await mkdtemp(join(tmpdir(), 'refund-delete-'));
       const databasePath = join(directory, 'refund.sqlite');
@@ -145,6 +145,10 @@ describe('refund operations', () => {
           durableOwnership: { ownership: 'workflow-lease' },
           agents: contribution.agents,
           reviewPolicy: contribution.reviewPolicy,
+          // With an authority, a task that waits on an approval can be canceled.
+          ...(fault === 'canceled'
+            ? { approvalAuthority: async () => ({ mayAnswer: () => true }) }
+            : {}),
           requestAuthorityValidator: () => true,
           onDiagnostic: (diagnostic) => diagnostics.push(diagnostic.message),
           plugins: [
@@ -200,12 +204,15 @@ describe('refund operations', () => {
             reviewer: principalFromApiKey({ subject: 'reviewer', scopes: [] }),
           });
           expect(await throwingRejectionOf(competing)).toThrow('already resolved');
+        } else if (fault === 'canceled') {
+          expect(await first.tasks.cancel(start.runId)).toMatchObject({ receipt: 'canceled' });
+          await first.contexts.delete(start.sessionId);
         } else await deletingHost.contexts.delete(start.sessionId);
         release.resolve();
         await draining;
         await first.dispose();
         await deletingHost.dispose();
-        if (fault !== 'none') expect(injected).toBe(true);
+        if (fault === 'claim' || fault === 'attachment') expect(injected).toBe(true);
         armed = false;
         if (fault === 'claim') approvalNow += 60 * 60 * 1000;
         underlying[Symbol.dispose]();
@@ -859,6 +866,9 @@ describe('refund operations', () => {
       await worker.idle();
       const recorded = await ledger.get(refundId);
       expect(recorded?.reviewId).toBe(`approval:${recorded?.existingRunId}:reviewed-call`);
+      // An API key made the request, so the run it reserves counts as begun by one.
+      const reserved = await bureau.internals.taskRegistry.record(recorded!.existingRunId!);
+      expect(reserved?.startedBy).toBe('api-key');
       expect(await bureau.reviews.get(recorded!.reviewId!)).toMatchObject({
         kind: 'tool-approval',
         runId: recorded!.existingRunId,

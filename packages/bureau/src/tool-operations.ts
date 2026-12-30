@@ -17,6 +17,7 @@ import { z } from 'zod';
 import type { BureauHandlerHost } from './http/create-bureau-handler.ts';
 import { ownerOfPrincipal } from './http/owner-predicate.ts';
 import type { PendingToolApprovalReview, ReviewPolicy } from './bureau-types/reviews.ts';
+import { type RunStarter, starterOf } from './run-starter.ts';
 import { reviewedToolOrigin } from './task-origin.ts';
 import { withToolboxLayer } from './toolbox-additions.ts';
 import type { BureauTasks, StartTaskOptions } from './bureau-types/tasks.ts';
@@ -97,6 +98,7 @@ export function reviewedToolOperations(
       command: unknown,
       startOptions: {
         principal: string;
+        startedBy: RunStarter | undefined;
         requestContext: ToolRequestContext;
         reservation: NonNullable<StartTaskOptions['reservation']>;
       },
@@ -146,6 +148,7 @@ export function reviewedToolOperations(
       const parsed = commandInput.parse(command);
       return tasks.start(agentName, JSON.stringify(parsed), {
         principal: startOptions.principal,
+        startedBy: startOptions.startedBy,
         commandId: parsed['commandId'] as string,
         requestContext: startOptions.requestContext,
         reservation: startOptions.reservation,
@@ -298,6 +301,7 @@ export function reviewedToolOperations(
             throw { code: 'Forbidden', message: 'Caller cannot own a reviewed request', data: {} };
           const task = await host.reviewedTasks.start(agentName, JSON.stringify(command), {
             principal: owner,
+            startedBy: starterOf(principal),
             commandId: command['commandId'] as string,
             requestContext: options.requestContext(principal),
             origin: reviewedToolOrigin({
@@ -417,6 +421,8 @@ export function reviewedToolOperations(
       command: unknown,
       startOptions: {
         principal: string;
+        /** How the request was made, when a person did not make it. */
+        startedBy: RunStarter | undefined;
         requestContext: ToolRequestContext;
         reservation: NonNullable<StartTaskOptions['reservation']>;
       },

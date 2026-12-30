@@ -257,6 +257,9 @@ import {
 import { createTaskResync, type TaskResync } from './task-resync';
 import { createEngineRunTasksOf } from './engine-run-tasks';
 import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of-record';
+import { approvalLifetimeOption, governReviews } from './approval-authority';
+import { sharedAgentFailures } from './http/a2a-opt-in';
+import { startedByField } from './run-starter';
 import { createBureauDefinitionEditors, editorOfActor, UNKNOWN_EDITOR } from './definition-editor';
 import type { CodeAgentOverrides } from './code-agent-overrides';
 import {
@@ -623,6 +626,11 @@ function validateBureauConstructionOptions<const D extends AgentDefinitions>(
   validateLogsMaximumLinesPerRun(options.logs?.maximumLinesPerRun, toBadRequest);
   validateChildrenOption(options.children, toBadRequest);
   assertMemoryTenantIsStable(options);
+  if (options.approvalAuthority !== undefined && options.execution !== undefined) {
+    toBadRequest(
+      '"options.approvalAuthority" cannot be used with "options.execution": an execution engine settles its own approvals',
+    );
+  }
   if (options.execution !== undefined && !options.id?.trim()) {
     toBadRequest('A selected execution driver requires a stable Bureau id');
   }
@@ -1141,6 +1149,8 @@ async function constructBureau<const D extends AgentDefinitions>(
           }),
       decideToolFor: (owner, offered) => lateDecisions.toolWiringFor(true, owner, offered),
       permissionModeOfRun: (runId) => permissionModeOfRun(runId),
+      // `approvals` is assigned later in this function; a call asks only once a run runs.
+      ...approvalLifetimeOption(options.approvalAuthority, () => approvals),
       // COR-3235: in a shared workspace a run recalls no one else's words. The record store is
       // assigned later in this function; a recall reads it only once a run runs.
       ...(workspace === undefined
@@ -2091,6 +2101,21 @@ async function constructBureau<const D extends AgentDefinitions>(
     get runOwner() {
       return runOwner;
     },
+    get recordWords() {
+      return recordWords;
+    },
+    get runStarter() {
+      return runStarter;
+    },
+    get starterOfOrigin() {
+      return starterOfOrigin;
+    },
+    get isKeyRun() {
+      return isKeyRun;
+    },
+    get pendingReviewsOfRun() {
+      return pendingReviewsOfRun;
+    },
     get scheduleOwner() {
       return scheduleOwner;
     },
@@ -2442,7 +2467,13 @@ async function constructBureau<const D extends AgentDefinitions>(
       return releaseScheduledFire;
     },
     get sweepExpiredReviews() {
-      return sweepExpiredReviews;
+      // Each maintenance pass also closes the approvals that wait here and nobody may answer: another
+      // process on this storage may have changed who can, and nothing tells this one.
+      return async (now?: number) => {
+        const expired = await sweepExpiredReviews(now);
+        await approvals?.closeUnanswerable();
+        return expired;
+      };
     },
     get pruneStaleRunOwnership() {
       return pruneStaleRunOwnership;
@@ -2728,6 +2759,11 @@ async function constructBureau<const D extends AgentDefinitions>(
   const {
     attributionOf,
     runOwner,
+    recordWords,
+    runStarter,
+    starterOfOrigin,
+    approvalRunOf,
+    isKeyRun,
     durableInputSessionId,
     scheduleOwner,
     readScheduledAgentInput,
@@ -2750,6 +2786,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     waitForDurableRun,
     cancelDurableRun,
     cancelParkedToolApproval,
+    closeRunApprovals,
     listDurableRuns,
     restoreRunOwnershipAfterEvent,
     pruneStaleRunOwnership,
@@ -2876,6 +2913,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     prepareHumanWaitDelivery,
     resolveAnyReview,
     getReview,
+    lapsedApprovalOf,
     sweepExpiredReviews,
   } = createReviewRecords<D>(core, peers);
   const {
@@ -3184,7 +3222,8 @@ async function constructBureau<const D extends AgentDefinitions>(
       decisionModels: decisionModelNames(options.decisions),
       // A summarizer must name a row of the catalog as it is at the write (COR-1899), and an
       // embedder one memory can switch to now (COR-1898).
-      checkPatch: async (values, hides) => [
+      checkPatch: async (values, hides, current) => [
+        ...sharedAgentFailures(values, current, agentCatalog.list()),
         ...summarizerFailures(values, rowsSeenBy(hides, models.catalog().descriptors)),
         ...decisionModelFailures(
           values,
@@ -3656,6 +3695,8 @@ async function constructBureau<const D extends AgentDefinitions>(
               emitter.dispatch(new TriggerLifecycleEvent(event.kind, event)),
             // COR-3422 — who shaped each instance.
             contributors: runContributors,
+            runStarter,
+            recordWords,
             generateWorkflowId: options.generateWorkflowId,
             diagnose: (message, cause) =>
               diagnose({
@@ -4134,6 +4175,7 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
       cancelDurable: (taskId) => cancelDurableRun(taskId),
       cancelParkedToolApproval: (taskId) => cancelParkedToolApproval(taskId),
+      cancelsParkedTasks: options.approvalAuthority !== undefined,
       // COR-1868: a child run's task is stopped by the topology that owns the child.
       cancelChild: async (child) => {
         const cancelled = await childTopology.children.cancel(child);
@@ -4935,6 +4977,7 @@ async function constructBureau<const D extends AgentDefinitions>(
       // COR-1596: a fire answered is no longer waiting, which whoever follows its task is told.
       await tasks.announceChanged(review.runId);
     },
+    recordWords,
     checkDelivery: (review, payload, decision) => refuseUnsealedSecrets(review, payload, decision),
     prepareDelivery: (review, payload, principal, decision) =>
       prepareHumanWaitDelivery(review, payload, principal, decision),
@@ -5049,6 +5092,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         ),
       trackSubordinateRun,
       fileAgents,
+      starterOfOrigin,
       // COR-3422 — who shaped each run dispatched here.
       contributors: {
         store: runContributors,
@@ -5289,9 +5333,22 @@ async function constructBureau<const D extends AgentDefinitions>(
         message: `[bureau] Could not read review "${reviewId}" back to record its decision`,
       }),
   });
-  const reviews = displayReviews(routedReviews, emitter, runtimeServices.clock, {
+  const displayedReviews = displayReviews(routedReviews, emitter, runtimeServices.clock, {
     displayClock,
     savedAsks,
+  });
+  const { reviews, approvals } = governReviews(options.approvalAuthority, displayedReviews, {
+    runOf: approvalRunOf,
+    closeRun: closeRunApprovals,
+    isKeyRun,
+    taskOf: (runId) => tasks.record(runId),
+    whenRequested: (listener) =>
+      emitter.addEventListener('review.requested', (event) =>
+        runtimeServices.deferred.track(listener(event), 'approval-close'),
+      ),
+    notFound: (reviewId) => new BureauError(`No pending review with id "${reviewId}"`, 'NOT_FOUND'),
+    report: (message, cause) =>
+      diagnose({ level: 'error', scope: 'approvals', message: `[bureau] ${message}`, cause }),
   });
 
   // COR-1704: the schedule operations stay private implementations that share the durable engine,
@@ -5736,6 +5793,13 @@ async function constructBureau<const D extends AgentDefinitions>(
     audit,
     notifications: notificationsComposition.notifications,
     internals: {
+      approvals,
+      runStarter: async (runId) => {
+        if (approvals === undefined) return runStarter(runId);
+        const { startedBy } = await approvalRunOf(runId);
+        return startedBy;
+      },
+      lapsedApprovalOf,
       reviewPolicy: options.reviewPolicy,
       // COR-3184: a review the execution engine holds carries no reviewed provenance of Weft's, so
       // it reads as an ordinary one, which the review policy alone governs.
@@ -6217,6 +6281,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     // hook acts on. The instance carries the hook's tag; a step, child or attempt reaches it
     // through the parent its task records.
     startedByHook,
+    runStarter,
     // COR-2099: a delivery's failures, on the emitter like any other event this process raises.
     publish: (event) => emitter.dispatch(event),
     // COR-2226: the kinds running plugins declare, which a hook may list pinned to their version.
@@ -6326,6 +6391,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         incarnation: '',
         agentName: fire.agentName,
         owner: fire.owner,
+        ...startedByField(fire.startedBy),
         actor: SCHEDULER_ACTOR,
         kind: 'schedule-fire',
         // COR-1867: the fire is its run id. Without a schedule id (a branch the composition's own

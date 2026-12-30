@@ -64,6 +64,7 @@ import {
 } from '../../hooks/hook-types.ts';
 import type { BureauScope } from '../bureau-scopes.ts';
 import { ownerOrLocal } from '../../owner-of-record.ts';
+import { type SaysHowRunsBegin, starterOf } from '../../run-starter.ts';
 import { type BureauOwnershipHost, ownerOfPrincipal } from '../owner-predicate.ts';
 import {
   resourceNotFound,
@@ -74,7 +75,7 @@ import { dryRunField, dryRunResult, effect, effectAtLeast, orDryRun } from './dr
 
 /** What the hooks operations read from the handler's `host`. */
 export type BureauHooksOperationHost = BureauOwnershipHost & {
-  readonly hooks: BureauHooks | undefined;
+  readonly hooks: SaysHowRunsBegin<BureauHooks, 'retryDelivery'> | undefined;
 };
 
 const hookId = z.string().min(1).max(256).describe('The identifier of the hook.');
@@ -1275,11 +1276,10 @@ export const hooksRetryDeliveryOperation = defineOperation<
     const { hooks } = await hookFor(host, principal, input.hookId, 'bureau.hooks:write');
     const actor = actorOf(principal);
     try {
-      const retried = await hooks.retryDelivery(
-        input.hookId,
-        input.deliveryId,
-        actor === undefined ? {} : { principal: actor },
-      );
+      const retried = await hooks.retryDelivery(input.hookId, input.deliveryId, {
+        ...(actor === undefined ? {} : { principal: actor }),
+        startedBy: starterOf(principal),
+      });
       if (retried === undefined) throw resourceNotFound('hook-delivery', input.deliveryId);
       return deliveryViewOf(retried);
     } catch (error) {

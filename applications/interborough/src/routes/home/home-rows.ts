@@ -29,7 +29,12 @@ import {
   sessionRow,
   type ChatStatusWord,
 } from '~/src/routes/chat/session-groups.ts';
-import { reviewTitle, waitingItems } from '~/src/routes/reviews/review-items.ts';
+import {
+  outsideFactOf,
+  reviewPath,
+  reviewTitle,
+  waitingItems,
+} from '~/src/routes/reviews/review-items.ts';
 import { describeCadence } from '~/src/routes/schedules/cadence.ts';
 import { providerDisplayName } from '~/src/routes/settings/models/format-model.ts';
 import { buildRunRows } from '~/src/routes/workflows/runs/run-rows.ts';
@@ -55,6 +60,8 @@ export interface NeedsYouRow {
   readonly dangerous: boolean;
   /** Whether the approval itself says the call can't be undone; a dangerous tool alone does not. */
   readonly cantBeUndone: boolean;
+  /** What it says of who else is behind it, as Reviews does; those rows come after the others. */
+  readonly outside: string | undefined;
   /** When it was asked, in epoch milliseconds. */
   readonly requestedAt: number;
   /** The button: Answer for a question, Review for anything else. */
@@ -70,7 +77,8 @@ export interface NeedsYouContext {
 }
 
 /**
- * The reviews waiting on you, oldest first, as rows. Only a pending review waits, and the engine's
+ * The reviews waiting on you as rows, oldest first, with those a remote caller or an API key is
+ * behind after the others, so they never push one of yours off Home. Only a pending review waits, and the engine's
  * workflow reviews are among them, as they are in Reviews and in the count.
  */
 export function needsYouRows(
@@ -88,9 +96,10 @@ export function needsYouRows(
           agent: undefined,
           dangerous: false,
           cantBeUndone: false,
+          outside: outsideFactOf(review),
           requestedAt: review.requestedAt,
           action: copy.review,
-          href: reviewHref(key),
+          href: reviewPath(key),
         };
       }
       const isQuestion = review.kind === 'human-wait';
@@ -109,17 +118,17 @@ export function needsYouRows(
           toolName !== undefined &&
           approvalRisk(tierOfTool(toolName, context.tools), action?.risk) === 'high',
         cantBeUndone: action?.irreversible === true,
+        outside: outsideFactOf(review),
         requestedAt: review.requestedAt,
         action: isQuestion ? copy.answer : copy.review,
-        href: reviewHref(key),
+        href: reviewPath(key),
       };
     })
-    .toSorted((left, right) => left.requestedAt - right.requestedAt);
-}
-
-/** Reviews with the review named by `key` open. */
-function reviewHref(key: string): string {
-  return `/reviews?review=${encodeURIComponent(key)}`;
+    .toSorted(
+      (left, right) =>
+        Number(left.outside !== undefined) - Number(right.outside !== undefined) ||
+        left.requestedAt - right.requestedAt,
+    );
 }
 
 /** One system problem, as Home's Needs attention card lists it. */

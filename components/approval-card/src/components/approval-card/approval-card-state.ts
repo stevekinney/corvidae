@@ -92,13 +92,13 @@ function resolveComparisonTime(currentTime: number | undefined): number {
 }
 
 /**
- * Says when an approval expired: "This approval expired at 10:15 AM CST, the time its request
- * set." The zone is the viewer's, so the time reads the way the viewer's clock does.
+ * Says when an approval expired: "This approval expired at 10:15 AM CST." The zone is the
+ * viewer's, so the time reads the way the viewer's clock does.
  */
 export function describeExpiry(expirationTimestamp: number): string {
   const time = formatTimeOfDay(expirationTimestamp);
   const zone = formatTimeZoneLabel(expirationTimestamp);
-  return `This approval expired at ${time}${zone === '' ? '' : ` ${zone}`}, the time its request set.`;
+  return `This approval expired at ${time}${zone === '' ? '' : ` ${zone}`}.`;
 }
 
 /** Parses an ISO expiration timestamp, returning undefined for invalid input. */
@@ -190,6 +190,16 @@ export function describeCountdown(expirationTimestamp: number, now: number): str
     return `Expires ${inSentence}`;
   }
   return `Expires in ${formatRemainingTime(remaining)}`;
+}
+
+/**
+ * The countdown as the detail page writes it, beside how long the request has waited and in the same
+ * words: "Expires in 23 h", "Expires in 10 min", and in the last minute "Expires in 12 s".
+ */
+export function describeTimeLeft(expirationTimestamp: number, now: number): string {
+  const seconds = Math.max(0, Math.ceil((expirationTimestamp - now) / 1_000));
+  if (seconds >= HOUR_SECONDS) return describeCountdown(expirationTimestamp, now);
+  return `Expires in ${seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min`}`;
 }
 
 const WEEKDAY_PREFIX = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) /;

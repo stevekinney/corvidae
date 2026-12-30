@@ -21,6 +21,8 @@
     EdgeToEdgeList,
     formatCompactAge,
     formatDateTime,
+    formatTimeOfDay,
+    formatTimeZoneLabel,
     Link,
     ListDetail,
     LoadMore,
@@ -39,11 +41,17 @@
   import ListPageEmpty from '~/src/application/list-page-empty.svelte';
   import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import RowFacts from '~/src/lib/row-facts.svelte';
-  import type { BureauHumanWait, BureauReview, ListedReview } from '~/src/lib/bureau-reviews.ts';
+  import {
+    getBureauReview,
+    type BureauHumanWait,
+    type BureauReview,
+    type ListedReview,
+  } from '~/src/lib/bureau-reviews.ts';
   import {
     calendarDay,
     clockTime,
     dateLine,
+    lastHourLeft,
     viewerTimeZone,
     zoneLabel,
   } from '~/src/lib/format/clock.ts';
@@ -61,7 +69,11 @@
   import type { ReviewDecisionSubmission } from './review-decision-form.svelte';
   import {
     NO_LONGER_WAITING_LINGER_MILLISECONDS,
+    deadlineOf,
     neighbourKey,
+    outsideAskerOf,
+    outsideFactOf,
+    ownFirst,
     resolutionTone,
     resolutionWord,
     reviewLineTwo,
@@ -77,16 +89,10 @@
     readonly decision: 'approve' | 'deny';
   }
 
+  const MINUTE = 60_000;
+  const HOUR = 60 * MINUTE;
+  /** The one clock the rows and the open review say their times on. */
   let displayedAt = $state(Date.now());
-
-  onMount(() => {
-    const clock =
-      // poll-reason: clock
-      window.setInterval(() => {
-        displayedAt = Date.now();
-      }, 60_000);
-    return () => window.clearInterval(clock);
-  });
 
   interface ReviewsPanelProps {
     readonly mode: 'waiting' | 'done';
@@ -155,6 +161,19 @@
     onSubmit,
     reviewOpen = $bindable(false),
   }: ReviewsPanelProps = $props();
+
+  // The clock turns each minute, each second while an approval has less than an hour left, and at
+  // the moment one's time is up.
+  $effect(() => {
+    let delay = MINUTE;
+    for (const { review } of items) {
+      const left = (deadlineOf(review) ?? displayedAt) - displayedAt;
+      if (left > 0) delay = Math.min(delay, left > HOUR ? left - HOUR : Math.min(left, 1_000));
+    }
+    // poll-reason: clock
+    const clock = setTimeout(() => (displayedAt = Date.now()), delay);
+    return () => clearTimeout(clock);
+  });
 
   /** The list's width beside the open review at a desktop width, and at a tablet's. */
   const LIST_WIDTH = 380;
@@ -235,8 +254,15 @@
     for (const [key, held] of lingering) {
       if (!keys.has(key)) listed.splice(Math.min(held.index, listed.length), 0, held.item);
     }
-    return listed;
+    // One put back by its place stays among its own kind, so each band is drawn once.
+    return mode === 'waiting' ? ownFirst(listed) : listed;
   });
+  /** Whether Waiting holds both reviews with an outside asker and others, and so names each band. */
+  const bothAskers = $derived(
+    mode === 'waiting' &&
+      visible.some(({ review }) => outsideAskerOf(review) !== undefined) &&
+      visible.some(({ review }) => outsideAskerOf(review) === undefined),
+  );
   $effect(() => {
     const listed = new Set(items.map((item) => item.key));
     untrack(() => {
@@ -265,11 +291,15 @@
     if (outcome !== undefined) untrack(() => (advancingKey = null));
   });
 
-  /** The titles of the reviews the list has held, so one that left can still be named. */
-  const titles = new SvelteMap<string, string>();
+  /** The reviews the list has held, each where it last was, so one that left can stay a moment and be named. */
+  const seen = new SvelteMap<string, { readonly item: InboxItem; readonly index: number }>();
   $effect(() => {
-    for (const item of items) titles.set(item.key, reviewTitle(item.review));
+    for (const [index, item] of items.entries()) seen.set(item.key, { item, index });
   });
+  function titleOf(key: string): string {
+    const place = seen.get(key);
+    return place === undefined ? '' : reviewTitle(place.item.review);
+  }
 
   /**
    * Whether the open review left the waiting list without this page deciding it: the agent moved on,
@@ -289,11 +319,11 @@
    */
   function linger(key: string): void {
     if (lingering.has(key) || departed.has(key)) return;
-    const index = lastListed.findIndex((item) => item.key === key);
-    const item = lastListed[index] ?? visible.find((candidate) => candidate.key === key);
-    if (item === undefined) return;
     if (advancingKey === key) advancingKey = null;
-    lingering.set(key, { item, index: Math.max(0, index) });
+    // The list may have let go of it already, while the decision that found it gone was on its way.
+    const place = seen.get(key);
+    if (place === undefined) return;
+    lingering.set(key, place);
     lingerTimers.set(
       key,
       // poll-reason: timer
@@ -303,7 +333,7 @@
         // Still listed by the Bureau: it is waiting after all, and stays.
         if (items.some((candidate) => candidate.key === key)) return;
         departed.add(key);
-        announcement = REVIEWS_COPY.announce(REVIEWS_COPY.announced.gone, titles.get(key) ?? '');
+        announcement = REVIEWS_COPY.announce(REVIEWS_COPY.announced.gone, titleOf(key));
       }, NO_LONGER_WAITING_LINGER_MILLISECONDS),
     );
   }
@@ -312,10 +342,44 @@
     lingerTimers.clear();
   });
 
+  /** When each review expired, for those the Bureau says expired: this page's clock proves nothing. */
+  const ranOutAt = new SvelteMap<string, number>();
+  /**
+   * Reads the open review at `key` once, its time having run out at `deadline`. Until the Bureau
+   * answers that it expired, and when it says otherwise or can't be read, its place says only that it
+   * no longer waits.
+   */
+  async function readWhetherExpired(key: string, id: string, deadline: number): Promise<void> {
+    try {
+      const review = await getBureauReview(id);
+      if (review.status === 'expired') ranOutAt.set(key, deadline);
+    } catch {
+      // The general sentence stays, which is true either way.
+    }
+  }
+  /** What the place of the open review says once it no longer waits: when it expired, if that is why. */
+  const goneMessage = $derived.by(() => {
+    const at = selectedKey === null ? undefined : ranOutAt.get(selectedKey);
+    if (at === undefined) return REVIEWS_COPY.noLongerWaiting.message;
+    // The two formatters the approval card says an expiry with.
+    return REVIEWS_COPY.noLongerWaiting.expired(
+      `${formatTimeOfDay(at)} ${formatTimeZoneLabel(at)}`,
+    );
+  });
+
   // The open review left the list without this page deciding it: it lingers before it goes.
   $effect(() => {
     const listed = items;
     untrack(() => {
+      if (mode === 'waiting' && phase === 'ready') {
+        const left = lastListed.find(
+          (item) => item.key === selectedKey && !listed.some((other) => other.key === item.key),
+        );
+        const deadline = left === undefined ? undefined : deadlineOf(left.review);
+        if (left !== undefined && deadline !== undefined && deadline <= Date.now()) {
+          void readWhetherExpired(left.key, left.review.id, deadline);
+        }
+      }
       const key = selectedKey;
       if (
         mode === 'waiting' &&
@@ -364,7 +428,7 @@
     // One that lingers is announced as it leaves the list.
     if (lingering.has(key) || departed.has(key)) return;
     untrack(() => {
-      announcement = REVIEWS_COPY.announce(REVIEWS_COPY.announced.gone, titles.get(key) ?? '');
+      announcement = REVIEWS_COPY.announce(REVIEWS_COPY.announced.gone, titleOf(key));
     });
   });
 
@@ -563,6 +627,12 @@
     return { key: `day-${String(calendarDay(at, zone))}`, label: dateLine(at, zone), detail };
   }
 
+  /** The band a waiting review is listed under when both kinds wait. */
+  function askerGroup(item: InboxItem): DataListGroup {
+    const asker = outsideAskerOf(item.review) === undefined ? 'own' : 'outside';
+    return { key: asker, label: REVIEWS_COPY.asker[asker] };
+  }
+
   /** Whether the empty state is the panel: nothing is listed and no review is open or named. */
   const emptied = $derived(
     phase === 'ready' &&
@@ -592,7 +662,7 @@
   <div class="ib-review-gone" data-testid="review-gone">
     <p class="ib-review-gone__message">
       <Check aria-hidden="true" size={18} />
-      <span>{REVIEWS_COPY.noLongerWaiting.message}</span>
+      <span>{goneMessage}</span>
     </p>
     <Button variant="primary" onclick={openNext} label={REVIEWS_COPY.noLongerWaiting.next} />
   </div>
@@ -660,7 +730,7 @@
         storageKey="interborough-reviews"
         {...phoneViewport.current ? {} : { header: keysHint }}
         {...gone ? { notFound: goneDetail } : {}}
-        {...mode === 'done' ? { groupBy: dayGroup } : {}}
+        {...mode === 'done' ? { groupBy: dayGroup } : bothAskers ? { groupBy: askerGroup } : {}}
       >
         {#snippet list(item, row)}
           <SelectableRow
@@ -677,6 +747,8 @@
                   status={resolutionTone(item.review)}
                   label={resolutionWord(item.review, viewer)}
                 />
+              {:else if lingering.has(item.key)}
+                <StatusDot status="neutral" label={REVIEWS_COPY.announced.gone} />
               {:else}
                 <StatusDot word={REVIEWS_COPY.listLabel.waiting} />
               {/if}
@@ -689,21 +761,39 @@
                 agent === undefined ? undefined : agentLabel(displayName(agent), undefined)}
               {@const line = reviewLineTwo(item.review, undefined)}
               {@const from = line.from ?? agentName}
+              {@const outside = outsideFactOf(item.review)}
               <!-- The agent's name takes the ellipsis; the irreversible consequence stays separate. -->
-              <span class="ib-review-row__kind">
+              <span
+                class="ib-review-row__kind"
+                class:ib-review-row__kind--outside={outside !== undefined}
+              >
                 <span class="ib-review-row__from"
                   ><RowFacts
-                    facts={[line.kind, ...(from === undefined ? [] : [from])]}
+                    facts={[
+                      line.kind,
+                      ...(outside === undefined ? [] : [outside]),
+                      ...(from === undefined ? [] : [from]),
+                    ]}
                     prose
                   /></span
                 >
               </span>
             {/snippet}
             {#snippet time()}
+              {@const deadline = lingering.has(item.key) ? undefined : deadlineOf(item.review)}
+              {@const left =
+                deadline === undefined ? undefined : lastHourLeft(deadline, displayedAt)}
               {#if mode === 'done'}
                 {@const decidedAt = item.review.resolution?.decidedAt ?? item.review.requestedAt}
                 <time datetime={new Date(decidedAt).toISOString()}
                   >{clockTime(decidedAt, zone)}</time
+                >
+              {:else if left !== undefined && deadline !== undefined}
+                <time
+                  class="ib-review-row__expires"
+                  datetime={new Date(deadline).toISOString()}
+                  title={formatDateTime(deadline, { now: displayedAt, timeZone: zone })}
+                  >{REVIEWS_COPY.expiresIn(left)}</time
                 >
               {:else}
                 <time
@@ -750,6 +840,7 @@
                 {@const review = item.review}
                 <ApprovalPane
                   {review}
+                  now={displayedAt}
                   actions={actionsFor(review)}
                   bind:note={
                     () => notes.get(`${review.id}:${review.round}`) ?? '',
@@ -766,6 +857,7 @@
                 {@const review = item.review}
                 <QuestionPane
                   {review}
+                  now={displayedAt}
                   bind:saidOpen
                   answering={resolving}
                   outcome={outcome?.reviewId === review.id ? outcome : undefined}
@@ -782,6 +874,7 @@
               {:else}
                 <EngineReviewPane
                   review={item.review}
+                  now={displayedAt}
                   {submitting}
                   {submitGate}
                   {viewer}

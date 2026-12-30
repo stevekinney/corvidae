@@ -28,6 +28,7 @@ import type { CreateRunRequest } from './bureau-types/runs';
 import type { StartTaskOptions, TaskInput, TaskRespondResult } from './bureau-types/tasks';
 import { TASKS_RESPOND_LEDGER_KEY_PREFIX, type TasksRespondClaim } from './tasks/respond-to-task';
 import { toBadRequest } from './bureau-errors';
+import { isRunStarter, startedByField } from './run-starter';
 
 /**
  * COR-851 — an id an ordinary caller chooses may not sit in a namespace durable
@@ -340,6 +341,7 @@ export function snapshotStartOptions(options: StartTaskOptions): StartTaskOption
   const {
     contextId,
     principal,
+    startedBy,
     commandId,
     requestContext,
     origin,
@@ -350,6 +352,9 @@ export function snapshotStartOptions(options: StartTaskOptions): StartTaskOption
   } = options;
   if (signal !== undefined && !(signal instanceof AbortSignal)) {
     toBadRequest('"options.signal" must be an AbortSignal');
+  }
+  if (startedBy !== undefined && !isRunStarter(startedBy)) {
+    toBadRequest('"options.startedBy" must be "api-key" or "a2a"');
   }
   if (withTraceContext !== undefined && typeof withTraceContext !== 'function') {
     toBadRequest('"options.withTraceContext" must be a function');
@@ -382,6 +387,7 @@ export function snapshotStartOptions(options: StartTaskOptions): StartTaskOption
     ...(reservation === undefined ? {} : { reservation: { ...reservation } }),
     ...(contextId === undefined ? {} : { contextId }),
     ...(principal === undefined ? {} : { principal }),
+    ...startedByField(startedBy),
     ...(commandId === undefined ? {} : { commandId }),
     ...(requestContext === undefined ? {} : { requestContext }),
     ...(declaredOrigin === undefined ? {} : { origin: declaredOrigin }),

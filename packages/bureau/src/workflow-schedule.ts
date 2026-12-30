@@ -34,6 +34,7 @@ import {
 
 import { toScheduleSpec } from './schedule-spec';
 import { weftNameOf } from './namespaced-identifier';
+import { isRunStarter, type RunStarter, startedByField } from './run-starter';
 import { WORKFLOW_IDENTIFIER_PATTERN } from './workflow-file';
 import type { ScheduleOverlapPolicy } from './workflow-host';
 import type { WorkflowScheduleHolds } from './workflow-schedule-holds';
@@ -169,11 +170,29 @@ export const AGENT_SCHEDULE_WORKFLOW_TYPE = 'agentRun';
 
 /**
  * What a schedule a caller made for a workflow (COR-2546) records in Weft's schedule `metadata`: its
- * owner. The owner cannot ride in the schedule's input, which a code workflow receives as the
- * caller wrote it.
+ * owner, and how it was made when a person did not make it. Neither can ride in the schedule's
+ * input, which a code workflow receives as the caller wrote it.
  */
-export function workflowScheduleMetadata(owner: string): { readonly owner: string } {
-  return { owner };
+export function workflowScheduleMetadata(
+  owner: string,
+  startedBy?: RunStarter,
+): { readonly owner: string; readonly startedBy?: RunStarter } {
+  return { owner, ...startedByField(startedBy) };
+}
+
+/**
+ * How the maker of a schedule began it, from its stored state: the agent input Bureau wrote, or the
+ * metadata of one made for a workflow. `undefined` for one a person made, a workflow file's own, and
+ * one whose record does not say.
+ */
+export function scheduleStarterOf(record: {
+  readonly workflowType?: unknown;
+  readonly input?: unknown;
+  readonly metadata?: unknown;
+}): RunStarter | undefined {
+  if (workflowScheduleOwnerOf(record) === undefined) return storedAgentInputOf(record)?.startedBy;
+  const stored: unknown = Object.getOwnPropertyDescriptor(record.metadata, 'startedBy')?.value;
+  return isRunStarter(stored) ? stored : undefined;
 }
 
 /**

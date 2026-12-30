@@ -19,6 +19,8 @@ export type RefundRequest = {
   amount: number;
   toolRevision: string;
   owner: string;
+  /** How the request was made, when a person did not make it. The run it reserves records it. */
+  startedBy?: 'api-key' | 'a2a';
   existingRunId?: string;
 };
 type RefundStatus =
@@ -136,7 +138,8 @@ export function createRefundLedger(storage: Storage) {
         request.order,
         request.toolRevision,
         request.owner,
-      ].every((value) => typeof value === 'string' && value.length > 0)
+      ].every((value) => typeof value === 'string' && value.length > 0) ||
+      ![undefined, 'api-key', 'a2a'].includes(request.startedBy)
     )
       throw new Error('Invalid request');
     if (!Number.isSafeInteger(request.amount) || request.amount <= 0)

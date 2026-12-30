@@ -13,6 +13,7 @@ import type { CreatedRunSummary } from '../command-ledger';
 import { BureauError, BureauShuttingDownError, ContextArchivedError } from '../bureau-errors';
 import type { SessionPendingReview } from '../bureau-types/reviews';
 import type { SessionTaskFields } from '../run-request-validation';
+import { type RunStarter, startedByField } from '../run-starter';
 import {
   type ResumeTurnRequest,
   type ResumeTurnResult,
@@ -41,6 +42,8 @@ const RETRYABLE_FAILURES: ReadonlySet<string> = new Set(['error']);
 
 /** The callables session resuming reads from elsewhere in `constructBureau`. */
 export interface SessionResumePeers {
+  /** How a run began: `api-key` once it took words from a key. */
+  readonly runStarter: (runId: string) => Promise<RunStarter | undefined>;
   /** The reviews pending on any run of this Bureau. */
   readonly listPendingReviews: () => SessionPendingReview[];
   /** The ids of the runs of one incarnation of a session that are live in any process. */
@@ -101,7 +104,7 @@ export function createSessionResume<D extends AgentDefinitions>(
       }
       return running.result;
     }
-    const attempt = runResumeAttempt(sessionId, runId, owner, commandId);
+    const attempt = runResumeAttempt(sessionId, runId, owner, commandId, request.startedBy);
     inFlightResumes.set(key, { runId, result: attempt });
     try {
       return await attempt;
@@ -115,6 +118,7 @@ export function createSessionResume<D extends AgentDefinitions>(
     runId: string,
     owner: string,
     commandId: string,
+    startedBy: ResumeTurnRequest['startedBy'],
   ): Promise<ResumeTurnResult> {
     const sessions = runtime.sessionStore;
     if (sessions === undefined) {
@@ -148,6 +152,8 @@ export function createSessionResume<D extends AgentDefinitions>(
         agentName: session.agentName,
         sessionId,
         principal: owner,
+        // It goes on with the turn's words, a key's among them.
+        ...startedByField(startedBy ?? (await peers.runStarter(runId))),
         continuesRunId: runId,
         origin: { kind: 'chat' },
         appendMessagesForRun: (continuationRunId) => [
