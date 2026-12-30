@@ -56,15 +56,21 @@ export function createAuditPeople(
   /** Who has held each name, in the order their numbers were given; a number is never passed on. */
   const holders = new Map<string, PersonFilter[]>();
 
-  /** Read at each use: whose storage it is may be known only after the page opens. */
-  function restore(): void {
+  /**
+   * Takes the tab's tokens, which win over any made in memory: whose storage it is may be known
+   * only after the page opens, so it is read at each use. Answers the owners the tab holds.
+   */
+  function restore(): ReadonlySet<string> {
+    const held = new Set<string>();
     try {
       for (const [owner, token] of storedPairs(storage().getItem(STORAGE_KEY))) {
-        if (!tokens.has(owner)) tokens.set(owner, token);
+        tokens.set(owner, token);
+        held.add(owner);
       }
     } catch {
       // A browser that refuses storage keeps the tokens of this visit in memory.
     }
+    return held;
   }
 
   function nameOf(filter: PersonFilter): string | undefined {
@@ -76,11 +82,10 @@ export function createAuditPeople(
 
   return {
     filterOf(owner) {
-      restore();
-      const held = tokens.get(owner);
-      if (held !== undefined) return `person:${held}`;
-      const token = newToken();
+      const stored = restore();
+      const token = tokens.get(owner) ?? newToken();
       tokens.set(owner, token);
+      if (stored.has(owner)) return `person:${token}`;
       try {
         storage().setItem(STORAGE_KEY, JSON.stringify([...tokens]));
       } catch {

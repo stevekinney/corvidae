@@ -594,6 +594,46 @@ test.describe('Health › Audit log on the sample world', () => {
     await expect(diff).toContainText('Follow rule 59 before replying.');
   });
 
+  test('at 320, a long name wraps beside its label, in line with the other values (COR-3681)', async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 320, height: 640 });
+    const name = 'Wilhelmina Alexandra Featherstonehaugh-Vanterpool of the Night Operations Team';
+    await answerBureau(page, {
+      'bureau.audit.query': (params) =>
+        params['includeTotal'] === true
+          ? { records: [], nextCursor: null, total: 1 }
+          : {
+              records: [
+                recordAt(40, 11, 2, 9, 12, 0, {
+                  type: 'provider.disconnected',
+                  resource: 'provider:anthropic',
+                  principal: 'team:wilhelmina',
+                  detail: { provider: 'anthropic' },
+                  actedBy: { kind: 'person', name },
+                }),
+              ],
+              nextCursor: null,
+            },
+    });
+    await openAudit(page);
+
+    const cells = rows(page).first().locator('th, td');
+    await expect(cells.nth(1)).toHaveText(name);
+    // Where each value's first line starts, across the card.
+    const starts = await cells.evaluateAll((all) =>
+      all.slice(1).map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const first = range.getClientRects()[0];
+        return [Math.round(first?.left ?? 0), Math.round(first?.right ?? 0)];
+      }),
+    );
+    const [who, what] = starts;
+    expect(who?.[0]).toBe(what?.[0]);
+    expect(who?.[1] ?? 0).toBeLessThanOrEqual(320);
+  });
+
   test('a very long target is one line in its row and whole in the pane, with its length and Copy key', async ({
     page,
     checkA11y,

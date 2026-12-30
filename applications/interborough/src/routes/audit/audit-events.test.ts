@@ -524,7 +524,18 @@ describe('who did it, on a host with several people (COR-3681)', () => {
     const [event] = describeRecords([removed(1, principal, actedBy)], LOOKUPS);
 
     expect(event?.actor.name).toBe(expected);
-    if (expected !== 'You') expect(event?.actorFilter).not.toBe('you');
+    // Where the row stands under Who; a named person or service stands under their own token.
+    const under = new Map<string, string>([
+      ['You', 'you'],
+      ['An agent', 'agents'],
+      ['Tool runner', 'agents'],
+      ['Interborough', 'interborough'],
+      ['An API key', 'api-key'],
+      ['A member', 'member'],
+      ['A former member', 'former'],
+    ]).get(expected);
+    if (under === undefined) expect(event?.actorFilter).toStartWith('person:');
+    else expect<string | undefined>(event?.actorFilter).toBe(under);
   });
 });
 
