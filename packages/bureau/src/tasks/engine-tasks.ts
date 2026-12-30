@@ -132,18 +132,22 @@ export type WeftTaskStart = (
   internal?: InternalTaskStart,
 ) => Promise<TaskHandle>;
 
-/** The Bureau's own start behind each `bureau.tasks` ({@link weftTaskStartOf}). */
+/** The Bureau's own start behind each routed `bureau.tasks` ({@link weftTaskStartOf}). */
 const weftTaskStarts = new WeakMap<object, WeftTaskStart>();
 
-/** Records that `weft` is the Bureau's own start behind `tasks.start`. */
-export function rememberWeftTaskStart(tasks: object, weft: WeftTaskStart): void {
-  weftTaskStarts.set(tasks, weft);
+/** Records that `weft` is the Bureau's own start behind `tasks.start`, when that start routes. */
+export function rememberWeftTaskStart(
+  tasks: Pick<BureauTasks, 'start'>,
+  weft: WeftTaskStart,
+): void {
+  if (tasks.start !== weft) weftTaskStarts.set(tasks, weft);
 }
 
 /**
  * The Bureau's own start behind `tasks.start` (COR-3188), for a caller that is Weft's alone, such
  * as A2A: on a Bureau whose `bureau.tasks.start` continues an engine's contexts, it starts every
- * task on Weft, as that start did before it routed. `undefined` for tasks no Bureau made.
+ * task on Weft, as that start did before it routed. `undefined` for a `bureau.tasks` that does not
+ * route, whose own `start` is the Bureau's.
  */
 export function weftTaskStartOf(tasks: object): WeftTaskStart | undefined {
   return weftTaskStarts.get(tasks);

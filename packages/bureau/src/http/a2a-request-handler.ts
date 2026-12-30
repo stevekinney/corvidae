@@ -97,6 +97,7 @@ import type { BureauContexts } from '../bureau-types/contexts.ts';
 import type { BureauReviews } from '../bureau-types/reviews.ts';
 import type { BureauTasks } from '../bureau-types/tasks.ts';
 import { A2UI_EXTENSION_URI, supportedCatalogIdsOf } from '../a2ui/catalogs.ts';
+import { A2A_CALL_AUDIT_TYPE, type A2ACallerNames } from '../a2a-caller-names.ts';
 import type { HeldTasks } from './a2a-caller-view.ts';
 import type { ContinuedTasks } from './a2a-continued-tasks.ts';
 import { surfaceActionOf } from './a2a-surface-actions.ts';
@@ -180,9 +181,6 @@ export const CALLER_NAME_METADATA_KEY = 'callerName';
 
 /** The longest `callerName` an `a2a.call` record keeps; a longer one is cut. */
 const CALLER_NAME_MAXIMUM_LENGTH = 100;
-
-/** The audit record type of one call that started a task over A2A (COR-2009). */
-export const A2A_CALL_AUDIT_TYPE = 'a2a.call';
 
 /**
  * The name a starting message's caller gave itself under {@link CALLER_NAME_METADATA_KEY}, trimmed
@@ -335,6 +333,8 @@ export type A2ABureau = Pick<
       | 'recordAdmission'
       | 'recordSettled'
     >;
+    /** The names callers gave themselves, for whoever approves their calls. */
+    readonly a2aCallerNames?: Pick<A2ACallerNames, 'hold'>;
   };
 };
 
@@ -1224,6 +1224,8 @@ export function createBureauA2ARequestHandler(
       resuming && (await holdsRun(message, owner, version))
         ? textOf(message)
         : await checkNewTask(message, owner);
+    const callerName = callerNameOf(message);
+    let releaseName: (() => void) | undefined;
     let run;
     try {
       // A message of text alone starts the task as a string; one with files appends a row whose id
@@ -1257,10 +1259,18 @@ export function createBureauA2ARequestHandler(
           ...(message.contextId === '' ? {} : { contextId: message.contextId }),
           commandId: `a2a:${version}:${message.messageId}`,
         },
-        // The run is the task's first: one that continues it is saved under this run's id.
-        { a2aTask: (runId) => runId },
+        {
+          // The run is the task's first: one that continues it is saved under this run's id.
+          a2aTask: (runId) => {
+            if (callerName !== undefined) {
+              releaseName = bureau.internals.a2aCallerNames?.hold(runId, callerName);
+            }
+            return runId;
+          },
+        },
       );
     } catch (error) {
+      releaseName?.();
       if (error instanceof BureauLedgerConflictError) {
         throw invalid(
           `messageId '${message.messageId}' was already used with a different payload.`,
@@ -1276,16 +1286,20 @@ export function createBureauA2ARequestHandler(
       throw error;
     }
     onEffect();
-    const admitted = await bureau.internals.taskRegistry.record(run.id);
-    await records.create({
-      recordVersion: 1,
-      taskId: run.id,
-      contextId: run.contextId,
-      incarnation: admitted?.incarnation ?? '',
-      history: [historyEntryOf(inbound.history, run.id, run.contextId)],
-      replyRecorded: false,
-    });
-    await recordCall(message, owner, run.id);
+    try {
+      const admitted = await bureau.internals.taskRegistry.record(run.id);
+      await records.create({
+        recordVersion: 1,
+        taskId: run.id,
+        contextId: run.contextId,
+        incarnation: admitted?.incarnation ?? '',
+        history: [historyEntryOf(inbound.history, run.id, run.contextId)],
+        replyRecorded: false,
+      });
+      await recordCall(callerName, owner, run.id);
+    } finally {
+      releaseName?.();
+    }
     recordReplyWhenSettled(run.id);
     return run.id;
   }
@@ -1296,8 +1310,11 @@ export function createBureauA2ARequestHandler(
    * and the task. Keyed by the task, so a retry that reaches here again records the call once. The
    * call is answered whether or not the record is written: a failure is the trail's to report.
    */
-  async function recordCall(message: Message, owner: Owner, taskId: string): Promise<void> {
-    const callerName = callerNameOf(message);
+  async function recordCall(
+    callerName: string | undefined,
+    owner: Owner,
+    taskId: string,
+  ): Promise<void> {
     await bureau.internals.auditTrail
       ?.record({
         runId: taskId,

@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { createSqliteStorageFixture } from '../test/storage-fixtures';
 import { WEFT_SCOPE_VOCABULARY, Engine, workflow } from '@lostgradient/weft';
 import {
+  type AuthenticatedPrincipal,
   createOperationHandler,
   createOperationHandlerAuthenticator,
   principalFromApiKey,
@@ -17,6 +18,7 @@ import { createTool, createToolbox, type Toolbox } from 'armorer';
 import { afterEach, describe, expect, it } from 'bun:test';
 import type { ApprovalAuthority } from '../approval-authority.ts';
 import {
+  apiKey,
   approvalOf,
   type ApprovalWorld,
   askForChild,
@@ -2159,6 +2161,95 @@ describe('the approvals of a run an API key began', () => {
       expect(done.caller).toEqual(startedBy === undefined ? undefined : {});
     }
   });
+
+  for (const [named, callerName, caller] of [
+    ['the name its caller gave itself', ' <b>Nightly</b> planner ', '<b>Nightly</b> planner'],
+    ['no name when its caller gave none', undefined, undefined],
+  ] as const) {
+    it(`say, for each approval of one A2A task, ${named}`, async () => {
+      let calls = 0;
+      const world = await createApprovalWorld({
+        authority: administrators,
+        generate: async () => {
+          calls += 1;
+          return calls <= 2
+            ? {
+                content: 'Asking.',
+                toolCalls: [
+                  { id: `charge-${calls}`, name: 'charge-card', arguments: { cents: 4242 } },
+                ],
+              }
+            : { content: 'Both charged.', toolCalls: [] };
+        },
+      });
+      worlds.push(world);
+      const serve = (bureau: Bureau<AgentDefinitions>) =>
+        serveCallers(
+          bureau,
+          { ...callers, a2a: apiKey as AuthenticatedPrincipal },
+          { publicUrl: 'http://localhost', a2aAgents: ['payer'] },
+        );
+      const expected = callerName === undefined ? {} : { name: caller };
+      const readsAs = async (served: ReturnType<typeof serve>, id: string, status: string) => {
+        const read = await served.rpc('administrator', 'bureau.reviews.get', { id });
+        expect(read.result).toMatchObject({ status });
+        expect(read.result.caller).toEqual(expected);
+        const listed = await served.rpc('administrator', 'bureau.reviews.list', {
+          status: status === 'pending' ? 'pending' : 'resolved',
+        });
+        const row = listed.result.reviews.find((review: { id: string }) => review.id === id);
+        expect(row.caller).toEqual(expected);
+      };
+
+      const bureau = await world.open();
+      const served = serve(bureau);
+      const sent = await served.post(
+        'a2a',
+        '/a2a/payer',
+        {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'SendMessage',
+          params: {
+            message: {
+              messageId: 'named-1',
+              role: 'ROLE_USER',
+              parts: [{ text: 'Charge it' }],
+              ...(callerName === undefined ? {} : { metadata: { callerName } }),
+            },
+            configuration: { returnImmediately: true },
+          },
+        },
+        { 'A2A-Version': '1.0' },
+      );
+      const { task } = ((await sent.json()) as { result: { task: { id: string } } }).result;
+      const first = await approvalOf(bureau, task.id);
+      const child = await askForChild(bureau, task.id);
+      await readsAs(served, first.id, 'pending');
+      await readsAs(served, child.id, 'pending');
+
+      // The run that continues the task asks again, and its review finds the same caller.
+      await served.rpc('administrator', 'bureau.reviews.resolve', {
+        id: child.id,
+        decision: 'approve',
+      });
+      await served.rpc('administrator', 'bureau.reviews.resolve', {
+        id: first.id,
+        decision: 'approve',
+      });
+      await readsAs(served, first.id, 'approved');
+      await waitForCondition(
+        () => bureau.reviews.list().some(({ runId }) => runId !== task.id),
+        'the run that continues the task never asked',
+      );
+      const second = bureau.reviews.list().find(({ runId }) => runId !== task.id)!;
+      await readsAs(served, second.id, 'pending');
+
+      const restarted = await world.open();
+      await approvalOf(restarted, second.runId);
+      await readsAs(serve(restarted), second.id, 'pending');
+    });
+  }
 });
 
 it('the workspace operation inventory has six executed actor witnesses', () => {

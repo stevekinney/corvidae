@@ -39,6 +39,8 @@ import { settledActionTimestamp } from '../run-settlement';
 export interface MaintenancePeers {
   /** Releases the peer calls a run holds. */
   readonly releasePeerCalls: (runId: string) => void;
+  /** Whether an A2A task waits for the run that continues it to start. */
+  readonly isA2ATaskOwed: (contextId: string, taskId: string) => Promise<boolean>;
   /** Releases the claim of a scheduled fire. */
   readonly releaseScheduledFire: (
     runId: string,
@@ -511,7 +513,12 @@ export function createMaintenance<D extends AgentDefinitions>(
       const settledAt = settledActionTimestamp(runState.actions);
       if (settledAt !== undefined && settledAt < cutoff) expired.push(runId);
     }
-    const bound = (await core.runCreationLedger?.boundRunIds()) ?? new Set<string>();
+    // COR-3665: an A2A task's runs are kept or removed together.
+    const bound = await core.tasks.withWholeA2ATasks(
+      cutoff,
+      (await core.runCreationLedger?.boundRunIds()) ?? new Set<string>(),
+      peers.isA2ATaskOwed,
+    );
     // COR-1481 — the records of tasks whose runs left the run store on their own
     // (a catalog run releases itself when it settles) age out here.
     // COR-1596: what a fire's decided approval keeps to fence a concurrent resolver ends with the

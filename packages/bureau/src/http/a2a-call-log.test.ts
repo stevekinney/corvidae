@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from 'bun:test';
 
-import { A2A_CALL_AUDIT_TYPE, CALLER_NAME_METADATA_KEY } from './a2a-request-handler.ts';
+import { A2A_CALL_AUDIT_TYPE } from '../a2a-caller-names.ts';
+import { CALLER_NAME_METADATA_KEY } from './a2a-request-handler.ts';
 import { answering, message, send, sendForTask, withA2A } from './a2a-mount.test-support.ts';
 
 describe('an A2A call', () => {

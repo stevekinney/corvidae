@@ -647,6 +647,27 @@ export function createReviewResolution<D extends AgentDefinitions>(
     };
   }
 
+  /** Leaves a decided approval's outcome in the conversation, unless its settlement already did. */
+  async function outcomeWrittenBy(
+    settlement: TaskSettlementWrite | undefined,
+    review: PendingReview,
+    input: ResolveReviewInput,
+    result: unknown,
+    reviewed: boolean,
+  ): Promise<ApprovalOutcomeNotWrittenError | undefined> {
+    if (settlement !== undefined) return settlement.written();
+    if (review.kind !== 'tool-approval') return undefined;
+    return writeApprovalOutcomeToSession(review, input, result, reviewed);
+  }
+
+  /** Says that the A2A task a decision settled may go on, when it settled one. */
+  function continueSettled(sessionId: string, settlement: TaskSettlementWrite | undefined): void {
+    if (settlement !== undefined) peers.continueTask(sessionId, settlement.taskId);
+  }
+
+  /** What `settlement` adds to the write that records its decision. */
+  const amendmentOf = (settlement: TaskSettlementWrite | undefined) => settlement?.amend;
+
   /** Reports an outcome that did not reach the conversation, and answers the resolver's refusal. */
   function outcomeNotWritten(
     review: ToolApprovalReview,
@@ -1317,7 +1338,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
             cleanupAuditAttachment,
             cleanup.rememberTool,
             undefined,
-            cleanupSettlement?.amend,
+            amendmentOf(cleanupSettlement),
           );
           assertTerminalReleaseRecorded(cleanupAuditAttachment, cleanupAuditAppended);
           reviewResolutionCleanupPending.delete(input.id);
@@ -1350,17 +1371,13 @@ export function createReviewResolution<D extends AgentDefinitions>(
           }
           // The first attempt ran the tool but could not persist the decision, so it
           // never wrote the outcome either: write it now, as that attempt would have.
-          let cleanupOutcomeNotWritten: ApprovalOutcomeNotWrittenError | undefined;
-          if (cleanupSettlement !== undefined) {
-            cleanupOutcomeNotWritten = cleanupSettlement.written();
-          } else if (cleanup.review.kind === 'tool-approval') {
-            cleanupOutcomeNotWritten = await writeApprovalOutcomeToSession(
-              cleanup.review,
-              firstInput,
-              cleanup.result,
-              reviewed,
-            );
-          }
+          const cleanupOutcomeNotWritten = await outcomeWrittenBy(
+            cleanupSettlement,
+            cleanup.review,
+            firstInput,
+            cleanup.result,
+            reviewed,
+          );
           try {
             await peers.recordReviewDecision(
               cleanup.review,
@@ -1377,9 +1394,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
               },
             );
           } finally {
-            if (cleanupSettlement !== undefined) {
-              peers.continueTask(cleanup.sessionId, cleanupSettlement.taskId);
-            }
+            continueSettled(cleanup.sessionId, cleanupSettlement);
           }
           const cleanupResolution: ResolveReviewResult = {
             id: input.id,
@@ -1807,7 +1822,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
           auditAttachment,
           rememberTool,
           undefined,
-          settlement?.amend,
+          amendmentOf(settlement),
         );
         assertTerminalReleaseRecorded(auditAttachment, auditAlreadyAppended);
       } catch (error) {
@@ -1874,11 +1889,9 @@ export function createReviewResolution<D extends AgentDefinitions>(
     // COR-855: the outcome the run's conversation has to show before the next
     // run starts from it. A resolution the policy gated again executed nothing.
     // An A2A task's outcome landed with its decision.
-    let notWritten: ApprovalOutcomeNotWrittenError | undefined;
-    if (settlement !== undefined) notWritten = settlement.written();
-    else if (review.kind === 'tool-approval' && !keepPending) {
-      notWritten = await writeApprovalOutcomeToSession(review, input, result, reviewed);
-    }
+    const notWritten = keepPending
+      ? undefined
+      : await outcomeWrittenBy(settlement, review, input, result, reviewed);
 
     try {
       await peers.recordReviewDecision(review, input.decision, input.principal, input.reason, {
@@ -1893,7 +1906,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
       });
       await peers.recordApprovedCall(approvedCallAudit);
     } finally {
-      if (settlement !== undefined) peers.continueTask(review.sessionId, settlement.taskId);
+      continueSettled(review.sessionId, settlement);
     }
 
     const resolution: ResolveReviewResult = {

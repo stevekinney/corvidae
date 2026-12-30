@@ -51,6 +51,7 @@ import type { BureauEventFormatter } from '../bureau-event-formatting';
 import type { BureauPlugins } from '../plugins/plugin-types';
 import type { BureauAudit } from './audit';
 import type { BureauContexts } from './contexts';
+import type { A2ACallerNames } from '../a2a-caller-names';
 import type { TaskContinuations } from '../bureau-seams/a2a-continuations';
 import type { ServerFrame } from './frames';
 import type { ExpiredRecordRemoval, RetentionWindowOption } from './options';
@@ -421,6 +422,9 @@ export interface BureauInternals {
     TaskContinuations,
     'cancel' | 'closeApprovals' | 'currentRunOf' | 'onChanged' | 'standingOf'
   >;
+
+  /** The names A2A callers gave themselves, for whoever is asked to approve a call of theirs. */
+  readonly a2aCallerNames: A2ACallerNames;
 
   /** Who reads and answers approvals, for a Bureau with {@link BureauOptions.approvalAuthority}. */
   readonly approvals: BureauApprovals | undefined;

@@ -438,6 +438,7 @@ import {
   createTaskContinuations,
   type TaskContinuationPeers,
 } from './bureau-seams/a2a-continuations';
+import { createA2ACallerNames } from './a2a-caller-names';
 import { createRunCreation, type RunCreationPeers } from './bureau-seams/run-creation';
 import { createShutdown, type ShutdownPeers } from './bureau-seams/shutdown';
 import { createDurableRecovery, type DurableRecoveryPeers } from './bureau-seams/durable-recovery';
@@ -2460,10 +2461,19 @@ async function constructBureau<const D extends AgentDefinitions>(
       return removeSessionDeletionOwner;
     },
     get a2aTaskOf() {
-      return async (runId: string) => (await tasks.record(runId))?.a2aTask;
+      return async (runId: string) => {
+        const record = await tasks.record(runId);
+        return record?.a2aTask;
+      };
     },
     get continueTask() {
       return taskContinuations.continueTask;
+    },
+    get isA2ATaskOwed() {
+      return async (contextId: string, taskId: string) => {
+        const { continuation } = await taskContinuations.standingOf(contextId, taskId);
+        return continuation?.state === 'owed' || continuation?.state === 'starting';
+      };
     },
     get failA2ATask() {
       return taskContinuations.fail;
@@ -2685,6 +2695,10 @@ async function constructBureau<const D extends AgentDefinitions>(
     abortTask,
   } = createTaskStart<D>(core, peers);
   const taskContinuations = createTaskContinuations<D>(core, peers);
+  const a2aCallerNames = createA2ACallerNames({
+    record: (runId) => core.tasks.record(runId),
+    trail: () => auditTrailInstance,
+  });
   const { createRunFromRequest, locateRunCreationReceipt, recoverExternalRun } =
     createRunCreation<D>(core, peers);
   const { shutdown, dispose } = createShutdown<D>(core, peers);
@@ -4265,6 +4279,12 @@ async function constructBureau<const D extends AgentDefinitions>(
     refusal: (message) => new BureauError(message, 'BAD_REQUEST'),
     source: emitter,
     tasks,
+    // `approvals` is assigned later in this function; a review is requested only once a run runs.
+    remoteApprovalOf: async (runId) => {
+      const notified = await approvals?.notifiedOf(runId);
+      if (notified === undefined) return undefined;
+      return { owner: notified.owner, callerName: await a2aCallerNames.nameOf(runId) };
+    },
     onCreated: (notification) => {
       emitter.dispatch(new NotificationCreatedEvent(notification.id, notification.kind));
     },
@@ -5379,9 +5399,10 @@ async function constructBureau<const D extends AgentDefinitions>(
     runOf: approvalRunOf,
     closeRun: closeRunApprovals,
     isKeyRun,
-    isCanceled: async (runId) =>
-      (await tasks.record(runId))?.settled?.status === 'canceled' ||
-      (await taskContinuations.isCanceled(runId)),
+    isCanceled: async (runId) => {
+      const record = await tasks.record(runId);
+      return record?.settled?.status === 'canceled' || taskContinuations.isCanceled(runId);
+    },
     whenRequested: (listener) =>
       emitter.addEventListener('review.requested', (event) =>
         runtimeServices.deferred.track(listener(event), 'approval-close'),
@@ -5841,6 +5862,7 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
       lapsedApprovalOf,
       taskContinuations,
+      a2aCallerNames,
       reviewPolicy: options.reviewPolicy,
       // COR-3184: a review the execution engine holds carries no reviewed provenance of Weft's, so
       // it reads as an ordinary one, which the review policy alone governs.
@@ -6888,7 +6910,7 @@ async function constructBureau<const D extends AgentDefinitions>(
   }
   // The A2A tasks a stopped process owed a run go on once recovery has said which of its runs still
   // go. Looked at again as the lease is renewed: another process may have been starting one.
-  void durableRecoveryBarrier?.then(() => taskContinuations.resume());
+  void durableRecoveryBarrier.then(() => taskContinuations.resume());
   stopForwarding.push(processLease.onRenewed(() => taskContinuations.resume()));
 
   trackScheduledFireReviewState(bureau, scheduledFireReviewState);

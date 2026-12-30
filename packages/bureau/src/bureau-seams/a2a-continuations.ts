@@ -70,7 +70,7 @@ export interface TaskStanding {
 /** The continuations of a Bureau's A2A tasks. */
 export interface TaskContinuations {
   /** Looks at a task whose approvals may be settled. Returns at once. */
-  continueTask(contextId: string, taskId: string): void;
+  readonly continueTask: (contextId: string, taskId: string) => void;
   /** Looks again at the tasks a run that ended was holding up. */
   runSettled(record: Pick<TaskRecord, 'contextId'>): void;
   /** Looks again at every task known to be owed a run. */
@@ -80,7 +80,7 @@ export interface TaskContinuations {
   /** Where `taskId` stands. */
   standingOf(contextId: string, taskId: string): Promise<TaskStanding>;
   /** Records that the agent cannot go on after `runId`. */
-  fail(contextId: string, taskId: string, runId: string): Promise<void>;
+  readonly fail: (contextId: string, taskId: string, runId: string) => Promise<void>;
   /**
    * Records that the task was canceled, so no further run continues it, and answers the run that is
    * to be stopped. A task on its first run, which nothing holds, is canceled as that run is, so
@@ -91,7 +91,7 @@ export interface TaskContinuations {
     taskId: string,
   ): Promise<{ readonly lastRunId: string; readonly canceled: boolean }>;
   /** {@link cancel} for the A2A task `runId` belongs to, when it belongs to one. */
-  endTaskOf(runId: string): Promise<void>;
+  readonly endTaskOf: (runId: string) => Promise<void>;
   /** Whether the A2A task `runId` belongs to is recorded as canceled. */
   isCanceled(runId: string): Promise<boolean>;
   /** Closes the approvals `runId` waits on, and answers whether any waited. */
@@ -101,7 +101,7 @@ export interface TaskContinuations {
   /** Calls `listener` when a task's continuation changes. Returns its unsubscribe. */
   onChanged(taskId: string, listener: () => void): () => void;
   /** Resolves once nothing is being decided here. */
-  idle(): Promise<void>;
+  readonly idle: () => Promise<void>;
 }
 
 /** The task cannot be continued yet, and something that is still to happen says when to look again. */
@@ -200,7 +200,8 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     continuation: TaskContinuation,
   ): Promise<string | undefined> {
     const runId = lastRunOf(taskId, continuation);
-    const settled = (await core.tasks.record(runId))?.settled;
+    const record = await core.tasks.record(runId);
+    const settled = record?.settled;
     // A run recorded as started is doubted only when it was canceled: recovery cancels a run that
     // was prepared and never launched.
     if (continuation.state === 'started' && settled?.status !== 'canceled') return undefined;
@@ -454,17 +455,22 @@ export function createTaskContinuations<D extends AgentDefinitions>(
 
   /** Looks at every owed task of a context, one after another, and again while asked to. */
   function look(contextId: string): void {
-    const previous = working.get(contextId) ?? Promise.resolve();
-    const current = previous.then(async () => {
+    const previous = working.get(contextId);
+    const lookNow = async (): Promise<void> => {
+      await previous;
       for (const taskId of Array.from(owed.get(contextId) ?? [])) {
         try {
-          if (!(await advance(contextId, taskId))) forget(contextId, taskId);
+          if (await advance(contextId, taskId)) continue;
+          forget(contextId, taskId);
+          // A task reads differently once a run it may have started is no longer in doubt.
+          announce(taskId);
         } catch (error) {
           // Nothing was decided: the intent stands, and the next look reads it again.
           report(taskId, error);
         }
       }
-    });
+    };
+    const current = lookNow();
     working.set(contextId, current);
     detachBestEffortPromise(
       current.finally(() => {

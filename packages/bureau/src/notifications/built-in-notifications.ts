@@ -10,7 +10,9 @@
  *   owner, the agent, the chat and the outcome. A task that a parent run, a goal or an agent tool
  *   call started (its origin is `agent`, `goal` or `parent`) writes nothing, so a run that fans out
  *   into children notifies once, for itself.
- * - `review.requested` writes `review.waiting` for the run's owner.
+ * - `review.requested` writes `review.waiting` for the run's owner. An approval someone else answers
+ *   (`BureauOptions.approvalAuthority`) is written for the owner the authority names, and says which
+ *   remote agent asked; when it names nobody, nothing is written.
  * - `review.approved`, `denied`, `rejected`, `expired`, `revoked` and `canceled` dismiss that
  *   `review.waiting`, because nothing waits on the owner any more. `review.superseded` does not
  *   when it re-gates an approval, which stays pending, but it does when the replay of a schedule
@@ -37,6 +39,7 @@
  * @module built-in-notifications
  */
 
+import { isApprovalId } from '../approval-authority.ts';
 import { isTopLevelTaskOrigin } from '../task-origin.ts';
 import { RunSettledEvent, ReviewRequestedEvent, ReviewSupersededEvent } from '../events.ts';
 import {
@@ -77,6 +80,18 @@ export interface BuiltInNotificationsOptions {
    * repaired.
    */
   readonly outbox?: NotificationOutbox | undefined;
+  /**
+   * Who is told of an approval of a run that a remote caller began, and the name that caller gave
+   * itself. `undefined` for a run whose own owner answers it.
+   */
+  readonly remoteApprovalOf?: ((runId: string) => Promise<RemoteApproval | undefined>) | undefined;
+}
+
+/** See {@link BuiltInNotificationsOptions.remoteApprovalOf}. */
+export interface RemoteApproval {
+  /** The owner whose notifications say so, or `undefined` for nobody's. */
+  readonly owner: string | undefined;
+  readonly callerName: string | undefined;
 }
 
 /** The running built-in notifications. */
@@ -145,6 +160,12 @@ function subjectOf(task: TaskView): NotificationSubject {
   };
 }
 
+/** Who asked, by the name the remote agent gave itself, on one line. */
+function askedBy(callerName: string | undefined): string {
+  const name = callerName?.replaceAll(/\s+/g, ' ').trim() ?? '';
+  return name === '' ? 'Asked by a remote agent' : `Asked by remote agent “${name}”`;
+}
+
 /** The notification a settled task calls for, or `undefined` when it calls for none. */
 export function notificationForSettledTask(task: TaskView): NotificationInput | undefined {
   if (task.status !== 'failed' || !isTopLevelTaskOrigin(task.origin)) return undefined;
@@ -204,6 +225,11 @@ export function startBuiltInNotifications(
   async function onReviewRequested(event: ReviewRequestedEvent): Promise<void> {
     // Read before the first await: the event is the dispatcher's.
     const { reviewId, runId, principal, kind } = event;
+    const remote =
+      kind === 'tool-approval' || isApprovalId(reviewId)
+        ? await options.remoteApprovalOf?.(runId)
+        : undefined;
+    if (remote !== undefined && remote.owner === undefined) return;
     const task = await options.tasks.get(runId);
     const agent = task?.agentName ?? null;
     const who = agent ?? 'An agent';
@@ -213,9 +239,13 @@ export function startBuiltInNotifications(
       reviewId.startsWith('approval:') ? 'approval' : 'human-wait',
     );
     await options.store.create({
-      owner: principal,
+      owner: remote?.owner ?? principal,
       kind: 'review.waiting',
-      title: kind === 'tool-approval' ? `${who} needs your approval` : `${who} has a question`,
+      title:
+        kind === 'tool-approval' || remote !== undefined
+          ? `${who} needs your approval`
+          : `${who} has a question`,
+      ...(remote === undefined ? {} : { body: askedBy(remote.callerName) }),
       dedupeKey: reviewNotificationDedupeKey(reviewId),
       subject: {
         runId,

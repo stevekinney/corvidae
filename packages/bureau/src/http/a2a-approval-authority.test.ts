@@ -6,7 +6,7 @@ import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import { stopWhen } from '@lostgradient/operative';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
-import { describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it } from 'bun:test';
 
 import type { ApprovalAuthority } from '../approval-authority.ts';
 import { digestCommandPayload } from '../command-ledger.ts';
@@ -29,6 +29,7 @@ import {
   asksFirst,
   CANCELED,
   charge,
+  cleanUp,
   cleanups,
   COMPLETED,
   expectNoCall,
@@ -45,6 +46,8 @@ import {
 } from './a2a-approval.test-support.ts';
 import { COMMAND_RECEIPTS_EXTENSION_URI } from './a2a-command-receipts.ts';
 import { call as callPush, openPushBureau, webhook } from './a2a-push.test-support.ts';
+
+afterEach(cleanUp);
 
 describe('a task an approval holds', () => {
   it('reads as working, with no message, wherever the caller reads it', async () => {

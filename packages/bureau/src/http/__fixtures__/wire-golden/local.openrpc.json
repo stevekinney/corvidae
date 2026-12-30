@@ -29404,6 +29404,9 @@
                           "chat": {
                             "const": true,
                             "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string"
                           }
                         },
                         "type": "object"
@@ -29573,6 +29576,9 @@
                           "chat": {
                             "const": true,
                             "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string"
                           }
                         },
                         "type": "object"
@@ -30201,6 +30207,9 @@
                     "chat": {
                       "const": true,
                       "type": "boolean"
+                    },
+                    "name": {
+                      "type": "string"
                     }
                   },
                   "type": "object"
@@ -30370,6 +30379,9 @@
                     "chat": {
                       "const": true,
                       "type": "boolean"
+                    },
+                    "name": {
+                      "type": "string"
                     }
                   },
                   "type": "object"

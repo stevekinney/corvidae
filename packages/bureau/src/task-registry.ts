@@ -1088,6 +1088,17 @@ export interface TaskRegistry {
   /** Deletes a task's record, as its run is deleted. */
   remove(taskId: string): Promise<void>;
   /**
+   * The ids in `keep`, with every run of each A2A task that has a run of its own to keep: one that
+   * has not settled, settled since `cutoffMs`, waits on a review, or is in `keep`. `isOwed` says
+   * whether a task waits for its next run to start, which keeps it too. A task's runs end together,
+   * so its caller reads it under its first id until the last of them is due.
+   */
+  withWholeA2ATasks(
+    cutoffMs: number,
+    keep: ReadonlySet<string>,
+    isOwed: (contextId: string, taskId: string) => Promise<boolean>,
+  ): Promise<ReadonlySet<string>>;
+  /**
    * Deletes the record of every task that settled before `cutoffMs` and whose run
    * this process no longer holds, except the ids in `keep` and the tasks with a review
    * still pending. A run the Bureau still
@@ -1858,7 +1869,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     const views =
       viewAs === undefined
         ? own
-        : await Promise.all(records.map((record, index) => viewAs(own[index]!, record)));
+        : await Promise.all(records.map(async (record, index) => viewAs(own[index]!, record)));
     return views.filter(
       (view): view is TaskView =>
         view !== undefined &&
@@ -3052,6 +3063,28 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
           { type: 'delete', key: contextIndexKey(record.contextId, taskId) },
         ],
       );
+    },
+
+    async withWholeA2ATasks(cutoffMs, keep, isOwed) {
+      const held = reviewsByRun(host.pendingReviews());
+      const tasks = new Map<string, TaskRecord[]>();
+      for (const record of await allRecords()) {
+        if (record.a2aTask === undefined) continue;
+        tasks.set(record.a2aTask, [...(tasks.get(record.a2aTask) ?? []), record]);
+      }
+      const kept = new Set(keep);
+      for (const [taskId, records] of tasks) {
+        const stays =
+          records.some(
+            ({ taskId: runId, settled }) =>
+              settled === undefined ||
+              keep.has(runId) ||
+              held.has(runId) ||
+              Date.parse(settled.at) >= cutoffMs,
+          ) || (await isOwed(records[0]!.contextId, taskId));
+        if (stays) for (const record of records) kept.add(record.taskId);
+      }
+      return kept;
     },
 
     async expire(cutoffMs, keep, onRemoved, beforeRemove) {

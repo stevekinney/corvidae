@@ -113,6 +113,8 @@ export type BureauReviewsOperationHost = {
   readonly approvals?: BureauInternals['approvals'];
   /** How a run began, which a review of one a person did not begin carries as `caller`. */
   readonly runStarter?: BureauInternals['runStarter'];
+  /** The name the A2A caller whose task a run belongs to gave itself, which `caller` says. */
+  readonly remoteCallerNameOf?: (runId: string) => Promise<string | undefined>;
   /** What `bureau.reviews.get` answers of an approval whose deadline passed with nobody deciding it. */
   readonly lapsedApprovalOf?: BureauInternals['lapsedApprovalOf'];
   /** Whether a run is a chat's, which `caller` says. */
@@ -247,10 +249,15 @@ const reviewCommonFields = {
   /**
    * Present when an API key or an A2A caller began the review's run, itself or through a goal, a
    * schedule or a workflow it made, and when the run took text from an API key; absent for any other
-   * run a person began. It names no one.
+   * run a person began.
    */
   caller: z
     .object({
+      /**
+       * The name the A2A caller gave itself when it began the run's task, which another run may have
+       * continued since. It is the caller's own claim. Absent when it gave none, and for a chat's run.
+       */
+      name: z.string().optional(),
       /** Present when the run is a chat's. Whether the caller may read that chat is the chat's to say. */
       chat: z.literal(true).optional(),
     })
@@ -912,7 +919,12 @@ async function projectAuthorizedReview(
 ): Promise<z.input<typeof bureauReviewSchema>> {
   const projected = projectReview(review);
   if (startedBy !== undefined) {
-    projected.caller = (await isOfChatRun(host, review)) ? { chat: true } : {};
+    if (await isOfChatRun(host, review)) projected.caller = { chat: true };
+    else {
+      // A name that cannot be read leaves the review as one of a caller that gave none.
+      const name = await host.remoteCallerNameOf?.(review.runId).catch(() => undefined);
+      projected.caller = name === undefined ? {} : { name };
+    }
   }
   // A run an API key began keeps no permission past the call it asks about.
   if (

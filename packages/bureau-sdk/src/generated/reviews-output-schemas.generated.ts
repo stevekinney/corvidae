@@ -91,7 +91,7 @@ export const reviewsOutputSchemas = {
           },
           caller: {
             additionalProperties: false,
-            properties: { chat: { const: true, type: 'boolean' } },
+            properties: { chat: { const: true, type: 'boolean' }, name: { type: 'string' } },
             type: 'object',
           },
           effect: {
@@ -176,7 +176,7 @@ export const reviewsOutputSchemas = {
           agentName: { type: 'string' },
           caller: {
             additionalProperties: false,
-            properties: { chat: { const: true, type: 'boolean' } },
+            properties: { chat: { const: true, type: 'boolean' }, name: { type: 'string' } },
             type: 'object',
           },
           child: {
@@ -387,7 +387,7 @@ export const reviewsOutputSchemas = {
                 },
                 caller: {
                   additionalProperties: false,
-                  properties: { chat: { const: true, type: 'boolean' } },
+                  properties: { chat: { const: true, type: 'boolean' }, name: { type: 'string' } },
                   type: 'object',
                 },
                 effect: {
@@ -472,7 +472,7 @@ export const reviewsOutputSchemas = {
                 agentName: { type: 'string' },
                 caller: {
                   additionalProperties: false,
-                  properties: { chat: { const: true, type: 'boolean' } },
+                  properties: { chat: { const: true, type: 'boolean' }, name: { type: 'string' } },
                   type: 'object',
                 },
                 child: {
@@ -768,7 +768,7 @@ export const reviewsOutputSchemas = {
                 },
                 caller: {
                   additionalProperties: false,
-                  properties: { chat: { const: true, type: 'boolean' } },
+                  properties: { chat: { const: true, type: 'boolean' }, name: { type: 'string' } },
                   type: 'object',
                 },
                 effect: {
@@ -852,7 +852,7 @@ export const reviewsOutputSchemas = {
                 agentName: { type: 'string' },
                 caller: {
                   additionalProperties: false,
-                  properties: { chat: { const: true, type: 'boolean' } },
+                  properties: { chat: { const: true, type: 'boolean' }, name: { type: 'string' } },
                   type: 'object',
                 },
                 child: {

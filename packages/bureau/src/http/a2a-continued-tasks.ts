@@ -78,7 +78,7 @@ function withoutSettlement(event: DurableEventEnvelope): DurableEventEnvelope | 
       status: Array.isArray(open) && open.length > 0 ? 'input-required' : 'working',
       finishReason: null,
       message: null,
-    } as unknown as DurableEventEnvelope['payload'],
+    },
   };
 }
 
@@ -133,9 +133,9 @@ export function withContinuedTasks<B extends ContinuedBureau>(
   }
 
   /** The task as its caller sees it, given its first run's own view. */
-  async function shown(own: TaskView): Promise<TaskView> {
-    // Only a run that finished can have been continued, or be held by the session alone.
-    if (own.status !== 'completed') return own;
+  async function shown(own: TaskView, record: TaskRecord): Promise<TaskView> {
+    // Only a run that finished can have been continued, whatever still waits in its view.
+    if (record.settled?.status !== 'completed') return own;
     const { standing, last } = await readChain(own.id, own.contextId);
     const { continuation } = standing;
     const working = {
@@ -178,7 +178,7 @@ export function withContinuedTasks<B extends ContinuedBureau>(
     const record = await runs.record(taskId);
     if (record === undefined) return own;
     if (continuesATask(record)) return undefined;
-    return record.a2aTask === undefined ? own : shown(own);
+    return record.a2aTask === undefined ? own : shown(own, record);
   }
 
   /** The task's record, ended as its last run ended, and not ended while it goes on. */
@@ -228,7 +228,8 @@ export function withContinuedTasks<B extends ContinuedBureau>(
   }
 
   async function runOf(taskId: string): Promise<string> {
-    return (await runIdsOf(taskId)).at(-1) ?? taskId;
+    const runIds = await runIdsOf(taskId);
+    return runIds.at(-1) ?? taskId;
   }
 
   /**
@@ -303,7 +304,7 @@ export function withContinuedTasks<B extends ContinuedBureau>(
         ...query,
         viewAs: async (view, record) => {
           if (continuesATask(record)) return undefined;
-          const seen = record.a2aTask === undefined ? view : await shown(view);
+          const seen = record.a2aTask === undefined ? view : await shown(view, record);
           return viewAs === undefined ? seen : viewAs(seen, record);
         },
       });
@@ -414,31 +415,52 @@ export function withContinuedTasks<B extends ContinuedBureau>(
       stopContinuations();
     };
     let since = options.since;
+    let reached = -1;
+    let unread = 0;
+    // A task of one run that has not ended has nothing to merge, so its events pass as they come.
+    let alone = false;
+    let merges = false;
+    const merge = (): void => {
+      merges = true;
+      alone = false;
+    };
     let reading = Promise.resolve();
+    const deliver = (event: DurableEventEnvelope): void => {
+      if (controller.signal.aborted || event.sequence <= reached) return;
+      since = event.cursor;
+      reached = event.sequence;
+      listener(event);
+    };
     const fail = (error: unknown): void => {
       if (controller.signal.aborted) return;
       stop();
       options.onClosed?.(error);
     };
+    const readOn = async (): Promise<void> => {
+      for (;;) {
+        if (controller.signal.aborted) return;
+        const page = await readEvents(taskId, {
+          ...(since === undefined ? {} : { since }),
+          limit: FOLLOW_PAGE_LIMIT,
+        });
+        if (!('events' in page)) return;
+        for (const event of page.events) deliver(event);
+        if (!page.hasMore) return;
+        since = page.nextCursor ?? since;
+      }
+    };
     const read = (): void => {
-      reading = reading.then(async () => {
-        for (;;) {
-          if (controller.signal.aborted) return;
-          const page = await readEvents(taskId, {
-            ...(since === undefined ? {} : { since }),
-            limit: FOLLOW_PAGE_LIMIT,
-          });
-          if (!('events' in page)) return;
-          for (const event of page.events) {
-            if (controller.signal.aborted) return;
-            listener(event);
-            since = event.cursor;
-          }
-          if (!page.hasMore) return;
-          since = page.nextCursor ?? since;
-        }
-      });
-      reading = reading.catch(fail);
+      unread += 1;
+      reading = reading
+        .then(readOn)
+        .catch(fail)
+        .finally(() => {
+          unread -= 1;
+        });
+    };
+    const passOn = async (gap: DurableEventEnvelope, earlier: Promise<void>): Promise<void> => {
+      await earlier;
+      if (!controller.signal.aborted) listener(gap);
     };
     const followed = new Set<string>();
     const followRuns = async (): Promise<void> => {
@@ -452,10 +474,12 @@ export function withContinuedTasks<B extends ContinuedBureau>(
         (event) => {
           // A gap is the feed's to report: the history it passed cannot be read again.
           if (event.kind === DURABLE_HISTORY_GAP_KIND) {
-            reading = reading.then(() => {
-              if (!controller.signal.aborted) listener(event);
-            });
-          } else read();
+            reading = passOn(event, reading);
+            return;
+          }
+          if (bearsSettlement(event)) merge();
+          if (alone && unread === 0) deliver(event);
+          else read();
         },
         {
           ...(since === undefined ? {} : { since }),
@@ -464,13 +488,18 @@ export function withContinuedTasks<B extends ContinuedBureau>(
         },
       );
     };
-    const stopContinuations = continuations!.onChanged(taskId, () => {
+    const stopContinuations = continuations.onChanged(taskId, () => {
+      merge();
       void followRuns().then(read, fail);
     });
     signal?.addEventListener('abort', stop, { once: true });
     if (signal?.aborted === true) stop();
     followRun(taskId);
-    void followRuns().catch(fail);
+    const followFromStart = async (): Promise<void> => {
+      const [, view] = await Promise.all([followRuns(), runs.get(taskId)]);
+      alone = !merges && followed.size === 1 && view !== undefined && !isTerminal(view.status);
+    };
+    void followFromStart().catch(fail);
     return {
       unsubscribe: stop,
       get closed() {
@@ -494,7 +523,9 @@ export function withContinuedTasks<B extends ContinuedBureau>(
         });
   // The Bureau's own start is found by the object that holds it.
   const start = tasks === undefined ? undefined : weftTaskStartOf(tasks);
-  if (start !== undefined && shownTasks !== undefined) rememberWeftTaskStart(shownTasks, start);
+  if (start !== undefined && shownTasks !== undefined) {
+    rememberWeftTaskStart(shownTasks as Pick<BureauTasks, 'start'>, start);
+  }
 
   const { surfaces, contexts } = bureau;
   const continuedTasks: ContinuedTasks = {
@@ -534,10 +565,9 @@ export function withContinuedTasks<B extends ContinuedBureau>(
       : {
           contexts: overlaid(contexts, {
             inputsDeliveredBy: async (taskId: string, contextId: string) => {
+              const runIds = await runIdsOf(taskId);
               const delivered = await Promise.all(
-                (await runIdsOf(taskId)).map((runId) =>
-                  contexts.inputsDeliveredBy!(runId, contextId),
-                ),
+                runIds.map((runId) => contexts.inputsDeliveredBy!(runId, contextId)),
               );
               return delivered.flat();
             },
@@ -567,16 +597,17 @@ function surfacesOfTasks(
   }
   return overlaid<InteractiveSurfaces>(surfaces, {
     async list(taskId, authorization) {
-      const held = await Promise.all(
-        (await runIdsOf(taskId)).map((runId) => surfaces.list(runId, authorization)),
-      );
+      const runIds = await runIdsOf(taskId);
+      const held = await Promise.all(runIds.map((runId) => surfaces.list(runId, authorization)));
       return held.flat();
     },
     snapshot: async (query, authorization) =>
       surfaces.snapshot({ ...query, taskId: await ownerOf(query, authorization) }, authorization),
     act: async (request, authorization) =>
       surfaces.act({ ...request, taskId: await ownerOf(request, authorization) }, authorization),
-    settleTask: async (taskId, status) =>
-      surfaces.settleTask((await runIdsOf(taskId)).at(-1) ?? taskId, status),
+    async settleTask(taskId, status) {
+      const runIds = await runIdsOf(taskId);
+      return surfaces.settleTask(runIds.at(-1) ?? taskId, status);
+    },
   });
 }

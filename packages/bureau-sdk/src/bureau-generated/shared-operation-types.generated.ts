@@ -217,80 +217,10 @@ export type SharedAdmissionSequenceAdmitte_e74023ec = {
     | 'canceled'
     | 'failed';
 };
-export type SharedAgeMillisecondsAgentName_3244363e = {
+export type SharedAgeMillisecondsAgentName_3ba38604 = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
-  readonly approval: {
-    readonly action:
-      | { readonly message?: string; readonly type: 'input' }
-      | {
-          readonly consequence?: string;
-          readonly expiresAt?: string;
-          readonly irreversible?: boolean;
-          readonly message?: string;
-          readonly operation:
-            | {
-                readonly command: string;
-                readonly filesTouched?: ReadonlyArray<string>;
-                readonly kind: 'command';
-              }
-            | { readonly filesTouched: ReadonlyArray<string>; readonly kind: 'file-write' }
-            | {
-                readonly diff: string;
-                readonly filesTouched?: ReadonlyArray<string>;
-                readonly kind: 'patch';
-              }
-            | { readonly filesTouched?: ReadonlyArray<string>; readonly kind: 'other' };
-          readonly risk: 'low' | 'medium' | 'high';
-          readonly type: 'approval';
-          readonly why?: string;
-        };
-    readonly arguments: unknown;
-    readonly callId: string;
-    readonly mayRemember?: boolean;
-    readonly policyPauseTier?: 'capability' | 'registry' | 'tool';
-    readonly reason?: string;
-    readonly toolName: string;
-  };
-  readonly caller?: { readonly chat?: true };
-  readonly effect?: {
-    readonly cents: number;
-    readonly currency: 'USD';
-    readonly kind: 'refund';
-    readonly orderId: string;
-    readonly refundId: string;
-    readonly status:
-      | 'admitted'
-      | 'submitting'
-      | 'provider-pending'
-      | 'succeeded'
-      | 'failed'
-      | 'needs-reconciliation';
-  };
-  readonly id: string;
-  readonly kind: 'tool-approval';
-  readonly requestedAt: number;
-  readonly resolution?: SharedAnswerDigestDecidedAtDec_5125760e;
-  readonly resolvedAt?: number;
-  readonly resolvedBy?: string;
-  readonly round: number;
-  readonly runId: string;
-  readonly sessionId: string;
-  readonly source: 'bureau';
-  readonly status:
-    | 'pending'
-    | 'approved'
-    | 'denied'
-    | 'rejected'
-    | 'expired'
-    | 'revoked'
-    | 'canceled'
-    | 'superseded';
-};
-export type SharedAgeMillisecondsAgentName_5cbdb584 = {
-  readonly ageMilliseconds: number;
-  readonly agentName?: string;
-  readonly caller?: { readonly chat?: true };
+  readonly caller?: SharedChatName_6255a979;
   readonly child?: {
     readonly action: 'command' | 'file-change';
     readonly changes?: ReadonlyArray<{ readonly diff: string; readonly path: string }>;
@@ -331,6 +261,76 @@ export type SharedAgeMillisecondsAgentName_5cbdb584 = {
     readonly stepTitle?: string;
     readonly title?: string;
   };
+};
+export type SharedAgeMillisecondsAgentName_cac15ac8 = {
+  readonly ageMilliseconds: number;
+  readonly agentName?: string;
+  readonly approval: {
+    readonly action:
+      | { readonly message?: string; readonly type: 'input' }
+      | {
+          readonly consequence?: string;
+          readonly expiresAt?: string;
+          readonly irreversible?: boolean;
+          readonly message?: string;
+          readonly operation:
+            | {
+                readonly command: string;
+                readonly filesTouched?: ReadonlyArray<string>;
+                readonly kind: 'command';
+              }
+            | { readonly filesTouched: ReadonlyArray<string>; readonly kind: 'file-write' }
+            | {
+                readonly diff: string;
+                readonly filesTouched?: ReadonlyArray<string>;
+                readonly kind: 'patch';
+              }
+            | { readonly filesTouched?: ReadonlyArray<string>; readonly kind: 'other' };
+          readonly risk: 'low' | 'medium' | 'high';
+          readonly type: 'approval';
+          readonly why?: string;
+        };
+    readonly arguments: unknown;
+    readonly callId: string;
+    readonly mayRemember?: boolean;
+    readonly policyPauseTier?: 'capability' | 'registry' | 'tool';
+    readonly reason?: string;
+    readonly toolName: string;
+  };
+  readonly caller?: SharedChatName_6255a979;
+  readonly effect?: {
+    readonly cents: number;
+    readonly currency: 'USD';
+    readonly kind: 'refund';
+    readonly orderId: string;
+    readonly refundId: string;
+    readonly status:
+      | 'admitted'
+      | 'submitting'
+      | 'provider-pending'
+      | 'succeeded'
+      | 'failed'
+      | 'needs-reconciliation';
+  };
+  readonly id: string;
+  readonly kind: 'tool-approval';
+  readonly requestedAt: number;
+  readonly resolution?: SharedAnswerDigestDecidedAtDec_5125760e;
+  readonly resolvedAt?: number;
+  readonly resolvedBy?: string;
+  readonly round: number;
+  readonly runId: string;
+  readonly sessionId: string;
+  readonly source: 'bureau';
+  readonly status:
+    | 'pending'
+    | 'approved'
+    | 'denied'
+    | 'rejected'
+    | 'expired'
+    | 'revoked'
+    | 'canceled'
+    | 'superseded';
 };
 export type SharedAgentDescriptionInputSch_992dc707 = {
   readonly agent?: string;
@@ -616,6 +616,7 @@ export type SharedChangedIdLegalHold_d1fe44b0 = {
   readonly id: string;
   readonly legalHold: 'held' | 'released';
 };
+type SharedChatName_6255a979 = { readonly chat?: true; readonly name?: string };
 type SharedChatRunWarn_cfc87b81 = {
   readonly chat?: number;
   readonly run: number;

@@ -9,7 +9,7 @@ import type { AuthenticatedPrincipal } from '@lostgradient/backchannel';
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import type { GenerateFunction } from '@lostgradient/operative';
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { afterEach, expect } from 'bun:test';
+import { expect } from 'bun:test';
 
 import type { AgentDefinitions } from '../agent-catalog.ts';
 import type { Bureau } from '../bureau-types/facade.ts';
@@ -33,11 +33,14 @@ export const CANCELED = 'TASK_STATE_CANCELED';
 export const COMPLETED = 'TASK_STATE_COMPLETED';
 export const FAILED = 'TASK_STATE_FAILED';
 
-/** What each test leaves open, closed after it in reverse order. */
+/**
+ * What each test leaves open, closed after it in reverse order by {@link cleanUp}, which each test
+ * file calls from its own `afterEach`: one registered here would belong to the first file alone.
+ */
 export const cleanups: Array<() => Promise<void> | void> = [];
-afterEach(async () => {
+export async function cleanUp(): Promise<void> {
   for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
-});
+}
 
 export const question = (signalName = 'which') => ({
   id: `ask-${signalName}`,
