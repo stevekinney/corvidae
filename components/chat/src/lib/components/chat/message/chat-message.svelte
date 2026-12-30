@@ -927,6 +927,22 @@
   }
 </script>
 
+{#snippet removeUnsent(className: string)}
+  {#if onRemoveQueued}
+    <!-- Takes back a message the agent does not have, queued or not sent: nothing kept is lost,
+         so it is not red. -->
+    <Button
+      type="button"
+      class={className}
+      size="xs"
+      variant="ghost-accent"
+      onclick={() => onRemoveQueued(message.id)}
+    >
+      Remove
+    </Button>
+  {/if}
+{/snippet}
+
 {#snippet transcriptLine()}
   <div
     class="chat-message-line"
@@ -966,17 +982,7 @@
               {#if onRetry && notSent?.retryNote}
                 <span class="chat-message-not-sent-note" id={retryNoteId}>{notSent.retryNote}</span>
               {/if}
-              {#if onRemoveQueued}
-                <Button
-                  type="button"
-                  class="chat-message-remove-not-sent"
-                  size="xs"
-                  variant="ghost-accent"
-                  onclick={() => onRemoveQueued(message.id)}
-                >
-                  Remove
-                </Button>
-              {/if}
+              {@render removeUnsent('chat-message-remove-not-sent')}
               {#if onRetry}
                 <Button
                   type="button"
@@ -1002,17 +1008,7 @@
       <span class="chat-message-not-sent-label" role="status">Not sent</span>
     {:else if isPending}
       <span class="chat-message-queued-label">Queued until the run is ready</span>
-      {#if onRemoveQueued}
-        <Button
-          type="button"
-          class="chat-message-remove-queued"
-          size="xs"
-          variant="ghost-accent"
-          onclick={() => onRemoveQueued(message.id)}
-        >
-          Remove
-        </Button>
-      {/if}
+      {@render removeUnsent('chat-message-remove-queued')}
     {:else if createdAtValue && formattedCreatedAt && !approvalOnlyTurn && !timeInNotice && !bareNarration}
       <time datetime={createdAtValue}><bdi>{formattedCreatedAt}</bdi></time>
     {/if}
