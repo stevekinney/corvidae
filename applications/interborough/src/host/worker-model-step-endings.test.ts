@@ -499,7 +499,8 @@ describe('each check before a step is sent', () => {
     const own = await pairedAt(world);
     const { calls } = await connected(world, own);
     const answers: unknown[] = [];
-    let cap: number | undefined = 64;
+    // No identifier in the request is likely to hold these digits.
+    let cap: number | undefined = 987_654_321;
     world.around(async (context, step) => {
       const answer = await step({ ...context, maximumTokens: cap });
       answers.push(answer.metadata?.['droppedParameters']);
@@ -509,7 +510,97 @@ describe('each check before a step is sent', () => {
     cap = undefined;
     await world.ending(await world.ask('Without one?'));
     expect(answers).toEqual([['maximumTokens'], undefined]);
-    expect(JSON.stringify(calls.map(({ task }) => task))).not.toContain('64');
+    expect(JSON.stringify(calls.map(({ task }) => task))).not.toContain('987654321');
+  });
+});
+
+/**
+ * A run is compared by its owner of record, and not by how it began (COR-3664). A member's key is
+ * that member. A key issued on a one-person install owns its runs itself, so they are somebody
+ * else's. A caller that needs no key there is the person at the computer.
+ */
+describe('a run that an API key or an A2A caller sets off', () => {
+  const NOT_PAIRED = "This Worker isn't paired.";
+  const exposed = { host: { a2aAgents: ['personal'] } };
+
+  async function post(world: ModelWorld, path: string, method: string, params: object, key = '') {
+    const { url } = world.host();
+    const response = await fetch(new URL(path, url), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'A2A-Version': '1.0',
+        ...(key === '' ? { origin: url.origin } : { 'x-api-key': key }),
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    });
+    const answered = (await response.json()) as { result?: Record<string, unknown> };
+    expect(answered).toHaveProperty('result');
+    return answered.result!;
+  }
+
+  /** A run of the agent that a caller with `key`, or with none, starts over A2A. */
+  async function sentOverA2A(world: ModelWorld, key?: string): Promise<string> {
+    const message = {
+      messageId: crypto.randomUUID(),
+      role: 'ROLE_USER',
+      parts: [{ text: 'Hello?' }],
+    };
+    const configuration = { returnImmediately: true };
+    const sent = await post(
+      world,
+      '/bureau/a2a/personal',
+      'SendMessage',
+      { message, configuration },
+      key,
+    );
+    return (sent['task'] as { id: string }).id;
+  }
+
+  const startedBy = (world: ModelWorld, run: string) =>
+    world.host().bureau.internals.runStarter(run);
+
+  test('without a key on a one-person install, it is the person’s and is answered', async () => {
+    const world = await opened(exposed);
+    const own = await pairedAt(world);
+    const { calls } = await connected(world, own);
+    const run = await sentOverA2A(world);
+    expect(await world.ending(run)).toEqual({ status: 'completed', content: 'Four.' });
+    expect(await startedBy(world, run)).toBe('a2a');
+    expect(calls).toHaveLength(1);
+  });
+
+  test('with a key issued on a one-person install, it is the key’s and is refused', async () => {
+    const world = await opened(exposed);
+    const own = await pairedAt(world);
+    const { calls } = await connected(world, own);
+    const issued = await post(world, '/host/api-keys/jsonrpc', 'api.keys.issue', {
+      subject: 'a2a',
+      label: 'A client',
+      scopes: ['bureau.assets:read', 'bureau.assets:write'],
+    });
+    const run = await sentOverA2A(world, issued['secret'] as string);
+    expect(await world.ending(run)).toEqual({ status: 'completed', error: NOT_PAIRED });
+    expect(await startedBy(world, run)).toBe('api-key');
+    expect(world.codes).toEqual(['worker-not-paired']);
+    expect(await tasksOf(world, run)).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  test('with a member’s key, it is that member’s: answered for who paired the Worker only', async () => {
+    const world = await opened({ ...exposed, solo: false });
+    const own = await pairedPeer(world, 'admin');
+    world.choose(own);
+    const { calls } = await connected(world, own);
+    const mine = await sentOverA2A(world, 'admin');
+    expect(await world.ending(mine)).toEqual({ status: 'completed', content: 'Four.' });
+    expect(await startedBy(world, mine)).toBe('api-key');
+    expect(calls).toHaveLength(1);
+
+    const theirs = await sentOverA2A(world, 'other-admin');
+    expect(await world.ending(theirs)).toEqual({ status: 'completed', error: NOT_PAIRED });
+    expect(world.codes).toEqual(['worker-not-paired']);
+    expect(calls).toHaveLength(1);
   });
 });
 
@@ -627,7 +718,8 @@ describe('a task whose time is over keeps nothing of its steps', () => {
       },
       { message: 'the child to be answered' },
     );
-    await world.ending(childRunId);
+    for (const run of [parent, childRunId])
+      expect(await world.ending(run)).toEqual({ status: 'completed', content: 'Four.' });
     world.clock.advance(PAST_RETENTION);
     await world.host().bureau.maintain();
     for (const run of [parent, childRunId]) expect(await stepOf(world, run)).toBeNull();
