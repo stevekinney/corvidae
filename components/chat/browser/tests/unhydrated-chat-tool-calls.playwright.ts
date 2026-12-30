@@ -300,8 +300,7 @@ async function pressAndListen(
       await rested();
     }
     await timeline.evaluate((element, place) => {
-      element.scrollTop =
-        place === 'top' ? 0 : element.scrollHeight - element.clientHeight - (place as number);
+      element.scrollTop = place === 'top' ? 0 : element.scrollHeight - element.clientHeight - place;
     }, from);
     await rested();
 
