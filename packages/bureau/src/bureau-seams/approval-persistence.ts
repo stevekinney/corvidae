@@ -149,8 +149,12 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     await runtime.sessionStore.update(sessionId, (session) => {
       settled = false;
       if (!session) return session;
+      // The write that settles a review also takes its approval out of those that wait. One that is
+      // still held there waits, whatever the mark says.
       const resolved = session.metadata['resolvedReviewIds'];
-      if (Array.isArray(resolved) && resolved.includes(reviewId)) {
+      const waiting = session.metadata['pendingApprovalOverrides'];
+      const held = isJsonObject(waiting) && Object.hasOwn(waiting, reviewId);
+      if (!held && Array.isArray(resolved) && resolved.includes(reviewId)) {
         settled = true;
         return undefined;
       }
