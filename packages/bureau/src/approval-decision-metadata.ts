@@ -29,6 +29,11 @@ export interface ApprovalDecisionRecord {
   /** The note the decider left with the decision, which the agent reads as the reason for a refusal. */
   readonly reason?: string;
   /**
+   * Present when `reason` is kept for people alone and the agent isn't given it, as in an A2A task,
+   * whose agent answers a remote caller. A row without it is one whose agent reads the note.
+   */
+  readonly noteWithheld?: true;
+  /**
    * The sentence the tool asked with ("Refund order 4471 for $42.00"), which the outcome replaces
    * along with the waiting row. Absent when the tool wrote none.
    */
@@ -95,6 +100,7 @@ export function approvalDecisionMetadata(
       decidedBy: record.decidedBy,
       decidedAt: record.decidedAt,
       ...(record.reason === undefined || record.reason === '' ? {} : { reason: record.reason }),
+      ...(record.noteWithheld === true ? { noteWithheld: true } : {}),
       ...(record.asked === undefined || record.asked === '' ? {} : { asked: record.asked }),
       ...(record.decisionSurface === undefined ? {} : { decisionSurface: record.decisionSurface }),
     },

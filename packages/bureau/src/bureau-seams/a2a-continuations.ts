@@ -84,9 +84,9 @@ export interface TaskContinuations {
    */
   lookAgain(): void;
   /** Whether a task is known here that is owed a run. */
-  owesRuns(): boolean;
+  readonly owesRuns: () => boolean;
   /** Notes the tasks of a stored session that are owed a run, for the next {@link lookAgain}. */
-  takeUp(session: Pick<AgentSession, 'id' | 'metadata'>): void;
+  readonly takeUp: (session: Pick<AgentSession, 'id' | 'metadata'>) => void;
   /** Takes up what a stopped process left on `session`. Called once per session, at boot. */
   restore(session: Pick<AgentSession, 'id' | 'metadata'>): void;
   /** Where `taskId` stands. */
@@ -534,7 +534,8 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       if (!held && latest?.state !== 'owed') {
         // A run that ended with nothing to follow has ended the task: that end stands. One that was
         // canceled while it was being started never began, and ends nothing.
-        const settled = (await core.tasks.record(lastRunId))?.settled;
+        const last = await core.tasks.record(lastRunId);
+        const settled = last?.settled;
         const neverBegan = latest?.state === 'starting' && settled?.status === 'canceled';
         if (settled !== undefined && !neverBegan) {
           canceled = false;

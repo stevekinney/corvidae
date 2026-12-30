@@ -627,7 +627,10 @@ export function createReviewResolution<D extends AgentDefinitions>(
     const ran = input.decision === 'approve' ? approvalRunTimes.get(review.id) : undefined;
     const outcome = {
       result: toolResult as unknown as JSONValue,
-      metadata: approvalOutcomeMetadata(undefined, ran, decisionRecordOf(review, input, reviewed)),
+      metadata: approvalOutcomeMetadata(undefined, ran, {
+        ...decisionRecordOf(review, input, reviewed),
+        ...(input.reason === undefined ? {} : { noteWithheld: true as const }),
+      }),
     };
     // The run's terminal save may still be landing, and the row is in it.
     await core.sessionPersistence.drain();

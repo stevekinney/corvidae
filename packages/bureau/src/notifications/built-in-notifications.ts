@@ -85,6 +85,8 @@ export interface BuiltInNotificationsOptions {
    * itself. `undefined` for a run whose own owner answers it.
    */
   readonly remoteApprovalOf?: ((runId: string) => Promise<RemoteApproval | undefined>) | undefined;
+  /** What an agent is called where a person reads it. Absent, a waiting review names it by its id. */
+  readonly agentDisplayName?: ((agentName: string) => string) | undefined;
 }
 
 /** See {@link BuiltInNotificationsOptions.remoteApprovalOf}. */
@@ -232,7 +234,7 @@ export function startBuiltInNotifications(
     if (remote !== undefined && remote.owner === undefined) return;
     const task = await options.tasks.get(runId);
     const agent = task?.agentName ?? null;
-    const who = agent ?? 'An agent';
+    const who = agent === null ? 'An agent' : (options.agentDisplayName?.(agent) ?? agent);
     // The subject is bounded like the key: a human wait on a long signal name carries its digest.
     const boundedId = boundedReviewId(
       reviewId,

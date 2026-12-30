@@ -217,10 +217,10 @@ export type SharedAdmissionSequenceAdmitte_e74023ec = {
     | 'canceled'
     | 'failed';
 };
-export type SharedAgeMillisecondsAgentName_3ba38604 = {
+export type SharedAgeMillisecondsAgentName_09431947 = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
-  readonly caller?: SharedChatName_6255a979;
+  readonly caller?: SharedChatEarlierDecisionName_8c6482ea;
   readonly child?: {
     readonly action: 'command' | 'file-change';
     readonly changes?: ReadonlyArray<{ readonly diff: string; readonly path: string }>;
@@ -262,7 +262,7 @@ export type SharedAgeMillisecondsAgentName_3ba38604 = {
     readonly title?: string;
   };
 };
-export type SharedAgeMillisecondsAgentName_cac15ac8 = {
+export type SharedAgeMillisecondsAgentName_fe11e12d = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
   readonly approval: {
@@ -297,7 +297,7 @@ export type SharedAgeMillisecondsAgentName_cac15ac8 = {
     readonly reason?: string;
     readonly toolName: string;
   };
-  readonly caller?: SharedChatName_6255a979;
+  readonly caller?: SharedChatEarlierDecisionName_8c6482ea;
   readonly effect?: {
     readonly cents: number;
     readonly currency: 'USD';
@@ -616,7 +616,15 @@ export type SharedChangedIdLegalHold_d1fe44b0 = {
   readonly id: string;
   readonly legalHold: 'held' | 'released';
 };
-type SharedChatName_6255a979 = { readonly chat?: true; readonly name?: string };
+type SharedChatEarlierDecisionName_8c6482ea = {
+  readonly chat?: true;
+  readonly earlierDecision?: {
+    readonly decidedAt: number;
+    readonly decision: 'approve' | 'deny' | 'reject';
+  };
+  readonly name?: string;
+  readonly task?: true;
+};
 type SharedChatRunWarn_cfc87b81 = {
   readonly chat?: number;
   readonly run: number;

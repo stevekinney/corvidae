@@ -30,6 +30,7 @@ import {
   heldAfterApproval,
   heldTask,
   INPUT_REQUIRED,
+  INTERRUPTED,
   type Json,
   message,
   nextHost,
@@ -151,12 +152,14 @@ describe('what the agent is shown', () => {
 
   it('is a denial, without the owner’s note', async () => {
     const rows: string[] = [];
+    const kept: string[] = [];
     const seen: Seen = [];
     const generate = chargesThenReports(seen);
     const served = await openServed({
       generate: async (context) => {
         // A row's metadata keeps the note for people, and no provider sends it.
         const said = context.conversation.getMessages();
+        kept.push(JSON.stringify(said.map(({ metadata }) => metadata)));
         rows.push(JSON.stringify(said.map(({ metadata: _kept, ...row }) => row)));
         return generate(context);
       },
@@ -175,6 +178,9 @@ describe('what the agent is shown', () => {
     await approvalOf(served.bureau, next.result.task.id);
     expect(rows).toHaveLength(3);
     expect(rows.join()).not.toContain('Private');
+    // The chat reads from the row that the agent wasn't given the note kept beside it.
+    expect(kept.at(-1)).toContain('Private');
+    expect(kept.at(-1)).toContain('"noteWithheld":true');
   });
 
   it('is that nobody answered in time', async () => {
@@ -345,8 +351,10 @@ describe('a host that stops', () => {
 
         expect(seen).toHaveLength(1);
         expect(textOf(task)).toBe(`It ended as ${seen[0]!.outcome}.`);
-        const expired = side === 'before' || settled === 'expired';
-        expect(JSON.stringify(seen).includes(EXPIRED)).toBe(expired);
+        // An answer whose outcome was not kept is not told as one that nobody gave.
+        const interrupted = side === 'before' && settled !== 'expired';
+        expect(JSON.stringify(seen).includes(INTERRUPTED)).toBe(interrupted);
+        expect(JSON.stringify(seen).includes(EXPIRED)).toBe(settled === 'expired');
         expect(await runsOf(next, contextId)).toHaveLength(2);
         // The call ran on the host that stopped, and never again.
         expect(next.world.charges).toEqual([]);

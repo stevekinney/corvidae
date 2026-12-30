@@ -140,7 +140,8 @@ describe('the end of a task that goes on after its approval', () => {
       await quietFor(200);
       expect(pushedEnds(fixture)).toEqual([state]);
       expect(states.filter((seen) => TERMINAL.includes(seen))).toEqual([state]);
-      expect((await call(fixture, 'GetTask', { id })).result.status.state).toBe(state);
+      const read = await call(fixture, 'GetTask', { id });
+      expect(read.result.status.state).toBe(state);
     });
   }
 
@@ -156,7 +157,8 @@ describe('the end of a task that goes on after its approval', () => {
     await quietFor(200);
     expect(pushedEnds(fixture)).toEqual([CANCELED]);
     expect(states.filter((seen) => TERMINAL.includes(seen))).toEqual([CANCELED]);
-    expect((await call(fixture, 'GetTask', { id })).result.status.state).toBe(CANCELED);
+    const read = await call(fixture, 'GetTask', { id });
+    expect(read.result.status.state).toBe(CANCELED);
   });
 
   it('is not told to a webhook that is added after it', async () => {

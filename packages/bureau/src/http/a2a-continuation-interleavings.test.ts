@@ -23,6 +23,7 @@ import {
   heldTask,
   HOUR,
   INPUT_REQUIRED,
+  INTERRUPTED,
   type Json,
   message,
   nextHost,
@@ -43,9 +44,6 @@ import {
 
 afterEach(cleanUp);
 
-const INTERRUPTED =
-  'The approval was answered, but the host stopped before the outcome was saved. The call may have run.';
-
 /** What the session keeps of the task's continuation. */
 async function keptOf(
   served: Parameters<typeof runsOf>[0],
@@ -54,6 +52,17 @@ async function keptOf(
 ): Promise<Json> {
   const session = await served.bureau.internals.sessionStore!.load(contextId);
   return (session?.metadata[TASK_CONTINUATIONS_METADATA_KEY] as Json)?.[id];
+}
+
+/** Waits until what the session keeps of the task is in `state`. */
+async function untilKept(state: string, ...of: Parameters<typeof keptOf>): Promise<void> {
+  await waitUntil(
+    async () => {
+      const kept = await keptOf(...of);
+      return kept?.state === state;
+    },
+    { message: `the task to be kept as ${state}` },
+  );
 }
 
 /** Lets a flow-control window pass when the test says so. */
@@ -77,9 +86,7 @@ describe('a start that something overtakes', () => {
     await held.reached;
     const second = await approvalOf(served.bureau, await nextRunOf(served, contextId, id));
     await settle(served, second.id, 'approved');
-    await waitUntil(async () => (await keptOf(served, contextId, id)).state === 'owed', {
-      message: 'the second intent',
-    });
+    await untilKept('owed', served, contextId, id);
     held.open();
 
     expect(textOf(await taskIn(served, id, COMPLETED))).toBe('Asked 2 times.');
@@ -260,9 +267,7 @@ describe('a host that stops while another is open', () => {
     });
     const { id, contextId, review } = await heldTask(first);
     await settle(first, review, 'approved');
-    await waitUntil(async () => (await keptOf(first, contextId, id))?.state === 'owed', {
-      message: 'the intent',
-    });
+    await untilKept('owed', first, contextId, id);
     store.leave();
     other.world.runtime.moveTo(60_000);
     await other.bureau.maintain();
@@ -392,9 +397,7 @@ describe('what a session keeps of its tasks', () => {
       },
     }));
     await served.bureau.maintain();
-    await waitUntil(async () => (await keptOf(served, contextId, id)).state === 'started', {
-      message: 'the intent to close',
-    });
+    await untilKept('started', served, contextId, id);
     expect(await stateOf(served, id)).toBe(FAILED);
     served.world.runtime.moveTo(3 * DAY);
     await served.bureau.maintain();

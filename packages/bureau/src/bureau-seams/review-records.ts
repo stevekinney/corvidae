@@ -512,6 +512,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
       ...decided,
       ...startedByField(await peers.runStarter(payload.runId)),
       ...(isChatOrigin(task?.origin) ? { inChat: true } : {}),
+      ...(task?.a2aTask === undefined ? {} : { a2aTask: task.a2aTask }),
     };
     if (await core.resolvedReviewStore.record(resolved)) return;
     // A record already held is the same decision replayed, unless another decision won the review.
@@ -1217,6 +1218,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
         ...(found.decisionSurface === undefined ? {} : { decisionSurface: found.decisionSurface }),
         ...startedByField(found.startedBy),
         ...(found.inChat === true ? { inChat: true } : {}),
+        ...(found.a2aTask === undefined ? {} : { a2aTask: found.a2aTask }),
       };
     };
     if (!core.auditTrailInstance) return recorded();
@@ -1265,6 +1267,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
         : { decisionSurface: decision.decisionSurface }),
       ...startedByField(own?.startedBy),
       ...(own?.inChat === true ? { inChat: true } : {}),
+      ...(own?.a2aTask === undefined ? {} : { a2aTask: own.a2aTask }),
     };
   }
 
@@ -1405,7 +1408,8 @@ export function createReviewRecords<D extends AgentDefinitions>(
   /**
    * Looks through the stored sessions for A2A tasks this process holds nothing of: a task owed a run
    * is taken up, and an approval that ran out is settled, whichever process it waited in. An approval
-   * under decision anywhere is left to whoever decides it.
+   * under decision anywhere is left to whoever decides it, and one of an agent this process has not
+   * is left to one that can go on with it.
    */
   async function sweepStoredTasks(now: number, expiryNow: number): Promise<number> {
     const { sessionStore } = runtime;
@@ -1417,6 +1421,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
         peers.takeUpOwedTasks(session);
         const waiting = session.metadata['pendingApprovalOverrides'];
         if (!isJsonObject(waiting)) continue;
+        if (!core.agentCatalog.find(session.agentName, { includeDisabled: true })) continue;
         for (const [id, held] of Object.entries(waiting)) {
           const approval = held as unknown as PendingToolApproval;
           const expiresAt = approval.approvalBinding?.expiresAt;

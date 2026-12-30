@@ -102,6 +102,7 @@ describe('startBuiltInNotifications', () => {
   function open(
     tasks: Record<string, TaskView> = {},
     remote?: { readonly owner: string | undefined; readonly callerName: string | undefined },
+    agentDisplayName?: (agentName: string) => string,
   ) {
     const listeners = new Set<(event: Event) => void>();
     const created: NotificationInput[] = [];
@@ -129,6 +130,7 @@ describe('startBuiltInNotifications', () => {
       tasks: { get: async (taskId) => tasks[taskId] },
       diagnose: (diagnostic) => diagnostics.push(diagnostic.message),
       ...(remote === undefined ? {} : { remoteApprovalOf: async () => remote }),
+      agentDisplayName,
     });
     const dispatch = (event: Event) => {
       for (const listener of listeners) listener(event);
@@ -168,6 +170,21 @@ describe('startBuiltInNotifications', () => {
       ]);
     });
   }
+
+  it('calls the agent of a waiting review what a person reads, and keeps its id in the subject', async () => {
+    const { running, dispatch, created } = open(
+      { 'run-1': task({ agentName: 'nightly-billing' }) },
+      { owner: 'local', callerName: undefined },
+      (agentName) => (agentName === 'nightly-billing' ? 'Billing' : agentName),
+    );
+    asked(dispatch);
+    await running.drain();
+    expect(created.map(({ title, subject }) => [title, subject?.agentName])).toEqual([
+      ['Billing needs your approval', 'nightly-billing'],
+      ['Billing needs your approval', 'nightly-billing'],
+      ['Billing has a question', 'nightly-billing'],
+    ]);
+  });
 
   it('writes only the question when nobody is told of a remote caller’s approvals', async () => {
     const { running, dispatch, created } = open(

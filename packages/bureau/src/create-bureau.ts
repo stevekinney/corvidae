@@ -439,6 +439,7 @@ import {
   type TaskContinuationPeers,
 } from './bureau-seams/a2a-continuations';
 import { createA2ACallerNames } from './a2a-caller-names';
+import { agentDisplayName } from './agent-display-name';
 import { createRunCreation, type RunCreationPeers } from './bureau-seams/run-creation';
 import { createShutdown, type ShutdownPeers } from './bureau-seams/shutdown';
 import { createDurableRecovery, type DurableRecoveryPeers } from './bureau-seams/durable-recovery';
@@ -4295,6 +4296,11 @@ async function constructBureau<const D extends AgentDefinitions>(
       const notified = await approvals?.notifiedOf(runId);
       if (notified === undefined) return undefined;
       return { owner: notified.owner, callerName: await a2aCallerNames.nameOf(runId) };
+    },
+    agentDisplayName: (agentName) => {
+      const listing = agentCatalog.list().find((listed) => listed.id === agentName);
+      if (listing === undefined) return agentName;
+      return agentDisplayName(listing, agentCatalog.find(agentName, { includeDisabled: true }));
     },
     onCreated: (notification) => {
       emitter.dispatch(new NotificationCreatedEvent(notification.id, notification.kind));

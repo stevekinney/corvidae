@@ -78,6 +78,7 @@ import {
   defineBureauEventsSubscriptionOperation,
 } from '../bureau-events-operation.ts';
 import { type AgentDefinitions, mediaCapabilitiesOf } from '../agent-catalog.ts';
+import { agentDisplayName } from '../agent-display-name.ts';
 import type { HiddenModel } from '../agent-models.ts';
 import { type WithheldAgentsHost, withholdingAgents } from './withheld-agents.ts';
 import { agentExamplesSchema } from '../agent-examples.ts';
@@ -1183,10 +1184,7 @@ function listedAgentsOf(
       {
         name: listing.id,
         kind: 'code',
-        // A plugin's `title` (COR-2233) is the label it gave the agent, ahead of the agent's own name.
-        displayName:
-          listing.title ??
-          (agent.name === '' || agent.name === '(agent)' ? listing.id : agent.name),
+        displayName: agentDisplayName(listing, agent),
         description: agent.description ?? null,
         definitionRevision: readGenerationProfile(agent as never).revision,
         a2a: isOptedIntoA2A(overrides, listing, a2aAgents),
@@ -1205,7 +1203,7 @@ function listedAgentsOf(
       {
         name: listing.id,
         kind: 'file',
-        displayName: listing.name,
+        displayName: agentDisplayName(listing, agent),
         description: listing.description,
         definitionRevision: readGenerationProfile(agent as never).revision,
         a2a: isOptedIntoA2A(overrides, listing, a2aAgents),
@@ -1490,6 +1488,10 @@ export function buildBureauHandlerHost(
     ...(bureau.internals.approvals === undefined ? {} : { approvals: bureau.internals.approvals }),
     runStarter: (runId) => bureau.internals.runStarter(runId),
     remoteCallerNameOf: async (runId) => bureau.internals.a2aCallerNames?.nameOf(runId),
+    a2aTaskOf: async (runId) => {
+      const record = await bureau.internals.taskRegistry.record(runId);
+      return record?.a2aTask;
+    },
     lapsedApprovalOf: (id) => bureau.internals.lapsedApprovalOf(id),
     isChatRun: async (runId) => {
       const record = await bureau.internals.taskRegistry.record(runId);

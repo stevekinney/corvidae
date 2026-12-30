@@ -366,6 +366,8 @@ export interface ReviewResolutionFields {
   startedBy?: RunStarter;
   /** Present when the decision's record says its run is a chat's (see {@link ResolvedReview.inChat}). */
   inChat?: true;
+  /** The A2A task its run belongs to, when the decision's record keeps it (see {@link ResolvedReview.a2aTask}). */
+  a2aTask?: string;
 }
 /**
  * A review once a person has decided it (COR-1828): the review as it was asked, who decided it,
@@ -411,6 +413,11 @@ export interface ResolvedReview {
   readonly startedBy?: RunStarter | undefined;
   /** Present when the review's run is a chat's, so it is still known once the run's record is gone. */
   readonly inChat?: true | undefined;
+  /**
+   * The id of the A2A task the review's run belongs to, by which a later request of the same task
+   * is known to be one. Absent for a run of no such task, and where the record doesn't say.
+   */
+  readonly a2aTask?: string | undefined;
 }
 /**
  * The reviews of a Bureau: the queue of parked runs awaiting a human decision, and the

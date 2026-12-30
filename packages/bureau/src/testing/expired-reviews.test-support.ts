@@ -746,6 +746,8 @@ export function settle(
 }
 
 export const EXPIRED = 'The approval expired before anyone answered it.';
+export const INTERRUPTED =
+  'The approval was answered, but the host stopped before the outcome was saved. The call may have run.';
 
 /** What one write changes, as text. */
 export function writtenBy(operations: readonly BatchOperation[]): string {

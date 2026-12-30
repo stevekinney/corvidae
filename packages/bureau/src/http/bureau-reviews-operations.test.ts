@@ -2189,8 +2189,15 @@ describe('the approvals of a run an API key began', () => {
           { ...callers, a2a: apiKey as AuthenticatedPrincipal },
           { publicUrl: 'http://localhost', a2aAgents: ['payer'] },
         );
-      const expected = callerName === undefined ? {} : { name: caller };
-      const readsAs = async (served: ReturnType<typeof serve>, id: string, status: string) => {
+      const byCaller = callerName === undefined ? {} : { name: caller };
+      // The task's own runs go on without the note; a child's answer goes back to the child.
+      const ofTask = { ...byCaller, task: true };
+      const readsAs = async (
+        served: ReturnType<typeof serve>,
+        id: string,
+        status: string,
+        expected: object = ofTask,
+      ) => {
         const read = await served.rpc('administrator', 'bureau.reviews.get', { id });
         expect(read.result).toMatchObject({ status });
         expect(read.result.caller).toEqual(expected);
@@ -2226,7 +2233,7 @@ describe('the approvals of a run an API key began', () => {
       const first = await approvalOf(bureau, task.id);
       const child = await askForChild(bureau, task.id);
       await readsAs(served, first.id, 'pending');
-      await readsAs(served, child.id, 'pending');
+      await readsAs(served, child.id, 'pending', byCaller);
 
       // The run that continues the task asks again, and its review finds the same caller.
       await served.rpc('administrator', 'bureau.reviews.resolve', {
@@ -2243,11 +2250,16 @@ describe('the approvals of a run an API key began', () => {
         'the run that continues the task never asked',
       );
       const second = bureau.reviews.list().find(({ runId }) => runId !== task.id)!;
-      await readsAs(served, second.id, 'pending');
+      // It is the call that was approved, so its review says it is a new request, over a restart too.
+      const again = {
+        ...ofTask,
+        earlierDecision: { decision: 'approve', decidedAt: expect.any(Number) },
+      };
+      await readsAs(served, second.id, 'pending', again);
 
       const restarted = await world.open();
       await approvalOf(restarted, second.runId);
-      await readsAs(serve(restarted), second.id, 'pending');
+      await readsAs(serve(restarted), second.id, 'pending', again);
     });
   }
 });

@@ -756,6 +756,13 @@ type ContinuationCommand =
   | { readonly path: 'answer'; readonly input: TasksRespondInput }
   | { readonly path: 'input'; readonly mode: 'queue' | 'steer'; readonly text: string };
 
+/** What a message to an existing task does to it, with no command when it stands for nothing. */
+interface Continuation {
+  readonly continued: TaskView;
+  readonly path: ContinuationCommand['path'];
+  readonly command: ContinuationCommand | undefined;
+}
+
 /**
  * The one place a continuation is validated: a malformed answer or input is refused here, before
  * the ledger is touched, so no handler downstream re-checks it.
@@ -1796,6 +1803,49 @@ export function createBureauA2ARequestHandler(
     return result;
   }
 
+  /**
+   * What a message to an existing task does to it: the task, the path it is admitted on and the
+   * command it stands for, which names the run an answer is for. A pending claim keeps its path and
+   * its answer. An expired command stands for nothing.
+   */
+  async function continuationOf(
+    message: Message,
+    owner: Owner,
+    activated: ReadonlySet<string>,
+    pending: A2ASendClaim | undefined,
+    expired: boolean,
+  ): Promise<Continuation> {
+    // Which run an answer is for is read before the question it answers, so an answer never names a
+    // run that asked later than the one it was checked against.
+    const answeredRun =
+      pending === undefined ? await bureau.continuedTasks?.runOf(message.taskId) : undefined;
+    const continued =
+      pending === undefined
+        ? await checkContinuation(message, owner)
+        : await ownTask(message.taskId, owner);
+    const path = pending?.path ?? (continued.status === 'input-required' ? 'answer' : 'input');
+    // COR-1920: a message to a task while a question that asks for a secret is open is judged
+    // here, before a surface admits an action, the send ledger digests the message, or the task's
+    // history records it.
+    await refuseSecretAnswer(bureau, continued, message);
+    // An A2UI action on one of the task's surfaces is admitted by the surface store first; the
+    // answer it stands for then travels the same path as any other answer.
+    const answerOwed =
+      path === 'answer'
+        ? await answerOwedOf(pending?.answer, expired, () =>
+            surfaceAnswerOf({ bureau, message, view: continued, activated }),
+          )
+        : undefined;
+    if (answerOwed === undefined && expired) return { continued, path, command: undefined };
+    const command: ContinuationCommand =
+      answerOwed === undefined
+        ? parseContinuation(message, path, continued, await formsOf(bureau, continued), inputModes)
+        : { path: 'answer', input: answerOwed };
+    if (command.path !== 'answer' || answeredRun === undefined) return { continued, path, command };
+    const input = { ...command.input, taskId: answeredRun };
+    return { continued, path, command: { path: 'answer', input } };
+  }
+
   async function admitUnfenced(
     params: SendMessageRequest,
     context: ServerCallContext | undefined,
@@ -1907,49 +1957,9 @@ export function createBureauA2ARequestHandler(
         `This agent answers only in ${answers.join(', ')}, which acceptedOutputModes excludes.`,
       );
     }
-    // Which run an answer is for is read before the question it answers, so an answer never names a
-    // run that asked later than the one it was checked against.
-    const answeredRun =
-      continuing && pending === undefined
-        ? await bureau.continuedTasks?.runOf(message.taskId)
-        : undefined;
-    const continued = !continuing
-      ? undefined
-      : pending === undefined
-        ? await checkContinuation(message, owner)
-        : await ownTask(message.taskId, owner);
-    const path: 'answer' | 'input' | undefined =
-      continued === undefined
-        ? undefined
-        : (pending?.path ?? (continued.status === 'input-required' ? 'answer' : 'input'));
-    // COR-1920: a message to a task while a question that asks for a secret is open is judged
-    // here, before a surface admits an action, the send ledger digests the message, or the task's
-    // history records it.
-    await refuseSecretAnswer(bureau, continued, message);
-    // An A2UI action on one of the task's surfaces is admitted by the surface store first; the
-    // answer it stands for then travels the same path as any other answer.
-    const answerOwed =
-      continued === undefined || path !== 'answer'
-        ? undefined
-        : await answerOwedOf(pending?.answer, expiredBeforeAdmission, () =>
-            surfaceAnswerOf({ bureau, message, view: continued, activated }),
-          );
-    const parsed: ContinuationCommand | undefined =
-      answerOwed !== undefined
-        ? { path: 'answer', input: answerOwed }
-        : continued === undefined || path === undefined || expiredBeforeAdmission
-          ? undefined
-          : parseContinuation(
-              message,
-              path,
-              continued,
-              await formsOf(bureau, continued),
-              inputModes,
-            );
-    const command: ContinuationCommand | undefined =
-      parsed?.path === 'answer' && answeredRun !== undefined
-        ? { path: 'answer', input: { ...parsed.input, taskId: answeredRun } }
-        : parsed;
+    const { continued, path, command }: Partial<Continuation> = continuing
+      ? await continuationOf(message, owner, activated, pending, expiredBeforeAdmission)
+      : {};
     // The message's parts, read and authorized before anything is admitted. An answer to a wait
     // reads no file, so only a new task and input to a working task plan any.
     const inboundContextOfCaller = inboundContext(user.principal, owner);

@@ -981,7 +981,8 @@ export function createResume(context: ResumeContext) {
     const approvals = [...reviews.values()].filter((review) => review.kind === 'tool-approval');
     const decidedRunId = approvals[0]!.runId;
     const { taskRegistry, taskContinuations } = bureau.internals;
-    const a2aTask = (await taskRegistry.record(decidedRunId))?.a2aTask;
+    const decidedRun = await taskRegistry.record(decidedRunId);
+    const a2aTask = decidedRun?.a2aTask;
     if (a2aTask !== undefined && taskContinuations !== undefined) {
       const next = await taskContinuations.runAfter(request.threadId, a2aTask, decidedRunId);
       if (next === undefined) throw new Error('The run that continues the task has not started.');

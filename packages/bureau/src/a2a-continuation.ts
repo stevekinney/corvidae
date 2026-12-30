@@ -69,10 +69,7 @@ function outcomesOf(value: JSONValue | undefined): Record<string, UnplacedOutcom
     if (!isJsonObject(entry) || !isJsonObject(entry['metadata'])) continue;
     const { result, metadata, runId } = entry;
     if (result === undefined) continue;
-    outcomes.push([
-      callId,
-      { ...(typeof runId === 'string' ? { runId } : {}), result, metadata: metadata as Metadata },
-    ]);
+    outcomes.push([callId, { ...(typeof runId === 'string' ? { runId } : {}), result, metadata }]);
   }
   return Object.fromEntries(outcomes);
 }

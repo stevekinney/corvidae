@@ -91,7 +91,20 @@ export const reviewsOutputSchemas = {
           },
           caller: {
             additionalProperties: false,
-            properties: { chat: { const: true, type: 'boolean' }, name: { type: 'string' } },
+            properties: {
+              chat: { const: true, type: 'boolean' },
+              earlierDecision: {
+                additionalProperties: false,
+                properties: {
+                  decidedAt: { type: 'number' },
+                  decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
+                },
+                required: ['decision', 'decidedAt'],
+                type: 'object',
+              },
+              name: { type: 'string' },
+              task: { const: true, type: 'boolean' },
+            },
             type: 'object',
           },
           effect: {
@@ -176,7 +189,20 @@ export const reviewsOutputSchemas = {
           agentName: { type: 'string' },
           caller: {
             additionalProperties: false,
-            properties: { chat: { const: true, type: 'boolean' }, name: { type: 'string' } },
+            properties: {
+              chat: { const: true, type: 'boolean' },
+              earlierDecision: {
+                additionalProperties: false,
+                properties: {
+                  decidedAt: { type: 'number' },
+                  decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
+                },
+                required: ['decision', 'decidedAt'],
+                type: 'object',
+              },
+              name: { type: 'string' },
+              task: { const: true, type: 'boolean' },
+            },
             type: 'object',
           },
           child: {
@@ -387,7 +413,20 @@ export const reviewsOutputSchemas = {
                 },
                 caller: {
                   additionalProperties: false,
-                  properties: { chat: { const: true, type: 'boolean' }, name: { type: 'string' } },
+                  properties: {
+                    chat: { const: true, type: 'boolean' },
+                    earlierDecision: {
+                      additionalProperties: false,
+                      properties: {
+                        decidedAt: { type: 'number' },
+                        decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
+                      },
+                      required: ['decision', 'decidedAt'],
+                      type: 'object',
+                    },
+                    name: { type: 'string' },
+                    task: { const: true, type: 'boolean' },
+                  },
                   type: 'object',
                 },
                 effect: {
@@ -472,7 +511,20 @@ export const reviewsOutputSchemas = {
                 agentName: { type: 'string' },
                 caller: {
                   additionalProperties: false,
-                  properties: { chat: { const: true, type: 'boolean' }, name: { type: 'string' } },
+                  properties: {
+                    chat: { const: true, type: 'boolean' },
+                    earlierDecision: {
+                      additionalProperties: false,
+                      properties: {
+                        decidedAt: { type: 'number' },
+                        decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
+                      },
+                      required: ['decision', 'decidedAt'],
+                      type: 'object',
+                    },
+                    name: { type: 'string' },
+                    task: { const: true, type: 'boolean' },
+                  },
                   type: 'object',
                 },
                 child: {
@@ -768,7 +820,20 @@ export const reviewsOutputSchemas = {
                 },
                 caller: {
                   additionalProperties: false,
-                  properties: { chat: { const: true, type: 'boolean' }, name: { type: 'string' } },
+                  properties: {
+                    chat: { const: true, type: 'boolean' },
+                    earlierDecision: {
+                      additionalProperties: false,
+                      properties: {
+                        decidedAt: { type: 'number' },
+                        decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
+                      },
+                      required: ['decision', 'decidedAt'],
+                      type: 'object',
+                    },
+                    name: { type: 'string' },
+                    task: { const: true, type: 'boolean' },
+                  },
                   type: 'object',
                 },
                 effect: {
@@ -852,7 +917,20 @@ export const reviewsOutputSchemas = {
                 agentName: { type: 'string' },
                 caller: {
                   additionalProperties: false,
-                  properties: { chat: { const: true, type: 'boolean' }, name: { type: 'string' } },
+                  properties: {
+                    chat: { const: true, type: 'boolean' },
+                    earlierDecision: {
+                      additionalProperties: false,
+                      properties: {
+                        decidedAt: { type: 'number' },
+                        decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
+                      },
+                      required: ['decision', 'decidedAt'],
+                      type: 'object',
+                    },
+                    name: { type: 'string' },
+                    task: { const: true, type: 'boolean' },
+                  },
                   type: 'object',
                 },
                 child: {
