@@ -494,7 +494,8 @@ async function play(seed: number, script?: readonly string[]) {
       const id = page.conversation.ids.find(
         (candidate) => page.conversation.messages[candidate]?.content === receipt.text,
       );
-      if (id !== undefined && !bureau.rows.some((row) => row.id === id))
+      // The Bureau holds one input for one id, however often it is sent.
+      if (id !== undefined && !bureau.rows.concat(bureau.held).some((row) => row.id === id))
         bureau.held.push({ id, role: 'user', content: receipt.text });
     }
     bureau.receipts.splice(bureau.receipts.indexOf(receipt), 1);
