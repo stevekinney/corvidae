@@ -475,10 +475,11 @@ async function play(seed: number, script?: readonly string[]) {
         () => page.adapter.retryMessage?.(rowOf('Start')).catch(() => undefined),
       ]);
       choices.push(['lose starts', () => (bureau.losesStarts = true)]);
-      choices.push([
-        'retry msg-9',
-        () => page.adapter.retryMessage?.(rowOf('msg-9')).catch(() => undefined),
-      ]);
+      for (const text of ['msg-0', 'msg-9'])
+        choices.push([
+          `retry ${text}`,
+          () => void page.adapter.retryMessage?.(rowOf(text)).catch(() => undefined),
+        ]);
       for (const text of ['msg-0', 'msg-9'])
         choices.push([
           `remove ${text}`,
@@ -540,6 +541,8 @@ async function play(seed: number, script?: readonly string[]) {
 
   // An error the person is shown before anything else puts the page right counts too.
   const refusalAtRest = page.failure === REFUSAL;
+  // Read before the settle, whose reconnect clears whatever the page was saying.
+  const failureAtRest = page.failure;
 
   const threadAtRest = bureau.rows.map((row) => String(row['content']));
   const joinsAtRest = bureau.joins;
@@ -589,6 +592,7 @@ async function play(seed: number, script?: readonly string[]) {
     unstarted: bureau.unstarted,
     refusalShown: refusalAtRest || page.failure === REFUSAL,
     refused: bureau.refused,
+    failureAtRest,
     // An alert about a send with no row left marked not sent. The agent's own failure stays.
     strayAlert:
       page.failure !== undefined &&
@@ -864,6 +868,28 @@ describe('messages sent during a run, in random orders with faults', () => {
   test.each(AROUND_A_STOP)('end right: %s', async (_name, script, atRest) => {
     const result = await play(1, script.split(', '));
     expect(result.atRest.filter((row) => row.startsWith('msg'))).toEqual(atRest);
+    expect(wrongIn(result)).toBeUndefined();
+  });
+
+  test('raise the alert of a lost receipt while its row reads not sent', async () => {
+    const result = await play(1, 'send ~3, lost msg-0 ~3'.split(', '));
+    expect(result.failureAtRest).toBeDefined();
+  });
+
+  test.each([
+    ['the run takes it', 'send ~3, lost msg-0 ~3, step ~3'],
+    ['Retry sends it again', 'send ~3, lost msg-0 ~3, retry msg-0 ~3'],
+    ['Remove takes it away', 'send ~3, offline msg-0 ~3, remove msg-0 ~3'],
+  ])('take the alert of a lost receipt down once %s', async (_name, script) => {
+    const result = await play(1, script.split(', '));
+    expect(result.failureAtRest).toBeUndefined();
+  });
+
+  test('remove a message held through a rejoin that found the run still going', async () => {
+    const script = `${REJOIN_OUT}, next ~3, answer rejoin ~40, remove msg-9 ~5`;
+    const result = await play(1, script.split(', '));
+    expect(result.atRest.join()).not.toContain('msg-9');
+    expect(result.threadAtRest).not.toContain('msg-9');
     expect(wrongIn(result)).toBeUndefined();
   });
 

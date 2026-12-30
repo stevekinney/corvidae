@@ -380,6 +380,25 @@ test.describe('a follow-up sent while the run is going', () => {
     await expect(conversation(page).getByText(FIRST_REPLY)).toHaveCount(2);
     await expect(conversation(page).getByText('Also this')).toHaveCount(1);
   });
+
+  test('is removed by keyboard, leaving focus in the composer', async ({ page, request }) => {
+    const threadId = await idleBarrierSession(request, BARRIER, 'removed');
+    await page.goto(`/chats/${threadId}`);
+    await send(page, 'Start the work');
+    await expectWaiting(request, 1);
+    await sendFollowUp(page, 'Also this');
+    await page.getByRole('button', { name: /stop/i }).click();
+
+    await page.getByRole('button', { name: 'Not sent: details' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.getByRole('button', { name: 'Remove', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect(conversation(page).getByText('Also this')).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Message' })).toBeFocused();
+  });
 });
 
 test.describe('leaving a chat while its run is going', () => {

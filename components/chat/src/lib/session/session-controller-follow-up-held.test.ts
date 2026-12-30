@@ -137,6 +137,41 @@ describe('a message held until the host is ready', () => {
   });
 });
 
+describe('a turn of its own that did not go out', () => {
+  async function failedTurn(answer: 'retracted' | 'delivered') {
+    const harness = createHarness({
+      retractRunInput: async () => answer,
+      turns: [
+        () => {
+          throw new TypeError('offline');
+        },
+      ],
+    });
+    await harness.controller.adapter
+      .sendMessage({ role: 'user', content: WORDS }, [])
+      .catch(() => undefined);
+    const id = harness
+      .conversation()
+      .ids.find((candidate) => harness.conversation().messages[candidate]?.content === WORDS)!;
+    expect(deliveryStatus(harness.conversation(), WORDS)).toBe('failed');
+    await harness.controller.adapter.removeRunInput!(id);
+    return harness;
+  }
+
+  test('is removed', async () => {
+    const harness = await failedTurn('retracted');
+
+    expect(harness.rowNamed(WORDS)).toBeUndefined();
+  });
+
+  test('stays, as sent, when the host says it has it', async () => {
+    const harness = await failedTurn('delivered');
+
+    expect(harness.rowNamed(WORDS)).toBeDefined();
+    expect(deliveryStatus(harness.conversation(), WORDS)).toBeUndefined();
+  });
+});
+
 describe('a turn stopped before the host heard of it', () => {
   async function stopped() {
     const page = heldHarness();

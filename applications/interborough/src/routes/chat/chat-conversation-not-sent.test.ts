@@ -101,6 +101,9 @@ describe('a message that reads Not sent', () => {
 
     expect(alert()).toBe(false);
     expect(page()).not.toContain('session-1 is busy');
+    await openNotSent(view);
+    await fireEvent.click(view.getByRole('button', { name: 'Remove' }));
+    await waitUntil(() => rows() === 0, { message: 'the row is gone' });
   });
 
   test('has Remove before Retry, opens on Retry, and goes, leaving focus in the composer', async () => {

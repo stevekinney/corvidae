@@ -254,7 +254,9 @@ export type ChatSessionControllerOptions = {
   sendRunInput?: ChatSessionRunInput;
   /**
    * Takes back a follow-up the host accepted and its run has not taken (the
-   * Remove on a queued row). Providing it, beside `sendRunInput`, makes the
+   * Remove on a queued row). It is also asked about a message that reads "Not
+   * sent" when the person removes it, a failed turn's own included, where
+   * `delivered` keeps the row. Providing it, beside `sendRunInput`, makes the
    * controller's adapter expose `ChatAdapter.removeRunInput`, and changes what
    * acceptance means: an accepted follow-up stays queued (pending) until the run
    * takes it, which the host reports with

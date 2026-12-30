@@ -638,6 +638,8 @@ export class ChatSessionState {
         if (held !== undefined) this.#followUpIds.add(held);
         // Removed or retried while it waited.
         const taken = () => held !== undefined && !this.controller.isHeld(held);
+        // The row to mark if this fails: the one above, or one drawn for a turn found going.
+        let row = held;
         try {
           await this.#attachment;
           if (taken()) return;
@@ -654,7 +656,7 @@ export class ChatSessionState {
           if (options.closed?.() === true) throw new Error(CHAT_COPY.gone.title);
           // A turn that began while this waited would refuse the message, and the composer has
           // already let go of it: it takes a row, and goes to that turn as input.
-          let row = held !== undefined && this.controller.isHeld(held) ? held : undefined;
+          row = held !== undefined && this.controller.isHeld(held) ? held : undefined;
           if (row === undefined && this.streaming) {
             row = this.controller.holdMessage(outgoing, attachments);
             if (row !== undefined) this.#followUpIds.add(row);
@@ -671,7 +673,7 @@ export class ChatSessionState {
             this.#activeTurn = turn.catch(() => undefined);
           await turn;
         } catch (error) {
-          if (held !== undefined) this.controller.failHeld(held);
+          if (row !== undefined) this.controller.failHeld(row);
           throw error;
         }
       },
