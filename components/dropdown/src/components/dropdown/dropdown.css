@@ -400,9 +400,8 @@
 
     /* The disabled colour is forced away, which left a disabled item looking like any other, and a
        disabled link looking followable. */
-    .cinder-dropdown-item[data-disabled],
-    .cinder-dropdown-item[data-cinder-variant='danger'][data-disabled],
-    .cinder-dropdown-item[data-disabled] .cinder-dropdown-item__reason {
+    .cinder-dropdown-item[data-cinder-variant][data-disabled],
+    .cinder-dropdown-item[data-cinder-variant][data-disabled] .cinder-dropdown-item__reason {
       color: GrayText;
     }
   }
