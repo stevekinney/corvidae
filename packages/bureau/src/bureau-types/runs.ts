@@ -1,6 +1,7 @@
 import type { LivenessSnapshot, TokenUsage } from '@lostgradient/operative';
 import type { ToolRequestContext } from 'armorer';
 import type { ConversationHistory, Message, MultiModalContent } from 'conversationalist';
+import type { RunStarter } from '../run-starter';
 
 export interface RunSummary {
   id: string;
@@ -154,6 +155,8 @@ export interface CreateRunRequest {
    * session that does not exist (`BureauError` `NOT_FOUND`).
    */
   principal?: string;
+  /** How the run is started, when a person does not start it ({@link RunStarter}). */
+  startedBy?: RunStarter | undefined;
   /** Authenticated, request-scoped authority forwarded to Armorer tool execution. */
   requestContext?: ToolRequestContext | undefined;
   /**

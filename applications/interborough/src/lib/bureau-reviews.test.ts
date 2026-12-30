@@ -4,6 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import type { Fetcher } from './bureau-client.ts';
 import { humanWaitFixture, toolApprovalFixture } from './bureau-fixtures.test-support.ts';
 import {
+  expiredAt,
   getBureauReview,
   isReviewNoLongerWaiting,
   isReviewRoundChanged,
@@ -171,6 +172,32 @@ describe('the Bureau’s review operations', () => {
     expect(isReviewNoLongerWaiting(conflict('REVIEW_ROUND_CHANGED: now at round 3'))).toBe(false);
     expect(isReviewNoLongerWaiting(conflict('Another resolver won.'))).toBe(false);
     expect(isReviewNoLongerWaiting(new Error('REVIEW_ALREADY_RESOLVED: x'))).toBe(false);
+  });
+});
+
+describe('when an approval expired', () => {
+  const DEADLINE = Date.parse('2026-11-04T18:00:00.000Z');
+  const NOW = DEADLINE + 600_000;
+  const expired = (decidedAt: number, expiresAt = new Date(DEADLINE).toISOString()) => {
+    const { approval } = toolApprovalFixture();
+    return toolApprovalFixture({
+      status: 'expired',
+      approval: {
+        ...approval,
+        action: { ...approval.action, type: 'approval', expiresAt },
+      } as never,
+      resolution: { decidedBy: 'system:expiry', decidedAt },
+    });
+  };
+
+  test('is its deadline, before and after the Bureau records it', () => {
+    expect(expiredAt(expired(DEADLINE), NOW)).toBe(DEADLINE);
+    expect(expiredAt(expired(DEADLINE + 300_000), NOW)).toBe(DEADLINE);
+  });
+
+  test('is never after the record of it, for a deadline of another clock', () => {
+    const ahead = expired(DEADLINE, '2999-01-01T00:00:00.000Z');
+    expect(expiredAt(ahead, NOW)).toBe(DEADLINE);
   });
 });
 

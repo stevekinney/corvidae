@@ -117,7 +117,7 @@ describe('summarizeInput', () => {
 describe('describeExpiry', () => {
   test('says when the approval expired, with the time zone, in one sentence', () => {
     expect(describeExpiry(Date.parse('2026-11-02T10:15:00.000Z'))).toMatch(
-      /^This approval expired at 10:15\u00a0AM \w+, the time its request set\.$/,
+      /^This approval expired at 10:15\u00a0AM \w+\.$/,
     );
   });
 });

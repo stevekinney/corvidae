@@ -86,6 +86,7 @@ import {
   type ScheduleSpec,
   type ScheduleSummary,
   type ScheduleTransitionOptions,
+  type ScheduleTriggerOptions,
   type ScheduleTriggerResult,
   type ScheduleUnskipOptions,
   type ScheduleUpdateOptions,
@@ -2849,7 +2850,7 @@ export class Engine<
    * the running one, or is skipped, and the result says which. The run is not an occurrence of the
    * cadence, so `nextFireAt`, `lastFireAt` and `revision` stay as they are, and the run's schedule
    * metadata (`WorkflowServicesResolverScheduleInfo`) is `manual: true` with no `occurrence`. A paused
-   * schedule can be run; a cancelled one rejects.
+   * schedule can be run; a cancelled one rejects. `options.tags` are tags the run starts with.
    *
    * @example
    * ```ts
@@ -2863,7 +2864,10 @@ export class Engine<
    * engine[Symbol.dispose]();
    * ```
    */
-  async triggerSchedule(scheduleId: string): Promise<ScheduleTriggerResult> {
+  async triggerSchedule(
+    scheduleId: string,
+    options?: ScheduleTriggerOptions,
+  ): Promise<ScheduleTriggerResult> {
     const internals = getInternals(this);
     assertLeaseHeldForEngineWork(internals);
     if (!isWorkflowCatalogReady(this as unknown as Engine)) {
@@ -2873,6 +2877,7 @@ export class Engine<
       internals,
       scheduleId,
       createScheduleCallbacksForEngine(this),
+      options,
     );
   }
   /**

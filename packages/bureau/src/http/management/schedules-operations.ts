@@ -62,6 +62,7 @@ import type { BureauWorkflows, WorkflowScheduleBlocker } from '../../workflow-ru
 import type { BureauScope } from '../bureau-scopes.ts';
 import { hostPanelUriOfCall } from '../host-panel-operations.ts';
 import { type BureauOwnershipHost, ownerOfPrincipal } from '../owner-predicate.ts';
+import { type RunStarter, type SaysHowRunsBegin, starterOf } from '../../run-starter.ts';
 import type { BureauAgentVisibilityHost } from './deployment-operations.ts';
 import { mayAccessWorkflows } from './workflows-operations.ts';
 import {
@@ -78,24 +79,27 @@ export type BureauSchedulesOperationHost = BureauOwnershipHost &
   BureauAgentVisibilityHost & {
     /** The workflows a schedule may run, judged as `bureau.workflows.start` judges them. */
     readonly workflows: BureauWorkflows | undefined;
-    readonly schedules: Pick<
-      BureauSchedules,
-      | 'create'
-      | 'createWorkflow'
-      | 'get'
-      | 'list'
-      | 'pause'
-      | 'resume'
-      | 'cancel'
-      | 'update'
-      | 'skipNext'
-      | 'unskip'
-      | 'runNow'
-      | 'missed'
-      | 'agentName'
-      | 'inputPreview'
-      | 'continuesChat'
-      | 'blocker'
+    readonly schedules: SaysHowRunsBegin<
+      Pick<
+        BureauSchedules,
+        | 'create'
+        | 'createWorkflow'
+        | 'get'
+        | 'list'
+        | 'pause'
+        | 'resume'
+        | 'cancel'
+        | 'update'
+        | 'skipNext'
+        | 'unskip'
+        | 'runNow'
+        | 'missed'
+        | 'agentName'
+        | 'inputPreview'
+        | 'continuesChat'
+        | 'blocker'
+      >,
+      'create' | 'createWorkflow' | 'resume' | 'update' | 'unskip' | 'runNow'
     > & {
       /** The owner of record of a schedule, or `undefined` when it is not a Bureau schedule. */
       readonly owner: (scheduleId: string) => Promise<string | undefined>;
@@ -680,7 +684,7 @@ export const schedulesCreateOperation = defineOperation<
     }
     refuseMixedTarget(input, ['input', 'sessionId', 'continueChat']);
     // The entry of `schedule.created` names who asked, and the host panel they asked through.
-    const createdBy = { actor: actorOf(principal) };
+    const createdBy = { actor: actorOf(principal), startedBy: starterOf(principal) };
     if (input.workflowType !== undefined) {
       workflowsForSchedule(host, principal, input.workflowType);
       assertKnownTimeZone(input.timeZone);
@@ -768,6 +772,7 @@ function defineGuardedWrite(
     guard: {
       readonly expectedRevision: number | undefined;
       readonly actor: ScheduleActor | undefined;
+      readonly startedBy: RunStarter | undefined;
     },
   ) => Promise<true | undefined>,
 ) {
@@ -798,6 +803,7 @@ function defineGuardedWrite(
         const done = await run(host.schedules, input.scheduleId, {
           expectedRevision: input.expectedRevision,
           actor: actorOf(principal),
+          startedBy: starterOf(principal),
         });
         if (done === undefined) throw unsupported();
       } catch (error) {
@@ -972,7 +978,7 @@ export const schedulesUnskipOperation = defineOperation<
   authorize: authorizeWorkspaceOperation('bureau.schedules.unskip'),
   mcpExposable: false,
   summary: 'Take back the skip of an upcoming fire of a schedule',
-  description: `Takes back the skip of one upcoming fire of a schedule: \`occurrence\`, one of the view’s \`skippedOccurrences\`, starts a task after all. Like a skip it leaves the schedule’s \`revision\` as it is, and an upcoming fire that is not skipped changes nothing. A fire that has already passed cannot be taken back and is a \`Conflict\` (\`data.reason\` \`occurrence-not-next\`), and a cancelled schedule is a \`Conflict\` (\`data.reason\` \`schedule-not-active\`). An \`occurrence\` that is not an ISO 8601 instant, or is before 1970, is \`InvalidParams\`. ${STALE_NOTE}`,
+  description: `Takes back the skip of one upcoming fire of a schedule: \`occurrence\`, one of the view’s \`skippedOccurrences\`, starts a task after all. Like a skip it leaves the schedule’s \`revision\` as it is, except the first with an API key, which records on the schedule that a key set its runs, and an upcoming fire that is not skipped changes nothing. A fire that has already passed cannot be taken back and is a \`Conflict\` (\`data.reason\` \`occurrence-not-next\`), and a cancelled schedule is a \`Conflict\` (\`data.reason\` \`schedule-not-active\`). An \`occurrence\` that is not an ISO 8601 instant, or is before 1970, is \`InvalidParams\`. ${STALE_NOTE}`,
   destructive: true,
   tags: ['Schedules'],
   inputSchema: unskipInput,
@@ -994,6 +1000,7 @@ export const schedulesUnskipOperation = defineOperation<
     try {
       const done = await host.schedules.unskip(input.scheduleId, occurrence, {
         expectedRevision: input.expectedRevision,
+        startedBy: starterOf(principal),
       });
       if (done === undefined) throw unsupported();
     } catch (error) {
@@ -1045,7 +1052,10 @@ export const schedulesRunNowOperation = defineOperation<
   invoke: async ({ input, host, principal }) => {
     await ownerFor(host, principal, input.scheduleId, 'bureau.schedules:write', true);
     try {
-      const result = await host.schedules.runNow(input.scheduleId, { actor: actorOf(principal) });
+      const result = await host.schedules.runNow(input.scheduleId, {
+        actor: actorOf(principal),
+        startedBy: starterOf(principal),
+      });
       if (result === undefined) throw unsupported();
       if (result.outcome === 'skipped') {
         return { outcome: 'skipped', blockingTaskId: result.blockingWorkflowId ?? null };
@@ -1260,7 +1270,11 @@ export const schedulesUpdateOperation = defineOperation<
           ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
           ...(input.continueChat === true ? { continueChat: true } : {}),
         },
-        { expectedRevision: input.expectedRevision, actor: actorOf(principal) },
+        {
+          expectedRevision: input.expectedRevision,
+          actor: actorOf(principal),
+          startedBy: starterOf(principal),
+        },
       );
       if (done === undefined) throw unsupported();
     } catch (error) {

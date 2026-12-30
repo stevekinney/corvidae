@@ -53,6 +53,7 @@ import {
   type ReviewDecisionRecords,
   type ReviewDecisionRequest,
 } from './review-decision-record';
+import { type RunStarter, starterOf } from './run-starter';
 import type { SecretAnswerAuditEntry } from './secret-answers';
 import type { RunAttribution } from './serialization';
 import type { DiagnosticSink } from './bureau-types/options';
@@ -136,6 +137,11 @@ export type RunHumanWaitsDependencies = {
     /** COR-1828: the digest of the approved answer in its reference form; absent for a deny or reject. */
     answerDigest: string | undefined,
   ) => Promise<void>;
+  /**
+   * Records on the run that an answer comes with a key, before it is delivered. Rejects when it
+   * could not, and the answer is then not delivered: a retry delivers it.
+   */
+  readonly recordWords: (runId: string, from: RunStarter | undefined) => Promise<void>;
   /**
    * Refuses a payload that holds a secret field unsealed (COR-1920). Called before the decision is
    * claimed, so nothing of a secret's plaintext is digested.
@@ -605,6 +611,9 @@ export function createRunHumanWaits(dependencies: RunHumanWaitsDependencies) {
         input.decision,
       );
       secretAnswers = delivery.audit;
+      if (input.reviewer !== undefined) {
+        await dependencies.recordWords(review.runId, starterOf(input.reviewer));
+      }
       await engine.signal(review.runId, review.signalName, delivery.payload, {
         signalId: humanWaitDeliveryId(review.id),
       });

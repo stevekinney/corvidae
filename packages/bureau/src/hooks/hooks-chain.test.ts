@@ -9,19 +9,31 @@ import { MemoryStorage, textValueStore } from '@lostgradient/storage';
 import { describe, expect, it } from 'bun:test';
 
 import type { BureauEventEnvelope } from '../bureau-event-feed.ts';
+import { type RunStarter, startedByField } from '../run-starter.ts';
+import { waitForCondition } from '../test';
 import type { WebhookDeliveryEngine } from '../webhook-notifier.ts';
 import { createHooks } from './create-hooks.ts';
-import { HOOK_KEY_PREFIX } from './hook-store.ts';
+import { HOOK_DELIVERY_KEY_PREFIX, HOOK_KEY_PREFIX } from './hook-store.ts';
 import { HookError } from './hook-types.ts';
 
-function setup(startedByHook: (runId: string) => Promise<string | undefined>) {
+function setup(
+  startedByHook: (runId: string) => Promise<string | undefined>,
+  options: {
+    readonly runStarter?: (runId: string) => Promise<RunStarter | undefined>;
+    /** How many starts fail before one goes through. */
+    readonly failingStarts?: number;
+    /** Waits out a backoff; omitted, it is over at once. */
+    readonly wait?: () => Promise<void>;
+  } = {},
+) {
+  let failing = options.failingStarts ?? 0;
   const tracked: Promise<void>[] = [];
   const engine: WebhookDeliveryEngine = {
     fetch: (() => Promise.resolve(new Response('ok'))) as unknown as typeof fetch,
     now: () => 1_800_000_000_000,
     maxAttempts: 3,
     backoffMilliseconds: () => 0,
-    wait: () => Promise.resolve(),
+    wait: options.wait ?? (() => Promise.resolve()),
     shuttingDown: () => false,
     signal: new AbortController().signal,
     track: (promise) => {
@@ -30,7 +42,7 @@ function setup(startedByHook: (runId: string) => Promise<string | undefined>) {
     tracked: (_id, _runId, work) => work(),
   };
   let next = 0;
-  const starts: Array<{ tags?: readonly string[] | undefined }> = [];
+  const starts: Array<{ tags?: readonly string[] | undefined; startedBy?: RunStarter }> = [];
   const notices: string[] = [];
   const kv = textValueStore(new MemoryStorage(), { disposeUnderlyingStorage: false });
   // Whether the workflow files are loaded: a start before then finds no workflow.
@@ -47,16 +59,21 @@ function setup(startedByHook: (runId: string) => Promise<string | undefined>) {
       notices.push(message);
     },
     startedByHook,
+    runStarter: options.runStarter,
     workflows: () => ({
       assertStartable: () => undefined,
       findStart: () => Promise.resolve(undefined),
-      start: (_id, options) => {
+      start: (_id, start) => {
+        if (failing > 0) {
+          failing -= 1;
+          return Promise.reject(new Error('the workflow engine is busy'));
+        }
         if (!loaded.ready) {
           return Promise.reject(
             Object.assign(new Error('no such workflow'), { code: 'NOT_FOUND' }),
           );
         }
-        starts.push({ tags: options.tags });
+        starts.push({ tags: start.tags, ...startedByField(start.startedBy) });
         return Promise.resolve({ runId: 'run-new', workflow: 'lookup', workflowVersion: 'v1' });
       },
     }),
@@ -193,6 +210,87 @@ describe('a start-workflow hook and the origin of an event’s run', () => {
     expect(asked).toEqual([]);
     const [delivery] = await run.hooks.deliveries(hook.id);
     expect(delivery).toMatchObject({ status: 'delivered' });
+  });
+});
+
+describe('how the workflow a hook starts begins', () => {
+  const NO_HOOK = () => Promise.resolve(undefined);
+  const LOOKUP = {
+    action: { type: 'start-workflow', workflowId: 'lookup' },
+    events: ['run.settled'],
+  } as const;
+
+  it('is as the run its event is about, kept on the delivery and left out of its view', async () => {
+    const run = setup(NO_HOOK, {
+      runStarter: (runId) => Promise.resolve(runId === 'key-run' ? 'api-key' : undefined),
+    });
+    const hook = await run.hooks.create(LOOKUP);
+    await run.fire('run.settled', { runId: 'key-run' });
+    await run.fire('run.settled', { runId: 'person-run' });
+
+    expect(run.starts.map((start) => start.startedBy)).toEqual(['api-key', undefined]);
+    for (const delivery of await run.hooks.deliveries(hook.id)) {
+      expect(delivery).not.toHaveProperty('startedBy');
+    }
+  });
+
+  it('starts nothing when it cannot tell how that run began, and says so', async () => {
+    const run = setup(NO_HOOK, {
+      runStarter: () => Promise.reject(new Error('storage is closed')),
+    });
+    const hook = await run.hooks.create(LOOKUP);
+    await run.fire('run.settled', { runId: 'r1' });
+
+    expect(run.starts).toEqual([]);
+    const [delivery] = await run.hooks.deliveries(hook.id);
+    expect(delivery).toMatchObject({ status: 'failed' });
+    expect(delivery!.attempts[0]!.error).toContain('could not tell how the run');
+  });
+
+  it('is as whoever cuts the wait for the next try short', async () => {
+    const waits: string[] = [];
+    const run = setup(NO_HOOK, {
+      failingStarts: 1,
+      wait: () => {
+        waits.push('waiting');
+        return new Promise(() => {});
+      },
+    });
+    const hook = await run.hooks.create(LOOKUP);
+    const fired = run.fire('run.settled', { runId: 'r1' });
+    await waitForCondition(() => waits.length === 1, 'the delivery never waited for its next try');
+    const [waiting] = await run.hooks.deliveries(hook.id);
+    await run.hooks.retryDelivery(hook.id, waiting!.id, { startedBy: 'api-key' });
+    await fired;
+
+    expect(run.starts.map((start) => start.startedBy)).toEqual(['api-key']);
+  });
+
+  it('stays as recorded when a person sends the delivery again', async () => {
+    const run = setup(NO_HOOK, {
+      failingStarts: 3,
+      runStarter: () => Promise.resolve('api-key' as const),
+    });
+    const hook = await run.hooks.create(LOOKUP);
+    await run.fire('run.settled', { runId: 'r1' });
+    const [failed] = await run.hooks.deliveries(hook.id);
+    expect(failed).toMatchObject({ status: 'exhausted' });
+    await run.hooks.retryDelivery(hook.id, failed!.id, {});
+
+    expect(run.starts.map((start) => start.startedBy)).toEqual(['api-key']);
+  });
+
+  it('reads a delivery stored without it, and none stored with a value it does not know', async () => {
+    const run = setup(NO_HOOK);
+    const hook = await run.hooks.create(LOOKUP);
+    await run.fire('run.settled', { runId: 'r1' });
+    const [delivery] = await run.hooks.deliveries(hook.id);
+    const key = `${HOOK_DELIVERY_KEY_PREFIX}${delivery!.id}`;
+    const stored = JSON.parse((await run.kv.get(key))!) as Record<string, unknown>;
+    expect(stored).not.toHaveProperty('startedBy');
+
+    await run.kv.set(key, JSON.stringify({ ...stored, startedBy: 'someone' }));
+    expect(await run.hooks.deliveries(hook.id)).toEqual([]);
   });
 });
 

@@ -28,6 +28,8 @@ export type ScheduledRunStartOptions = {
   occurrence?: number;
   /** Present and `true` for a run a person triggered by hand (`engine.triggerSchedule`). */
   manual?: true;
+  /** Tags the run carries besides {@link SCHEDULE_ORIGIN_TAG}. */
+  tags?: readonly string[];
   /** Reserved queue identity. A fresh id is minted when omitted. */
   workflowId?: string;
   /** Schedule state committed atomically with the workflow start. */
@@ -78,6 +80,7 @@ export async function startScheduledRun(
   const workflowId = options.workflowId ?? mintWorkflowId(internals.options.generateWorkflowId);
   const occurrence = options.occurrence;
   const manual = options.manual;
+  const tags = [SCHEDULE_ORIGIN_TAG, ...(options.tags ?? [])];
   // Whether the occurrence resolves services is known without resolving them, and the marker that
   // says so goes in the start batch. The resolver itself runs once that batch has committed
   // (COR-1925): a start that loses its condition to another engine never launches, and must not
@@ -106,7 +109,7 @@ export async function startScheduledRun(
   await callbacks.startWorkflow(
     state.workflowType,
     state.input,
-    { id: workflowId, tags: [SCHEDULE_ORIGIN_TAG] },
+    { id: workflowId, tags },
     scheduleRunOperations,
     buildPinnedRevisionOverride(state),
     options.skipAdmissionIdCheck,
@@ -119,6 +122,7 @@ export async function startScheduledRun(
               state,
               occurrence,
               manual,
+              tags,
             );
             resolved.resolution = resolution;
             return resolution.status === 'available' ? { value: resolution.services } : undefined;
@@ -248,6 +252,7 @@ async function resolveScheduledRunServices(
   state: ScheduleState,
   occurrence: number | undefined,
   manual: true | undefined,
+  tags: string[],
 ): Promise<ScheduledRunServicesResolution> {
   const resolver = internals.options.resolveWorkflowServices;
   if (!resolver) return { status: 'unavailable', reason: 'no services resolver is configured' };
@@ -256,7 +261,7 @@ async function resolveScheduledRunServices(
       workflowId,
       workflowType: state.workflowType,
       input: state.input,
-      launchOptions: { id: workflowId, tags: [SCHEDULE_ORIGIN_TAG] },
+      launchOptions: { id: workflowId, tags },
       schedule: {
         id: state.id,
         revision: state.revision,

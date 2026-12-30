@@ -79,6 +79,11 @@ export interface ScheduledAgentRunInput {
    * which the Bureau reads as its local anonymous owner.
    */
   principal?: string | undefined;
+  /**
+   * How the schedule was made when a person did not make it: by a caller with an API key, or over
+   * A2A by one that needed none. Its fires' runs carry it. Absent on a schedule a person made.
+   */
+  startedBy?: 'api-key' | 'a2a' | undefined;
   /** Stable authorizing actor for future fires, independent of historic schedule ownership. */
   workspaceAuthority?: RunWorkspaceAuthority | undefined;
   /** Revocation, reassignment, or an interrupted resume stays paused until explicit resume. */
@@ -108,6 +113,8 @@ export function isScheduledAgentRunInput(value: unknown): value is ScheduledAgen
     return false;
   const principal = candidate['principal'];
   if (principal !== undefined && typeof principal !== 'string') return false;
+  const startedBy = candidate['startedBy'];
+  if (startedBy !== undefined && startedBy !== 'api-key' && startedBy !== 'a2a') return false;
   if (
     candidate['workspaceAuthority'] !== undefined &&
     readRunWorkspaceAuthority(candidate['workspaceAuthority']) === undefined
@@ -180,6 +187,8 @@ export interface CreateAgentScheduleOptions {
    * Written into the scheduled input only when given.
    */
   principal?: string | undefined;
+  /** How the schedule was made; see {@link ScheduledAgentRunInput.startedBy}. */
+  startedBy?: ScheduledAgentRunInput['startedBy'];
   /** Stable authorizing actor for future fires, independent of historic schedule ownership. */
   workspaceAuthority?: RunWorkspaceAuthority | undefined;
 
@@ -346,6 +355,8 @@ export interface AgentScheduleOptions {
   timeZone?: string | undefined;
   /** The schedule's owner of record; see {@link CreateAgentScheduleOptions.principal}. */
   principal?: string | undefined;
+  /** How the schedule was made; see {@link ScheduledAgentRunInput.startedBy}. */
+  startedBy?: ScheduledAgentRunInput['startedBy'];
   /** Stable authorizing actor for future fires, independent of historic schedule ownership. */
   workspaceAuthority?: RunWorkspaceAuthority | undefined;
 
@@ -576,6 +587,7 @@ export async function createAgentSchedule(
     idempotent,
     emitter,
     principal,
+    startedBy,
     workspaceAuthority,
   } = options;
   const workflowType = options.workflowType ?? 'agentRun';
@@ -632,6 +644,7 @@ export async function createAgentSchedule(
     input,
     scheduleId,
     ...(principal !== undefined ? { principal } : {}),
+    ...(startedBy === undefined ? {} : { startedBy }),
     ...(workspaceAuthority === undefined ? {} : { workspaceAuthority }),
     ...(session !== undefined ? { sessionId: session.trim() } : {}),
   };

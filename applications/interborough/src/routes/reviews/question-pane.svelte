@@ -36,6 +36,8 @@
     /** What became of the last answer, when it was not simply taken. */
     readonly outcome: ReviewOutcome | undefined;
     readonly onAnswer: (answer: unknown) => void;
+    /** The page's clock, in epoch milliseconds. */
+    readonly now: number;
   }
 
   let {
@@ -43,6 +45,7 @@
     answering,
     outcome,
     onAnswer,
+    now,
     saidOpen = $bindable(false),
   }: QuestionPaneProps = $props();
 
@@ -109,7 +112,7 @@
       }}
     >
       {#snippet context()}
-        <ReviewSource {review} {waiting} />
+        <ReviewSource {review} {waiting} {now} />
         {#if codex.reason !== undefined}
           <details>
             <summary>Why Codex wants to do this</summary>
@@ -134,7 +137,7 @@
           identifiers={review.agentName === undefined ? [] : [review.agentName]}
         />
       </h2>
-      <ReviewSource {review} {waiting} />
+      <ReviewSource {review} {waiting} {now} />
       {#if codex === undefined && review.said !== undefined && review.said !== review.prompt}
         <!-- COR-2426, row 25f: what the agent said when it asked, collapsed under its first words. -->
         <div class="ib-review-detail__said" data-testid="review-said">

@@ -453,6 +453,8 @@ export function composeHooks(input: {
   readonly notifications: () => BureauNotifications | undefined;
   /** Which hook started a run, directly or through the runs above it. */
   readonly startedByHook: (runId: string) => Promise<string | undefined>;
+  /** How a run began, when a person did not begin it. */
+  readonly runStarter: NonNullable<HooksDependencies['runStarter']>;
   /** The records a hook's scope is matched against (COR-1978). */
   readonly subjects: HookSubjectSources;
   /** Publishes a delivery's `hook.delivery.failed` and `hook.delivery.gave-up` on the Bureau's emitter (COR-2099). */
@@ -486,6 +488,7 @@ export function composeHooks(input: {
     startFromHook: input.startFromHook,
     notifications: input.notifications,
     startedByHook: input.startedByHook,
+    runStarter: input.runStarter,
     subjects: input.subjects,
     bureauId: input.bureauId,
     newId: (kind) => input.runtimeServices.identifiers.next(kind),

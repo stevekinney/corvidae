@@ -190,6 +190,18 @@
   overflow-wrap: anywhere;
 }
 
+/* Who is behind the call is the fact a person decides on, so it stands out of its muted sentence. */
+.ib-review-source__outside {
+  color: var(--cinder-text-default);
+  font-weight: var(--cinder-font-medium);
+}
+
+/* A row's time is up within the hour, so how long is left stands where its age was. */
+.ib-review-row__expires {
+  color: var(--cinder-status-warning-text);
+  white-space: nowrap;
+}
+
 .ib-review-detail__note {
   margin: 0;
   color: var(--cinder-text-muted);
@@ -264,6 +276,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* "Asked by a remote agent" and "Includes text from an API key" are read whole at every width, so
+   their rows wrap between their facts. */
+.ib-review-row__kind--outside .ib-review-row__from {
+  --ib-later-fact-display: inline-block;
+  white-space: normal;
 }
 
 @container reviews-frame (inline-size < 600px) {

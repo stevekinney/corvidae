@@ -182,7 +182,7 @@ async function runToolInvocation(
       executed.providerCallId !== providerMarker.providerCallId
         ? { ...executed, ...providerMarker }
         : executed;
-    bindPendingApproval({
+    await bindPendingApproval({
       result,
       tool,
       options,

@@ -155,6 +155,10 @@ export const BUREAU_RESERVED_KEY_FAMILIES: readonly ReservedKeyFamily[] = [
     'bureau-run-contributors:v1:',
     'the principals that shaped a run, removed with the run',
   ),
+  contentFree(
+    'bureau-run-key-words:v1:',
+    'that a run took words from an API key, and none of them; removed with the run',
+  ),
   purged('bureau-hook-delivery:v1:'),
   contentFree('bureau-hook-delivery-index-built:v1', 'the marker that the pending index was built'),
   contentFree(

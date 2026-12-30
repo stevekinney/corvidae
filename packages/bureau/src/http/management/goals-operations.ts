@@ -47,6 +47,7 @@ import {
   type BureauOwnershipHost,
   ownerOfPrincipal,
 } from '../owner-predicate.ts';
+import { type SaysHowRunsBegin, starterOf } from '../../run-starter.ts';
 import type { BureauAgentVisibilityHost } from './deployment-operations.ts';
 import {
   DEFAULT_PAGE_LIMIT,
@@ -61,7 +62,10 @@ import { dryRunField, dryRunResult, effect, orDryRun } from './dry-run.ts';
 /** What the goal operations read from the handler's `host`. */
 export type BureauGoalsOperationHost = BureauOwnershipHost &
   BureauAgentVisibilityHost & {
-    readonly goals: Pick<Bureau['goals'], 'create' | 'get' | 'list' | 'cancel' | 'update'>;
+    readonly goals: SaysHowRunsBegin<
+      Pick<Bureau['goals'], 'create' | 'get' | 'list' | 'cancel' | 'update'>,
+      'create' | 'update'
+    >;
   };
 
 const goalStatus = z.enum([
@@ -743,6 +747,7 @@ export const goalsCreateOperation = defineOperation<
         ? {}
         : { goalRunId: goalRunIdFor(owner, input.idempotencyKey) }),
       principal: owner,
+      startedBy: starterOf(principal),
     });
     switch (outcome.outcome) {
       case 'created':
@@ -1005,6 +1010,7 @@ export const goalsUpdateOperation = defineOperation<
       expectedRevision: input.expectedRevision,
       // COR-3422: who is changing it, for the record alone.
       editedBy: principal.method === 'unauthenticated' ? undefined : ownerOfPrincipal(principal),
+      startedBy: starterOf(principal),
       ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
       ...(input.agentName === undefined ? {} : { agentName: input.agentName }),
       ...(input.validator === undefined ? {} : { validator: input.validator }),

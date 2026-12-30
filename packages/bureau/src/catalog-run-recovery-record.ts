@@ -2,6 +2,7 @@ import type { AgentInput } from '@lostgradient/operative';
 import { isSessionInputPayload } from '@lostgradient/operative';
 import { type StoredTaskOrigin, isStoredTaskOrigin } from './task-origin';
 import type { TaskToolGrant } from './task-registry';
+import { isRunStarter, type RunStarter } from './run-starter';
 import { readRunWorkspaceAuthority } from 'armorer';
 import {
   type GoalAttemptCostEstimation,
@@ -155,6 +156,11 @@ export interface CatalogRunRecoveryRecord {
    * predates it ignores it.
    */
   readonly taskOrigin?: StoredTaskOrigin;
+  /**
+   * How the goal, run or workflow instance that started this run began, when a person did not
+   * begin it: its task is recorded with it. Absent otherwise. Additive at `schemaVersion` 1.
+   */
+  readonly startedBy?: RunStarter;
 }
 // Exported for tests only — lets `runtime-composition.test.ts` construct the
 // exact storage key to exercise `loadCatalogRunRecoveryRecord`'s read-error
@@ -205,6 +211,7 @@ export function isCatalogRunRecoveryRecord(value: unknown): value is CatalogRunR
   if (contextId !== undefined && typeof contextId !== 'string') return false;
   const taskOrigin = value['taskOrigin'];
   if (taskOrigin !== undefined && !isStoredTaskOrigin(taskOrigin)) return false;
+  if (value['startedBy'] !== undefined && !isRunStarter(value['startedBy'])) return false;
   const goalAttempt = value['goalAttempt'];
   if (
     goalAttempt !== undefined &&
