@@ -96,7 +96,9 @@
       noProvider,
       connectHref: router.href('/settings/models'),
       newChatHref: router.href('/chats/new'),
-      reconnectAttempt: trial.chat?.runDropped ? trial.chat.reconnectAttempt || 1 : 0,
+      reconnectAttempt: trial.chat?.runDropped
+        ? trial.chat.reconnectAttempt || trial.chat.lastReconnectAttempt || 1
+        : 0,
       queuedFollowUps: 0,
       working: false,
     }),

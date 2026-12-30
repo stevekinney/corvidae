@@ -6,6 +6,7 @@
  * sheet on a tablet and a bottom sheet on a phone, and closing the sheet keeps the transcript
  * (rows 43t, 43x, 43z, 44a, 44b).
  */
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
@@ -496,6 +497,46 @@ describe('Try it', () => {
         expect(text.split('The model is gone.')).toHaveLength(record === 'failed' ? 2 : 1);
       },
     );
+
+    test('a count of reconnect attempts that was said never goes back down (COR-3678)', async () => {
+      let drop = (): void => undefined;
+      let reads = 0;
+      bureau(
+        {
+          'bureau.tasks.list': () => ({ tasks: [], nextPageToken: null }),
+          'bureau.contexts.get': () => ({ id: 'ctx-1' }),
+        },
+        {
+          hostProviders: [{ name: 'anthropic', hasKey: true, connected: true }],
+          agUi: (pathname) => {
+            if (pathname.endsWith('/messages'))
+              return Response.json({ threadId: 'ctx-1', messages: [] });
+            reads += 1;
+            // The first join fails, and the second gets a frame and nothing more.
+            if (reads === 2) throw new TypeError('Failed to fetch');
+            const body = new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(frame(started));
+                if (reads > 1) return;
+                controller.enqueue(frame({ type: 'MESSAGES_SNAPSHOT', messages: [] }));
+                drop = () => controller.error(new TypeError('Failed to fetch'));
+              },
+            });
+            return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
+          },
+        },
+      );
+      const view = mount();
+      await startChat(view, 'Where is order 4471?');
+      await view.findByRole('button', { name: 'Stop generating' });
+
+      drop();
+      await view.findAllByText(/attempt 2/);
+      await waitUntil(() => reads === 3, { message: 'the run is joined again' });
+      await quietFor(5);
+
+      expect(view.container.textContent).not.toContain('attempt 1');
+    });
 
     test('a message a busy thread refused says why, with Try again (COR-3678)', async () => {
       let reads = 0;

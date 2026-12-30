@@ -284,6 +284,8 @@ describe('a message sent while the run’s stream is down', () => {
     expect(served.runs).toHaveLength(0);
     expect(callsTo(served, 'bureau.contexts.input')).toHaveLength(1);
 
+    // Rejoined: a message sent now still waits behind the one under Up next, and the hint says so.
+    expect(page()).not.toContain('while it works.');
     const taken = callsTo(served, 'bureau.contexts.input')[0]!.params['input'] as { id: string };
     reads[1]!.write({
       type: 'CUSTOM',

@@ -357,6 +357,11 @@ export class ChatSessionState {
    * composer says "Reconnecting… attempt N" while it is above zero.
    */
   reconnectAttempt = $state(0);
+  /**
+   * The last attempt counted, kept while `reconnectAttempt` is back at zero and the run is not read
+   * yet, so that a count already said never goes down.
+   */
+  lastReconnectAttempt = $state(0);
   /** The current retry details for Chat's reconnecting turn state. */
   reconnectSchedule = $state.raw<ChatReconnect | undefined>(undefined);
   /**
@@ -1833,6 +1838,7 @@ export class ChatSessionState {
     this.#retryFailures = failures;
     this.reconnectAttempt = failures;
     if (failures === 0) this.reconnectSchedule = undefined;
+    else this.lastReconnectAttempt = failures;
   }
 
   #giveUpReconnecting(): void {

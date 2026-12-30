@@ -914,8 +914,8 @@
           : { when: draftTime(restoredDraftAt, clock()), discard: forgetDraft },
       queuedFollowUps: codexAgent ? 0 : session.queuedFollowUps,
       note:
-        codexAgent && session.streaming
-          ? `A message sent now reaches ${agentShown} while it works.`
+        codexAgent && session.streaming && !session.runDropped
+          ? `A message sent now reaches ${agentShown} while it works, unless one is waiting under Up next.`
           : appliesNote,
       working: session.streaming && !choosing,
     }),
