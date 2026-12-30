@@ -2424,8 +2424,8 @@
     await commandActions.handleRemoveQueued(messageId);
     if (position === -1) return;
     await tick();
-    const row = messages.find((message) => message.id === messageId);
-    if (row === undefined) {
+    const kept = messages.find((message) => message.id === messageId);
+    if (kept === undefined) {
       announcements.announce('Message removed');
       const next = unsent[position + 1];
       const icon =
@@ -2437,7 +2437,7 @@
               ?.querySelector<HTMLElement>('.chat-message-not-sent-icon');
       if (icon) icon.focus();
       else inputRef?.focus();
-    } else if (row.metadata['_deliveryStatus'] !== 'failed') {
+    } else if (kept.metadata['_deliveryStatus'] !== 'failed') {
       announcements.announce('This message was already sent');
       foundSentIds = new Set(foundSentIds).add(messageId);
     }
