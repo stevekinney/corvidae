@@ -4,6 +4,7 @@
  * reads anything. The Bureau is a stand-in that records each call, and the routes are served by a
  * real Bun listener so the paths and methods are routed as the host routes them.
  */
+import { principalFromUnauthenticatedLocal } from '@lostgradient/backchannel';
 import { BureauError, WorkflowInputInvalidError } from '@lostgradient/bureau';
 import { afterEach, describe, expect, test } from 'bun:test';
 
@@ -430,6 +431,7 @@ describe('POST /api/reviews/{review}/decision', () => {
           id: 'review-3-0d4c',
           decision: 'deny',
           principal: 'anonymous:local',
+          reviewer: principalFromUnauthenticatedLocal(),
           reason: 'Wrong order.',
         },
       },

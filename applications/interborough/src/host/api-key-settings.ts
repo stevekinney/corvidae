@@ -1,7 +1,7 @@
 import { createApiKeyManagementHandler } from '@lostgradient/api-key-settings/backchannel';
 import { guardWorkspaceResponse, type Principal } from '@lostgradient/backchannel';
 import type { WorkspaceMembership } from '@lostgradient/bureau';
-import { createApiKeys } from '@lostgradient/credentials/api-keys';
+import { type ApiKeyMetadata, createApiKeys } from '@lostgradient/credentials/api-keys';
 import { sha256HexSync } from '@lostgradient/cryptography';
 import type { Storage } from '@lostgradient/storage';
 import type { ServerHooks } from '@lostgradient/velveteen/server';
@@ -92,13 +92,28 @@ export function createLocalA2aKeys(storage: Storage, workspaceId: string, now: (
       target.subject === A2A_SUBJECT &&
       target.scopes.every((scope) => scopes.includes(scope)),
   });
+  const issued = () => service.list(inspect, { workspaceId, subject: A2A_SUBJECT });
   return {
     ...service,
     hasIssued: async () => {
-      const records = await service.list(inspect, { workspaceId, subject: A2A_SUBJECT });
+      const records = await issued();
       return records.length > 0;
     },
+    /** Whether any key works: one not revoked, expired, or rotated away. */
+    hasUsable: async () => {
+      const records = await issued();
+      return records.some((key) => worksAt(key, now()));
+    },
   };
+}
+
+/** Whether `key` still works at `time`. */
+function worksAt(key: ApiKeyMetadata, time: number): boolean {
+  return (
+    key.revokedAt === undefined &&
+    (key.expiresAt === undefined || key.expiresAt > time) &&
+    (key.retiresAt === undefined || key.retiresAt > time)
+  );
 }
 
 /** Deliver the mounted route to the packaged key management protocol. */
@@ -140,13 +155,7 @@ export function localKeySettingsHandler(options: {
         currentManager: stillAuthorized,
         targets: async () => [{ subject: A2A_SUBJECT, scopes: [...A2A_SCOPES] }],
         allowedActions: async (_principal, key) => {
-          const time = now();
-          if (
-            key.revokedAt !== undefined ||
-            (key.expiresAt !== undefined && key.expiresAt <= time) ||
-            (key.retiresAt !== undefined && key.retiresAt <= time)
-          )
-            return [];
+          if (!worksAt(key, now())) return [];
           return key.retiresAt === undefined ? ['rotate', 'revoke'] : ['revoke'];
         },
         overlapCutoff: () => now() + 60_000,

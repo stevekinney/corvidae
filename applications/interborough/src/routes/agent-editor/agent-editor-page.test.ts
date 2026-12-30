@@ -820,6 +820,15 @@ describe('an agent that exists', () => {
     expect(update?.params['definition']).toMatchObject({ a2a: true });
   });
 
+  test('offers no A2A switch for an agent that runs on Codex', async () => {
+    const detail = readyAgent();
+    const codex = { workingDirectory: '/work' };
+    bureau({ agent: { ...detail, definition: { ...detail.definition!, a2a: true, codex } } });
+    const { findByText, queryByRole } = mountEditor('researcher');
+    await findByText('Codex brings its own tools, so there are none to choose here.');
+    expect(queryByRole('switch', { name: AGENT_EDITOR_COPY.a2aLabel })).toBeNull();
+  });
+
   test('keeps unsaved edits when the A2A switch changes', async () => {
     const calls = bureau();
     const { findByRole, getByRole } = mountEditor('researcher');

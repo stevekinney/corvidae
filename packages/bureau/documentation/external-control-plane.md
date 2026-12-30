@@ -173,6 +173,8 @@ A task is the external face of one agent run. Bureau maps its run and review sta
 | Finished with `aborted` | `TASK_STATE_CANCELED` |
 | Refused at admission | `TASK_STATE_REJECTED` |
 
+The requester decides approvals unless the host names who does. With `BureauOptions.approvalAuthority` set, an approval is answered by whoever the host accepts, and a task whose only open waits are approvals is `TASK_STATE_WORKING`, with no status message, call identifier or tool name, in every answer, filter, stream and push. A message to it is an `UnsupportedOperationError` that says it is still working and that a message without a `taskId` starts another; `CancelTask` closes the approval and cancels the task. A question the task also asks is shown and answered as usual. See [Who answers approvals](../README.md#who-answers-approvals).
+
 `TASK_STATE_CANCELED` is terminal in A2A, but cleanup may still be pending when the result settles. The cleanup extension carries the `CleanupAcknowledgement` separately, so a client that cares can wait for `completed` and one that does not can stop at the terminal state.
 
 ### Tasks and contexts in code
@@ -585,7 +587,7 @@ The predicate per action:
 | Abort and cleanup | Own tasks | `bureau.tasks:write` |
 | Delete, rename, archive, unarchive | Own contexts | `bureau.contexts:write` |
 | Write an agent definition | The deployment's owner: every agent file belongs to it, and a file has no owner field | `bureau.agents:write`; every write that changed a file is appended to the audit trail under `agent:<identifier>`, attributed to the caller |
-| Review resolution | The requester, for `INPUT_REQUIRED` and `AUTH_REQUIRED` | `bureau.reviews:resolve` |
+| Review resolution | The requester, for `INPUT_REQUIRED` and `AUTH_REQUIRED`; with `BureauOptions.approvalAuthority` set, a tool or child approval is resolved only by the principal the host accepts, never by an API key | `bureau.reviews:resolve`, which does not reach an approval the host's rule refuses |
 | Assets (upload, abort, get, content) | The asset's owner, or a reader its owner named, as the owner string the caller's credential names: `AssetService` decides, and an asset or session the caller may not see is `NotFound` (404 on the content route) | `bureau.assets:read` and `bureau.assets:write` gate who may call and grant nothing across owners: they are the one exception to the operator-scope convention above. Naming an asset in an AG-UI chat start is reading it, so it needs `bureau.assets:read` as well: a credential without it is answered `Asset "<id>" was not found`, as for a missing asset, before the asset is looked up |
 | Decisions (`bureau.decisions.models`) | None: it reports the catalog | `bureau.settings:read`, with the workspace administration the settings reads need: the list is what Settings offers for the `decisions.*` settings, so it is read where they are |
 | Decisions (`bureau.decisions.decide`) | None: a decision belongs to no resource | `bureau.decisions:write` gates who may call and grants nothing across owners, like the asset scopes: a decision spends a paid model's tokens and stores nothing, so there is no resource to reach by owning it. Interborough's local caller holds it as it holds every write scope. The `decide` tool a task calls is bounded per task instead (`decisions.maximumPerTask`, default 20) |

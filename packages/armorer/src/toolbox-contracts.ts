@@ -363,6 +363,14 @@ export interface ToolboxExecuteOptions extends Omit<ToolExecuteOptions, 'durable
   idempotencyKey?: string | ((call: ToolCall) => string | undefined);
   resolutionReceipt?: import('./idempotency/types').IdempotencyResolutionReceipt;
   legacyResolutionReceipt?: import('./idempotency/types').LegacyIdempotencyResolutionReceipt;
+  /**
+   * How long an approval that this execution asks for lives, in milliseconds, in place of the
+   * toolbox's `approvalBindingTtlMs`. A function is asked only when a call pauses for an approval,
+   * and answers `undefined` to keep the toolbox's own lifetime. A value that is not finite and
+   * positive, or a function that throws, fails the call instead of asking for the approval.
+   */
+  approvalLifetimeMilliseconds?:
+    number | (() => number | undefined | Promise<number | undefined>) | undefined;
 }
 
 export type InternalToolboxExecuteOptions = ToolboxExecuteOptions & {

@@ -32,6 +32,8 @@
     /** Whether the note field starts open. */
     noteInitiallyOpen?: boolean;
     noteLabel?: string;
+    /** What is said under the note field, in place of where the note usually goes. */
+    noteDescription?: string | undefined;
     /** Why Deny and Approve are off, when they are. */
     disabledReason: string | undefined;
     /** The answer on its way, or `undefined` when none is. */
@@ -55,6 +57,7 @@
     reason = $bindable(''),
     noteInitiallyOpen = false,
     noteLabel,
+    noteDescription,
     disabledReason,
     resolving,
     canEditArguments,
@@ -162,7 +165,8 @@
         bind:value={reason}
         label={noteLabel ?? 'Note'}
         optional={noteLabel === undefined}
-        description="Saved with your decision. If you deny, the agent reads it as the reason."
+        description={noteDescription ??
+          'Saved with your decision. If you deny, the agent reads it as the reason.'}
         placeholder="Add a note"
         rows={2}
         disabled={isBusy}

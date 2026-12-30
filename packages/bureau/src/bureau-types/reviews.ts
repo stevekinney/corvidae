@@ -3,6 +3,7 @@ import type { PeerCallJournalEntry } from '@lostgradient/operative/a2a';
 import type { PendingToolApproval, SignedPendingToolApproval, ToolExecutionResult } from 'armorer';
 import type { ReviewDecisionRequest } from '../review-decision-record';
 import type { Principal } from '@lostgradient/backchannel';
+import type { RunStarter } from '../run-starter';
 import type { ReviewedToolProvenance } from '../task-origin';
 
 /** Trusted host policy for approvals whose authority and public effect are domain-specific. */
@@ -204,7 +205,10 @@ export type SessionPendingReview =
  */
 export type ApprovalDecisionSurface = 'chat' | 'reviews';
 export interface ResolveReviewInput {
-  /** Verified by a trusted ingress; never populated from a request payload. */
+  /**
+   * Who decides, verified by a trusted ingress; never populated from a request payload. With
+   * `BureauOptions.approvalAuthority`, an approval is decided from it, and one without it is refused.
+   */
   reviewer?: Principal;
   /** Authenticated actor and ingress, supplied only by the trusted operation host. */
   reviewerProvenance?: {
@@ -358,6 +362,10 @@ export interface ReviewResolutionFields {
   secretRefs?: readonly string[];
   /** COR-2292 — where a tool approval was decided, when its decision recorded it. */
   decisionSurface?: ApprovalDecisionSurface;
+  /** How its run began, when the decision's record keeps it (see {@link ResolvedReview.startedBy}). */
+  startedBy?: RunStarter;
+  /** Present when the decision's record says its run is a chat's (see {@link ResolvedReview.inChat}). */
+  inChat?: true;
 }
 /**
  * A review once a person has decided it (COR-1828): the review as it was asked, who decided it,
@@ -396,6 +404,13 @@ export interface ResolvedReview {
    * it did not say, and on every record written before the field existed.
    */
   readonly decisionSurface?: ApprovalDecisionSurface | undefined;
+  /**
+   * How the review's run began, for one an API key or an A2A caller began. Absent for a run a
+   * person began.
+   */
+  readonly startedBy?: RunStarter | undefined;
+  /** Present when the review's run is a chat's, so it is still known once the run's record is gone. */
+  readonly inChat?: true | undefined;
 }
 /**
  * The reviews of a Bureau: the queue of parked runs awaiting a human decision, and the

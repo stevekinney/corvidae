@@ -42,8 +42,7 @@ afterEach(() => {
 });
 
 // An approval that passed the time its request set says when, in the viewer's zone.
-const EXPIRED_NOTICE =
-  /^This approval expired at \d{1,2}:\d{2} [AP]M \w+, the time its request set\.$/;
+const EXPIRED_NOTICE = /^This approval expired at \d{1,2}:\d{2} [AP]M \w+\.$/;
 
 function approvalCardProps(overrides: Partial<ApprovalCardProps> = {}): ApprovalCardProps {
   return {
@@ -2530,11 +2529,9 @@ describe('ApprovalCard answers in flight, failed and read-only', () => {
         // under the card; the card and the detail keep the sentence that carries the time.
         if (layout === 'row') {
           expect(getByText('Expired before a decision')).toBeTruthy();
-          expect(queryByText(/the time its request set/)).toBeNull();
+          expect(queryByText(EXPIRED_NOTICE)).toBeNull();
         } else {
-          expect(
-            getByText('This approval expired at 10:15 AM UTC, the time its request set.'),
-          ).toBeTruthy();
+          expect(getByText('This approval expired at 10:15 AM UTC.')).toBeTruthy();
         }
       });
 
@@ -2550,7 +2547,7 @@ describe('ApprovalCard answers in flight, failed and read-only', () => {
         expect(
           getByText('This approval expired at 10:15 AM CST. Nothing was refunded.'),
         ).toBeTruthy();
-        expect(queryByText(/the time its request set/)).toBeNull();
+        expect(queryByText(EXPIRED_NOTICE)).toBeNull();
       });
 
       test('a decided approval shows who decided, when, and the result', () => {

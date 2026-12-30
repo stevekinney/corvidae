@@ -5,7 +5,6 @@
  * folder and `PATH` holds no Codex, so no real program, account or home is touched, and every key is
  * made up.
  */
-import { principalFromApiKey } from '@lostgradient/backchannel';
 import { openBungalow } from '@lostgradient/bungalow';
 import { BUREAU_SCOPES } from '@lostgradient/bureau';
 import { PINNED_CODEX_VERSION } from '@lostgradient/codex-app-server';
@@ -38,6 +37,10 @@ import {
   signToken,
 } from './hosted-access.test-support.ts';
 import { createOffsetRuntime } from './offset-runtime.ts';
+import {
+  createBrowserSignIn,
+  SHARED_ORIGIN,
+} from './server-integration/browser-sign-in.test-support.ts';
 
 const APP_SERVER = fileURLToPath(
   new URL(
@@ -228,6 +231,7 @@ export async function createCodexHome() {
     },
     async dispose(): Promise<void> {
       await client.stop();
+      await client.people.stop();
       await daemon.stop(true);
       await rm(root, { recursive: true, force: true });
     },
@@ -244,6 +248,9 @@ export async function openCodexHome(root: string, workspaceId: string) {
   const directory = hostedAuthentication(workspaceId, hostedMembers(workspaceId));
   const key = await signingKey('current');
   const accessKeys = keyServer([key]);
+  const people = await createBrowserSignIn([...AUTHORIZATION_SCOPES, ...BUREAU_SCOPES]);
+  /** The session of each person at the host that is running now, on a host with members. */
+  const cookies = new Map<Actor, string>();
 
   /** What makes a host one with members: a workspace directory, and how its people sign in. */
   async function membersOf(as: HostKind): Promise<Partial<HostOptions>> {
@@ -255,23 +262,10 @@ export async function openCodexHome(root: string, workspaceId: string) {
         accessIdentity: { now: () => NOW, fetch: accessKeys.fetch },
       };
     }
+    // People sign in, because an API key answers no approval.
     return {
-      workspaceAuthentication: {
-        authentication: {
-          resolveApiKeyPrincipal: async (subject: string) =>
-            principalFromApiKey({
-              subject: IDENTITIES[subject as Actor],
-              scopes: [...AUTHORIZATION_SCOPES, ...BUREAU_SCOPES],
-            }),
-        },
-        workspace: {
-          ...directory.workspace,
-          resolveMembership: async ({ subject }) =>
-            directory.workspace.resolveMembership({
-              subject: Object.entries(IDENTITIES).find(([, named]) => named === subject)?.[0],
-            } as never),
-        },
-      },
+      workspaceAuthentication: { workspace: directory.workspace },
+      sharedBrowserSignIn: people.options,
     };
   }
 
@@ -290,6 +284,10 @@ export async function openCodexHome(root: string, workspaceId: string) {
       ...(await membersOf(as)),
       ...extra,
     });
+    if (as === 'members') {
+      for (const actor of ['member', 'administrator'] as const)
+        cookies.set(actor, await people.signIn(host.url, actor));
+    }
     return host;
   }
 
@@ -311,8 +309,9 @@ export async function openCodexHome(root: string, workspaceId: string) {
     const running = host!;
     const headers = new Headers({ 'content-type': 'application/json' });
     if (kind === 'members') {
-      headers.set('x-api-key', actor);
-      headers.set('origin', running.url.origin);
+      headers.set('host', new URL(SHARED_ORIGIN).host);
+      headers.set('origin', SHARED_ORIGIN);
+      headers.set('cookie', cookies.get(actor)!);
     }
     if (kind === 'hosted') {
       headers.set('host', new URL(PUBLIC_ORIGIN).host);
@@ -404,6 +403,7 @@ export async function openCodexHome(root: string, workspaceId: string) {
     executable,
     logged,
     runtime,
+    people,
     /** The host that is running now. */
     host: () => host!,
     start,

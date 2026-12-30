@@ -10,6 +10,7 @@ import type { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
+import { tick } from 'svelte';
 
 import { invalidateForBureauEvent } from '~/src/application/bureau-event-queries.ts';
 import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
@@ -270,6 +271,77 @@ describe('the reviews page', () => {
     expect(getByRole('radio', { name: /^Waiting\s*,\s*3$/ })).not.toBeNull();
     expect(container.textContent).not.toContain('Workflow reviews');
     expect(container.textContent).not.toContain('Engine');
+  });
+
+  describe('with reviews that remote agents asked for', () => {
+    const remote = toolApprovalFixture({
+      id: 'approval:remote:1',
+      sessionId: 'session-remote',
+      requestedAt: APPROVAL.requestedAt - 600_000,
+      caller: {},
+    });
+    const bands = (container: HTMLElement) =>
+      [...container.querySelectorAll('.cinder-data-list-group')].map((group) => [
+        group.querySelector('.cinder-data-list-group__label')?.textContent?.trim(),
+        [...group.querySelectorAll('[data-review-row]')].map((row) =>
+          row.getAttribute('data-review-row'),
+        ),
+      ]);
+
+    test('lists the others first, then those, and J follows that order', async () => {
+      const { container } = open({ reviews: [remote, APPROVAL, QUESTION] });
+      await waitFor(() => expect(rows(container).length).toBe(3));
+      expect(bands(container)).toEqual([
+        ['From your work', [`bureau:${APPROVAL.id}`, `bureau:${QUESTION.id}`]],
+        ['From remote agents and API keys', [`bureau:${remote.id}`]],
+      ]);
+      const reached = new Set<string | null | undefined>();
+      rows(container)[0]!.focus();
+      for (let press = 0; press < 3; press += 1) {
+        await fireEvent.keyDown(document.activeElement!, { key: 'j' });
+        await tick();
+        reached.add(document.activeElement?.getAttribute('data-review-row'));
+      }
+      expect([...reached].slice(-2)).toEqual([`bureau:${QUESTION.id}`, `bureau:${remote.id}`]);
+    });
+
+    test('lists a chat with text from a key in the same band', async () => {
+      const chat = { ...remote, id: 'approval:chat:1', caller: { chat: true } } as const;
+      const { container } = open({ reviews: [remote, chat, APPROVAL] });
+      await waitFor(() => expect(rows(container).length).toBe(3));
+      const listed = bands(container);
+      expect(listed.map(([label]) => label)).toEqual([
+        'From your work',
+        'From remote agents and API keys',
+      ]);
+      expect(new Set(listed[1]?.[1])).toEqual(
+        new Set([`bureau:${remote.id}`, 'bureau:approval:chat:1']),
+      );
+    });
+
+    test('draws no heading over one kind alone', async () => {
+      const { container } = open({ reviews: [remote] });
+      await waitFor(() => expect(rows(container).length).toBe(1));
+      expect(bands(container)).toEqual([]);
+      expect(rows(container)[0]?.textContent).toContain('Asked by a remote agent');
+      cleanup();
+      stub?.restore();
+      const own = open({ reviews: [APPROVAL, QUESTION] });
+      await waitFor(() => expect(rows(own.container).length).toBe(2));
+      expect(bands(own.container)).toEqual([]);
+      expect(own.container.textContent).not.toContain('remote agent');
+    });
+
+    test('says so under Done too', async () => {
+      const resolution = { decision: 'approve', decidedBy: 'steve', decidedAt: Date.now() - 1_000 };
+      const { container } = open(
+        { reviews: [{ ...remote, status: 'approved', resolution } as BureauToolApproval] },
+        AUTHORIZATION_SCOPES,
+        '/reviews?tab=done',
+      );
+      await waitFor(() => expect(rows(container).length).toBe(1));
+      expect(rows(container)[0]?.textContent).toContain('Asked by a remote agent');
+    });
   });
 
   test('says nothing is waiting with the done kind of empty state', async () => {
@@ -1471,7 +1543,8 @@ describe('an engine review', () => {
 describe('the Done tab', () => {
   const resolution = (decision: 'approve' | 'deny', at: number) => ({
     decision,
-    decidedBy: 'steve',
+    decidedBy: 'owner:steve',
+    decidedByName: 'Steve',
     decidedAt: at,
     ...(decision === 'deny' ? { reason: 'Wrong customer.' } : {}),
   });
@@ -1593,7 +1666,7 @@ describe('the Done tab', () => {
     await findByText('Wrong customer.', { exact: true });
     const resolved = container.querySelector('.cinder-approval-card__outcome');
     expect(resolved?.textContent).toContain('Denied');
-    expect(resolved?.textContent).toContain('steve');
+    expect(resolved?.textContent).toContain('Denied by Steve');
     expect(queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(queryByRole('button', { name: 'Deny' })).toBeNull();
     expect(container.textContent).toContain('Refund');

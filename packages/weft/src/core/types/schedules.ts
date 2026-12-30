@@ -79,6 +79,8 @@ export interface ScheduleQueuedRun {
    * rather than the cadence. It travels to the run's schedule metadata when the queue drains.
    */
   manual?: true;
+  /** The tags a run triggered by hand was asked for with, which it starts with. */
+  tags?: string[];
 }
 
 /**

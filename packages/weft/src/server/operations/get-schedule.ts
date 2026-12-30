@@ -50,7 +50,7 @@ export const getScheduleOperation = defineOperation({
       };
       throw notFoundFault;
     }
-    return { ...schedule, queuedRuns: schedule.queuedRuns.map((run) => ({ ...run })) };
+    return { ...schedule, queuedRuns: schedule.queuedRuns.map(({ tags: _tags, ...run }) => run) };
   },
 });
 

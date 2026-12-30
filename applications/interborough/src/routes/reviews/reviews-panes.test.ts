@@ -10,7 +10,11 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
 import { RETRY_LABEL } from '~/src/application/copy/views.ts';
-import { humanWaitFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import {
+  contextDetailFixture,
+  humanWaitFixture,
+  toolApprovalFixture,
+} from '~/src/lib/bureau-fixtures.test-support.ts';
 import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   emptyBureauWorld,
@@ -110,6 +114,28 @@ describe('the source line', () => {
     expect(links).toEqual(['/runs/run-77', '/runs/run-77']);
   });
 
+  test('says a remote agent asked, links neither its chat nor its run, and never reads the chat', async () => {
+    const approval = toolApprovalFixture({
+      agentName: 'researcher',
+      sessionId: 'session-remote',
+      requestedAt: Date.now() - 240_000,
+      caller: {},
+    });
+    const { container, findByTestId } = open({ reviews: [approval] });
+    await openFirst(container);
+    const source = await findByTestId('review-source');
+    expect(source.textContent?.replaceAll(/\s+/g, ' ')).toContain(
+      'Asked by Researcher for a remote agent',
+    );
+    expect(source.textContent).toContain('4 min');
+    const links = [...container.querySelectorAll('[data-review] a')].map((link) =>
+      link.getAttribute('href'),
+    );
+    expect(links).toEqual(['/agents/researcher']);
+    expect(rows(container)[0]?.textContent).toContain('Asked by a remote agent');
+    expect(stub?.callsTo('bureau.contexts.get')).toEqual([]);
+  });
+
   test('says the workflow asked, for a workflow review', async () => {
     const entry: PendingReviewEntry = {
       status: 'pending',
@@ -128,6 +154,110 @@ describe('the source line', () => {
     // Known only by its id, which is an identifier and not prose.
     expect(source.querySelector('a code.ib-identifier')?.textContent).toBe('wf_1');
   });
+});
+
+describe('who else is behind an approval', () => {
+  const TITLE = 'Refund order 4471';
+  const FORM = 'Saved with your decision. If you deny, the agent reads it as the reason.';
+  const DONE = 'Sent to the agent as the reason.';
+  const withKeyText = {
+    caller: { chat: true },
+    row: 'Includes text from an API key',
+    label: 'Tool approval that includes text from an API key',
+    form: FORM,
+    done: DONE,
+  } as const;
+  const cases = {
+    'a person’s chat with text from a key': {
+      ...withKeyText,
+      sessionId: 'chat-of-a-person',
+      source: `Asked by Tool runner in ${TITLE}, with text from an API key`,
+      links: ['/agents/tool-runner', '/chats/chat-of-a-person', '/runs/run-1'],
+    },
+    'a chat a key started': {
+      ...withKeyText,
+      sessionId: 'chat-of-a-key',
+      source: `Asked by Tool runner in ${TITLE}, with text from an API key`,
+      links: ['/agents/tool-runner', '/chats/chat-of-a-key', '/runs/run-1'],
+    },
+    'a chat the viewer can’t open': {
+      ...withKeyText,
+      sessionId: 'chat-of-someone-else',
+      source: 'Asked by Tool runner in a chat, with text from an API key',
+      links: ['/agents/tool-runner'],
+    },
+    'an A2A call': {
+      caller: {},
+      sessionId: 'chat-of-a-call',
+      row: 'Asked by a remote agent',
+      label: 'Tool approval for a remote agent',
+      source: 'Asked by Tool runner for a remote agent',
+      links: ['/agents/tool-runner'],
+      form: 'Saved with your decision. If you deny, the agent reads it only if the remote agent writes again.',
+      done: 'The agent reads it if the remote agent writes again.',
+    },
+  } as const;
+  const textOf = (element: Element | null | undefined): string =>
+    (element?.textContent ?? '').replaceAll(/\s+/g, ' ').trim();
+
+  for (const [which, said] of Object.entries(cases)) {
+    for (const tab of ['waiting', 'done'] as const) {
+      test(`${which} is said in its row and its pane, ${tab}`, async () => {
+        const review = toolApprovalFixture({
+          runId: 'run-1',
+          agentName: 'tool-runner',
+          sessionId: said.sessionId,
+          caller: said.caller,
+          ...(tab === 'waiting'
+            ? {}
+            : {
+                status: 'denied',
+                resolution: {
+                  decision: 'deny',
+                  decidedBy: 'steve',
+                  decidedAt: Date.now() - 1_000,
+                  reason: 'Not this one.',
+                },
+              }),
+        });
+        stub = installBureauWorld(emptyBureauWorld({ reviews: [review] }));
+        stub.on('bureau.contexts.get', ({ contextId }) => {
+          if (contextId === 'chat-of-someone-else') {
+            throw new StubFault('NotFound', 404, 'context not found');
+          }
+          return contextDetailFixture(String(contextId), { title: TITLE });
+        });
+        router.navigate(`/reviews?tab=${tab}`, { replace: true });
+        const { container, findByTestId } = render(Harness, {
+          props: {
+            client: new HttpClient({ baseUrl: 'http://localhost/api' }),
+            scopes: AUTHORIZATION_SCOPES,
+          },
+        } as never);
+        await openFirst(container);
+
+        const source = await findByTestId('review-source');
+        await waitFor(() => expect(textOf(source)).toStartWith(`${said.source} `));
+        const reads = said.caller === withKeyText.caller ? 1 : 0;
+        await waitFor(() => expect(stub?.callsTo('bureau.contexts.get')).toHaveLength(reads));
+        expect(textOf(source.querySelector('.ib-review-source__outside'))).toBe(
+          said.source.slice(said.source.search(/for a remote|with text/)),
+        );
+        const links = [...source.querySelectorAll('a')].map((link) => link.getAttribute('href'));
+        expect(links).toEqual([...said.links]);
+        expect(textOf(rows(container)[0])).toContain(said.row);
+        expect(textOf(container.querySelector('.cinder-approval-card__detail-eyebrow'))).toBe(
+          said.label,
+        );
+        const pane = textOf(container.querySelector('[data-review]'));
+        expect(pane).toContain(tab === 'waiting' ? said.form : `Not this one. ${said.done}`);
+        if (which === 'a chat the viewer can’t open') {
+          expect(container.innerHTML).not.toContain(TITLE);
+          expect(container.innerHTML).not.toContain('Untitled chat');
+        }
+      });
+    }
+  }
 });
 
 describe('a workflow review with sections', () => {
