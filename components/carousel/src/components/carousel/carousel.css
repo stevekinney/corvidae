@@ -92,10 +92,8 @@
     scroll-snap-align: center;
   }
 
-  /* One pixel, not none: Firefox leaves a box with no area out of the scrollable width, and a
-     drag would then have nowhere to go. */
   .cinder-carousel__slide[data-cinder-collapsed] {
-    block-size: 1px;
+    block-size: 0;
     min-block-size: 0;
     padding-block: 0;
     overflow: hidden;
