@@ -794,11 +794,9 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
    * found it: under way, unless this process restored it as interrupted.
    */
   async function isDecisionUnderWay(reviewId: string, decider: string | undefined) {
-    const { processLease } = core;
-    if (processLease.processId === undefined || decider === processLease.processId) {
-      return resolvingReviewIds.has(reviewId);
-    }
-    if (decider !== undefined) return processLease.isLive(decider);
+    const mine = core.processLease.processId;
+    if (mine === undefined || decider === mine) return resolvingReviewIds.has(reviewId);
+    if (decider !== undefined) return core.processLease.isLive(decider);
     return !interruptedApprovals.has(reviewId);
   }
 

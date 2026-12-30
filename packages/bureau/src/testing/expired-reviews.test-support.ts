@@ -21,6 +21,7 @@ import {
   principalFromUnauthenticatedLocal,
   type Principal,
 } from '@lostgradient/backchannel';
+import { parseServerSentEventChunk } from '@lostgradient/backchannel/client';
 import { definePlugin } from '@lostgradient/interborough-plugin';
 import { createDefaultRuntimeServices, type RuntimeServices } from '@lostgradient/lifecycle';
 import {
@@ -552,17 +553,14 @@ function serveOverA2A(
       const results: Json[] = [];
       void (async () => {
         const decoder = new TextDecoder();
-        let buffered = '';
+        let unfinished = '';
         for (;;) {
           const chunk = await reader.read();
           if (chunk.done) return;
-          buffered += decoder.decode(chunk.value, { stream: true });
-          const frames = buffered.split('\n\n');
-          buffered = frames.pop() ?? '';
-          for (const frame of frames) {
-            const data = frame.split('\n').find((line) => line.startsWith('data:'));
-            if (data !== undefined) results.push(JSON.parse(data.slice(5)).result ?? {});
-          }
+          const text = decoder.decode(chunk.value, { stream: true });
+          const { frames, remainder } = parseServerSentEventChunk(text, unfinished);
+          unfinished = remainder;
+          for (const { data } of frames) results.push(JSON.parse(data).result ?? {});
         }
       })().catch(() => undefined);
       return results;
