@@ -915,6 +915,8 @@ console.log(first.records.length, next?.records.length, alices.records.length);
 
 On a workspace with members, the handler's JSON answer (never `jsonl`, and never `bureau.audit.query` in process) also carries `actedBy` beside each record that names an actor: `kind` is `self` (the reader), `person`, `service`, `former` (the directory no longer has that owner) or `unknown` (a failed lookup, or an owner the directory answers nothing usable for), with the directory's `name` when it has one. Only a reader with `workspace:manage` is told more than `self` or `unknown`. The local owner of a host with one person gets no `actedBy`.
 
+`actedBy` says who the record's `principal` is. A host that records its own act under the responsible person, as Interborough does for `worker.refused` and `worker.rotated`, gets that person there, and a reader words such a record by its type.
+
 The raw, unredacted trail is `bureau.internals.auditTrail`:
 
 ```typescript
