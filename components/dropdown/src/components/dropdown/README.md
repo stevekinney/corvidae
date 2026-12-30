@@ -33,9 +33,11 @@ The trigger shrinks to fit its container. For a long trigger label, wrap the tex
 
 ## Without a script
 
-On a page that is never hydrated, the compound form's menu is in the server HTML as a closed native popover that `Dropdown.Trigger` opens, by pointer, Enter or Space. Tab reaches every enabled item, and Escape or a press outside closes the menu. Where the browser has popovers but no CSS anchor positioning, the menu opens in the middle of the screen; without popovers it does not open. An item with only `onclick` does nothing until a script runs, so give an item that must work without one an `href`. A menu opened before hydration stays open, with focus where the person has it.
+On a page that is never hydrated, the compound form's menu is in the server HTML as a closed native popover that `Dropdown.Trigger` opens, by pointer, Enter or Space. Tab reaches every enabled item, and Escape or a press outside closes the menu. Where the browser has popovers but no CSS anchor positioning, the menu opens in the middle of the screen; without popovers it does not open. An item with only `onclick` does nothing until a script runs, so give an item that must work without one an `href`. A menu opened before hydration stays open, with focus where the person has it, and nothing in it moves when the script arrives.
 
-The legacy `trigger` snippet still needs a script: a button of your own has nothing that opens the menu.
+A served menu is placed by the stylesheet. At the default `sheetBelow`, `'640px'`, a narrower viewport docks it at the bottom from the start. The stylesheet cannot read another width, so there the served menu opens at its button, and one that is open when the script arrives docks only after it closes; with `sheetBelow={false}` it never docks. Where the menu fits on neither side of its button, it takes the far corner, or else the top of the screen, and scrolls.
+
+The legacy `trigger` snippet still needs a script: a button of your own has nothing that opens the menu. One that starts with `open` is served open, and its links work; if focus is inside it when the script arrives, it stays as served until it closes.
 
 ## Props
 

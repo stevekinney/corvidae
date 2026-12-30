@@ -544,6 +544,19 @@
       right: anchor(right);
     }
 
+    /* A served menu has no script to move it (COR-3654). It also flips to the far corner, and it is
+       kept short enough that one side of its trigger always holds it, wherever the trigger is, and
+       scrolls. The fallbacks above are tried first. */
+    .cinder-dropdown-menu[popover][data-cinder-served],
+    .cinder-dropdown__menu[popover][data-cinder-served] {
+      position-try-fallbacks:
+        flip-block,
+        flip-inline,
+        flip-block flip-inline;
+      max-height: calc(50vh - 3rem);
+      overflow-y: auto;
+    }
+
     .cinder-dropdown-menu[popover]:where(:not([data-cinder-placement$='-start'])):where(
         :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
       ),
@@ -564,28 +577,6 @@
       ) {
       left: anchor(left);
     }
-  }
-
-  /* A served menu has no script to move it (COR-3654). Where neither a side nor a flip fits it, it
-   * flips to the far corner, and failing that leaves its trigger for the top of the screen, where
-   * `max-height` keeps it inside and it scrolls. The fallbacks above are tried first. */
-  @supports (anchor-name: --x) and (position-anchor: --x) and (top: anchor(bottom)) {
-    .cinder-dropdown-menu[popover][data-cinder-served],
-    .cinder-dropdown__menu[popover][data-cinder-served] {
-      position-try-fallbacks:
-        flip-block,
-        flip-inline,
-        flip-block flip-inline,
-        --cinder-dropdown-pinned,
-        --cinder-dropdown-pinned flip-inline;
-      max-height: calc(100vh - 2rem);
-      overflow-y: auto;
-    }
-  }
-
-  @position-try --cinder-dropdown-pinned {
-    inset-block-start: var(--cinder-space-4);
-    inset-block-end: auto;
   }
 
   /* The menu is served as a closed popover. A browser with no popovers ignores the attribute, so

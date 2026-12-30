@@ -548,9 +548,12 @@ async function insides(page: Page, id: string) {
         '.cinder-dropdown-item, .cinder-dropdown-item__reason, .cinder-dropdown-label',
       ),
     ];
+    // To a tenth of a pixel: WebKit's measured indent and its `calc()` differ by 0.002px.
+    const round = (value: number) => Math.round(value * 10) / 10;
     return parts.map((part) => {
       const { x, y, width, height } = part.getBoundingClientRect();
-      return `${x} ${y} ${width} ${height} ${getComputedStyle(part).paddingInlineStart}`;
+      const indent = Number.parseFloat(getComputedStyle(part).paddingInlineStart);
+      return [x, y, width, height, indent].map(round).join(' ');
     });
   });
 }
