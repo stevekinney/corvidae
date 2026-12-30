@@ -2,6 +2,8 @@
 
 ## 0.44.0
 
+- `Dropdown`'s compound menu is in the server HTML as a closed native popover, so on a page that is never hydrated its trigger opens it, Tab reaches its items and an item with `href` works. A menu opened before hydration stays open with its focus. A served trigger has no `aria-expanded`. Breaking: server HTML now holds every menu's items, about 1,460 bytes for a menu of four (38 gzipped).
+- `Popover` wraps its `trigger` in a `<span>` where it was a `<div>`, so a `Citation` in a paragraph is valid server HTML. CSS of your own that selects the wrapper as a `div` no longer matches.
 - One press of Escape closes one layer. A `Popover` inside a `Modal` or `Drawer` closes on the first press and the dialog on the second, where one press closed both. So does a focused toast.
 - A `Modal` or `Drawer` whose opener is gone when it closes, such as after a delete, leaves focus on the nearest element that was around the opener, not on the page's body. It waits two frames, past `onExitComplete`, and does so only if focus is still on the body, so a page that names a better place keeps it. It does this for an opener that went away while its page stayed: if the path (or a `#/` route) changed since the overlay was opened, it does nothing. A change of query or anchor is the same page while something around the opener inside `main` survives; if the page was rebuilt and only `main` is left, it does nothing. Point `triggerRef` at another element before closing to choose it. After a keyboard delete that element shows its focus ring, inside its edge (with `trackInputModality` installed).
 - A wrapped `StatusDot` label keeps its dot on the first line.
