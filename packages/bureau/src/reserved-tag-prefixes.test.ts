@@ -5,6 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { hookOriginTag } from './hooks/hook-origin.ts';
+import { modelWorkflowTag } from './model-workflow.ts';
 import { isReservedRunTag, RESERVED_RUN_TAG_PREFIXES } from './reserved-tag-prefixes.ts';
 import { steeringSessionRunTag } from './steering-log.ts';
 import { taskOriginParentTag, taskOriginTag } from './task-origin.ts';
@@ -19,6 +20,7 @@ describe('the reserved run tag prefixes', () => {
       taskOriginParentTag('r'.repeat(400)),
       steeringSessionRunTag('session-1', 'incarnation-1'),
       hookOriginTag('hook-1'),
+      modelWorkflowTag('run-1'),
       runStarterTag('api-key'),
       // Weft's own schedule tag (`SCHEDULE_ORIGIN_TAG`, not exported by the engine's package).
       'origin:schedule',

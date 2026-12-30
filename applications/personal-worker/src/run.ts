@@ -72,7 +72,7 @@ import {
   withBinding,
   type PairingPorts,
 } from './pairing-commands.ts';
-import { modelActivity, modelActivityName, withPromptInput } from './run-model-activity.ts';
+import { modelActivity, modelActivityName, withModelInput } from './run-model-activity.ts';
 import { createSecretStore } from './secret-store.ts';
 import { inputFailureText, protectedSource, timeoutSeconds } from './secure-input.ts';
 
@@ -555,7 +555,7 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
         host: { slots: 1, activities: activityNames },
         activities: {},
         connections: {
-          activities: withPromptInput(activities, (completed) => {
+          activities: withModelInput(activities, (completed) => {
             if (completed) blocked.changed();
           }),
           grants: () => [grant],

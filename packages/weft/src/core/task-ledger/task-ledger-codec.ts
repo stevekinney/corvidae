@@ -304,6 +304,15 @@ export function isRemoteTaskLeased(value: unknown): value is RemoteTaskLeased {
   return isValidLeaseHolderShape(value);
 }
 
+function isOptionalPendingAnswer(value: unknown): boolean {
+  if (value === undefined) return true;
+  return (
+    isRecord(value) &&
+    isOptionalJSONValue(value['value']) &&
+    (value['error'] === undefined || typeof value['error'] === 'string')
+  );
+}
+
 export function isRemoteTaskCompleting(value: unknown): value is RemoteTaskCompleting {
   if (!isRecord(value) || value['state'] !== 'completing') return false;
   return (
@@ -311,6 +320,7 @@ export function isRemoteTaskCompleting(value: unknown): value is RemoteTaskCompl
     isValidLeaseHolderShape(value) &&
     isCompletedOrFailedStatus(value['pendingStatus']) &&
     isBoundedIdentifier(value['pendingResultDigest']) &&
+    isOptionalPendingAnswer(value['pendingAnswer']) &&
     isOptionalFiniteNumber(value['cancellationRequestedAt'])
   );
 }

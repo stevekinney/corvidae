@@ -30,6 +30,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import type { WorkerAdmission } from './worker-access.ts';
+import type { StandingPairing } from './worker-model-step.ts';
 import type { WorkerPresence, WorkerPresenceView } from './worker-presence.ts';
 
 /** Every stored enrollment row starts with this. The application manages the prefix. */
@@ -523,6 +524,23 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
   }
 
   /**
+   * The `active` pairing of one installation, which a model step is sent under (COR-3669), or
+   * `undefined` for none. Rejects for a row that can't be read, which is neither.
+   */
+  async function pairingOf(installationId: string): Promise<StandingPairing | undefined> {
+    const held = await read(pairingKey(installationId), pairingRow);
+    if (held === undefined || held.row.record.state !== 'active') return undefined;
+    const { record, responsible } = held.row;
+    return {
+      owner: responsible.owner,
+      generation: record.generation,
+      principal: record.ownerId,
+      scopeId: record.scopeId,
+      standing: () => options.standing(responsible),
+    };
+  }
+
+  /**
    * Revokes whatever the record holds now. It names no generation, so a Worker that keeps rotating is
    * read again until the revocation wins.
    */
@@ -894,6 +912,7 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     start,
     exchange,
     connecting,
+    pairingOf,
   };
 }
 

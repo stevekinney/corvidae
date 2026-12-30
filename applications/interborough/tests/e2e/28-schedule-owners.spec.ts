@@ -351,9 +351,9 @@ test.describe('creating a schedule', () => {
     page,
     request,
   }) => {
-    // The engine's registry holds every type the Bureau's run engine was given. The host gives it no
-    // `model` workflow, so that type is reserved and not registered. The picker leaves every
-    // reserved type out, and lists a workflow file that loads like any other workflow.
+    // The engine's registry holds every type the Bureau's run engine was given, all of which are
+    // reserved. The picker leaves every reserved type out, and lists a workflow file that loads like
+    // any other workflow.
     const registry = await request.post('/jsonrpc', {
       data: { jsonrpc: '2.0', id: 1, method: 'weft.system.registry', params: {} },
     });
@@ -361,9 +361,7 @@ test.describe('creating a schedule', () => {
       result: { activeRevisions: Record<string, unknown> };
     };
     const held = Object.keys(body.result.activeRevisions);
-    const given = RUN_ENGINE_WORKFLOW_TYPES.filter((type) => type !== 'model');
-    for (const reserved of given) expect(held, reserved).toContain(reserved);
-    expect(held).not.toContain('model');
+    for (const reserved of RUN_ENGINE_WORKFLOW_TYPES) expect(held, reserved).toContain(reserved);
 
     const options = await offered(page);
     expect(options[0]?.text).toContain(CREATE.chat.label);
