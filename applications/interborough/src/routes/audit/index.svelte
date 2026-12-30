@@ -720,8 +720,10 @@
                     <span class="ib-audit__what" data-compact={compactViewport.current || undefined}
                       >{value}</span
                     >
-                  {:else if column.key === 'who' && compactViewport.current}
-                    <span class="ib-audit__who">{value}</span>
+                  {:else if column.key === 'who'}
+                    <span class="ib-audit__who" data-compact={compactViewport.current || undefined}
+                      >{value}</span
+                    >
                   {:else if column.key === 'target' && compactViewport.current}
                     <span class="ib-audit__target">{value}</span>
                   {:else}
@@ -925,10 +927,21 @@
     overflow-wrap: anywhere;
   }
 
+  /* A name is as long as its owner made it. On a desktop it wraps within a measure, so a long one
+   * can't push What and Target out of the list's pane; `break-word` keeps the column from being
+   * squeezed to a sliver. */
+  .ib-audit__who {
+    display: inline-block;
+    max-inline-size: 12rem;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
   /* On a phone a row is a card of labelled lines. A long name wraps beside its label, in the column
    * the other values are in, where the card would otherwise give it the next line whole. */
-  .ib-audit__who {
+  .ib-audit__who[data-compact] {
     flex: 1 1 0;
+    max-inline-size: none;
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
