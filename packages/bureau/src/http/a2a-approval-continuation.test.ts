@@ -916,7 +916,7 @@ describe('a canceled task', () => {
 });
 
 describe('a task whose agent is gone', () => {
-  it('fails once its approval expires', async () => {
+  it('keeps an approval nobody settled, and goes on once the agent is back', async () => {
     const store = stoppingStore();
     const first = await openServed({ storage: store.storage, generate: chargesThenReports() });
     const { id } = await heldTask(first);
@@ -926,10 +926,13 @@ describe('a task whose agent is gone', () => {
     await expire({ bureau, world });
     await bureau.dispose();
 
-    const again = await nextHost(left, { generate: chargesThenReports() }, DAY + 120_000);
-    const task = await taskIn(again, id, FAILED);
-    expect(textOf(task)).toBe('The agent could not continue this task.');
-    expectNoCall(task);
+    const seen: Seen = [];
+    const again = await nextHost(left, { generate: chargesThenReports(seen) }, DAY + 120_000);
+    expect(await stateOf(again, id)).toBe(WORKING);
+    await again.bureau.maintain();
+    await taskIn(again, id, COMPLETED);
+    expect(seen).toHaveLength(1);
+    expect(JSON.stringify(seen)).toContain(EXPIRED);
   });
 
   it('fails, naming no call or tool, and stays failed', async () => {
