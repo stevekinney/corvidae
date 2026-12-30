@@ -219,7 +219,7 @@ describe('an answer remembered for the rest of a chat', () => {
   it('counts for a person’s turn, and not once an API key’s words are behind it', async () => {
     const controlled = createControlledRunner();
     const bureau = await openBureau(controlled.runner, new MemoryStorage(), {
-      approvalAuthority: () => undefined,
+      approvalAuthority: async () => undefined,
     });
     const principal = 'person:alice';
     const task = await bureau.tasks.start('codex', 'hello', { principal });
