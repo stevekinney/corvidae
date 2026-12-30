@@ -45,6 +45,9 @@
   }: DropdownTriggerProps = $props();
 
   const context = getDropdownContext();
+  // The browser reports a served trigger's state itself; a written one would contradict it once
+  // the menu opens with no script (COR-3654).
+  const scripted = typeof document !== 'undefined';
   const registerTrigger = getDropdownRegisterTrigger();
   const setOpen = getDropdownSetOpen();
 
@@ -180,7 +183,7 @@
   data-cinder-icon-only={iconOnly ? '' : undefined}
   style={mergedStyle}
   aria-haspopup="menu"
-  aria-expanded={context.isOpen}
+  aria-expanded={scripted ? context.isOpen : undefined}
   aria-controls={context.menuId}
   popovertarget={context.supportsPopover && !staleInert ? context.menuId : undefined}
   aria-disabled={staleInert ? 'true' : undefined}

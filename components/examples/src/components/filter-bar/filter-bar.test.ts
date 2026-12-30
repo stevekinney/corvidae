@@ -658,6 +658,23 @@ describe('FilterBar choice chips (rows 10e 52l 52m 53i 53j)', () => {
     expect(container.querySelector('.cinder-filter-bar__applied')).toBeNull();
   });
 
+  test("a narrow chip names a facet's chosen option by its label, never by its value", () => {
+    const { container } = render(FilterBar, {
+      layout: 'narrow',
+      facets: [KIND, STARTED_BY],
+      appliedFilters: [
+        { key: KIND.key, value: KIND.options[0]!.value, label: KIND.label },
+        { key: STARTED_BY.key, value: STARTED_BY.options[0]!.value, label: STARTED_BY.label },
+      ],
+    });
+
+    const chips = [...container.querySelectorAll('.cinder-filter-bar__chip-value')];
+    expect(chips.map((chip) => textOf(chip))).toEqual([
+      KIND.options[0]!.label,
+      STARTED_BY.options[0]!.label,
+    ]);
+  });
+
   test('in the narrow form that filter is a row in the Filter menu with its own Remove', async () => {
     const removed: string[] = [];
     const { container } = render(FilterBar, {

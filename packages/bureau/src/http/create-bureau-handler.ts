@@ -30,6 +30,7 @@ import {
 import {
   withWorkspaceMembership,
   resolveWorkspaceOwner,
+  lookUpWorkspaceOwner,
   workspaceOwnerAuthority,
   type WorkspaceMembershipOptions,
 } from './workspace-principal.ts';
@@ -1664,6 +1665,13 @@ export function buildBureauHandlerHost(
     audit: {
       keepsTrail: () => bureau.internals.auditTrail !== undefined,
       query: bureau.audit.query,
+      agentOfRun: async (runId) => {
+        const task = await bureau.tasks.get(runId);
+        return task?.agentName ?? undefined;
+      },
+      ...(workspace === undefined
+        ? {}
+        : { lookUpOwner: (owner: string) => lookUpWorkspaceOwner(workspace, owner) }),
     },
     checks: {
       trail: () => bureau.internals.auditTrail,

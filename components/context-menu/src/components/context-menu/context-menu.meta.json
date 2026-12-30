@@ -17,7 +17,7 @@
   "unhydratedExemptions": [
     {
       "rule": "content-in-html",
-      "reason": "Draws its menu only once a script opens it, so the items a caller passes are not in the server HTML."
+      "reason": "It opens at the pointer on a right click or a long press, which needs a script. Its actions must also be available from a button, such as a DropdownMenu."
     }
   ]
 }

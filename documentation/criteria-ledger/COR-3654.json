@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3654",
+  "branch": "steve/cor-3654-unhydrated-menus",
+  "checkedAt": "5efd146301241537077a87ec349fa553b4cd968e",
+  "briefVersion": "34d807456095",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-menus.playwright.ts; menus are not found on main source; three engines exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "as amended: served popover menu docked below 640px, beside the trigger at 640 and above and for a legacy menu served open; three engines exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "as amended: takeover cases, items and text do not move beside 14, 16 and 20px icons; three engines exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-menus.playwright.ts aria-expanded and open trigger fill, also inside a wrapper; exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "missing-feature cases; legacy served open at 320 and 375 leaves the footer pressable; exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "citation-server-markup.integration.test.ts; fails with node_invalid_placement_ssr when the wrapper is a div"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "exemptions removed; unhydrated contract integration exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "meta reasons and README sections for ContextMenu, HoverCard, Backdrop, Modal, Drawer"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "OVERLAY-POLICY.md SSR rule, updated for the served menu"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "pull request body: 63,394/1,851 before, 202,864/5,186 after (raw/gzip bytes, 100 menus)"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "no test case on main edited; two allowances confirmed by the coordinator as real counts"
+    }
+  ]
+}

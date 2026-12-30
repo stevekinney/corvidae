@@ -179,7 +179,7 @@ const CATALOG = {
 function open(
   answer: Page | ((params: Query) => Page),
   extra: Record<string, BureauHandler> = {},
-  options: { scopes?: readonly string[]; at?: string } = {},
+  options: { scopes?: readonly string[]; at?: string; workspace?: object } = {},
 ) {
   const respond = typeof answer === 'function' ? answer : () => answer;
   stub = installBureauStub({
@@ -231,7 +231,11 @@ function open(
   });
   landAt(options.at ?? '/health/audit');
   return render(RouteOutletHarness, {
-    props: { client: client(), scopes: options.scopes ?? AUTHORIZATION_SCOPES },
+    props: {
+      client: client(),
+      scopes: options.scopes ?? AUTHORIZATION_SCOPES,
+      ...(options.workspace === undefined ? {} : { workspace: options.workspace }),
+    },
   } as never);
 }
 
@@ -392,7 +396,7 @@ describe('the open event', () => {
     const detail = await findByTestId('audit-detail');
 
     expect(detail.querySelector('h3')?.textContent).toBe('You removed the Anthropic key');
-    expect(detail.textContent).toContain('from this browser');
+    expect(detail.textContent).not.toContain('from this browser');
     expect(detail.textContent).toContain('Anthropic');
     expect(detail.textContent).toContain(AUDIT_COPY.providerRemovedEffect);
     expect(rowsOf(container)[0]?.getAttribute('aria-current')).toBe('true');
@@ -1355,6 +1359,225 @@ describe('copying from the pane', () => {
     await waitFor(() => expect(written).toHaveLength(2));
     expect(JSON.parse(written[1] ?? '')).toMatchObject({ type: 'storage.key.deleted' });
     expect(await view.findByText(AUDIT_COPY.copiedAsJson)).not.toBeNull();
+  });
+});
+
+describe('who did it, on a host with several people (COR-3681)', () => {
+  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  afterEach(() => {
+    if (original) Object.defineProperty(navigator, 'clipboard', original);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+    window.sessionStorage.clear();
+  });
+
+  const removed = (
+    sequence: number,
+    principal: string,
+    actedBy: Record<string, string>,
+    provider = 'anthropic',
+  ) =>
+    record(sequence, sequence, {
+      type: 'provider.disconnected',
+      resource: `provider:${provider}`,
+      principal,
+      detail: { provider },
+      actedBy,
+    });
+
+  const SHARED: Page = {
+    records: [
+      removed(1, 'team:ada', { kind: 'self' }),
+      removed(2, 'team:sam-1', { kind: 'person', name: 'Sam Lee' }, 'openai'),
+      removed(3, 'team:sam-2', { kind: 'person', name: 'Sam Lee' }),
+      removed(4, 'team:gone', { kind: 'former' }),
+      removed(5, 'team:sam-1', { kind: 'person', name: 'Sam Lee' }),
+    ],
+    nextCursor: null,
+  };
+
+  const whoOf = (container: HTMLElement): string[] =>
+    rowsOf(container).map((row) => cellsOf(row)[1] ?? '');
+
+  test('Who offers each person, and choosing one of two with one name shows only theirs', async () => {
+    const view = open(SHARED);
+    await view.findAllByText('Sam Lee (1)');
+    expect(whoOf(view.container)).toEqual([
+      'You',
+      'Sam Lee (1)',
+      'Sam Lee (2)',
+      'A former member',
+      'Sam Lee (1)',
+    ]);
+    expect(view.container.textContent).not.toMatch(/team:/);
+
+    await fireEvent.click(view.getByLabelText(AUDIT_COPY.actorLabel));
+    const options = await within(document.body).findAllByRole('option');
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      'Anyone',
+      'You',
+      'Sam Lee (1)',
+      'Sam Lee (2)',
+      'A former member',
+      'Agents',
+      'Interborough',
+    ]);
+    await fireEvent.click(within(document.body).getByRole('option', { name: 'Sam Lee (1)' }));
+
+    await waitFor(() => expect(whoOf(view.container)).toEqual(['Sam Lee (1)', 'Sam Lee (1)']));
+    // The address says who by a token, never by the owner.
+    expect(new URLSearchParams(window.location.search).get('actor')).toMatch(
+      /^person:[0-9a-f]{16}$/,
+    );
+  });
+
+  const WORKSPACE = { workspaceId: 'shared', actorId: 'ada' };
+
+  /** Leaves the page as a closed tab's visit does, so the next one opens on a stub of its own. */
+  function close(): void {
+    cleanup();
+    stub?.restore();
+    stub = undefined;
+  }
+
+  async function choose(view: ReturnType<typeof open>, control: string, option: string) {
+    await fireEvent.click(view.getByLabelText(control));
+    await fireEvent.click(await within(document.body).findByRole('option', { name: option }));
+  }
+
+  test('a reload of the tab finds the chosen person by the address’s token', async () => {
+    const first = open(SHARED, {}, { workspace: WORKSPACE });
+    await first.findAllByText('Sam Lee (2)');
+    await choose(first, AUDIT_COPY.actorLabel, 'Sam Lee (2)');
+    await waitFor(() => expect(whoOf(first.container)).toEqual(['Sam Lee (2)']));
+    const at = `${window.location.pathname}${window.location.search}`;
+    close();
+
+    const view = open(SHARED, {}, { workspace: WORKSPACE, at });
+
+    await waitFor(() => expect(whoOf(view.container)).toEqual(['Sam Lee (2)']));
+    expect(view.getByLabelText(AUDIT_COPY.actorLabel).textContent).toContain('Sam Lee (2)');
+  });
+
+  test('a link opened elsewhere names nobody, and shows everyone’s events', async () => {
+    for (const actor of ['person:0123456789abcdef', 'person:team:sam-2']) {
+      const view = open(SHARED, {}, { at: `/health/audit?actor=${encodeURIComponent(actor)}` });
+
+      await view.findAllByText('Sam Lee (2)');
+      expect(whoOf(view.container)).toHaveLength(SHARED.records.length);
+      expect(view.getByLabelText(AUDIT_COPY.actorLabel).textContent).toContain(AUDIT_COPY.anyone);
+      close();
+    }
+  });
+
+  test('a chosen person keeps their name and number when the events listed change', async () => {
+    // A narrower action lists nothing by anyone.
+    const view = open((params) =>
+      (params['types'] as string[]).length < AUDIT_EVENT_TYPES.length
+        ? { records: [], nextCursor: null }
+        : SHARED,
+    );
+    await view.findAllByText('Sam Lee (2)');
+    await choose(view, AUDIT_COPY.actorLabel, 'Sam Lee (2)');
+    await waitFor(() => expect(whoOf(view.container)).toEqual(['Sam Lee (2)']));
+
+    await choose(view, AUDIT_COPY.actionLabel, AUDIT_COPY.actions.approved);
+
+    await view.findByText(/^Nothing approved by Sam Lee \(2\) was recorded/);
+    expect(view.getByLabelText(AUDIT_COPY.actorLabel).textContent).toContain('Sam Lee (2)');
+  });
+
+  test.each([
+    ['former', 'A former member'],
+    ['unknown', 'A member'],
+  ])(
+    'a chosen person’s records stay theirs once the directory answers %s, a reload included',
+    async (kind, label) => {
+      let named = true;
+      const answer = (): Page => ({
+        records: [
+          removed(1, 'team:ada', { kind: 'self' }),
+          removed(
+            2,
+            'team:grace',
+            named ? { kind: 'person', name: 'Grace Hopper' } : { kind },
+            'openai',
+          ),
+        ],
+        nextCursor: null,
+      });
+      const first = open(answer, {}, { workspace: WORKSPACE });
+      await first.findAllByText('Grace Hopper');
+      await choose(first, AUDIT_COPY.actorLabel, 'Grace Hopper');
+      await waitFor(() => expect(whoOf(first.container)).toEqual(['Grace Hopper']));
+
+      // The next read can no longer name her.
+      named = false;
+      await choose(first, AUDIT_COPY.actionLabel, AUDIT_COPY.actions.removed);
+      await waitFor(() => expect(whoOf(first.container)).toEqual([label]));
+      expect(first.getByLabelText(AUDIT_COPY.actorLabel).textContent).toContain('Grace Hopper');
+      const at = `${window.location.pathname}${window.location.search}`;
+      close();
+
+      const view = open(answer, {}, { workspace: WORKSPACE, at });
+
+      await waitFor(() => expect(whoOf(view.container)).toEqual([label]));
+      expect(view.getByLabelText(AUDIT_COPY.actorLabel).textContent).toContain('Grace Hopper');
+    },
+  );
+
+  test.each([
+    ['former', 'A former member', true],
+    ['unknown', 'A member', true],
+    ['former', 'A former member', false],
+    ['unknown', 'A member', false],
+  ])(
+    'once the directory answers %s, "%s" finds every row reading it (someone never named too: %p)',
+    async (kind, label, withKim) => {
+      let named = true;
+      const answer = (): Page => ({
+        records: [
+          removed(
+            1,
+            'team:grace',
+            named ? { kind: 'person', name: 'Grace Hopper' } : { kind },
+            'openai',
+          ),
+          ...(withKim ? [removed(2, 'team:kim', { kind })] : []),
+        ],
+        nextCursor: null,
+      });
+      const view = open(answer, {}, { workspace: WORKSPACE });
+      await view.findAllByText('Grace Hopper');
+      named = false;
+      await choose(view, AUDIT_COPY.actionLabel, AUDIT_COPY.actions.removed);
+      const everyone = withKim ? [label, label] : [label];
+      await waitFor(() => expect(whoOf(view.container)).toEqual(everyone));
+      const targetsOf = () => rowsOf(view.container).map((row) => cellsOf(row)[3]);
+      const [graces] = targetsOf();
+
+      await choose(view, AUDIT_COPY.actorLabel, label);
+      await waitFor(() => expect(whoOf(view.container)).toEqual(everyone));
+
+      await choose(view, AUDIT_COPY.actorLabel, 'Grace Hopper');
+      await waitFor(() => expect(targetsOf()).toEqual([graces]));
+    },
+  );
+
+  test('Copy as JSON copies the record as the trail holds it, with no name', async () => {
+    render(ToastHost);
+    const written: string[] = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (text: string) => void written.push(text) },
+    });
+    const stored = removed(2, 'team:sam-1', { kind: 'person', name: 'Sam Lee' });
+    const view = open({ records: [stored], nextCursor: null });
+    await view.findByTestId('audit-detail');
+
+    await fireEvent.click(view.getByRole('button', { name: AUDIT_COPY.copyAsJson }));
+
+    const { actedBy: _actedBy, ...expected } = stored as Record<string, unknown>;
+    await waitFor(() => expect(written).toEqual([JSON.stringify(expected, null, 2)]));
   });
 });
 
