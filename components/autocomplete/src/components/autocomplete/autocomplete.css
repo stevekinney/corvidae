@@ -7,6 +7,9 @@
 
   .cinder-autocomplete__panel {
     padding: var(--cinder-space-1);
+    /* The panel is capped at the room beside its field, and scrolls what does not fit. */
+    overflow-y: auto;
+    overscroll-behavior: contain;
     /* The gutter is kept so rows do not shift as a filter changes how many there are, and mirrored
        on both edges so a list that does not scroll still centres its active row. */
     scrollbar-gutter: stable both-edges;

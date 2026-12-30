@@ -601,7 +601,7 @@
     closeOnEscape={false}
     widthMode={contentSized ? 'content' : 'match-anchor'}
     {sheetBelow}
-    class="cinder-select__panel"
+    class="cinder-select__panel cinder-anchored-fits-space cinder-anchored-covers-when-cramped"
     onExitComplete={() => {
       panelMounted = false;
     }}
@@ -615,7 +615,7 @@
     >
       <!-- The listbox owns its options by id (aria-owns) while they are drawn beside it, because
            a group's message is plain content with links and may not sit inside role="listbox". -->
-      <div bind:this={scrollElement} class="cinder-select__scroll">
+      <div bind:this={scrollElement} class="cinder-select__scroll cinder-anchored-scroller">
         <ul
           id={listboxId}
           role="listbox"

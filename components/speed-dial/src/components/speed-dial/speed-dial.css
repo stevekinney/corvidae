@@ -58,6 +58,18 @@
     flex-direction: row;
   }
 
+  /* A row is as wide as its actions wherever it is put, so whether it fits can be asked once, and
+     no circle is squeezed out of round. */
+  .cinder-speed-dial__actions[data-cinder-direction='left'],
+  .cinder-speed-dial__actions[data-cinder-direction='right'] {
+    inline-size: max-content;
+  }
+
+  .cinder-speed-dial__actions[data-cinder-direction='left'] .cinder-speed-dial-action,
+  .cinder-speed-dial__actions[data-cinder-direction='right'] .cinder-speed-dial-action {
+    flex-shrink: 0;
+  }
+
   /* Only the circles and their labels take a press: the empty column beside them is the page's. */
   .cinder-speed-dial__actions[data-cinder-open] .cinder-speed-dial-action > * {
     pointer-events: auto;

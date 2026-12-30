@@ -19,6 +19,7 @@
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
   import '@lostgradient/foundation/components/_row-item.css';
   import './autocomplete.css';
+  import { tick } from 'svelte';
 
   let {
     id,
@@ -287,10 +288,20 @@
     return [before, match, after];
   }
 
+  // The panel scrolls, so a key brings the row it lands on into view. A pointer's row is already
+  // under the pointer, and scrolling to it would move the list from beneath it.
+  async function revealActive(): Promise<void> {
+    await tick();
+    if (activeDescendant) {
+      document.getElementById(activeDescendant)?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
   function moveActive(direction: 1 | -1): void {
     if (enabledIndexes.length === 0) return;
 
     open = true;
+    void revealActive();
     if (activeIndex === null) {
       rawActiveIndex =
         direction === 1 ? (enabledIndexes[0] ?? null) : (enabledIndexes.at(-1) ?? null);
@@ -308,6 +319,7 @@
   function moveToBoundary(direction: 'start' | 'end'): void {
     if (!open) return;
     if (enabledIndexes.length === 0) return;
+    void revealActive();
     rawActiveIndex =
       direction === 'start' ? (enabledIndexes[0] ?? null) : (enabledIndexes.at(-1) ?? null);
   }
@@ -477,7 +489,7 @@
   closeOnEscape={false}
   widthMode="match-anchor"
   sheetBelow={false}
-  class="cinder-autocomplete__panel"
+  class="cinder-autocomplete__panel cinder-anchored-fits-space"
 >
   {#if loading}
     <div

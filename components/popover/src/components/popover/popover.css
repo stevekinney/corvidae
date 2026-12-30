@@ -18,6 +18,27 @@
     transition: opacity var(--cinder-duration-fast, 120ms) var(--cinder-ease-standard, ease-out);
   }
 
+  /* An anchored panel's width must not depend on where it is put, since where it is put depends
+     on its width. A box that shrinks to fit is narrower near its container's far edge, so it could
+     be sent to one side by one width and back by the other, for as long as it was open. Zero
+     specificity, so a panel that sets its own width keeps it. */
+  :where(.cinder-popover:not([data-cinder-sheet])) {
+    inline-size: max-content;
+  }
+
+  /* A list's panel is capped at the room beside its field, so its content has to shrink with it
+     and scroll, not be clipped. */
+  .cinder-popover.cinder-anchored-fits-space:not([data-cinder-sheet]) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* A list's sheet on a screen too short for an option and what stands around it scrolls, so the
+     list keeps the option and nothing is cut off. */
+  .cinder-popover.cinder-anchored-fits-space[data-cinder-sheet='docked'] {
+    overflow-y: auto;
+  }
+
   .cinder-popover:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow), var(--cinder-shadow-lg);

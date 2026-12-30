@@ -478,12 +478,13 @@ function githubSetup(
   };
   const finish = (
     attempt: Awaited<ReturnType<typeof start>>,
-    overrides: { state?: string; cookie?: string | null; path?: string } = {},
+    overrides: { state?: string; cookie?: string | null; path?: string; iss?: string } = {},
   ) => {
     const cookieHeader = overrides.cookie === undefined ? attempt.cookie : overrides.cookie;
+    const issuer = overrides.iss === undefined ? '' : `&iss=${encodeURIComponent(overrides.iss)}`;
     return service.fetch(
       new Request(
-        `${githubOrigin}${overrides.path ?? '/auth/callback'}?code=${attempt.code}&state=${overrides.state ?? attempt.state}`,
+        `${githubOrigin}${overrides.path ?? '/auth/callback'}?code=${attempt.code}&state=${overrides.state ?? attempt.state}${issuer}`,
         { headers: cookieHeader === null ? {} : { cookie: cookieHeader } },
       ),
     );
@@ -602,6 +603,29 @@ for (const [name, fault] of githubFailures) {
     ).toBe(true);
     expect(cookies.some((value) => value.startsWith('session='))).toBe(false);
     expect(response.headers.get('location')).toBeNull();
+    expect(await sessionKeys()).toEqual([]);
+  });
+}
+
+// GitHub names itself in the callback by the issuer its authorization server metadata publishes.
+test('github sign-in accepts the issuer GitHub sends and keeps the account issuer', async () => {
+  const identities: { issuer: string; subject: string }[] = [];
+  const { start, finish } = githubSetup({
+    resolveAccount: async (identity) => {
+      identities.push(identity);
+      return 'account';
+    },
+  });
+  const response = await finish(await start(), { iss: 'https://github.com/login/oauth' });
+  expect(response.status).toBe(303);
+  expect(identities).toEqual([{ issuer: 'https://github.com', subject: '4242' }]);
+});
+
+for (const iss of ['https://github.com', 'https://github.example/login/oauth']) {
+  test(`github sign-in rejects the callback issuer "${iss}" before exchanging the code`, async () => {
+    const { start, finish, sessionKeys, calls } = githubSetup();
+    await rejected(await finish(await start(), { iss }));
+    expect(calls).toEqual([]);
     expect(await sessionKeys()).toEqual([]);
   });
 }

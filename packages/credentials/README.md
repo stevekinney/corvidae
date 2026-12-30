@@ -72,7 +72,7 @@ const browser = createBrowserSignIn({
 });
 ```
 
-The GitHub identity is the numeric user ID with the issuer `https://github.com`, because a login can be renamed and reused. Check organization or team membership in `resolveMembership`. Every GitHub failure ends in the same generic 400 response.
+The GitHub identity is the numeric user ID with the issuer `https://github.com`, because a login can be renamed and reused. The callback is checked against another value, `https://github.com/login/oauth`, the issuer GitHub sends there. Check organization or team membership in `resolveMembership`. Every GitHub failure ends in the same generic 400 response.
 
 A verified identity can still be refused: `resolveAccount` returns `null`, or `resolveMembership` finds no membership. By default that ends in the generic 400 `Invalid sign-in`. Pass `onRefused(request, reason)` to answer with your own page instead, such as a 403 that says the account is not invited. `reason` is `'account'` or `'membership'`, and the function returns a `Response` or a promise of one. The service still clears the transaction cookie on that response and creates no session. Every other failure, such as a bad state, a missing cookie, a replayed or expired attempt, or a token error, keeps the generic 400 and never calls `onRefused`.
 

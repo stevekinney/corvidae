@@ -36,8 +36,11 @@ export const workerText = z.string().min(1).max(256).refine(isPlainText);
 
 /** The pairing a session was let in with. Pairing again and a key change both make another one. */
 export type WorkerAdmission = {
+  /** The installation the Worker runs in, which also names its own queue. */
   readonly installationId: string;
+  /** Which pairing of that installation this is, so an earlier one no longer counts. */
   readonly generation: number;
+  /** The public handle of the key the Worker proved, never the secret. */
   readonly keyId: string;
 };
 
