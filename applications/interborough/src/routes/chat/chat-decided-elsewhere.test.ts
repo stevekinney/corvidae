@@ -227,7 +227,7 @@ describe('an approval decided on another page', () => {
     [
       'a remote agent’s task, whose agent isn’t given it',
       { task: true },
-      'Saved with your decision. The agent continues either way and isn’t given your note.',
+      'Saved for you, not the agent. It continues either way.',
       { noteWithheld: true },
       'The agent wasn’t given this note.',
     ],

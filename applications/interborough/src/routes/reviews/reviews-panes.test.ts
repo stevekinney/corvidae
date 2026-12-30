@@ -196,7 +196,7 @@ describe('who else is behind an approval', () => {
     caller: { name: 'Nightly planner', task: true },
     row: 'For remote agent “Nightly planner”',
     label: 'Tool approval for a remote agent',
-    form: 'Saved with your decision. The agent continues either way and isn’t given your note.',
+    form: 'Saved for you, not the agent. It continues either way.',
     done: 'The agent wasn’t given this note.',
     outside: 'for remote agent “Nightly planner”',
   } as const;

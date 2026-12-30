@@ -1880,6 +1880,46 @@ test('/reviews says which remote agent asked, after the rest, and links the chat
           source: '31-reviews.spec.ts',
         });
       }
+      if (state !== 'long-name') continue;
+      // The tallest pane of these: a long name, and the line that says the call was asked before.
+      await page.route('**/jsonrpc', async (route) => {
+        const { method } = route.request().postDataJSON() as { method?: string };
+        if (method !== 'bureau.reviews.list' && method !== 'bureau.reviews.get') {
+          return route.fallback();
+        }
+        type Held = { id?: string; caller?: object; reviews?: Held[] };
+        const response = await route.fetch();
+        const body = (await response.json()) as { result?: Held };
+        const earlierDecision = { decision: 'deny', decidedAt: Date.now() - 60_000 };
+        const change = (held: Held): Held =>
+          held.id === review.id ? { ...held, caller: { ...held.caller, earlierDecision } } : held;
+        const { result } = body;
+        const changed =
+          result?.reviews === undefined
+            ? result && change(result)
+            : { ...result, reviews: result.reviews.map(change) };
+        return route.fulfill({ response, json: { ...body, result: changed } });
+      });
+      await page.goto(inboxAt(review));
+      await expect(paneOf(page).getByTestId('review-asked-again')).toBeVisible();
+      const deny = paneOf(page).getByRole('button', { name: 'Deny', exact: true });
+      await expect(deny).toBeInViewport({ ratio: 1 });
+      await expect(decisionPrimary(paneOf(page))).toBeInViewport({ ratio: 1 });
+      // Its caption takes one line, which leaves the buttons their room.
+      const lines = await paneOf(page)
+        .getByText('Saved for you, not the agent. It continues either way.')
+        .evaluate((caption) => {
+          const words = document.createRange();
+          words.selectNodeContents(caption);
+          return new Set([...words.getClientRects()].map(({ top }) => Math.round(top))).size;
+        });
+      expect(lines).toBe(1);
+      await captureForDesignReview(page, {
+        route: '/reviews',
+        state: 'remote-agent-review-asked-again',
+        source: '31-reviews.spec.ts',
+      });
+      await page.unroute('**/jsonrpc');
     }
     for (const width of [390, 1280] as const) {
       await resizeAndSettle(page, { width, height: 900 });

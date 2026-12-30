@@ -47,7 +47,7 @@ export const REVIEWS_COPY = {
    * repeat to the caller.
    */
   taskNote: {
-    field: 'Saved with your decision. The agent continues either way and isn’t given your note.',
+    field: 'Saved for you, not the agent. It continues either way.',
     denied: 'The agent wasn’t given this note.',
   },
   /** The same two places, on an approval of any other run a remote caller began. */
