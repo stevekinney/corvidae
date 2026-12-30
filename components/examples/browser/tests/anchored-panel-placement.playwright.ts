@@ -535,6 +535,32 @@ for (const { kind, footer } of opened) {
   }
 }
 
+// The cap for the room beside the field never lifts a list past its stylesheet's own limit.
+for (const kind of ['autocomplete', 'combobox', 'select', 'multi-select'] as const) {
+  for (const surface of ['page', 'modal', 'drawer'] as const) {
+    for (const [width, height] of [
+      [1920, 1080],
+      [390, 844],
+    ] as const) {
+      test(`a ${kind} with room to spare is no taller than 28rem: ${surface}, ${width}x${height}`, async ({
+        page,
+      }) => {
+        const query = { kind, surface, align: 'center', placement: 'bottom' } as const;
+        await openPanel(page, width, query, height);
+        if (kind === 'autocomplete') await page.keyboard.type('Op');
+        const selector =
+          kind === 'autocomplete' ? '.cinder-autocomplete__panel' : lists[kind].panel;
+        const panel = page.locator(selector);
+        await expect(panel).toBeVisible();
+        await paintedBoxes(page, selector);
+        // A docked sheet takes its stylesheet's sheet height instead.
+        if (await panel.getAttribute('data-cinder-sheet')) return;
+        expect((await panel.boundingBox())!.height).toBeLessThanOrEqual(448);
+      });
+    }
+  }
+}
+
 test('an autocomplete with many matches in a dialog keeps its first ones on the screen', async ({
   page,
 }) => {

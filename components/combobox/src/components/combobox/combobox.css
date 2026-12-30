@@ -264,6 +264,10 @@
     )
     .cinder-combobox__footer {
     order: -1;
+    margin-block: 0 var(--cinder-space-1);
+    padding-block: var(--cinder-space-1) var(--cinder-space-2);
+    border-block-start: none;
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   /* Keep the anchored panel's inline cap and clear the docked sheet's bottom safe area. */

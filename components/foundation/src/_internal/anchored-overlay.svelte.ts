@@ -404,6 +404,10 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
                   if (fitsAvailableSpace) {
                     const scroller = panel.querySelector(`.${SCROLLER_CLASS}`) ?? panel;
                     const { scrollTop } = scroller;
+                    // The inline cap outranks the stylesheet's own limit, so it has to keep to it.
+                    panel.style.removeProperty('max-block-size');
+                    const limit = Number.parseFloat(getComputedStyle(panel).maxBlockSize);
+                    const room = Math.min(availableHeight, Number.isNaN(limit) ? Infinity : limit);
                     panel.style.maxBlockSize = 'none';
                     const holder = scroller === panel ? null : scroller.parentElement;
                     // Cleared first, so an earlier measure never holds this one open.
@@ -414,11 +418,11 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
                     if (panel.hasAttribute('data-cinder-sheet') && holder && holder !== panel) {
                       holder.style.minBlockSize = `${getAnchoredOverlayListFloor(holder)}px`;
                     }
-                    cramped = floor > availableHeight;
+                    cramped = floor > room;
                     panel.toggleAttribute('data-cinder-cramped', cramped);
                     // The floor goes on the cap, so a short list keeps its own height.
                     availableHeightStyle = getAnchoredOverlayAvailableHeightStyle(
-                      Math.max(floor, availableHeight),
+                      Math.max(floor, room),
                     );
                     panel.style.maxBlockSize = availableHeightStyle;
                     scroller.scrollTop = scrollTop;
