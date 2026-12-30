@@ -1202,10 +1202,16 @@
     display: none;
   }
 
-  /* A `<summary>` is painted as a link in forced colors; this one reads as a button does. */
+  /* A `<summary>` is painted as a link in forced colors; these read as buttons do. Chromium paints
+     each part with a color of its own as a link too, so each part takes the summary's. */
   @media (forced-colors: active) {
     summary.chat-tool-call-row {
       color: ButtonText;
+    }
+
+    summary.chat-tool-call-row :global(*),
+    .chat-tool-call-timeline :global(summary.chat-tool-call-toggle *) {
+      color: inherit !important;
     }
   }
 
