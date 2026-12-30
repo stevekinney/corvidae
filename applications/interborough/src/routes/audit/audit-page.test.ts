@@ -1486,6 +1486,45 @@ describe('who did it, on a host with several people (COR-3681)', () => {
     expect(view.getByLabelText(AUDIT_COPY.actorLabel).textContent).toContain('Sam Lee (2)');
   });
 
+  test.each([
+    ['former', 'A former member'],
+    ['unknown', 'A member'],
+  ])(
+    'a chosen person’s records stay theirs once the directory answers %s, a reload included',
+    async (kind, label) => {
+      let named = true;
+      const answer = (): Page => ({
+        records: [
+          removed(1, 'team:ada', { kind: 'self' }),
+          removed(
+            2,
+            'team:grace',
+            named ? { kind: 'person', name: 'Grace Hopper' } : { kind },
+            'openai',
+          ),
+        ],
+        nextCursor: null,
+      });
+      const first = open(answer, {}, { workspace: WORKSPACE });
+      await first.findAllByText('Grace Hopper');
+      await choose(first, AUDIT_COPY.actorLabel, 'Grace Hopper');
+      await waitFor(() => expect(whoOf(first.container)).toEqual(['Grace Hopper']));
+
+      // The next read can no longer name her.
+      named = false;
+      await choose(first, AUDIT_COPY.actionLabel, AUDIT_COPY.actions.removed);
+      await waitFor(() => expect(whoOf(first.container)).toEqual([label]));
+      expect(first.getByLabelText(AUDIT_COPY.actorLabel).textContent).toContain('Grace Hopper');
+      const at = `${window.location.pathname}${window.location.search}`;
+      close();
+
+      const view = open(answer, {}, { workspace: WORKSPACE, at });
+
+      await waitFor(() => expect(whoOf(view.container)).toEqual([label]));
+      expect(view.getByLabelText(AUDIT_COPY.actorLabel).textContent).toContain('Grace Hopper');
+    },
+  );
+
   test('Copy as JSON copies the record as the trail holds it, with no name', async () => {
     render(ToastHost);
     const written: string[] = [];

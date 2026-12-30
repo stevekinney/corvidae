@@ -19,7 +19,8 @@ import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
 
 /**
  * Who the Who select narrows to; the empty string is anyone. A named person or service is
- * `person:<owner>`, so two with one name stay apart.
+ * `person:<token>`, so two with one name stay apart and the owner stays out of the address
+ * (`audit-people.ts`).
  */
 export type AuditActorFilter =
   'you' | 'agents' | 'interborough' | AuditUnnamedActor | `person:${string}`;

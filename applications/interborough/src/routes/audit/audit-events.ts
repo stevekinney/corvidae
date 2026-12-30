@@ -239,6 +239,9 @@ const BY_YOU: Attribution = {
   actorFilter: 'you',
 };
 
+const isUnnamed = (filter: AuditActorFilter): boolean =>
+  (AUDIT_UNNAMED_ACTORS as readonly string[]).includes(filter);
+
 /** The label of someone the Bureau answered no name for. */
 function unnamed(label: AuditUnnamedActor): Attribution {
   return { actor: { kind: 'person', name: AUDIT_COPY.actors[label] }, actorFilter: label };
@@ -626,7 +629,9 @@ export function describeRecords(
 
 /**
  * The events with each named actor's token, and a number after a name two people share. New people
- * are numbered in the order of their owner strings, and nobody's number changes afterwards.
+ * are numbered in the order of their owner strings, and nobody's number changes afterwards. A
+ * record the Bureau can no longer name, by an owner the tab has named, stays listed under that
+ * person, still worded as the Bureau answered it.
  */
 function tellApart(events: AuditEvent[], people: AuditPeople): AuditEvent[] {
   const named = new Map(
@@ -646,7 +651,12 @@ function tellApart(events: AuditEvent[], people: AuditPeople): AuditEvent[] {
   return events.map((event) => {
     const { actor, actorFilter } = event;
     const filter = filters.get(actorFilter);
-    if (filter === undefined) return event;
+    if (filter === undefined) {
+      const { principal } = event.record;
+      if (principal === null || !isUnnamed(actorFilter)) return event;
+      const held = people.heldFilterOf(principal);
+      return held === undefined ? event : { ...event, actorFilter: held };
+    }
     const name = people.nameOf(filter) ?? actor.name;
     return {
       ...event,
@@ -675,10 +685,17 @@ export function actorChoicesOf(
   people: AuditPeople = createAuditPeople(),
   reading = false,
 ): AuditActorChoice[] {
-  const seen = new Map(events.map((event) => [event.actorFilter, event.actor.name]));
+  // A person's choice says their name, not the label a record of theirs reads by.
+  const seen = new Map(
+    events.map(({ actor, actorFilter }) => [
+      actorFilter,
+      (isPersonFilter(actorFilter) ? people.nameOf(actorFilter) : undefined) ?? actor.name,
+    ]),
+  );
   for (const [filter, name] of people.seen()) seen.set(filter, name);
   if (isPersonFilter(chosen) && !seen.has(chosen)) {
-    seen.set(chosen, reading ? AUDIT_COPY.actorReading : AUDIT_COPY.actorUnseen);
+    const unnamedYet = reading ? AUDIT_COPY.actorReading : AUDIT_COPY.actorUnseen;
+    seen.set(chosen, people.nameOf(chosen) ?? unnamedYet);
   }
   const named = [...seen]
     .flatMap(([value, label]) => (isPersonFilter(value) ? [{ value, label }] : []))

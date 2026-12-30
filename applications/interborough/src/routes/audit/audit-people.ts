@@ -1,7 +1,9 @@
 /**
  * The people one visit to the audit log has named. The Who filter keeps someone's name and number
  * whatever the period and action list, and the address says who by a token: an owner can be an
- * email address or a name, so it never reaches the history, a shared link or the server.
+ * email address or a name, so it never reaches the history, a shared link or the server. The tab
+ * keeps each token's owner and name, so a reload still knows whom the address means when the
+ * directory no longer does.
  */
 import { AUDIT_EVENT_COPY } from '~/src/application/copy/audit.ts';
 
@@ -18,12 +20,17 @@ const NO_STORAGE: AuditPeopleStorage = { getItem: () => null, setItem: () => {} 
 export interface AuditPeople {
   /** The owner's filter, with a token of its own. */
   filterOf(owner: string): PersonFilter;
+  /** The filter of an owner this tab has already named, or `undefined`. */
+  heldFilterOf(owner: string): PersonFilter | undefined;
   /** Whether this tab gave the filter's token to someone; a link opened elsewhere names nobody. */
   knows(filter: PersonFilter): boolean;
   remember(filter: PersonFilter, name: string): void;
-  /** The name, numbered when the visit has seen it on two people, or `undefined` if unseen. */
+  /**
+   * The name, numbered when the visit has seen it on two people, or the one the tab kept from an
+   * earlier load; `undefined` if unseen.
+   */
   nameOf(filter: PersonFilter): string | undefined;
-  /** Everyone named so far. */
+  /** Everyone named since the page opened. */
   seen(): readonly (readonly [PersonFilter, string])[];
 }
 
@@ -33,15 +40,19 @@ function newToken(): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function storedPairs(stored: string | null): [string, string][] {
+/** An owner, its token and, once it has been named, the name the page showed. */
+type Held = [owner: string, token: string, name: string | undefined];
+
+function storedPeople(stored: string | null): Held[] {
   if (stored === null) return [];
   try {
     const read: unknown = JSON.parse(stored);
     if (!Array.isArray(read)) return [];
-    return read.flatMap((pair: unknown): [string, string][] => {
-      if (!Array.isArray(pair)) return [];
-      const [owner, token]: unknown[] = pair;
-      return typeof owner === 'string' && typeof token === 'string' ? [[owner, token]] : [];
+    return read.flatMap((entry: unknown): Held[] => {
+      if (!Array.isArray(entry)) return [];
+      const [owner, token, name]: unknown[] = entry;
+      if (typeof owner !== 'string' || typeof token !== 'string') return [];
+      return [[owner, token, typeof name === 'string' ? name : undefined]];
     });
   } catch {
     return [];
@@ -53,6 +64,8 @@ export function createAuditPeople(
 ): AuditPeople {
   const tokens = new Map<string, string>();
   const names = new Map<PersonFilter, string>();
+  /** The names the tab kept, for those not named since the page opened. */
+  const kept = new Map<PersonFilter, string>();
   /** Who has held each name, in the order their numbers were given; a number is never passed on. */
   const holders = new Map<string, PersonFilter[]>();
 
@@ -63,9 +76,10 @@ export function createAuditPeople(
   function restore(): ReadonlySet<string> {
     const held = new Set<string>();
     try {
-      for (const [owner, token] of storedPairs(storage().getItem(STORAGE_KEY))) {
+      for (const [owner, token, name] of storedPeople(storage().getItem(STORAGE_KEY))) {
         tokens.set(owner, token);
         held.add(owner);
+        if (name !== undefined) kept.set(`person:${token}`, name);
       }
     } catch {
       // A browser that refuses storage keeps the tokens of this visit in memory.
@@ -75,9 +89,19 @@ export function createAuditPeople(
 
   function nameOf(filter: PersonFilter): string | undefined {
     const name = names.get(filter);
-    const held = name === undefined ? undefined : holders.get(name);
-    if (name === undefined || held === undefined || held.length < 2) return name;
+    if (name === undefined) return kept.get(filter);
+    const held = holders.get(name);
+    if (held === undefined || held.length < 2) return name;
     return AUDIT_EVENT_COPY.namesake(name, held.indexOf(filter) + 1);
+  }
+
+  function save(): void {
+    const people = [...tokens].map(([owner, token]) => [owner, token, nameOf(`person:${token}`)]);
+    try {
+      storage().setItem(STORAGE_KEY, JSON.stringify(people));
+    } catch {
+      // A reload then shows everyone, as a link opened elsewhere does.
+    }
   }
 
   return {
@@ -85,13 +109,13 @@ export function createAuditPeople(
       const stored = restore();
       const token = tokens.get(owner) ?? newToken();
       tokens.set(owner, token);
-      if (stored.has(owner)) return `person:${token}`;
-      try {
-        storage().setItem(STORAGE_KEY, JSON.stringify([...tokens]));
-      } catch {
-        // A reload then shows everyone, as a link opened elsewhere does.
-      }
+      if (!stored.has(owner)) save();
       return `person:${token}`;
+    },
+    heldFilterOf(owner) {
+      restore();
+      const token = tokens.get(owner);
+      return token === undefined ? undefined : `person:${token}`;
     },
     knows(filter) {
       restore();
@@ -101,8 +125,13 @@ export function createAuditPeople(
       names.set(filter, name);
       const held = holders.get(name) ?? [];
       if (!held.includes(filter)) holders.set(name, [...held, filter]);
+      // A second namesake changes the first one's number, so every name is written again.
+      if (kept.get(filter) !== nameOf(filter)) save();
     },
-    nameOf,
+    nameOf(filter) {
+      restore();
+      return nameOf(filter);
+    },
     seen: () => [...names.keys()].map((filter) => [filter, nameOf(filter) ?? ''] as const),
   };
 }
