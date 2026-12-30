@@ -52,11 +52,12 @@ async function expectDrawn(region: Locator, drawn: boolean, message = ''): Promi
 }
 
 /**
- * A click, after the transcript has scrolled to its target. WebKit drops a press sent in the same
- * step as the scroll Playwright makes for it inside a scroller.
+ * A click, after the pointer is already over its target. WebKit drops a press sent in the same
+ * step as the scroll Playwright makes for it inside a scroller, and `hover` makes that scroll and
+ * the hit test a step of their own.
  */
 async function press(trigger: Locator): Promise<void> {
-  await trigger.scrollIntoViewIfNeeded();
+  await trigger.hover();
   await trigger.click();
 }
 
