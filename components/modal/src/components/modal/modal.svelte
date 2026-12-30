@@ -311,10 +311,10 @@
     const inside = dialogElement?.querySelectorAll(
       'dialog[open], [popover]:not([popover="manual"])',
     );
-    const open = [...(inside ?? [])].some(
+    const layerIsOpen = [...(inside ?? [])].some(
       (layer) => layer.matches('dialog') || layer.matches(':popover-open'),
     );
-    if (!open) event.preventDefault();
+    if (!layerIsOpen) event.preventDefault();
   }
 </script>
 
