@@ -304,9 +304,17 @@
   }
 
   // Chrome closes a dialog on a second Escape in a row whatever `cancel` does. Cancelling the key
-  // here, after everything inside has had it, asks the browser to close nothing.
+  // here, after everything inside has had it, asks the browser to close nothing. With a menu or a
+  // second dialog open inside, the key is left alone: the browser closes that one.
   function handleKeydown(event: KeyboardEvent) {
-    if (!dismissOnEscape && event.key === 'Escape' && !event.isComposing) event.preventDefault();
+    if (dismissOnEscape || event.key !== 'Escape' || event.isComposing) return;
+    const inside = dialogElement?.querySelectorAll(
+      'dialog[open], [popover]:not([popover="manual"])',
+    );
+    const open = [...(inside ?? [])].some(
+      (layer) => layer.matches('dialog') || layer.matches(':popover-open'),
+    );
+    if (!open) event.preventDefault();
   }
 </script>
 

@@ -776,6 +776,27 @@ test('an Escape in the field leaves a Modal that takes none open', async ({ comp
   await expect(page.getByRole('dialog', { name: 'Locked' })).toBeVisible();
 });
 
+test('in a Modal that takes no Escape, one still closes the block type menu', async ({
+  componentPage,
+}) => {
+  const page = await componentPage.open({
+    entry,
+    theme: 'light',
+    viewport: VIEWPORT,
+    fixtureName: 'sheet',
+  });
+  await page.getByRole('button', { name: 'Open locked sheet' }).click();
+  const locked = page.getByRole('dialog', { name: 'Locked' });
+  await locked.getByRole('button', { name: /: Paragraph$/ }).click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(SETTLED_MILLISECONDS);
+  await expect(locked).toBeVisible();
+});
+
 test('Escape closes an open link panel first, then the Modal', async ({ componentPage }) => {
   const page = await openSheet(componentPage);
   const panel = page.getByRole('dialog', { name: 'Insert Link' });

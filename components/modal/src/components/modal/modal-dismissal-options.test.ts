@@ -131,6 +131,25 @@ describe('Modal', () => {
     });
   }
 
+  // The browser closes the topmost thing on Escape, so the key is left alone while that is a
+  // second dialog open inside this one. The same for an open popover needs a browser to show.
+  test('a dialog open inside keeps its Escape', async () => {
+    const { container } = render(Modal, {
+      props: { open: true, title: 'Sticky', dismissOnEscape: false, children: emptySnippet },
+    });
+    const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
+    const inner = document.createElement('dialog');
+    inner.setAttribute('open', '');
+    dialog.append(inner);
+    const event = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    });
+    inner.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   // Dialog-model boundary tests
   // These tests document the public contract separating Modal (generic shell),
   // ConfirmDialog (user-initiated binary decision), and AlertDialog (urgent
