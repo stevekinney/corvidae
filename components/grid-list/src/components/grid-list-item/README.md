@@ -54,6 +54,27 @@ The bar says that the item stands out, not why: pair it with text or a [`Badge`]
 
 When an item is both highlighted and selected, the selected outline wins: its rule comes later in `grid-list.css`, so the selection color, not the accent border, is the one you see.
 
+## Current item
+
+Pass `current` to a linked item to mark the one whose content is being viewed, such as the chosen card in a strip above a viewer. It sets `aria-current="true"` on the card's link, sets `data-cinder-current` on the `<li>` and draws an accent outline that stays visible in forced colors. Pass a value such as `current="page"` or `current="step"` when a more specific `aria-current` fits. Mark only one item at a time.
+
+```svelte
+<script lang="ts">
+  import { GridList } from '@lostgradient/cinder';
+</script>
+
+<GridList aria-label="Artifacts">
+  <GridList.Item href="?artifact=home" current>
+    {#snippet title()}Home page{/snippet}
+  </GridList.Item>
+  <GridList.Item href="?artifact=settings">
+    {#snippet title()}Settings page{/snippet}
+  </GridList.Item>
+</GridList>
+```
+
+Current is not [selection](#selection): it draws no checkbox. An item can be both, and then it wears one outline and keeps the selected fill. Its outline also wins over a highlight's border. An item without `href` can't be current, because `aria-current` belongs on the link.
+
 ## Media bleed
 
 By default the `image` slot sits inside the card's padding, which makes a card with a thumbnail taller than the padding alone suggests. Pass `mediaBleed` to run the image to the card's left, right and top edges instead. It sets `data-cinder-media-bleed` on the `<li>`; the image takes the card's radius on its top corners and clips to it.
@@ -128,6 +149,7 @@ The attribute lifts the element above the overlay with `position: relative; z-in
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Additional class merged onto the `.cinder-grid-list__item` root element. |
+| `current` | `false` \| `true` \| `"page"` \| `"step"` \| `"location"` \| `"date"` \| `"time"` \| `"true"` | no | `false` | Marks the one card whose item is being viewed. Sets `aria-current` on the card's link, `"true"` for `true` or the value given, sets `data-cinder-current` on the card and draws an accent outline. It is not selection: it draws no checkbox, and a card that is also `selected` keeps its tinted fill inside the same outline. |
 | `highlighted` | `boolean` | no | `false` | Marks an item that wants attention, such as one just uploaded: sets `data-cinder-highlighted` and draws the border in the accent color with a solid accent bar across the card's top edge, so the mark is a shape as well as a color. Say why the item stands out in text or a `Badge`. A selected item's outline wins over the highlight. |
 | `href` | `string` | no | — | Destination URL. When set, the `title` snippet is rendered as a stretched `<a>` anchor covering the entire tile. |
 | `mediaBleed` | `boolean` | no | `false` | Runs the `image` slot to the card's left, right and top edges, with the card's radius on its top corners, instead of insetting it by the card's padding. Sets `data-cinder-media-bleed`. Title, subtitle, meta and actions keep their padding. |

@@ -20,5 +20,5 @@
   "compound": {
     "parts": ["grid-list-item"]
   },
-  "exampleOrder": ["basic", "selectable", "highlighted", "media-bleed", "subtitle-lines"]
+  "exampleOrder": ["basic", "selectable", "highlighted", "current", "media-bleed", "subtitle-lines"]
 }

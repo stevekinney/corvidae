@@ -281,13 +281,18 @@
      too, so selection survives without the outline and stays distinct from a focused card. */
   .cinder-grid-list .cinder-grid-list__item[data-cinder-selected] {
     background: var(--cinder-accent-soft-background);
+  }
+
+  /* The current card, the one being viewed, wears the same outline and no fill. A card that is both
+     is outlined once and tinted, and its checked box says which of the two the tint means. */
+  .cinder-grid-list .cinder-grid-list__item:is([data-cinder-selected], [data-cinder-current]) {
     border-color: var(--cinder-accent-solid);
     outline: var(--cinder-ring-width) solid var(--cinder-accent-solid);
     outline-offset: calc(var(--cinder-border-width) * -1);
   }
 
   @media (forced-colors: active) {
-    .cinder-grid-list .cinder-grid-list__item[data-cinder-selected] {
+    .cinder-grid-list .cinder-grid-list__item:is([data-cinder-selected], [data-cinder-current]) {
       outline-color: Highlight;
     }
   }

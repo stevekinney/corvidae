@@ -67,6 +67,35 @@ describe('GridListItem', () => {
     expect(anchor?.textContent).toContain('Jane');
   });
 
+  for (const [current, expected] of [
+    [true, 'true'],
+    ['page', 'page'],
+    [false, null],
+    [undefined, null],
+  ] as const) {
+    test(`current=${current} puts aria-current=${expected} on the link and marks the card`, () => {
+      const { container } = render(GridListItem, {
+        props: { href: '/people/jane', title: textSnippet('Jane'), current },
+      });
+      const anchor = container.querySelector('a.cinder-grid-list__link');
+      expect(anchor?.getAttribute('aria-current')).toBe(expected);
+      const item = container.querySelector('li');
+      expect(item?.hasAttribute('data-cinder-current')).toBe(expected !== null);
+      expect(item?.hasAttribute('aria-current')).toBe(false);
+      expect(container.querySelector('input')).toBeNull();
+    });
+  }
+
+  test('an item with no link is never marked current', () => {
+    const { container } = render(GridListItem, {
+      props: {
+        title: textSnippet('Jane'),
+        current: true,
+      } as unknown as import('./grid-list-item.types.ts').GridListItemProps,
+    });
+    expect(container.querySelector('[data-cinder-current], [aria-current]')).toBeNull();
+  });
+
   test('no href → no anchor, title still renders', () => {
     const { container } = render(GridListItem, {
       props: { title: textSnippet('Jane') },
