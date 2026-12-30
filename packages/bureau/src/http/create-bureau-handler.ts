@@ -94,6 +94,7 @@ import type { SaysHowRunsBegin } from '../run-starter.ts';
 import { isChatOrigin } from '../task-origin.ts';
 import { type AgUiOptions, createAgUiMount } from './ag-ui-mount.ts';
 import { forA2ACallers } from './a2a-caller-view.ts';
+import { withContinuedTasks } from './a2a-continued-tasks.ts';
 import { type BureauA2AMountOptions, createBureauA2AMount } from './a2a-mount.ts';
 import { type BureauMcpOptions, createBureauMcpMount } from './mcp-mount.ts';
 import {
@@ -1277,8 +1278,9 @@ function createA2AMount(
   options: BureauHandlerOptions,
   host: BureauHandlerHost,
 ): OperationHandlerMount {
-  // Everything below reads tasks as an A2A caller sees them (COR-3664).
-  const bureau = forA2ACallers(source);
+  // Everything below reads tasks as an A2A caller sees them (COR-3664): one task over the runs that
+  // carry it out, with no word of an approval someone else answers.
+  const bureau = forA2ACallers(withContinuedTasks(source));
   const a2aAgents = options.a2aAgents ?? [];
   const kv = bureau.internals.kv ?? textValueStore(new MemoryStorage());
   const records = createA2ATaskRecords(kv);
@@ -1394,8 +1396,14 @@ function createA2AMount(
     records,
     ledger,
     push,
-    respond: (principal, input) =>
-      respondToTask(host, principal, input, bureau.heldTasks !== undefined),
+    // The question is the run's that acts for the task.
+    respond: async (principal, input) =>
+      respondToTask(
+        host,
+        principal,
+        { ...input, taskId: (await bureau.continuedTasks?.runOf(input.taskId)) ?? input.taskId },
+        bureau.heldTasks !== undefined,
+      ),
     ...(options.maxRequestBodyBytes === undefined
       ? {}
       : { maxRequestBodyBytes: options.maxRequestBodyBytes }),

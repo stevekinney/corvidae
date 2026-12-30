@@ -1,0 +1,570 @@
+/**
+ * Starts the run that continues an A2A task once the approvals of its last run are settled.
+ *
+ * The intent to continue is a session's ({@link TaskContinuation}), written with the decision or the
+ * expiry itself. This is what acts on it, and it acts on nothing else: it is told that a task may be
+ * owed a run ({@link TaskContinuations.continueTask}), that a run of a context ended, that the
+ * process's lease was renewed, or, at boot, what each session holds, and each time it reads the
+ * session again and decides from that.
+ *
+ * One run continues a task because three things agree: contexts are taken one at a time here; a
+ * process puts its id on the intent, by compare-and-swap, so another one leaves it alone while that
+ * process lives; and the run starts through the chat's own continuation, under the one command id
+ * that names the run it continues, saving itself on the intent in the write that starts it.
+ */
+import type { AgentSession } from '@lostgradient/operative';
+import { getOwn } from 'conversationalist';
+
+import {
+  continuationMetadata,
+  continuationsOf,
+  failTask,
+  holdsApprovalOf,
+  lastRunOf,
+  oweTask,
+  placeWaitingOutcomes,
+  type TaskContinuation,
+  withContinuation,
+} from '../a2a-continuation';
+import type { AgentDefinitions } from '../agent-catalog';
+import { detachBestEffortPromise } from '../bureau-construction-support';
+import { BureauError } from '../bureau-errors';
+import type { TaskHandle } from '../bureau-types/tasks';
+import {
+  ContinuationOutcomeNotWrittenError,
+  reviewContinuationCommandId,
+  startContinuationFrom,
+} from '../http/review-continuation';
+import type { InternalTaskStart } from '../run-request-validation';
+import { serializeUnknownError } from '../serialization';
+import type { TaskRecord } from '../task-registry';
+import type { WeftTaskStart } from '../tasks/engine-tasks';
+import type { BureauCore } from './core';
+
+/** The callables the continuations read from elsewhere in `constructBureau`. */
+export interface TaskContinuationPeers {
+  /** The Bureau's own task start. */
+  readonly startTask: WeftTaskStart;
+  /** Aborts a task's run. */
+  readonly abortTask: (runId: string, reason?: string) => void;
+  /** Closes the approvals a run waits on and cancels it. Answers whether any waited. */
+  readonly closeRunApprovals: (runId: string) => Promise<boolean>;
+  /** Resolves once the session holds the run's end. */
+  readonly whenRunRecorded: (runId: string) => Promise<void>;
+  /** The run's durable workflow; `null` when the engine holds none. */
+  readonly getDurableRun: (
+    runId: string,
+  ) => Promise<{ readonly status: string; readonly startedAt?: number } | null | undefined>;
+}
+
+/** Where a task stands, as its session records it. */
+export interface TaskStanding {
+  /** `undefined` for a task no approval ever ended a run of. */
+  readonly continuation: TaskContinuation | undefined;
+  /** The task's run that started last. */
+  readonly lastRunId: string;
+  /** Whether an approval of that run still waits. */
+  readonly held: boolean;
+}
+
+/** The continuations of a Bureau's A2A tasks. */
+export interface TaskContinuations {
+  /** Looks at a task whose approvals may be settled. Returns at once. */
+  continueTask(contextId: string, taskId: string): void;
+  /** Looks again at the tasks a run that ended was holding up. */
+  runSettled(record: Pick<TaskRecord, 'contextId'>): void;
+  /** Looks again at every task known to be owed a run. */
+  resume(): void;
+  /** Takes up what a stopped process left on `session`. Called once per session, at boot. */
+  restore(session: Pick<AgentSession, 'id' | 'metadata'>): void;
+  /** Where `taskId` stands. */
+  standingOf(contextId: string, taskId: string): Promise<TaskStanding>;
+  /** Records that the agent cannot go on after `runId`. */
+  fail(contextId: string, taskId: string, runId: string): Promise<void>;
+  /**
+   * Records that the task was canceled, so no further run continues it, and answers the run that is
+   * to be stopped. A task on its first run, which nothing holds, is canceled as that run is, so
+   * nothing is recorded here and `canceled` is false.
+   */
+  cancel(
+    contextId: string,
+    taskId: string,
+  ): Promise<{ readonly lastRunId: string; readonly canceled: boolean }>;
+  /** {@link cancel} for the A2A task `runId` belongs to, when it belongs to one. */
+  endTaskOf(runId: string): Promise<void>;
+  /** Whether the A2A task `runId` belongs to is recorded as canceled. */
+  isCanceled(runId: string): Promise<boolean>;
+  /** Closes the approvals `runId` waits on, and answers whether any waited. */
+  closeApprovals(runId: string): Promise<boolean>;
+  /** The run that continues the task, once this process has started one or read of it. */
+  currentRunOf(taskId: string): string | undefined;
+  /** Calls `listener` when a task's continuation changes. Returns its unsubscribe. */
+  onChanged(taskId: string, listener: () => void): () => void;
+  /** Resolves once nothing is being decided here. */
+  idle(): Promise<void>;
+}
+
+/** The task cannot be continued yet, and something that is still to happen says when to look again. */
+class ContinuationNotYetError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ContinuationNotYetError';
+  }
+}
+
+/** Whether a start was refused by something that passes, so the task stays owed its run. */
+function passes(error: unknown): boolean {
+  return (
+    error instanceof ContinuationNotYetError ||
+    error instanceof ContinuationOutcomeNotWrittenError ||
+    (error instanceof BureauError &&
+      (error.code === 'RATE_LIMITED' || error.code === 'STORAGE_UNAVAILABLE'))
+  );
+}
+
+/** Whether the conversation ends in what `runId` is to answer: a settled call, or a message. */
+function endsInAnAnswerableRow(session: AgentSession, runId: string): boolean {
+  if (session.metadata['lastRunId'] !== runId) return false;
+  const { ids, messages } = session.conversationHistory;
+  const lastId = ids.at(-1);
+  const last = lastId === undefined ? undefined : getOwn(messages, lastId);
+  if (last?.role === 'user') return true;
+  return last?.toolResult !== undefined && last.toolResult.outcome !== 'action_required';
+}
+
+/** What the agent reads when other turns of the context came after the call it asked about. */
+function reminderOf(record: TaskRecord): string {
+  const request = record.history.find((message) => message.role === 'user')?.text ?? '';
+  const settled = 'A tool call you made earlier has its result.';
+  return request === ''
+    ? `${settled} Go on with the request it was for.`
+    : `${settled} Go on with the request it was for:\n\n${request}`;
+}
+
+/** Builds the continuations of one Bureau. Synchronous, and registers nothing. */
+export function createTaskContinuations<D extends AgentDefinitions>(
+  core: BureauCore<D>,
+  peers: TaskContinuationPeers,
+): TaskContinuations {
+  const { runtime, runtimeServices, diagnose } = core;
+  /** The contexts that hold, or may hold, a task owed a run, with those tasks. */
+  const owed = new Map<string, Set<string>>();
+  /** The work in hand per context: one look at a time. */
+  const working = new Map<string, Promise<void>>();
+  const listeners = new Map<string, Set<() => void>>();
+  /** The run that continues each task this process started or read one of. */
+  const currentRuns = new Map<string, string>();
+
+  const report = (taskId: string, error: unknown): void =>
+    diagnose({
+      level: 'error',
+      scope: 'a2a-continuation',
+      message: `[bureau] Could not continue A2A task "${taskId}": ${serializeUnknownError(error)}`,
+      cause: error,
+    });
+
+  function announce(taskId: string): void {
+    for (const listener of listeners.get(taskId) ?? []) listener();
+  }
+
+  function forget(contextId: string, taskId: string): void {
+    const tasks = owed.get(contextId);
+    tasks?.delete(taskId);
+    if (tasks?.size === 0) owed.delete(contextId);
+  }
+
+  /** Changes a task's continuation by compare-and-swap. `undefined` from `change` changes nothing. */
+  async function amend(
+    contextId: string,
+    change: (session: AgentSession) => AgentSession | undefined,
+  ): Promise<AgentSession | undefined> {
+    return runtime.sessionStore?.update(contextId, (current) =>
+      current === undefined ? undefined : change(current),
+    );
+  }
+
+  /** Whether another process is starting the task's next run and is still there to finish. */
+  async function startsElsewhere(continuation: TaskContinuation): Promise<boolean> {
+    const { process } = continuation;
+    if (process === undefined || process === core.processLease.processId) return false;
+    return core.processLease.isLive(process);
+  }
+
+  /**
+   * What a start that never reported back came to. The run is named on the intent by the write that
+   * starts it, so it is either the task's run, or one the engine never let begin.
+   */
+  async function settleStart(
+    contextId: string,
+    taskId: string,
+    continuation: TaskContinuation,
+  ): Promise<string | undefined> {
+    const runId = lastRunOf(taskId, continuation);
+    const settled = (await core.tasks.record(runId))?.settled;
+    // A run recorded as started is doubted only when it was canceled: recovery cancels a run that
+    // was prepared and never launched.
+    if (continuation.state === 'started' && settled?.status !== 'canceled') return undefined;
+    const workflow = await peers.getDurableRun(runId);
+    // Unread, or still being prepared: looked at again.
+    if (workflow === undefined || workflow?.status === 'pending') return undefined;
+    const launched =
+      workflow === null
+        ? settled !== undefined
+        : !(workflow.status === 'cancelled' && workflow.startedAt === undefined);
+    if (!launched && settled === undefined) await core.tasks.remove(runId);
+    await amend(contextId, (current) => {
+      const latest = continuationsOf(current.metadata).get(taskId);
+      if (latest === undefined || lastRunOf(taskId, latest) !== runId) return undefined;
+      if (latest.state !== 'starting' && latest.state !== 'started') return undefined;
+      return launched
+        ? withContinuation(current, taskId, { ...withoutProcess(latest), state: 'started' })
+        : withoutRun(current, taskId, latest, runId);
+    });
+    announce(taskId);
+    return launched ? undefined : runId;
+  }
+
+  function withoutProcess(continuation: TaskContinuation): TaskContinuation {
+    const { process: _process, ...kept } = continuation;
+    return kept;
+  }
+
+  /** The session with a run that never began taken off the task, which is owed one again. */
+  function withoutRun(
+    session: AgentSession,
+    taskId: string,
+    continuation: TaskContinuation,
+    runId: string,
+  ): AgentSession {
+    const metadata =
+      session.metadata['lastRunId'] === runId && session.metadata['lastRunStatus'] === 'running'
+        ? { ...session.metadata, lastRunStatus: 'aborted' }
+        : session.metadata;
+    return withContinuation({ ...session, metadata }, taskId, {
+      ...withoutProcess(continuation),
+      runs: continuation.runs.filter((run) => run !== runId),
+      state: 'owed',
+    });
+  }
+
+  /** Whether a run of the context other than those in `except` is still going. */
+  async function anotherRunIsActive(session: AgentSession, except: string): Promise<boolean> {
+    const runIds = await core.tasks.taskIdsOfContext(session.id, session.incarnation);
+    for (const runId of runIds) {
+      if (runId === except) continue;
+      const record = await core.tasks.record(runId);
+      if (record !== undefined && record.settled === undefined) return true;
+    }
+    return false;
+  }
+
+  /** Looks at one task once. Resolves whether it is worth looking at again. */
+  async function advance(contextId: string, taskId: string): Promise<boolean> {
+    const store = runtime.sessionStore;
+    if (store === undefined || core.runAdmissionClosed) return true;
+    let session = await store.load(contextId);
+    if (session === undefined) return false;
+    let continuation = continuationsOf(session.metadata).get(taskId);
+    if (continuation === undefined) return false;
+    let neverLaunched: string | undefined;
+    if (continuation.state === 'starting' || continuation.state === 'started') {
+      if (continuation.runs.length === 0) return false;
+      if (await startsElsewhere(continuation)) return true;
+      neverLaunched = await settleStart(contextId, taskId, continuation);
+      session = await store.load(contextId);
+      continuation =
+        session === undefined ? undefined : continuationsOf(session.metadata).get(taskId);
+      if (session === undefined || continuation === undefined) return false;
+      if (continuation.state === 'starting') return true;
+    }
+    if (continuation.state !== 'owed') return false;
+    if (await startsElsewhere(continuation)) return true;
+
+    const lastRunId = lastRunOf(taskId, continuation);
+    const last = await core.tasks.record(lastRunId);
+    if (last === undefined) return false;
+    if (last.settled === undefined) return true;
+    // A run that failed or was canceled after its call was settled ends the task as it is.
+    if (last.settled.status !== 'completed') return false;
+    // Its rows are in the session once its end is; a run whose end is another's to save has none here.
+    await peers.whenRunRecorded(lastRunId).catch(() => undefined);
+    if (await anotherRunIsActive(session, lastRunId)) return true;
+
+    // The intent is this process's to act on, or somebody else took it first.
+    const mine = core.processLease.processId;
+    let taken = false;
+    session = await amend(contextId, (current) => {
+      taken = false;
+      const latest = continuationsOf(current.metadata).get(taskId);
+      if (latest?.state !== 'owed' || lastRunOf(taskId, latest) !== lastRunId) return undefined;
+      if (latest.process !== continuation.process && latest.process !== mine) return undefined;
+      if (holdsApprovalOf(current.metadata, lastRunId)) return undefined;
+      taken = true;
+      return placeWaitingOutcomes(
+        withContinuation(current, taskId, {
+          ...withoutProcess(latest),
+          ...(mine === undefined ? {} : { process: mine }),
+        }),
+        taskId,
+      );
+    });
+    if (!taken || session === undefined) return true;
+
+    let startedRunId: string | undefined;
+    try {
+      await start(session, taskId, last, neverLaunched, (runId) => {
+        startedRunId = runId;
+      });
+    } catch (error) {
+      const again = passes(error) || core.runAdmissionClosed;
+      if (!again) report(taskId, error);
+      if (startedRunId !== undefined) await discardAdmission(startedRunId);
+      await amend(contextId, (current) => {
+        const latest = continuationsOf(current.metadata).get(taskId);
+        if (latest === undefined || latest.state === 'canceled') return undefined;
+        const back =
+          startedRunId === undefined ? current : withoutRun(current, taskId, latest, startedRunId);
+        return again
+          ? oweTask(back, taskId, lastRunId)
+          : failTask(oweTask(back, taskId, lastRunId), taskId, lastRunId);
+      });
+      announce(taskId);
+      return again;
+    }
+    return false;
+  }
+
+  /** Removes the task record of a run whose start was refused after it was admitted. */
+  async function discardAdmission(runId: string): Promise<void> {
+    if (core.store.getRun(runId) !== undefined) return;
+    const record = await core.tasks.record(runId);
+    if (record !== undefined && record.settled === undefined) await core.tasks.remove(runId);
+  }
+
+  /** Starts the run that answers `last`, and records that it did. */
+  async function start(
+    session: AgentSession,
+    taskId: string,
+    last: TaskRecord,
+    neverLaunched: string | undefined,
+    onNamed: (runId: string) => void,
+  ): Promise<void> {
+    const contextId = session.id;
+    const { agentName } = last;
+    if (agentName === null || agentName === undefined) {
+      throw new BureauError('The run names no agent to continue the task as.', 'NOT_FOUND');
+    }
+    await core.runCreationLedger?.abandon(
+      {
+        callerId: last.owner,
+        agentName,
+        requestId: reviewContinuationCommandId(contextId, last.taskId),
+      },
+      neverLaunched,
+    );
+    const lastRunIdAtStart = session.metadata['lastRunId'];
+    const first = (await core.tasks.record(taskId)) ?? last;
+    const assertStarting = async (runId: string): Promise<void> => {
+      const current = await runtime.sessionStore?.load(contextId);
+      const latest =
+        current === undefined ? undefined : continuationsOf(current.metadata).get(taskId);
+      if (latest?.state === 'starting' && lastRunOf(taskId, latest) === runId) return;
+      throw new ContinuationNotYetError('The task changed while its next run was starting.');
+    };
+    const internal: InternalTaskStart = {
+      a2aTask: () => taskId,
+      ...(endsInAnAnswerableRow(session, last.taskId)
+        ? {}
+        : {
+            appendMessagesForRun: (runId: string) => [
+              {
+                id: `${runId}:continuation`,
+                role: 'user' as const,
+                content: reminderOf(first),
+                position: 0,
+                createdAt: runtimeServices.clock.nowISO(),
+                metadata: {},
+                hidden: false,
+              },
+            ],
+          }),
+      // Judged inside the save that starts the run, and saved with it: the run is the task's from
+      // the moment the session names it, and nothing that landed first is passed over.
+      startGuard: (current, runId) => {
+        const latest =
+          current === undefined ? undefined : continuationsOf(current.metadata).get(taskId);
+        if (
+          current === undefined ||
+          latest?.state !== 'owed' ||
+          current.incarnation !== session.incarnation ||
+          lastRunOf(taskId, latest) !== last.taskId ||
+          current.metadata['lastRunId'] !== lastRunIdAtStart
+        ) {
+          throw new ContinuationNotYetError('The context changed before the task’s next run.');
+        }
+        onNamed(runId);
+        currentRuns.set(taskId, runId);
+        return continuationMetadata(current.metadata, taskId, {
+          ...latest,
+          runs: [...latest.runs, runId],
+          state: 'starting',
+        });
+      },
+      assertTaskAdmissionLive: assertStarting,
+      authorizeTaskAdmission: assertStarting,
+    };
+    const runId = await startContinuationFrom(
+      {
+        tasks: {
+          start: (name, input, options): Promise<TaskHandle> =>
+            peers.startTask(name, input, options, internal),
+        },
+      },
+      {
+        sessionId: contextId,
+        runId: last.taskId,
+        agentName,
+        owner: last.owner,
+        // Whoever set the task off set this run off too, whoever answered.
+        startedBy: last.startedBy,
+        callIds: [],
+      },
+      session,
+    );
+    let canceled = false;
+    await amend(contextId, (current) => {
+      canceled = false;
+      const latest = continuationsOf(current.metadata).get(taskId);
+      if (latest === undefined) return undefined;
+      canceled = latest.state === 'canceled';
+      if (latest.state === 'owed' && !latest.runs.includes(runId)) {
+        // The command had started this run already: a start whose own save this one replays.
+        return withContinuation(current, taskId, {
+          ...withoutProcess(latest),
+          runs: [...latest.runs, runId],
+          state: 'started',
+        });
+      }
+      if (latest.state !== 'starting' || lastRunOf(taskId, latest) !== runId) return undefined;
+      return withContinuation(current, taskId, { ...withoutProcess(latest), state: 'started' });
+    });
+    if (canceled) peers.abortTask(runId, 'The task was canceled');
+    announce(taskId);
+  }
+
+  /** Looks at every owed task of a context, one after another, and again while asked to. */
+  function look(contextId: string): void {
+    const previous = working.get(contextId) ?? Promise.resolve();
+    const current = previous.then(async () => {
+      for (const taskId of Array.from(owed.get(contextId) ?? [])) {
+        try {
+          if (!(await advance(contextId, taskId))) forget(contextId, taskId);
+        } catch (error) {
+          // Nothing was decided: the intent stands, and the next look reads it again.
+          report(taskId, error);
+        }
+      }
+    });
+    working.set(contextId, current);
+    detachBestEffortPromise(
+      current.finally(() => {
+        if (working.get(contextId) === current) working.delete(contextId);
+      }),
+    );
+  }
+
+  function note(contextId: string, taskId: string): void {
+    const tasks = owed.get(contextId) ?? new Set();
+    tasks.add(taskId);
+    owed.set(contextId, tasks);
+  }
+
+  async function cancel(
+    contextId: string,
+    taskId: string,
+  ): Promise<{ readonly lastRunId: string; readonly canceled: boolean }> {
+    let lastRunId = taskId;
+    let canceled = false;
+    await amend(contextId, (current) => {
+      const latest = continuationsOf(current.metadata).get(taskId);
+      lastRunId = lastRunOf(taskId, latest);
+      canceled = latest !== undefined || holdsApprovalOf(current.metadata, lastRunId);
+      if (!canceled || latest?.state === 'canceled') return undefined;
+      return withContinuation(current, taskId, { runs: latest?.runs ?? [], state: 'canceled' });
+    });
+    forget(contextId, taskId);
+    announce(taskId);
+    return { lastRunId, canceled };
+  }
+
+  return {
+    continueTask(contextId, taskId) {
+      note(contextId, taskId);
+      announce(taskId);
+      look(contextId);
+    },
+    runSettled({ contextId }) {
+      if (owed.has(contextId)) look(contextId);
+    },
+    resume() {
+      for (const contextId of owed.keys()) look(contextId);
+    },
+    restore(session) {
+      for (const [taskId, continuation] of continuationsOf(session.metadata)) {
+        // A run the last process prepared may never have begun, whatever the intent says of it.
+        const unsettled = continuation.state === 'started' && continuation.runs.length > 0;
+        if (continuation.state === 'owed' || continuation.state === 'starting' || unsettled) {
+          note(session.id, taskId);
+        }
+      }
+    },
+    async standingOf(contextId, taskId) {
+      const session = await runtime.sessionStore?.load(contextId);
+      const continuation =
+        session === undefined ? undefined : continuationsOf(session.metadata).get(taskId);
+      const lastRunId = lastRunOf(taskId, continuation);
+      if (lastRunId !== taskId) currentRuns.set(taskId, lastRunId);
+      // A run still to be looked at after a restart may never have begun, whatever was recorded.
+      const doubted =
+        continuation?.state === 'started' && owed.get(contextId)?.has(taskId) === true;
+      return {
+        continuation: doubted ? { ...continuation, state: 'starting' } : continuation,
+        lastRunId,
+        held: session !== undefined && holdsApprovalOf(session.metadata, lastRunId),
+      };
+    },
+    async fail(contextId, taskId, runId) {
+      await amend(contextId, (current) => {
+        const failed = failTask(current, taskId, runId);
+        return failed === current ? undefined : failed;
+      });
+      announce(taskId);
+    },
+    cancel,
+    async endTaskOf(runId) {
+      const record = await core.tasks.record(runId);
+      if (record?.a2aTask !== undefined) await cancel(record.contextId, record.a2aTask);
+    },
+    async isCanceled(runId) {
+      const record = await core.tasks.record(runId);
+      if (record?.a2aTask === undefined) return false;
+      const session = await runtime.sessionStore?.load(record.contextId);
+      if (session === undefined) return false;
+      return continuationsOf(session.metadata).get(record.a2aTask)?.state === 'canceled';
+    },
+    closeApprovals: (runId) => peers.closeRunApprovals(runId),
+    currentRunOf: (taskId) => currentRuns.get(taskId),
+    onChanged(taskId, listener) {
+      const held = listeners.get(taskId) ?? new Set();
+      held.add(listener);
+      listeners.set(taskId, held);
+      return () => {
+        held.delete(listener);
+        if (held.size === 0) listeners.delete(taskId);
+      };
+    },
+    async idle() {
+      while (working.size > 0) await Promise.allSettled(working.values());
+    },
+  };
+}

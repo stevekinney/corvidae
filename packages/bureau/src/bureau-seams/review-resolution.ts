@@ -21,8 +21,10 @@ import {
   ReviewRoundChangedError,
 } from '../bureau-errors';
 import { chatIncarnationFrom } from '../run-contributors';
+import { settleCall } from '../a2a-continuation';
 import {
   type ActiveRun,
+  type AgentSession,
   HumanWaitParkedEvent,
   type JSONValue,
   TOOL_TIMING_METADATA_KEY,
@@ -69,8 +71,22 @@ import { ownEntry } from '../own-entry';
 import { ownerOrLocal } from '../owner-of-record';
 import { recoveredRequestContextFromMetadata } from '../session-request-context';
 
+type ToolApprovalReview = Extract<PendingReview, { kind: 'tool-approval' }>;
+
+/** What the write that records a decision on an A2A task's approval also does to its session. */
+interface TaskSettlementWrite {
+  readonly taskId: string;
+  readonly amend: (session: AgentSession) => AgentSession;
+  /** Called once the write has landed. Answers the refusal a lost result is reported with. */
+  written(): ApprovalOutcomeNotWrittenError | undefined;
+}
+
 /** The callables review resolution reads from elsewhere in `constructBureau`. */
 export interface ReviewResolutionPeers {
+  /** The A2A task a run belongs to, or `undefined` for every other run. */
+  readonly a2aTaskOf: (runId: string) => Promise<string | undefined>;
+  /** Tells the Bureau that an A2A task may be owed the run that continues it. */
+  readonly continueTask: (contextId: string, taskId: string) => void;
   /** Records, before words from a key reach a run, that they came from one. */
   readonly recordWords: (runId: string, from: RunStarter | undefined) => Promise<void>;
   /** Builds the peer recovery an approval records, when its tool is recoverable. */
@@ -104,6 +120,7 @@ export interface ReviewResolutionPeers {
     auditAttachment?: ReviewAuditAttachment,
     rememberTool?: string,
     commitGuard?: () => Promise<boolean>,
+    amend?: (session: AgentSession) => AgentSession,
   ) => Promise<boolean>;
   /** Adopts the approval round a session persisted. */
   readonly adoptPersistedApprovalRound: (
@@ -525,8 +542,128 @@ export function createReviewResolution<D extends AgentDefinitions>(
       : message.trim();
   }
 
+  /** The result a call ends with when its tool did not run: `message`, as an error. */
+  function refusedResult(review: ToolApprovalReview, message: string) {
+    const { callId, toolName } = review.approval;
+    return {
+      callId,
+      toolCallId: callId,
+      toolName,
+      outcome: 'error' as const,
+      content: message,
+      result: message,
+    };
+  }
+
+  /** What the agent reads as the outcome of a decided call. */
+  async function decidedToolResult(
+    review: ToolApprovalReview,
+    input: ResolveReviewInput,
+    result: unknown,
+    note: string | undefined,
+  ) {
+    if (input.decision !== 'approve') {
+      const refusal = input.decision === 'reject' ? 'Tool call rejected' : 'Tool call denied';
+      return materializeToolResultAsync(
+        refusedResult(review, note === undefined ? refusal : `${refusal}: ${note}`),
+      );
+    }
+    const outcome = await peers.scannedApprovedOutcome(review, result);
+    // Collected before the write: a resumed tool may stream its output.
+    const materialized = await materializeToolResultAsync(outcome);
+    return admitApprovedToolResultMedia(review, outcome, materialized);
+  }
+
+  /** What an outcome's row keeps of the decision, for a person who reads the conversation. */
+  function decisionRecordOf(
+    review: ToolApprovalReview,
+    input: ResolveReviewInput,
+    reviewed: boolean,
+  ): ApprovalDecisionRecord {
+    const asked = reviewed ? undefined : askedOf(review);
+    return {
+      decision: input.decision,
+      decidedBy: input.principal,
+      decidedAt: shownClock.nowISO(),
+      ...(input.reason === undefined ? {} : { reason: input.reason }),
+      ...(asked === undefined ? {} : { asked }),
+      ...(input.decisionSurface === undefined ? {} : { decisionSurface: input.decisionSurface }),
+    };
+  }
+
+  /** The A2A task that goes on once `review` is settled, or `undefined` when none does. */
+  async function a2aTaskOfReview(review: PendingReview): Promise<string | undefined> {
+    if (review.kind !== 'tool-approval' || !runtime.sessionStore) return undefined;
+    return peers.a2aTaskOf(review.runId);
+  }
+
+  /**
+   * How a decided approval of an A2A task settles its session, for the write that records the
+   * decision: the outcome's row, and the intent to go on. `undefined` for any other approval, whose
+   * outcome {@link writeApprovalOutcomeToSession} writes after the decision.
+   *
+   * The note a person left with a refusal stays on the row for people to read. The agent is not
+   * given it, because what the agent says reaches the remote caller.
+   */
+  async function taskSettlementOf(
+    review: PendingReview,
+    input: ResolveReviewInput,
+    result: unknown,
+    reviewed: boolean,
+    taskId: string | undefined,
+  ): Promise<TaskSettlementWrite | undefined> {
+    if (review.kind !== 'tool-approval' || taskId === undefined) return undefined;
+    let toolResult: Awaited<ReturnType<typeof decidedToolResult>>;
+    let failure: unknown;
+    try {
+      toolResult = await decidedToolResult(review, input, result, undefined);
+    } catch (error) {
+      // The tool has run, so the decision stands and the agent goes on without what it returned.
+      failure = error;
+      toolResult = await materializeToolResultAsync(
+        refusedResult(review, 'The tool ran, but its result could not be read.'),
+      );
+    }
+    const ran = input.decision === 'approve' ? approvalRunTimes.get(review.id) : undefined;
+    const outcome = {
+      result: toolResult as unknown as JSONValue,
+      metadata: approvalOutcomeMetadata(undefined, ran, decisionRecordOf(review, input, reviewed)),
+    };
+    // The run's terminal save may still be landing, and the row is in it.
+    await core.sessionPersistence.drain();
+    return {
+      taskId,
+      amend: (session) =>
+        settleCall(session, {
+          taskId,
+          runId: review.runId,
+          callId: review.approval.callId,
+          outcome,
+        }),
+      written() {
+        approvalRunTimes.delete(review.id);
+        return failure === undefined ? undefined : outcomeNotWritten(review, failure);
+      },
+    };
+  }
+
+  /** Reports an outcome that did not reach the conversation, and answers the resolver's refusal. */
+  function outcomeNotWritten(
+    review: ToolApprovalReview,
+    error: unknown,
+  ): ApprovalOutcomeNotWrittenError {
+    diagnose({
+      level: 'error',
+      scope: 'session-persistence',
+      message: `[bureau] Could not write the outcome of review "${review.id}" into session "${review.sessionId}": ${serializeUnknownError(error)}. The conversation still shows the approval as pending.`,
+    });
+    // A fixed sentence: it reaches a client's screen, and the storage error's text
+    // (which can name keys and paths) stays in the diagnostic above.
+    return new ApprovalOutcomeNotWrittenError(APPROVAL_OUTCOME_NOT_WRITTEN_MESSAGE);
+  }
+
   async function writeApprovalOutcomeToSession(
-    review: Extract<PendingReview, { kind: 'tool-approval' }>,
+    review: ToolApprovalReview,
     input: ResolveReviewInput,
     result: unknown,
     reviewed: boolean,
@@ -534,29 +671,10 @@ export function createReviewResolution<D extends AgentDefinitions>(
     const sessionStore = runtime.sessionStore;
     if (!sessionStore) return undefined;
     const callId = review.approval.callId;
-    const refusal = input.decision === 'reject' ? 'Tool call rejected' : 'Tool call denied';
-    const message = input.reason === undefined ? refusal : `${refusal}: ${input.reason}`;
-    const decidedAtISO = shownClock.nowISO();
-    const asked = reviewed ? undefined : askedOf(review);
-    const outcome =
-      input.decision === 'approve'
-        ? await peers.scannedApprovedOutcome(review, result)
-        : {
-            callId,
-            toolCallId: callId,
-            toolName: review.approval.toolName,
-            outcome: 'error' as const,
-            content: message,
-            result: message,
-          };
+    const decided = decisionRecordOf(review, input, reviewed);
     let lastError: unknown;
     try {
-      // Collected before the write: a resumed tool may stream its output.
-      const materialized = await materializeToolResultAsync(outcome);
-      const toolResult =
-        input.decision === 'approve'
-          ? await admitApprovedToolResultMedia(review, outcome, materialized)
-          : materialized;
+      const toolResult = await decidedToolResult(review, input, result, input.reason);
       // The run's own terminal save is in flight when its approval is resolved
       // at once; the row to replace is not stored until it lands.
       await core.sessionPersistence.drain();
@@ -587,16 +705,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
             return {
               ...session,
               conversationHistory: resolveToolResult(history, callId, toolResult, {
-                metadata: approvalOutcomeMetadata(waiting?.metadata, ran, {
-                  decision: input.decision,
-                  decidedBy: input.principal,
-                  decidedAt: decidedAtISO,
-                  ...(input.reason === undefined ? {} : { reason: input.reason }),
-                  ...(asked === undefined ? {} : { asked }),
-                  ...(input.decisionSurface === undefined
-                    ? {}
-                    : { decisionSurface: input.decisionSurface }),
-                }),
+                metadata: approvalOutcomeMetadata(waiting?.metadata, ran, decided),
               }),
             };
           });
@@ -633,14 +742,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
     } catch (error) {
       lastError = error;
     }
-    diagnose({
-      level: 'error',
-      scope: 'session-persistence',
-      message: `[bureau] Could not write the outcome of review "${review.id}" into session "${review.sessionId}": ${serializeUnknownError(lastError)}. The conversation still shows the approval as pending.`,
-    });
-    // A fixed sentence: it reaches a client's screen, and the storage error's text
-    // (which can name keys and paths) stays in the diagnostic above.
-    return new ApprovalOutcomeNotWrittenError(APPROVAL_OUTCOME_NOT_WRITTEN_MESSAGE);
+    return outcomeNotWritten(review, lastError);
   }
 
   /**
@@ -1158,6 +1260,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
     if (!review) {
       const cleanup = reviewResolutionCleanupPending.get(input.id);
       if (cleanup) {
+        const a2aTask = await a2aTaskOfReview(cleanup.review);
         const reviewed = await assertReviewProvenance(cleanup.review);
         await assertPolicyAllows(
           policyForDecision(cleanup.review, input, true),
@@ -1188,6 +1291,21 @@ export function createReviewResolution<D extends AgentDefinitions>(
             cleanup.reviewerProvenance,
           );
           Object.assign(cleanupAuditAttachment, terminalReleaseField(cleanup.terminalRelease));
+          const firstInput: ResolveReviewInput = {
+            id: input.id,
+            decision: cleanup.decision,
+            principal: cleanup.principal,
+            ...(cleanup.reason !== undefined ? { reason: cleanup.reason } : {}),
+            // COR-2292: the first attempt's surface, never this retry's.
+            ...decisionSurfaceField(cleanup.decisionSurface),
+          };
+          const cleanupSettlement = await taskSettlementOf(
+            cleanup.review,
+            firstInput,
+            cleanup.result,
+            reviewed,
+            a2aTask,
+          );
           const cleanupAuditAppended = await peers.persistReviewResolutionWithRetry(
             cleanup.sessionId,
             input.id,
@@ -1198,6 +1316,8 @@ export function createReviewResolution<D extends AgentDefinitions>(
             cleanup.reason,
             cleanupAuditAttachment,
             cleanup.rememberTool,
+            undefined,
+            cleanupSettlement?.amend,
           );
           assertTerminalReleaseRecorded(cleanupAuditAttachment, cleanupAuditAppended);
           reviewResolutionCleanupPending.delete(input.id);
@@ -1230,36 +1350,37 @@ export function createReviewResolution<D extends AgentDefinitions>(
           }
           // The first attempt ran the tool but could not persist the decision, so it
           // never wrote the outcome either: write it now, as that attempt would have.
-          const cleanupOutcomeNotWritten =
-            cleanup.review.kind === 'tool-approval'
-              ? await writeApprovalOutcomeToSession(
-                  cleanup.review,
-                  {
-                    id: input.id,
-                    decision: cleanup.decision,
-                    principal: cleanup.principal,
-                    ...(cleanup.reason !== undefined ? { reason: cleanup.reason } : {}),
-                    // COR-2292: the first attempt's surface, never this retry's.
-                    ...decisionSurfaceField(cleanup.decisionSurface),
-                  },
-                  cleanup.result,
-                  reviewed,
-                )
-              : undefined;
-          await peers.recordReviewDecision(
-            cleanup.review,
-            cleanup.decision,
-            cleanup.principal,
-            cleanup.reason,
-            {
-              auditAlreadyAppended: cleanupAuditAppended,
-              secretAnswers: cleanup.secretAnswers,
-              answerDigest: cleanup.answerDigest,
-              owner: cleanup.owner,
-              decisionSurface: cleanup.decisionSurface,
-              reviewerProvenance: cleanup.reviewerProvenance,
-            },
-          );
+          let cleanupOutcomeNotWritten: ApprovalOutcomeNotWrittenError | undefined;
+          if (cleanupSettlement !== undefined) {
+            cleanupOutcomeNotWritten = cleanupSettlement.written();
+          } else if (cleanup.review.kind === 'tool-approval') {
+            cleanupOutcomeNotWritten = await writeApprovalOutcomeToSession(
+              cleanup.review,
+              firstInput,
+              cleanup.result,
+              reviewed,
+            );
+          }
+          try {
+            await peers.recordReviewDecision(
+              cleanup.review,
+              cleanup.decision,
+              cleanup.principal,
+              cleanup.reason,
+              {
+                auditAlreadyAppended: cleanupAuditAppended,
+                secretAnswers: cleanup.secretAnswers,
+                answerDigest: cleanup.answerDigest,
+                owner: cleanup.owner,
+                decisionSurface: cleanup.decisionSurface,
+                reviewerProvenance: cleanup.reviewerProvenance,
+              },
+            );
+          } finally {
+            if (cleanupSettlement !== undefined) {
+              peers.continueTask(cleanup.sessionId, cleanupSettlement.taskId);
+            }
+          }
           const cleanupResolution: ResolveReviewResult = {
             id: input.id,
             kind: cleanup.kind,
@@ -1287,6 +1408,8 @@ export function createReviewResolution<D extends AgentDefinitions>(
       throw new BureauError(`No pending review with id "${input.id}"`, 'NOT_FOUND');
     }
 
+    // Read before anything is decided, so a read that fails refuses the decision and undoes nothing.
+    const a2aTask = await a2aTaskOfReview(review);
     const reviewed = await assertReviewProvenance(review);
     const policy = policyForDecision(review, input);
     // COR-1920: nothing unsealed is digested or claimed.
@@ -1656,8 +1779,10 @@ export function createReviewResolution<D extends AgentDefinitions>(
     // is persisted there, so `recordReviewDecision` below keeps writing the
     // audit record directly, exactly as it always has.
     let auditAlreadyAppended = false;
+    let settlement: TaskSettlementWrite | undefined;
     if (!keepPending) {
       markReviewResolvedLocally(review);
+      settlement = await taskSettlementOf(review, input, result, reviewed, a2aTask);
       const auditAttachment = peers.buildReviewDecisionAuditRecord(
         review,
         input.decision,
@@ -1681,6 +1806,8 @@ export function createReviewResolution<D extends AgentDefinitions>(
           input.reason,
           auditAttachment,
           rememberTool,
+          undefined,
+          settlement?.amend,
         );
         assertTerminalReleaseRecorded(auditAttachment, auditAlreadyAppended);
       } catch (error) {
@@ -1746,22 +1873,28 @@ export function createReviewResolution<D extends AgentDefinitions>(
 
     // COR-855: the outcome the run's conversation has to show before the next
     // run starts from it. A resolution the policy gated again executed nothing.
-    const outcomeNotWritten =
-      review.kind === 'tool-approval' && !keepPending
-        ? await writeApprovalOutcomeToSession(review, input, result, reviewed)
-        : undefined;
+    // An A2A task's outcome landed with its decision.
+    let notWritten: ApprovalOutcomeNotWrittenError | undefined;
+    if (settlement !== undefined) notWritten = settlement.written();
+    else if (review.kind === 'tool-approval' && !keepPending) {
+      notWritten = await writeApprovalOutcomeToSession(review, input, result, reviewed);
+    }
 
-    await peers.recordReviewDecision(review, input.decision, input.principal, input.reason, {
-      auditAlreadyAppended,
-      secretAnswers: secretAnswerAudit,
-      answerDigest,
-      owner: decisionOwner,
-      decisionSurface: decisionSurfaceOf(review, input),
-      reviewerProvenance: input.reviewerProvenance,
-      // COR-1828: a superseded call decided nothing, so it keeps no resolved-review record.
-      decisionIsFinal: !keepPending,
-    });
-    await peers.recordApprovedCall(approvedCallAudit);
+    try {
+      await peers.recordReviewDecision(review, input.decision, input.principal, input.reason, {
+        auditAlreadyAppended,
+        secretAnswers: secretAnswerAudit,
+        answerDigest,
+        owner: decisionOwner,
+        decisionSurface: decisionSurfaceOf(review, input),
+        reviewerProvenance: input.reviewerProvenance,
+        // COR-1828: a superseded call decided nothing, so it keeps no resolved-review record.
+        decisionIsFinal: !keepPending,
+      });
+      await peers.recordApprovedCall(approvedCallAudit);
+    } finally {
+      if (settlement !== undefined) peers.continueTask(review.sessionId, settlement.taskId);
+    }
 
     const resolution: ResolveReviewResult = {
       id: review.id,
@@ -1775,8 +1908,8 @@ export function createReviewResolution<D extends AgentDefinitions>(
       // COR-1828: stored with the decision's commit; a superseded call ran nothing, so none was.
       ...(await peers.grantFieldsOf(rememberTool, !keepPending && auditAlreadyAppended, review)),
     };
-    if (outcomeNotWritten !== undefined)
-      throw new ApprovalOutcomeNotWrittenError(outcomeNotWritten.message, resolution);
+    if (notWritten !== undefined)
+      throw new ApprovalOutcomeNotWrittenError(notWritten.message, resolution);
     return resolution;
   }
 

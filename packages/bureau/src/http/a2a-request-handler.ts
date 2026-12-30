@@ -98,6 +98,7 @@ import type { BureauReviews } from '../bureau-types/reviews.ts';
 import type { BureauTasks } from '../bureau-types/tasks.ts';
 import { A2UI_EXTENSION_URI, supportedCatalogIdsOf } from '../a2ui/catalogs.ts';
 import type { HeldTasks } from './a2a-caller-view.ts';
+import type { ContinuedTasks } from './a2a-continued-tasks.ts';
 import { surfaceActionOf } from './a2a-surface-actions.ts';
 import { declaredExtensionsOf } from './a2a-agent-card.ts';
 import {
@@ -121,7 +122,7 @@ import {
   isTerminal,
   type ProjectionShape,
 } from './a2a-task-projection.ts';
-import { weftTaskStartOf } from '../tasks/engine-tasks.ts';
+import { type WeftTaskStart, weftTaskStartOf } from '../tasks/engine-tasks.ts';
 import { type TasksRespondInput, tasksRespondInput } from '../tasks/respond-to-task.ts';
 import {
   COMMAND_RECEIPTS_EXTENSION_URI,
@@ -308,6 +309,8 @@ export type A2ABureau = Pick<
 > & {
   /** Present when the caller does not see its tasks' approvals (`forA2ACallers`). */
   readonly heldTasks?: HeldTasks | undefined;
+  /** Present for a Bureau that continues a task with another run after an approval. */
+  readonly continuedTasks?: ContinuedTasks | undefined;
   readonly tasks: SaysHowRunsBegin<
     Pick<BureauTasks, 'detail' | 'receipt' | 'events' | 'subscribeEvents' | 'start'>,
     'start'
@@ -1227,7 +1230,7 @@ export function createBureauA2ARequestHandler(
       // follows from the `messageId`, so an exact retry appends the same row.
       // A2A is Weft's alone (COR-3188): a context the execution engine holds is not continued
       // there, and the task starts on Weft as it did before `bureau.tasks.start` routed it.
-      const start = weftTaskStartOf(bureau.tasks) ?? bureau.tasks.start;
+      const start: WeftTaskStart = weftTaskStartOf(bureau.tasks) ?? bureau.tasks.start;
       run = await start(
         agentName,
         inbound.content === undefined
@@ -1254,6 +1257,8 @@ export function createBureauA2ARequestHandler(
           ...(message.contextId === '' ? {} : { contextId: message.contextId }),
           commandId: `a2a:${version}:${message.messageId}`,
         },
+        // The run is the task's first: one that continues it is saved under this run's id.
+        { a2aTask: (runId) => runId },
       );
     } catch (error) {
       if (error instanceof BureauLedgerConflictError) {
@@ -1407,9 +1412,13 @@ export function createBureauA2ARequestHandler(
     }
     // A tool approval holds the run itself, so no input would reach it until someone decides. A
     // child run's approval holds only the child: the task goes on taking messages.
-    if (view.status === 'working' && bureau.heldTasks !== undefined) {
-      const task = await bureau.heldTasks.view(view.id);
-      if (task?.openWaits.some((wait) => wait.kind === 'tool-approval') === true) {
+    // Nor would it between the approval and the run that goes on after it.
+    if (view.status === 'working') {
+      const task = await bureau.heldTasks?.view(view.id);
+      if (
+        task?.openWaits.some((wait) => wait.kind === 'tool-approval') === true ||
+        (await bureau.continuedTasks?.isBetweenRuns(view.id)) === true
+      ) {
         throw new UnsupportedOperationError(
           `Task '${view.id}' is still working and takes no message yet. A message without a taskId starts another task.`,
         );

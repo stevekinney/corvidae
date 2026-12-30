@@ -38,6 +38,8 @@ import { transferDeletionRelease } from '../deletion-release';
 
 /** The callables run operations reads from elsewhere in `constructBureau`. */
 export interface RunOperationsPeers {
+  /** Records that the A2A task of a run whose approvals close goes no further. */
+  readonly endA2ATaskOf: (runId: string) => Promise<void>;
   /** Retries a run deletion persistence write. */
   readonly retryRunDeletionPersistenceWrite: (
     operation: 'pending-approvals' | 'resolved-reviews',
@@ -409,6 +411,8 @@ export function createRunOperations<D extends AgentDefinitions>(
           }
         }
       }
+      // Before the approvals go: a task none holds, and that nothing says was canceled, reads done.
+      if (canceled.length > 0 && !approvalWon) await peers.endA2ATaskOf(runId);
       for (const review of canceled) {
         await writeCanceledToolApprovalOutcome(review);
         resolvedReviewIds.add(review.id);

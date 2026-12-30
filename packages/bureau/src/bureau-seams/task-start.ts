@@ -28,6 +28,7 @@ import type {
 } from '../bureau-types/tasks';
 import type { CreatedRunSummary } from '../command-ledger';
 import {
+  type InternalTaskStart,
   type SessionTaskFields,
   snapshotStartOptions,
   taskRequestFieldsOf,
@@ -79,12 +80,14 @@ export function createTaskStart<D extends AgentDefinitions>(
    * names or in a new one, returned as a {@link TaskHandle}. A fresh task's handle iterates its
    * run's events from the run's creation. A `commandId` retry that replays a task this process
    * runs iterates the live tail; one this process does not run iterates nothing, and its
-   * `result()` settles from the durable store.
+   * `result()` settles from the durable store. `internal` is for Bureau's own starts, and no public
+   * method passes it.
    */
   async function startTask(
     agentName: string,
     input: TaskInput,
     callerOptions: StartTaskOptions = {},
+    internal: InternalTaskStart = {},
   ): Promise<TaskHandle> {
     const startOptions = snapshotStartOptions(callerOptions);
     if (typeof agentName !== 'string' || agentName.trim().length === 0) {
@@ -116,6 +119,7 @@ export function createTaskStart<D extends AgentDefinitions>(
         : { withTraceContext: startOptions.withTraceContext }),
       ...(startOptions.origin === undefined ? {} : { origin: startOptions.origin }),
       ...(startOptions.signal === undefined ? {} : { signal: startOptions.signal }),
+      ...internal,
       taskInput: input,
       onActiveRun(activeRun) {
         const run = createAgentRun<unknown, true>(activeRun, {

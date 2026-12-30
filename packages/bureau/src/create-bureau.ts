@@ -434,6 +434,10 @@ import {
 } from './bureau-seams/core';
 import { createEventHistoryReads, type EventHistoryPeers } from './bureau-seams/event-history';
 import { createTaskStart, type TaskStartPeers } from './bureau-seams/task-start';
+import {
+  createTaskContinuations,
+  type TaskContinuationPeers,
+} from './bureau-seams/a2a-continuations';
 import { createRunCreation, type RunCreationPeers } from './bureau-seams/run-creation';
 import { createShutdown, type ShutdownPeers } from './bureau-seams/shutdown';
 import { createDurableRecovery, type DurableRecoveryPeers } from './bureau-seams/durable-recovery';
@@ -506,6 +510,7 @@ import {
  */
 type BureauPeers = EventHistoryPeers &
   TaskStartPeers &
+  TaskContinuationPeers &
   RunCreationPeers &
   ShutdownPeers &
   DurableRecoveryPeers &
@@ -2454,6 +2459,36 @@ async function constructBureau<const D extends AgentDefinitions>(
     get removeSessionDeletionOwner() {
       return removeSessionDeletionOwner;
     },
+    get a2aTaskOf() {
+      return async (runId: string) => (await tasks.record(runId))?.a2aTask;
+    },
+    get continueTask() {
+      return taskContinuations.continueTask;
+    },
+    get failA2ATask() {
+      return taskContinuations.fail;
+    },
+    get endA2ATaskOf() {
+      return taskContinuations.endTaskOf;
+    },
+    get closeRunApprovals() {
+      return closeRunApprovals;
+    },
+    get taskContinuationsIdle() {
+      return taskContinuations.idle;
+    },
+    get persistTaskApprovalExpiry() {
+      return persistTaskApprovalExpiry;
+    },
+    get startTask() {
+      return startTask;
+    },
+    get getDurableRun() {
+      return getDurableRun;
+    },
+    get whenRunRecorded() {
+      return whenRunRecorded;
+    },
     get prunePersistedInvalidApprovalReviewStateWithRetry() {
       return prunePersistedInvalidApprovalReviewStateWithRetry;
     },
@@ -2649,6 +2684,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     bindStartSignal,
     abortTask,
   } = createTaskStart<D>(core, peers);
+  const taskContinuations = createTaskContinuations<D>(core, peers);
   const { createRunFromRequest, locateRunCreationReceipt, recoverExternalRun } =
     createRunCreation<D>(core, peers);
   const { shutdown, dispose } = createShutdown<D>(core, peers);
@@ -2816,6 +2852,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     emitActionFrame,
   } = createReviewAnnouncements<D>(core, peers);
   const {
+    persistTaskApprovalExpiry,
     reviewAuditOutboxAttachment,
     prunePersistedPendingApprovalOverrides,
     retryRunDeletionPersistenceWrite,
@@ -4109,6 +4146,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         details: runOutcomeDetails,
         dispatch: (event) => emitter.dispatch(event),
       });
+      taskContinuations.runSettled(record);
     },
     onCleanupAcknowledged: (taskId, cleanup) => {
       emitter.dispatch(new TaskCleanupAcknowledgedEvent(taskId, cleanup));
@@ -5341,7 +5379,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     runOf: approvalRunOf,
     closeRun: closeRunApprovals,
     isKeyRun,
-    taskOf: (runId) => tasks.record(runId),
+    isCanceled: async (runId) =>
+      (await tasks.record(runId))?.settled?.status === 'canceled' ||
+      (await taskContinuations.isCanceled(runId)),
     whenRequested: (listener) =>
       emitter.addEventListener('review.requested', (event) =>
         runtimeServices.deferred.track(listener(event), 'approval-close'),
@@ -5800,6 +5840,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         return startedBy;
       },
       lapsedApprovalOf,
+      taskContinuations,
       reviewPolicy: options.reviewPolicy,
       // COR-3184: a review the execution engine holds carries no reviewed provenance of Weft's, so
       // it reads as an ordinary one, which the review policy alone governs.
@@ -6640,6 +6681,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         const runId = session.metadata['lastRunId'];
         const status = session.metadata['lastRunStatus'];
         const metadata = session.metadata;
+        taskContinuations.restore(session);
         // AB-359 (chatgpt-codex-connector review, PR #564, P1) — rehydrate
         // `runAttribution` for EVERY run this session ever dispatched with a
         // principal, not only the one `reattachRecoveredRun` happens to
@@ -6844,6 +6886,10 @@ async function constructBureau<const D extends AgentDefinitions>(
     // before this function returns costs a recovered run's first events. Shutdown waits for it.
     void trackCatalogAssetRelease(reconcileAssetClaims());
   }
+  // The A2A tasks a stopped process owed a run go on once recovery has said which of its runs still
+  // go. Looked at again as the lease is renewed: another process may have been starting one.
+  void durableRecoveryBarrier?.then(() => taskContinuations.resume());
+  stopForwarding.push(processLease.onRenewed(() => taskContinuations.resume()));
 
   trackScheduledFireReviewState(bureau, scheduledFireReviewState);
   trackFireReviewSeeds(bureau, fireReviewSeeds);

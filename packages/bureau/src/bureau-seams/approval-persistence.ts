@@ -6,6 +6,7 @@
  * review announcements, review records, review resolution, run creation, run operations and
  * session restore call into it.
  */
+import { APPROVAL_EXPIRED_OUTCOME, settleCall } from '../a2a-continuation';
 import type { AgentDefinitions } from '../agent-catalog';
 import type {
   ApprovalPeerRecovery,
@@ -16,7 +17,7 @@ import type {
 } from '../bureau-types/reviews';
 import { type BureauCore, REVIEW_AUDIT_OUTBOX_NAMESPACE, type ReviewAuditAttachment } from './core';
 import { BureauError } from '../bureau-errors';
-import type { JSONValue } from '@lostgradient/operative';
+import type { AgentSession, JSONValue } from '@lostgradient/operative';
 import type { ReviewDecisionRequest } from '../review-decision-record';
 import { SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS } from '../bureau-construction-support';
 import {
@@ -51,6 +52,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     runtime,
     diagnose,
     resolvedReviewIds,
+    interruptedApprovals,
     pendingApprovalRounds,
     scheduledFireApprovalRuns,
     sessionPersistenceRetryDelayMilliseconds,
@@ -411,6 +413,8 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     rememberTool?: string,
     /** Recovery-only guard evaluated against the fresh session immediately before its CAS write. */
     commitGuard?: () => Promise<boolean>,
+    /** What else the decision changes in the session, applied to the value this commit stores. */
+    amend: (session: AgentSession) => AgentSession = (session) => session,
     // AB-391 (Codex review finding, PR #601, "Detect when the resolution
     // update appends nothing"): returns whether the `sessionStore.update()`
     // call below actually committed — `false` when the updater returned
@@ -534,7 +538,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
           lastRequestAuthorities = remainingAuthorities;
         }
         if (commitGuard !== undefined && !(await commitGuard())) return undefined;
-        return {
+        return amend({
           ...session,
           metadata: {
             ...session.metadata,
@@ -602,7 +606,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
               ? (withoutFireApprovals(session.metadata, runId, (id) => id === reviewId) ?? {})
               : {}),
           },
-        };
+        });
       },
       { outbox: reviewAuditOutboxAttachment(auditAttachment) },
     );
@@ -637,6 +641,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     auditAttachment?: ReviewAuditAttachment,
     rememberTool?: string,
     commitGuard?: () => Promise<boolean>,
+    amend?: (session: AgentSession) => AgentSession,
     // AB-391: see `persistReviewResolution`'s own doc comment on this
     // return value, including its `alreadyLanded` handling of an ambiguous
     // prior commit — that check runs on EVERY call to
@@ -659,6 +664,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
           auditAttachment,
           rememberTool,
           commitGuard,
+          amend,
         );
       } catch (error) {
         // AB-391 (Codex P1 review finding, PR #601, "Distinguish concurrent
@@ -767,7 +773,73 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     }
   }
 
+  /**
+   * Records the expiry of an A2A task's approval in its session: the approval no longer waits, the
+   * agent's call has its outcome, and the task is owed the run that goes on. One write, so a host
+   * that stops finds all of it or none. Answers what became of the approval instead: `settled`
+   * elsewhere, or `deciding`, when a decision is under way in another process and has the last word.
+   */
+  async function persistTaskApprovalExpiry(
+    review: Extract<PendingReview, { kind: 'tool-approval' }>,
+    taskId: string,
+  ): Promise<'expired' | 'settled' | 'deciding'> {
+    const { id: reviewId, runId, sessionId, approval } = review;
+    const { callId, toolName } = approval;
+    let became: 'expired' | 'settled' | 'deciding' = 'settled';
+    const outcome = {
+      result: {
+        callId,
+        toolCallId: callId,
+        toolName,
+        outcome: 'error',
+        content: APPROVAL_EXPIRED_OUTCOME,
+        result: APPROVAL_EXPIRED_OUTCOME,
+      },
+      metadata: {},
+    };
+    await runtime.sessionStore?.update(sessionId, (session) => {
+      became = 'settled';
+      if (session === undefined) return undefined;
+      const { metadata } = session;
+      const resolved = Array.isArray(metadata['resolvedReviewIds'])
+        ? metadata['resolvedReviewIds']
+        : [];
+      if (resolved.includes(reviewId)) return undefined;
+      const deciding = readApprovalResolutionStarted(metadata['approvalResolutionStartedIds']).some(
+        (record) => record.id === reviewId,
+      );
+      // An approval this process restored as interrupted has no decision under way.
+      if (deciding && !interruptedApprovals.has(reviewId)) {
+        became = 'deciding';
+        return undefined;
+      }
+      became = 'expired';
+      const waiting = metadata['pendingApprovalOverrides'];
+      const rounds = metadata['pendingApprovalRounds'];
+      return settleCall(
+        {
+          ...session,
+          metadata: {
+            ...metadata,
+            resolvedReviewIds: [...resolved, reviewId],
+            approvalResolutionStartedIds: omitStartedRecord(
+              metadata['approvalResolutionStartedIds'],
+              reviewId,
+            ),
+            ...(isJsonObject(waiting)
+              ? { pendingApprovalOverrides: omitKey(waiting, reviewId) }
+              : {}),
+            ...(isJsonObject(rounds) ? { pendingApprovalRounds: omitKey(rounds, reviewId) } : {}),
+          },
+        },
+        { taskId, runId, callId, outcome },
+      );
+    });
+    return became;
+  }
+
   return {
+    persistTaskApprovalExpiry,
     reviewAuditOutboxAttachment,
     prunePersistedPendingApprovalOverrides,
     retryRunDeletionPersistenceWrite,

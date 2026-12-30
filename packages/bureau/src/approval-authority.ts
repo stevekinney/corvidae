@@ -22,7 +22,6 @@ import type {
 } from './bureau-types/reviews';
 import { CHILD_APPROVAL_ID_PREFIX } from './child-approvals';
 import { recordedStarter, type RunStarter } from './run-starter';
-import type { TaskRecord } from './task-registry';
 import { withToolboxLayer } from './toolbox-additions';
 
 /** The run {@link ApprovalAuthority} is asked about. */
@@ -169,8 +168,8 @@ export interface GovernedReviewsDependencies extends Omit<
   /** {@link BureauApprovals.close}. */
   readonly closeRun: (runId: string) => Promise<boolean>;
   readonly isKeyRun: (runId: string) => Promise<boolean>;
-  /** The run's task record, when it has one. */
-  readonly taskOf: (runId: string) => Promise<TaskRecord | undefined>;
+  /** Whether the run's task was canceled. */
+  readonly isCanceled: (runId: string) => Promise<boolean>;
   /** Calls `listener` for each review a run asks for, once it is listed, and tracks its work. */
   readonly whenRequested: (
     listener: (review: { readonly reviewId: string; readonly runId: string }) => Promise<void>,
@@ -187,16 +186,12 @@ export function governReviews(
   dependencies: GovernedReviewsDependencies,
 ): { readonly reviews: BureauReviews; readonly approvals: BureauApprovals | undefined } {
   if (authority === undefined) return { reviews, approvals: undefined };
-  const { closeRun, isKeyRun, taskOf } = dependencies;
+  const { closeRun, isCanceled, isKeyRun } = dependencies;
   const gate = createApprovalGate({
     ...dependencies,
     authority,
     closeRun: async (runId) => void (await closeRun(runId)),
   });
-  const isCanceled = async (runId: string): Promise<boolean> => {
-    const task = await taskOf(runId);
-    return task?.settled?.status === 'canceled';
-  };
   const approvals: BureauApprovals = {
     ...gate,
     isKeyRun,
