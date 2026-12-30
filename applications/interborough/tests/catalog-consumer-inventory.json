@@ -815,8 +815,8 @@
         "cancelRun send(`${AG_UI_PATH}/runs/${encoded}/cancel`, { method: 'POST', })",
         "cancelRun send(`${AG_UI_PATH}/runs/${encoded}/child-settlements`)",
         "cancelRun send(`${AG_UI_PATH}/runs/${encoded}`, { headers: { accept: 'text/event-stream' } })",
-        "createChatRunWiring sha256:301964634692f7b2c5a43ae2162e290e0172361dc1c87c6c19e813e6e280a232",
-        "createChatRunWiring sha256:301964634692f7b2c5a43ae2162e290e0172361dc1c87c6c19e813e6e280a232",
+        "createChatRunWiring sha256:0a1e6247f655c14a5364751457eae790b9a2bd967340135f29b298fb300a81b6",
+        "createChatRunWiring sha256:0a1e6247f655c14a5364751457eae790b9a2bd967340135f29b298fb300a81b6",
         "startEvents send(`${AG_UI_PATH}/agents/${encodeURIComponent(options.agentName())}/run`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'text/event-stream' }, body: JSON.stringify(input), signal: gate.signal, })"
       ]
     },

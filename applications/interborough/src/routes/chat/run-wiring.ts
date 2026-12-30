@@ -1685,7 +1685,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     // A stream an attach opened and no turn read is for the turn that joins it. A message written
     // since, which finds it left over, starts a run of its own: answered by that stream, it would
     // never reach the Bureau.
-    const written = last?.role === 'user' && last.hidden !== true && !attachedOver.has(last.id);
+    const written = last?.role === 'user' && !last.hidden && !attachedOver.has(last.id);
     const attachedStream = written ? undefined : attached;
     // What was read and is not taken here is not on the page, so the next attach reads the snapshot.
     if (attached !== undefined && attachedStream === undefined) lastAttachCursor = undefined;
