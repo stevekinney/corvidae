@@ -155,6 +155,11 @@ export function useChatAutoScroll(options: UseChatAutoScrollOptions): UseChatAut
       return;
     }
     if (options.getScrollState().isUserScrolling) return;
+    // Opened before the script started: they are reading there, however much arrives.
+    if (pin?.holdsReader() === true) {
+      options.getScrollState().recomputeFromViewport(viewport);
+      return;
+    }
     // A waiting approval's arrival placement rests the transcript by its own rule: it is told to
     // place the approval again, against what has arrived.
     if (heldApprovalLayoutChanged(viewport)) return;

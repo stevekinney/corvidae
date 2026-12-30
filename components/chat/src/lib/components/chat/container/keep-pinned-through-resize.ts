@@ -19,6 +19,7 @@
  * where the transcript rests: every rest the page makes is reported here (`rested`).
  */
 
+import { takeEarlyToggle } from '@lostgradient/foundation/_internal/native-disclosure.svelte.ts';
 import { transcriptReadingBox } from './command-failure-reveal.ts';
 
 /** How far apart, in CSS pixels, two positions still count as the same (sub-pixel rounding). */
@@ -52,6 +53,11 @@ export interface PinnedThroughResize {
    * something later to jump to then, however near the true end is.
    */
   latestHidden(): boolean;
+  /**
+   * Whether a person opened or closed a disclosure before the script started, and has not scrolled
+   * since: they are reading where they are, so not even the first rest moves them (COR-3685).
+   */
+  holdsReader(): boolean;
   /** Stops looking. */
   stop(): void;
 }
@@ -141,6 +147,7 @@ export function keepPinnedThroughResize(
       pageScrolled: () => {},
       following: () => false,
       latestHidden: () => false,
+      holdsReader: () => false,
       stop: () => {},
     };
   }
@@ -210,6 +217,14 @@ export function keepPinnedThroughResize(
   let toEnd = false;
   // The disclosure a person pressed, until they scroll or the page rests the transcript again.
   let opened: Element | null = null;
+  // A press before the script started was never heard: the server's markup tells of it, and it
+  // leaves the transcript the person's, as a press heard here does.
+  const early = takeEarlyToggle(transcript);
+  let held = early !== null;
+  if (early !== null) {
+    following = false;
+    opened = early.querySelector(':scope > summary');
+  }
   let revealFrame = 0;
   const personInput = (event: Event): void => {
     touched = true;
@@ -219,6 +234,7 @@ export function keepPinnedThroughResize(
       if (typeof key !== 'string' || !SCROLL_KEYS.has(key)) return;
     }
     input = true;
+    held = false;
     opened = null;
     cancelAnimationFrame(revealFrame);
   };
@@ -354,8 +370,10 @@ export function keepPinnedThroughResize(
       input = false;
       touched = false;
       toEnd = false;
+      held = false;
       opened = null;
     },
+    holdsReader: () => held,
     stop: () => {
       cancelAnimationFrame(revealFrame);
       layout.disconnect();

@@ -12,6 +12,24 @@ import { BROWSER } from 'esm-env';
 import { untrack } from 'svelte';
 
 const SERVED_OPEN = 'data-cinder-server-open';
+const TOGGLED_EARLY = 'data-cinder-toggled-early';
+
+/**
+ * The first disclosure under `root` that a person opened or closed before the script started, for a
+ * host that would otherwise move what they are reading. Call it once hydration has begun: it finds
+ * one whether or not its attachment has run, and clears the mark it reads.
+ */
+export function takeEarlyToggle(root: Element): HTMLDetailsElement | null {
+  const found = [
+    ...root.querySelectorAll<HTMLDetailsElement>(`details[${SERVED_OPEN}], [${TOGGLED_EARLY}]`),
+  ].find(
+    (element) =>
+      element.hasAttribute(TOGGLED_EARLY) ||
+      element.getAttribute(SERVED_OPEN) !== String(element.open),
+  );
+  found?.removeAttribute(TOGGLED_EARLY);
+  return found ?? null;
+}
 
 /** The attributes only server HTML carries. Spread them onto the `<details>`. */
 export function servedDisclosureAttributes(open: boolean): Record<string, unknown> {
@@ -76,7 +94,10 @@ export function nativeDisclosure(options: NativeDisclosureOptions) {
 
     const served = element.getAttribute(SERVED_OPEN);
     element.removeAttribute(SERVED_OPEN);
-    if (served !== null && served !== String(known)) untrack(() => takeFromBrowser(known));
+    if (served !== null && served !== String(known)) {
+      element.setAttribute(TOGGLED_EARLY, '');
+      untrack(() => takeFromBrowser(known));
+    }
 
     const onToggle = (): void => {
       if (element.open === known) return;

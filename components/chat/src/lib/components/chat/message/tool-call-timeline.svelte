@@ -992,13 +992,16 @@
               {#if open}{@render stepOutput(row)}{/if}
             </div>
           {:else}
+            <!-- One attachment for the element's life: with a spread beside it, an inline call
+                 would be attached again at every change of `open`. -->
+            {const disclosure = stepDisclosure(
+              () => row.key,
+              () => startsOpen,
+            )}
             <details
               class="chat-tool-call-fold"
               {...servedDisclosureAttributes(open)}
-              {@attach stepDisclosure(
-                () => row.key,
-                () => startsOpen,
-              )}
+              {@attach disclosure}
             >
               <summary
                 class="chat-tool-call-row"
@@ -1034,13 +1037,14 @@
         {const key = $derived(stepKey(step))}
         {const open = $derived(isStepOpen(key, false))}
         {const total = $derived(totalToolCallDuration(step.rows.map((row) => row.duration)))}
+        {const disclosure = stepDisclosure(
+          () => key,
+          () => false,
+        )}
         <details
           class="chat-tool-call-fold"
           {...servedDisclosureAttributes(open)}
-          {@attach stepDisclosure(
-            () => key,
-            () => false,
-          )}
+          {@attach disclosure}
         >
           <summary
             class="chat-tool-call-row"
