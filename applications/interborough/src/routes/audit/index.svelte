@@ -81,6 +81,7 @@
     toJsonLines,
   } from './audit-export.ts';
   import {
+    actorChoicesOf,
     clockOf,
     dayGroupOf,
     describeRecords,
@@ -90,16 +91,18 @@
     type AuditEvent,
   } from './audit-events.ts';
   import {
-    AUDIT_ACTORS,
     AUDIT_PERIODS,
     DEFAULT_AUDIT_PERIOD,
     draftFromSearch,
     filterOf,
     isNarrowed,
+    isPersonFilter,
     pathOf,
     type AuditDraft,
   } from './audit-filter.ts';
   import { useAuditLookups } from './audit-lookups.svelte.ts';
+  import { createAuditPeople } from './audit-people.ts';
+  import { browserWorkspaceStorage } from '~/src/application/workspace-lifetime.ts';
   import { auditExportFailure, auditLoadFailure, auditNoMatches } from './audit-states.ts';
 
   const copy = AUDIT_COPY;
@@ -133,8 +136,16 @@
   /** The widest the Target column grows before it ends a value with an ellipsis, so the row stays one line tall. */
   const TARGET_COLUMN_WIDTH = 220;
 
-  // The filters the address holds are the ones the log is read with.
-  const applied = $derived(draftFromSearch(router.current.search));
+  // Who this visit has named, kept while the filters change what is listed.
+  const people = createAuditPeople(() =>
+    browserWorkspaceStorage(principal.principal?.workspace, 'sessionStorage'),
+  );
+  // The filters the address holds are the ones the log is read with. A person this tab gave no
+  // token is a value the page does not offer, which is anyone.
+  const asked = $derived(draftFromSearch(router.current.search));
+  const applied = $derived<AuditDraft>(
+    isPersonFilter(asked.actor) && !people.knows(asked.actor) ? { ...asked, actor: '' } : asked,
+  );
   // The reference time, read once: "Today" and the start of the period are as of when the page opened.
   const now = Date.now();
   const filter = $derived(filterOf(applied, now));
@@ -198,7 +209,7 @@
     ),
   );
   const lookups = useAuditLookups(bureau, queryScope, () => loaded);
-  const allEvents = $derived(describeRecords(loaded, lookups.current));
+  const allEvents = $derived(describeRecords(loaded, lookups.current, people));
   const events = $derived(narrowEvents(allEvents, applied.actor, applied.text));
   const searchedPages = $derived(trail.data?.pages.length ?? 0);
 
@@ -225,10 +236,15 @@
     void trail.fetchNextPage();
   });
 
-  const actorOptions = [
-    { value: '', label: copy.anyone },
-    ...AUDIT_ACTORS.map((actor) => ({ value: actor, label: copy.actors[actor] })),
-  ];
+  // Who did it is read from the records loaded so far, so the choices follow them, and keep
+  // everyone named earlier in the visit.
+  const reading = $derived(
+    trail.isPending ||
+      trail.isFetchingNextPage ||
+      (narrowing && !trail.isError && trail.hasNextPage && searchedPages < NARROWING_PAGES),
+  );
+  const actorChoices = $derived(actorChoicesOf(allEvents, applied.actor, people, reading));
+  const actorOptions = $derived([{ value: '', label: copy.anyone }, ...actorChoices]);
   const periodOptions = AUDIT_PERIODS.map((period) => ({
     value: period,
     label: copy.periods[period],
@@ -240,13 +256,13 @@
 
   // On a phone the three filters live in the Filter sheet. Each facet's own first row clears it:
   // Anyone, Any action, and the default period (the page's own 7 days).
-  const phoneFacets: FacetDefinition[] = [
+  const phoneFacets = $derived<FacetDefinition[]>([
     {
       type: 'select',
       key: 'actor',
       label: copy.actorLabel,
       placeholder: copy.anyone,
-      options: actorOptions.filter((option) => option.value !== ''),
+      options: actorChoices,
     },
     {
       type: 'select',
@@ -262,7 +278,7 @@
       placeholder: copy.anyAction,
       options: actionOptions.filter((option) => option.value !== ''),
     },
-  ];
+  ]);
   const phoneApplied = $derived<AppliedFilter[]>(
     [
       { key: 'actor', value: applied.actor, label: copy.actorLabel },
@@ -351,7 +367,15 @@
   const awaitingEmptiness = $derived(settledEmpty && anyEvent.isPending);
   const stopped = $derived(trail.isPending && loadStopped);
   const loading = $derived((trail.isPending && !loadStopped) || awaitingEmptiness);
-  const noMatches = $derived(auditNoMatches(applied));
+  // Read after `allEvents`, which is what tells `people` the names.
+  const noMatches = $derived(
+    auditNoMatches(
+      applied,
+      isPersonFilter(applied.actor) && allEvents !== undefined
+        ? people.nameOf(applied.actor)
+        : undefined,
+    ),
+  );
   // The filter row has nothing to filter while the log is empty, unread or failed.
   const showControls = $derived(!failedFirstLoad && !stopped && !logIsEmpty);
 
@@ -696,6 +720,10 @@
                     <span class="ib-audit__what" data-compact={compactViewport.current || undefined}
                       >{value}</span
                     >
+                  {:else if column.key === 'who'}
+                    <span class="ib-audit__who" data-compact={compactViewport.current || undefined}
+                      >{value}</span
+                    >
                   {:else if column.key === 'target' && compactViewport.current}
                     <span class="ib-audit__target">{value}</span>
                   {:else}
@@ -896,6 +924,25 @@
   }
 
   .ib-audit__target {
+    overflow-wrap: anywhere;
+  }
+
+  /* A name is as long as its owner made it. On a desktop it wraps within a measure, so a long one
+   * can't push What and Target out of the list's pane; `break-word` keeps the column from being
+   * squeezed to a sliver. */
+  .ib-audit__who {
+    display: inline-block;
+    max-inline-size: 12rem;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  /* On a phone a row is a card of labelled lines. A long name wraps beside its label, in the column
+   * the other values are in, where the card would otherwise give it the next line whole. */
+  .ib-audit__who[data-compact] {
+    flex: 1 1 0;
+    max-inline-size: none;
+    min-inline-size: 0;
     overflow-wrap: anywhere;
   }
 
