@@ -185,11 +185,12 @@ describe('Card CSS contract', () => {
     expect(css).not.toContain('data-cinder-elevation');
   });
 
-  test('a card fills its grid cell and keeps its footer at the bottom', async () => {
+  test('a card protects its content height and keeps its footer at the bottom', async () => {
     const css = await Bun.file(new URL('./card.css', import.meta.url)).text();
     const card = css.match(/\.cinder-card\s*\{[^}]*\}/)?.[0] ?? '';
     const body = css.match(/\.cinder-card__body\s*\{[^}]*\}/)?.[0] ?? '';
-    expect(card).toContain('block-size: 100%');
+    expect(card).toContain('min-block-size: min-content');
+    expect(card).not.toMatch(/^\s*block-size:/m);
     expect(card).toContain('display: flex');
     expect(card).toContain('flex-direction: column');
     expect(body).toContain('flex: 1 1 auto');

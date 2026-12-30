@@ -46,7 +46,7 @@
   .column-cards {
     display: flex;
     flex-direction: column;
-    block-size: 300px;
+    block-size: calc(3 * var(--cinder-space-24));
   }
 
   .grid-cards {
@@ -59,6 +59,6 @@
   }
 
   .tall-content {
-    min-block-size: 200px;
+    min-block-size: calc(2 * var(--cinder-space-24));
   }
 </style>
