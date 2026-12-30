@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3673",
+  "branch": "steve/cor-3673-anchored-panels",
+  "checkedAt": "889d3475ca3edbe145d44f969d95f5c46360e32d",
+  "briefVersion": "196f0a088790",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "anchored-panel-placement.playwright.ts, 'a long popover stays in one place'."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Same spec, amendment points 1 to 5 and 7 to 8: scrolling dialogs, typing in lists, 'a <list> on a low screen shows its options' (every list, with and without a footer, page, Modal and Drawer, 640x200, 844x200, 390x170), 'a docked picker narrowed to one option', the speed dial and tall panel cases."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Same spec, 'every control of a calendar can be pressed' at 320, 390 and 1280. Days are narrower than the touch target at 320px."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Same spec, 'with no room beside its trigger goes above or below'."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Same spec, 'a hover card opened in a modal or drawer is painted above it'."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "The pull request lists every difference from main, ContextMenu near the page edge, Autocomplete and the docked sheet included."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "The 0.44.0 entries describe the final behavior."
+    }
+  ]
+}
