@@ -1,39 +1,39 @@
 {
   "issue": "COR-3681",
   "branch": "steve/cor-3681-audit-names",
-  "checkedAt": "d7d3ed352c0ef522e11dc06b137ea4cb8c00a5b2",
+  "checkedAt": "3f7469a41974aa3ba9cf8bbbd3fd6b6d1b7095cb",
   "briefVersion": "d46a67f7689b",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
-      "status": "met-on-branch",
-      "evidence": "audit-operations.test.ts and audit-actor-names.test.ts: two named administrators each read a record of both"
+      "status": "not-met",
+      "evidence": "amendment 1 and 5: an agent's record reads You"
     },
     {
       "id": "AC2",
-      "status": "met-on-branch",
-      "evidence": "audit-operations.test.ts, audit-events.test.ts, host-authority.test.ts"
+      "status": "needs-decision",
+      "evidence": "amendment 7: a lookup that never answers stalls the query"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "audit-operations.test.ts: A2A key, named service, personal key; a one-person host is unchanged, so an A2A call there still reads You"
+      "evidence": "audit-operations.test.ts"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "audit-wording.test.ts; the browser spec health-audit.spec.ts was edited and not run here"
+      "evidence": "audit-wording.test.ts"
     },
     {
       "id": "AC5",
-      "status": "met-on-branch",
-      "evidence": "audit-page.test.ts"
+      "status": "not-met",
+      "evidence": "amendment 2: a chosen person loses their name"
     },
     {
       "id": "AC6",
-      "status": "met-on-branch",
-      "evidence": "audit-operations.test.ts one-person host; existing tests changed only for the removed wording"
+      "status": "not-met",
+      "evidence": "amendment 1 widens it for agents"
     },
     {
       "id": "AC7",
