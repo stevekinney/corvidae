@@ -52,6 +52,7 @@
 - An open `Combobox`, `MultiSelect`, `Select` or `Autocomplete` list is no taller than the room on its side of its field or trigger, and scrolls inside it, instead of running off the screen. It always shows at least one option, with whatever stands above and below the options (a label, a search field, a footer). Where the screen has less room than that, the panel passes its edge, or, for a `Select`, a `MultiSelect` and a `Combobox` picker, covers its trigger. A `Combobox` footer stands above the options of a list that is that short and above its field. On a phone screen too short for an option, the docked sheet of one of these lists scrolls. A list that moved to the other side of its field while filtering can stay there after the text is cleared.
 - A `ContextMenu` near the edge of the page can open elsewhere: near a side edge of a narrow page it goes below or above the point, where it ran off the screen, and near the bottom it stays beside the point and is moved up, where it opened upward from it.
 - A `SpeedDial` that fans `left` or `right` chooses its side and shape once, when it opens or the window changes size. Where neither side has room its actions stand in a column below or above the trigger, on the screen, with round buttons.
+- Cinder no longer installs `@lucide/svelte` 1.97.0, whose published `exports` name files that are not in the package, so every `@lucide/svelte/icons/…` import failed. The accepted range is now `>=1.56.0 <1.97.0 || >1.97.0 <2.0.0`.
 
 ## 0.43.0
 
