@@ -45,9 +45,11 @@ function fakeWorkers() {
   let revision = 1;
   const standings = new Map<string, WorkerStanding>();
   const asked: AgentWorkerChoice[] = [];
+  let onlyFor: string | undefined;
   const option: WorkerFileAgents = {
     revision: () => revision,
     standing: (choice) => standings.get(choice.installationId),
+    runsWordsOf: (_choice, author) => onlyFor === undefined || author === onlyFor,
     generate: (choice) => async () => {
       asked.push(choice);
       return { content: 'from the Worker', toolCalls: [] };
@@ -56,6 +58,10 @@ function fakeWorkers() {
   return {
     option,
     asked,
+    /** From here every Worker runs only what `owner` saved, as on a host with several people. */
+    runOnlyFor(owner: string) {
+      onlyFor = owner;
+    },
     set(installation: string, standing: WorkerStanding | undefined) {
       if (standing === undefined) standings.delete(installation);
       else standings.set(installation, standing);
@@ -644,5 +650,146 @@ describe('a Worker that can’t be used', () => {
     expect(await get(served)).toMatchObject({
       problem: { code: 'needs-setup', message: NOT_PAIRED },
     });
+  });
+});
+
+describe('a Worker that runs only what its owner saved', () => {
+  const ANN = 'team:ann';
+  const BOB = 'team:bob';
+  const UNSAVED =
+    'This host has several people, so this file has to be saved in Interborough by the person who paired the Worker.';
+
+  async function openForAnn(files?: Readonly<Record<string, string>>) {
+    const workers = fakeWorkers();
+    workers.runOnlyFor(ANN);
+    const served = await (files === undefined ? open(workers) : openWithPlugin(workers, files));
+    const { agents } = served.bureau;
+    /** What the listing says now, with no read of the file that could settle it. */
+    const listed = (id = 'helper') => {
+      const { state, problem } = agents.list().find((agent) => agent.id === id)!;
+      return state === 'ready' ? state : `${problem?.code}: ${problem?.message}`;
+    };
+    const by = (savedBy: string, id = 'helper') => ({
+      savedBy,
+      expectedHash: served.hashOf(id),
+    });
+    return { workers, served, agents, listed, by };
+  }
+  const needsSave = `needs-setup: ${UNSAVED}`;
+
+  it('needs a save for a file written by hand, and for an edit of a saved one', async () => {
+    const { workers, served, agents, listed, by } = await openForAnn();
+    await agents.create('helper', definition(), { savedBy: ANN });
+    expect(listed()).toBe('ready');
+    expect(await run(served)).toBe('from the Worker');
+
+    const saved = await fileOf(served);
+    await put(served, saved.replace('Work.', 'Work for Bob.'));
+    expect(listed()).toBe(needsSave);
+    expect(await get(served)).toMatchObject({ definitionRevision: null });
+    const refused = await served.bureau.tasks.start('helper', 'go', {}).then(String, String);
+    expect(refused).toContain(UNSAVED);
+    // The words Ann saved, but not by her: a hand put them back.
+    await put(served, saved);
+    expect(listed()).toBe(needsSave);
+
+    // Saving it as it is, writes nothing and is enough, for Ann alone.
+    await agents.update('helper', definition(), by(BOB));
+    expect(listed()).toBe(needsSave);
+    await agents.update('helper', definition(), by(ANN));
+    expect(listed()).toBe('ready');
+    expect(await fileOf(served)).toBe(saved);
+    await agents.update('helper', definition({ description: 'Bob’s' }), by(BOB));
+    expect(listed()).toBe(needsSave);
+    expect(workers.asked).toHaveLength(1);
+  });
+
+  it('runs a copy its owner made of a plugin’s agent, and never the plugin’s', async () => {
+    const { served, agents, listed } = await openForAnn({ helper: text() });
+    expect(listed('shipped:helper')).toBe(needsSave);
+    await agents.duplicate('shipped:helper', { savedBy: ANN });
+    expect(listed()).toBe('ready');
+    expect(await run(served)).toBe('from the Worker');
+  });
+
+  it('is not run for its owner’s new name or document over words a hand put there', async () => {
+    const { served, agents, listed, by } = await openForAnn();
+    const guide = (id = 'helper') => agents.addReference(id, 'guide.md', 'Guide', by(ANN, id));
+    await put(served, text());
+    await guide();
+    expect(listed()).toBe(needsSave);
+    await agents.rename('helper', 'renamed', {
+      expectedHash: served.hashOf('helper'),
+      actor: ANN,
+    });
+    expect(listed('renamed')).toBe(needsSave);
+
+    // Over her own words both leave her the author.
+    await agents.create('own', definition(), { savedBy: ANN });
+    await guide('own');
+    expect(listed('own')).toBe('ready');
+    await agents.create('mine', definition(), { savedBy: ANN });
+    await agents.rename('mine', 'moved', { expectedHash: served.hashOf('mine'), actor: ANN });
+    expect(listed('moved')).toBe('ready');
+    await put(served, 'Another guide', 'unrelated');
+    const [path] = (await agents.detail('own'))!.definition!.references!;
+    await writeFile(join(served.directory, path!), 'Not her guide');
+    expect(await get(served, 'own')).toMatchObject({ problem: { message: UNSAVED } });
+  });
+
+  it('is a change of its agent for nobody from whom it is withheld', async () => {
+    const { workers, served, agents } = await openForAnn();
+    const parent = `---\nname: Lead\nmodel: ${KNOWN_MODEL}\nchildren: [helper]\n---\nLead.\n`;
+    const changes: { mine: unknown; theirs: unknown }[] = [];
+    agents.onChange(({ seenBy, ...mine }) => {
+      changes.push({ mine, theirs: seenBy?.((row) => row.worker !== undefined) });
+    });
+    /** What was reported while `act` ran. */
+    const during = async (act: () => Promise<unknown>) => {
+      changes.length = 0;
+      await act();
+      return structuredClone(changes);
+    };
+    const judged = async (standing: WorkerStanding | undefined) => {
+      workers.set(INSTALLATION, standing);
+      await agents.refresh();
+    };
+    const only = (kind: 'added' | 'changed', ids: string[], rejected: string[]) => ({
+      added: [] as string[],
+      changed: [] as string[],
+      removed: [],
+      [kind]: ids,
+      rejected,
+    });
+    // A save is one change to both, but only Ann reads that it can run.
+    const [saved, author] = await during(() =>
+      agents.create('helper', definition(), { savedBy: ANN }),
+    );
+    expect(saved!.theirs).toEqual(only('added', ['helper'], ['helper']));
+    expect(author).toEqual({ mine: only('changed', ['helper'], []), theirs: undefined });
+    const [led] = await during(() => put(served, parent, 'lead'));
+    expect(led).toEqual({
+      mine: only('added', ['lead'], []),
+      theirs: only('added', ['lead'], ['lead']),
+    });
+
+    for (const standing of ['worker-choice-not-offered', undefined] as const) {
+      const ids = ['helper', 'lead'];
+      expect(await during(() => judged(standing))).toEqual([
+        {
+          mine: only('changed', ids, standing === undefined ? [] : ids),
+          theirs: undefined,
+        },
+      ]);
+    }
+    // An edit of the file is a change to everybody.
+    const unedited = await fileOf(served);
+    const edited = unedited.replace('Work.', 'Rest.');
+    expect(await during(() => put(served, edited))).toEqual([
+      {
+        mine: only('changed', ['helper', 'lead'], ['helper', 'lead']),
+        theirs: only('changed', ['helper'], ['helper']),
+      },
+    ]);
   });
 });

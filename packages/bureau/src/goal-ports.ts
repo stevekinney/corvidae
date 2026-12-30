@@ -197,6 +197,9 @@ export interface GoalPortsDependencies {
     | { readonly durable: boolean; readonly agentVersion: string }
     | undefined
     | Promise<{ readonly durable: boolean; readonly agentVersion: string } | undefined>;
+  /** COR-3670 — why `planAgent` answered `undefined`, when the agent's Worker is the reason. */
+  readonly refusalOf?:
+    ((agentName: string, principal?: string) => Promise<string | undefined>) | undefined;
   readonly startAttemptRun: (start: GoalAttemptStart) => GoalAttemptRun;
   readonly cancelRun: (runId: string) => Promise<CancelDurableRunOutcome>;
   /** Tombstones an attempt's claim before its run is stopped; see `goal-attempt-fence.ts`. */
@@ -434,7 +437,10 @@ export function createGoalPorts(dependencies: GoalPortsDependencies): GoalWorkfl
     const plan = await planAgent(agentName, record.principal);
     if (plan === undefined) {
       return failed(
-        ATTEMPT_RUN_FAILURE_DETAIL.runStart(`agent "${agentName}" is no longer in the catalog`),
+        ATTEMPT_RUN_FAILURE_DETAIL.runStart(
+          (await dependencies.refusalOf?.(agentName, record.principal)) ??
+            `agent "${agentName}" is no longer in the catalog`,
+        ),
       );
     }
     if (!plan.durable) {

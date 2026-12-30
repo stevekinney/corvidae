@@ -465,6 +465,7 @@ export type BureauHandlerSource = Pick<
     | 'detail'
     | 'models'
     | 'withheld'
+    | 'workerRefusal'
     | 'tools'
     | 'revisions'
     | 'versions'
@@ -1242,8 +1243,13 @@ function createStartable(
   hiddenModels: BureauHandlerOptions['hiddenModels'],
 ): {
   readonly includes: (agentName: string, principal: Principal) => Promise<boolean>;
+  readonly refusalOf: (agentName: string, principal: Principal) => Promise<string | undefined>;
 } {
   return {
+    refusalOf: async (agentName, principal) =>
+      mayNameAgent(principal, agentName, () => listedAgentsOf(bureau, a2aAgents))
+        ? bureau.agents.workerRefusal(agentName, await hiddenModels?.(principal))
+        : undefined,
     includes: async (agentName, principal) => {
       if (isTryAgentName(agentName)) return true;
       // Asked first: a host may judge its agents again before it answers (COR-3670).
@@ -1666,6 +1672,8 @@ export function buildBureauHandlerHost(
     agentVisibility: {
       mayName: (principal, agentName) =>
         mayNameAgent(principal, agentName, () => listedAgentsOf(bureau, a2aAgents)),
+      refusalOf: async (principal, agentName) =>
+        bureau.agents.workerRefusal(agentName, await hiddenModels?.(principal)),
     },
     memory: {
       governed: bureau.memory,

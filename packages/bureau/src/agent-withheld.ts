@@ -27,6 +27,24 @@ export function createIsAgentWithheld(
   };
 }
 
+/** Why a start of `agentName` by `owner` is refused, when its Worker is the reason (COR-3670). */
+export type WorkerRefusalOf = (
+  owner: string | undefined,
+  agentName: string,
+) => Promise<string | undefined>;
+
+/**
+ * Asks what `owner` is refused as {@link createIsAgentWithheld} does, so that a refused start says
+ * what their own listing says, and nothing about a Worker somebody else paired.
+ */
+export function createWorkerRefusalOf(
+  hiddenModelsOfOwner: ((owner: string) => Promise<HiddenModel | undefined>) | undefined,
+  workerRefusal: (agentName: string, hides: HiddenModel | undefined) => string | undefined,
+): WorkerRefusalOf {
+  return async (owner, agentName) =>
+    workerRefusal(agentName, owner === undefined ? undefined : await hiddenModelsOfOwner?.(owner));
+}
+
 /** What `plan` answers for `agentName`, or `undefined` when it is not found for `owner`. */
 export async function planUnlessWithheld<Plan>(
   isAgentWithheld: IsAgentWithheld | undefined,

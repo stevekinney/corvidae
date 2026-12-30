@@ -81,6 +81,7 @@ export interface GoalsCompositionDependencies {
     | { readonly durable: boolean; readonly agentVersion: string }
     | undefined
     | Promise<{ readonly durable: boolean; readonly agentVersion: string } | undefined>;
+  readonly refusalOf?: BureauGoalsDependencies['refusalOf'];
   /** COR-3422 — records who started a goal. See `BureauGoalsDependencies`. */
   readonly recordContributors?: BureauGoalsDependencies['recordContributors'];
   readonly recordEdit?: BureauGoalsDependencies['recordEdit'];
@@ -280,6 +281,7 @@ export function composeBureauGoals(dependencies: GoalsCompositionDependencies): 
     getDurable: dependencies.getDurable,
     readRunRecord,
     planAgent: dependencies.planAgent,
+    refusalOf: dependencies.refusalOf,
     startAttemptRun: dependencies.startAttemptRun,
     cancelRun,
     fenceAttempt,
@@ -312,6 +314,7 @@ export function composeBureauGoals(dependencies: GoalsCompositionDependencies): 
     isClosing: dependencies.isClosing,
     shutdownSignal: shutdown.signal,
     planAgent: dependencies.planAgent,
+    refusalOf: dependencies.refusalOf,
     recordContributors: dependencies.recordContributors,
     recordEdit: dependencies.recordEdit,
   } satisfies BureauGoalsDependencies;

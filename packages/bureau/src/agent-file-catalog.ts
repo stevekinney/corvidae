@@ -496,6 +496,17 @@ export interface AgentCatalogChange {
   readonly removed: readonly string[];
   /** Of `added` and `changed`, the identifiers whose file is invalid now and cannot run. */
   readonly rejected: readonly string[];
+  /**
+   * COR-3670 — the same change to a caller from whom `hides` withholds rows, or `undefined` for no
+   * change. Set when an agent names a paired Worker, whose standing is only for who paired it.
+   */
+  readonly seenBy?: ((hides: HiddenModel) => AgentCatalogChange | undefined) | undefined;
+}
+
+/** COR-3670 — an agent that can't start because of its Worker, and why. */
+export interface WorkerAgentProblem {
+  readonly agentName: string;
+  readonly message: string;
 }
 
 /** The tie between a file agent object and the definition it was built from. */
@@ -767,11 +778,20 @@ export interface AgentFileCatalog extends AgentFileWriter {
    * caller can't tell a Worker somebody else paired from one that doesn't exist.
    */
   problemsSeenBy(hides: HiddenModel): ReadonlyMap<string, AgentFileProblem>;
-  /** COR-3421 — records who changed `id`'s identifier, while the file still hashes to `hash`. */
+  /**
+   * COR-3670 — the agent whose Worker keeps `id` from starting (`id` itself, or one below it) and
+   * the sentence its listing shows a caller from whom `hides` withholds rows.
+   */
+  workerProblemOf(id: string, hides?: HiddenModel): WorkerAgentProblem | undefined;
+  /**
+   * COR-3421 — records who changed `id`'s identifier, while the file still hashes to `hash`.
+   * `unedited` is the identifier it had, for a change that edited nothing else.
+   */
   recordRenamer(
     id: string,
     hash: string,
     renamer: StoredDefinitionEditor | undefined,
+    unedited?: string,
   ): Promise<void>;
   /** Every file in the directory that is an agent file, ready or invalid, by identifier. */
   list(): readonly AgentListing[];
@@ -859,8 +879,13 @@ interface FileEntry {
   /** The revision `agent` was built at; this is not `revision`, which is the model catalog's. */
   readonly definitionRevision?: number;
   readonly problem?: AgentFileProblem;
-  /** COR-3670 — set when `problem` is only that the file's Worker can't be used now. */
-  readonly standing?: WorkerStanding;
+  /** COR-3670 — who saved the content of a file that names a Worker, when somebody did. */
+  readonly author?: string | undefined;
+  /**
+   * COR-3670 — set when `problem` is only that the file's Worker can't be used now: the entry
+   * without that problem, which the next scan judges again.
+   */
+  readonly judged?: FileEntry;
 }
 
 /** The catalog row a file's `<provider>/<model-or-alias>` names, or why none does. */
@@ -1348,12 +1373,37 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
    * agent and keeps everything else, its revision included: what a Worker can do now is no change to
    * the file, and must leave no trace of itself in the file's versions.
    */
-  function withStanding(entry: FileEntry): FileEntry {
-    if (entry.problem !== undefined || entry.definition === undefined) return entry;
-    const standing = standingOf(entry.definition);
-    if (standing === undefined) return entry;
+  async function withStanding(scanned: FileEntry): Promise<FileEntry> {
+    const entry = scanned.judged ?? scanned;
+    const choice = entry.definition === undefined ? undefined : workerChoiceOf(entry.definition);
+    if (entry.problem !== undefined || choice === undefined) return entry;
+    const author = await authorOf(entry);
+    const standing =
+      standingOf(entry.definition!) ??
+      (options.workerFileAgents?.runsWordsOf(choice, author) === true ? undefined : 'unsaved');
+    if (standing === undefined) return { ...entry, author };
     const { agent: _agent, ...rest } = entry;
-    return { ...rest, standing, problem: workerStandingProblem(standing) };
+    return { ...rest, author, judged: entry, problem: workerStandingProblem(standing) };
+  }
+
+  /** COR-3670 — the person who saved `entry` as it is, or `undefined` when nobody did. */
+  async function authorOf(entry: FileEntry): Promise<string | undefined> {
+    const { id, hash, identity, definitionRevision } = entry;
+    if (definitionRevision === undefined) return undefined;
+    try {
+      const key = definitionEditorKey('agent', id, definitionRevision);
+      const editor = await editors.read(key, identity ?? hash);
+      return editor?.by === 'person' ? editor.principal : undefined;
+    } catch (error) {
+      // Once the Bureau closes, its store may be gone, and nobody is left to start the agent.
+      if (!closing) options.diagnose(`Could not read who saved agent file "${id}".`, error);
+      return undefined;
+    }
+  }
+
+  /** Whether `entry` is a file whose standing can change while its bytes don't (COR-3670). */
+  function isOnWorker(entry: FileEntry): boolean {
+    return entry.definition !== undefined && workerChoiceOf(entry.definition) !== undefined;
   }
 
   /** The model and the tools, which a snapshot is rebuilt against as much as a file is. */
@@ -1506,17 +1556,20 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
    * each with what is wrong with it over the rows that caller reads: the problem a file naming a
    * model the catalog lacks has.
    */
-  function problemsSeenBy(hides: HiddenModel): Map<string, AgentFileProblem> {
+  function problemsSeenBy(
+    hides: HiddenModel,
+    scan: ReadonlyMap<string, FileEntry> = publishedRenameView.entries,
+  ): Map<string, AgentFileProblem> {
     const descriptors = options.models.catalog().descriptors;
     const seen = descriptors.filter((row) => !hides(row));
-    const entries = [...publishedRenameView.entries.values()];
+    const entries = [...scan.values()];
     const ready = entries.filter(
       (entry) => entry.problem === undefined && entry.definition !== undefined,
     );
     const problems = new Map<string, AgentFileProblem>();
-    for (const { id, definition, problem, standing } of entries) {
+    for (const { id, definition, problem, judged } of entries) {
       const choice = definition === undefined ? undefined : workerChoiceOf(definition);
-      if (choice === undefined || (problem !== undefined && standing === undefined)) continue;
+      if (choice === undefined || (problem !== undefined && judged === undefined)) continue;
       if (hides(workerRowOf(choice))) {
         problems.set(id, workerStandingProblem('worker-not-paired'));
       }
@@ -1557,6 +1610,64 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       }
     }
     return problems;
+  }
+
+  function workerProblemOf(id: string, hides?: HiddenModel): WorkerAgentProblem | undefined {
+    const { entries } = publishedRenameView;
+    const seen = hides === undefined ? undefined : problemsSeenBy(hides);
+    const asked = new Set<string>();
+    const look = (name: string): WorkerAgentProblem | undefined => {
+      const entry = entries.get(name);
+      if (entry?.definition === undefined || asked.has(name)) return undefined;
+      asked.add(name);
+      const problem = seen?.get(name) ?? entry.problem;
+      if (problem === undefined) return undefined;
+      if (isOnWorker(entry)) {
+        // A file that is invalid for another reason starts as any invalid file does.
+        const standing = entry.judged !== undefined || seen?.has(name) === true;
+        return standing ? { agentName: name, message: problem.message } : undefined;
+      }
+      if (!isChildAgentsProblem(problem)) return undefined;
+      for (const child of entry.definition.children ?? []) {
+        const found = look(child);
+        if (found !== undefined) return found;
+      }
+      return undefined;
+    };
+    return look(id);
+  }
+
+  /**
+   * COR-3670 — what a rescan changed for a caller from whom `hides` withholds rows, or `undefined`
+   * for nothing. A Worker withheld from them reads as one that doesn't exist before the rescan and
+   * after it, so what it can do now, or who saved its file, is no change to them.
+   */
+  function changeSeenBy(
+    hides: HiddenModel,
+    before: ReadonlyMap<string, FileEntry>,
+    after: ReadonlyMap<string, FileEntry>,
+    { added, removed }: Pick<AgentCatalogChange, 'added' | 'removed'>,
+  ): AgentCatalogChange | undefined {
+    const seen = (entries: ReadonlyMap<string, FileEntry>) => {
+      const problems = problemsSeenBy(hides, entries);
+      return (entry: FileEntry): FileEntry => {
+        const problem = problems.get(entry.id) ?? entry.problem;
+        return problem === undefined ? entry : { ...entry, problem };
+      };
+    };
+    const [was, is] = [seen(before), seen(after)];
+    const changed = [...after.values()]
+      .filter((entry) => {
+        const earlier = before.get(entry.id);
+        return earlier !== undefined && !sameSignature(was(earlier), is(entry));
+      })
+      .map(({ id }) => id);
+    if (added.length + changed.length + removed.length === 0) return undefined;
+    const rejected = [...added, ...changed].filter((id) => {
+      const entry = after.get(id);
+      return entry !== undefined && is(entry).problem !== undefined;
+    });
+    return { added, changed, removed, rejected };
   }
 
   /** Validates the durable child-agent allowlist against code and ready file agents. */
@@ -2150,10 +2261,17 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     );
   }
 
+  /** What the scan before the last one held, which a change is told against (COR-3670). */
+  let entriesBefore: ReadonlyMap<string, FileEntry> = new Map();
+
   /** Settles the revision of every ready file in a scan (see the module documentation). */
   async function settleRevisions(
-    loaded: ReadonlyMap<string, FileEntry>,
+    entries: ReadonlyMap<string, FileEntry>,
+    before: ReadonlyMap<string, FileEntry>,
   ): Promise<ReadonlyMap<string, FileEntry>> {
+    entriesBefore = before;
+    // An entry kept from the last scan is judged again from what it was before it was judged.
+    const loaded = new Map([...entries].map(([id, entry]) => [id, entry.judged ?? entry]));
     const settled = new Map(loaded);
     const referenced = new Set<string>();
     for (const [id, scanned] of loaded) {
@@ -2218,7 +2336,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       if (revision !== entry.definitionRevision) settled.set(id, atRevision(entry, revision));
     }
     // Only once every revision is settled: what a Worker can do now is no part of an agent's content.
-    for (const [id, entry] of settled) settled.set(id, withStanding(entry));
+    for (const [id, entry] of settled) settled.set(id, await withStanding(entry));
     // A document no agent names any more is not kept.
     for (const key of referenceCache.keys()) if (!referenced.has(key)) referenceCache.delete(key);
     // Child references are resolved only after every file has been loaded, so deleting or restoring
@@ -2304,12 +2422,16 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     }, period);
   }
 
+  /** `entry` with everything but its own file read again: its documents, and its Worker's standing. */
+  const readAgain = async (entry: FileEntry): Promise<FileEntry> =>
+    withStanding(await withReferences(entry.judged ?? entry));
+
   /** Read every agent's references; rescan if one moved. Never rejects. */
   async function pollReferences(): Promise<void> {
     try {
       for (const entry of directoryWatcher.entries().values()) {
         if (closing || !hasReferences(entry)) continue;
-        if (referencesMoved(entry, withStanding(await withReferences(entry)))) {
+        if (referencesMoved(entry, await readAgain(entry))) {
           await refresh();
           return;
         }
@@ -2349,9 +2471,28 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       if (onlyRevision !== undefined && record.revision !== onlyRevision) return;
       const key = definitionEditorKey('agent', id, record.revision);
       await editors.record(key, record.hash, editor);
+      // COR-3670 — who saved it decides whether its Worker runs it, so it is judged again.
+      if (isOnWorker(entry)) await refresh();
     } catch (error) {
       options.diagnose(`Could not record who saved agent file "${id}".`, error);
     }
+  }
+
+  /** COR-3670 — what `AgentFileWriterDependencies.isAuthorOfPart` says of `editor`. */
+  async function isAuthorOfPart(
+    id: string,
+    definition: AgentFileDefinition,
+    editor: StoredDefinitionEditor | undefined,
+  ): Promise<boolean> {
+    const choice = workerChoiceOf(definition);
+    if (choice === undefined) return true;
+    if (options.workerFileAgents?.runsWordsOf(choice, undefined) !== false) return true;
+    // The scan settles an edit made by hand as a revision of its own, which nobody saved.
+    await refresh();
+    const record = await revisions.read(id);
+    if (record === undefined || editor?.by !== 'person') return false;
+    const last = await editors.read(definitionEditorKey('agent', id, record.revision), record.hash);
+    return last?.by === 'person' && last.principal === editor.principal;
   }
 
   /** Removes the editor of `id`'s current revision, and answers how to put it back. */
@@ -2411,6 +2552,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       };
     },
     recordEditor: (id, hash, savedBy) => recordEditor(id, hash, editorOfActor(savedBy)),
+    isAuthorOfPart: (id, definition, savedBy) =>
+      isAuthorOfPart(id, definition, editorOfActor(savedBy)),
     forgetEditor,
     async reclaimRetirementMarker(id) {
       const source = await readFresh(id);
@@ -2521,13 +2664,18 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       return (await editors.read(key, record.hash)) ?? UNKNOWN_EDITOR;
     },
 
-    async recordRenamer(id, hash, renamer) {
+    async recordRenamer(id, hash, renamer, unedited) {
       // No renamer is not a writer who is nobody: a call that completed the same change first
       // removed it after recording it. The identifier was never used before, so it has no other
       // editor to clear.
       if (renamer === undefined) return;
       // The last scan may still hide the new identifier, from before the cutover.
       await refresh();
+      const definition = publishedRenameView.entries.get(id)?.definition;
+      // COR-3670: a new name over a file somebody edited by hand makes nobody its author.
+      if (unedited !== undefined && definition !== undefined) {
+        if (!(await isAuthorOfPart(unedited, definition, renamer))) return;
+      }
       // The publication is the identifier's first revision. A later one is another write's, even
       // with the same content, and a late call must not take it.
       await recordEditor(id, hash, renamer, 1);
@@ -2562,6 +2710,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     },
 
     problemsSeenBy,
+    workerProblemOf,
 
     list() {
       return [...publishedRenameView.entries.values()]
@@ -2588,11 +2737,12 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
               ? tooLarge(id, raw.problem.size ?? 0, revision)
               : unreadable(id, new Error(raw.problem.message), revision);
         } else {
-          // The documents an agent names are read again too: they can have changed since the scan.
+          // The documents an agent names are read again too: they can have changed since the scan. So
+          // can what its Worker may run, when another process saved the file.
           const stale =
             known.hash !== raw.hash ||
-            (hasReferences(known) &&
-              referencesMoved(known, withStanding(await withReferences(known))));
+            ((hasReferences(known) || isOnWorker(known)) &&
+              referencesMoved(known, await readAgain(known)));
           if (stale && attempt < DETAIL_SETTLE_ATTEMPTS) {
             await refresh();
             continue;
@@ -2604,9 +2754,9 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
                 : evaluate(id, raw.bytes, raw.hash, revision, raw.plugin);
             // An entry evaluated here has not read its documents yet.
             if (entry.agent === undefined && hasReferences(entry)) {
-              entry = await withReferences(entry);
+              entry = await withReferences(entry.judged ?? entry);
             }
-            entry = withStanding(entry);
+            entry = await withStanding(entry);
             text = decodeAgentFile(raw.bytes);
           } catch (error) {
             entry = unreadable(id, error, revision);
@@ -2726,7 +2876,17 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
 
     health: directoryWatcher.health,
 
-    onChange: directoryWatcher.onChange,
+    onChange: (listener) =>
+      directoryWatcher.onChange((change) => {
+        const before = entriesBefore;
+        const after = publishedRenameView.entries;
+        const onWorker = [...before.values(), ...after.values()].some(isOnWorker);
+        listener(
+          onWorker
+            ? { ...change, seenBy: (hides) => changeSeenBy(hides, before, after, change) }
+            : change,
+        );
+      }),
 
     agentFromSnapshot(snapshot, revision, resolvedModel) {
       // Not `checkDeployment`: a run resumes as the file it began as even if a code agent has

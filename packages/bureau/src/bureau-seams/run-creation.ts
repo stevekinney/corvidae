@@ -145,7 +145,10 @@ export interface RunCreationPeers {
   /** Aborts a started task when the caller's start signal aborts. */
   readonly bindStartSignal: (signal: AbortSignal, id: string, settled: Promise<unknown>) => void;
   /** The refusal of a run of an agent that no catalog agent resolves. */
-  readonly missingAgentError: (agentName: string) => BureauError;
+  readonly missingAgentError: (
+    agentName: string,
+    owner: string | undefined,
+  ) => Promise<BureauError>;
   /** The tools a task of `agent` starting now is granted. */
   readonly toolGrantFor: (triedRun: boolean, agent: SessionAgentRun | undefined) => TaskToolGrant;
   /** The origin a tried context records once, when its session is created. */
@@ -785,7 +788,7 @@ export function createRunCreation<D extends AgentDefinitions>(
     const agentName = resolveRunAgentName(sessionId, session, request.agentName);
     // COR-3235: a turn is looked up as whoever it runs for.
     if (core.isAgentWithheld !== undefined && (await core.isAgentWithheld(owner, agentName))) {
-      throw peers.missingAgentError(agentName);
+      throw await peers.missingAgentError(agentName, owner);
     }
     if (
       agentName.startsWith('reviewed:') &&
@@ -820,7 +823,9 @@ export function createRunCreation<D extends AgentDefinitions>(
       continuationRecord(sessionId, session, request),
       { sessionId, metadata: session?.metadata },
     );
-    if (resolution.status === 'missing-agent') throw peers.missingAgentError(agentName);
+    if (resolution.status === 'missing-agent') {
+      throw await peers.missingAgentError(agentName, owner);
+    }
     if (resolution.status === 'not-durable-capable') {
       throw new BureauError(
         `Agent "${agentName}" cannot run in a session: it exposes no definition resolver.`,

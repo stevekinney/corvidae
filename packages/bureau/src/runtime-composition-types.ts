@@ -168,7 +168,11 @@ export type CatalogAgentRunOptionsResolution =
       /** COR-3669 — `false` when the agent takes none of the tools Bureau adds to a run. */
       runTools?: false;
     }
-  | { status: 'missing-agent' }
+  | {
+      status: 'missing-agent';
+      /** COR-3670 — why, when the agent is there and its Worker keeps it from starting. */
+      refusal?: string | undefined;
+    }
   /**
    * COR-2230 — a code agent the run recorded a pin for has moved since: its plugin's version (or
    * its own) or its overrides differ from what the run started with. The run settles failed

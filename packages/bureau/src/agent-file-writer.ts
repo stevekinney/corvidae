@@ -36,6 +36,7 @@ import {
   type CodexAgentBilling,
   updatedCodex,
 } from './agent-file';
+import { workerChoiceOf, workerRowOf } from './agent-file-worker';
 import type { HiddenModel } from './agent-models';
 import {
   type ApprovalChanges,
@@ -135,6 +136,16 @@ export interface AgentFileWriterDependencies {
    * it, so the revision it made names its editor. Never rejects.
    */
   recordEditor?(id: string, hash: string, savedBy: string | undefined): Promise<void>;
+  /**
+   * COR-3670 — whether `savedBy` may be named the author of the whole file `id` by a write that
+   * sends only a part of it. Where a Worker runs only its owner's words, that would pass off words
+   * somebody else put into the file as theirs, unless they already saved it as it is.
+   */
+  isAuthorOfPart?(
+    id: string,
+    definition: AgentFileDefinition,
+    savedBy: string | undefined,
+  ): Promise<boolean>;
   /** COR-3421 — drops the editor of the file `id` named: that file is gone. */
   forgetEditor?(id: string): Promise<() => Promise<void>>;
 }
@@ -375,6 +386,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     confirmed?: () => void,
     cutoverWrite = false,
     renameFrom?: string,
+    namesAuthor = true,
   ): Promise<AgentFileWriteResult> {
     if (!cutoverWrite) await dependencies.assertWriteAllowed?.(id);
     const releaseAdmission = cutoverWrite ? undefined : await dependencies.admitSourceWrite?.(id);
@@ -395,7 +407,9 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       confirmed?.();
       await dependencies.refresh();
       // A rename cutover records its editor when it retires the source.
-      if (!cutoverWrite) await dependencies.recordEditor?.(id, written.hash, savedBy);
+      if (!cutoverWrite) {
+        await dependencies.recordEditor?.(id, written.hash, namesAuthor ? savedBy : undefined);
+      }
       return { id, hash: written.hash };
     } finally {
       endSave?.();
@@ -750,7 +764,14 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         );
         if (problem !== undefined) refuse(problem);
         const next = serializeUpdatedAgentFile(id, parsed.file, definition);
-        if (next === undefined) return { id, hash: expectedHash };
+        if (next === undefined) {
+          // Nothing to write, but a person who may use the Worker has now saved the file as it is
+          // (COR-3670): one edited by hand runs once they press Save, though they change nothing.
+          const choice = workerChoiceOf(before);
+          if (choice !== undefined && !worker.byKey && worker.hides?.(workerRowOf(choice)) !== true)
+            await dependencies.recordEditor?.(id, expectedHash, savedBy);
+          return { id, hash: expectedHash };
+        }
         const after = await checkWritable(id, next, before, { kept, worker });
         await checkReplaced(approvalChanges, before, after);
         return replace(id, next, expectedHash, savedBy);
@@ -825,9 +846,19 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
 
         let confirmed = false;
         try {
-          const result = await replace(id, next, expectedHash, savedBy, () => {
-            confirmed = true;
-          });
+          const namesAuthor = (await dependencies.isAuthorOfPart?.(id, before, savedBy)) ?? true;
+          const result = await replace(
+            id,
+            next,
+            expectedHash,
+            savedBy,
+            () => {
+              confirmed = true;
+            },
+            false,
+            undefined,
+            namesAuthor,
+          );
           return { ...result, path };
         } catch (error) {
           if (!confirmed) {

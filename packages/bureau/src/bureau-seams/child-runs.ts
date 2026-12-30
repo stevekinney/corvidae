@@ -400,7 +400,8 @@ export function createChildRuns<D extends AgentDefinitions>(
       throw new WorkflowAgentStepError(
         'agent-not-found',
         request.agent,
-        `Agent "${request.agent}" does not exist.`,
+        (await core.workerRefusalOf(owner, request.agent)) ??
+          `Agent "${request.agent}" does not exist.`,
       );
     }
     let handle: ReturnType<typeof peers.startWorkflowStepRun>;

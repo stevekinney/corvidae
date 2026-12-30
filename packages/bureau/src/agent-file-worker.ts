@@ -60,6 +60,14 @@ export const WORKER_STANDING_MESSAGES: Readonly<Record<WorkerStanding, string>> 
   'worker-choice-not-offered': "This Worker doesn't offer that model on that connection.",
 };
 
+/**
+ * What a person reads for a file whose Worker may not run its words: on a host with several people
+ * a Worker runs only what the person who paired it saved, so nobody spends another person's money.
+ * It has no code of its own: a save is what puts it right, so no write is refused for it.
+ */
+export const WORKER_FILE_UNSAVED_MESSAGE =
+  'This host has several people, so this file has to be saved in Interborough by the person who paired the Worker.';
+
 /** The host's paired Workers, as the agent file catalog asks for them. */
 export interface WorkerFileAgents {
   /**
@@ -72,6 +80,11 @@ export interface WorkerFileAgents {
    * away, or that never connected, answers `undefined`: a run waits for it.
    */
   standing(choice: AgentWorkerChoice): WorkerStanding | undefined;
+  /**
+   * Whether the Worker of `choice` may run a file that `author` saved as it is now, `undefined` for
+   * one that nobody did: it was written or edited by hand, or a plugin ships it.
+   */
+  runsWordsOf(choice: AgentWorkerChoice, author: string | undefined): boolean;
   /** The one model call of an agent on `choice`. It decides again, at each step, who may use it. */
   generate(choice: AgentWorkerChoice): GenerateFunction;
 }
@@ -198,9 +211,13 @@ export function workerDescriptorOf(choice: AgentWorkerChoice): BackendDescriptor
   };
 }
 
-/** What a listing carries for a Worker that can't be used. */
-export function workerStandingProblem(standing: WorkerStanding) {
-  return { code: 'needs-setup' as const, message: WORKER_STANDING_MESSAGES[standing] };
+/** What a listing carries for a Worker that can't be used, or can't run the file as it is. */
+export function workerStandingProblem(standing: WorkerStanding | 'unsaved') {
+  return {
+    code: 'needs-setup' as const,
+    message:
+      standing === 'unsaved' ? WORKER_FILE_UNSAVED_MESSAGE : WORKER_STANDING_MESSAGES[standing],
+  };
 }
 
 /** Whether two definitions run on the same Worker, connection, model and payer. */

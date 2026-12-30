@@ -178,6 +178,8 @@ export async function agentWorld({ solo = false }: { readonly solo?: boolean } =
       ],
     }),
   });
+  /** What every webhook of the host was sent, by its address. */
+  const hooked: { readonly url: string; readonly body: any }[] = [];
   const people = await createBrowserSignIn([...AUTHORIZATION_SCOPES, ...BUREAU_SCOPES]);
   const world = await createWorld({
     solo,
@@ -190,6 +192,11 @@ export async function agentWorld({ solo = false }: { readonly solo?: boolean } =
       await bungalow.deploymentSecrets.write('script-api-key', 'made-up');
       bungalow.close();
       await mkdir(join(home, 'agents'), { recursive: true });
+      await mkdir(join(home, 'validators'), { recursive: true });
+      await writeFile(
+        join(home, 'validators', 'ok.json'),
+        JSON.stringify({ kind: 'match', description: 'ok', phrases: ['Four.'] }),
+      );
       const baseURL = `http://127.0.0.1:${provider.server.port}/v1`;
       await writeFile(
         join(home, 'configuration.json'),
@@ -198,6 +205,10 @@ export async function agentWorld({ solo = false }: { readonly solo?: boolean } =
     },
     host: {
       ...(solo ? {} : { sharedBrowserSignIn: people.options }),
+      hookFetch: (async (url: unknown, init?: RequestInit) => {
+        hooked.push({ url: String(url), body: await new Response(init?.body).json() });
+        return new Response('ok');
+      }) as unknown as typeof fetch,
       plugins: [
         { descriptor: openai, source: 'package', location: '@lostgradient/plugin-openai' },
         { descriptor: shipper, source: 'package', location: '@fixture/shipper' },
@@ -247,6 +258,7 @@ export async function agentWorld({ solo = false }: { readonly solo?: boolean } =
     owner: solo ? ANONYMOUS_LOCAL_OWNER : `team:${me}`,
     /** What the host's own key was asked, which nothing on a Worker may add to. */
     hostAsked: provider.asked,
+    hooked,
     call,
     /** Writes an agent file by hand, as a person does, and has the host read it. */
     async put(id: string, text: string): Promise<void> {

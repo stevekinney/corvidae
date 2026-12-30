@@ -34,6 +34,8 @@ type HidesModel = NonNullable<
 >;
 
 type HostWorkerAgentsOptions = {
+  /** Whether more than one person may use this host. */
+  readonly shared: boolean;
   /** The `active` pairings now. */
   readonly active: () => Promise<readonly ActivePairing[]>;
   readonly generateOn: WorkerFileAgents['generate'];
@@ -132,6 +134,11 @@ export function createHostWorkerAgents(options: HostWorkerAgentsOptions) {
         ? undefined
         : 'worker-choice-not-offered';
     },
+    // Nobody else's words are in a one-person home. In any other, the step refuses a run that
+    // somebody else shaped, or may have (`worker-model-step.ts`), so its file says so first.
+    runsWordsOf: ({ installationId }, author) =>
+      !options.shared ||
+      (author !== undefined && (held === undefined || held.get(installationId)?.owner === author)),
     generate: options.generateOn,
   };
 

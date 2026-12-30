@@ -226,8 +226,13 @@ The agent runs on that Worker, connection, model and payer, and nowhere else. No
 - Paired, but away, draining or never connected: the agent is `ready`, and a run waits for the Worker.
 - Connected, and it does not offer that connection, model or payer: `needs-setup`, "This Worker doesn't offer that model on that connection."
 - Not paired, whether its access was removed, its setup never finished or it never existed: `needs-setup`, "This Worker isn't paired."
+- Usable, on a deployment that several people share, but the file as it is now was not last saved by the person who paired the Worker: `needs-setup`, "This host has several people, so this file has to be saved in Interborough by the person who paired the Worker."
 
 Only the person who paired a Worker can use it. To everyone else an agent on it is the same as an agent that names a Worker nobody paired. That includes every caller that is not a signed-in person, such as an API key.
+
+On a deployment that several people share, a Worker also runs only the words of the person who paired it, because they pay for them. Bureau records who saves a file through an operation, together with the content it had. So a file that somebody wrote or changed by hand, a plugin's own agent, and a file that somebody else saved last all need one save by that person, who then is its author. A save that changes nothing is enough and writes nothing. A hand edit of a saved file is told by its content and needs a save again, even when the edit puts back an earlier version. Giving such a file a new identifier, or adding a reference document to it, does not save its words. A definition that is tried has the person who tries it as its author. With one person none of this applies.
+
+A start that the Worker's state refuses, or that of an agent below it, says so: `Agent "<id>" is unavailable: <message>`, with the code that an unknown agent has. That holds for a task, a chat, a delegation, a schedule, a goal and a workflow step, and nothing is sent to a Worker. The A2A mount serves no agent that is not `ready`, so it answers `404` with no message.
 
 A Worker answers with text and nothing else for now. A file that also has an entry in `tools`, `skills` or `children`, an `effort`, `models`, `codex`, an enabled `compaction` or a `limits.cost` is `invalid-frontmatter` at that key, and it never starts without the setting. Such an agent is offered no tool, the ones every other agent has included.
 

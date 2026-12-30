@@ -98,6 +98,11 @@ export interface TryAgentEntry {
   readonly definition: AgentFileDefinitionInput;
   /** The owner of record of the context, who alone may run the agent. */
   readonly owner: string;
+  /**
+   * Whether a person tried it, who is then its author (COR-3670). An API key is nobody in
+   * particular, so what it tries has no author.
+   */
+  readonly byPerson: boolean;
   /** The one context the agent belongs to. */
   readonly contextId: string;
 }
@@ -115,6 +120,8 @@ export interface TryAgents {
    * such agent is held.
    */
   definitionOf(name: string): AgentFileDefinitionInput | undefined;
+  /** The person who wrote the agent named `name`, or `undefined` when nobody in particular did. */
+  authorOf(name: string): string | undefined;
   /** The context the agent named `name` belongs to, or `undefined` when no such agent is held. */
   contextOf(name: string): string | undefined;
   /** Drops the agent named `name`, if `contextId` is the context it belongs to. */
@@ -142,6 +149,10 @@ export function createTryAgents(): TryAgents {
     },
     peek: (name) => held.get(name)?.agent,
     definitionOf: (name) => held.get(name)?.definition,
+    authorOf: (name) => {
+      const entry = held.get(name);
+      return entry?.byPerson === true ? entry.owner : undefined;
+    },
     contextOf: (name) => held.get(name)?.contextId,
     release: (name, contextId) => {
       if (held.get(name)?.contextId === contextId) held.delete(name);

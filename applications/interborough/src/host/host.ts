@@ -1945,6 +1945,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     });
     held.workers = workers.presence;
     const workerAgents = createHostWorkerAgents({
+      shared: options.workspaceAuthentication !== undefined,
       active: workers.active,
       generateOn: workerModelSteps.generateOn,
       judgeAgain: async () => {

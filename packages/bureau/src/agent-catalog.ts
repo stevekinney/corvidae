@@ -303,6 +303,12 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
    * that caller reads, with what is wrong with it.
    */
   withheld(hides: HiddenModel): ReadonlyMap<string, AgentFileProblem | undefined>;
+  /**
+   * COR-3670 — why a start of `name` is refused when its Worker, or that of an agent below it, is
+   * the reason: what the listing says to a caller from whom `hides` withholds rows. `undefined`
+   * for an agent that can start, or that can't for any other reason.
+   */
+  workerRefusal(name: string, hides?: HiddenModel): string | undefined;
   /** The tools an agent file may name: the deployment's tool catalog, by name. */
   tools(): readonly AgentToolDescription[];
   /**
@@ -943,6 +949,10 @@ export function createAgentCatalog<D extends AgentDefinitions>(
         }
       }
       return withheld;
+    },
+    workerRefusal(name, hides) {
+      const found = files?.workerProblemOf(name, hides);
+      return found && `Agent "${found.agentName}" is unavailable: ${found.message}`;
     },
     models(name, hides) {
       const code = byName.get(name);

@@ -23,6 +23,8 @@ import { pairedPeer } from './worker-presence.test-support.ts';
 
 const NOT_PAIRED = "This Worker isn't paired.";
 const NOT_OFFERED = "This Worker doesn't offer that model on that connection.";
+const UNSAVED =
+  'This host has several people, so this file has to be saved in Interborough by the person who paired the Worker.';
 const waits = (message: string) => `needs-setup: ${message}`;
 const refusal = (reason: string, message: string) => ({
   message,
@@ -334,11 +336,10 @@ describe('a write that chooses a Worker (AC5)', () => {
       const { answers } = await writes('admin', own.installationId);
       for (const [way, { error }] of Object.entries(answers)) expect(error, way).toBeUndefined();
       const { taskId } = answers['try']!.result;
-      // An unsaved agent has no recorded author, so on a host with members its run is not known to
-      // be only the caller's, and COR-3669 gives it to no Worker.
+      // Whoever tries an agent wrote it, so their own Worker runs it.
       if (which === 'offered')
         expect(await world.host().bureau.tasks.wait(taskId)).toMatchObject({
-          result: { errorMessage: NOT_PAIRED },
+          result: { content: 'Four.' },
         });
       else await world.call('admin', 'bureau.tasks.cancel', { taskId });
       expect(world.hostAsked).toEqual([]);
@@ -517,6 +518,10 @@ describe('an agent on somebody else’s Worker (AC8)', () => {
       }
       const file = fileOnWorker(agent === 'filed' ? installationId : NOWHERE);
       await world.put(agent, file);
+      // Saved as it is, so that whoever paired the Worker is its author.
+      const choice = onWorker(agent === 'filed' ? installationId : NOWHERE);
+      await accepted(world.update('admin', agent, choice));
+      expect(await world.bytes(agent)).toBe(file);
       await world.ship(`shipped-${agent}`, file);
     }
     world.hostAsked.length = 0;
@@ -627,5 +632,234 @@ describe('interborough.workers.choices (AC9)', () => {
       expect(await choices(actor), actor).toMatchObject({ error: { data: { httpStatus: 403 } } });
     expect(await accepted(choices('key:admin'))).toEqual({ workers: [] });
     expect(await accepted(choices('admin'))).not.toEqual({ workers: [] });
+  });
+});
+
+describe('a file on a host with members that whoever paired the Worker didn’t save', () => {
+  uses('shared');
+
+  const needsSave = waits(UNSAVED);
+  const failureOf = (asking: Promise<Answered>) => asking.then(({ error }) => error?.message);
+
+  /** Everything set up on `agent` while it runs, and each way of starting it from there. */
+  async function setUp(agent: string) {
+    const me = world.me;
+    const contextId = fresh('chat');
+    const chatted = await world.chat(me, agent, contextId);
+    expect(chatted).toContain('Four.');
+    const messageId = /"messageId":"([^"]+)"/u.exec(chatted)![1]!;
+    const lead = fresh('lead');
+    await world.put(lead, fileOfLead(agent));
+    const { id: scheduleId } = await accepted(
+      world.call(me, 'bureau.schedules.create', { agentName: agent, spec: '1d', input: 'Go.' }),
+    );
+    const other = fresh('host');
+    await accepted(world.create(me, other, onHost()));
+    const { id: movable } = await accepted(
+      world.call(me, 'bureau.schedules.create', { agentName: other, spec: '1d', input: 'Go.' }),
+    );
+    const workflow = fresh('workflow');
+    await accepted(
+      world.call(me, 'bureau.workflows.create', {
+        id: workflow,
+        definition: {
+          title: 'Title',
+          description: 'Description',
+          trigger: { kind: 'manual' },
+          steps: [
+            {
+              title: 'Step',
+              kind: 'activity',
+              handler: 'agent',
+              input: { agent, message: 'hello' },
+            },
+          ],
+        },
+      }),
+    );
+    const { validators } = await accepted(world.call(me, 'bureau.validators.list'));
+    const goal = () => ({
+      agentName: agent,
+      prompt: 'work',
+      identity: { name: fresh('goal'), version: '1' },
+      validator: { name: 'ok', version: validators[0].version },
+      bounds: { maximumAttempts: 1, maximumTotalSteps: 3 },
+    });
+    /** What a run that is settled says went wrong. */
+    const ended = async (taskId: string) =>
+      JSON.stringify(await world.host().bureau.tasks.wait(taskId));
+
+    return async (): Promise<Record<string, string | undefined>> => {
+      const fork = await accepted(
+        world.call(me, 'bureau.contexts.fork', {
+          contextId,
+          throughMessageId: messageId,
+          commandId: fresh('fork'),
+        }),
+      );
+      const started = await accepted(
+        world.call(me, 'bureau.workflows.start', { id: workflow, input: null }),
+      );
+      let steps: any;
+      await waitUntil(async () => {
+        steps = await accepted(
+          world.call(me, 'bureau.workflows.runs.get', { runId: started.runId }),
+        );
+        return steps.status !== 'running';
+      });
+      const fired = await accepted(world.call(me, 'bureau.schedules.runnow', { scheduleId }));
+      return {
+        task: await start(agent).then(
+          () => undefined,
+          (error: Error) => error.message,
+        ),
+        chat: await world.chat(me, agent, fresh('chat')),
+        'old chat': await world.chat(me, agent, contextId),
+        fork: await world.chat(me, agent, fork.contextId),
+        'answer again': JSON.stringify(
+          await world.call(me, 'bureau.contexts.regenerate', {
+            contextId,
+            messageId,
+            commandId: fresh('again'),
+          }),
+        ),
+        delegation: await world.chat(me, lead, fresh('chat')),
+        schedule: await failureOf(
+          world.call(me, 'bureau.schedules.create', { agentName: agent, spec: '1d', input: 'Go.' }),
+        ),
+        'schedule moved to it': await failureOf(
+          world.call(me, 'bureau.schedules.update', {
+            scheduleId: movable,
+            agentName: agent,
+            spec: '1d',
+          }),
+        ),
+        'fire of a schedule': await ended(fired.taskId),
+        goal: await failureOf(world.call(me, 'bureau.goals.create', goal())),
+        'workflow step': JSON.stringify(steps),
+      };
+    };
+  }
+
+  test('says so and starts nowhere, whatever was set up before a hand edited it', async () => {
+    const own = await pair();
+    const worker = await connect(own);
+    const agent = fresh('agent');
+    await accepted(world.create(world.me, agent, onWorker(own.installationId)));
+    expect(await world.standing(agent)).toBe('ready');
+    const ways = await setUp(agent);
+    const before = worker.calls.length;
+
+    const saved = (await world.bytes(agent))!;
+    const edited = saved.replace('Answer.', 'Answer somebody else.');
+    await world.put(agent, edited);
+    expect(await world.standing(agent)).toBe(needsSave);
+    for (const [way, answer] of Object.entries(await ways()))
+      expect(answer, way).toContain(UNSAVED);
+    expect(worker.calls).toHaveLength(before);
+    expect(world.hostAsked).toEqual([]);
+
+    // To anybody else it is an agent on no Worker at all.
+    for (const actor of ['other-admin', 'bob']) {
+      const { result } = await world.call(actor, 'bureau.agents.definitions.get', { id: agent });
+      expect(JSON.stringify(result ?? null), actor).not.toContain(UNSAVED);
+      expect(await world.chat(actor, agent, fresh('chat')), actor).not.toContain(UNSAVED);
+    }
+
+    // Her own save of it as it stands makes the words hers, and it runs.
+    const { definition } = await world.read(agent);
+    await accepted(world.update(world.me, agent, definition));
+    expect(await world.bytes(agent)).toBe(edited);
+    expect(await world.standing(agent)).toBe('ready');
+    expect(await world.chat(world.me, agent, fresh('chat'))).toContain('Four.');
+    expect(worker.calls).toHaveLength(before + 1);
+  });
+
+  test('is one written by hand, a plugin’s, or one somebody else saved', async () => {
+    const own = await pair();
+    const worker = await connect(own);
+    const byHand = fresh('hand');
+    await world.put(byHand, fileOnWorker(own.installationId));
+    const shipped = fresh('shipped');
+    await world.ship(shipped, fileOnWorker(own.installationId));
+    const others = fresh('others');
+    await accepted(world.create(world.me, others, onWorker(own.installationId)));
+    // Another administrator may edit the file, and leaves its Worker as it is.
+    await accepted(
+      world.update(
+        'other-admin',
+        others,
+        onWorker(own.installationId, { instructions: 'Theirs.\n' }),
+      ),
+    );
+    for (const agent of [byHand, `shipper:${shipped}`, others]) {
+      expect(await world.standing(agent), agent).toBe(needsSave);
+      expect(await world.chat(world.me, agent, fresh('chat')), agent).toContain(UNSAVED);
+    }
+    expect(worker.calls).toEqual([]);
+
+    // An API key of hers is nobody in particular, and what it saves stays nobody's.
+    await world.update('key:admin', byHand, onWorker(own.installationId));
+    expect(await world.standing(byHand)).toBe(needsSave);
+    expect(await world.try('key:admin', onWorker(own.installationId))).toMatchObject({
+      error: refusal('worker-not-paired', NOT_PAIRED),
+    });
+    // What the Worker itself can't do comes first: a save would not help.
+    await world.revoke(own.installationId);
+    expect(await world.standing(byHand)).toBe(waits(NOT_PAIRED));
+    expect(worker.calls).toEqual([]);
+  });
+
+  test('tells no hook of anybody else that its Worker changed', async () => {
+    const own = await pair();
+    const address = (actor: string) => `https://hooks.example.com/${actor}`;
+    for (const actor of [world.me, 'other-admin'])
+      await accepted(
+        world.call(actor, 'bureau.hooks.create', {
+          name: `Files of ${actor}`,
+          events: ['definitions.changed'],
+          action: { type: 'webhook', url: address(actor) },
+        }),
+      );
+    const agent = fresh('agent');
+    const about = (id: string) =>
+      world.hooked.filter(({ body }) => JSON.stringify(body).includes(`"${id}"`));
+    await accepted(world.create(world.me, agent, onWorker(own.installationId)));
+    await waitUntil(() => about(agent).length === 2, { message: 'the save to be told' });
+
+    // It connects without the model, offers it again, and is removed.
+    const without = await connect(own, { models: ['another'] });
+    await waitUntil(async () => (await world.standing(agent)) === waits(NOT_OFFERED));
+    await without.leave();
+    await waitUntil(async () => (await world.standing(agent)) === 'ready');
+    await world.revoke(own.installationId);
+    expect(await world.standing(agent)).toBe(waits(NOT_PAIRED));
+    // A later change of any file is told after all of those.
+    const last = fresh('last');
+    await accepted(world.create(world.me, last, onHost()));
+    await waitUntil(() => about(last).length === 2, { message: 'the later save to be told' });
+    expect(about(agent)).toHaveLength(2);
+    // Whether it can run is left out for whoever another administrator points the hook at.
+    for (const { body } of about(agent)) expect(JSON.stringify(body)).toContain('"rejected":["');
+  });
+});
+
+describe('a file on a host with one person', () => {
+  uses('solo');
+
+  test('runs written by hand, from a plugin or edited after a save', async () => {
+    const own = await pair();
+    const worker = await connect(own);
+    const [byHand, shipped, edited] = [fresh('hand'), fresh('shipped'), fresh('edited')];
+    await world.put(byHand, fileOnWorker(own.installationId));
+    await world.ship(shipped, fileOnWorker(own.installationId));
+    await accepted(world.create(world.me, edited, onWorker(own.installationId)));
+    await world.put(edited, (await world.bytes(edited))!.replace('Answer.', 'Answer now.'));
+    for (const agent of [byHand, `shipper:${shipped}`, edited]) {
+      expect(await world.standing(agent), agent).toBe('ready');
+      expect(await world.chat(world.me, agent, fresh('chat')), agent).toContain('Four.');
+    }
+    expect(worker.calls).toHaveLength(3);
+    expect(world.hostAsked).toEqual([]);
   });
 });

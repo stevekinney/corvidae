@@ -17,12 +17,16 @@ import { authorizeWorkspaceOperation } from '../workspace-authorization.ts';
  * @module deployment-operations
  */
 
-import { defineOperation, type Principal } from '@lostgradient/backchannel';
+import { defineOperation, type OperationFault, type Principal } from '@lostgradient/backchannel';
 import { z } from 'zod';
 
 import type { AgentMediaCapabilities } from '../../agent-catalog.ts';
 import { agentExamplesSchema } from '../../agent-examples.ts';
-import { unaryTransports as transports, unknownKeyPolicy } from './management-schemas.ts';
+import {
+  resourceNotFound,
+  unaryTransports as transports,
+  unknownKeyPolicy,
+} from './management-schemas.ts';
 
 /** One operation the handler serves. */
 export type OperationDescriptor = {
@@ -111,8 +115,24 @@ export type BureauAgentVisibilityHost = {
   readonly agentVisibility: {
     /** {@link mayNameAgent} over the deployment's listed agents. */
     readonly mayName: (principal: Principal, agentName: string) => boolean;
+    /** COR-3670 — why a caller who may name the agent can't start it, when its Worker is why. */
+    readonly refusalOf?: (principal: Principal, agentName: string) => Promise<string | undefined>;
   };
 };
+
+/** The `NotFound` of an agent that can't be started, saying why when its Worker is the reason. */
+export async function agentNotFound(
+  host: BureauAgentVisibilityHost,
+  principal: Principal,
+  agentName: string,
+): Promise<OperationFault> {
+  const { mayName, refusalOf } = host.agentVisibility;
+  const refusal = mayName(principal, agentName)
+    ? await refusalOf?.(principal, agentName)
+    : undefined;
+  const fault = resourceNotFound('agent', agentName);
+  return refusal === undefined ? fault : { ...fault, message: refusal };
+}
 
 /**
  * Every operation's schema version today. An operation's wire contract changing

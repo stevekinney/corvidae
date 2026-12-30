@@ -91,7 +91,7 @@ import {
   type CreateAgentCatalogOptions,
   type AgentEditorRead,
 } from './agent-catalog';
-import { createIsAgentWithheld, planUnlessWithheld } from './agent-withheld';
+import { createIsAgentWithheld, createWorkerRefusalOf, planUnlessWithheld } from './agent-withheld';
 import { type HiddenModel, rowsSeenBy } from './agent-models';
 import { definitionDrift } from './agent-definition-pin';
 import { AgentSnapshotError, guardrailIdOf, type AgentFileDefinitionInput } from './agent-file';
@@ -161,6 +161,7 @@ import { createEventTimestampResolver } from './event-timestamp';
 import {
   ActionEvent,
   type BureauEventMap,
+  DefinitionsChangedEvent,
   ReviewApprovedEvent,
   ReviewRequestedEvent,
   ReviewDeniedEvent,
@@ -881,7 +882,11 @@ async function constructBureau<const D extends AgentDefinitions>(
   const eventFeed = createBureauEventFeed({
     bureauId,
     now: runtimeServices.clock.now,
-    onPublish: (envelope) => hooksInstance?.dispatch(envelope),
+    onPublish: (envelope, event) =>
+      hooksInstance?.dispatch(
+        envelope,
+        event instanceof DefinitionsChangedEvent ? event.seenBy : undefined,
+      ),
   });
   // COR-1876: the event formatters plugins contribute; a clash between two is refused here.
   const eventFormatter = createBureauEventFormatter(options.formatters, (message, cause) =>
@@ -1700,6 +1705,7 @@ async function constructBureau<const D extends AgentDefinitions>(
   const agentContributors = createAgentContributors({
     editorOfAgent: (id, revision, hash) => editorOfAgent(id, revision, hash),
     editorsOfHash: (id, hash) => editorsOfHash(id, hash),
+    authorOfTried: (name) => tryAgents.authorOf(name),
     runContributors,
     diagnose: (message, cause) =>
       diagnose({ level: 'error', scope: 'durable-maintenance', message, cause }),
@@ -1708,8 +1714,12 @@ async function constructBureau<const D extends AgentDefinitions>(
   const isAgentWithheld = createIsAgentWithheld(options.hiddenModelsOfOwner, (hides) =>
     agentCatalog.withheld(hides),
   );
+  const workerRefusalOf = createWorkerRefusalOf(options.hiddenModelsOfOwner, (name, hides) =>
+    agentCatalog.workerRefusal(name, hides),
+  );
   const core: BureauCore<D> = {
     isAgentWithheld,
+    workerRefusalOf,
     definitionEditors,
     runContributors,
     agentContributors,
@@ -3844,7 +3854,10 @@ async function constructBureau<const D extends AgentDefinitions>(
           ],
         };
       }
-      return { status: 'missing-agent' };
+      return {
+        status: 'missing-agent',
+        refusal: await workerRefusalOf(context.principal, name),
+      };
     }
     // AB-240 review finding: distinct from `'missing-agent'` — the name IS
     // still in the catalog, it just no longer (or never did) exposes AB-21's
@@ -5196,6 +5209,8 @@ async function constructBureau<const D extends AgentDefinitions>(
         agentName,
         () => planChildRun(agentName),
       ),
+    refusalOf: async (agentName, parentRunId) =>
+      workerRefusalOf(await runOwner(parentRunId), agentName),
     startChild: startChildRun,
     getEngine: () => runtime.durable?.engine,
     cancelDurable: cancelDurableRun,
@@ -5276,6 +5291,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         agentName,
         () => planChildRun(agentName),
       ),
+    refusalOf: (agentName, principal) => workerRefusalOf(principal, agentName),
     recordContributors: async (goalRunId, principal) =>
       runContributors.beginGoal(
         goalRunId,
@@ -5569,6 +5585,7 @@ async function constructBureau<const D extends AgentDefinitions>(
           record.to,
           record.target?.hash ?? record.sourceHash,
           await agentIdRenames.renamer(record),
+          record.target === undefined ? record.from : undefined,
         );
         if ((await fileAgents?.files.read(record.from)) === undefined) return;
         await fileAgents?.files.retireRenameSource(record.from, {
@@ -6281,7 +6298,9 @@ async function constructBureau<const D extends AgentDefinitions>(
   hooksInstance = composeHooks({
     workspace,
     eventForHookOwner:
-      workspace === undefined ? undefined : workspaceHookEvents(workspace, ownerOf),
+      workspace === undefined
+        ? undefined
+        : workspaceHookEvents(workspace, ownerOf, options.hiddenModelsOfOwner),
     mayStartWorkflows:
       workspace === undefined
         ? undefined

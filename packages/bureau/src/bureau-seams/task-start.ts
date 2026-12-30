@@ -155,9 +155,15 @@ export function createTaskStart<D extends AgentDefinitions>(
 
   /**
    * The refusal of a run of `agentName`, which no catalog agent resolves. A disabled plugin's agent
-   * is listed `unavailable` (COR-2009), so the refusal says why it cannot run.
+   * is listed `unavailable` (COR-2009), so the refusal says why it cannot run, as it does for an
+   * agent whose Worker `owner` can't use (COR-3670).
    */
-  function missingAgentError(agentName: string): BureauError {
+  async function missingAgentError(
+    agentName: string,
+    owner: string | undefined,
+  ): Promise<BureauError> {
+    const refusal = await core.workerRefusalOf(owner, agentName);
+    if (refusal !== undefined) return new BureauError(refusal, 'NOT_FOUND');
     const unavailable = core.agentCatalog
       .list()
       .find((listing) => listing.id === agentName)?.unavailable;
@@ -288,7 +294,8 @@ export function createTaskStart<D extends AgentDefinitions>(
         : undefined,
       hides,
     );
-    core.tryAgents.hold({ name: agentName, agent, definition: tried, owner, contextId });
+    const byPerson = tryOptions.approvalChanges !== 'stricter';
+    core.tryAgents.hold({ name: agentName, agent, definition: tried, owner, byPerson, contextId });
     try {
       const handle = await startTask(agentName, input, {
         contextId,
