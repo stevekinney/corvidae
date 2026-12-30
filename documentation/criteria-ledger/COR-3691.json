@@ -1,7 +1,7 @@
 {
   "issue": "COR-3691",
   "branch": "steve/cor-3691-back-entry",
-  "checkedAt": "92bde958dc0dd385750a3b5cf02506a0b7688cb6",
+  "checkedAt": "c2b98d33ad5f58ac796b9a18e51f3d5951791b55",
   "briefVersion": "fb49722f513d",
   "status": "READY",
   "criteria": [
@@ -18,12 +18,12 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "navigation-lifecycle.test.ts, 'while a Back or Forward is still loading': four cases in both modes, all failing against main's source and passing on the branch."
+      "evidence": "navigation-lifecycle.test.ts, 'while a Back or Forward is still loading', in both modes. Amendment 1 added the sign-in redirect both ways, five entries with a Back loading, and a form sent to the path reached; each fails on round one's source and passes now. No CI job runs this file: before the push it passed on a Sprite as a patch on round one's commit, and the worker's report has the run at the pushed head."
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "openDeployment is the only place that chooses replace by comparing the router's address. The places that always replace no longer overwrite the entry a Back reached, by Velveteen's rule. The list is in the worker's report, for the coordinator to write on the issue."
+      "evidence": "openDeployment is the only place that chooses replace by comparing the router's address. Forgetting a Worker decided from the router's address whether to replace at all, and now asks the browser: index-actions.test.ts, 'Forget keeps the entry a Back has reached before the router has followed'. The places that always replace are listed in the worker's report, and behave as on main."
     },
     {
       "id": "AC5",
