@@ -49,6 +49,7 @@ export {
   List,
   ListChecks,
   ListOrdered,
+  LocateFixed,
   MapIcon,
   MapPin,
   Maximize2,

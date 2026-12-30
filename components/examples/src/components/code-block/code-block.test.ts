@@ -439,8 +439,11 @@ describe('CodeBlock — static structure', () => {
       new URL('../../../../code-block/src/components/code-block/code-block.css', import.meta.url),
     ).text();
     const css = source.replace(/\s+/g, ' ');
+    // A floating block is left to right on every page, button and code alike, so the rail is at
+    // the code's right edge, where no line starts.
+    expect(css).toMatch(/\.cinder-code-block--floating-meta \{[^}]*direction: ltr;/);
     expect(css).toMatch(
-      /\.cinder-code-block--floating-meta:not\(\.cinder-code-block--wrap\):has\(> \.cinder-code-block__meta\) \.cinder-code-block__viewport\s*\{[^}]*scroll-padding-inline-end:\s*var\(--_cinder-code-block-float-reserve\);[^}]*margin-inline-end:\s*var\(--_cinder-code-block-float-reserve\);/,
+      /\.cinder-code-block--floating-meta:not\(\.cinder-code-block--wrap\):has\(> \.cinder-code-block__meta\) \.cinder-code-block__viewport \{ scroll-padding-right: var\(--_cinder-code-block-float-reserve\); margin-right: var\(--_cinder-code-block-float-reserve\); \}/,
     );
     // The viewport's shared fade pseudo-element has no height in block flow, so the block draws its
     // own end cue over the viewport's end edge, stopped before the reserved rail once (X1, COR-2728).
@@ -448,16 +451,13 @@ describe('CodeBlock — static structure', () => {
       /cinder-_scroll-fade-inline-end\[data-cinder-overflows-inline-end\]:where[^{}]*::after\s*\{[^}]*(?:right|left):\s*var\(--_cinder-code-block-float-reserve\)/,
     );
     // So the viewport fades its own end edge (a mask, over the block's same surface) while code
-    // lies past it, in either direction, and stops at the scrollport edge the rail margin sets.
+    // lies past it, to the right on every page, and stops at the scrollport edge the margin sets.
     expect(css).toMatch(
       /\.cinder-code-block__viewport\[data-cinder-overflows-inline-end\] \{ mask-image: linear-gradient\( to right, black calc\(100% - var\(--cinder-space-16\)\), transparent 100% \); \}/,
     );
-    expect(css).toMatch(
-      /\.cinder-code-block__viewport\[data-cinder-overflows-inline-end\]:is\([^{}]*\)[^{}]*\{ mask-image: linear-gradient\( to left,/,
-    );
   });
 
-  test('a focused overflowing viewport shows its whole ring: the end cue gives way to focus, in either direction (X1, COR-2728)', async () => {
+  test('a focused overflowing viewport shows its whole ring: the end cue gives way to focus (X1, COR-2728)', async () => {
     const source = await Bun.file(
       new URL('../../../../code-block/src/components/code-block/code-block.css', import.meta.url),
     ).text();
@@ -468,16 +468,12 @@ describe('CodeBlock — static structure', () => {
       }))
       .filter((rule) => rule.selector.includes('data-cinder-overflows-inline-end'));
     const masked = rules.filter((rule) => rule.body.includes('mask-image: linear-gradient'));
-    expect(masked).toHaveLength(2); // left to right, and its right-to-left twin
+    expect(masked).toHaveLength(1); // code runs left to right on every page
+    // The focused viewport drops the mask, so the ring (an inset shadow, an outline in forced
+    // colours) is never masked with the code.
     const focused = rules.filter((rule) => rule.body.includes('mask-image: none'));
-    // One rule names both the plain and the right-to-left selector with the focus state, so the
-    // ring (an inset shadow, an outline in forced colours) is never masked with the code.
-    const focusSelectors = focused.flatMap((rule) =>
-      rule.selector.split(/,(?![^(]*\))/u).map((part) => part.trim()),
-    );
-    expect(focusSelectors).toHaveLength(2);
-    for (const selector of focusSelectors) expect(selector).toEndWith(':focus-visible');
-    expect(focusSelectors.some((selector) => selector.includes("[dir='rtl']"))).toBe(true);
+    expect(focused).toHaveLength(1);
+    expect(focused[0]!.selector).toEndWith(':focus-visible');
     // The ring's own rule draws an inset outline, which paints above the code.
     expect(source).toMatch(
       /\.cinder-code-block__viewport:focus-visible \{[^}]*outline: var\(--cinder-ring-width\) solid var\(--cinder-ring-color\);/,
@@ -506,7 +502,8 @@ describe('CodeBlock — static structure', () => {
       )?.[1];
     expect(rail).toBeDefined();
     expect(rail).toContain("content: '';");
-    expect(rail).toContain('float: inline-end;');
+    // The button is at the code's right edge on every page, so the float's side is physical.
+    expect(rail).toContain('float: right;');
     expect(rail).toContain('inline-size: var(--_cinder-code-block-float-reserve);');
     // It reaches no lower than the middle of the first line, so the second row is never shortened.
     expect(rail).toContain('block-size: var(--_cinder-code-block-first-line-centre);');
@@ -517,7 +514,7 @@ describe('CodeBlock — static structure', () => {
     expect(meta).toContain('inset-block-start: var(--_cinder-code-block-first-line-centre);');
     // A wrapping block's viewport keeps the whole width, so no margin takes it from every row.
     expect(css).not.toMatch(
-      /\.cinder-code-block--floating-meta:has\(> \.cinder-code-block__meta\) \.cinder-code-block__viewport\s*\{[^}]*margin-inline-end/,
+      /\.cinder-code-block--floating-meta:has\(> \.cinder-code-block__meta\) \.cinder-code-block__viewport\s*\{[^}]*margin-(?:inline-end|right|left)/,
     );
   });
 

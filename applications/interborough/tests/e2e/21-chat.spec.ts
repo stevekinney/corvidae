@@ -4,7 +4,7 @@
  * and a reload while a run is going. Sessions are started through the AG-UI mount, the way a client
  * other than the page would, because starting one from the page belongs to `/chats/new`.
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
@@ -40,6 +40,38 @@ const upNext = (page: Page) => page.locator('[data-chat-follow-up-drawer]');
  * it to the run as live input (COR-2284). Waits for the Bureau to answer the input, so what follows
  * acts on an admitted input.
  */
+// Deleting the open chat leaves its page, so the focus stays on the body, where the router puts it.
+for (const input of ['mouse', 'keyboard'] as const) {
+  test(`deleting a chat by ${input} leaves the list alone`, async ({ page, request }) => {
+    const threadId = newThreadId('demo:echo');
+    // The list opens another chat when it has one.
+    await runToEnd(request, 'demo:echo', newThreadId('demo:echo'), 'Keep me');
+    await runToEnd(request, 'demo:echo', threadId, 'Delete me');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(`/chats/${threadId}`);
+    const activate = async (target: Locator): Promise<void> => {
+      if (input === 'mouse') return target.click();
+      await target.focus();
+      await page.keyboard.press('Enter');
+    };
+    await activate(page.getByRole('button', { name: CHAT_COPY.more.label, exact: true }));
+    await activate(page.getByRole('menuitem', { name: CHAT_COPY.more.delete }));
+    const dialog = page.getByRole('dialog');
+    await activate(
+      dialog.getByRole('button', { name: CHAT_COPY.more.deleteDialog.confirm, exact: true }),
+    );
+
+    await expect.poll(() => decodeURIComponent(page.url())).not.toContain(threadId);
+    await expect(dialog).toBeHidden();
+    await page.evaluate(async () => {
+      for (let count = 0; count < 4; count += 1) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+    });
+    await expect(page.locator('body')).toBeFocused();
+  });
+}
+
 async function sendFollowUp(page: Page, text: string): Promise<void> {
   await send(page, text);
   await expect(upNext(page)).toContainText(text);

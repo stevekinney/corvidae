@@ -303,12 +303,20 @@
   box-shadow: none;
 }
 
+/* Where focus lands when the control it should return to is gone (`restoreFocusNear`): a list or a
+   region, which a card around it would clip a ring outside, so the ring is drawn inside. */
+[data-cinder-focus-return]:focus-visible {
+  outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
+  outline-offset: calc(var(--cinder-ring-width) * -1);
+}
+
 /* Under forced colors the system repaints the author's ring color, so the global default names the
    system focus color itself (`Highlight`, the color the browser's own focus ring uses) and the ring
    survives with the contrast the user chose. Components that paint a box-shadow ring keep their own
    forced-colors outline (focus-ring-policy.md). */
 @media (forced-colors: active) {
-  :focus-visible {
+  :focus-visible,
+  [data-cinder-focus-return]:focus-visible {
     outline-color: Highlight;
   }
 }
@@ -387,6 +395,10 @@
 :where(code, kbd, samp, pre) {
   font-family: var(--cinder-font-mono);
   font-size: 0.9em;
+  /* Code reads left to right on every page: in a right-to-left sentence its punctuation moved to
+     the wrong end. Isolated, so the words around it keep their own order. */
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 
 :where(ul, ol) {

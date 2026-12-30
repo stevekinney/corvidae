@@ -22,6 +22,10 @@
 
 import { ActivityCompletedEvent } from '../../core/events.ts';
 import { tagWorkflowEventGeneration } from '../../core/events/workflow-event-generation.ts';
+import type {
+  GuardedTask,
+  TaskLedgerCommitGuard,
+} from '../../core/task-ledger/task-ledger-runtime.ts';
 import type { MetricsCollector } from '../../observability/metrics.ts';
 import type { ServeOptions } from '../index.ts';
 import { tellParkedWorkflow } from './remote-activity-result-bridge.ts';
@@ -41,6 +45,8 @@ export type TaskResultApplicationResult =
       reason: string;
       /** Present only for a named failure classification (COR-237) — see {@link TaskLedgerCompletionFailureReason}. */
       reasonCode?: TaskLedgerCompletionFailureReason;
+      /** Present when the host's `taskCommitGuard` kept the answer out: the task is as it was. */
+      guarded?: GuardedTask;
     }>;
 
 /**
@@ -109,8 +115,10 @@ export async function applyWorkerTaskResult(
   metricsCollector: MetricsCollector | undefined,
   input: TaskLedgerCompletionInput,
   workerId: string | undefined,
+  /** The submitter's own, from `taskLedgerGuard`. Every transport passes it. */
+  guard?: TaskLedgerCommitGuard,
 ): Promise<TaskResultApplicationResult> {
-  const committed = await commitTaskLedgerCompletion(options.engine.storage, input);
+  const committed = await commitTaskLedgerCompletion(options.engine.storage, input, guard);
 
   if (committed.ok) {
     if (committed.disposition === 'applied' && committed.completing !== undefined) {
@@ -133,5 +141,6 @@ export async function applyWorkerTaskResult(
     ok: false,
     reason: committed.reason,
     ...(committed.reasonCode !== undefined ? { reasonCode: committed.reasonCode } : {}),
+    ...(committed.guarded !== undefined ? { guarded: committed.guarded } : {}),
   };
 }
