@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3681",
+  "branch": "steve/cor-3681-audit-names",
+  "checkedAt": "2eac8ed13c1c610f2c530603776585b91df18862",
+  "briefVersion": "d46a67f7689b",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "audit-operations.test.ts and audit-actor-names.test.ts: two named administrators each read a record of both"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "audit-operations.test.ts, audit-events.test.ts, host-authority.test.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "audit-operations.test.ts: A2A key, named service, personal key; a one-person host is unchanged, so an A2A call there still reads You"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "audit-wording.test.ts; the browser spec health-audit.spec.ts was edited and not run here"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "audit-page.test.ts"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "audit-operations.test.ts one-person host; existing tests changed only for the removed wording"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "audit-operations.test.ts"
+    }
+  ]
+}
