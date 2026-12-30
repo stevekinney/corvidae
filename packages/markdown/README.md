@@ -90,7 +90,7 @@ Under `'words'`:
 | Attributes, including `alt`, `title` and `href` | Dropped. |
 | Comments, doctypes, CDATA sections and processing instructions | Dropped, with their content. |
 | The content of `<script>` and `<style>` in a block of HTML | Dropped, up to the first matching closing tag. In a sentence, what sits between the two tags is Markdown text, shown escaped as it is by default. |
-| A `<script>` inside a `<div>` with a blank line in its body | The blank line ends the block of HTML, as CommonMark reads it, so the rest of the script's code is Markdown and shows as text, with the option off as well. |
+| A `<script>` inside a `<div>` with a blank line in its body | The blank line ends the block of HTML, as CommonMark reads it, so the rest of the script's code is Markdown and shows as text, under `'drop'` as well. |
 | Character references such as `&amp;` and `&lt;` | Those that end in `;` are decoded once, as in Markdown, then escaped again, so decoded markup shows as characters. |
 | An element that is never closed | Its words. A `<script>` or `<style>` that is never closed drops everything after it. |
 | Markup that never ends: a tag without its `>`, a comment without `-->`, a CDATA section without `]]>`, a processing instruction without `?>` | Shown as written, along with everything after it in the same piece of HTML, so no words are lost. |

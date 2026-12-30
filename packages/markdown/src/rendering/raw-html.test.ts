@@ -281,6 +281,7 @@ describe("rawHtml: 'source'", () => {
   it('shows the same text with math and in the async renderer', async () => {
     const sources = [
       ...AS_TYPED.map(([, source]) => source),
+      ...HOSTILE,
       '<div>Lunch cost $5</div>',
       '> <div>\n> $5 or \\$6\n> or $7</div>',
       'Costs <b title="$1">\\$5</b> <!-- $2 -->',
