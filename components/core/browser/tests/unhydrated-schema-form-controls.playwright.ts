@@ -602,10 +602,10 @@ for (const [id, typedEarly, typedLater, what] of [
         unfinished: element.validity.badInput,
       }));
       await submitOf(form).click();
-      const refused = async () =>
-        (await form.locator('[aria-invalid="true"]').count()) > 0 ||
-        /complete date/iu.test((await form.textContent()) ?? '');
-      await expect.poll(async () => posts.length > 0 || (await refused())).toBe(true);
+      // A served date with a segment out is refused; a blank one half typed is sent without it, as
+      // after mount. The form is not read while a sent one is being answered, which WebKit holds up.
+      if (id === 'date' && state.unfinished) await expect(form).toContainText(/complete date/iu);
+      else await expect.poll(() => posts.length).toBe(1);
       return { ...state, sent: posts.length ? sentOf(posts) : 'nothing' };
     };
     const after = await page.context().newPage();
