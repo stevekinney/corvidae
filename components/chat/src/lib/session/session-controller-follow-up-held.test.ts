@@ -1,0 +1,132 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  createHarness,
+  deliveryStatus,
+  isFollowUp,
+  settle,
+} from './session-controller-run-input-test-support.ts';
+
+/**
+ * Rows the host is not ready to send, and rows of turns stopped before the host heard of them
+ * (COR-3678).
+ */
+
+const WORDS = 'Then look up order 4476.';
+
+function heldHarness() {
+  const harness = createHarness({ retractRunInput: async () => 'retracted' });
+  const status = () => deliveryStatus(harness.conversation(), WORDS);
+  const rows = () =>
+    Object.values(harness.conversation().messages).filter((message) => message.content === WORDS)
+      .length;
+  return { harness, status, rows };
+}
+
+describe('a message held until the host is ready', () => {
+  test('is on the page as being sent, and nothing is sent', () => {
+    const { harness, status } = heldHarness();
+
+    const id = harness.controller.holdMessage({ role: 'user', content: WORDS }, [])!;
+
+    expect(status()).toBe('sending');
+    expect(harness.controller.isHeld(id)).toBe(true);
+    expect(harness.turns).toHaveLength(0);
+  });
+
+  test('goes out as a turn of its own, drawn once', async () => {
+    const { harness, rows } = heldHarness();
+    const id = harness.controller.holdMessage({ role: 'user', content: WORDS }, [])!;
+
+    const sent = harness.controller.sendHeld(id);
+    await settle();
+
+    expect(harness.turns).toHaveLength(1);
+    expect(rows()).toBe(1);
+    expect(harness.controller.isHeld(id)).toBe(false);
+    expect(isFollowUp(harness.conversation(), WORDS)).toBe(false);
+    harness.releaseRun();
+    await sent;
+  });
+
+  test('goes to a turn of the person’s that began meanwhile, as input to it', async () => {
+    const { harness, rows } = heldHarness();
+    const id = harness.controller.holdMessage({ role: 'user', content: WORDS }, [])!;
+    const run = harness.startRun();
+    await settle();
+
+    await harness.controller.sendHeld(id);
+
+    expect(harness.calls.map((call) => call.options.messageId)).toEqual([id]);
+    expect(harness.turns).toHaveLength(1);
+    expect(rows()).toBe(1);
+    harness.releaseRun();
+    await run;
+  });
+
+  test('is not sent once removed', async () => {
+    const { harness, rows } = heldHarness();
+    const id = harness.controller.holdMessage({ role: 'user', content: WORDS }, [])!;
+
+    await harness.controller.adapter.removeRunInput!(id);
+    await harness.controller.sendHeld(id);
+
+    expect(rows()).toBe(0);
+    expect(harness.turns).toHaveLength(0);
+  });
+
+  test('reads as not sent once failed, with Retry sending it', async () => {
+    const { harness, status } = heldHarness();
+    const id = harness.controller.holdMessage({ role: 'user', content: WORDS }, [])!;
+
+    harness.controller.failHeld(id);
+    expect(status()).toBe('failed');
+
+    const retried = harness.controller.adapter.retryMessage!(id);
+    await settle();
+    expect(harness.turns).toHaveLength(1);
+    harness.releaseRun();
+    await retried;
+  });
+
+  test('leaves no row once released', () => {
+    const { harness, rows } = heldHarness();
+    const id = harness.controller.holdMessage({ role: 'user', content: WORDS }, [])!;
+
+    harness.controller.releaseHeld(id);
+
+    expect(rows()).toBe(0);
+  });
+});
+
+describe('a turn stopped before the host heard of it', () => {
+  async function stopped() {
+    const page = heldHarness();
+    const run = page.harness.controller.adapter.sendMessage({ role: 'user', content: WORDS }, []);
+    await settle();
+    const id = page.harness
+      .conversation()
+      .ids.find((candidate) => page.harness.conversation().messages[candidate]?.content === WORDS)!;
+    page.harness.controller.markUnsent(id);
+    await page.harness.controller.stop();
+    await run.catch(() => undefined);
+    return { ...page, id };
+  }
+
+  test('reads as not sent, once, with Retry and Remove', async () => {
+    const { harness, status, rows, id } = await stopped();
+
+    expect(status()).toBe('failed');
+    expect(isFollowUp(harness.conversation(), WORDS)).toBe(true);
+    await harness.controller.adapter.removeRunInput!(id);
+    expect(rows()).toBe(0);
+  });
+
+  test('reads as sent when the host took it after all', async () => {
+    const { harness, status, rows, id } = await stopped();
+
+    harness.controller.markSent(id);
+
+    expect(status()).toBeUndefined();
+    expect(rows()).toBe(1);
+  });
+});

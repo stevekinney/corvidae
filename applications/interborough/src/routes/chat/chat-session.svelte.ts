@@ -366,6 +366,8 @@ export class ChatSessionState {
   #historyGeneration = 0;
   /** The rows this page has handed to a run as follow-ups. */
   readonly #followUpIds = new Set<string>();
+  /** The messages a Stop caught before the mount answered their start. */
+  readonly #stoppedOpeners = new Set<string>();
   /** A stale history read waits for the session to become idle, then gets one replacement read. */
   #historyRepairPending = false;
   #historyRepairQueued = false;
@@ -588,21 +590,72 @@ export class ChatSessionState {
         // A deleted chat is not written to: the run would start it again under the same identifier.
         if (options.closed?.() === true) throw new Error(CHAT_COPY.gone.title);
         this.#turnHadAttachments = attachments.length > 0;
-        await this.#attachment;
-        // What a refused resume still owes goes first, so the new message reaches the agent after
-        // it, once, and not as a row of the resume, which the mount never reads.
-        await this.#repeatOwedResume();
-        if (this.#holdsAsAnswer(message)) return;
-        // Waited for only when there is something to read, so that a send with nothing unsettled
-        // reaches the controller as soon as it did.
-        if (options.closed?.() === true) throw new Error(CHAT_COPY.gone.title);
-        const turn = adapter.sendMessage(messageWithAttachments(message, attachments), attachments);
-        this.#activeTurn = turn.catch(() => undefined);
-        return turn;
+        const outgoing = messageWithAttachments(message, attachments);
+        // A rejoin can be slow, fail or never answer: the row is drawn before anything waits for
+        // it, and reads as being sent.
+        const held = this.attaching
+          ? this.controller.holdMessage(outgoing, attachments)
+          : undefined;
+        if (held !== undefined) this.#followUpIds.add(held);
+        // Removed or retried while it waited.
+        const taken = () => held !== undefined && !this.controller.isHeld(held);
+        try {
+          await this.#attachment;
+          if (taken()) return;
+          // What a refused resume still owes goes first, so the new message reaches the agent
+          // after it, once, and not as a row of the resume, which the mount never reads.
+          await this.#repeatOwedResume();
+          if (taken()) return;
+          if (this.#answerWaitsForMore()) {
+            if (held !== undefined) this.controller.releaseHeld(held);
+            if (this.#holdsAsAnswer(message)) return;
+          }
+          // Waited for only when there is something to read, so that a send with nothing
+          // unsettled reaches the controller as soon as it did.
+          if (options.closed?.() === true) throw new Error(CHAT_COPY.gone.title);
+          // A turn that began while this waited would refuse the message, and the composer has
+          // already let go of it: it takes a row, and goes to that turn as input.
+          let row = held !== undefined && this.controller.isHeld(held) ? held : undefined;
+          if (row === undefined && this.streaming) {
+            row = this.controller.holdMessage(outgoing, attachments);
+            if (row !== undefined) this.#followUpIds.add(row);
+          }
+          const turn =
+            row === undefined
+              ? adapter.sendMessage(outgoing, attachments)
+              : this.controller.sendHeld(row);
+          // Input to a turn already going is not a turn: `reconnect` must not wait on it.
+          if (
+            row === undefined ||
+            this.conversation.messages[row]?.metadata[FOLLOW_UP_METADATA_KEY] !== true
+          )
+            this.#activeTurn = turn.catch(() => undefined);
+          await turn;
+        } catch (error) {
+          if (held !== undefined) this.controller.failHeld(held);
+          throw error;
+        }
       },
+      ...(adapter.removeRunInput === undefined
+        ? {}
+        : {
+            removeRunInput: async (messageId: string) => {
+              // A start whose answer was lost may be in the thread: that row is not removed.
+              if (this.#stoppedOpeners.has(messageId)) {
+                const ids = await this.#wiring
+                  .storedIds(this.sessionId, this.#abort.signal)
+                  .catch((): readonly string[] => []);
+                if (ids.includes(messageId)) return this.controller.markSent(messageId);
+              }
+              await adapter.removeRunInput?.(messageId);
+            },
+          }),
       stopGenerating: async (...input: Parameters<NonNullable<typeof adapter.stopGenerating>>) => {
         if (!this.streaming && this.reconnectAttempt > 0) return this.#stopWhileReconnecting();
-        if (this.streaming) this.stopping = true;
+        if (this.streaming) {
+          this.stopping = true;
+          this.#cutUnansweredStart();
+        }
         await adapter.stopGenerating?.(...input);
       },
       ...(adapter.sendRunInput === undefined
@@ -772,6 +825,28 @@ export class ChatSessionState {
     return true;
   }
 
+  #answerWaitsForMore(): boolean {
+    const waiting = this.humanRequests.length;
+    if (this.streaming || waiting === 0) return false;
+    return waiting > 1 || this.approvals.length > 0;
+  }
+
+  /**
+   * A Stop before the mount answered a message's start. The message is not sent unless the mount
+   * turns out to have taken it, so it reads as not sent until then.
+   */
+  #cutUnansweredStart(): void {
+    const cut = this.#wiring.cutStart();
+    if (cut === undefined) return;
+    this.#followUpIds.add(cut.opener);
+    this.#stoppedOpeners.add(cut.opener);
+    this.controller.markUnsent(cut.opener);
+    void cut.went.then((went) => {
+      if (went && !this.#abort.signal.aborted) this.controller.markSent(cut.opener);
+      return undefined;
+    });
+  }
+
   /**
    * Holds `message` as the answer to the next question when it cannot be the last thing a resume
    * waits for: another question still waits, or a tool approval does. The row is put in the
@@ -779,9 +854,7 @@ export class ChatSessionState {
    * and the wiring finds the answer in it.
    */
   #holdsAsAnswer(message: MessageInput): boolean {
-    const waiting = this.humanRequests.length;
-    if (this.streaming || waiting === 0) return false;
-    if (waiting === 1 && this.approvals.length === 0) return false;
+    if (!this.#answerWaitsForMore()) return false;
     const next = appendMessages(this.conversation, message);
     const rowId = next.ids.at(-1);
     if (rowId === undefined) return false;

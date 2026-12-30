@@ -343,6 +343,11 @@ export type ChatRunWiring = {
    * Rejects when the thread cannot be read.
    */
   storedIds(threadId: string, signal?: AbortSignal): Promise<readonly string[]>;
+  /**
+   * For a Stop: the message whose start the mount has not answered, if there is one. A start not
+   * yet issued is never issued. `went` settles to whether the mount took one that was.
+   */
+  cutStart(): { readonly opener: string; readonly went: Promise<boolean> } | undefined;
   /** Drops an attach that was opened and never read. */
   discardAttach(): Promise<void>;
   /**
@@ -1125,6 +1130,16 @@ type FirstEventGate = {
   dispose(): void;
 };
 
+type UnansweredStart = {
+  readonly opener: string;
+  issued: boolean;
+  /** Stopped before it was answered. */
+  cut: boolean;
+  answered: boolean;
+  /** Settles to whether the mount took it. */
+  readonly went: PromiseWithResolvers<boolean>;
+};
+
 export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWiring {
   const send = options.fetch ?? fetch;
   /** The interrupts the latest run ended on, read from its raw events. */
@@ -1140,8 +1155,10 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
   >();
   /** The start the mount has not answered, so a retry of the same request is the same run. */
   let unanswered: { readonly fingerprint: string; readonly runId: string } | undefined;
+  /** The newest start of a message of the person's that the mount has not answered. */
+  let unansweredStart: UnansweredStart | undefined;
   let attached: AsyncGenerator<unknown> | undefined;
-  /** The rows the page and the thread held when that stream was opened. */
+  /** The rows that stood as sent, on the page or in the thread, when that stream was opened. */
   let attachedOver: ReadonlySet<string> = new Set();
   /** Ends the read of the attached run, so that a Stop need not wait for the run's next event. */
   let attachedReader = new AbortController();
@@ -1597,11 +1614,30 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     events: AsyncIterable<unknown>,
     sent: readonly ResumeEntry[],
     opener: string | undefined,
+    start: UnansweredStart | undefined,
+  ): AsyncGenerator<unknown> {
+    try {
+      yield* answeredBy(events, sent, opener, start);
+    } finally {
+      // Ended with no answer: the mount took nothing that is known of.
+      start?.went.resolve(false);
+    }
+  }
+
+  async function* answeredBy(
+    events: AsyncIterable<unknown>,
+    sent: readonly ResumeEntry[],
+    opener: string | undefined,
+    start: UnansweredStart | undefined,
   ): AsyncGenerator<unknown> {
     let answered = false;
     for await (const event of events) {
       if (!answered) {
         answered = true;
+        if (start !== undefined) {
+          start.answered = true;
+          start.went.resolve(refusalOf(event, sent.length > 0) === undefined);
+        }
         const refused = refusalOf(event, sent.length > 0);
         if (refused !== undefined)
           // A row a start of this page was admitted with is known to be in the thread, so a
@@ -1630,21 +1666,44 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     /** Whether nothing is sent, because an interrupt the run waits on is still unanswered. */
     readonly held: boolean;
   } {
+    unansweredStart = undefined;
     const conversation = withoutHiddenRows(request.conversation);
     const resume = resumeFor(conversation);
     if (resume.incomplete) {
       return { events: (async function* () {})(), answerRowIds: resume.answerRowIds, held: true };
     }
     const input = runInput(conversation, resume, request.attachments);
+    const last = request.conversation.messages[request.conversation.ids.at(-1) ?? ''];
+    const opener = input.messages.at(-1)?.id;
+    // A message of the person's that no start has been admitted with: a Stop can catch it unsent.
+    const start: UnansweredStart | undefined =
+      opener !== undefined &&
+      last?.role === 'user' &&
+      !last.hidden &&
+      resume.entries.length === 0 &&
+      !admitted.has(opener)
+        ? {
+            opener,
+            issued: false,
+            cut: false,
+            answered: false,
+            went: Promise.withResolvers<boolean>(),
+          }
+        : undefined;
+    unansweredStart = start;
     const events = untilAnswered(
       readEvents(
-        () =>
-          send(`${AG_UI_PATH}/agents/${encodeURIComponent(options.agentName())}/run`, {
+        () => {
+          // A Stop wins over a start about to leave.
+          if (start?.cut === true) throw new DOMException('Stopped', 'AbortError');
+          if (start !== undefined) start.issued = true;
+          return send(`${AG_UI_PATH}/agents/${encodeURIComponent(options.agentName())}/run`, {
             method: 'POST',
             headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
             body: JSON.stringify(input),
             signal: gate.signal,
-          }),
+          });
+        },
         {
           onCursor: (cursor) => {
             if (!gate.signal.aborted) lastAttachCursor = cursor;
@@ -1655,7 +1714,8 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
         },
       ),
       resume.entries,
-      input.messages.at(-1)?.id,
+      opener,
+      start,
     );
     return { events, answerRowIds: resume.answerRowIds, held: false };
   }
@@ -1683,8 +1743,8 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     refusal = undefined;
     const last = request.conversation.messages[request.conversation.ids.at(-1) ?? ''];
     // A stream an attach opened and no turn read is for the turn that joins it. A message written
-    // since, which finds it left over, starts a run of its own: answered by that stream, it would
-    // never reach the Bureau.
+    // since, or one not yet sent then, which finds it left over, starts a run of its own: answered
+    // by that stream, it would never reach the Bureau.
     const written = last?.role === 'user' && !last.hidden && !attachedOver.has(last.id);
     const attachedStream = written ? undefined : attached;
     // What was read and is not taken here is not on the page, so the next attach reads the snapshot.
@@ -1766,6 +1826,17 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       attachedReader = reader;
       if (signal?.aborted) reader.abort(signal.reason);
       signal?.addEventListener('abort', () => reader.abort(signal.reason), { once: true });
+      // A row written while this read is out was written after it, whatever the answer holds.
+      const before = options.conversation().ids;
+      const unsent = new Set(
+        before.filter((id) => {
+          const metadata = options.conversation().messages[id]?.metadata;
+          return (
+            metadata?.[FOLLOW_UP_METADATA_KEY] === true ||
+            metadata?.['_deliveryStatus'] !== undefined
+          );
+        }),
+      );
       const events = readEvents(
         () =>
           send(`${AG_UI_PATH}/threads/${encodeURIComponent(threadId)}/run`, {
@@ -1855,7 +1926,11 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       } else {
         restored = options.conversation();
       }
-      attachedOver = new Set([...options.conversation().ids, ...(restored?.ids ?? [])]);
+      // A rejoin from a cursor answers with the page's own rows, those written since among them.
+      const since = new Set(options.conversation().ids.filter((id) => !before.includes(id)));
+      attachedOver = new Set(
+        [...before, ...restored.ids].filter((id) => !since.has(id) && !unsent.has(id)),
+      );
       attached = (async function* () {
         try {
           for (const event of opened) {
@@ -1871,6 +1946,14 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
         }
       })();
       return restored;
+    },
+    cutStart() {
+      const start = unansweredStart;
+      if (start === undefined || start.answered) return undefined;
+      unansweredStart = undefined;
+      start.cut = true;
+      if (!start.issued) start.went.resolve(false);
+      return { opener: start.opener, went: start.went.promise };
     },
     async storedIds(threadId, signal) {
       const messages = await getThreadMessages(threadId, {

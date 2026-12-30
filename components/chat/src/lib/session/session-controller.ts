@@ -234,6 +234,9 @@ export function createChatSessionController(
   };
   const assertNoPendingApprovals = (): void => {
     assertActive();
+    assertNoApprovalWaits();
+  };
+  const assertNoApprovalWaits = (): void => {
     rebuildApprovalState(
       options.getConversation(),
       toolOwners,
@@ -333,6 +336,27 @@ export function createChatSessionController(
     // routed it here because its view of the run was a moment out of date.
     if (!hasRunInProgress()) return sendMessage(message, attachments);
     await followUps.send(conversationId, message, attachments);
+  };
+  const holdMessage = (
+    message: MessageInput,
+    attachments: ChatAttachment[],
+  ): string | undefined => {
+    assertNotDisposed();
+    return followUps.hold(options.getConversation().id, message, attachments);
+  };
+  const sendHeld = async (messageId: string): Promise<void> => {
+    if (!followUps.isHeld(messageId)) return;
+    assertNotDisposed();
+    const opener = lifecycle.activeUserMessageId;
+    // A turn of the person's own that began meanwhile takes this as input. A hidden turn, the
+    // one that reads a run the page rejoined, is superseded as any new message supersedes it.
+    // A hidden turn's row may be gone already, replaced by what it read.
+    const row =
+      opener === undefined ? undefined : getOwn(options.getConversation().messages, opener);
+    const running = lifecycle.running && row !== undefined && !row.hidden;
+    if (running && options.sendRunInput) return followUps.resend(messageId);
+    assertNoApprovalWaits();
+    await runFollowUpAsTurn(messageId);
   };
   const retryFollowUp = async (messageId: string): Promise<void> => {
     const row = getOwn(options.getConversation().messages, messageId);
@@ -535,6 +559,21 @@ export function createChatSessionController(
     },
     markFollowUpsStored: (messageIds, threadIds) => {
       if (!lifecycle.disposed) followUps.stored(messageIds, threadIds);
+    },
+    holdMessage,
+    sendHeld,
+    isHeld: followUps.isHeld,
+    failHeld: (messageId) => {
+      if (!lifecycle.disposed) followUps.failHeld(messageId);
+    },
+    releaseHeld: (messageId) => {
+      if (!lifecycle.disposed) followUps.releaseHeld(messageId);
+    },
+    markUnsent: (messageId) => {
+      if (!lifecycle.disposed) followUps.unsent(messageId);
+    },
+    markSent: (messageId) => {
+      if (!lifecycle.disposed) followUps.sent(messageId);
     },
     invalidate,
     dispose: () => {

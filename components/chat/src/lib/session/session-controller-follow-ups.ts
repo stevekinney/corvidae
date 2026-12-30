@@ -34,9 +34,11 @@ type FollowUp = {
    * or the host said its run took it, `cancelled` was accepted but its run
    * ended without delivering it, and waits to be sent as an ordinary turn,
    * `failed` was rejected, refused or lost to a stop, `promoted` became an
-   * ordinary turn, and `removed` was taken back by the person.
+   * ordinary turn, `held` waits for the host to say it may go, and `removed`
+   * was taken back by the person.
    */
   state:
+    | 'held'
     | 'queued'
     | 'handed'
     | 'acknowledged'
@@ -311,7 +313,81 @@ export function createFollowUpQueue({
     return record.settled.promise;
   };
 
+  const track = (
+    id: string,
+    conversationId: string,
+    input: MessageInput,
+    attachments: ChatAttachment[],
+    state: FollowUp['state'],
+  ): FollowUp => {
+    const record: FollowUp = {
+      id,
+      conversationId,
+      input,
+      attachments: [...attachments],
+      epoch,
+      sequence: (nextSequence += 1),
+      state,
+      settled: Promise.withResolvers<void>(),
+    };
+    records.set(id, record);
+    return record;
+  };
+  /** Appends a row marked as a follow-up still being sent. */
+  const appendPending = (
+    input: MessageInput,
+    attachments: ChatAttachment[],
+  ): string | undefined => {
+    const appended = appendMessages(options.getConversation(), input, ownRowEnvironment(options));
+    const id = appended.ids.at(-1);
+    if (!id) return undefined;
+    messageAttachments.set(id, [...attachments]);
+    update(markMessageDeliveryPending(markMessageFollowUp(appended, id), id));
+    return id;
+  };
+
   return {
+    /** Appends the row of a message that is not sent yet, and hands it to no one. */
+    hold(
+      conversationId: string,
+      input: MessageInput,
+      attachments: ChatAttachment[],
+    ): string | undefined {
+      const id = appendPending(input, attachments);
+      if (id !== undefined) track(id, conversationId, input, attachments, 'held');
+      return id;
+    },
+    /** Whether a held row still waits: it was not removed, retried or failed. */
+    isHeld: (messageId: string): boolean => records.get(messageId)?.state === 'held',
+    /** Marks a held row not sent. */
+    failHeld(messageId: string): void {
+      const record = records.get(messageId);
+      if (record?.state === 'held') markFailed(record);
+    },
+    /** Takes a held row out, for a message that goes out as something other than itself. */
+    releaseHeld(messageId: string): void {
+      const record = records.get(messageId);
+      if (record?.state === 'held') drop(record);
+    },
+    /** Takes over the row of a turn that may never go out, as a follow-up that was not sent. */
+    unsent(messageId: string): void {
+      const row = getOwn(options.getConversation().messages, messageId);
+      if (row === undefined) return;
+      const record = track(
+        messageId,
+        options.getConversation().id,
+        { role: 'user', content: typeof row.content === 'string' ? row.content : [...row.content] },
+        messageAttachments.get(messageId) ?? [],
+        'failed',
+      );
+      update(markMessageFollowUp(options.getConversation(), messageId));
+      markFailed(record);
+    },
+    /** A row taken over as not sent did go out. It keeps its place. */
+    sent(messageId: string): void {
+      const record = records.get(messageId);
+      if (record?.state === 'failed' && isLive(record)) markDelivered(record);
+    },
     /** Appends a follow-up row to the transcript and queues it for the hook. */
     send(
       conversationId: string,
@@ -319,23 +395,9 @@ export function createFollowUpQueue({
       attachments: ChatAttachment[],
     ): Promise<void> | undefined {
       // No `startSubmission`: that would retire the very run the input is for.
-      const appended = appendMessages(options.getConversation(), input, ownRowEnvironment(options));
-      const id = appended.ids.at(-1);
-      if (!id) return undefined;
-      messageAttachments.set(id, [...attachments]);
-      update(markMessageDeliveryPending(markMessageFollowUp(appended, id), id));
-      const record: FollowUp = {
-        id,
-        conversationId,
-        input,
-        attachments: [...attachments],
-        epoch,
-        sequence: (nextSequence += 1),
-        state: 'queued',
-        settled: Promise.withResolvers<void>(),
-      };
-      records.set(id, record);
-      return submit(record);
+      const id = appendPending(input, attachments);
+      if (id === undefined) return undefined;
+      return submit(track(id, conversationId, input, attachments, 'queued'));
     },
     /** Whether a row is a follow-up this controller is still tracking. */
     has: (messageId: string): boolean => records.has(messageId),

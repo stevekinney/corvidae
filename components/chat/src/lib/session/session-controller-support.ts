@@ -352,6 +352,30 @@ export type ChatSessionController = {
    */
   markFollowUpsStored: (messageIds: Iterable<string>, threadIds: readonly string[]) => void;
   /**
+   * Appends the row of a message the host is not ready to send, shown as being
+   * sent, and returns its identifier. Nothing is sent until `sendHeld`. The
+   * person may remove it meanwhile.
+   */
+  holdMessage: (message: MessageInput, attachments: ChatAttachment[]) => string | undefined;
+  /**
+   * Sends a held row as a turn of its own, or, if a turn of the person's is
+   * running by now, as input to it. Does nothing for a row no longer held.
+   */
+  sendHeld: (messageId: string) => Promise<void>;
+  /** Whether a row is still held: not removed, sent, or marked not sent. */
+  isHeld: (messageId: string) => boolean;
+  /** Marks a held row not sent, with Retry and Remove. */
+  failHeld: (messageId: string) => void;
+  /** Takes a held row out, for a message that goes out as something else, such as an answer. */
+  releaseHeld: (messageId: string) => void;
+  /**
+   * Marks the row of a turn that was stopped before the host heard of it as not
+   * sent, with Retry and Remove.
+   */
+  markUnsent: (messageId: string) => void;
+  /** The host took a row marked by `markUnsent` after all: it reads as sent, where it is. */
+  markSent: (messageId: string) => void;
+  /**
    * Retires every outstanding token and aborts work in flight.
    *
    * The host calls this when something it owns — a navigation, a surface

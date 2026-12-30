@@ -2993,3 +2993,53 @@ describe('the row a refused start was to open its turn with (COR-3678)', () => {
     expect(openers).toEqual([undefined, undefined]);
   });
 });
+
+describe('a Stop before the mount answers a start (COR-3678)', () => {
+  const asked = () => appendUserMessage(empty(), 'Refund it');
+
+  test('never issues a start that has not left', async () => {
+    const conversation = asked();
+    const { wiring, sent } = wiringOver([stream([started(), finished()])], () => conversation);
+    const events = (await wiring.transport(
+      request(conversation),
+    )) as AsyncIterable<ChatStreamEvent>;
+
+    const cut = wiring.cutStart();
+    await Array.fromAsync(events).catch(() => undefined);
+
+    expect(cut?.opener).toBe(conversation.ids.at(-1));
+    expect(await cut?.went).toBe(false);
+    expect(sent).toEqual([]);
+  });
+
+  test.each([
+    ['taken', () => stream([started(), finished()]), true],
+    ['refused', () => stream([{ type: 'RUN_ERROR', code: 'THREAD_BUSY', message: 'No.' }]), false],
+    ['unanswered', () => new Response('', { status: 503 }), false],
+  ] as const)('says whether the mount took one that had: %s', async (_name, answer, went) => {
+    const conversation = asked();
+    let cut: ReturnType<ReturnType<typeof createChatRunWiring>['cutStart']>;
+    const { wiring } = wiringOver(
+      [
+        () => {
+          cut = wiring.cutStart();
+          return answer();
+        },
+      ],
+      () => conversation,
+    );
+
+    await frames(wiring, conversation).catch(() => undefined);
+
+    expect(await cut?.went).toBe(went);
+  });
+
+  test('has nothing to cut once the start is answered', async () => {
+    const conversation = asked();
+    const { wiring } = wiringOver([stream([started(), finished()])], () => conversation);
+
+    await frames(wiring, conversation);
+
+    expect(wiring.cutStart()).toBeUndefined();
+  });
+});
