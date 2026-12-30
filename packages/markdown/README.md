@@ -75,8 +75,18 @@ import { renderMarkdown } from '@lostgradient/markdown';
 
 console.log(renderMarkdown('<div>Buy milk</div>', { rawHtml: 'words' }).html); // <p>Buy milk</p>
 console.log(renderMarkdown('<div>Buy milk</div>', { rawHtml: 'source' }).html);
-// <p>&lt;div>Buy milk&lt;/div></p>
+// <p class="raw-html">&lt;div>Buy milk&lt;/div></p>
 ```
+
+A piece of HTML that stands on its own, outside a sentence, is in a paragraph with the class `raw-html`. Ordinary paragraph styles show its lines as one; keep them apart with:
+
+```css
+.raw-html {
+  white-space: pre-wrap;
+}
+```
+
+Two places have no such paragraph: HTML inside a sentence, and an item of a tight list, where the text is directly in the `<li>`.
 
 Under `'source'` every piece of raw HTML is shown as typed, comments, `<script>` and `<style>` included, and Markdown between two inline tags still renders: `<b>**x**</b>` shows the tags around a bold x. A line break inside a piece of HTML is a newline in the output, with no element added. The text is what CommonMark reads as the HTML, so it leaves out the markers and indent of a quote or list around it, and the indent of a paragraph's continuation lines.
 

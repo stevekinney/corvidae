@@ -64,10 +64,6 @@ Add `@lostgradient/editor` as a dependency. The Editor package owns the Milkdown
 
 `value` is the Markdown source and is bindable. Rich-text edits produce Markdown, and setting `value` renders it formatted. A `value` the person has not edited is left exactly as it was given. Once they edit, the editor writes Markdown in its own spelling (for example `*` for new italics and bullet list items), and the change reaches `value` shortly after they stop typing.
 
-### Empty lines
-
-An edited value writes no empty paragraph, never as a `<br />` line, and starts and ends with no newline: two paragraphs with an empty line between them read `one\n\ntwo`. A list item or quote with nothing in it is left out. A list item with no words of its own but a list under it keeps its bare marker, and the nested list stays under it (`* * nested`). This changes only what is written: the empty lines stay in the surface, with the caret and undo as before. A `<br />` typed as characters, or inside a block of code, is kept. A stored `<br />` on a line of its own loads as an empty line, so the next edit leaves it out.
-
 Pass `name` and the Markdown submits with a native form under that name, through a hidden input, so it behaves as a `textarea` does:
 
 - A form saved without touching the field submits `value` byte for byte.
@@ -82,9 +78,13 @@ A `required` field that is empty blocks its form: `checkValidity()` returns `fal
 
 Inside a `FormField` the field reads its label, description, error, `required` and `disabled` state from the surrounding field, the same way `Textarea` does. Clicking the label focuses the surface.
 
+### Empty lines
+
+An edited value writes no empty paragraph, never as a `<br />` line, and starts and ends with no newline: two paragraphs with an empty line between them read `one\n\ntwo`. A list item or quote with nothing in it is left out. A list item with no words of its own but a list under it keeps its bare marker, and the nested list stays under it (`* * nested`). This changes only what is written: the empty lines stay in the surface, with the caret and undo as before. A `<br />` typed as characters, or inside a block of code, is kept. A stored `<br />` on a line of its own loads as an empty line, so the next edit leaves it out.
+
 ## Keys
 
-One Escape in the surface closes a `Modal` or another dialog around the field. While a link panel, the "More formatting" panel or the "Block type" menu is open, that press closes only it. A `Modal` with `dismissOnEscape={false}` stays open.
+One Escape in the surface closes a `Modal` or another dialog around the field. While a link panel, the "More formatting" panel or the "Block type" menu is open, that press closes only it. A visible tooltip, such as a toolbar button's, takes the first Escape itself, so what is behind it closes on the next. A `Modal` with `dismissOnEscape={false}` stays open.
 
 `onBeforeKeyDown` is offered every key in the surface first. Return `true` to take the key, and the editor ignores it and prevents its default action. A form submits from the field with Control or Command and Enter like this:
 

@@ -233,7 +233,10 @@ function replacementFor(
 ): Html | Paragraph | Text | null {
   if (mode === 'source') {
     const source: Html = { type: 'html', value: written(node).replace(/\r\n?/g, '\n') };
-    return BLOCK_PARENTS.has(parent.type) ? { type: 'paragraph', children: [source] } : source;
+    if (!BLOCK_PARENTS.has(parent.type)) return source;
+    // The class lets a page keep the lines apart, with `white-space: pre-wrap`.
+    const data = { hProperties: { className: ['raw-html'] } };
+    return { type: 'paragraph', data, children: [source] };
   }
   // Anything else, `drop` and an unknown value alike, removes the node.
   if (mode !== 'words') return null;
