@@ -231,7 +231,8 @@ describe('an answer remembered for the rest of a chat', () => {
       payload: 'and this too',
       startedBy: 'api-key' as const,
     };
-    expect((await bureau.contexts.input(task.contextId, fromKey)).outcome).toBe('admitted');
+    const admitted = await bureau.contexts.input(task.contextId, fromKey);
+    expect(admitted.outcome).toBe('admitted');
     expect(await turn.input.claimInput()).toEqual(['and this too']);
     expect(await turn.input.approvals.mayRemember?.()).toBe(false);
     turn.finish();

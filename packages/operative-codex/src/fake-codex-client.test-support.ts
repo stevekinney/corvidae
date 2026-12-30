@@ -106,7 +106,7 @@ export interface FakeClient extends CodexClientPort {
   /** Asks the approval a file change needs. */
   askFileChange(
     requestId: string | number,
-    request?: { reason?: string | null },
+    request?: { reason?: string | null; grantRoot?: string | null },
     fileChange?: ApprovalContext['fileChange'],
   ): Promise<unknown>;
   interruptBehavior: InterruptBehavior;
