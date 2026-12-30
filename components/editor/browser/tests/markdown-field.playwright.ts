@@ -809,8 +809,8 @@ test('with the caret back in the surface, Escape still closes only the link pane
 
 test('Escape closes the formatting panel first, then the Modal', async ({ componentPage }) => {
   const page = await openSheet(componentPage, 320);
-  const more = sheet(page).getByRole('button', { name: 'More formatting' });
-  await more.click();
+  // Opened by keyboard, so every browser draws the focus, and its tooltip, where it lands.
+  await sheet(page).getByRole('button', { name: 'More formatting' }).press('Enter');
   const panel = page.getByRole('group', { name: 'Additional formatting' });
   await expect(panel).toBeVisible();
   // Focus lands on the first button, so its tooltip is the top layer and takes the first press.
