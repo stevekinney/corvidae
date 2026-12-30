@@ -414,15 +414,11 @@ test.describe('through hydration', () => {
         const note = page.locator('[data-cinder-tool-call-id="note-1"]');
         await press(note.locator('.chat-tool-call-row'));
         await expectDrawn(note.locator('.chat-tool-call-details'), true);
-        const header = fold(page, 'run').trigger;
-        const read = await place(note.locator('.chat-tool-call-row'));
-        const headed = await place(header);
         await change(page, 'add', 'note-2', 'success', 'send_note');
+        // Where the reader is now is the chat's resting end, so it follows the new call: what
+        // must hold is that the opened call keeps its own row, open.
         await expectDrawn(note.locator('.chat-tool-call-details'), true);
-        // As above: nothing but the header's own height may move what is being read.
-        const [x, y, ...size] = await place(note.locator('.chat-tool-call-row'));
-        expect([x, ...size]).toEqual([read[0], read[2], read[3]]);
-        expect([0, (await place(header))[3]! - headed[3]!]).toContain(y! - read[1]!);
+        await expect(page.locator('[data-cinder-tool-call-id="note-2"]')).toBeVisible();
         expect(server.warnings).toEqual([]);
       } finally {
         await server.context.close();
