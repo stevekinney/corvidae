@@ -331,7 +331,7 @@ export interface HookCallOptions {
 }
 
 /** What `hooks.retryDelivery` takes beyond the hook and the delivery. */
-export interface HookRetryOptions extends HookCallOptions {
+interface HookRetryOptions extends HookCallOptions {
   /**
    * How the retry is made, when a person does not make it ({@link RunStarter}). A workflow the
    * delivery starts begins so.

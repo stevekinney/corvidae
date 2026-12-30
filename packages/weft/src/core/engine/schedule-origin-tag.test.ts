@@ -6,6 +6,7 @@
  * that commit leaves the run tagged.
  */
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import type { Engine } from '../engine.ts';
@@ -209,7 +210,8 @@ describe('the origin:schedule tag', () => {
     engine = opened;
     await opened.schedule('report', null, '0 9 * * *', { id: 'refused' });
 
-    await expect(opened.triggerSchedule('refused', { tags: [''] })).rejects.toThrow('options.tags');
+    const asked = opened.triggerSchedule('refused', { tags: [''] });
+    expect(await throwingRejectionOf(asked)).toThrow('options.tags');
     expect(await scheduleOriginRunIds(opened)).toEqual([]);
   });
 
