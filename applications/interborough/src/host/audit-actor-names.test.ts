@@ -56,4 +56,67 @@ describe('who the audit log names on a host with members (COR-3681)', () => {
       'agent:made-by-other-admin': { kind: 'self' },
     });
   });
+
+  test('what an agent’s tools did to a workflow reads as that agent to both', async () => {
+    /** The one tool call the next run makes. */
+    let planned: { name: string; arguments: Record<string, unknown> } | undefined;
+    const workspace = await sharedWorkspace(
+      {
+        'agents/scribe.md':
+          '---\nname: scribe\nmodel: anthropic/sonnet\ntools: [bureau:workflows-create, bureau:workflows-pause]\napprovals: { bureau:workflows-create: never, bureau:workflows-pause: never }\n---\nWrite.\n',
+      },
+      {
+        deploymentSecrets: { 'anthropic-api-key': 'not-a-real-key' },
+        options: {
+          resolveProviderGenerate: () => async () => {
+            const call = planned;
+            planned = undefined;
+            return call === undefined
+              ? { content: 'done', toolCalls: [] }
+              : { content: '', toolCalls: [{ id: crypto.randomUUID(), ...call }] };
+          },
+        },
+      },
+    );
+    const run = async (name: string, args: Record<string, unknown>) => {
+      planned = { name, arguments: args };
+      const handle = await workspace.host.bureau.tasks.start('scribe', 'go', {
+        principal: 'team:other-admin',
+      });
+      await handle.result();
+      return `agent-run:${handle.id}`;
+    };
+
+    const created = await run('bureau__workflows-create', {
+      name: 'Digest',
+      trigger: { kind: 'schedule', spec: '1h' },
+      steps: [{ kind: 'activity', handler: 'agent', input: { agent: 'open', message: 'Write' } }],
+    });
+    const paused = await run('bureau__workflows-pause', {
+      id: 'digest',
+      expectedHash: workspace.host.bureau.workflows!.list()[0]!.hash,
+    });
+
+    for (const reader of ['admin', 'other-admin']) {
+      const answered = await workspace.call(reader, 'POST', '/bureau/jsonrpc', {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'bureau.audit.query',
+        params: { runId: 'workflow:digest' },
+      });
+      const { result } = JSON.parse(answered.text) as {
+        result: { records: { type: string; principal: string; actedBy?: object }[] };
+      };
+      expect(
+        result.records.map(({ type, principal, actedBy }) => ({ type, principal, actedBy })),
+      ).toEqual([
+        {
+          type: 'workflow.created',
+          principal: created,
+          actedBy: { kind: 'agent', name: 'scribe' },
+        },
+        { type: 'workflow.paused', principal: paused, actedBy: { kind: 'agent', name: 'scribe' } },
+      ]);
+    }
+  });
 });
