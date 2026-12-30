@@ -771,7 +771,9 @@ export function createWorkerModelSteps() {
       return {
         ...responseOf(ended, input.claim.billingIntent),
         // The agreed input has no field for it.
-        ...(context.maximumTokens === undefined ? {} : { droppedParameters: ['maximumTokens'] }),
+        ...(context.maximumTokens === undefined
+          ? {}
+          : { metadata: { droppedParameters: ['maximumTokens'] } }),
       };
     } catch (error) {
       if (error instanceof WorkerModelStepError) await endWithStep(host, id);

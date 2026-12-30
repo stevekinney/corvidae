@@ -474,7 +474,7 @@ describe('each check before a step is sent', () => {
     let cap: number | undefined = 64;
     world.around(async (context, step) => {
       const answer = await step({ ...context, maximumTokens: cap });
-      answers.push(answer.droppedParameters);
+      answers.push(answer.metadata?.['droppedParameters']);
       return answer;
     });
     await world.ending(await world.ask('With a cap?'));
