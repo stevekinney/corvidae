@@ -302,10 +302,14 @@ for (const javaScriptEnabled of [false, true]) {
           const button = document.body.appendChild(document.createElement('button'));
           const expected = getComputedStyle(button).color;
           button.remove();
-          return summaries
-            .flatMap((summary) => [summary, ...summary.querySelectorAll('*')])
-            .filter((element) => getComputedStyle(element).color !== expected)
-            .map((element) => element.getAttribute('class') ?? element.tagName);
+          return (
+            summaries
+              .flatMap((summary) => [summary, ...summary.querySelectorAll('*')])
+              // Forced colors leave an icon its own color, in a button as here.
+              .filter((element) => element.closest('svg') === null)
+              .filter((element) => getComputedStyle(element).color !== expected)
+              .map((element) => element.getAttribute('class') ?? element.tagName)
+          );
         });
       expect(unlike).toEqual([]);
     });
