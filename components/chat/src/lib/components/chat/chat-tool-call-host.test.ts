@@ -157,9 +157,9 @@ describe('Chat — what the host says of a call', () => {
     await tick();
     const row = container.querySelector<HTMLElement>('[data-cinder-tool-call-row="call-1"]')!;
 
-    // A button with no `<details>` around it: an ordinary row is a `<summary>` in one.
+    // A button with no fold of its own: an ordinary row is a fold's `<summary>`.
     expect(row.tagName).toBe('BUTTON');
-    expect(row.closest('details')).toBeNull();
+    expect(row.closest('.chat-tool-call-fold')).toBeNull();
     expect(row.getAttribute('aria-pressed')).toBe('false');
     await fireEvent.click(row);
     expect(inspected).toEqual(['call-1']);
