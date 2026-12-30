@@ -346,6 +346,20 @@ export function createFollowUpQueue({
     return id;
   };
 
+  /** The record of a turn's own row that reads as not sent, which the queue never held. */
+  const adoptFailedTurn = (messageId: string): FollowUp | undefined => {
+    const row = getOwn(options.getConversation().messages, messageId);
+    if (row?.role !== 'user' || row.hidden || row.metadata['_deliveryStatus'] !== 'failed')
+      return undefined;
+    return track(
+      messageId,
+      options.getConversation().id,
+      { role: 'user', content: typeof row.content === 'string' ? row.content : [...row.content] },
+      messageAttachments.get(messageId) ?? [],
+      'failed',
+    );
+  };
+
   return {
     /** Appends the row of a message that is not sent yet, and hands it to no one. */
     hold(
@@ -468,7 +482,7 @@ export function createFollowUpQueue({
      * fails, leaving the row queued.
      */
     remove(messageId: string): Promise<void> {
-      const record = records.get(messageId);
+      const record = records.get(messageId) ?? adoptFailedTurn(messageId);
       if (record === undefined || record.state === 'delivered' || record.state === 'promoted')
         return Promise.reject(new Error('This follow-up was already sent'));
       // Whether the person pressed Remove on a row that already read as not sent.

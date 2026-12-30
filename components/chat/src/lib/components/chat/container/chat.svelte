@@ -2408,6 +2408,41 @@
     if (followUp !== undefined) returnToComposer([followUp]);
   }
 
+  // Messages the person removed as not sent that turned out to have been sent. The row says so.
+  let foundSentIds = $state(new Set<string>());
+
+  /**
+   * Remove on a message of the transcript. On one that reads "Not sent", once the removal settles,
+   * the person is told what became of it: the row is gone and focus moves to the next message not
+   * sent, or else to the composer; or the message had been sent, and its row says so.
+   */
+  async function removeFromTranscript(messageId: string): Promise<void> {
+    const unsent = messages
+      .filter((message) => message.metadata['_deliveryStatus'] === 'failed')
+      .map((message) => message.id);
+    const position = unsent.indexOf(messageId);
+    await commandActions.handleRemoveQueued(messageId);
+    if (position === -1) return;
+    await tick();
+    const row = messages.find((message) => message.id === messageId);
+    if (row === undefined) {
+      announcements.announce('Message removed');
+      const next = unsent[position + 1];
+      const icon =
+        next === undefined
+          ? undefined
+          : viewport
+              ?.querySelector(`article[data-message-id="${CSS.escape(next)}"]`)
+              ?.closest('.chat-message-wrapper')
+              ?.querySelector<HTMLElement>('.chat-message-not-sent-icon');
+      if (icon) icon.focus();
+      else inputRef?.focus();
+    } else if (row.metadata['_deliveryStatus'] !== 'failed') {
+      announcements.announce('This message was already sent');
+      foundSentIds = new Set(foundSentIds).add(messageId);
+    }
+  }
+
   function removeQueuedFollowUp(followUpId: string): void {
     if (followUps.take(followUpId) === undefined) return;
     announcements.announce('Queued follow-up removed');
@@ -3060,9 +3095,11 @@
               : 'whole'}
           {notSent}
           onRemoveQueued={commandActions.canRemoveQueued &&
-          !commandActions.removingMessageIds.has(message.id)
-            ? commandActions.handleRemoveQueued
+          (message.metadata['_deliveryStatus'] === 'failed' ||
+            !commandActions.removingMessageIds.has(message.id))
+            ? removeFromTranscript
             : undefined}
+          foundSent={foundSentIds.has(message.id)}
           {noteAction}
           onEdit={allowEditing && canEdit ? handleEdit : undefined}
           onQuote={allowQuote ? handleQuote : undefined}

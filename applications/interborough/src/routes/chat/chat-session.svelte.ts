@@ -391,8 +391,6 @@ export class ChatSessionState {
   #historyGeneration = 0;
   /** The rows this page has handed to a run as follow-ups. */
   readonly #followUpIds = new Set<string>();
-  /** The messages a Stop caught before the mount answered their start. */
-  readonly #stoppedOpeners = new Set<string>();
   /** A stale history read waits for the session to become idle, then gets one replacement read. */
   #historyRepairPending = false;
   #historyRepairQueued = false;
@@ -681,12 +679,17 @@ export class ChatSessionState {
         ? {}
         : {
             removeRunInput: async (messageId: string) => {
-              // A start whose answer was lost may be in the thread: that row is not removed.
-              if (this.#stoppedOpeners.has(messageId)) {
+              // A message whose answer was lost may be in the thread: that row is not removed. A
+              // thread that cannot be read holds nothing the page knows of. A row still being sent
+              // is not asked about: the run holds it until it is taken.
+              if (
+                this.conversation.messages[messageId]?.metadata['_deliveryStatus'] !== 'sending'
+              ) {
                 const ids = await this.#wiring
                   .storedIds(this.sessionId, this.#abort.signal)
                   .catch((): readonly string[] => []);
-                if (ids.includes(messageId)) return this.controller.markSent(messageId);
+                if (ids.includes(messageId))
+                  return this.controller.markFollowUpsStored([messageId], ids);
               }
               await adapter.removeRunInput?.(messageId);
             },
@@ -904,7 +907,6 @@ export class ChatSessionState {
     const cut = this.#wiring.cutStart();
     if (cut === undefined) return;
     this.#followUpIds.add(cut.opener);
-    this.#stoppedOpeners.add(cut.opener);
     this.controller.markUnsent(cut.opener);
     void cut.went.then((went) => {
       if (went && !this.#abort.signal.aborted) this.controller.markSent(cut.opener);

@@ -73,11 +73,13 @@
     /** Whether the "Not sent" popover is open. Bindable; it opens from the red icon. */
     notSentOpen?: boolean;
     /**
-     * Called when the person removes a queued follow-up. Remove shows on a queued message only when
-     * this is set, because only the host knows whether a message it has sent can still be taken
-     * back.
+     * Called when the person removes a queued follow-up, or a message that was not sent. Remove
+     * shows on a queued message and under "Not sent" only when this is set, because only the host
+     * knows whether a message it has sent can still be taken back.
      */
     onRemoveQueued?: ((messageId: string) => void) | undefined;
+    /** The person removed this message as not sent, and it turned out to have been sent. */
+    foundSent?: boolean;
     /** Drawn at the end of a run's note line, such as a Retry beside a failed run's stop note. */
     noteAction?: Snippet<[note: MessageNoteInfo]> | undefined;
     /** Actions region snippet (copy, edit, retry buttons) */
@@ -318,6 +320,7 @@
     notSent,
     notSentOpen = $bindable(false),
     onRemoveQueued,
+    foundSent = false,
     noteAction,
     onEdit,
     onQuote,
@@ -940,6 +943,7 @@
         placement="bottom-end"
         label="Not sent"
         focusManagement="panel"
+        initialFocus={(panel) => panel.querySelector<HTMLElement>('.chat-message-retry')}
       >
         {#snippet trigger()}
           <button
@@ -957,24 +961,37 @@
             <CircleAlert class="chat-message-not-sent-glyph" aria-hidden="true" />
             <span>{notSent?.summary ?? 'Not sent. Your message is kept.'}</span>
           </p>
-          {#if onRetry}
+          {#if onRetry || onRemoveQueued}
             <div class="chat-message-not-sent-actions">
-              {#if notSent?.retryNote}
+              {#if onRetry && notSent?.retryNote}
                 <span class="chat-message-not-sent-note" id={retryNoteId}>{notSent.retryNote}</span>
               {/if}
-              <Button
-                type="button"
-                class="chat-message-retry"
-                size="xs"
-                variant="secondary"
-                aria-disabled={notSent?.retryDisabled === true ? 'true' : undefined}
-                aria-describedby={notSent?.retryDisabled === true && notSent?.retryNote
-                  ? retryNoteId
-                  : undefined}
-                onclick={() => onRetry(message.id)}
-              >
-                Retry
-              </Button>
+              {#if onRemoveQueued}
+                <Button
+                  type="button"
+                  class="chat-message-remove-not-sent"
+                  size="xs"
+                  variant="ghost-accent"
+                  onclick={() => onRemoveQueued(message.id)}
+                >
+                  Remove
+                </Button>
+              {/if}
+              {#if onRetry}
+                <Button
+                  type="button"
+                  class="chat-message-retry"
+                  size="xs"
+                  variant="secondary"
+                  aria-disabled={notSent?.retryDisabled === true ? 'true' : undefined}
+                  aria-describedby={notSent?.retryDisabled === true && notSent?.retryNote
+                    ? retryNoteId
+                    : undefined}
+                  onclick={() => onRetry(message.id)}
+                >
+                  Retry
+                </Button>
+              {/if}
             </div>
           {/if}
         </div>
@@ -998,6 +1015,9 @@
       {/if}
     {:else if createdAtValue && formattedCreatedAt && !approvalOnlyTurn && !timeInNotice && !bareNarration}
       <time datetime={createdAtValue}><bdi>{formattedCreatedAt}</bdi></time>
+    {/if}
+    {#if foundSent && !isFailed && !isPending}
+      <span class="chat-message-queued-label">Already sent</span>
     {/if}
     {#if !isPending && !streaming && !bareNarration}
       <span class="chat-message-line-actions">
