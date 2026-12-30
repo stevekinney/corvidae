@@ -391,10 +391,10 @@ describe('two messages that did not go out', () => {
       message: 'the first went out, after the second',
     });
     expect(served.runs).toHaveLength(3);
-    // Only the second still reads Not sent.
+    // The start carried the second into the thread with the first, so neither reads Not sent.
     await waitUntil(
-      () => view.queryAllByRole('button', { name: 'Not sent: details' }).length === 1,
-      { message: 'the first reads as sent' },
+      () => view.queryAllByRole('button', { name: 'Not sent: details' }).length === 0,
+      { message: 'both read as sent' },
     );
   });
 });

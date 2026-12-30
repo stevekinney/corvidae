@@ -257,6 +257,13 @@ export function createFollowUpQueue({
         record.settled.reject(invalidated());
         return;
       }
+      // The run said it took the message while its receipt was still owed: the host has it.
+      if (record.reportedDelivered) {
+        markDelivered(record);
+        record.settled.resolve();
+        if (record.runEnd) promoteDetached();
+        return;
+      }
       markFailed(record);
       reportError(error);
       record.settled.reject(error);
@@ -436,8 +443,12 @@ export function createFollowUpQueue({
         if (record === undefined || !isLive(record)) continue;
         // A failed one was taken all the same: its send reached the host and its receipt did not.
         if (record.state === 'acknowledged' || record.state === 'failed') markDelivered(record);
-        // The acknowledgement is still owed: it lands as delivered.
-        else if (record.state === 'handed' && !record.reportedDelivered)
+        // The acknowledgement is still owed, or a Retry still waits its turn to be handed over:
+        // either lands as delivered, whatever its receipt says.
+        else if (
+          (record.state === 'handed' || record.state === 'queued') &&
+          !record.reportedDelivered
+        )
           record.reportedDelivered = true;
         // Already announced, or not the host's to report: its row stays where it is.
         else continue;

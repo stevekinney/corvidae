@@ -2184,6 +2184,7 @@
     retryNoteId !== undefined ||
       reconnectOnTurn() ||
       session.failureSaidByRow ||
+      (session.failureOnLine && lastStop?.state.kind === 'failed') ||
       (session.failureWasTransport &&
         Object.values(session.conversation.messages).some(
           (row) => row.metadata['_deliveryStatus'] === 'failed',
@@ -3358,7 +3359,9 @@
         </Alert>
       {:else if session.failure !== undefined && !failureShownInTranscript && !choosing}
         <Alert variant="danger" dismissible onDismiss={() => session.dismissFailure()}>
-          <p class="weft-chat-approval__title">{CHAT_COPY.failureTitle}</p>
+          <p class="weft-chat-approval__title">
+            {session.failureHeading ?? CHAT_COPY.failureTitle}
+          </p>
           <p class="weft-chat-approval__message">{session.failure}</p>
         </Alert>
       {/if}

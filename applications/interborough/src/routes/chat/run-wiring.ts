@@ -49,6 +49,7 @@ import {
 } from '@ag-ui/core';
 import { EventSchemas } from '@ag-ui/core/schemas';
 import {
+  clearMessageDeliveryStatus,
   createConversationHistory,
   findToolResultMessage,
   mapAGUIEventsToChatStream,
@@ -240,6 +241,8 @@ export type ChatRunWiringOptions = {
    * began elsewhere and does not call it.
    */
   readonly onRunStarted?: () => void;
+  /** A read of the thread could not read its last run's record, so how that run ended is unknown. */
+  readonly onRunRecordUnread?: () => void;
   /**
    * Told what the run is waiting on a person to answer: the questions a run ended on that have no
    * answer held yet, and none when a run begins. The person's next message answers the first of
@@ -343,6 +346,8 @@ export type ChatRunWiring = {
    * Rejects when the thread cannot be read.
    */
   storedIds(threadId: string, signal?: AbortSignal): Promise<readonly string[]>;
+  /** Whether a start of this page that carried the message was taken, so the thread holds it. */
+  wasAdmitted(messageId: string): boolean;
   /**
    * For a Stop: the message whose start the mount has not answered, if there is one. A start not
    * yet issued is never issued. `went` settles to whether the mount took one that was.
@@ -614,6 +619,17 @@ function withoutUnsentFollowUps(conversation: ConversationHistory): Conversation
       ? removeMessage(current, id)
       : current;
   }, conversation);
+}
+
+/** This page's marks of what was delivered are its own: a start records none of them (COR-3678). */
+export function withoutDeliveryMarks(conversation: ConversationHistory): ConversationHistory {
+  return conversation.ids.reduce(
+    (current, id) =>
+      conversation.messages[id]?.metadata?.['_deliveryStatus'] === undefined
+        ? current
+        : clearMessageDeliveryStatus(current, id),
+    conversation,
+  );
 }
 
 /** A conversation holding one row, so the AG-UI adapter can export just it. */
@@ -1531,7 +1547,9 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
         ...base,
         runId: runIdFor(conversation.id, [], conversation.ids),
         messages: withAttachmentParts(
-          agUiConversationAdapter.export(withoutUnsentFollowUps(conversation)),
+          agUiConversationAdapter.export(
+            withoutDeliveryMarks(withoutUnsentFollowUps(conversation)),
+          ),
           openingTurn(conversation)?.id,
           attachments,
         ),
@@ -1545,7 +1563,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       opener === undefined
         ? []
         : withAttachmentParts(
-            agUiConversationAdapter.export(onlyRow(conversation, opener)),
+            agUiConversationAdapter.export(withoutDeliveryMarks(onlyRow(conversation, opener))),
             opener.id,
             attachments,
           );
@@ -1615,10 +1633,11 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     events: AsyncIterable<unknown>,
     sent: readonly ResumeEntry[],
     opener: string | undefined,
+    carried: readonly string[],
     start: UnansweredStart | undefined,
   ): AsyncGenerator<unknown> {
     try {
-      yield* answeredBy(events, sent, opener, start);
+      yield* answeredBy(events, sent, opener, carried, start);
     } finally {
       // Ended with no answer: the mount took nothing that is known of.
       start?.went.resolve(false);
@@ -1629,6 +1648,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     events: AsyncIterable<unknown>,
     sent: readonly ResumeEntry[],
     opener: string | undefined,
+    carried: readonly string[],
     start: UnansweredStart | undefined,
   ): AsyncGenerator<unknown> {
     let answered = false;
@@ -1647,7 +1667,8 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
             refused.resume || (opener !== undefined && admitted.has(opener))
               ? refused
               : { ...refused, opener };
-        else if (opener !== undefined) admitted.add(opener);
+        // The mount appends every message a start brought that the thread lacked.
+        else for (const id of carried) admitted.add(id);
         if (refused?.resume === true) refusedResume = true;
         // A refusal is the mount's answer to a start, but not to a resume: the entries it carried
         // are still owed, and what is still pending is read again before they are sent.
@@ -1716,6 +1737,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       ),
       resume.entries,
       opener,
+      input.messages.flatMap((message) => (message.role === 'user' ? [message.id] : [])),
       start,
     );
     return { events, answerRowIds: resume.answerRowIds, held: false };
@@ -1956,11 +1978,19 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       if (!start.issued) start.went.resolve(false);
       return { opener: start.opener, went: start.went.promise };
     },
+    wasAdmitted: (messageId) => admitted.has(messageId),
     async storedIds(threadId, signal) {
-      const messages = await getThreadMessages(threadId, {
-        fetch: send,
-        ...(signal === undefined ? {} : { signal }),
-      });
+      let messages: readonly unknown[];
+      try {
+        messages = await getThreadMessages(threadId, {
+          fetch: send,
+          ...(signal === undefined ? {} : { signal }),
+        });
+      } catch (error) {
+        // A thread the Bureau has no record of holds nothing.
+        if (error instanceof HttpClientError && error.status === 404) return [];
+        throw error;
+      }
       const snapshot = { type: 'MESSAGES_SNAPSHOT', messages };
       if (!isMessagesSnapshot(snapshot)) {
         throw new Error('The server answered with messages this page cannot read.');
@@ -2004,7 +2034,10 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       const lastRun = await getLastRun(threadId, {
         fetch: send,
         ...(signal === undefined ? {} : { signal }),
-      }).catch(() => undefined);
+      }).catch(() => {
+        options.onRunRecordUnread?.();
+        return undefined;
+      });
       const stoppedAt =
         lastRun === undefined || (lastRun.status !== 'failed' && lastRun.status !== 'canceled')
           ? undefined
