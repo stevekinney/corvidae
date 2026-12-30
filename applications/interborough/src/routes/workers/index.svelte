@@ -576,8 +576,14 @@
       { workerId: worker.id },
       {
         onSuccess: () => {
-          // The worker is gone from the list, so its pane has nothing to show.
-          if (router.search.get('worker') === worker.id) {
+          // The worker is gone from the list, so its pane has nothing to show. The browser says
+          // whether it is still open: while a Back is loading, the router has the address it left,
+          // and replacing would lose the entry the Back reached.
+          const { pathname, search } = window.location;
+          if (
+            pathname === '/health/workers' &&
+            new URLSearchParams(search).get('worker') === worker.id
+          ) {
             router.navigate('/health/workers', { replace: true });
           }
         },

@@ -64,12 +64,21 @@ export function createHistory() {
     },
     traversing: () => reached !== current,
     /**
-     * Whether a navigation asked to replace may. A Back or Forward that is still
-     * loading has left the entry that was meant, and replacing the one it reached
-     * would lose that entry, unless the address is the same.
+     * Whether a navigation that asks to replace does. A shallow one belongs to the
+     * page that is shown. While a Back or Forward is loading, the browser has left
+     * that page's entry, so the shallow one is added and the entry that was reached
+     * is kept, unless the address is the same. A full one always replaces: it is
+     * often the answer to the load, such as a redirect to sign in.
      */
-    replaces: (url: URL, asked = false) =>
-      asked && (reached === current || url.href === location.href),
+    replaces: (
+      url: URL,
+      {
+        replace = false,
+        shallow = false,
+      }: { replace?: boolean; shallow?: boolean },
+    ) =>
+      replace &&
+      (!shallow || reached === current || url.href === location.href),
     pop(value: unknown) {
       const target = read(value);
       if (reverting && target?.index === reached.index) {

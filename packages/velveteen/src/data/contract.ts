@@ -158,8 +158,10 @@ export type NavigationProtocol = {
     options?: {
       /**
        * Replace the current history entry instead of adding one. While a Back or
-       * Forward is still loading, the browser has already left that entry, so this
-       * adds one after the entry it reached, unless the address is the same.
+       * Forward is still loading, that is the entry it reached. With `shallow`,
+       * the navigation belongs to the page still shown, so it then adds an entry
+       * after the one reached, unless the address is the same, and as with any
+       * added entry the ones ahead are gone.
        */
       replace?: boolean;
       invalidateAll?: boolean;

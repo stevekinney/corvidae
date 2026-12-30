@@ -294,6 +294,29 @@ describe('Workers route — drain and resume from the worker detail', () => {
     await waitFor(() => expect(router.search.get('worker')).toBeNull());
   });
 
+  test('Forget keeps the entry a Back has reached before the router has followed', async () => {
+    scripted = new ScriptedFetch();
+    routeHappyPaths(scripted, {
+      workers: [worker({ id: 'wkr_gone', queue: 'reports', disconnectedAt: 1, inFlight: 0 })],
+    });
+    scripted.routeJsonRpcMethod('weft.workers.forget', { workerId: 'wkr_gone', forgotten: true });
+
+    resetLocation('/health/workers?worker=wkr_gone');
+    const { findByRole, queryByRole } = await renderWorkersRoute();
+    await fireEvent.click(await findByRole('button', { name: 'Forget this worker' }));
+    const confirm = await findByRole('button', { name: 'Forget worker' });
+    // As during a Back: the browser is there, and the router still has the address it left.
+    window.history.replaceState(null, '', '/capabilities');
+    expect(router.search.get('worker')).toBe('wkr_gone');
+    await fireEvent.click(confirm);
+
+    await waitFor(() => expect(callsTo(scripted, 'weft.workers.forget')).toHaveLength(1));
+    // load-proof: the answer is scripted in memory, so its handlers run before the next task
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(window.location.pathname).toBe('/capabilities');
+    expect(queryByRole('dialog')).toBeNull();
+  });
+
   test('a worker that changed while the drain dialog was open is not drained, and the refusal says so', async () => {
     scripted = new ScriptedFetch();
     routeHappyPaths(scripted, { workers: [worker({ id: 'wkr_moving', health: 'active' })] });

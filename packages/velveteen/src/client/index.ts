@@ -284,7 +284,7 @@ export async function startClient(
       return;
     }
     const address = settings.pop ? new URL(location.href) : url;
-    const replace = historyOwner.replaces(address, settings.replace);
+    const replace = historyOwner.replaces(address, settings);
     const focused = document.activeElement;
     const renderedUrl = settings.shallow
       ? currentUrl.href
@@ -470,12 +470,7 @@ export async function startClient(
         });
         return;
       }
-      recoverNavigation(
-        error,
-        address,
-        { ...settings, replace },
-        pending === controller,
-      );
+      recoverNavigation(error, address, settings, pending === controller);
     } finally {
       if (pending === controller) pending = undefined;
       submissionSignal?.removeEventListener("abort", abortSubmission);

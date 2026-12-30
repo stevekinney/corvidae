@@ -21,6 +21,10 @@ declare global {
     invalidateAll(): Promise<void>;
     dispose(): Promise<void>;
   };
+  /** Stands in for the client's `fetch` option. */
+  var lifecycleFetch: typeof fetch | undefined;
+  /** Runs inside the universal load of a chat page. */
+  var lifecycleLoad: ((id: string) => Promise<void>) | undefined;
   var lifecycleBlock: boolean;
   var lifecycleBeforeUnload: boolean;
   var lifecycleBeforeAttempts: number;
@@ -510,7 +514,9 @@ for (const mode of ["development", "production"] as const)
     });
 
     describe("while a Back or Forward is still loading", () => {
-      const chat = (id: string) => `/lifecycle-fixture/chat/${id}`;
+      /** The address of a chat page, or of the page a path such as `form/a` names. */
+      const chat = (id: string) =>
+        `/lifecycle-fixture/${id.includes("/") ? id : `chat/${id}`}`;
 
       /** A page whose entries are `ids`, at the last of them. */
       async function visit(ids: string[]) {
@@ -554,19 +560,35 @@ for (const mode of ["development", "production"] as const)
           shown,
         );
       }
+      /** Does `act`, and answers once one more navigation has finished. */
+      async function finish(target: Page, act: () => Promise<unknown>) {
+        const count = () =>
+          (globalThis.lifecycleEvents ?? []).filter(
+            ({ stage }) => stage === "after",
+          ).length;
+        const before = await target.evaluate(count);
+        await act();
+        await target.waitForFunction(
+          (previous) =>
+            globalThis.lifecycleEvents.filter(({ stage }) => stage === "after")
+              .length > previous,
+          before,
+        );
+      }
 
-      test("the next navigation wins, and the entry that was reached is kept", async () => {
+      test("the next navigation wins, and only a full replacement takes the entry that was reached", async () => {
         runtime = await startNavigationLifecycleRuntime(mode);
         browser = await chromium.launch({ headless: true });
         const next = [
           { options: { shallow: true }, address: chat("next") },
           { options: { shallow: true, replace: true }, address: chat("next") },
           { options: {}, address: chat("next") },
-          { options: { replace: true }, address: chat("next") },
+          { options: { replace: true }, address: chat("next"), replaces: true },
           { options: "link", address: chat("link") },
         ] as const;
         for (const direction of ["back", "forward"] as const)
-          for (const { options, address } of next) {
+          for (const { options, address, ...rest } of next) {
+            const replaces = "replaces" in rest;
             const target = await visit(["first", "second", "third"]);
             const back = direction === "back";
             if (!back) await step(target, -1, "second");
@@ -591,17 +613,113 @@ for (const mode of ["development", "production"] as const)
               name,
               address,
               shown: shallow ? left : address.split("/").at(-1)!,
-              index: back ? 2 : 3,
+              index: (back ? 1 : 2) + (replaces ? 0 : 1),
             });
-            await step(target, -1, reached);
+            const before = replaces ? (back ? "first" : "second") : reached;
+            await step(target, -1, before);
             expect({ name, ...(await standing(target)) }).toEqual({
               name,
-              address: chat(reached),
-              shown: reached,
-              index: back ? 1 : 2,
+              address: chat(before),
+              shown: before,
+              index: (back ? 1 : 2) - (replaces ? 1 : 0),
             });
             await target.close();
           }
+      });
+
+      for (const from of ["the client's fetch", "a universal load"] as const)
+        test(`a sign-in redirect from ${from} leaves Back a way to the first page`, async () => {
+          runtime = await startNavigationLifecycleRuntime(mode);
+          browser = await chromium.launch({ headless: true });
+          const target = await visit(["start", "a", "b", "public"]);
+          await target.evaluate(
+            ([inFetch, signIn]) => {
+              const redirect = () =>
+                globalThis.lifecycle.goto(signIn, { replace: true });
+              if (inFetch)
+                globalThis.lifecycleFetch = (async (
+                  input: URL,
+                  init?: RequestInit,
+                ) => {
+                  if (!/\/chat\/[ab]$/.test(input.pathname))
+                    return fetch(input, init);
+                  void redirect();
+                  return new Response(null, { status: 401 });
+                }) as typeof fetch;
+              else
+                globalThis.lifecycleLoad = async (id) => {
+                  if (["a", "b"].includes(id)) await redirect();
+                };
+            },
+            [from === "the client's fetch", chat("sign-in")] as const,
+          );
+          const presses = [];
+          for (let press = 0; press < 3; press++) {
+            await finish(target, () => target.evaluate(() => history.back()));
+            presses.push(await standing(target));
+          }
+          const signIn = { address: chat("sign-in"), shown: "sign-in" };
+          expect(presses).toEqual([
+            { ...signIn, index: 2 },
+            { ...signIn, index: 1 },
+            { address: chat("start"), shown: "start", index: 0 },
+          ]);
+        });
+
+      test("a full replacement keeps the entries ahead, and a shallow one starts from the entry reached", async () => {
+        runtime = await startNavigationLifecycleRuntime(mode);
+        browser = await chromium.launch({ headless: true });
+        for (const shallow of [false, true]) {
+          const target = await visit(["one", "two", "three", "four", "five"]);
+          await step(target, -1, "four");
+          await step(target, -1, "three");
+          const entries = await target.evaluate(() => history.length);
+          const letGo = await hold(target, -1, "two");
+          await target.evaluate(
+            ([url, settings]) => globalThis.lifecycle.goto(url, settings),
+            [chat("next"), { replace: true, shallow }] as const,
+          );
+          await letGo();
+          expect({
+            shallow,
+            ...(await standing(target)),
+            entries: await target.evaluate(() => history.length),
+          }).toEqual({
+            shallow,
+            address: chat("next"),
+            shown: shallow ? "three" : "next",
+            index: shallow ? 2 : 1,
+            entries: shallow ? entries - 2 : entries,
+          });
+          if (!shallow)
+            for (const [ahead, id] of ["three", "four", "five"].entries()) {
+              await step(target, 1, id);
+              expect(await standing(target)).toEqual({
+                address: chat(id),
+                shown: id,
+                index: ahead + 2,
+              });
+            }
+          await target.close();
+        }
+      });
+
+      test("a form submitted to the path that was reached adds no entry", async () => {
+        runtime = await startNavigationLifecycleRuntime(mode);
+        browser = await chromium.launch({ headless: true });
+        const target = await visit(["z", "form/a", "form/a?view=wide"]);
+        const letGo = await hold(target, -1, "form/a");
+        await finish(target, () =>
+          target.getByRole("button", { name: "Save" }).click(),
+        );
+        await letGo();
+        expect(await standing(target)).toEqual({
+          address: chat("form/a"),
+          shown: "a",
+          index: 1,
+        });
+        await step(target, -1, "z");
+        expect((await standing(target)).index).toBe(0);
       });
 
       test("a replacement at the address that was reached adds no entry", async () => {
