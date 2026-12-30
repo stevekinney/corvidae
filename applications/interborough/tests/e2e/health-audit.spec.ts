@@ -621,10 +621,12 @@ test.describe('Health › Audit log on the sample world', () => {
     const cells = rows(page).first().locator('th, td');
     await expect(cells.nth(1)).toHaveText(name);
     // Each value is the one element of its line, after the label the card draws.
-    const who = await cells.nth(1).locator('span').boundingBox();
-    const what = await cells.nth(2).locator('span').boundingBox();
-    expect(who?.x).toBe(what?.x);
-    expect((who?.x ?? 0) + (who?.width ?? 0)).toBeLessThanOrEqual(320);
+    const { who, what } = await readBoxes(page, {
+      who: cells.nth(1).locator('span'),
+      what: cells.nth(2).locator('span'),
+    });
+    expect(who.x).toBe(what.x);
+    expect(who.x + who.width).toBeLessThanOrEqual(320);
   });
 
   test('a very long target is one line in its row and whole in the pane, with its length and Copy key', async ({
