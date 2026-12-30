@@ -6753,7 +6753,7 @@
     "@libsql/client": "^0.17.2",
     "@lostgradient/bun-plugin-svelte": "^0.2.0",
     "@lostgradient/environmentalist": "0.2.0",
-    "@lucide/svelte": "^1.56.0",
+    "@lucide/svelte": ">=1.56.0 <1.97.0",
     "@milkdown/ctx": "^7.17.3",
     "@milkdown/kit": "^7.17.3",
     "@milkdown/prose": "^7.17.3",
