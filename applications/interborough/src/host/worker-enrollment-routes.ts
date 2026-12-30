@@ -126,9 +126,9 @@ export function workerConnection(
     try {
       const key = machineKey(request);
       const origin = `http://${request.headers.get('host')}`;
-      const scopeId =
+      const admission =
         key === undefined ? undefined : await enrollment.connecting(installationId, origin, key);
-      const relayKey = scopeId === undefined ? undefined : admit(scopeId);
+      const relayKey = admission === undefined ? undefined : admit(admission);
       if (relayKey !== undefined) {
         const data = workerSocketRelayData(
           upstream,

@@ -124,6 +124,7 @@ import {
 import {
   completeAsyncActivity as completeAsyncActivityFromInternals,
   failAsyncActivity as failAsyncActivityFromInternals,
+  type AsyncActivityResolutionCallbacks,
 } from './async-activity-completion.ts';
 import {
   listPendingAsyncActivities as listPendingAsyncActivitiesFromInternals,
@@ -289,6 +290,7 @@ import {
   handleTimerFired as handleTimerFiredFromInternals,
   type TimeOperationCallbacks,
 } from './operations-time.ts';
+import { createOwnerSideActivityPollTarget } from './owner-side-activity-poll.ts';
 import type { OwnerSideSignalPollTarget } from './owner-side-signal-poll.ts';
 import type { OwnerSideUpdatePollTarget } from './owner-side-update-poll.ts';
 import {
@@ -1430,6 +1432,13 @@ export class Engine<
         // nothing drives the true owner to look again — see
         // `#buildOwnerSideUpdatePollTarget`'s doc comment.
         updatePollTarget: this.#buildOwnerSideUpdatePollTarget(),
+        // Owner-side polling of Activity answers (COR-3679): without this, an
+        // answer a Worker gave another engine's server is recorded but this
+        // engine's parked workflow waits until its next recovery.
+        activityPollTarget: createOwnerSideActivityPollTarget(
+          internals,
+          this.#createAsyncActivityCallbacks(),
+        ),
       });
       if (internals.disposed) {
         // Disposal raced the gates. Nothing durable-and-per-engine was taken
@@ -1718,6 +1727,14 @@ export class Engine<
           );
         }
       },
+    };
+  }
+  #createAsyncActivityCallbacks(): AsyncActivityResolutionCallbacks {
+    const internals = getInternals(this);
+    return {
+      feedOperationResult: (...delivery) => feedOperationResult(internals, ...delivery),
+      finalizeTimeline: (workflowId, status, output) =>
+        finalizePendingTimelineEntry(internals, workflowId, status, output),
     };
   }
   #createTimeOperationCallbacks(): TimeOperationCallbacks {
@@ -3266,25 +3283,12 @@ export class Engine<
    * the token (unknown, or already completed/failed — tokens are single-use).
    */
   async completeAsyncActivity(token: string, result: unknown): Promise<void> {
-    await completeAsyncActivityFromInternals(getInternals(this), token, result, {
-      feedOperationResult: (
-        workflowId,
-        outcome,
-        _originalReason,
-        operationId,
-        workflowExecutionToken,
-      ) =>
-        feedOperationResult(
-          getInternals(this),
-          workflowId,
-          outcome,
-          undefined,
-          operationId,
-          workflowExecutionToken,
-        ),
-      finalizeTimeline: (workflowId, status, output) =>
-        finalizePendingTimelineEntry(getInternals(this), workflowId, status, output),
-    });
+    await completeAsyncActivityFromInternals(
+      getInternals(this),
+      token,
+      result,
+      this.#createAsyncActivityCallbacks(),
+    );
   }
 
   /**
@@ -3314,25 +3318,12 @@ export class Engine<
    * the token (unknown, or already completed/failed — tokens are single-use).
    */
   async failAsyncActivity(token: string, error: unknown): Promise<void> {
-    await failAsyncActivityFromInternals(getInternals(this), token, error, {
-      feedOperationResult: (
-        workflowId,
-        outcome,
-        originalReason,
-        operationId,
-        workflowExecutionToken,
-      ) =>
-        feedOperationResult(
-          getInternals(this),
-          workflowId,
-          outcome,
-          originalReason,
-          operationId,
-          workflowExecutionToken,
-        ),
-      finalizeTimeline: (workflowId, status, output) =>
-        finalizePendingTimelineEntry(getInternals(this), workflowId, status, output),
-    });
+    await failAsyncActivityFromInternals(
+      getInternals(this),
+      token,
+      error,
+      this.#createAsyncActivityCallbacks(),
+    );
   }
   async cancel(workflowId: string): Promise<CancelWorkflowResult> {
     return await cancelWorkflowFromTermination(

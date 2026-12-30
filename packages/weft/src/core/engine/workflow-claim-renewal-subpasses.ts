@@ -19,6 +19,11 @@
  */
 
 import {
+  runOwnerSideActivityPoll,
+  type OwnerSideActivityPollResult,
+  type OwnerSideActivityPollTarget,
+} from './owner-side-activity-poll.ts';
+import {
   runOwnerSideSignalPoll,
   type OwnerSideSignalPollResult,
   type OwnerSideSignalPollTarget,
@@ -128,10 +133,18 @@ export type WorkflowClaimUpdatePollOutcome =
   { status: 'completed'; result: OwnerSideUpdatePollResult } | { status: 'failed'; error: unknown };
 
 /**
+ * The owner-side activity-poll sub-pass's result (COR-3679), with the same treatment of a rejection
+ * as {@link WorkflowClaimSignalPollOutcome}.
+ */
+export type WorkflowClaimActivityPollOutcome =
+  | { status: 'completed'; result: OwnerSideActivityPollResult }
+  | { status: 'failed'; error: unknown };
+
+/**
  * The result of one full claim-renewal pass
  * (`workflow-claim-renewal-task.ts`'s `WorkflowClaimRenewalTask.runOnce`, or
  * one of `workflow-claim-renewal-interval.ts`'s interval-mode sub-passes).
- * `reclaim`/`signalPoll`/`updatePoll` are `undefined` exactly when the
+ * `reclaim`/`signalPoll`/`updatePoll`/`activityPoll` are `undefined` exactly when the
  * matching target option was omitted — that omission is how a caller (or a
  * test exercising renewal alone) opts out of running that sub-step at all.
  * Defined here (rather than in `workflow-claim-renewal-task.ts`) so both that
@@ -156,6 +169,8 @@ export type WorkflowClaimRenewalPassResult = {
   signalPoll?: WorkflowClaimSignalPollOutcome;
   /** Present only when this task was constructed with an `updatePollTarget`. */
   updatePoll?: WorkflowClaimUpdatePollOutcome;
+  /** Present only when this task was constructed with an `activityPollTarget`. */
+  activityPoll?: WorkflowClaimActivityPollOutcome;
 };
 
 /**
@@ -379,6 +394,21 @@ export async function runUpdatePollSubPass(
     return {
       status: 'completed',
       result: await runOwnerSideUpdatePoll({ target: updatePollTarget, getNow }),
+    };
+  } catch (error) {
+    return { status: 'failed', error };
+  }
+}
+
+/** Run the owner-side activity-poll sub-step (COR-3679), as {@link runUpdatePollSubPass} does. */
+export async function runActivityPollSubPass(
+  activityPollTarget: OwnerSideActivityPollTarget,
+  getNow: () => number,
+): Promise<WorkflowClaimActivityPollOutcome> {
+  try {
+    return {
+      status: 'completed',
+      result: await runOwnerSideActivityPoll({ target: activityPollTarget, getNow }),
     };
   } catch (error) {
     return { status: 'failed', error };

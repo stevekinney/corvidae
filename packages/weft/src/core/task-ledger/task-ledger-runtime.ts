@@ -42,16 +42,54 @@ import {
 } from './task-ledger.ts';
 import { readStoredTask, reportUnreadableTask } from './unreadable-task-record.ts';
 
+type TaskLedgerCommitFailure = Readonly<{
+  ok: false;
+  reason: string;
+  /** Set when the create lost because the build its requirement names has been removed. */
+  removedBuild?: WorkerBuildIdentity;
+  /** Set when a create was refused because no workflow waits for the task any more. */
+  unawaited?: true;
+  /** Set when the commit's {@link TaskLedgerCommitGuard} did not let it be written. */
+  guarded?: GuardedTask;
+}>;
+
 export type TaskLedgerCommitResult<T extends RemoteTaskRecord> =
-  | Readonly<{ ok: true; record: T }>
-  | Readonly<{
-      ok: false;
-      reason: string;
-      /** Set when the create lost because the build its requirement names has been removed. */
-      removedBuild?: WorkerBuildIdentity;
-      /** Set when a create was refused because no workflow waits for the task any more. */
-      unawaited?: true;
-    }>;
+  Readonly<{ ok: true; record: T }> | TaskLedgerCommitFailure;
+
+/** What a guard says of a write: the conditions that must hold in that same write, or no. */
+type TaskLedgerCommitDecision =
+  | Readonly<{ status: 'accepted'; conditions?: readonly ConditionalBatchCondition[] }>
+  | Readonly<{ status: 'refused' }>;
+
+/**
+ * Asked at each attempt of a commit, once the transition to `next` is accepted and before it is
+ * written. A throw is neither answer: nothing is written, and the caller hears `unavailable`.
+ */
+export type TaskLedgerCommitGuard = (
+  next: RemoteTaskRecord,
+) => TaskLedgerCommitDecision | Promise<TaskLedgerCommitDecision>;
+
+/** A task that a guard kept as it was: why, and the record that the guard kept. */
+export type GuardedTask = Readonly<{
+  outcome: 'refused' | 'unavailable';
+  record: RemoteTaskRecord | null;
+}>;
+
+/** Ask `guard` about one write. Anything but its two answers counts as none. */
+async function askCommitGuard(
+  guard: TaskLedgerCommitGuard,
+  next: RemoteTaskRecord,
+): Promise<readonly ConditionalBatchCondition[] | GuardedTask['outcome']> {
+  try {
+    const decision = await guard(next);
+    if (decision.status === 'accepted') return decision.conditions ?? [];
+    if (decision.status === 'refused') return 'refused';
+    throw new TypeError('The task commit guard gave no decision.');
+  } catch (error) {
+    console.error(`[weft] Could not check a write of task "${next.operationId}":`, error);
+    return 'unavailable';
+  }
+}
 
 export type TaskLedgerDeleteResult =
   Readonly<{ ok: true }> | Readonly<{ ok: false; reason: string }>;
@@ -147,6 +185,41 @@ async function replacedHistoryDeletes(
   return keys.map((key) => ({ type: 'delete', key }));
 }
 
+/** The conditions that an accepted transition to `next` still needs, or why it may not be written. */
+async function admitWrite(
+  storage: Pick<Storage, 'get'>,
+  current: RemoteTaskRecord | null,
+  next: RemoteTaskRecord,
+  guard: TaskLedgerCommitGuard | undefined,
+): Promise<
+  | Readonly<{
+      ok: true;
+      awaited: readonly ConditionalBatchCondition[];
+      guardConditions: readonly ConditionalBatchCondition[];
+    }>
+  | TaskLedgerCommitFailure
+> {
+  const awaited = await awaitedTaskConditions(storage, current, next);
+  if (awaited === undefined) {
+    return {
+      ok: false,
+      reason: `no workflow waits for operation "${next.operationId}" any more`,
+      unawaited: true,
+    };
+  }
+  if (guard === undefined) return { ok: true, awaited, guardConditions: [] };
+  const asked = await askCommitGuard(guard, next);
+  if (typeof asked !== 'string') return { ok: true, awaited, guardConditions: asked };
+  return {
+    ok: false,
+    reason:
+      asked === 'refused'
+        ? 'the worker may not have this task'
+        : 'whether the worker may have this task could not be checked',
+    guarded: { outcome: asked, record: current },
+  };
+}
+
 /**
  * Read the current ledger record, apply `transitionFn`, and commit the
  * result with `expectedValue` set to the exact bytes just read — CAS by raw
@@ -207,6 +280,11 @@ export async function commitTaskLedgerTransition<T extends RemoteTaskRecord>(
    * task that already ran, so any other commit that meets some is refused.
    */
   replaceable?: ReplaceableTask,
+  /**
+   * Has the last word on each attempt's write, and adds the conditions it depends on. Unlike
+   * `additionalConditions` these are read again for every attempt.
+   */
+  guard?: TaskLedgerCommitGuard,
 ): Promise<TaskLedgerCommitResult<T>> {
   // storageConditionalBatch re-checks the capability on every call; serve()
   // already fails fast at attachment when it is absent (see src/server/index.ts).
@@ -224,14 +302,9 @@ export async function commitTaskLedgerTransition<T extends RemoteTaskRecord>(
     );
     if (!result.ok) return result;
 
-    const awaited = await awaitedTaskConditions(storage, current, result.nextRecord);
-    if (awaited === undefined) {
-      return {
-        ok: false,
-        reason: `no workflow waits for operation "${operationId}" any more`,
-        unawaited: true,
-      };
-    }
+    const admitted = await admitWrite(storage, current, result.nextRecord, guard);
+    if (!admitted.ok) return admitted;
+    const { awaited } = admitted;
 
     const additionalWrites =
       buildAdditionalWrites === undefined
@@ -246,6 +319,7 @@ export async function commitTaskLedgerTransition<T extends RemoteTaskRecord>(
         { key, expectedValue: rawExisting },
         ...awaited,
         ...additionalConditions,
+        ...admitted.guardConditions,
         ...binding.conditions,
       ],
       [
