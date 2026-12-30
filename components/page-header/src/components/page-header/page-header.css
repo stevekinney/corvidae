@@ -911,13 +911,13 @@
      rule names every state Button styles, so a hover or a press never falls back to the page's
      colours. The bands are dark theme islands, so text inside them already takes its dark value. */
   /* The focus ring is white on the dark bands: the dark theme's indigo ring would sit on an indigo
-     band. The public ring color is set on the band, and Button's own ring hook with it, so filled
-     and outlined controls alike draw it. */
+     band. The shared ring's color hook is set on the band, and Button's own with it, so filled and
+     outlined controls alike draw it. */
   .cinder-page-header[data-cinder-tone='accent'],
   .cinder-page-header[data-cinder-tone='night'] {
     /* cinder-allow-raw-color: structural-pattern — a white focus ring on a dark band */
     --_cinder-hero-ring: oklch(100% 0 0);
-    --cinder-ring-color: var(--_cinder-hero-ring);
+    --_cinder-focus-ring-color: var(--_cinder-hero-ring);
     /* cinder-allow-raw-color: structural-pattern — the indigo label on a white fill */
     --_cinder-hero-on-white: oklch(42% 0.2 272);
     /* cinder-allow-raw-color: structural-pattern — a dimmed label, 4.5:1 on either band and track */

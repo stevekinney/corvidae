@@ -116,7 +116,9 @@
    that declares it and descendants inherit the result, so both formulas are
    re-declared below: under [data-theme], and on the focused element and its
    ancestors (`:focus-within` matches both), so a `--cinder-ring-*` token set on
-   any part of a page reaches the rings inside it. A component whose filled ring
+   any part of a page reaches the rings inside it. A component that must recolour
+   every ring inside it (PageHeader's dark bands) sets the private
+   `--_cinder-focus-ring-color`. A component whose filled ring
    keeps a per-state hook colour (an invalid checked Checkbox) writes the two
    stops inline with the gap constant and its hook. */
 :root {
@@ -145,11 +147,12 @@
   --_cinder-field-text-floor: 0px;
   --_cinder-focus-ring-shadow:
     0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
-    0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width)) var(--cinder-ring-color);
+    0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+      var(--_cinder-focus-ring-color, var(--cinder-ring-color));
   --_cinder-focus-ring-filled-shadow:
     0 0 0 var(--_cinder-focus-ring-filled-gap) var(--cinder-ring-offset-color),
     0 0 0 calc(var(--_cinder-focus-ring-filled-gap) + var(--cinder-ring-width))
-      var(--cinder-ring-color);
+      var(--_cinder-focus-ring-color, var(--cinder-ring-color));
 }
 
 [data-theme='dark'],
@@ -157,11 +160,12 @@
 :where(:focus-within) {
   --_cinder-focus-ring-shadow:
     0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
-    0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width)) var(--cinder-ring-color);
+    0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+      var(--_cinder-focus-ring-color, var(--cinder-ring-color));
   --_cinder-focus-ring-filled-shadow:
     0 0 0 var(--_cinder-focus-ring-filled-gap) var(--cinder-ring-offset-color),
     0 0 0 calc(var(--_cinder-focus-ring-filled-gap) + var(--cinder-ring-width))
-      var(--cinder-ring-color);
+      var(--_cinder-focus-ring-color, var(--cinder-ring-color));
 }
 
 /* ----------------------------------------------------------------------------
