@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 import { awakeTurns } from '@lostgradient/testing/wait-until';
 
+import { APPROVAL_LOOSENING_MESSAGE } from './approval-loosening';
 import { createBureauHandler } from './http/create-bureau-handler';
 import {
   authentication,
@@ -29,6 +30,7 @@ import {
   startFileBureau,
 } from './testing/agent-file-bureau.test-support';
 import { agentFileText, KNOWN_MODEL } from './testing/agent-file-fixtures.test-support';
+import { memberOf, serveCallers } from './testing/expired-reviews.test-support';
 import type { Bureau } from './bureau-types/facade';
 
 const executed: string[] = [];
@@ -72,6 +74,8 @@ interface Opened {
   readonly harness: FileBureauHarness;
   readonly bureau: Bureau;
   readonly steer: (contextId: string, commandId: string, params: object) => Promise<RpcBody>;
+  /** The same command sent with an API key of the chat's owner. */
+  readonly steerByKey: Opened['steer'];
   readonly settled: (contextId: string) => Promise<Record<string, unknown> | undefined>;
 }
 
@@ -104,10 +108,20 @@ async function open(
   );
   await harness.bureau.agents.refresh();
   const handler = createBureauHandler(harness.bureau, { authentication });
+  const signedIn = serveCallers(harness.bureau, {
+    alice: memberOf('alice', { owner: OWNER.alice }),
+  });
   return {
     harness,
     bureau: harness.bureau,
     steer: (contextId, commandId, params) =>
+      // Signed in, because only a signed-in person can loosen a chat's mode.
+      signedIn.rpc('alice', 'bureau.contexts.steer', {
+        contextId,
+        commandId,
+        ...params,
+      }) as Promise<RpcBody>,
+    steerByKey: (contextId, commandId, params) =>
       rpc(handler, 'bureau.contexts.steer', { contextId, commandId, ...params }, 'alice-key'),
     settled: async (contextId) => {
       const body = await rpc(handler, 'bureau.contexts.get', { contextId }, 'alice-key');
@@ -447,6 +461,17 @@ describe('two Bureau processes on one backend (COR-1936)', () => {
     await entered.promise;
     return { task, release: () => released.resolve() };
   }
+
+  it('judges a key’s mode on the one another process admitted (COR-3682)', async () => {
+    const { a, b } = await twoProcesses();
+    const chat = await ask(a.bureau, 'read-order', 'X1');
+    // A has the chat at `on-changes`; B, after it, makes it read-only.
+    await a.steerByKey(chat.contextId, 'a-first', { permissionMode: 'on-changes' });
+    await b.steer(chat.contextId, 'b-read-only', { permissionMode: 'read-only' });
+    const always = await a.steerByKey(chat.contextId, 'a-always', { permissionMode: 'always' });
+    expect(always.error?.message).toBe(APPROVAL_LOOSENING_MESSAGE);
+    expect(await b.settled(chat.contextId)).toMatchObject({ permissionMode: 'read-only' });
+  });
 
   it('denies the call when another process admits read-only during the generation', async () => {
     const { a, b } = await twoProcesses();

@@ -37,6 +37,14 @@ import {
   updatedCodex,
 } from './agent-file';
 import type { HiddenModel } from './agent-models';
+import {
+  type ApprovalChanges,
+  approvalsOfDefinition,
+  assertApprovalChange,
+  copiedApprovals,
+  loosensApprovals,
+  unversionedTool,
+} from './approval-loosening';
 import { isNamespacedIdentifier } from './namespaced-identifier';
 import {
   type AgentSource,
@@ -44,6 +52,7 @@ import {
   SourceConflictError,
   SourceReadOnlyError,
 } from './sources/definition-source';
+import type { ToolApprovalMode } from './tool-approval';
 
 /**
  * COR-3265 — the `codex.billing` a write leaves as it was, with the model it was saved beside. Such
@@ -72,6 +81,11 @@ export interface AgentFileWriterDependencies {
   ): AgentFileProblem | undefined | Promise<AgentFileProblem | undefined>;
   /** COR-3265 — the payer Codex would use for `definition` now, or none while it cannot run. */
   codexBilling(definition: AgentFileDefinition): CodexAgentBilling | undefined;
+  /**
+   * The level a tool with no `approvals` entry is enforced at, or `undefined` for one the deployment
+   * does not hold. A write that may only make approvals stricter is compared with it.
+   */
+  defaultApproval?(tool: string): ToolApprovalMode | undefined;
   /** The definition as the source holds it now, read from the source and not from the last scan. */
   read(id: string): Promise<DefinitionEntry | undefined>;
   /** Reload the source after a write; resolves once the catalog reflects it, rejects if it cannot. */
@@ -113,6 +127,12 @@ export interface AgentFileSaveOptions {
    * never recorded as an edit outside it.
    */
   readonly savedBy?: string | undefined;
+  /**
+   * Which changes to approvals the write may make: `stricter` refuses one that loosens them with an
+   * `ApprovalLooseningError`, judged on the state the write replaces, and writes nothing. Omitted,
+   * any.
+   */
+  readonly approvalChanges?: ApprovalChanges | undefined;
 }
 
 /** What a create may say besides who saves it. Nothing of it is stored but the saver. */
@@ -120,7 +140,8 @@ export interface AgentFileCreateOptions extends AgentFileSaveOptions {
   /**
    * COR-3265 — the file agent the definition was copied from. A copy that keeps the source's
    * `codex.billing` is created while Codex uses the other payer. A source that does not exist, or
-   * that says another, changes nothing.
+   * that says another, changes nothing. A write that may only make approvals `stricter` is also
+   * compared with it.
    */
   readonly copyOf?: string | undefined;
   /** The rows withheld from the caller: a `copyOf` that runs on one is no source at all. */
@@ -182,7 +203,10 @@ export interface AgentFileWriter {
       >;
     },
   ): Promise<AgentFileWriteResult>;
-  /** Preflight and freeze an edited target before a durable ID-change reservation. */
+  /**
+   * Preflight and freeze an edited target before a durable ID-change reservation. With `frozen`, a
+   * target an interrupted change already froze, it is checked and returned as it is.
+   */
   prepareRenameTarget(
     from: string,
     to: string,
@@ -191,7 +215,8 @@ export interface AgentFileWriter {
       readonly inputHash: string;
       readonly definition: AgentFileDefinitionInput;
       readonly referenceDocuments?: readonly AgentReferenceDocument[] | undefined;
-    },
+      readonly frozen?: import('./agent-id-rename-store').AgentIdRenameRecord['target'];
+    } & Pick<AgentFileSaveOptions, 'approvalChanges'>,
   ): Promise<NonNullable<import('./agent-id-rename-store').AgentIdRenameRecord['target']>>;
   /** Retire the old source after every dependent reference has cut over. */
   retireRenameSource(
@@ -204,7 +229,8 @@ export interface AgentFileWriter {
    * is written unversioned (`plugin:tool`), so the copy uses whichever version is loaded. Refuses
    * with `agent-file-exists` when the owner already has `name`, `agent-file-not-found` when there is
    * no such plugin agent, and `agent-file-has-references` for an agent whose `references` name
-   * documents beside the plugin's files, which the copy could not read.
+   * documents beside the plugin's files, which the copy could not read. A copy that may only make
+   * approvals `stricter` states the stricter of the source's level and the default for each tool.
    */
   duplicate(id: string, options?: AgentFileSaveOptions): Promise<AgentFileWriteResult>;
   /** Adds a UTF-8 text document beside a saved agent and records its reserved path. */
@@ -216,12 +242,6 @@ export interface AgentFileWriter {
   ): Promise<AgentFileWriteResult & { readonly path: string }>;
 }
 
-/** `name` without a pinned `@version`: files float to whichever version is loaded (COR-1873). */
-function unversioned(name: string): string {
-  const at = name.indexOf('@');
-  return at === -1 ? name : name.slice(0, at);
-}
-
 function refuse(problem: AgentFileProblem): never {
   throw new AgentFileError(problem.code, problem.message, problem);
 }
@@ -230,6 +250,15 @@ function refuse(problem: AgentFileProblem): never {
 function payerOf(definition: AgentFileDefinition): KeptCodexPayer | undefined {
   const billing = definition.codex?.billing;
   return billing === undefined ? undefined : { billing, model: definition.model };
+}
+
+/** `codex` asking as a Codex agent whose file does not say, which is the strictest it can. */
+function withDefaultCodexApprovals(
+  codex: AgentFileDefinitionInput['codex'],
+): AgentFileDefinitionInput['codex'] {
+  if (codex == null) return codex;
+  const { approvals: _approvals, ...rest } = codex;
+  return rest;
 }
 
 export function createAgentFileWriter(dependencies: AgentFileWriterDependencies): AgentFileWriter {
@@ -375,20 +404,72 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     return billing === undefined ? input : { ...input, codex: { ...input.codex, billing } };
   }
 
-  /** The payer the file `id` names now, or none where it has none or cannot be read. */
-  async function payerInFile(id: string, hash?: string): Promise<KeptCodexPayer | undefined> {
+  const defaultOf = (tool: string) => dependencies.defaultApproval?.(tool);
+
+  /**
+   * Refuses a write that loosens approvals when its caller may not: `next` is compared with the
+   * definition the write replaces, or with the defaults when it replaces none.
+   */
+  function checkApprovals(
+    changes: ApprovalChanges | undefined,
+    before: AgentFileDefinition | undefined,
+    next: AgentFileDefinition,
+  ): void {
+    assertApprovalChange(changes, () =>
+      loosensApprovals(
+        before === undefined ? {} : approvalsOfDefinition(before),
+        approvalsOfDefinition(next),
+        { defaultOf, identityOf: unversionedTool },
+      ),
+    );
+  }
+
+  /** The definition the file `id` holds now, or none where there is none or it cannot be read. */
+  async function definitionInFile(
+    id: string,
+    hash?: string,
+  ): Promise<AgentFileDefinition | undefined> {
     if (!isNamespacedIdentifier(id) && checkAgentIdentifier(id) !== undefined) return undefined;
     const entry = await dependencies.read(id).catch(() => undefined);
     if (entry === undefined || entry.problem !== undefined) return undefined;
     if (hash !== undefined && entry.hash !== hash) return undefined;
     const text = decodeAgentFile(entry.bytes);
     const parsed = text === undefined ? undefined : parseAgentFile(id, text);
-    return parsed?.ok === true ? payerOf(parsed.file.definition) : undefined;
+    return parsed?.ok === true ? parsed.file.definition : undefined;
+  }
+
+  /** The payer the file `id` names now, or none where it has none or cannot be read. */
+  async function payerInFile(id: string, hash?: string): Promise<KeptCodexPayer | undefined> {
+    const definition = await definitionInFile(id, hash);
+    return definition === undefined ? undefined : payerOf(definition);
+  }
+
+  /** What the copy of `definition` asks: as its source does, or the stricter of that and the defaults. */
+  function approvalsOfCopy(
+    definition: AgentFileDefinition,
+    changes: ApprovalChanges | undefined,
+  ): Record<string, ToolApprovalMode> | null {
+    const stated = new Map(Object.entries(definition.approvals ?? {}));
+    const approvals =
+      changes === 'stricter'
+        ? copiedApprovals(
+            definition.tools.map((tool) => ({
+              name: unversionedTool(tool),
+              entry: stated.get(tool),
+              sourceDefault: defaultOf(tool),
+            })),
+            defaultOf,
+          )
+        : Object.fromEntries([...stated].map(([tool, mode]) => [unversionedTool(tool), mode]));
+    return definition.approvals === undefined && Object.keys(approvals).length === 0
+      ? null
+      : { ...approvals };
   }
 
   /** The copy of the plugin agent `id` the owner's `name.md` holds. */
   async function duplicateBytes(
     id: string,
+    changes: ApprovalChanges | undefined,
   ): Promise<{ name: string; bytes: Uint8Array; kept: KeptCodexPayer | undefined }> {
     if (!isNamespacedIdentifier(id)) {
       throw new AgentFileError(
@@ -422,19 +503,14 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       );
     }
     const input = withPayer(name, agentFileInputOf(definition));
-    const approvals =
-      definition.approvals === undefined
-        ? null
-        : Object.fromEntries(
-            Object.entries(definition.approvals).map(([tool, mode]) => [unversioned(tool), mode]),
-          );
     const bytes =
       serializeUpdatedAgentFile(name, parsed.file, {
         ...input,
+        ...(changes === 'stricter' ? { codex: withDefaultCodexApprovals(input.codex) } : {}),
         // A file without a `name` is labelled by its identifier, which the copy changes.
         name: Object.hasOwn(raw, 'name') ? definition.name : undefined,
-        tools: definition.tools.map(unversioned),
-        approvals,
+        tools: definition.tools.map(unversionedTool),
+        approvals: approvalsOfCopy(definition, changes),
         // COR-2234: the copy records the agent it came from and the `hash` of its file now, which
         // replaces any `from` the source's own file holds.
         from: { agent: id, version: entry.hash },
@@ -442,7 +518,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     return { name, bytes, kept: payerOf(definition) };
   }
 
-  /** Refuse unless `bytes` would load as a usable agent named `id`. */
+  /** Refuse unless `bytes` would load as a usable agent named `id`; answers what they define. */
   async function checkWritable(
     id: string,
     bytes: Uint8Array,
@@ -452,7 +528,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       readonly referenceDefinitionId?: string;
       readonly kept?: KeptCodexPayer | undefined;
     } = {},
-  ): Promise<void> {
+  ): Promise<AgentFileDefinition> {
     if (bytes.length > AGENT_FILE_SIZE_LIMIT) {
       refuse({
         code: 'file-too-large',
@@ -482,6 +558,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       options.kept,
     );
     if (problem !== undefined) refuse(problem);
+    return definition;
   }
 
   async function writeRenameReferences(
@@ -561,19 +638,22 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
 
     create(id, definition, saveOptions) {
       // COR-3421: who saves is read at the call, not after the queue: the caller owns the options.
-      const { savedBy, copyOf, hides } = saveOptions ?? {};
+      const { savedBy, copyOf, hides, approvalChanges } = saveOptions ?? {};
       return exclusive(async () => {
         checkIdentifier(id);
         const bytes = serializeNewAgentFile(withPayer(id, definition));
-        const copied = copyOf === undefined ? undefined : await payerInFile(copyOf);
-        await checkWritable(id, bytes, undefined, {
-          kept: copied === undefined ? undefined : { ...copied, hides },
+        const copied = copyOf === undefined ? undefined : await definitionInFile(copyOf);
+        const payer = copied === undefined ? undefined : payerOf(copied);
+        const next = await checkWritable(id, bytes, undefined, {
+          kept: payer === undefined ? undefined : { ...payer, hides },
         });
+        checkApprovals(approvalChanges, undefined, next);
+        if (copied !== undefined) checkApprovals(approvalChanges, copied, next);
         return replace(id, bytes, null, savedBy);
       });
     },
 
-    update(id, definition, { expectedHash, savedBy }) {
+    update(id, definition, { expectedHash, savedBy, approvalChanges }) {
       return exclusive(async () => {
         checkIdentifier(id);
         const current = await readExisting(id, expectedHash);
@@ -608,17 +688,18 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         if (problem !== undefined) refuse(problem);
         const next = serializeUpdatedAgentFile(id, parsed.file, definition);
         if (next === undefined) return { id, hash: expectedHash };
-        await checkWritable(id, next, before, { kept });
+        checkApprovals(approvalChanges, before, await checkWritable(id, next, before, { kept }));
         return replace(id, next, expectedHash, savedBy);
       });
     },
 
     duplicate(id, saveOptions) {
-      const savedBy = saveOptions?.savedBy;
+      const { savedBy, approvalChanges } = saveOptions ?? {};
       return exclusive(async () => {
-        const { name, bytes, kept } = await duplicateBytes(id);
+        const { name, bytes, kept } = await duplicateBytes(id, approvalChanges);
         checkIdentifier(name);
-        await checkWritable(name, bytes, undefined, { kept });
+        const copy = await checkWritable(name, bytes, undefined, { kept });
+        checkApprovals(approvalChanges, undefined, copy);
         return replace(name, bytes, null, savedBy);
       });
     },
@@ -760,7 +841,9 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       });
     },
 
-    prepareRenameTarget(from, to, { expectedHash, inputHash, definition, referenceDocuments }) {
+    prepareRenameTarget(from, to, options) {
+      const { expectedHash, inputHash, definition, referenceDocuments, frozen, approvalChanges } =
+        options;
       return exclusive(async () => {
         checkIdentifier(from);
         checkIdentifier(to);
@@ -774,11 +857,17 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
             parsed?.ok === false ? parsed.problem : undefined,
           );
         }
-        const bytes = serializeUpdatedAgentFile(to, parsed.file, definition) ?? current;
-        await checkWritable(to, bytes, parsed.file.definition, {
+        const before = parsed.file.definition;
+        const bytes =
+          frozen === undefined
+            ? (serializeUpdatedAgentFile(to, parsed.file, definition) ?? current)
+            : new TextEncoder().encode(frozen.text);
+        const next = await checkWritable(to, bytes, before, {
           skipReferences: true,
-          kept: payerOf(parsed.file.definition),
+          kept: payerOf(before),
         });
+        checkApprovals(approvalChanges, before, next);
+        if (frozen !== undefined) return frozen;
         return {
           hash: hashAgentFileBytes(bytes),
           inputHash,

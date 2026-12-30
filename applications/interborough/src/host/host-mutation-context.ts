@@ -1,4 +1,5 @@
 import type { WorkspaceIdentity } from '@lostgradient/backchannel';
+import type { ApprovalChanges } from '@lostgradient/bureau';
 import { sha256HexSync } from '@lostgradient/cryptography';
 import { randomUUID } from 'node:crypto';
 import { localWorkspaceMembership } from './workspace-principal.ts';
@@ -45,6 +46,8 @@ export type HostMutationContext = HostMutationInput & {
   readonly workspaceId: string;
   readonly actorId: string;
   readonly owner: string;
+  /** Which changes to approvals the caller may make: `any` for a signed-in person. */
+  readonly approvalChanges: ApprovalChanges;
   operationIdFor(scope: string, target: string): string;
   revalidate(): Promise<WorkspaceIdentity>;
 };
@@ -70,11 +73,15 @@ export function parseHostMutationInput(
   return Object.freeze({ operationId, expectedRevision });
 }
 
-/** Build authority only from a server-resolved identity and a current membership resolver. */
+/**
+ * Build authority only from a server-resolved identity and a current membership resolver. A caller
+ * that does not say how it signed in may only make approvals `stricter`.
+ */
 export function createHostMutationContext(
   identity: WorkspaceIdentity,
   input: HostMutationInput,
   resolve: () => Promise<WorkspaceIdentity | undefined>,
+  approvalChanges: ApprovalChanges = 'stricter',
 ): HostMutationContext {
   if (!identity.capabilities.includes('workspace:manage')) throw new HostMutationError('forbidden');
   const { workspaceId, actorId, owner } = identity;
@@ -84,6 +91,7 @@ export function createHostMutationContext(
     workspaceId,
     actorId,
     owner,
+    approvalChanges,
     operationIdFor: (scope: string, target: string) =>
       sha256HexSync(
         JSON.stringify([workspaceId, actorId, owner, scope, target, request.operationId]),
@@ -118,5 +126,6 @@ export async function createLocalHostMutationContext(
     identity,
     { operationId: randomUUID(), expectedRevision: snapshot.revision },
     resolve,
+    'any',
   );
 }

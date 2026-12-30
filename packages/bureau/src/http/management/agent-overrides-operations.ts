@@ -18,6 +18,7 @@ import { z } from 'zod';
 
 import { AGENT_IDENTIFIER_MAX_LENGTH } from '../../agent-file.ts';
 import { rowsSeenBy } from '../../agent-models.ts';
+import { approvalChangesOf } from '../../approval-loosening.ts';
 import { checkModels } from '../../code-agent-overrides.ts';
 import { ownerOfPrincipal } from '../owner-predicate.ts';
 import {
@@ -125,12 +126,12 @@ export const agentOverridesUpdateOperation = defineOperation<
   mcpExposable: false,
   summary: 'Save the overrides of a code agent as a new version',
   description:
-    'Saves `overrides` as the next version of the code agent `id` (a built-in agent, or the agent of a running plugin, `plugin:name`), if the overrides in force still hash to `expectedHash`, and returns the new `hash` and `version`. The set replaces the one in force: a key left out or `null` is no longer overridden. Overrides equal to those in force write nothing and return the same hash and version. Every save that made a version is appended to the audit trail as `agent.updated`, naming the version made and the one before it. An agent file or a plugin’s content agent takes no overrides and is `Unprocessable` (`agent-file-read-only`), as is the agent of a plugin that is not running (`agent-unavailable`) and a code agent that resolves no run options, so that an override has nothing to change (`agent-not-overridable`); an identifier that is no agent is `NotFound`; overrides that changed since are `StaleRevision` with `currentRevision`; a tool the deployment does not hold (`unknown-tool`), an Asks entry on a tool the agent may not use (`unknown-approval-tool`), and a model the catalog lacks (`unknown-model`) or the model policy forbids (`model-policy-denied`), a guardrail configuration its schema refuses (`invalid-guardrail-configuration`), and an interceptor or an escalation no plugin contributes (`reference-unresolved`) are `Unprocessable`; a guardrail id listed twice never reaches the save, because the input schema refuses it as `InvalidParams` first (a 400), and an interceptor or an escalation listed twice is `Unprocessable` (`invalid-frontmatter`); each writes nothing. Requires `bureau.agents:write` unless the caller owns the deployment’s agents; anyone else is answered `NotFound`.',
+    'Saves `overrides` as the next version of the code agent `id` (a built-in agent, or the agent of a running plugin, `plugin:name`), if the overrides in force still hash to `expectedHash`, and returns the new `hash` and `version`. The set replaces the one in force: a key left out or `null` is no longer overridden. Overrides equal to those in force write nothing and return the same hash and version. Every save that made a version is appended to the audit trail as `agent.updated`, naming the version made and the one before it. An agent file or a plugin’s content agent takes no overrides and is `Unprocessable` (`agent-file-read-only`), as is the agent of a plugin that is not running (`agent-unavailable`) and a code agent that resolves no run options, so that an override has nothing to change (`agent-not-overridable`); an identifier that is no agent is `NotFound`; overrides that changed since are `StaleRevision` with `currentRevision`; a tool the deployment does not hold (`unknown-tool`), an Asks entry on a tool the agent may not use (`unknown-approval-tool`), and a model the catalog lacks (`unknown-model`) or the model policy forbids (`model-policy-denied`), a guardrail configuration its schema refuses (`invalid-guardrail-configuration`), and an interceptor or an escalation no plugin contributes (`reference-unresolved`) are `Unprocessable`; a guardrail id listed twice never reaches the save, because the input schema refuses it as `InvalidParams` first (a 400), and an interceptor or an escalation listed twice is `Unprocessable` (`invalid-frontmatter`); each writes nothing. Only a signed-in person can loosen an agent’s approvals: from any other caller, overrides that make a tool ask for less, or that replace approvals with the agent’s own toolbox, are `Forbidden` as a whole and nothing is written. Requires `bureau.agents:write` unless the caller owns the deployment’s agents; anyone else is answered `NotFound`.',
   destructive: true,
   tags: ['Agents'],
   inputSchema: updateInput,
   outputSchema: updateOutput,
-  producibleFaults: ['InvalidParams', 'NotFound', 'StaleRevision', 'Unprocessable'],
+  producibleFaults: ['InvalidParams', 'Forbidden', 'NotFound', 'StaleRevision', 'Unprocessable'],
   access: { kind: 'authenticated' },
   discoverable: true,
   transports,
@@ -147,6 +148,7 @@ export const agentOverridesUpdateOperation = defineOperation<
       const result = await definitions.agents.overrides.save(input.id, overrides, {
         expectedHash: input.expectedHash,
         savedBy: ownerOfPrincipal(principal),
+        approvalChanges: approvalChangesOf(principal),
       });
       await auditOverrideWrite(host, principal, result, input.expectedHash);
       return result;

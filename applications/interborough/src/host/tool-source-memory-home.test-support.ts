@@ -198,6 +198,7 @@ export function fixtureToolSourceMutation(manager: ToolSourceManager, owner = 'a
       identity,
       { operationId: crypto.randomUUID(), expectedRevision: snapshot.configurationRevision },
       async () => identity,
+      'any',
     );
   };
 }

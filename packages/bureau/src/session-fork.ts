@@ -38,6 +38,7 @@ import {
   textValueStore,
 } from '@lostgradient/storage';
 
+import type { ApprovalChanges } from './approval-loosening';
 import { type CommandLedger, createCommandLedger } from './command-ledger';
 import type { RunStarter } from './run-starter';
 import type { SteeringCommandAdmissionOutcome } from './steering';
@@ -90,6 +91,11 @@ export interface ForkSessionRequest {
    * `BureauOptions.approvalAuthority`, one an API key makes does not carry the `allow-all` mode.
    */
   readonly startedBy?: RunStarter | undefined;
+  /**
+   * Which permission mode the branch may carry: with `stricter`, one looser than the default is left
+   * behind and the branch is in the default mode. Omitted, any.
+   */
+  readonly approvalChanges?: ApprovalChanges | undefined;
 }
 
 /** What {@link BureauContexts.fork} answers, and what the ledger keeps for a retry. */

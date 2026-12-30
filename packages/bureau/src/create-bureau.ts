@@ -96,6 +96,7 @@ import { rowsSeenBy } from './agent-models';
 import { definitionDrift } from './agent-definition-pin';
 import { AgentSnapshotError, guardrailIdOf, type AgentFileDefinitionInput } from './agent-file';
 import type { AgentReferenceDocument } from './agent-file-writer';
+import type { ApprovalChanges } from './approval-loosening';
 import { createTryAgents, isTryAgentName } from './agent-try';
 import {
   createAgentFileCatalog,
@@ -2978,6 +2979,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         definition?: AgentFileDefinitionInput,
         referenceDocuments?: readonly AgentReferenceDocument[],
         actor?: string,
+        approvalChanges?: ApprovalChanges,
       ) => Promise<import('./agent-id-rename-store').AgentIdRenameRecord>)
     | undefined;
   /** COR-2429 — which agents a person disabled: the gate `agentCatalog.find` consults. */
@@ -3514,13 +3516,13 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
       supportsSavedAgentRename:
         options.savedAgentRenameRecovery?.exclusiveSourceAndScheduleOwner === true,
-      rename: async (from, to, expectedHash, definition, referenceDocuments, actor) => {
+      rename: async (from, to, expectedHash, ...rest) => {
         if (renameSavedAgent === undefined)
           throw new BureauError(
             'Saved-agent identifier changes are unavailable during startup.',
             'CONFLICT',
           );
-        return renameSavedAgent(from, to, expectedHash, definition, referenceDocuments, actor);
+        return renameSavedAgent(from, to, expectedHash, ...rest);
       },
       snapshots: fileAgents?.snapshots,
       descriptors: () => models.catalog().descriptors,
@@ -5392,6 +5394,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     targetDefinition,
     referenceDocuments,
     actor,
+    approvalChanges,
   ) => {
     if (!savedAgentRenameAdmissionEnabled) {
       throw new BureauError(
@@ -5427,12 +5430,19 @@ async function constructBureau<const D extends AgentDefinitions>(
     let target = existingTarget;
     if (targetDefinition !== undefined) {
       if (inputHash === undefined) throw new Error('expected an edited rename input hash');
-      target ??= await fileAgents?.files.prepareRenameTarget(from, to, {
-        expectedHash,
-        inputHash,
-        definition: targetDefinition,
-        referenceDocuments,
-      });
+      // A target an interrupted change froze is judged again for whoever resumes it, until the
+      // cutover that puts it in force.
+      const judged = approvalChanges === 'stricter' && existing?.phase !== 'cutover';
+      if (target === undefined || judged) {
+        target = await fileAgents?.files.prepareRenameTarget(from, to, {
+          expectedHash,
+          inputHash,
+          definition: targetDefinition,
+          referenceDocuments,
+          frozen: existingTarget,
+          approvalChanges,
+        });
+      }
     }
     return await createAgentIdRenameExecutor(agentIdRenames, {
       capture: async (id, hash) => {

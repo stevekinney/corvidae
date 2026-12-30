@@ -17,6 +17,11 @@ import {
 import type { AgentDefinitions } from '../agent-catalog';
 import type { HiddenModel } from '../agent-models';
 import {
+  type ApprovalChanges,
+  assertApprovalChange,
+  loosensApprovals,
+} from '../approval-loosening';
+import {
   type BureauCore,
   STEERING_APPEND_ATTEMPTS,
   type SteeringCursor,
@@ -123,6 +128,22 @@ export interface SteeringAdmissionPeers {
   readonly steeringContention: (sessionId: string) => BureauError;
 }
 
+/** Refuses a permission mode looser than the one `gate` holds, when its caller may not loosen it. */
+function checkPermissionMode(
+  changes: ApprovalChanges | undefined,
+  gate: BureauSteeringGate,
+  command: ImplementedSteeringCommand,
+): void {
+  const { requestedValue } = command;
+  if (requestedValue.target !== 'permission-mode') return;
+  assertApprovalChange(changes, () =>
+    loosensApprovals(
+      { mode: gate.getDesiredState().permissionMode },
+      { mode: requestedValue.override },
+    ),
+  );
+}
+
 /** Builds the steering admission of one Bureau. Synchronous, and registers nothing. */
 export function createSteeringAdmission<D extends AgentDefinitions>(
   core: BureauCore<D>,
@@ -146,6 +167,7 @@ export function createSteeringAdmission<D extends AgentDefinitions>(
     sessionId: string,
     request: SteeringCommandRequest,
   ): Promise<SteeringCommandAdmissionOutcome> {
+    const { approvalChanges } = request;
     const session = runtime.sessionStore ? await runtime.sessionStore.load(sessionId) : undefined;
     if (!session) {
       return { outcome: 'not-found' };
@@ -575,6 +597,7 @@ export function createSteeringAdmission<D extends AgentDefinitions>(
       // A key the ledger already holds is a retry: answered from the ledger, decided earlier.
       const retried =
         getSteeringLedgerEntry(steeringCommandLedger, command.principal, command.id) !== undefined;
+      if (!retried) checkPermissionMode(approvalChanges, gate, command);
       const outcome = gate.admit(command, { liveRunIds, now });
       if (
         outcome.outcome === 'accepted' &&
@@ -606,6 +629,7 @@ export function createSteeringAdmission<D extends AgentDefinitions>(
         'policyRef' in request.requestedValue && request.requestedValue.policyRef !== undefined
           ? request.requestedValue
           : undefined,
+        approvalChanges,
       ),
     );
     if (outcome.outcome === 'accepted') {
@@ -952,6 +976,7 @@ export function createSteeringAdmission<D extends AgentDefinitions>(
     liveRunIdsNow: () => Promise<string[]>,
     refusal?: SteeringRefusal['outcome'],
     submittedValueAsSent?: SteeringRequestedValue,
+    approvalChanges?: ApprovalChanges,
   ): Promise<SteeringCommandAdmissionOutcome> {
     // A private copy: the event appended, the event applied, and what the
     // caller may later mutate must never differ.
@@ -1167,6 +1192,9 @@ export function createSteeringAdmission<D extends AgentDefinitions>(
       if (preAdmission === 'not-found') return { outcome: 'not-found' };
       if (preAdmission === 'session-terminal') return { outcome: 'session-terminal', sessionId };
       const now = runtimeServices.clock.nowISO();
+      // Judged on the mode at the head the append below is conditional on: a mode another process
+      // logs in between moves the head, and the command is judged again on it.
+      if (decidedRefusal === undefined) checkPermissionMode(approvalChanges, cursor.gate, command);
       const event: Extract<SteeringLogEvent, { type: 'admit' | 'refused' }> =
         decidedRefusal === undefined
           ? {

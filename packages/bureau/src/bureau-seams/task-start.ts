@@ -272,7 +272,11 @@ export function createTaskStart<D extends AgentDefinitions>(
     const agentName = `${TRY_AGENT_NAME_START}${runtimeServices.identifiers.next('try')}`;
     // Built before it is held: a definition that would not load as a file is refused here with the
     // file's own field-named problem, and nothing exists.
-    const agent = core.fileAgents.files.ephemeral(agentName, definition);
+    const agent = core.fileAgents.files.ephemeral(
+      agentName,
+      definition,
+      tryOptions.approvalChanges,
+    );
     core.tryAgents.hold({ name: agentName, agent, definition, owner, contextId });
     try {
       const handle = await startTask(agentName, input, {

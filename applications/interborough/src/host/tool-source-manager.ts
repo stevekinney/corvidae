@@ -114,6 +114,7 @@ import { SecretPublicationError, type WorkspaceSecrets } from './workspace-secre
 import { type Bungalow, type ConfigurationSnapshot } from '@lostgradient/bungalow';
 import {
   ANONYMOUS_LOCAL_OWNER,
+  APPROVAL_LOOSENING_MESSAGE,
   auditTrailToolSourceOwnerId,
   type AnswerEncryptionKeys,
   type SettingLockReason,
@@ -150,6 +151,7 @@ import {
   type ToolListingMemory,
 } from './tool-listing-memory.ts';
 import { affectedAgents, type AffectedAgent, type AgentToolUse } from './tool-source-agents.ts';
+import { removalLoosens, savingLoosens, type ToolSourceDefaults } from './tool-source-approvals.ts';
 import {
   copiedTokenStorage,
   createPendingSignIns,
@@ -1594,6 +1596,42 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
     return identity;
   }
 
+  /**
+   * The level each tool of `entry` has by default, by the tier it was listed with: when the host
+   * loaded the source as it is saved, else when it was listed last. A tool in neither is left out,
+   * and its level cannot be read.
+   */
+  async function defaultsOf(entry: ConfiguredToolSource): Promise<ToolSourceDefaults> {
+    const loaded = booted.get(entry.source.id);
+    let tools: readonly { readonly tool: string; readonly tier: string | null }[] = [];
+    if (
+      loaded !== undefined &&
+      loaded.standing.tools.length > 0 &&
+      loaded.description === JSON.stringify(entry.source)
+    ) {
+      tools = loaded.standing.tools;
+    } else {
+      const listing = await lastListingOf(entry).catch(() => undefined);
+      if (listing !== undefined) tools = listing.tools;
+    }
+    return new Map(tools.map(({ tool, tier }) => [tool, tierApproval(tier)]));
+  }
+
+  /**
+   * Refuses a write that loosens approvals when its caller may not. `revision` is the one the
+   * compared state was read at, which must be the one the write is conditional on: a write based on
+   * another state is the conflict it would be, so nothing changed in between goes unjudged.
+   */
+  async function assertApprovals(
+    mutation: HostMutationContext,
+    revision: string | null,
+    loosens: () => Promise<boolean>,
+  ): Promise<void> {
+    if (mutation.approvalChanges !== 'stricter') return;
+    if (revision !== mutation.expectedRevision) throw new SecretPublicationError('conflict');
+    if (await loosens()) throw new HostMutationError('forbidden', APPROVAL_LOOSENING_MESSAGE);
+  }
+
   async function readSnapshot() {
     try {
       return await bungalow.readConfiguration();
@@ -2468,6 +2506,11 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
             !unreadable;
           if (unchanged && priorOperation === undefined)
             return { id, changed: false, restartRequired: true };
+          // A retry of a save that is already made, or was given up, writes nothing.
+          if (priorOperation === undefined || priorOperation.state === 'prepared')
+            await assertApprovals(mutation, revision, async () =>
+              savingLoosens(existing, next, await defaultsOf(existing ?? next)),
+            );
 
           // Fence the old recipient before activation; credentials and description commit together.
           const fences = existing !== undefined && !sameRecipient && !retired.has(id);
@@ -2554,7 +2597,7 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
       return serialized(async () => {
         const mutation = input ?? (await createLocalHostMutationContext(bungalow));
         let identity = await assertMutation(mutation);
-        const { text: currentText, document, sources } = await readDocument();
+        const { text: currentText, revision, document, sources } = await readDocument();
         const existing = sources.find((entry) => entry.source.id === id);
         if (existing === undefined) {
           throw new ToolSourceInputError('source', 'not a configured source.', 'unknown-source');
@@ -2577,6 +2620,9 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
         parseToolSourcesConfiguration(nextDocument.toolSources, location);
         if (text === currentText) return { id, changed: false, restartRequired: true };
         identity = await assertMutation(mutation, existing.source);
+        await assertApprovals(mutation, revision, async () =>
+          savingLoosens(existing, next, await defaultsOf(existing)),
+        );
         const publication = await bungalow.writeConfiguration(text, {
           expectedRevision: mutation.expectedRevision,
         });
@@ -2614,10 +2660,10 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
               payload: {},
             }),
           };
-          const { document, sources } = await readDocument();
+          const { document, revision, sources } = await readDocument();
           const existing = sources.find((entry) => entry.source.id === id);
+          const prior = await bungalow.secretProvider.getOperation(operationId);
           if (existing === undefined) {
-            const prior = await bungalow.secretProvider.getOperation(operationId);
             if (prior !== undefined && prior.state !== 'prepared') {
               await vault.clear(
                 id,
@@ -2641,6 +2687,11 @@ export function createToolSourceManager(options: ToolSourceManagerOptions): Tool
               : { ...rest, toolSources: serializeToolSources(remaining) };
           const text = `${JSON.stringify(nextDocument, null, 2)}\n`;
           parseProviderConfiguration(text, location);
+          // A retry of a removal that is already made, or was given up, writes nothing.
+          if (prior === undefined || prior.state === 'prepared')
+            await assertApprovals(mutation, revision, async () =>
+              removalLoosens(existing, await defaultsOf(existing)),
+            );
           const publication = await vault.clear(
             id,
             { text, revision: mutation.expectedRevision },
