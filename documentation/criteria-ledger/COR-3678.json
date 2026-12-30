@@ -1,9 +1,9 @@
 {
   "issue": "COR-3678",
   "branch": "steve/cor-3678-chat-order",
-  "checkedAt": "55eba786b96c7ba987d44b806dd98ee5bd0f12a8",
+  "checkedAt": "88b5b5d17df4cd7103457ef129af35aae746cdfe",
   "briefVersion": "07eddc38b898",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -22,8 +22,8 @@
     },
     {
       "id": "AC4",
-      "status": "needs-decision",
-      "evidence": "Random test checks after every step; 8,000 drawn orders per replay shape lost no message. Two cases behave as on main and break 'on the page from the moment the composer is cleared': a message sent during a rejoin is not drawn until the rejoin answers (one that never answers leaves it nowhere), and a Stop before a start goes out leaves an unmarked row that the next read removes. Two drawn orders failed the check without a loss: seed 4278 (carried opener, no main control) and seed 3275 (reads sending until two more reads; not diagnosed, not compared with main)."
+      "status": "met-on-branch",
+      "evidence": "The random test checks after every step that each message sent is on the page, and in the thread once, on its way, or marked not sent, with no exception but a removed one, across 8,000 orders per replay shape. Named orders for a send during a rejoin (never, early, late, error, removed) and for Stop before and during a start; session-controller-follow-up-held.test.ts."
     },
     {
       "id": "AC5",
