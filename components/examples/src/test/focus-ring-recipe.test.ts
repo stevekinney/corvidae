@@ -1033,7 +1033,7 @@ describe('filled controls paint a gap before the ring (COR-1498)', () => {
     );
     expect(foundation).toContain('--_cinder-focus-ring-filled-gap: 2px;');
     expect(foundation).toContain(
-      `--_cinder-focus-ring-filled-shadow: ${gapRecipe('var(--cinder-ring-color)')};`,
+      `--_cinder-focus-ring-filled-shadow: ${gapRecipe('var(--_cinder-focus-ring-color, var(--cinder-ring-color))')};`,
     );
   });
 });
