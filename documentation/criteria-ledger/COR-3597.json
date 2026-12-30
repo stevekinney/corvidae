@@ -1,14 +1,14 @@
 {
   "issue": "COR-3597",
   "branch": "steve/markdown-raw-html-and-field",
-  "checkedAt": "a664a479c2bfd7c8bae739abe39047769f46c9ba",
+  "checkedAt": "2d4c9f40cfc062eeeb5cea7262a950725ded8a7f",
   "briefVersion": "1afb5ab53298",
   "status": "READY",
   "criteria": [
     {
       "id": "AC-1",
       "status": "met-on-branch",
-      "evidence": "editor.escape.test.ts; markdown-field.playwright.ts Escape cases, red on base in Chromium; modal-dismissal-options.test.ts"
+      "evidence": "editor.escape.test.ts; markdown-field.playwright.ts Escape cases; modal-dismissal-options.test.ts. One departure for the coordinator: a tooltip is its own Escape layer, so in the formatting panel a shown tooltip takes the first press and the panel the second"
     },
     {
       "id": "AC-2",
@@ -18,7 +18,7 @@
     {
       "id": "AC-3",
       "status": "met-on-branch",
-      "evidence": "playwright typed break and caret/undo cases; empty-blocks.test.ts"
+      "evidence": "playwright typed break and caret and undo cases; empty-blocks.test.ts"
     },
     {
       "id": "AC-4",
