@@ -167,7 +167,7 @@
   </div>
 {/each}
 
-{#each ['ltr', 'rtl'] as direction (direction)}
+{#each ['ltr', 'rtl'] as const as direction (direction)}
   <div
     data-testid="centred-{direction}"
     dir={direction}
