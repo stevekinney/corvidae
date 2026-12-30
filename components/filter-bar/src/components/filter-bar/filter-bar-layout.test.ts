@@ -553,6 +553,17 @@ test('an applied chip changes colour under the pointer, like an unapplied one', 
   expect(hover.get('background')).toBe('var(--cinder-accent-soft-background-hover)');
 });
 
+test('a long applied value wraps beside its label, clear of the chip’s edges', () => {
+  const css = readFileSync(new URL('./filter-bar.css', import.meta.url), 'utf8');
+  const applied = '.cinder-filter-bar__applied';
+  expect(declarationsFor(css, `${applied} .cinder-filter-bar__chip-label`).get('flex')).toBe(
+    'none',
+  );
+  expect(
+    declarationsFor(css, `${applied} .cinder-filter-bar__chip-trigger`).get('padding-block'),
+  ).toBe('var(--cinder-space-1)');
+});
+
 test('the applied line holds the room its last chip remove control hit area hangs into on touch', () => {
   const css = readFileSync(new URL('./filter-bar.css', import.meta.url), 'utf8');
   expect(

@@ -55,6 +55,10 @@ Full-viewport fixed scrim primitive for custom overlay patterns such as loading 
 - Showing a side panel — use drawer instead.
 - Showing structured content in a dialog — use modal or drawer, which render their own native `<dialog>::backdrop` scrim.
 
+## Unhydrated pages
+
+On a page that is never hydrated, nothing is shown, even when `open`. Served, the backdrop would cover a page that has no script to dismiss it.
+
 ## Props
 
 <!-- generated:props:start -->

@@ -13,10 +13,16 @@
  * record to metadata and pages by cursor. The caller's owner crosses that boundary as
  * `options.owner`; a caller holding `bureau.audit:read` passes none.
  *
+ * The JSON answer also says beside each record who its actor is (`actedBy`, COR-3681), which the
+ * stored record, the JSON Lines export and `bureau.audit.query` in process do not carry. A person's
+ * name is personal data: only a reader who may see other people's records (`workspace:manage`) is
+ * answered one, and no other reader's answer asks the directory anything. An agent's name goes only
+ * to a caller who may name that agent.
+ *
  * @module audit-operations
  */
 
-import { defineOperation, type OperationFault } from '@lostgradient/backchannel';
+import { defineOperation, type OperationFault, type Principal } from '@lostgradient/backchannel';
 import { z } from 'zod';
 
 import {
@@ -24,7 +30,9 @@ import {
   decodeAuditCursor,
   MAXIMUM_AUDIT_TYPES,
 } from '../../audit/create-audit.ts';
-import type { AuditQueryPage, BureauAudit } from '../../bureau-types/audit.ts';
+import type { AuditQueryPage, AuditQueryRecord, BureauAudit } from '../../bureau-types/audit.ts';
+import type { BureauAgentVisibilityHost } from './deployment-operations.ts';
+import type { WorkspaceOwnerStanding } from '../workspace-principal.ts';
 import {
   mayUseCrossOwnerScope,
   type BureauOwnershipHost,
@@ -34,14 +42,131 @@ import { unaryTransports as transports, unknownKeyPolicy } from './management-sc
 import { authorizeWorkspaceOperation } from '../workspace-authorization.ts';
 
 /** What the audit operation reads from the handler's `host`. */
-export type BureauAuditOperationHost = BureauOwnershipHost & {
-  readonly audit: {
-    /** Whether the Bureau keeps an audit trail; a Bureau that keeps none answers `UnsupportedCapability`. */
-    readonly keepsTrail: () => boolean;
-    /** {@link BureauAudit.query}, which redacts and scopes to the owner it is given. */
-    readonly query: BureauAudit['query'];
+export type BureauAuditOperationHost = BureauOwnershipHost &
+  BureauAgentVisibilityHost & {
+    readonly audit: {
+      /** The agent a run is of, when the run can still be read. */
+      readonly agentOfRun?: (runId: string) => Promise<string | undefined>;
+      /** Whether the Bureau keeps an audit trail; a Bureau that keeps none answers `UnsupportedCapability`. */
+      readonly keepsTrail: () => boolean;
+      /** {@link BureauAudit.query}, which redacts and scopes to the owner it is given. */
+      readonly query: BureauAudit['query'];
+      /**
+       * What the workspace directory says of an owner; it never rejects. Absent on a Bureau with no
+       * workspace, which names nobody.
+       */
+      readonly lookUpOwner?: (owner: string) => Promise<WorkspaceOwnerStanding>;
+    };
   };
+
+/** A string on the wire, never a closed set: a later Bureau may answer a kind this one does not. */
+const actedBySchema = z.object({
+  kind: z
+    .string()
+    .describe(
+      'Who the actor is to the caller: `self` the caller; `person` another member; `service` a service credential; `agent` an agent’s run; `host` the Bureau, its host or a plugin; `former` an owner the directory no longer has; `unknown` anyone else, a failed lookup included. More kinds may be added, so a reader has to expect one it does not know, and never take it for the caller.',
+    ),
+  name: z
+    .string()
+    .optional()
+    .describe(
+      'For `person` and `service`, the directory’s display name, only to a caller with `workspace:manage`; for `agent`, the agent’s identifier, only to a caller who may name that agent.',
+    ),
+});
+
+type ActedBy = {
+  kind: 'self' | 'person' | 'service' | 'agent' | 'host' | 'former' | 'unknown';
+  name?: string;
 };
+
+/** How an actor string names a run: a tool's write, or what a run remembered. */
+const RUN_ACTOR_PREFIXES = ['agent-run:', 'run:'] as const;
+
+/** Actors that are the Bureau's own, its host's or a plugin's, which are no one in a directory. */
+const HOST_ACTOR_PREFIXES = ['system:', 'plugin:', 'governance:'] as const;
+
+async function actedByOwner(
+  owner: string,
+  lookUp: (owner: string) => Promise<WorkspaceOwnerStanding>,
+): Promise<ActedBy> {
+  // The local owner is no member of another directory, so an absent answer is not a departure.
+  if (owner.startsWith('anonymous:')) return { kind: 'unknown' };
+  const found = await lookUp(owner);
+  if (found.standing !== 'member') {
+    return { kind: found.standing === 'gone' ? 'former' : 'unknown' };
+  }
+  const name = found.member.displayName?.trim();
+  return {
+    kind: found.member.actorKind === 'service' ? 'service' : 'person',
+    ...(name === undefined || name === '' ? {} : { name }),
+  };
+}
+
+/** An agent, named only to a caller who may name it. */
+async function actedByRun(
+  runId: string,
+  principal: Principal,
+  host: BureauAuditOperationHost,
+): Promise<ActedBy> {
+  try {
+    const name = await host.audit.agentOfRun?.(runId);
+    if (name !== undefined && host.agentVisibility.mayName(principal, name)) {
+      return { kind: 'agent', name };
+    }
+  } catch {
+    // A run that cannot be read is an agent's all the same.
+  }
+  return { kind: 'agent' };
+}
+
+/**
+ * Who `actor` is to the caller, or `undefined` for the one person of a home, and on a Bureau with
+ * no workspace for any actor that is neither a run nor the host's.
+ */
+async function actedByActor(
+  actor: string,
+  principal: Principal,
+  host: BureauAuditOperationHost,
+): Promise<ActedBy | undefined> {
+  const run = RUN_ACTOR_PREFIXES.find((prefix) => actor.startsWith(prefix));
+  if (run !== undefined) return actedByRun(actor.slice(run.length), principal, host);
+  if (HOST_ACTOR_PREFIXES.some((prefix) => actor.startsWith(prefix))) return { kind: 'host' };
+  const reader = principal.method === 'unauthenticated' ? undefined : principal.workspace;
+  const lookUp = host.audit.lookUpOwner;
+  if (reader === undefined || lookUp === undefined) return undefined;
+  if (reader.actorKind === 'local') {
+    // A home with one person has no directory to ask: a key that is not theirs is a service.
+    if (actor === reader.owner) return undefined;
+    return { kind: actor.startsWith('api-key:') ? 'service' : 'unknown' };
+  }
+  if (actor === reader.owner) return { kind: 'self' };
+  return reader.capabilities.includes('workspace:manage')
+    ? actedByOwner(actor, lookUp)
+    : { kind: 'unknown' };
+}
+
+/** The page's records with who acted beside each that names an actor, asked once per actor. */
+async function withActors(
+  records: readonly AuditQueryRecord[],
+  principal: Principal,
+  host: BureauAuditOperationHost,
+): Promise<Array<AuditQueryRecord & { actedBy?: ActedBy }>> {
+  const actors = new Set(
+    records.flatMap(({ principal: actor }) => (actor === null ? [] : [actor])),
+  );
+  const answers = new Map(
+    await Promise.all(
+      [...actors].map(async (actor): Promise<[string, ActedBy | undefined]> => [
+        actor,
+        await actedByActor(actor, principal, host),
+      ]),
+    ),
+  );
+  return records.map((record) => {
+    const actedBy = record.principal === null ? undefined : answers.get(record.principal);
+    return actedBy === undefined ? record : { ...record, actedBy };
+  });
+}
 
 const recordSchema = z.object({
   /** The trail's own order among records of one millisecond; `null` for a record written before it existed. */
@@ -124,7 +249,7 @@ const queryInput = z.object({
 
 const queryOutput = z.union([
   z.object({
-    records: z.array(recordSchema),
+    records: z.array(recordSchema.extend({ actedBy: actedBySchema.optional() })),
     /** Pass it as `cursor` for the next page; `null` on the last. */
     nextCursor: z.string().nullable(),
     /** How many records match the filter and the caller may see; present only when `includeTotal` was `true`. */
@@ -159,7 +284,7 @@ export const auditQueryOperation = defineOperation<
   mcpExposable: false,
   summary: 'Query the audit trail',
   description:
-    "Returns audit records, oldest first (or newest first with `order: 'newest'`), as metadata only: `timestamp`, `type`, `resource` (what the record is about), `principal` (the actor), and a few scalar fields in `detail`. No record carries a secret, transcript, tool argument, tool result, or memory content. A caller sees the records about the resources it owns; a caller holding `bureau.audit:read` sees every record, and a record about a resource with no owner is read only through that scope. `runId` narrows to one resource, `type` to one kind, `types` to any of several kinds, `principal` to one actor, and `since` and `until` to a time range (both ends inclusive). `format: 'jsonl'` returns the page as JSON Lines in `body` (one record per line, with the same redaction) instead of `records`, for export. `includeTotal: true` also returns `total`, how many records match and the caller may see. Pages with `limit` (1 to 100, default 50) and `cursor`; `nextCursor` is `null` on the last page, and a page is filled from the records the caller may see, so a cursor advances across any number of records it may not.",
+    "Returns audit records, oldest first (or newest first with `order: 'newest'`), as metadata only: `timestamp`, `type`, `resource` (what the record is about), `principal` (the actor), and a few scalar fields in `detail`. No record carries a secret, transcript, tool argument, tool result, or memory content. A record that names an actor also carries `actedBy`, who that actor is to the caller; `jsonl` does not. Its `kind` is `self` (the caller), `person` (another member), `service` (a service credential), `agent` (an agent’s run), `host` (the Bureau, its host or a plugin), `former` (an owner the directory no longer has) or `unknown` (anyone else, a failed lookup included). More kinds may be added: a reader has to expect a kind it does not know, and never take it for the caller. A `person` or `service` has a `name` only for a caller with `workspace:manage`, and an `agent` only for a caller who may name that agent. A home with one person, and a Bureau with no workspace, send no `actedBy` for the person’s own records. `actedBy` says who `principal` is: a host that records its own act under the responsible person, as Interborough does for `worker.refused` and `worker.rotated`, gets that person there, and a reader words such a record by its type. A caller sees the records about the resources it owns; a caller holding `bureau.audit:read` sees every record, and a record about a resource with no owner is read only through that scope. `runId` narrows to one resource, `type` to one kind, `types` to any of several kinds, `principal` to one actor, and `since` and `until` to a time range (both ends inclusive). `format: 'jsonl'` returns the page as JSON Lines in `body` (one record per line, with the same redaction) instead of `records`, for export. `includeTotal: true` also returns `total`, how many records match and the caller may see. Pages with `limit` (1 to 100, default 50) and `cursor`; `nextCursor` is `null` on the last page, and a page is filled from the records the caller may see, so a cursor advances across any number of records it may not.",
   destructive: false,
   tags: ['Audit'],
   inputSchema: queryInput,
@@ -199,7 +324,7 @@ export const auditQueryOperation = defineOperation<
       };
     }
     return {
-      records: [...page.records],
+      records: await withActors(page.records, principal, host),
       nextCursor: page.nextCursor,
       ...(page.total === undefined ? {} : { total: page.total }),
     };

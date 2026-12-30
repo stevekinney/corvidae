@@ -6,6 +6,8 @@ Activates the associated dropdown menu on click or keyboard interaction.
 
 `DropdownTrigger` is a compose-only leaf of [`Dropdown`](../dropdown/README.md). The idiomatic API is `Dropdown.Trigger`, reached through the parent namespace — see the [dropdown README](../dropdown/README.md#usage) for the composed snippet. The leaf is also a named export of `@lostgradient/cinder`.
 
+In server HTML the trigger opens its menu with `popovertarget`, so it works [without a script](../dropdown/README.md#without-a-script). It carries no `aria-expanded` there, because the browser reports the state itself; a script adds it.
+
 ## Props
 
 <!-- generated:props:start -->
