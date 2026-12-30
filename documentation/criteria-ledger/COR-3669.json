@@ -1,0 +1,94 @@
+{
+  "issue": "COR-3669",
+  "branch": "steve/cor-3669-worker-model-step",
+  "checkedAt": "eab1e40d486f1a0512812e7cb7556a78d798ba39",
+  "briefVersion": "4cffcb30e329",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-model-step.integration.test.ts, \"waits for its Worker, is answered by it alone after one request, and shows no secret\", on a Sprite, exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "worker-model-step.test.ts, \"a step on a paired Worker\", \"has its header set for `model` alone\" included, exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-model-step.test.ts, \"before a dispatch\", one test per row, exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "worker-model-step.integration.test.ts, the same scenario as AC1, on a Sprite, exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "worker-model-step.test.ts, \"the host stops while a step waits, and while its task is queued\"; packages/bureau/src/run-tools-grant.test.ts; packages/operative/src/create-agent.test.ts, exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "worker-model-step.test.ts, \"a step asked for again\", exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "worker-model-step.test.ts, \"after a dispatch\", the agent with `retry` included, exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "worker-model-step.integration.test.ts, the three tests in which the host stops during the call, on a Sprite, exit 0"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "worker-model-step.slow.test.ts, \"a call that outlasts 30 seconds\", on a Sprite, exit 0"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "worker-model-step.test.ts, \"races\", access removed after the answer was accepted included, exit 0; the restarts in worker-model-step.integration.test.ts, on a Sprite, exit 0"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "worker-model-step.test.ts, \"another way to start a `model` workflow\", exit 0. Without a credential the answer is 401, where the reference says 403"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "worker-model-step.test.ts, \"nothing of a step stays once its chat is deleted\", at the host. Retention is tested in Bureau and not at the host: packages/bureau/src/model-workflow.test.ts, \"go when retention removes its task, which leaves the run's own workflow\". Exit 0"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "applications/personal-worker/src/run-model-activity.test.ts, exit 0"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "worker-model-step.test.ts, \"a step on a paired Worker\"; packages/operative/src/run-accounting.test.ts, exit 0"
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-branch",
+      "evidence": "worker-model-step.integration.test.ts, the same scenario as AC1, which searches the whole storage, the host's log, the audit log, the run and the Workers' output, on a Sprite, exit 0"
+    },
+    {
+      "id": "AC16",
+      "status": "met-on-branch",
+      "evidence": "worker-model-step.test.ts, \"two hosts on one storage, with the Worker at A and the run at B\", exit 0; worker-model-step.slow.test.ts, \"two hosts on one database, the Worker at A\", 2 tests on PostgreSQL 18.7 on a Sprite, none skipped, exit 0"
+    },
+    {
+      "id": "AC17",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/workers/paired-workers.test.ts, exit 0. The two READMEs are read at review"
+    }
+  ]
+}
