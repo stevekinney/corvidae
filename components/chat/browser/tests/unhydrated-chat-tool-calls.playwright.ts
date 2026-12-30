@@ -223,9 +223,11 @@ async function expectUnmoved(
   const moved = now.call[1]! - before.call[1]!;
   expect([0, grown], `${step}: rows moved ${moved}px, header grew ${grown}px`).toContain(moved);
   const shifted = (box: number[], by: number) => [box[0], box[1]! + by, box[2], box[3]];
-  expect(now.call, step).toEqual(shifted(before.call, moved));
-  expect(now.list, step).toEqual(shifted(before.list, moved));
-  expect(now.run.slice(0, 3), step).toEqual(shifted(before.run, moved - grown).slice(0, 3));
+  expect(now.call, `${step}: the call`).toEqual(shifted(before.call, moved));
+  expect(now.list, `${step}: the list`).toEqual(shifted(before.list, moved));
+  expect(now.run.slice(0, 3), `${step}: the header`).toEqual(
+    shifted(before.run, moved - grown).slice(0, 3),
+  );
 }
 
 for (const javaScriptEnabled of [false, true]) {
@@ -386,7 +388,7 @@ test.describe('through hydration', () => {
           expect(await places(page)).toEqual(opened);
         }
         await readFromRun(page);
-        const before = await places(page);
+        let before = await places(page);
         const steps: [keyof Calls, ...string[]][] = [
           // The list's own tool again, which grows the open list.
           ['add', 'read-4', 'success', 'read_file'],
@@ -401,6 +403,7 @@ test.describe('through hydration', () => {
             await expectDrawn(fold(page, name).region, true, `${name} after ${step.join(' ')}`);
           }
           await expectUnmoved(page, before, step.join(' '));
+          before = await places(page);
         }
         if (hydratedFirst) {
           await expect(page.locator('.chat-tool-call-repeated-call')).toHaveCount(4);
