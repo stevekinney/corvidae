@@ -12,8 +12,8 @@ import { describe, expect, test } from 'bun:test';
 
 import { nothingLive, reportSchema, type Report } from './worker-doctor.test-support.ts';
 import {
-  ANSWER,
   answered,
+  OUTPUT,
   readyWorld,
   relayTo,
   runHere,
@@ -23,7 +23,7 @@ import {
 } from './worker-run.test-support.ts';
 import { invoke } from './worker.test-support.ts';
 
-const completed = { status: 'completed', dispatched: true, output: { text: ANSWER } };
+const completed = { status: 'completed', dispatched: true, output: OUTPUT };
 const unwritable = 'Cannot write live.json; doctor cannot report this Worker.\n';
 
 const livePath = (world: World) => join(world.home, 'live.json');

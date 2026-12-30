@@ -1,6 +1,8 @@
 /**
- * The one Activity this Worker hosts: one text prompt to the approved model, over this machine's
- * own connection. It makes one provider request, offers no tool and never retries.
+ * The one Activity this Worker hosts: the text messages of one model step to the approved model,
+ * over this machine's own connection. It makes one provider request, offers no tool and never
+ * retries. What it takes and returns is read by Interborough (COR-3669), which is built apart from
+ * this Worker, so both shapes are a contract.
  */
 import { ProviderFailure } from '@lostgradient/model-connections';
 import {
@@ -17,12 +19,27 @@ import type { ConnectionPorts } from './connection-session.ts';
 
 export const modelActivityName = 'model.generate';
 
-const inputSchema = z.strictObject({ prompt: z.string() });
+const inputSchema = z.strictObject({
+  messages: z
+    .array(z.strictObject({ role: z.enum(['system', 'user', 'assistant']), content: z.string() }))
+    .min(1),
+});
+
+/** What the call answered. A count the provider did not state is absent. */
+const outputSchema = z.object({
+  text: z.string(),
+  usage: z.object({
+    inputTokens: z.number().optional(),
+    outputTokens: z.number().optional(),
+    cachedInputTokens: z.number().optional(),
+  }),
+});
 
 type Usage = NonNullable<OpenAIConnectionFailureDetail['usage']>;
 
 /** The counts as the provider reported them: its input count includes the cached tokens. */
-function reportedCounts(usage: Usage) {
+function reportedCounts(usage: Usage | undefined) {
+  if (usage === undefined) return {};
   const stated = (count: 'prompt' | 'completion') => usage.unstated?.includes(count) !== true;
   return {
     ...(stated('prompt') ? { inputTokens: usage.prompt + (usage.cacheReadTokens ?? 0) } : {}),
@@ -47,12 +64,12 @@ export function modelActivity({ fetch, onRejected }: ModelActivityOptions): Work
   return {
     name: modelActivityName,
     purpose: 'model-inference',
-    output: z.object({ text: z.string() }),
+    output: outputSchema,
     available: () => true,
     async send(call) {
-      const { prompt } = inputSchema.parse(call.input);
+      const { messages } = inputSchema.parse(call.input);
       const conversation = new Conversation();
-      conversation.appendUserMessage(prompt);
+      conversation.appendMessages(...messages);
       const connection = createOpenAIResponsesConnection({
         admission: call.admission,
         connection: call.connection,
@@ -70,7 +87,7 @@ export function modelActivity({ fetch, onRejected }: ModelActivityOptions): Work
           signal: call.signal,
         });
         report(response.usage);
-        return { text: response.content };
+        return { text: response.content, usage: reportedCounts(response.usage) };
       } catch (error) {
         report(usageOfFailure(error));
         if (!(error instanceof OpenAIConnectionError) || error.failure === undefined) throw error;
@@ -85,7 +102,7 @@ export function modelActivity({ fetch, onRejected }: ModelActivityOptions): Work
  * The connection Activities, with input this Activity does not take refused before anything is
  * recorded or read. `onEnd` is told how every other delivery ended.
  */
-export function withPromptInput(
+export function withModelInput(
   activities: WorkerConnectionActivities,
   onEnd: (completed: boolean) => void,
 ): WorkerConnectionActivities {
