@@ -295,11 +295,11 @@ describe('Workers route — drain and resume from the worker detail', () => {
   });
 
   test('Forget keeps the entry a Back has reached before the router has followed', async () => {
-    scripted = new ScriptedFetch();
-    routeHappyPaths(scripted, {
+    const answers = (scripted = new ScriptedFetch());
+    routeHappyPaths(answers, {
       workers: [worker({ id: 'wkr_gone', queue: 'reports', disconnectedAt: 1, inFlight: 0 })],
     });
-    scripted.routeJsonRpcMethod('weft.workers.forget', { workerId: 'wkr_gone', forgotten: true });
+    answers.routeJsonRpcMethod('weft.workers.forget', { workerId: 'wkr_gone', forgotten: true });
 
     resetLocation('/health/workers?worker=wkr_gone');
     const { findByRole, queryByRole } = await renderWorkersRoute();
@@ -310,7 +310,7 @@ describe('Workers route — drain and resume from the worker detail', () => {
     expect(router.search.get('worker')).toBe('wkr_gone');
     await fireEvent.click(confirm);
 
-    await waitFor(() => expect(callsTo(scripted, 'weft.workers.forget')).toHaveLength(1));
+    await waitFor(() => expect(callsTo(answers, 'weft.workers.forget')).toHaveLength(1));
     // load-proof: the answer is scripted in memory, so its handlers run before the next task
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(window.location.pathname).toBe('/capabilities');
