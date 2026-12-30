@@ -289,8 +289,16 @@ for (const javaScriptEnabled of [false, true]) {
             await expect(actions(page, direction)).toBeVisible();
             await expectBeside(page, direction);
             if (width === DESKTOP_WIDTH) {
-              // With room, the side asked for.
+              // With room, the side asked for. A row with too little room there takes the other
+              // side, as the script's does, and stays a row.
               const button = await box(trigger(page, direction));
+              let side = direction;
+              if (direction === 'left' || direction === 'right') {
+                const row = await box(actions(page, direction));
+                const room = direction === 'left' ? button.x : width - button.x - button.width;
+                if (row.width + 8 > room) side = direction === 'left' ? 'right' : 'left';
+                expect(row.height, `${direction} is not a row`).toBeLessThan(2 * button.height);
+              }
               const drawn = await drawnBox(page, direction);
               const past: Record<Direction, boolean> = {
                 up: drawn.y + drawn.height <= button.y,
@@ -298,7 +306,7 @@ for (const javaScriptEnabled of [false, true]) {
                 left: drawn.x + drawn.width <= button.x,
                 right: drawn.x >= button.x + button.width,
               };
-              expect(past[direction], `${direction} opened on another side`).toBe(true);
+              expect(past[side], `${direction} did not open to the ${side}`).toBe(true);
               if (direction === 'up' || direction === 'down') {
                 // The circles stand on the trigger's own axis.
                 const circle = await box(action(page, direction, 'Create'));

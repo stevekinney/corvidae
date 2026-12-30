@@ -230,8 +230,6 @@
   .cinder-speed-dial__actions[popover][data-cinder-served]:popover-open .cinder-speed-dial-action {
     opacity: 1;
     transform: none;
-    /* Never narrower than it is in a row, so a wrapped one's narrowest width holds it whole. */
-    min-inline-size: max-content;
   }
 
   .cinder-speed-dial__actions[popover][data-cinder-served]:popover-open
@@ -266,34 +264,19 @@
     position-area: right;
   }
 
-  /* A row wraps in the room its side has, packed against the trigger's side in either writing
-     direction. Where not even one action fits there it goes below or above, as a column: a wrapped
-     row there would leave its empty end beside the trigger. */
+  /* A row takes a side only where it fits whole, trying the other side, then below, then above, in
+     the order the script chooses. It is as wide as its actions whichever it takes, so it wraps only
+     on a screen narrower than the row, which only below and above can hold: there it is centred, so
+     no empty end is left beside the trigger. Position areas stand in the list itself because Bun's
+     CSS parser refuses `@position-try`. */
   .cinder-speed-dial__actions[popover][data-cinder-direction='left'],
   .cinder-speed-dial__actions[popover][data-cinder-direction='right'] {
     flex-wrap: wrap;
-    inline-size: fit-content;
-    max-inline-size: 100%;
+    justify-content: center;
+    inline-size: max-content;
+    max-inline-size: calc(100vw - var(--cinder-space-4));
     margin-inline: var(--cinder-space-1);
-    position-try-fallbacks: --cinder-speed-dial-below, --cinder-speed-dial-above;
-  }
-
-  .cinder-speed-dial__actions[popover][data-cinder-direction='left'] {
-    justify-content: right;
-  }
-
-  .cinder-speed-dial__actions[popover][data-cinder-direction='right'] {
-    justify-content: left;
-  }
-
-  @position-try --cinder-speed-dial-below {
-    position-area: bottom;
-    inline-size: min-content;
-  }
-
-  @position-try --cinder-speed-dial-above {
-    position-area: top;
-    inline-size: min-content;
+    position-try-fallbacks: flip-inline, bottom, top;
   }
 
   /* With popovers and no anchor positioning, the actions sit where the browser puts a popover, in
