@@ -8,7 +8,7 @@ Candidate processes run with a PATH containing only Bun. The harness records exe
 
 P05–P07 use isolated copies of the source fixture. The generated development graph publishes separate JavaScript, CSS, and source maps so Bun can apply a CSS change without reinitializing the Svelte component. JavaScript and rune edits intentionally reinitialize component state. P08 maps generated browser stack positions using served production maps and original source contents; it does not rely on automatic remapping of `Error.stack`.
 
-P09 watches actual entry files and republishes native routes. P10 uses experimental `Bun.ModuleGraph`, an explicit application resource registry, request draining, and `server.reload()`. Its scope is buffered SSR. Streaming graph disposal and general memory bounds remain outside this proof.
+P09 watches actual entry files, rescans them because `fs.watch` can miss a change, and republishes native routes. P10 uses experimental `Bun.ModuleGraph`, an explicit application resource registry, request draining, and `server.reload()`. Its scope is buffered SSR. Streaming graph disposal and general memory bounds remain outside this proof.
 
 `bun run probe:native-hot` is the retained diagnostic for the rejected raw `--hot` lifecycle mechanism. On Bun 1.4.4 it exits 1 because the admitted old request remains unsettled and retired callbacks survive. Its assertions are preserved; it is a mechanism investigation, not the selected P10 acceptance implementation. `bun run test` and `bun run test:slow` run the passing ModuleGraph alternative and all development acceptance tests.
 
