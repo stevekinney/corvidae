@@ -34,6 +34,10 @@ Set `fitContent` to place the footer directly below a short body. Long content s
 - **Content never shrinks**: the body is a block scroller, so a body that outgrows the sheet scrolls and its rows keep their height; a rule keeps that true if a consumer's class makes the body a flex column.
 - **Header bar**: a bottom sheet with an `action` snippet draws its default header as three columns: the close control at the start (`closeLabel="Cancel"` reads as a text button), the title centred as a 14px semibold label rather than a page heading, and `action` at the end. The DOM order stays title, close, action, so focus order is Cancel then the action.
 
+## Unhydrated pages
+
+On a page that is never hydrated, a modal drawer is not drawn: it needs a script, as `Modal` does. A closed drawer that is not modal is opened by your own button, which has no id to point at without a script, so it is not drawn either. An open drawer that is not modal is in the server HTML. For navigation, [`Sidebar`](../../../../side-navigation/src/components/sidebar/README.md) works without a script.
+
 ## Choosing this component
 
 - Showing detail or edit forms alongside a list or table where the user needs to stay in context.

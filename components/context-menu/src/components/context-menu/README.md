@@ -38,6 +38,10 @@ Right-click and long-press menu positioned at the user's pointer while reusing d
 - The menu should open from a button — use dropdown.
 - Showing arbitrary rich content rather than menu actions — use popover.
 
+## Unhydrated pages
+
+On a page that is never hydrated, only what the trigger wraps is shown; the menu is not in the server HTML. It opens at the pointer on a right click or a long press, which needs a script. Its actions must also be available from a button, such as a `DropdownMenu`.
+
 ## Props
 
 <!-- generated:props:start -->

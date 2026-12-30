@@ -19,7 +19,7 @@
   "unhydratedExemptions": [
     {
       "rule": "content-in-html",
-      "reason": "Draws its card only once a script opens it, so what a caller passes is not in the server HTML."
+      "reason": "It previews what its trigger links to, and opens on hover or focus, which needs a script. The same information is at the link."
     }
   ]
 }
