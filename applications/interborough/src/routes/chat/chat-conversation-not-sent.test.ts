@@ -301,11 +301,11 @@ describe('a run that ends while its stream is down', () => {
   const unanswered = [...TURNS, { id: 'u3', role: 'user', content: 'Third question' }];
 
   /** Joins a run whose stream then drops; the join after it finds no run going. */
-  async function dropAndFail(answers: Answers = {}) {
+  async function dropAndFail(answers: Answers = {}, thread: readonly unknown[] = unanswered) {
     const read = liveRun();
-    read.write(started, { type: 'MESSAGES_SNAPSHOT', messages: unanswered }, running);
+    read.write(started, { type: 'MESSAGES_SNAPSHOT', messages: thread }, running);
     let joins = 0;
-    const served = serve(unanswered, answers, undefined, () => {
+    const served = serve(thread, answers, undefined, () => {
       joins += 1;
       if (joins === 1) return read.response;
       return new Response(frame({ type: 'RUN_ERROR', code: 'RUN_NOT_FOUND', message: 'none' }), {
@@ -355,6 +355,32 @@ describe('a run that ends while its stream is down', () => {
     expect(count('The model is gone.')).toBe(1);
     expect(alert()).toBe(false);
     expect(view.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  });
+
+  const partway = [...unanswered, { id: 'a3', role: 'assistant', content: 'Half of an answer' }];
+
+  test('says a failure after part of a reply on the turn alone', async () => {
+    const { view } = await dropAndFail(record('failed', 'The model is gone.'), partway);
+
+    // The line words the record's reason as the end of its own sentence.
+    await waitUntil(() => page().includes('model is gone'), { message: 'the turn says it' });
+    expect(view.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(count('model is gone')).toBe(1);
+    expect(alert()).toBe(false);
+  });
+
+  test('says once that it can’t tell how a reply ended, where no record can be read', async () => {
+    const unreadable = () => {
+      throw new Error('unreadable');
+    };
+    await dropAndFail({ 'bureau.tasks.list': unreadable }, partway);
+
+    await waitUntil(() => page().includes(CHAT_COPY.unknownEnding.reason), {
+      message: 'the page says so',
+    });
+    expect(count(CHAT_COPY.unknownEnding.title)).toBe(1);
+    expect(count(CHAT_COPY.unknownEnding.reason)).toBe(1);
+    expect(page()).not.toContain(CHAT_COPY.failureTitle);
   });
 
   test('does not call a run stopped elsewhere unanswered', async () => {
