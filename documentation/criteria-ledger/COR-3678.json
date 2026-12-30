@@ -1,9 +1,9 @@
 {
   "issue": "COR-3678",
   "branch": "steve/cor-3678-chat-order",
-  "checkedAt": "02c7af1ff3496f31b4ab8139434084dc0011d654",
+  "checkedAt": "6b7519b6ebfd245f12214148c6885801f6e26842",
   "briefVersion": "07eddc38b898",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
