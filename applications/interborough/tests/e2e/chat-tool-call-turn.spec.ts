@@ -155,6 +155,9 @@ const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Views' });
 const chatList = (page: Page) => page.getByRole('region', { name: 'Chats' });
 const openChat = (page: Page) => page.getByRole('region', { name: 'Open chat' });
 const rail = (page: Page) => page.locator('.chat-tool-call-timeline');
+/** The run's header or a call's row that says `words`: each is a `summary`, not a button. */
+const toolStep = (scope: Locator, words: RegExp): Locator =>
+  scope.locator('summary').filter({ hasText: words, visible: true });
 const railRows = (page: Page): Locator => rail(page).locator('.chat-tool-call-row');
 const rowOf = (page: Page, tool: string): Locator => railRows(page).filter({ hasText: tool });
 const chatRow = (page: Page, title: string): Locator =>
@@ -672,7 +675,7 @@ for (const width of [375, 1280]) {
 
     await expect(stop).toBeHidden();
     await send('run-command-slow');
-    const runningCommand = transcript.getByRole('button', { name: /^Running printf ready…/ });
+    const runningCommand = toolStep(transcript, /Running printf ready…/);
     try {
       await expect(runningCommand.locator('[data-elapsed]')).toBeVisible();
       const composer = page.getByRole('textbox', { name: 'Message', exact: true });
@@ -718,7 +721,7 @@ for (const width of [375, 1280]) {
       const released = await request.post(`${E2E_BARRIER_URL}/codex-chat/release-command`);
       expect(released.ok()).toBe(true);
     }
-    const completedCommand = transcript.getByRole('button', { name: /Ran printf ready.*exit 0/ });
+    const completedCommand = toolStep(transcript, /Ran printf ready.*exit 0/);
     await expect(completedCommand).toContainText('3.0s');
     await expect(stop).toBeHidden();
     const outputText = 'Fixture command output';
@@ -913,14 +916,14 @@ test('scrolls wide Codex command output and numbered file changes inside Chat on
   await composer.fill('run-command-wide');
   await composer.press('Enter');
   try {
-    await expect(transcript.getByRole('button', { name: /^Running printf ready…/ })).toBeVisible();
+    await expect(toolStep(transcript, /Running printf ready…/)).toBeVisible();
   } finally {
     const released = await request.post(`${E2E_BARRIER_URL}/codex-chat/release-command`);
     expect(released.ok()).toBe(true);
   }
 
-  const command = transcript.getByRole('button', { name: /^Ran printf ready/ });
-  const change = transcript.getByRole('button', { name: /^Edited wide-notes.txt/ });
+  const command = toolStep(transcript, /Ran printf ready/);
+  const change = toolStep(transcript, /Edited wide-notes.txt/);
   await command.click();
   await change.click();
   const output = transcript.locator('.cinder-code-block__viewport');
