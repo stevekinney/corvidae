@@ -669,6 +669,7 @@ export type {
   SettingsUpdateResult,
 } from './settings/types';
 export { SETTINGS_TOOL_NAMES } from './settings/settings-tools';
+export { MODEL_WORKFLOW_TYPE, modelWorkflowId, modelWorkflowTag } from './model-workflow';
 export type { TaskToolGrant } from './task-registry';
 export type {
   AgentTaskOrigin,

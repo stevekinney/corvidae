@@ -35,8 +35,15 @@ export const ENGINE_KEY = 'MARKER-engine-key-6c1d';
 const API_KEY = 'sk-synthetic-KEY-ALPHA-0000000000';
 /** The prompt `ask` sends. */
 export const PROMPT = 'MARKER-prompt-text';
+/** What the Activity takes: one step's messages. */
+export const MESSAGES = { messages: [{ role: 'user', content: PROMPT }] };
 /** The text of the provider's answer. */
-export const ANSWER = 'MARKER-answer-text';
+const ANSWER = 'MARKER-answer-text';
+/** What the Activity returns for `answered`: the text, and the counts its provider stated. */
+export const OUTPUT = {
+  text: ANSWER,
+  usage: { inputTokens: 11, outputTokens: 7, cachedInputTokens: 4 },
+};
 const responsesAddress = 'https://api.openai.com/v1/responses';
 
 /** The providers a home can connect. */
@@ -454,7 +461,7 @@ export async function createWorld({
     ask(provider: Provider, claim: unknown, changes: Partial<ModelInput> = {}) {
       return engine.ask(
         'model',
-        { model: modelOf[provider], tools: [], input: { prompt: PROMPT }, ...changes },
+        { model: modelOf[provider], tools: [], input: MESSAGES, ...changes },
         claim,
       );
     },

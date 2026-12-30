@@ -20,6 +20,8 @@ export interface CallRecord {
   cost?: AccumulatedCost | undefined;
   /** Who the run's calls bill, sorted and unique; empty before the first call. */
   billing?: BillingSource[] | undefined;
+  /** A call was made on a customer's own computer; see `TokenUsage.runtime`. */
+  runtime?: TokenUsage['runtime'];
   /** A call answered with no usage, so what it cost and how many tokens it used are unknown. */
   callWithoutUsage?: true | undefined;
 }
@@ -40,10 +42,13 @@ export function addBilling(
   return [...new Set([...(billing ?? []), stated])].toSorted();
 }
 
-/** `usage` with no `billing`, for anything a caller or a model reads. The same object when it has none. */
+/**
+ * `usage` with no `billing`, nor the `runtime` that goes with it, for anything a caller or a model
+ * reads. The same object when it has neither.
+ */
 export function withoutBilling(usage: TokenUsage): TokenUsage {
-  if (usage.billing === undefined) return usage;
-  const { billing: _billing, ...rest } = usage;
+  if (usage.billing === undefined && usage.runtime === undefined) return usage;
+  const { billing: _billing, runtime: _runtime, ...rest } = usage;
   return rest;
 }
 
@@ -157,6 +162,7 @@ export function runAccounting(
           : {}),
     ...(incomplete ? { costIncomplete: true as const } : {}),
     ...(billing.length > 0 ? { billing: [...billing] } : {}),
+    ...(run.runtime === undefined ? {} : { runtime: run.runtime }),
     ...(tokensUnstated ? { tokensUnstated: true as const } : {}),
   };
   return Object.keys(accounting).length === 0 ? undefined : accounting;

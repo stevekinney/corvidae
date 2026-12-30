@@ -32,14 +32,14 @@ import {
   reportSchema,
 } from './worker-doctor.test-support.ts';
 import {
-  ANSWER,
   answered,
   claimOf,
   cleanups,
   createEngine,
   ENGINE_KEY,
+  MESSAGES,
   modelOf,
-  PROMPT,
+  OUTPUT,
   type Provider,
 } from './worker-run.test-support.ts';
 import {
@@ -189,7 +189,7 @@ async function createHome() {
   }
 
   const ask = (provider: Provider, claim: unknown) =>
-    engine.ask('model', { model: modelOf[provider], tools: [], input: { prompt: PROMPT } }, claim);
+    engine.ask('model', { model: modelOf[provider], tools: [], input: MESSAGES }, claim);
 
   return { home, calls, run, ask };
 }
@@ -407,7 +407,7 @@ const completesOne = (home: Home, provider: Provider) => async (output: string) 
   expect(await task.result).toEqual({
     status: 'completed',
     dispatched: true,
-    output: { text: ANSWER },
+    output: OUTPUT,
   });
   expect(home.calls.filter((address) => address === responses)).toHaveLength(1);
 };

@@ -86,6 +86,22 @@ describe('the editor record', () => {
     expect(await kv.get('k')).toBeNull();
   });
 
+  it('names the one person for content that names nobody, and not for a record it cannot read', async () => {
+    const kv = textValueStore(new MemoryStorage());
+    const store = createDefinitionEditorStore(
+      kv,
+      () => {},
+      () => true,
+    );
+    const person = { by: 'person', principal: 'anonymous:local' } as const;
+    expect(await store.read('k', DIGEST)).toEqual(person);
+    await store.record('k', DIGEST, { by: 'person', principal: 'api-key:a' });
+    expect(await store.read('k', DIGEST)).toEqual({ by: 'person', principal: 'api-key:a' });
+    expect(await store.read('k', 'other')).toEqual(person);
+    await kv.set('k', JSON.stringify({ ...valid, version: 2 }));
+    expect(await store.read('k', DIGEST)).toBeUndefined();
+  });
+
   it('reports a record it cannot write and does not fail the write before it', async () => {
     const kv = textValueStore(new MemoryStorage());
     const reported: string[] = [];

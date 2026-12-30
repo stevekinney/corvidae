@@ -168,7 +168,7 @@ function withoutBillingDetail(eventType: string, detail: unknown): unknown {
   for (const field of FIELDS_NAMING_BILLING) {
     const value = next[field];
     if (!isRecord(value) || !('billing' in value)) continue;
-    const { billing: _billing, ...rest } = value;
+    const { billing: _billing, runtime: _runtime, ...rest } = value;
     next[field] = rest;
   }
   if (eventType === 'generate.completed' && 'response' in next) {

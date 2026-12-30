@@ -392,7 +392,7 @@ test.describe('personal worker enrollment, with no other Worker', () => {
       running = await worker.start();
 
       await page.goto('/health/workers?tab=deployments');
-      const onlyInside = page.getByText('All work runs inside Interborough');
+      const onlyInside = page.getByText('No other workers connected');
       await expect(onlyInside).toBeVisible();
       await expect(row).toContainText('Connected');
       const deployment = deploymentCard(page, 'Studio laptop', installationId);

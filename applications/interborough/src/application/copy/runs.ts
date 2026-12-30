@@ -424,6 +424,8 @@ export const RUN_DETAIL_COPY = {
     durableHeartbeatTick: 'Agent heartbeat',
     /** The schedule tick, the run that records what the scheduler did (COR-2009). */
     scheduleTick: 'Schedule tick',
+    /** One step of an agent, answered on its paired Worker (COR-3669). */
+    model: 'Model step on a Worker',
   },
   /** Said after the identifier of a workflow Interborough runs itself. */
   builtIn: '(built in)',
