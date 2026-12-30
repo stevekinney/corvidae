@@ -101,7 +101,10 @@ type WorkerPresenceOptions = {
   /** Weft's registry, which exists only once its server does. */
   readonly registry: () => WeftServer['registry'] | undefined;
   /** This process's own ID, and whether another one runs. `undefined` before there is a Bureau. */
-  readonly processLease: () => BureauInternals['processLease'] | undefined;
+  readonly processLease: () =>
+    Pick<BureauInternals['processLease'], 'processId' | 'isLive'> | undefined;
+  /** Told that a session began or ended here, or that a Worker's access changed here (COR-3669). */
+  readonly onChange?: () => void;
 };
 
 /** How often one change of a row is tried over a row that keeps changing. */
@@ -224,6 +227,7 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
       lastSeenAt: now(),
       connections: lastSeen.get(installationId)?.connections ?? [],
     });
+    options.onChange?.();
   }
 
   function drop(installationId: string, session: Session): void {
@@ -234,6 +238,8 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
   /** Closes every socket and attempt of an installation, before this returns. */
   function disconnect(installationId: string): void {
     for (const session of sessionsOf(installationId)) drop(installationId, session);
+    // Its pairing has changed, also when nothing was open.
+    options.onChange?.();
   }
 
   /**
@@ -281,6 +287,7 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
             lastSeenAt: now(),
             connections: announcedBy(installationId, scope),
           });
+          options.onChange?.();
         },
         closed: () => end(installationId, session),
       },
@@ -349,8 +356,8 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
     return new Set(running.flat());
   }
 
-  /** The presence of any installation, as storage and the open sockets have it now. */
-  async function read(): Promise<(installationId: string) => WorkerPresenceView> {
+  /** The state of any installation and what it last announced, by storage and the open sockets. */
+  async function readSeen() {
     const stored = await storedPresence();
     const running = await runningHolders(stored.values());
     const health = new Map(
@@ -371,10 +378,19 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
       const later = held !== undefined && held.lastSeenAt >= (kept?.lastSeenAt ?? 0);
       return { state: 'offline' as const, seen: later ? held : kept };
     };
-    return (installationId) => {
-      const { state, seen } = sessionsOf(installationId).some(isRegistered)
+    return (
+      installationId: string,
+    ): { state: WorkerPresenceView['state']; seen: Seen | undefined } =>
+      sessionsOf(installationId).some(isRegistered)
         ? { state: stateHere(installationId), seen: lastSeen.get(installationId) }
         : elsewhere(installationId);
+  }
+
+  /** The presence of any installation, as `interborough.workers.list` answers it. */
+  async function read(): Promise<(installationId: string) => WorkerPresenceView> {
+    const seenOf = await readSeen();
+    return (installationId) => {
+      const { state, seen } = seenOf(installationId);
       return {
         state,
         ...(seen === undefined ? {} : { lastSeenAt: seen.lastSeenAt }),
@@ -388,12 +404,23 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
     };
   }
 
+  /**
+   * What a Worker offers while it is connected at any host and takes work, or `undefined` while it
+   * doesn't. Another host's row can't say that its Worker is draining.
+   */
+  async function offersOf(installationId: string): Promise<readonly Announced[] | undefined> {
+    const seenOf = await readSeen();
+    const { state, seen } = seenOf(installationId);
+    return state === 'connected' ? (seen?.connections ?? []) : undefined;
+  }
+
   return {
     disconnect,
     attempt,
     ordinaryWatch,
     principalOf,
     read,
+    offersOf,
     /** Ends every session as the host stops, and waits for what that recorded. */
     async close(): Promise<void> {
       closed = true;

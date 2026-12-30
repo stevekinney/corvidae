@@ -40,7 +40,7 @@ Malformed records and individual recovery failures are logged and skipped so the
 | --- | --- | --- |
 | `queued` | Waiting for a worker, possibly until `availableAt` | Reconstruct delayed or immediately eligible dispatch |
 | `leased` | One worker attempt owns the task until its deadline | Restore ownership and deadline tracking; expired attempts enter normal requeue or exhaustion handling |
-| `completing` | A result digest has been accepted but completion is unfinished | Restore ownership so redelivery can finish the transition |
+| `completing` | A result has been accepted but completion is unfinished | Restore ownership so redelivery can finish the transition; once the lease is over, finish it from the accepted result |
 | `cancelling` | Cancellation intent has been recorded for a leased attempt | Restore ownership; the record alone does not prove the worker stopped |
 | `terminal` | Resolved, cancelled, or retries exhausted | Retain the outcome until explicit adoption and retention policy permit removal |
 | `deadLettered` | Completion could not be durably finished | Preserve the failure for inspection |
@@ -220,7 +220,7 @@ if (result === null) {
 }
 ```
 
-A resolved result exposes `resultStatus` and `resultDigest`, plus an error when present. It does not contain the activity's result payload. The ledger proves which attempt won; it is not a durable payload mailbox. In particular, recovery of `completing` needs the worker to redeliver the matching result because only its digest was persisted there.
+A resolved result exposes `resultStatus` and `resultDigest`, plus an error when present. It does not contain the activity's result payload. The ledger proves which attempt won; it is not a durable payload mailbox. The one exception is `completing`, which holds the accepted result until the task ends. A worker that never sends the result again, because it left or lost its access, therefore doesn't leave the task open: once the attempt's lease is over, the server finishes it from that result, and the activity doesn't run again. A record that an older server left in `completing` holds only the digest, as does one whose value isn't JSON, and still needs its worker to redeliver the matching result.
 
 `null` can mean either that the task never existed or that its adopted terminal record was already reaped. Do not interpret it as proof of successful completion.
 
@@ -268,7 +268,7 @@ A personal Worker's model calls are the case where the Worker itself holds the f
 | Port is open but worker registration waits | `server.ready` and recovery scan errors |
 | Task remains queued after restart | `availableAt`, available worker capacity, queue, and accepted execution requirements |
 | Result rejected as stale | Assigned `attemptToken`, worker identity, and revision echo |
-| Task stays `completing` | Whether the worker can redeliver the matching result payload |
+| Task stays `completing` | Whether the attempt's lease is over yet, and for a record without its result, whether the worker can redeliver the matching payload |
 | Terminal records keep growing | Adoption calls and `taskRetentionWindowMs`; unadopted records are intentionally retained |
 | Deployment registration conflicts | A reused build identifier with different artifact bytes |
 

@@ -225,9 +225,18 @@ export type RemoteTaskCompleting = RemoteTaskBase &
     pendingStatus: 'completed' | 'failed';
     /** Digest of the pending result, matched by "Commit terminal result" before it is applied. */
     pendingResultDigest: string;
+    /**
+     * The accepted result itself, so the task can end when its Worker never sends it again
+     * (COR-3669). No other state holds it: the terminal write leaves it out. Absent in a record of
+     * an older server, and for a value that isn't JSON.
+     */
+    pendingAnswer?: PendingAnswer;
     /** When cancellation was requested, if it was before this result arrived. */
     cancellationRequestedAt?: number;
   }>;
+
+/** What a Worker answered: a completed result's value, or a failed one's error. */
+export type PendingAnswer = Readonly<{ value?: JSONValue; error?: string }>;
 
 // ---------------------------------------------------------------------------
 // Cancelling

@@ -19,16 +19,16 @@ import {
 } from './home-fixture.test-support.ts';
 import { scopeId } from './pairing-controller.test-support.ts';
 import {
-  ANSWER,
   answered,
   createWorld,
+  OUTPUT,
   readyWorld,
   scenario,
   stop,
   type World,
 } from './worker-run.test-support.ts';
 
-const completed = { status: 'completed', dispatched: true, output: { text: ANSWER } };
+const completed = { status: 'completed', dispatched: true, output: OUTPUT };
 const ambiguous = { status: 'ambiguous', dispatched: true };
 
 /** Has every command started from here on load `source` first. `undefined` ends that. */

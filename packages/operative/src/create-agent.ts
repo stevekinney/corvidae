@@ -141,6 +141,14 @@ export interface CreateAgentOptionsBase {
    */
   stopWhen?: (StopCondition | StopCondition[]) | undefined;
 
+  /**
+   * `false` when a host may add no tool of its own to a run of this agent (COR-3669). Bureau offers
+   * its durable runs `requestHumanInput`, `scheduleWakeup` and `decide`, whatever tools the agent
+   * declares; an agent whose model can take no tool at all states this. It changes nothing for a run
+   * without a host.
+   */
+  runTools?: false | undefined;
+
   /** Hard cap on the number of steps before the loop exits. */
   maximumSteps?: number | undefined;
 
@@ -695,6 +703,12 @@ export interface StandaloneAgent<
   readonly stopWhen?: (StopCondition | StopCondition[]) | undefined;
 
   /**
+   * `false` when a host may add no tool of its own to this agent's runs (`options.runTools`);
+   * omitted otherwise. Bureau reads it when it grants a run its tools (COR-3669).
+   */
+  readonly runTools?: false | undefined;
+
+  /**
    * `true` when this agent was created with a toolbox, `toolboxOptions` or `permissions` of its own,
    * which is where its approval rules live; omitted otherwise. Read-only description for a host that
    * copies the agent (COR-2231): an approval rule a toolbox carries cannot be read back, so this says
@@ -952,6 +966,8 @@ export function createAgent(options: CreateAgentOptions): StandaloneAgent<unknow
     guardrails: declaredGuardrails,
     additionalGuardrails,
     skills,
+    // COR-3669 — read by a host from the agent, never by a run.
+    runTools,
     // Review findings (AB-241): `principal` is inherently per-call
     // attribution (AB-21's `AgentRunContext.principal`), never a
     // construction-time concept — `CreateAgentOptionsBase` declares no such
@@ -1223,6 +1239,7 @@ export function createAgent(options: CreateAgentOptions): StandaloneAgent<unknow
     ...(skills === undefined ? {} : { skills }),
     // COR-2231 — omitted when undeclared, matching `skills` above.
     ...(options.stopWhen === undefined ? {} : { stopWhen: options.stopWhen }),
+    ...(runTools === false ? { runTools } : {}),
     ...(providedToolbox !== undefined || toolboxOptions !== undefined || permissions !== undefined
       ? { approvals: true as const }
       : {}),
