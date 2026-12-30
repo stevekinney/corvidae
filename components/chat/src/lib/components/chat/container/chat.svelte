@@ -2351,9 +2351,11 @@
   // finishes; only Send now instead hands them to the run as live input (owner decision, COR-2289).
   // A follow-up already waiting keeps the ones typed after it behind it, even once the host can
   // take live input again.
-  const sendsLive: boolean = $derived(liveFollowUps && followUps.items.length === 0);
+  function sendsLive(): boolean {
+    return liveFollowUps && followUps.items.length === 0;
+  }
   const followUps = useChatFollowUpQueue({
-    isEnabled: () => followUpsEnabled && !composerCompact && !sendsLive,
+    isEnabled: () => followUpsEnabled && !composerCompact && !sendsLive(),
     isRunActive: () => composerSending || approvalWaiting,
     isSendNowAvailable: () => !sendNowUnavailable && composerStatus?.kind !== 'offline',
     getRunOutcome: () => {
@@ -3576,7 +3578,7 @@
           id={inputId}
           bind:this={inputRef}
           bind:value={composerDraft}
-          queueNote={approvalWaiting && !sendsLive ? chatLabels.approvalQueueNote : undefined}
+          queueNote={approvalWaiting && !sendsLive() ? chatLabels.approvalQueueNote : undefined}
           onsubmit={handleComposerSubmit}
           placeholder={composerAnswerPlaceholder ?? composerPlaceholder}
           answering={questions.composerTarget !== undefined || composerAnswering}
@@ -3592,8 +3594,8 @@
           starting={composerStarting ?? composerWaitsForHistory}
           clearOnSubmit={clearComposerOnSubmit}
           allowFollowUp={followUpsEnabled && !composerCompact}
-          liveFollowUps={sendsLive}
-          queueing={!sendsLive && (approvalWaiting || followUps.holding)}
+          liveFollowUps={sendsLive()}
+          queueing={!sendsLive() && (approvalWaiting || followUps.holding)}
           compact={composerCompact}
           actions={composerActions}
           toolbar={composerToolbar}

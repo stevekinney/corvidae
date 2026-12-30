@@ -7,6 +7,7 @@ import { cleanup, fireEvent } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { readyAgent } from '~/src/lib/bureau-stub.test-support.ts';
 import { AGENT, CONTEXT, typeInComposer } from '~/src/lib/route-component.test-support.ts';
 import {
   type Answers,
@@ -61,6 +62,12 @@ function liveRun() {
 
 const page = () => document.body.textContent ?? '';
 const alert = () => page().includes(CHAT_COPY.failureTitle);
+/** What is on screen: a live region keeps the last thing it announced. */
+const seen = () => {
+  const copy = document.body.cloneNode(true) as HTMLElement;
+  for (const element of copy.querySelectorAll('.cinder-sr-only')) element.remove();
+  return copy.textContent ?? '';
+};
 const rows = () =>
   [...document.querySelectorAll('article[data-message-id]')].filter((row) =>
     row.textContent?.includes(WORDS),
@@ -223,6 +230,7 @@ describe('a message sent while the run’s stream is down', () => {
     expect(served.runs).toHaveLength(0);
     expect(page()).toContain('Up next');
     expect(alert()).toBe(false);
+    expect(seen()).not.toContain('Reconnecting');
 
     reads[1]!.finish();
     await waitUntil(() => served.runs.length === 1, { message: 'the message goes out' });
@@ -236,10 +244,17 @@ describe('a message sent while the run’s stream is down', () => {
     const served = serve(
       TURNS,
       {
-        'bureau.agents.definitions.get': () => ({
-          definition: { ...AGENT, codex: { workingDirectory: '/work' } },
-        }),
+        'bureau.agents.list': () => ({ agents: [{ ...AGENT, kind: 'file' }] }),
+        'bureau.agents.definitions.get': () =>
+          readyAgent({
+            definition: { ...readyAgent().definition!, codex: { workingDirectory: '/work' } },
+          }),
         'bureau.contexts.get': () => ({ ...CONTEXT, activity: 'running' }),
+        'bureau.contexts.input': () => ({
+          outcome: 'admitted',
+          receipt: { id: 'row', state: 'accepted' },
+          tasks: [],
+        }),
       },
       undefined,
       () => {
@@ -251,6 +266,12 @@ describe('a message sent while the run’s stream is down', () => {
     );
     const view = mount();
     await view.findByRole('button', { name: /stop/i });
+    // A Codex agent takes a message as input at once while its run is read.
+    const first = await typeInComposer(view.container, 'Before the drop.');
+    await fireEvent.keyDown(first, { key: 'Enter' });
+    await waitUntil(() => callsTo(served, 'bureau.contexts.input').length === 1, {
+      message: 'it goes live',
+    });
 
     reads[0]!.drop();
     await waitUntil(() => page().includes('Reconnecting'), { message: 'the page says it is down' });
@@ -261,12 +282,18 @@ describe('a message sent while the run’s stream is down', () => {
     await waitUntil(() => reads.length === 2, { message: 'the run is joined again' });
     await view.findByRole('button', { name: 'Send now instead' });
     expect(served.runs).toHaveLength(0);
-    expect(callsTo(served, 'bureau.contexts.input')).toHaveLength(0);
+    expect(callsTo(served, 'bureau.contexts.input')).toHaveLength(1);
 
+    const taken = callsTo(served, 'bureau.contexts.input')[0]!.params['input'] as { id: string };
+    reads[1]!.write({
+      type: 'CUSTOM',
+      name: 'bureau.inputs-delivered',
+      value: { runId: 'run', inputIds: [taken.id] },
+    });
     reads[1]!.finish();
     await waitUntil(() => served.runs.length === 1, { message: 'the message goes out' });
     await waitUntil(() => !page().includes('Up next'), { message: 'the queue is empty' });
-    expect(callsTo(served, 'bureau.contexts.input')).toHaveLength(0);
+    expect(callsTo(served, 'bureau.contexts.input')).toHaveLength(1);
   });
 });
 
@@ -300,6 +327,7 @@ describe('a run that ends while its stream is down', () => {
     await dropAndFail();
 
     await waitUntil(alert, { message: 'the page says so' });
+    expect(seen()).not.toContain('Reconnecting');
     expect(count(CHAT_COPY.failureTitle)).toBe(1);
     expect(count(CHAT_COPY.stopReasons.failed)).toBe(1);
     expect(page()).not.toContain('Failed to fetch');
@@ -340,7 +368,13 @@ describe('a run that ends while its stream is down', () => {
 describe('two messages that did not go out', () => {
   test('lets the first be retried, and it moves after the second', async () => {
     let online = false;
-    const { view } = await send(() => (online ? busy() : lost()));
+    const { view, served } = await send(() =>
+      online
+        ? new Response([started, finished].map(frame).join(''), {
+            headers: { 'content-type': 'text/event-stream' },
+          })
+        : lost(),
+    );
     await view.findByRole('button', { name: 'Not sent: details' });
     const box = await typeInComposer(view.container, 'And order 4477.');
     await fireEvent.keyDown(box, { key: 'Enter' });
@@ -356,5 +390,11 @@ describe('two messages that did not go out', () => {
     await waitUntil(() => page().indexOf(WORDS) > page().indexOf('And order 4477.'), {
       message: 'the first went out, after the second',
     });
+    expect(served.runs).toHaveLength(3);
+    // Only the second still reads Not sent.
+    await waitUntil(
+      () => view.queryAllByRole('button', { name: 'Not sent: details' }).length === 1,
+      { message: 'the first reads as sent' },
+    );
   });
 });

@@ -432,15 +432,13 @@ export function createChatSessionController(
             ))
       )
         throw new Error('Only the latest failed owning user turn can be retried');
-      const retried = cleanIncompleteToolRows(
-        clearMessageDeliveryStatus(options.getConversation(), messageId),
-        messageId,
-      );
-      // The host appends it to the thread now, so a message that wrote nothing goes last.
+      const cleared = clearMessageDeliveryStatus(options.getConversation(), messageId);
+      // A message whose turn wrote nothing has nothing to clean up: what stands after it is
+      // another run's. The host appends it to the thread now, so it goes last.
       update(
         unanswered.has(messageId)
-          ? { ...retried, ids: [...retried.ids.filter((id) => id !== messageId), messageId] }
-          : retried,
+          ? { ...cleared, ids: [...cleared.ids.filter((id) => id !== messageId), messageId] }
+          : cleanIncompleteToolRows(cleared, messageId),
       );
       await executeRun(messageId, messageAttachments.get(messageId) ?? []);
     },

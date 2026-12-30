@@ -129,6 +129,83 @@ function openPage(
   return { session, asked, drawn, idOf, send, shows };
 }
 
+describe('Retry on a message a busy thread refused while the page was rejoining', () => {
+  test('puts it where the thread gets it, after the reply it waited out', async () => {
+    const run = liveStream();
+    const again = liveStream();
+    const thread: unknown[] = [];
+    let opened = false;
+    let starts = 0;
+    restore = installFetchImplementation(async () =>
+      Response.json({ jsonrpc: '2.0', id: 1, result: {} }),
+    );
+    const answer = (...events: unknown[]) =>
+      new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''), {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    const session = new ChatSessionState({
+      sessionId: THREAD,
+      agentName: () => 'assistant',
+      fetch: async (input, init) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.endsWith('/messages')) return Response.json({ threadId: THREAD, messages: thread });
+        if (!opened) {
+          opened = true;
+          return run.response();
+        }
+        if (init?.method !== 'POST') return again.response();
+        if (!url.endsWith('/run')) return new Response('', { status: 404 });
+        starts += 1;
+        if (starts === 1) return busy();
+        return answer({ ...started, runId: 'run-2' }, ...reply('r2', 'Again.'), {
+          ...finished,
+          runId: 'run-2',
+        });
+      },
+    });
+    sessions.push(session);
+    const drawn = () =>
+      session.conversation.ids.flatMap((id) => {
+        const message = session.conversation.messages[id]!;
+        return !message.hidden && typeof message.content === 'string' && message.content !== ''
+          ? [message.content]
+          : [];
+      });
+    const shows = (...rows: string[]) =>
+      waitUntil(() => drawn().join('|') === rows.join('|'), {
+        message: `drawn: ${rows.join('|')}`,
+      });
+    const turn = session.controller.adapter
+      .sendMessage({ role: 'user', content: 'Start' }, [])
+      .catch(() => undefined);
+    run.write(started, step(0), ...reply('r0', 'Partly.'));
+    await shows('Start', 'Partly.');
+    const opener = row(session.conversation.ids[0]!, 'user', 'Start');
+    run.drop();
+    await turn;
+    const sent = session.adapter
+      .sendMessage({ role: 'user', content: 'Next' }, [])
+      .catch(() => undefined);
+    const messages = [opener, row('r1', 'assistant', 'First.')];
+    thread.push(...messages);
+    again.write(started, snapshot(...messages), running, finished);
+    again.close();
+    await sent;
+    await shows('Start', 'First.', 'Next');
+    await waitUntil(() => !session.streaming && !session.runDropped, {
+      message: 'the run is over',
+    });
+    const next = session.conversation.ids.find(
+      (id) => session.conversation.messages[id]?.content === 'Next',
+    )!;
+
+    await session.adapter.retryMessage!(next);
+
+    expect(starts).toBe(2);
+    expect(drawn()).toEqual(['Start', 'First.', 'Next', 'Again.']);
+  });
+});
+
 describe('a message sent during a reply', () => {
   test('stands after the tool’s result and before the answer, through the run’s end', async () => {
     const run = liveStream();

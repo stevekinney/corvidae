@@ -457,6 +457,8 @@ export class ChatSessionState {
         this.stoppedAt = at;
       },
       onRunStarted: () => {
+        this.runDropped = false;
+        this.#dropped = false;
         this.#attachedRun = true;
         // The run's start keeps the thread, so its history can be read from now on.
         this.#opened = true;
@@ -555,10 +557,11 @@ export class ChatSessionState {
           // turn that reads a run the page joins is nobody's attempt: it is how the page finds out
           // what to say next, and must not wipe what the refusal before it said.
           if (streaming) {
-            this.runDropped = false;
-            // The run is read again, or a new turn begins: what the broken stream said is past.
-            this.#dropped = false;
-            if (!this.attaching) {
+            // The run is read again. A send of the person's own settles this once a run starts.
+            if (this.attaching) {
+              this.runDropped = false;
+              this.#dropped = false;
+            } else {
               this.failure = undefined;
               this.approvalNotice = undefined;
             }
@@ -1177,7 +1180,7 @@ export class ChatSessionState {
       (candidate) => this.conversation.messages[candidate]?.hidden === false,
     );
     const last = id === undefined ? undefined : this.conversation.messages[id];
-    if (last?.role === 'assistant' && last.content.length > 0) return;
+    if (reason === undefined && last?.role === 'assistant' && last.content.length > 0) return;
     // What broke the stream says nothing of the run.
     this.failure = reason ?? CHAT_COPY.stopReasons.failed;
     this.failureWasTransport = false;
