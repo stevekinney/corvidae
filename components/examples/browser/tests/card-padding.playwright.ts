@@ -57,6 +57,27 @@ test.describe('Card padding', () => {
     expect(overflow.previewScrollWidth).toBeLessThanOrEqual(overflow.previewClientWidth);
     expect(overflow.cardRight).toBeLessThanOrEqual(overflow.previewRight);
   });
+  test('column cards keep their content visible when the column is shorter than its contents', async ({
+    page,
+  }) => {
+    const cards = page.locator('#example-mount-column-cards .cinder-card');
+    await expect(cards).toHaveCount(2);
+    for (const card of await cards.all()) {
+      const dimensions = await card.evaluate((element) => ({
+        visible: element.clientHeight,
+        content: element.scrollHeight,
+      }));
+      expect(dimensions.visible).toBeGreaterThanOrEqual(dimensions.content);
+    }
+  });
+  test('cards in a grid fill the same row height', async ({ page }) => {
+    const cards = page.locator('#example-mount-grid-cards .cinder-card');
+    await expect(cards).toHaveCount(2);
+    const heights = await cards.evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().height),
+    );
+    expect(heights[0]).toBeCloseTo(heights[1]!, 0);
+  });
   test('ApprovalCard draws its heading as the first row of its body, on the card fill', async ({
     page,
   }) => {

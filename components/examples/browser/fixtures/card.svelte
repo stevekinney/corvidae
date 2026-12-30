@@ -23,11 +23,34 @@
       policyVersion="v1"
     />
   </section>
+  <section id="example-mount-column-cards" class="column-cards">
+    <Card><div class="tall-content">First card</div></Card>
+    <Card><div class="tall-content">Second card</div></Card>
+  </section>
+  <section id="example-mount-grid-cards" class="grid-cards">
+    <Card>Short card</Card>
+    <Card><div class="tall-content">Tall card</div></Card>
+  </section>
 </div>
 
 <style>
   .card-fixture {
     display: grid;
     max-inline-size: 42rem;
+  }
+
+  .column-cards {
+    display: flex;
+    flex-direction: column;
+    block-size: 300px;
+  }
+
+  .grid-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .tall-content {
+    min-block-size: 200px;
   }
 </style>
