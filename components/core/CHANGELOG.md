@@ -45,6 +45,13 @@
 - `PasskeyList` lists passkeys, adds one through `onAdd` and removes one through a form, after a confirmation that names the ways to sign in that would remain. It refuses the last one.
 - `SessionList` lists where a person is signed in, marks the current session, and ends one session or all the others through forms.
 - A popover, tooltip or other anchored panel in a `Modal` or `Drawer` is placed right the first time. Its first position was off by the dialog's own offset until a second pass moved it.
+- A popover no longer jumps between two places for as long as it is open. It is now as wide as its content, up to its cap, wherever it lands, so one near an edge is no longer squeezed narrow.
+- A `left` or `right` popover or tooltip that fits on neither side, as on a phone, goes below or above its trigger instead of running off the screen. One that is too tall to centre on its trigger stays beside it and is moved onto the screen.
+- A `HoverCard` in a `Modal` or `Drawer` is shown above it, not behind it.
+- A `DatePicker` or `DateRangeField` calendar in a `Modal` or `Drawer` on a phone stays on the screen. Where it fits neither below nor above its field, it covers the field, and it still leaves the screen with the field when the dialog scrolls. On a touch screen its days no longer spill out of the panel; on a 320px screen they are a little narrower than the touch target.
+- An open `Combobox`, `MultiSelect`, `Select` or `Autocomplete` list is no taller than the room on its side of its field or trigger, and scrolls inside it, instead of running off the screen. It always shows at least one option, with whatever stands above and below the options (a label, a search field, a footer). Where the screen has less room than that, the panel passes its edge, or, for a `Select`, a `MultiSelect` and a `Combobox` picker, covers its trigger. A `Combobox` footer stands above the options of a list that is that short and above its field. On a phone screen too short for an option, the docked sheet of one of these lists scrolls. A list that moved to the other side of its field while filtering can stay there after the text is cleared.
+- A `ContextMenu` near the edge of the page can open elsewhere: near a side edge of a narrow page it goes below or above the point, where it ran off the screen, and near the bottom it stays beside the point and is moved up, where it opened upward from it.
+- A `SpeedDial` that fans `left` or `right` chooses its side and shape once, when it opens or the window changes size. Where neither side has room its actions stand in a column below or above the trigger, on the screen, with round buttons.
 
 ## 0.43.0
 

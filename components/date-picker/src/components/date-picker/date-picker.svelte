@@ -257,7 +257,7 @@
     outsideClickIgnoreRefs={[() => inputElement]}
     widthMode="content"
     placement="bottom-end"
-    class="cinder-date-picker__panel"
+    class="cinder-date-picker__panel cinder-anchored-covers-anchor"
   >
     <Calendar
       value={selectedDate}
