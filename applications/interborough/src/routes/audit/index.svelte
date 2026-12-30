@@ -720,6 +720,8 @@
                     <span class="ib-audit__what" data-compact={compactViewport.current || undefined}
                       >{value}</span
                     >
+                  {:else if column.key === 'who' && compactViewport.current}
+                    <span class="ib-audit__who">{value}</span>
                   {:else if column.key === 'target' && compactViewport.current}
                     <span class="ib-audit__target">{value}</span>
                   {:else}
@@ -920,6 +922,14 @@
   }
 
   .ib-audit__target {
+    overflow-wrap: anywhere;
+  }
+
+  /* On a phone a row is a card of labelled lines. A long name wraps beside its label, in the column
+   * the other values are in, where the card would otherwise give it the next line whole. */
+  .ib-audit__who {
+    flex: 1 1 0;
+    min-inline-size: 0;
     overflow-wrap: anywhere;
   }
 
