@@ -309,8 +309,6 @@ describe('a row of the waiting list', () => {
 });
 
 describe('an approval a remote agent asks for', () => {
-  const FORM =
-    'Saved with your decision. If you deny, the agent reads it only if the remote agent writes again.';
   const label = (container: Element): string =>
     textOf(container.querySelector('.cinder-approval-card__detail-eyebrow'));
 
@@ -320,7 +318,8 @@ describe('an approval a remote agent asks for', () => {
     expect(textOf(container.querySelector('.ib-review-source__outside'))).toBe(
       'for a remote agent',
     );
-    expect(textOf(paneOf(container))).toContain(FORM);
+    expect(textOf(paneOf(container))).toContain('Saved with your decision.');
+    expect(textOf(paneOf(container))).not.toContain('the agent reads it');
   });
 
   test('is a tool approval alone when a person began the run', async () => {
@@ -332,7 +331,7 @@ describe('an approval a remote agent asks for', () => {
     );
   });
 
-  test('says when its agent reads the note, once denied', async () => {
+  test('says the note is saved with the denial, which its agent isn’t given', async () => {
     const { container } = await openReview(
       approval(HOUR, {
         caller: {},
@@ -347,9 +346,7 @@ describe('an approval a remote agent asks for', () => {
       1280,
       'done',
     );
-    expect(textOf(paneOf(container))).toContain(
-      'Wholesale order. The agent reads it if the remote agent writes again.',
-    );
+    expect(textOf(paneOf(container))).toContain('Wholesale order. Saved with your decision.');
   });
 
   test('names who else approved it, and shows no identifier', async () => {

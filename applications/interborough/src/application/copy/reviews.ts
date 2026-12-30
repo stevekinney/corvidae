@@ -27,8 +27,9 @@ export const REVIEWS_COPY = {
       fact: 'Asked by a remote agent',
       /** Over an open approval's heading, in place of `toolApproval`. */
       toolApproval: 'Tool approval for a remote agent',
-      /** In the source line, after the agent and in place of its chat. */
-      source: 'for a remote agent',
+      /** In the source line, after the agent: the name is the caller's own, worded as Settings › A2A does. */
+      source: (name: string | undefined): string =>
+        name === undefined ? 'for a remote agent' : `for remote agent “${name}”`,
     },
     chat: {
       fact: 'Includes text from an API key',
@@ -37,14 +38,11 @@ export const REVIEWS_COPY = {
       source: 'with text from an API key',
     },
   },
-  /** Where the note goes on an approval a remote caller's run asks for: its agent waits for them. */
-  remoteAgentNote: {
-    /** Under the note field. */
-    description:
-      'Saved with your decision. If you deny, the agent reads it only if the remote agent writes again.',
-    /** After the note of a denial. */
-    read: 'The agent reads it if the remote agent writes again.',
-  },
+  /**
+   * Under the note field, and after the note of a denial, on an approval a remote caller's run asks
+   * for: the agent is told of the denial and isn't given the note.
+   */
+  remoteAgentNote: 'Saved with your decision.',
   /** On a row, in place of its age, with less than an hour left. */
   expiresIn: (left: string): string => `Expires in ${left}`,
   /** The small line over an open question's and an open workflow review's heading (an approval's is `toolApproval`). */

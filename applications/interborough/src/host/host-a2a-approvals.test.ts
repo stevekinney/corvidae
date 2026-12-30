@@ -4,9 +4,13 @@
  * works. Every home is a fresh directory, every key is issued in it, and only the model is a stub.
  */
 import { principalFromApiKey } from '@lostgradient/backchannel';
-import { resolveProviderGenerate, type WorkspaceMembership } from '@lostgradient/bureau';
+import {
+  ANONYMOUS_LOCAL_OWNER,
+  resolveProviderGenerate,
+  type WorkspaceMembership,
+} from '@lostgradient/bureau';
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
-import { waitUntil } from '@lostgradient/testing/wait-until';
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { createTool, type Tool } from 'armorer';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -282,6 +286,7 @@ async function sendOverA2A(
   key: string | undefined,
   agent = 'payer',
   contextId?: string,
+  callerName?: string,
 ): Promise<string> {
   const sent = await rpc(
     host,
@@ -293,6 +298,7 @@ async function sendOverA2A(
         ...(contextId === undefined ? {} : { contextId }),
         role: 'ROLE_USER',
         parts: [{ text: 'Charge it' }],
+        ...(callerName === undefined ? {} : { metadata: { callerName } }),
       },
       configuration: { returnImmediately: true },
     },
@@ -301,9 +307,28 @@ async function sendOverA2A(
   return sent.result.task.id as string;
 }
 
+/** The task as its caller reads it once the agent is done, which goes on after each decision. */
+async function endedTask(host: Host, key: string, id: string, agent = 'payer'): Promise<Json> {
+  let task: Json;
+  await waitUntil(
+    async () => {
+      const answer = await rpc(host, `/bureau/a2a/${agent}`, 'GetTask', { id }, key);
+      task = answer.result;
+      return task.status.state === 'TASK_STATE_COMPLETED';
+    },
+    { message: 'the agent to end the task' },
+  );
+  return task;
+}
+
 /** A task a caller with `key` began, once its call waits. */
-async function askOverA2A(host: Host, key: string | undefined, agent = 'payer') {
-  const taskId = await sendOverA2A(host, key, agent);
+async function askOverA2A(
+  host: Host,
+  key: string | undefined,
+  agent = 'payer',
+  callerName?: string,
+) {
+  const taskId = await sendOverA2A(host, key, agent, undefined, callerName);
   let reviewId = '';
   await waitUntil(
     async () => {
@@ -392,7 +417,7 @@ describe('a call an A2A caller’s task waits on', () => {
         await host.bureau.maintain();
       },
     ],
-  ] as const)('is a completed task to its caller after %s', async (_ended, end) => {
+  ] as const)('goes on after %s, and ends with the agent’s answer', async (_ended, end) => {
     const { runtime, start } = await createHome();
     const host = await start();
     const key = await issueKey(host);
@@ -401,14 +426,12 @@ describe('a call an A2A caller’s task waits on', () => {
 
     await end(host, reviewId, runtime);
 
-    await waitUntil(async () => (await stateOf(host, taskId)) === 'completed', {
-      message: 'the task to end',
-    });
-    const { result } = await rpc(host, '/bureau/a2a/payer', 'GetTask', { id: taskId }, key.secret);
-    expect(result.status.state).toBe('TASK_STATE_COMPLETED');
+    const result = await endedTask(host, key.secret, taskId);
+    expect(result.status.message.parts).toEqual([{ text: 'Done.' }]);
     expect(wordsOf(result)).not.toMatch(/charge-card|4242|approv|den(?:y|ied)|this card/i);
-    // The turn is over: the agent is not asked to go on.
-    expect(model.requests).toHaveLength(asked);
+    // One turn follows, which is given what came of the call and not the owner's words.
+    expect(model.requests).toHaveLength(asked + 1);
+    expect(model.requests.at(-1)).not.toContain('this card');
   });
 
   test('reads as expired in Reviews from its deadline, the same before and after the Bureau records it', async () => {
@@ -436,22 +459,91 @@ describe('a call an A2A caller’s task waits on', () => {
     expect(before.resolution.decidedAt).toBe(Date.parse(waiting.approval.action.expiresAt));
   });
 
-  test('gives its agent the note of a denial once the caller writes again', async () => {
+  test('keeps the note of a denial from its agent, also once the caller writes again', async () => {
     const { start } = await createHome();
     const host = await start();
     const key = await issueKey(host);
     const { taskId, reviewId } = await askOverA2A(host, key.secret);
     await deny(host, reviewId, 'Not this card');
-    await waitUntil(async () => (await stateOf(host, taskId)) === 'completed', {
-      message: 'the task to end',
-    });
+    const { contextId } = await endedTask(host, key.secret, taskId);
+    const asked = model.requests.length;
+
+    await sendOverA2A(host, key.secret, 'payer', contextId);
+
+    await waitUntil(() => model.requests.length > asked, { message: 'the agent’s next turn' });
     expect(model.requests.join()).not.toContain('Not this card');
-    const task = await host.bureau.tasks.get(taskId);
+    const review = await rpc(host, '/bureau/jsonrpc', 'bureau.reviews.get', { id: reviewId });
+    expect(review.result.resolution.reason).toBe('Not this card');
+  });
 
-    await sendOverA2A(host, key.secret, 'payer', task!.contextId);
+  /** What `host` notified of each approval and question: whose it is, its title and its body. */
+  const notified = async (host: Host): Promise<Json[]> => {
+    const told: Json[] = [];
+    for (const owner of [ANONYMOUS_LOCAL_OWNER, 'api-key:a2a', 'owner:admin']) {
+      const { notifications } = await host.bureau.notifications.list({ owner });
+      for (const { kind, title, body } of notifications) {
+        if (kind === 'review.waiting') told.push([owner, title, body]);
+      }
+    }
+    return told;
+  };
 
-    await waitUntil(() => model.requests.length > 1, { message: 'the agent’s next turn' });
-    expect(model.requests.at(-1)).toContain('Not this card');
+  /** A Codex run of `runId` asks for a command to be approved. */
+  const askForChild = (host: Host, runId: string): void => {
+    void host.bureau.childApprovals.request({
+      parentRunId: runId,
+      childRunId: 'codex-1',
+      requestId: '7',
+      protocol: 'codex',
+      action: 'command',
+      command: 'ls',
+      cwd: '/work',
+      reason: 'look around',
+      prompt: 'Codex asks to run ls',
+      signal: new AbortController().signal,
+    });
+  };
+
+  test.each([
+    ['its name', 'Nightly planner', 'Asked by remote agent “Nightly planner”'],
+    ['no name', undefined, 'Asked by a remote agent'],
+  ] as const)(
+    'notifies the local owner, by %s, and so does its child’s',
+    async (_named, name, body) => {
+      const { start } = await createHome();
+      const host = await start();
+      const key = await issueKey(host);
+      const { taskId } = await askOverA2A(host, key.secret, 'payer', name);
+      askForChild(host, taskId);
+      const each = [ANONYMOUS_LOCAL_OWNER, 'payer needs your approval', body];
+      let told: unknown[] = [];
+      await waitUntil(
+        async () => {
+          told = await notified(host);
+          return told.length > 1;
+        },
+        { message: 'both to be told' },
+      );
+      expect(told).toEqual([each, each]);
+    },
+  );
+
+  test('notifies nobody on a host with members', async () => {
+    const { host, key, signIn } = await membersHome();
+    const { taskId } = await askOverA2A(host, key.secret, 'payer', 'Nightly planner');
+    askForChild(host, taskId);
+    await waitUntil(
+      async () => {
+        const waiting = await pendingIds(host);
+        return waiting.length > 1;
+      },
+      { message: 'both calls to wait' },
+    );
+    const admin = await signIn('admin');
+    const inbox = await call(host, admin, 'bureau.reviews.list', { status: 'pending' });
+    expect(inbox.total).toBe(2);
+    await quietFor(100);
+    expect(await notified(host)).toEqual([]);
   });
 
   test('is decided over the API as the local owner', async () => {

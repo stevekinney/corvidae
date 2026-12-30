@@ -984,6 +984,11 @@ function codexRefusal(options: HostOptions): string | undefined {
   return options.workspaceAuthentication === undefined ? undefined : CODEX_ONE_PERSON_ONLY;
 }
 
+/** Who is told that a call an API key set off waits: the one person here, or nobody with members. */
+function notifiedOwnerOf(options: HostOptions): string | undefined {
+  return options.workspaceAuthentication === undefined ? ANONYMOUS_LOCAL_OWNER : undefined;
+}
+
 /** The plugins' last listings: without the ones of `codex`, on a host that never runs it (COR-3660). */
 function pluginListingsOf(
   memory: ToolListingMemory,
@@ -1923,6 +1928,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       workspace,
       a2aAgents,
       hasUsableA2aKey: () => managedA2aKeys.hasUsable(),
+      notifiedOwner: notifiedOwnerOf(options),
       warn: options.warn,
     });
     const bureau = await createBureau({

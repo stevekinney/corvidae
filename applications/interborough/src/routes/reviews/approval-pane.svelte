@@ -161,12 +161,12 @@
     ...(action?.consequence === undefined ? {} : { consequence: action.consequence }),
     ...(action?.expiresAt === undefined ? {} : { expiresAt: action.expiresAt }),
     ...(asker === undefined ? {} : { eyebrow: REVIEWS_COPY.outside[asker].toolApproval }),
-    // Its agent goes on only once the caller writes again, and reads a denial's note then. A chat's
-    // goes on with the decision, so the card's own words for the note hold there.
+    // Its agent goes on with the decision and isn't given the note, which it could repeat to the
+    // caller. A chat's agent reads it, so the card's own words for the note hold there.
     ...(asker === 'remoteAgent'
       ? {
-          noteDescription: REVIEWS_COPY.remoteAgentNote.description,
-          ...(state === 'denied' ? { decisionNoteCaption: REVIEWS_COPY.remoteAgentNote.read } : {}),
+          noteDescription: REVIEWS_COPY.remoteAgentNote,
+          ...(state === 'denied' ? { decisionNoteCaption: REVIEWS_COPY.remoteAgentNote } : {}),
         }
       : {}),
     ...(actions.canRemember ? { rememberScope: CHAT_COPY.approval.rememberScope } : {}),
