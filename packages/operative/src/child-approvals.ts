@@ -29,8 +29,17 @@ export interface ChildApprovalRequest {
   readonly command?: string | undefined;
   /** The directory the command runs in, when the child names one. */
   readonly cwd?: string | undefined;
-  /** Files described by the native action before it asked for approval. */
-  readonly changes?: readonly { readonly path: string; readonly diff: string }[] | undefined;
+  /**
+   * Files described by the native action before it asked for approval. `movePath` is where a file
+   * moves to, when the change moves it; the `diff` may be cut.
+   */
+  readonly changes?:
+    | readonly {
+        readonly path: string;
+        readonly diff: string;
+        readonly movePath?: string | undefined;
+      }[]
+    | undefined;
   /** Total files described by the approval before the preview is bounded. */
   readonly fileCount?: number | undefined;
   /** Why the child asks, in its own words, when it says. */

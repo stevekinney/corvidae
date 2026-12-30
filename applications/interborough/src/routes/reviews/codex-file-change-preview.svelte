@@ -19,7 +19,9 @@
   {@const counts = countPatchChanges(change.diff)}
   {#if !inline || fileCount !== 1}
     <p>
-      <code>{change.path}</code> <span>{counts.added} added, {counts.removed} removed</span>
+      <code>{change.path}</code>
+      {#if change.movePath !== undefined}moves to <code>{change.movePath}</code>{/if}
+      <span>{counts.added} added, {counts.removed} removed</span>
     </p>
   {/if}
   <SourceDiffViewer

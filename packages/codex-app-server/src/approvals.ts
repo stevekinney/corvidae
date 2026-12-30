@@ -16,8 +16,19 @@ export interface ApprovalContext {
   readonly requestId: string | number;
   /** Bounded preview of the exact file-change item, when Codex has described it. */
   readonly fileChange?: {
+    /** Every file the change touches, also those past the preview. */
     readonly fileCount: number;
-    readonly changes: readonly { readonly path: string; readonly diff: string }[];
+    /**
+     * Whether `changes` holds every file with its kind read, from the item Codex started. A preview
+     * of a patch still being written, or with a file left out or unreadable, is not complete.
+     */
+    readonly complete: boolean;
+    readonly changes: readonly {
+      readonly path: string;
+      readonly diff: string;
+      /** Where the file moves to, when the change moves it. */
+      readonly movePath?: string;
+    }[];
   };
 }
 
@@ -91,6 +102,15 @@ function fileChangeKey(params: Record<string, unknown>, itemId: unknown): string
   return JSON.stringify([threadId, turnId, itemId]);
 }
 
+/** Where a change moves its file: a path, `null` for nowhere, `undefined` when its kind is unreadable. */
+function moveTargetOf(kind: unknown): string | null | undefined {
+  if (!isRecord(kind)) return undefined;
+  if (kind['type'] === 'add' || kind['type'] === 'delete') return null;
+  if (kind['type'] !== 'update') return undefined;
+  const target = kind['move_path'];
+  return typeof target === 'string' || target === null ? target : undefined;
+}
+
 /** A notification and the approval request can arrive in one read from Codex. Capture the file
  * changes at that boundary, before an async turn iterator has a chance to consume them.
  */
@@ -121,19 +141,29 @@ export function pendingFileChanges() {
       }
       const files: unknown = isRecord(item) ? item['changes'] : params['changes'];
       if (!Array.isArray(files)) return;
+      let complete = isRecord(item) && files.length <= 32;
       const changes = files.slice(0, 32).flatMap((file: unknown) => {
         if (
           !isRecord(file) ||
           typeof file['path'] !== 'string' ||
           typeof file['diff'] !== 'string'
         ) {
+          complete = false;
           return [];
         }
         const { path, diff } = file;
-        return [{ path, diff: diff.length <= 4000 ? diff : `${diff.slice(0, 3999)}…` }];
+        const movePath = moveTargetOf(file['kind']);
+        if (movePath === undefined) complete = false;
+        return [
+          {
+            path,
+            diff: diff.length <= 4000 ? diff : `${diff.slice(0, 3999)}…`,
+            ...(typeof movePath === 'string' ? { movePath } : {}),
+          },
+        ];
       });
       previews.delete(key);
-      previews.set(key, { fileCount: files.length, changes });
+      previews.set(key, { fileCount: files.length, complete, changes });
       if (previews.size > 16) {
         const earliest = previews.keys().next().value;
         if (earliest !== undefined) previews.delete(earliest);

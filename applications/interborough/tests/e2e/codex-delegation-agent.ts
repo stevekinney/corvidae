@@ -126,7 +126,11 @@ export function codexDelegationAgent(
             },
             {
               requestId: 'codex-proof-file-approval',
-              fileChange: { fileCount: write.changes.length, changes: write.changes },
+              fileChange: {
+                fileCount: write.changes.length,
+                complete: true,
+                changes: write.changes,
+              },
             },
           ),
           closing.promise,

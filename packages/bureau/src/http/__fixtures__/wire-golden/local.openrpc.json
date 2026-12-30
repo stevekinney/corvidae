@@ -29594,6 +29594,9 @@
                                 "diff": {
                                   "type": "string"
                                 },
+                                "movePath": {
+                                  "type": "string"
+                                },
                                 "path": {
                                   "type": "string"
                                 }
@@ -30389,6 +30392,9 @@
                         "additionalProperties": false,
                         "properties": {
                           "diff": {
+                            "type": "string"
+                          },
+                          "movePath": {
                             "type": "string"
                           },
                           "path": {

@@ -367,7 +367,7 @@
       <Select
         id="agent-codex-approvals"
         label="Asks before"
-        description="What Codex must have approved before it acts."
+        description="Commands only: Codex changes files in its folder without asking. It still asks about files outside it, in .git, .codex or .agents, and when it can't tell which files change."
         options={[
           { value: 'commands-and-file-changes', label: 'Commands and file changes' },
           { value: 'commands-only', label: 'Commands only' },

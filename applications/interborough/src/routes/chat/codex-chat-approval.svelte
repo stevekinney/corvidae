@@ -59,6 +59,15 @@
           term: 'File',
           definition: child.fileCount === 1 ? { type: 'code', value: changeTarget } : changeTarget,
         },
+        ...(child.fileCount === 1 && changes[0]?.movePath !== undefined
+          ? [
+              {
+                id: 'move',
+                term: 'Moves to',
+                definition: { type: 'code' as const, value: changes[0].movePath },
+              },
+            ]
+          : []),
         { id: 'change', term: 'Change', definition: `${added} added, ${removed} removed` },
       ];
     }

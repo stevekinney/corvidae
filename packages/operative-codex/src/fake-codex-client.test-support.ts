@@ -5,6 +5,7 @@
  */
 import {
   CodexClientClosedError,
+  type ApprovalContext,
   type CodexAppServerOptions,
   type CodexTurnEvent,
   type CodexTurnResult,
@@ -103,7 +104,11 @@ export interface FakeClient extends CodexClientPort {
     request?: { command?: string | null; cwd?: string | null; reason?: string | null },
   ): Promise<unknown>;
   /** Asks the approval a file change needs. */
-  askFileChange(requestId: string | number, request?: { reason?: string | null }): Promise<unknown>;
+  askFileChange(
+    requestId: string | number,
+    request?: { reason?: string | null },
+    fileChange?: ApprovalContext['fileChange'],
+  ): Promise<unknown>;
   interruptBehavior: InterruptBehavior;
 }
 
@@ -250,14 +255,14 @@ export function createFakeCodex(fakeOptions: FakeCodexOptions = {}): FakeCodex {
           ),
         );
       },
-      askFileChange(requestId, request = {}) {
+      askFileChange(requestId, request = {}, fileChange) {
         const handler = options.approvals?.fileChange;
         if (handler === undefined) throw new Error('the tool registered no file change handler');
         return Promise.resolve(
-          handler(
-            { threadId, turnId, itemId: 'item', ...request } as never,
-            approvalContext(requestId),
-          ),
+          handler({ threadId, turnId, itemId: 'item', ...request } as never, {
+            ...approvalContext(requestId),
+            ...(fileChange === undefined ? {} : { fileChange }),
+          }),
         );
       },
     };

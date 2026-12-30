@@ -1,0 +1,377 @@
+/**
+ * Which file changes a Codex agent's session puts to a person, with real folders and links. A
+ * change is asked about unless every file it touches is inside the agent's folder and outside
+ * `.git`, `.codex` and `.agents`.
+ */
+import {
+  PINNED_CODEX_VERSION,
+  type CodexAppServerOptions,
+  type CodexTurnEvent,
+  type CodexTurnResult,
+} from '@lostgradient/codex-app-server';
+import type { ChildApprovalRequest, ExternalTurnInput, JSONValue } from '@lostgradient/operative';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { Conversation } from 'conversationalist';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  createCodexSessionRunner,
+  type CodexSessionRunnerOptions,
+} from './create-codex-session-runner.ts';
+
+interface PreviewedFile {
+  readonly path: string;
+  readonly diff: string;
+  readonly movePath?: string;
+}
+interface Preview {
+  readonly fileCount: number;
+  readonly complete: boolean;
+  readonly changes: readonly PreviewedFile[];
+}
+
+let root = '';
+/** The agent's folder, as a real path. */
+let folder = '';
+
+beforeAll(async () => {
+  root = await mkdtemp(join(tmpdir(), 'codex-file-changes-'));
+  folder = join(root, 'folder');
+  for (const directory of [
+    join(folder, 'notes'),
+    join(folder, '.git', 'hooks'),
+    join(folder, 'packages', 'one', '.git'),
+    join(root, 'outside'),
+    join(root, 'folder-beside'),
+    join(root, '.codex', 'agent'),
+  ]) {
+    await mkdir(directory, { recursive: true });
+  }
+  await writeFile(join(folder, 'notes', 'today.md'), 'today');
+  await writeFile(join(root, 'outside', 'file.md'), 'outside');
+  await symlink(folder, join(root, 'folder-link'));
+  await symlink(join(root, 'outside'), join(folder, 'link-out'));
+  await symlink(join(root, 'outside', 'file.md'), join(folder, 'file-link-out.md'));
+  await symlink(join(root, 'outside', 'missing.md'), join(folder, 'link-to-nothing.md'));
+  await symlink(join(folder, 'notes'), join(folder, 'link-in'));
+  await symlink(join(folder, 'notes'), join(root, 'outside', 'link-back-in'));
+  await symlink(join(folder, '.git', 'hooks'), join(folder, 'link-to-hooks'));
+  await symlink(join(folder, 'loop'), join(folder, 'loop'));
+});
+
+afterAll(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+const files = (...changes: (string | readonly [from: string, to: string])[]): Preview => ({
+  fileCount: changes.length,
+  complete: true,
+  changes: changes.map((change) =>
+    typeof change === 'string'
+      ? { path: change, diff: '+new' }
+      : { path: change[0], diff: '+new', movePath: change[1] },
+  ),
+});
+
+const FINISHED: CodexTurnResult = {
+  status: 'completed',
+  turn: {
+    id: 'turn-1',
+    rootTurnId: null,
+    items: [],
+    itemsView: 'full',
+    status: 'completed',
+    error: null,
+    startedAt: null,
+    completedAt: null,
+    durationMs: null,
+  },
+};
+
+type Question = Omit<ChildApprovalRequest, 'parentRunId' | 'childRunId'>;
+interface Asked {
+  /** What Codex is told. */
+  readonly answer: unknown;
+  /** What the person is shown, when the change is asked about. */
+  readonly question: Question | undefined;
+  /** What the host keeps while the question is open. */
+  readonly checkpoints: JSONValue[];
+}
+
+/** One host: a runner whose Codex asks about one file change in each turn. */
+function host(options: Partial<CodexSessionRunnerOptions> = {}) {
+  let ask: (options: CodexAppServerOptions) => Promise<void> = async () => {};
+  const turnOf = (configuration: CodexAppServerOptions) => {
+    const done = Promise.withResolvers<CodexTurnResult>();
+    return {
+      id: 'turn-1',
+      result: done.promise,
+      steer: async () => {},
+      interrupt: async () => {},
+      // eslint-disable-next-line require-yield -- the turn only asks its question
+      async *[Symbol.asyncIterator](): AsyncGenerator<CodexTurnEvent> {
+        await ask(configuration);
+        done.resolve(FINISHED);
+      },
+    };
+  };
+  const start: CodexSessionRunnerOptions['start'] = async (configuration) => {
+    const thread = { id: 'thread-1', startTurn: async () => turnOf(configuration) };
+    return {
+      startThread: async () => thread,
+      resumeThread: async () => thread,
+      forkThread: async () => ({ id: 'fork' }),
+      close: async () => {},
+    };
+  };
+  const runnerWith = (more: Partial<CodexSessionRunnerOptions>) =>
+    createCodexSessionRunner({
+      directory: folder,
+      model: 'gpt-5',
+      approvals: 'commands-only',
+      client: { codexHome: '/codex-home' },
+      start,
+      connectTurn: start,
+      reconnectTurn: async (configuration) => ({
+        resumeActiveTurn: async () => turnOf(configuration),
+        close: async () => {},
+      }),
+      ...options,
+      ...more,
+    });
+  const runner = runnerWith({});
+
+  return async function change(
+    fileChange: Preview | undefined,
+    {
+      chat = 'chat-1',
+      remember = false,
+      grantRoot = null,
+      restore,
+      again,
+    }: {
+      chat?: string;
+      remember?: boolean;
+      grantRoot?: string | null;
+      /** Continues a turn from what an earlier host kept. */
+      restore?: JSONValue;
+      /** Resolves the agent again, as a rescan of the agent files does. */
+      again?: Partial<CodexSessionRunnerOptions>;
+    } = {},
+  ): Promise<Asked> {
+    let answer: unknown;
+    let question: Question | undefined;
+    const checkpoints: JSONValue[] = [];
+    ask = async (configuration) => {
+      answer = await configuration.approvals?.fileChange?.(
+        { threadId: 'thread-1', turnId: 'turn-1', itemId: 'item-1', startedAtMs: 1, grantRoot },
+        { requestId: 7, ...(fileChange === undefined ? {} : { fileChange }) },
+      );
+    };
+    const input: ExternalTurnInput = {
+      runId: 'run',
+      sessionId: chat,
+      message: 'Change the notes.',
+      history: new Conversation().current,
+      state: undefined,
+      approvals: {
+        request: async () => 'deny',
+        requestDecision: async (request) => {
+          question = request;
+          return { outcome: 'approve', ...(remember ? { remember: true as const } : {}) };
+        },
+      },
+      checkpoint: async (state) => {
+        if (state !== undefined) checkpoints.push(structuredClone(state));
+      },
+      claimInput: async () => [],
+      signal: new AbortController().signal,
+    };
+    const using = again === undefined ? runner : runnerWith(again);
+    await Array.fromAsync(
+      restore === undefined ? using.runTurn(input) : using.resumeTurn!(input, restore),
+    );
+    return { answer, question, checkpoints };
+  };
+}
+
+const unasked = { answer: 'accept', question: undefined };
+const askedAbout = { answer: 'accept', question: { action: 'file-change' } };
+
+describe('commands only: changes that go unasked', () => {
+  const cases: [name: string, change: () => Preview, directory?: () => string][] = [
+    ['an existing file', () => files(join(folder, 'notes', 'today.md'))],
+    ['a new file in folders that do not exist', () => files(join(folder, 'a', 'b', 'new.md'))],
+    ['a path relative to the folder', () => files('notes/today.md')],
+    ['a path with .. that stays in the folder', () => files('notes/../new.md')],
+    ['a link that stays in the folder', () => files(join(folder, 'link-in', 'new.md'))],
+    ['a move inside the folder', () => files([join(folder, 'notes/today.md'), 'moved.md'])],
+    ['a name that only starts like .git', () => files('.gitignore', '.github/ci.yml')],
+    [
+      'a folder that is a link, by its own path',
+      () => files(join(root, 'folder-link', 'new.md')),
+      () => join(root, 'folder-link'),
+    ],
+    [
+      'a folder that is a link, by its real path',
+      () => files(join(folder, 'new.md')),
+      () => join(root, 'folder-link'),
+    ],
+    [
+      'a folder below a .codex folder',
+      () => files(join(root, '.codex', 'agent', 'new.md')),
+      () => join(root, '.codex', 'agent'),
+    ],
+    [
+      'all 32 files of a full preview',
+      () => files(...Array.from({ length: 32 }, (_, index) => `many/${index}.md`)),
+    ],
+  ];
+  for (const [name, change, directory] of cases) {
+    test(name, async () => {
+      const asked = await host({ directory: directory?.() ?? folder })(change());
+      expect(asked).toMatchObject(unasked);
+    });
+  }
+});
+
+describe('commands only: changes that are asked about', () => {
+  const cases: [name: string, change: () => Preview | undefined, directory?: () => string][] = [
+    ['a file outside the folder', () => files(join(root, 'outside', 'file.md'))],
+    ['a folder whose name starts the same', () => files(join(root, 'folder-beside', 'new.md'))],
+    ['the folder itself', () => files(folder)],
+    ['a path that leaves by ..', () => files('../outside/new.md')],
+    ['a path that leaves through a link and ..', () => files('link-out/../new.md')],
+    ['a link to a folder outside', () => files(join(folder, 'link-out', 'new.md'))],
+    ['a link to a file outside', () => files(join(folder, 'file-link-out.md'))],
+    ['a link to a file outside that is missing', () => files(join(folder, 'link-to-nothing.md'))],
+    ['a move out of the folder', () => files(['notes/today.md', join(root, 'outside', 'new.md')])],
+    ['a move into the folder', () => files([join(root, 'outside', 'file.md'), 'new.md'])],
+    ['one file outside among others', () => files('new.md', '../outside/new.md', 'other.md')],
+    ['a file in .git', () => files('.git/hooks/pre-commit')],
+    ['a file in .codex, which does not exist', () => files('.codex/config.toml')],
+    ['a file in .agents', () => files('.agents/skills/new.md')],
+    ['a file named .git', () => files('notes/.git')],
+    ['a .git deeper in the folder', () => files('packages/one/.git/config')],
+    ['.git in other letter case', () => files('.GIT/config')],
+    ['.codex in other letter case', () => files('notes/.Codex/config.toml')],
+    ['.agents in a spelling a file system may fold', () => files('.agent\u{17f}/new.md')],
+    ['a link into .git', () => files(join(folder, 'link-to-hooks', 'pre-commit'))],
+    ['a move into .git', () => files(['notes/today.md', '.git/hooks/pre-commit'])],
+    ['a link that leads to itself', () => files('loop/new.md')],
+    ['a file used as a folder', () => files('notes/today.md/new.md')],
+    ['a path that is not text', () => files('notes/\u{fffd}.md')],
+    ['a path with a null character', () => files('notes/\0.md')],
+    ['an empty path', () => files('')],
+    ['an empty move target', () => files(['new.md', ''])],
+    [
+      'a .git in a folder that is a link',
+      () => files(join(root, 'folder-link', '.git', 'config')),
+      () => join(root, 'folder-link'),
+    ],
+    ['a folder that does not exist', () => files('new.md'), () => join(root, 'missing')],
+    ['a folder that is not a full path', () => files('new.md'), () => 'packages'],
+    ['no preview', () => undefined],
+    ['a preview without files', () => files()],
+    [
+      '33 files, one more than the preview holds',
+      () => ({
+        ...files(...Array.from({ length: 32 }, (_, index) => `many/${index}.md`)),
+        fileCount: 33,
+        complete: false,
+      }),
+    ],
+    ['a preview that says it is not complete', () => ({ ...files('new.md'), complete: false })],
+    ['a preview with fewer files than it counts', () => ({ ...files('new.md'), fileCount: 2 })],
+  ];
+  for (const [name, change, directory] of cases) {
+    test(name, async () => {
+      const { question } = await host({ directory: directory?.() ?? folder })(change());
+      expect(question).toMatchObject({ action: 'file-change' });
+      expect(question?.rememberScope).toBeUndefined();
+    });
+  }
+
+  test('extra write access, whatever files change', async () => {
+    const { question } = await host()(files('new.md'), { grantRoot: folder });
+    expect(question).toMatchObject({ cwd: folder });
+    expect(question?.rememberScope).toBeUndefined();
+  });
+
+  test('a turn restored with a stored preview shows it and still asks', async () => {
+    const stored = {
+      threadId: 'thread-1',
+      activeTurnId: 'turn-1',
+      directory: folder,
+      model: 'gpt-5',
+      files: [
+        {
+          requestId: '7',
+          fileCount: 1,
+          changes: [{ path: 'notes/today.md', diff: '+new', movePath: 'moved.md' }],
+        },
+      ],
+    };
+    const { question } = await host()(undefined, { restore: stored });
+    expect(question).toMatchObject({ fileCount: 1, changes: stored.files[0]!.changes });
+    expect(question?.rememberScope).toBeUndefined();
+  });
+});
+
+test('a question about a move carries both ends to the person and to what the host keeps', async () => {
+  const outside = join(root, 'outside', 'moved.md');
+  const { question, checkpoints } = await host()(files(['notes/today.md', outside]));
+  const moved = [{ path: 'notes/today.md', diff: '+new', movePath: outside }];
+  expect(question?.changes).toEqual(moved);
+  expect(checkpoints).toMatchObject([{ files: [{ requestId: '7', changes: moved }] }]);
+});
+
+describe('commands and file changes', () => {
+  const both = { approvals: 'commands-and-file-changes' } as const;
+
+  test('asks about every change, and offers the rest of the chat only for one inside the folder', async () => {
+    const change = host(both);
+    const inside = await change(files('new.md'));
+    expect(inside).toMatchObject({
+      answer: 'accept',
+      question: { rememberScope: { kind: 'file-change' } },
+    });
+    expect(await change(files('new.md'))).toMatchObject(askedAbout);
+    for (const preview of [files('../outside/new.md'), files('.git/config'), undefined]) {
+      const { question } = await change(preview);
+      expect(question).toBeDefined();
+      expect(question?.rememberScope).toBeUndefined();
+    }
+  });
+
+  test('a remembered answer covers later turns of the chat inside the folder, and nothing else', async () => {
+    const change = host(both);
+    // Codex is told to accept this one change; the host applies the rest of the answer.
+    expect(await change(files('first.md'), { remember: true })).toMatchObject({ answer: 'accept' });
+    expect(await change(files('second.md'))).toMatchObject(unasked);
+    for (const preview of [files('../outside/new.md'), files('.git/config'), undefined]) {
+      expect(await change(preview)).toMatchObject(askedAbout);
+    }
+    expect(await change(files('new.md'), { grantRoot: folder })).toMatchObject(askedAbout);
+    expect(await change(files('new.md'), { chat: 'chat-2' })).toMatchObject(askedAbout);
+    expect(await host(both)(files('new.md'))).toMatchObject(askedAbout);
+  });
+
+  test('a remembered answer lasts when the agent is resolved again, for its folder alone', async () => {
+    const rememberedFileChanges = new Set<string>();
+    const change = host({ ...both, rememberedFileChanges });
+    await change(files('first.md'), { remember: true });
+    expect(await change(files('second.md'), { again: {} })).toMatchObject(unasked);
+    const elsewhere = await change(files('new.md'), {
+      again: { directory: join(root, 'outside') },
+    });
+    expect(elsewhere.question).toBeDefined();
+  });
+});
+
+test('the protected names were compared with this release of Codex', () => {
+  // When the pin moves, compare the names in file-change-scope.ts with the new release's source.
+  expect(PINNED_CODEX_VERSION).toBe('0.174.0');
+});

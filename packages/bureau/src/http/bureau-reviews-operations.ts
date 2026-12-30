@@ -391,8 +391,13 @@ const humanWaitReviewSchema = z.object({
       command: z.string().optional(),
       /** The directory the command runs in, when the child names one. */
       cwd: z.string().optional(),
-      /** File changes supplied for the same native approval request. */
-      changes: z.array(z.object({ path: z.string(), diff: z.string() })).optional(),
+      /**
+       * File changes supplied for the same native approval request. `movePath` is where a file moves
+       * to, when the change moves it; the `diff` may be cut.
+       */
+      changes: z
+        .array(z.object({ path: z.string(), diff: z.string(), movePath: z.string().optional() }))
+        .optional(),
       /** Number of files described by the original approval request. */
       fileCount: z.number().int().nonnegative().optional(),
       /** The permission offered for the rest of the native session. */

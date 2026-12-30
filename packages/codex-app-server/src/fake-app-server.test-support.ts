@@ -510,6 +510,17 @@ export class FakeAppServer {
         startedAtMs: 0,
       };
       if (!command) {
+        // Codex sends updates while the model writes the patch, and then the item itself.
+        this.#notify('item/fileChange/patchUpdated', {
+          ...common,
+          changes: [
+            {
+              path: 'notes.txt',
+              kind: { type: 'update', move_path: null },
+              diff: '@@ -1 +1 @@\n-old\n+draft',
+            },
+          ],
+        });
         this.#notify('item/started', {
           ...common,
           item: {
@@ -519,21 +530,11 @@ export class FakeAppServer {
               {
                 path: 'notes.txt',
                 kind: { type: 'update', move_path: null },
-                diff: '@@ -1 +1 @@\n-old\n+draft',
+                diff: '@@ -1 +1 @@\n-old\n+new',
               },
             ],
             status: 'inProgress',
           },
-        });
-        this.#notify('item/fileChange/patchUpdated', {
-          ...common,
-          changes: [
-            {
-              path: 'notes.txt',
-              kind: { type: 'update', move_path: null },
-              diff: '@@ -1 +1 @@\n-old\n+new',
-            },
-          ],
         });
       }
       const request = command

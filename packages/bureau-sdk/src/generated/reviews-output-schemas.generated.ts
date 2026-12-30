@@ -186,7 +186,11 @@ export const reviewsOutputSchemas = {
               changes: {
                 items: {
                   additionalProperties: false,
-                  properties: { diff: { type: 'string' }, path: { type: 'string' } },
+                  properties: {
+                    diff: { type: 'string' },
+                    movePath: { type: 'string' },
+                    path: { type: 'string' },
+                  },
                   required: ['path', 'diff'],
                   type: 'object',
                 },
@@ -482,7 +486,11 @@ export const reviewsOutputSchemas = {
                     changes: {
                       items: {
                         additionalProperties: false,
-                        properties: { diff: { type: 'string' }, path: { type: 'string' } },
+                        properties: {
+                          diff: { type: 'string' },
+                          movePath: { type: 'string' },
+                          path: { type: 'string' },
+                        },
                         required: ['path', 'diff'],
                         type: 'object',
                       },
@@ -862,7 +870,11 @@ export const reviewsOutputSchemas = {
                     changes: {
                       items: {
                         additionalProperties: false,
-                        properties: { diff: { type: 'string' }, path: { type: 'string' } },
+                        properties: {
+                          diff: { type: 'string' },
+                          movePath: { type: 'string' },
+                          path: { type: 'string' },
+                        },
                         required: ['path', 'diff'],
                         type: 'object',
                       },

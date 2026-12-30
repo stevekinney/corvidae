@@ -123,7 +123,12 @@ export function reviewTitle(review: ListedReview): string {
       if (review.child.action === 'command') return `Run ${review.child.command ?? 'a command'}?`;
       const files = review.child.changes ?? [];
       const count = review.child.fileCount ?? files.length;
-      if (count === 1) return `Change ${files[0]?.path ?? 'a file'}?`;
+      if (count === 1) {
+        const [file] = files;
+        return file?.movePath === undefined
+          ? `Change ${file?.path ?? 'a file'}?`
+          : `Move ${file.path} to ${file.movePath}?`;
+      }
       if (count > 1) {
         const folder = review.child.cwd === undefined ? '' : ` in ${review.child.cwd}`;
         return `Change ${count} files${folder}?`;

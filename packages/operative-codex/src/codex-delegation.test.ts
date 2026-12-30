@@ -382,6 +382,26 @@ describe('createCodexDelegationTool: what Codex does becomes what Bureau holds',
     await result;
   });
 
+  it('asks about a change inside its folder, and names both ends of a move', async () => {
+    const h = harness();
+    const { result, client, turn } = await runningCall(h);
+    const changes = [
+      { path: 'notes.md', diff: '+new' },
+      { path: 'draft.md', diff: '+new', movePath: 'final.md' },
+    ];
+
+    const decision = client.askFileChange('req-1', {}, { fileCount: 2, complete: true, changes });
+    const request = await h.approvals.requestAt(0);
+
+    expect(request).toMatchObject({ action: 'file-change', fileCount: 2, changes });
+    expect(request.rememberScope).toBeUndefined();
+
+    h.approvals.answer(0, 'approve');
+    expect(await decision).toBe('accept');
+    turn.complete('completed');
+    await result;
+  });
+
   it('answers accept when a person approves', async () => {
     const h = harness();
     const { result, client, turn } = await runningCall(h);

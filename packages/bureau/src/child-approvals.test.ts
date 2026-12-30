@@ -542,6 +542,27 @@ describe('who reaches a child approval: the parent run owner rule', () => {
     };
   }
 
+  it('serves where a file moves to beside the file', async () => {
+    const parent = await bureauWithParentRun();
+    const changes = [
+      { path: 'notes.md', diff: '+new', movePath: '/elsewhere/notes.md' },
+      { path: 'other.md', diff: '+new' },
+    ];
+    const { promise } = ask(
+      parent,
+      approvalRequest(parent, { action: 'file-change', changes, fileCount: 2 }),
+    );
+    await waitUntil(() => childReviews(parent).length === 1, { message: 'the review to list' });
+    const handler = createBureauHandler(parent.bureau, { authentication });
+    const id = reviewIdOf(parent);
+
+    const { result } = await call(OWNER_KEY, handler, 'bureau.reviews.get', { id });
+    expect((result as { child: { changes: unknown } }).child.changes).toEqual(changes);
+
+    await parent.bureau.reviews.resolve({ id, decision: 'deny', principal: OWNER });
+    await promise;
+  });
+
   it("serves the review to its parent run's owner and to an operator, and to no other caller", async () => {
     const parent = await bureauWithParentRun();
     const { promise } = ask(parent, approvalRequest(parent));
