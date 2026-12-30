@@ -191,8 +191,8 @@ const presence = await outcomeOf(async () => {
       message: 'readiness again',
     });
 
-    // Told to stop at its computer, while a call it has to finish keeps its socket open. Interborough
-    // sends no work yet, so the test hands it this call itself.
+    // Told to stop at its computer, while a call it has to finish keeps its socket open. The test
+    // hands it this call itself, because no agent here is set up to use it.
     const live = async () =>
       JSON.parse(await readFile(join(home, 'live.json'), 'utf8')) as { state: string };
     const sent = await world.host().server.dispatchTask({
@@ -200,7 +200,11 @@ const presence = await outcomeOf(async () => {
       workflowType: 'model',
       activityName: 'model.generate',
       queue: queueOf(installationId),
-      input: { model: 'key-model', tools: [], input: { prompt: 'Wait.' } },
+      input: {
+        model: 'key-model',
+        tools: [],
+        input: { messages: [{ role: 'user', content: 'Wait.' }] },
+      },
       headers: { [WEFT_CLAIM_HEADER]: JSON.stringify(claimOf(running.seen.output)) },
     });
     expect(sent).toBe(true);

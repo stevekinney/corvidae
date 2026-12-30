@@ -323,6 +323,16 @@ describe('createAgent instructions', () => {
   });
 });
 
+describe('createAgent runTools (COR-3669)', () => {
+  it('carries false, omits the field otherwise, and never hands it to a run', async () => {
+    const without = createAgent({ generate: mockGenerate(), runTools: false });
+
+    expect(without.runTools).toBe(false);
+    expect('runTools' in createAgent({ generate: mockGenerate() })).toBe(false);
+    expect('runTools' in (await resolver(without)('hi'))).toBe(false);
+  });
+});
+
 describe('createAgent examples', () => {
   it('reports the prompts it was created with, in order, as a frozen copy', () => {
     const given = ['Refund order 1234', 'Look up order 1001'];

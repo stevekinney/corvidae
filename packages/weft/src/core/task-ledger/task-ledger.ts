@@ -39,6 +39,7 @@ export {
 export { REMOTE_TASK_RECORD_VERSION, activityAttemptLeaseFromRecord } from './task-ledger-types.ts';
 export type {
   ActivityAttemptLease,
+  PendingAnswer,
   RemoteTaskAttemptFields,
   RemoteTaskBase,
   RemoteTaskCancelling,

@@ -540,10 +540,12 @@ describe('Combobox loading and load error', () => {
     expect(
       builtInRow.querySelector('.cinder-combobox__option-label .cinder-combobox__option-suffix')
         ?.textContent,
-    ).toBe(', built in');
+    ).toBe('built in');
     expect(builtInRow.querySelector('.cinder-combobox__option-meta')).toBeNull();
-    // With no other line the row's text is its name: the label then the suffix, read as one.
-    expect(builtInRow.textContent?.trim()).toBe('Chat with an agent, built in');
+    // The suffix is its own muted piece a space after the name: no comma is drawn, and the
+    // accessible name keeps the pause.
+    expect(builtInRow.textContent?.replace(/\s+/g, ' ').trim()).toBe('Chat with an agent built in');
+    expect(builtInRow.getAttribute('aria-label')).toBe('Chat with an agent, built in');
     const retry = requiredInstance(
       Array.from(error.querySelectorAll('button')).find((button) =>
         button.textContent?.includes('Try again'),

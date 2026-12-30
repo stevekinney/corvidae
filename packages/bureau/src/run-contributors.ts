@@ -76,6 +76,7 @@ import {
 } from '@lostgradient/storage';
 import { type DefinitionEditor, editorOfActor } from './definition-editor';
 import type { DiagnosticSink } from './bureau-types/options';
+import { ANONYMOUS_LOCAL_OWNER } from './owner-of-record';
 import { createRunKeyWordsStore, type RunKeyWordsStore } from './run-key-words';
 
 const RUN_CONTRIBUTORS_KEY_PREFIX = 'bureau-run-contributors:v1:';
@@ -481,8 +482,13 @@ export interface RunContributorStore {
     options?: { readonly existingOnly?: boolean },
   ): Promise<void>;
   /**
-   * The people `actor` adds by changing a run that is already going: `undefined`, so not fully
-   * known, for one that names nobody in particular.
+   * Who somebody nobody names is: the one person of an install that has one, since a key is always
+   * named, and otherwise `undefined`, so not fully known.
+   */
+  unnamedContribution(): Contribution;
+  /**
+   * The people `actor` adds by changing a run that is already going: {@link unnamedContribution}
+   * for one that names nobody in particular.
    */
   changeContribution(actor: string | undefined, runId: string): Promise<Contribution>;
   /** Removes the record with the run it describes. Never rejects. */
@@ -522,6 +528,8 @@ export interface RunContributorStore {
 export function createRunContributorStore(
   kv: ConditionalTextValueStore | undefined,
   diagnose: DiagnosticSink,
+  /** Whether only one person may use the workspace, asked at each change. */
+  onePerson: () => boolean = () => false,
 ): RunContributorStore {
   const store = kv ?? textValueStore(new MemoryStorage());
   const keyWords = createRunKeyWordsStore(store);
@@ -1004,9 +1012,10 @@ export function createRunContributorStore(
         });
       });
     },
+    unnamedContribution: () => (onePerson() ? [ANONYMOUS_LOCAL_OWNER] : undefined),
     async changeContribution(actor, runId) {
       const editor = editorOfActor(actor);
-      if (editor === undefined) return undefined;
+      if (editor === undefined) return this.unnamedContribution();
       if (editor.by === 'person') return [editor.principal];
       // A run that changes itself brings nobody it does not hold already.
       return editor.runId === runId ? [] : contributionOf(editor.runId);

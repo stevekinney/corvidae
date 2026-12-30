@@ -444,6 +444,7 @@ export const tokenUsageSchema = z.object({
   reportedCost: z.number().finite().min(0).optional(),
   unstated: z.array(z.enum(['prompt', 'completion', 'total'])).optional(),
   billing: z.enum(['api-key', 'plan', 'platform', 'none', 'unknown']).optional(),
+  runtime: z.literal('customer-managed').optional(),
 }) satisfies z.ZodType<TokenUsage>;
 
 function rejectTwoMediaLists(

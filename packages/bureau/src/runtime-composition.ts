@@ -994,8 +994,9 @@ async function buildRuntimeComposition(
     // COR-1710 — the grant recorded when the task started; one recorded before grants were
     // resumes with the settings now.
     const catalogGrant = grantedTools(
-      record.tools ?? (await dependencies.toolGrantFor?.(runId)),
+      record.tools ?? (await dependencies.toolGrantFor?.(runId, resolution.runTools)),
       options,
+      resolution.runTools,
     );
     const offersHumanInput =
       catalogGrant.humanInput &&

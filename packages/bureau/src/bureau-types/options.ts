@@ -1008,6 +1008,9 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * COR-3235 — whether more than one person may use the {@link BureauOptions.workspace}, asked at
    * each recall. While they may not, a run recalls every memory its authority admits, with or
    * without a record of who shaped it. Omitted, more than one may.
+   *
+   * COR-3669 — while they may not, work and definitions that name nobody are the one person's, as
+   * `anonymous:local`. What an API key started or changed is still the key's.
    */
   isWorkspaceShared?: () => boolean;
   /**
