@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3597",
+  "branch": "steve/markdown-raw-html-and-field",
+  "checkedAt": "a664a479c2bfd7c8bae739abe39047769f46c9ba",
+  "briefVersion": "1afb5ab53298",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "status": "met-on-branch",
+      "evidence": "editor.escape.test.ts; markdown-field.playwright.ts Escape cases, red on base in Chromium; modal-dismissal-options.test.ts"
+    },
+    {
+      "id": "AC-2",
+      "status": "met-on-branch",
+      "evidence": "empty-blocks.test.ts; markdown-field.test.ts; playwright typed empty lines case, red on base"
+    },
+    {
+      "id": "AC-3",
+      "status": "met-on-branch",
+      "evidence": "playwright typed break and caret/undo cases; empty-blocks.test.ts"
+    },
+    {
+      "id": "AC-4",
+      "status": "met-on-branch",
+      "evidence": "markdown-field.test.ts; playwright onBeforeKeyDown case, red on base"
+    },
+    {
+      "id": "AC-5",
+      "status": "met-on-branch",
+      "evidence": "markdown-field.toolbar-options.test.ts; playwright button name case, red on base"
+    },
+    {
+      "id": "AC-6",
+      "status": "met-on-branch",
+      "evidence": "markdown-field/README.md; components/core/CHANGELOG.md"
+    }
+  ]
+}

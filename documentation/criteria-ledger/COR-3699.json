@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3699",
+  "branch": "steve/markdown-raw-html-and-field",
+  "checkedAt": "a664a479c2bfd7c8bae739abe39047769f46c9ba",
+  "briefVersion": "99bf9fe76075",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "status": "met-on-branch",
+      "evidence": "raw-html.test.ts, rawHtml: 'source'; red on 119d10cc64"
+    },
+    {
+      "id": "AC-2",
+      "status": "met-on-branch",
+      "evidence": "raw-html.test.ts words and drop cases; git grep keepRawHtmlText is empty of callers"
+    },
+    {
+      "id": "AC-3",
+      "status": "met-on-branch",
+      "evidence": "security.test.ts renders every hostile input under 'source'"
+    },
+    {
+      "id": "AC-4",
+      "status": "met-on-branch",
+      "evidence": "raw-html.test.ts"
+    },
+    {
+      "id": "AC-5",
+      "status": "met-on-branch",
+      "evidence": "raw-html.test.ts"
+    },
+    {
+      "id": "AC-6",
+      "status": "met-on-branch",
+      "evidence": "raw-html.test.ts sync, async and math paths; README; components/core/CHANGELOG.md"
+    },
+    {
+      "id": "AC-7",
+      "status": "met-on-branch",
+      "evidence": "raw-html.test.ts"
+    }
+  ]
+}
