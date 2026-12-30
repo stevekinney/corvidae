@@ -5837,6 +5837,7 @@ async function constructBureau<const D extends AgentDefinitions>(
       processLease: {
         processId: processLease.processId,
         isLive: (processId) => processLease.isLive(processId),
+        onRenewed: (listener) => processLease.onRenewed(listener),
       },
       get auditTrail(): AuditTrail | undefined {
         return auditTrailInstance;

@@ -332,9 +332,13 @@ export interface BureauInternals {
   /**
    * COR-3679 — the ID of the process this Bureau runs in, and whether a process of a given ID is
    * running now, over the same storage. A host that stores something only its own process holds (an
-   * open socket) stores the ID with it, so a peer can tell a process that is gone.
+   * open socket) stores the ID with it, so a peer can tell a process that is gone. A host that waits
+   * for something a peer stores looks again after each renewal (COR-3669), with no timer of its own.
    */
-  readonly processLease: Pick<import('../process-lease').ProcessLease, 'processId' | 'isLive'>;
+  readonly processLease: Pick<
+    import('../process-lease').ProcessLease,
+    'processId' | 'isLive' | 'onRenewed'
+  >;
 
   /**
    * The durable audit trail (Layer B glass-box).

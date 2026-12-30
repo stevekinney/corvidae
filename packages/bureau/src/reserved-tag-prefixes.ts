@@ -8,7 +8,8 @@
  *   (`taskOriginParentTag`);
  * - `bureau-steering-run:<hash>`: the session incarnation durable steering finds it by
  *   (`steeringSessionRunTag`);
- * - `hook-origin:<hook>`: the hook that started a workflow instance (`hookOriginTag`).
+ * - `hook-origin:<hook>`: the hook that started a workflow instance (`hookOriginTag`);
+ * - `model-run:<hash>`: the run whose model step a `model` workflow makes (`modelWorkflowTag`).
  *
  * `reserved-tag-prefixes.test.ts` holds each tag function to this list, so a new system tag that
  * no prefix here covers fails it, and Interborough's `run-tags.test.ts` fails when a prefix here is
@@ -20,6 +21,7 @@ export const RESERVED_RUN_TAG_PREFIXES = [
   'origin-parent-sha256:',
   'bureau-steering-run:',
   'hook-origin:',
+  'model-run:',
 ] as const;
 
 /** Whether `tag` is one the Bureau or the engine set, by {@link RESERVED_RUN_TAG_PREFIXES}. */

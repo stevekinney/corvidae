@@ -32,6 +32,7 @@ import { detachBestEffortPromise } from '../bureau-construction-support';
 import { isPlainAuthorityRecord } from '../session-authority';
 import { isTerminalApprovalBindingError } from '../recovered-run-classification';
 import { ownEntry } from '../own-entry';
+import { purgeModelWorkflows } from '../model-workflow';
 import { resolveCancelDurableRun, resolveWaitForDurableRun } from '../durable-run-waits';
 import { transferDeletionRelease } from '../deletion-release';
 
@@ -483,6 +484,8 @@ export function createRunOperations<D extends AgentDefinitions>(
     // them intact if it fails, and before anything is removed, so a failure here leaves the run in
     // place and a second delete retries, instead of orphaning the surfaces.
     await core.surfaces?.removeTask(id);
+    // COR-3669: so do the run's model steps on a Worker. The run's own workflow stays.
+    await purgeModelWorkflows(runtime.durable?.engine, id);
     const sessionId = peers.getRunSessionIdentifier(runState);
     const ownerPrincipal = runAttribution.get(id)?.principal;
     const ownerIncarnation = runSessionIncarnations.get(id);

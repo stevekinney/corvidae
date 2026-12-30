@@ -1,8 +1,8 @@
 /**
  * A run's tags as the Details rail says them (rows 54j, 55d, 55h): the tags a person gave it, and a
  * count of the system tags the Bureau and the engine put on it (`origin:goal`, `origin:schedule`,
- * `origin-parent:<run>`, `bureau-steering-run:<hash>`, `hook-origin:<hook>`), which are counted,
- * never listed, and never edited by hand.
+ * `origin-parent:<run>`, `bureau-steering-run:<hash>`, `hook-origin:<hook>`, `model-run:<hash>`),
+ * which are counted, never listed, and never edited by hand.
  */
 
 /**
@@ -16,6 +16,7 @@ export const SYSTEM_TAG_PREFIXES: readonly string[] = [
   'origin-parent-sha256:',
   'bureau-steering-run:',
   'hook-origin:',
+  'model-run:',
 ];
 
 /** Whether `tag` is one the system set, by {@link SYSTEM_TAG_PREFIXES}. */

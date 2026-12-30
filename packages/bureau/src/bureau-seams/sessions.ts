@@ -53,6 +53,7 @@ import {
   resolveSessionOwner,
 } from '../session-authority';
 import { ownerOrLocal } from '../owner-of-record';
+import { purgeModelWorkflows } from '../model-workflow';
 import { runtimeWorkspaceOwnerAuthority } from '../http/workspace-principal.ts';
 import { serializeUnknownError } from '../serialization';
 import { writeContextTombstone } from '../context-tombstone';
@@ -411,6 +412,8 @@ export function createSessions<D extends AgentDefinitions>(
   async function purgeDurableRun(runId: string): Promise<void> {
     const durable = runtime.durable;
     if (durable === undefined) return;
+    // Its model steps on a Worker first: once the run is gone, nothing names them.
+    await purgeModelWorkflows(durable.engine, runId);
     // By exact id: a prefix purge would take `…-run-10` with `…-run-1`, and refuses a documented
     // custom child id such as `order:42`.
     const purged = await durable.engine.purgeById(runId);
