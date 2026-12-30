@@ -1,9 +1,9 @@
 {
   "issue": "COR-3678",
   "branch": "steve/cor-3678-chat-order",
-  "checkedAt": "790b218a24add0ea9c15b8e129db59fee5bae88b",
+  "checkedAt": "55eba786b96c7ba987d44b806dd98ee5bd0f12a8",
   "briefVersion": "07eddc38b898",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
@@ -22,8 +22,8 @@
     },
     {
       "id": "AC4",
-      "status": "met-on-branch",
-      "evidence": "Random test checks after every step; 8,000 drawn orders per replay shape lost no message. Two cases behave as on main and are left to the owner: a send during a rejoin is not drawn until it answers, and a Stop before a start goes out leaves an unmarked row that the next read removes."
+      "status": "needs-decision",
+      "evidence": "Random test checks after every step; 8,000 drawn orders per replay shape lost no message. Two cases behave as on main and break 'on the page from the moment the composer is cleared': a message sent during a rejoin is not drawn until the rejoin answers (one that never answers leaves it nowhere), and a Stop before a start goes out leaves an unmarked row that the next read removes. Two drawn orders failed the check without a loss: seed 4278 (carried opener, no main control) and seed 3275 (reads sending until two more reads; not diagnosed, not compared with main)."
     },
     {
       "id": "AC5",
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "One read, lastIndexOf; 50/50 on a Sprite in round 1; the full run dispatched on this head runs the browser suite."
+      "evidence": "One read, lastIndexOf; 50/50 on a Sprite in round 1. 21-chat.spec.ts last ran (32/32) in round 3 and was not rerun at this head."
     }
   ]
 }
