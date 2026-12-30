@@ -9,6 +9,7 @@ import {
   type GenerateContext,
   type GenerateResponse,
   type RetryOptions,
+  type Validator,
 } from '@lostgradient/operative';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { decode, RemoteWorker } from '@lostgradient/weft';
@@ -35,6 +36,16 @@ export type AroundStep = (
   step: (context: GenerateContext) => Promise<GenerateResponse>,
 ) => Promise<GenerateResponse>;
 
+/** The check of a goal that its second answer meets. */
+export const SECOND_ANSWER: Validator = {
+  identity: { name: 'second-answer', version: '1' },
+  determinism: 'deterministic',
+  validate: async ({ attemptIndex }) =>
+    attemptIndex === 0
+      ? { kind: 'fail', feedback: 'Again.', evidence: [], retryable: true }
+      : { kind: 'pass', evidence: [] },
+};
+
 /** A host with the agents `personal` and `retrying`. A restart gives it new steps. */
 export async function modelWorld(options: WorldOptions = {}) {
   const { host: hostOptions, ...rest } = options;
@@ -45,6 +56,8 @@ export async function modelWorld(options: WorldOptions = {}) {
   } = { steps: undefined, choice: undefined, around: undefined };
   /** Why each step that failed did. Several reasons share one text. */
   const codes: string[] = [];
+  /** What each step that was answered said. */
+  const answers: string[] = [];
   const agent = (name: string, changes: { readonly retry?: RetryOptions } = {}) =>
     createAgent({
       name,
@@ -54,9 +67,11 @@ export async function modelWorld(options: WorldOptions = {}) {
       generate: async (context) => {
         const step = state.steps!.generateOn(state.choice!);
         try {
-          return await (state.around === undefined
+          const response = await (state.around === undefined
             ? step(context)
             : state.around(context, async (asked) => step(asked)));
+          answers.push(response.content);
+          return response;
         } catch (error) {
           codes.push(
             error instanceof Error && error.name === 'WorkerModelStepError' && 'code' in error
@@ -76,7 +91,7 @@ export async function modelWorld(options: WorldOptions = {}) {
     ...rest,
     host: {
       ...hostOptions,
-      extraAgents: { agents },
+      extraAgents: { agents, validators: [SECOND_ANSWER] },
       // Read at every start.
       get workerModelSteps() {
         state.steps = createWorkerModelSteps();
@@ -85,6 +100,7 @@ export async function modelWorld(options: WorldOptions = {}) {
     },
   });
   return Object.assign(world, {
+    answers,
     codes,
     steps: () => state.steps!,
     /** Runs `around` in place of every later step. */

@@ -1687,10 +1687,11 @@ async function constructBureau<const D extends AgentDefinitions>(
    */
   const expiredSteeringTransitions = new Map<string, readonly SteeringGateTransition[]>();
   // COR-3421 — who last edited each definition, for Bureau's own reads only.
-  const definitionEditors = createBureauDefinitionEditors(runtime.kv, diagnose);
+  const onePerson = (): boolean => options.isWorkspaceShared?.() === false;
+  const definitionEditors = createBureauDefinitionEditors(runtime.kv, diagnose, onePerson);
   // COR-3422 — who shaped each run, for Bureau's own reads only. The reads of the agents' editors
   // arrive with the agent catalog, built below.
-  const runContributors = createRunContributorStore(runtime.kv, diagnose);
+  const runContributors = createRunContributorStore(runtime.kv, diagnose, onePerson);
   const incarnationOfChat = (sessionId: string) =>
     chatIncarnationFrom(runtime.sessionStore, sessionId);
   let editorOfAgent: AgentEditorRead = async () => UNKNOWN_EDITOR;

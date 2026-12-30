@@ -15,6 +15,9 @@
  * edits a definition and the recorded content comes back, or deletes it and makes it again with
  * identical content, the record matches again and names who first wrote it.
  *
+ * On an install with one person (`BureauOptions.isWorkspaceShared`), content with no record of its
+ * own is that person's, `anonymous:local`, which no member of a workspace is.
+ *
  * `by: 'person'` means a credential's principal. It does not prove a human: a service credential
  * such as `api-key:a2a` is stored under its own name, and whoever spends a person's plan checks
  * the membership's `actorKind`.
@@ -30,6 +33,7 @@ import {
   textValueStore,
 } from '@lostgradient/storage';
 import type { DiagnosticSink } from './bureau-types/options';
+import { ANONYMOUS_LOCAL_OWNER } from './owner-of-record';
 
 /** Where the records live. */
 const DEFINITION_EDITOR_KEY_PREFIX = 'bureau-definition-editor:v1:';
@@ -217,16 +221,27 @@ export interface DefinitionEditorStore {
 export function createBureauDefinitionEditors(
   kv: TextValueStore | undefined,
   diagnose: DiagnosticSink,
+  onePerson?: () => boolean,
 ): DefinitionEditorStore {
-  return createDefinitionEditorStore(kv ?? textValueStore(new MemoryStorage()), (message, cause) =>
-    diagnose({ level: 'error', scope: 'durable-maintenance', message, cause }),
+  return createDefinitionEditorStore(
+    kv ?? textValueStore(new MemoryStorage()),
+    (message, cause) => diagnose({ level: 'error', scope: 'durable-maintenance', message, cause }),
+    onePerson,
   );
 }
 
+/**
+ * While `onePerson` says that only one person may use the workspace, content nobody is recorded for
+ * is theirs: a key's edits, and those of its runs, are recorded. A record that can't be read could
+ * be a key's, so it still answers nobody.
+ */
 export function createDefinitionEditorStore(
   store: TextValueStore,
   diagnose: (message: string, cause: unknown) => void,
+  onePerson: () => boolean = () => false,
 ): DefinitionEditorStore {
+  const unrecorded = (): StoredDefinitionEditor | undefined =>
+    onePerson() ? { by: 'person', principal: ANONYMOUS_LOCAL_OWNER } : undefined;
   return {
     async read(key, digest) {
       let text: string | null;
@@ -236,9 +251,10 @@ export function createDefinitionEditorStore(
         if (isUndecodable(error)) return undefined;
         throw error;
       }
+      if (text === null) return unrecorded();
       const record = parseDefinitionEditor(text);
       if (record === undefined) return undefined;
-      return digest === undefined || record.digest === digest ? record.editor : undefined;
+      return digest === undefined || record.digest === digest ? record.editor : unrecorded();
     },
     async record(key, digest, editor) {
       try {

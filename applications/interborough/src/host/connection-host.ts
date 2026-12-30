@@ -155,8 +155,8 @@ export function createHostConnections(options: HostConnectionsOptions) {
 
   /**
    * Run `runId`'s owner and everyone who shaped it or the chat it sends, when they are all known
-   * and somebody is named for the run; otherwise `undefined`. Bureau names nobody for a run on a
-   * home with one person, whose work is always the owner's.
+   * and somebody is named for the run; otherwise `undefined`. On a home with one person Bureau names
+   * nobody but them, or an API key that set the work off or changed it.
    */
   async function shapersOf(runId: string): Promise<readonly string[] | undefined> {
     const [shaped, chat] = await Promise.all([contributorsOf(runId), contributorsOfContext(runId)]);
