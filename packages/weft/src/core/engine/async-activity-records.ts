@@ -34,6 +34,7 @@ import type {
 } from '../types.ts';
 import { isUpstreamHttpFailure } from '../upstream-http-failure.ts';
 import { recordedCancellationReason } from './async-activity-cancellation.ts';
+import { queuePendingAsyncActivityResolution } from './async-activity-resolution-queue.ts';
 import { isFirstExecutionOfRun } from './execution-attempts.ts';
 import type { EngineInternals } from './internals.ts';
 import { commitWhileRunIsLive } from './live-run-write.ts';
@@ -524,20 +525,12 @@ export async function recoverPendingAsyncActivities(
       // An acknowledged outcome whose resumed-workflow checkpoint never
       // committed before the crash. Queue it so replay re-parking on the same
       // deterministic token adopts it instead of waiting for a delivery that
-      // already happened. The raw thrown reason is not persisted; failed
-      // outcomes are reconstructed from the recorded message/name/category and validated facts.
-      const outcome = sanitizeRecoveredOutcome(decoded.outcome);
-      queuePendingAsyncActivityResolution(internals, decoded.workflowId, {
-        token: decoded.token,
-        operationId: decoded.operationId,
-        ...(decoded.workflowExecutionToken === undefined
-          ? {}
-          : { workflowExecutionToken: decoded.workflowExecutionToken }),
-        outcome,
-        timelineStatus: outcome.status,
-        timelineOutput: outcome.status === 'completed' ? outcome.value : outcome.error,
-        ...recordedCancellationReason(outcome),
-      });
+      // already happened.
+      queuePendingAsyncActivityResolution(
+        internals,
+        decoded.workflowId,
+        recordedResolution(decoded),
+      );
       continue;
     }
     if (isLegacyPersistedAsyncActivityResolution(decoded))
@@ -549,44 +542,37 @@ export async function recoverPendingAsyncActivities(
 }
 
 /**
- * True when a resolution cannot be delivered yet because inline replay has not
- * adopted the workflow generator (the post-recovery window).
+ * What a stored resolution delivers. The raw thrown reason is not persisted; failed outcomes are
+ * reconstructed from the recorded message/name/category and validated facts.
  */
-export function shouldBufferPendingAsyncActivityResolution(
-  internals: EngineInternals,
-  workflowId: string,
-): boolean {
-  return internals.inlineStrategy !== null && !internals.inlineStrategy.hasGenerator(workflowId);
+function recordedResolution(
+  record: PersistedAsyncActivityResolution,
+): PendingAsyncActivityResolution {
+  const outcome = sanitizeRecoveredOutcome(record.outcome);
+  return {
+    token: record.token,
+    operationId: record.operationId,
+    ...(record.workflowExecutionToken === undefined
+      ? {}
+      : { workflowExecutionToken: record.workflowExecutionToken }),
+    outcome,
+    timelineStatus: outcome.status,
+    timelineOutput: outcome.status === 'completed' ? outcome.value : outcome.error,
+    ...recordedCancellationReason(outcome),
+  };
 }
 
-/** Queue a resolution for delivery when replay reaches its token again. */
-export function queuePendingAsyncActivityResolution(
-  internals: EngineInternals,
-  workflowId: string,
-  resolution: PendingAsyncActivityResolution,
-): void {
-  internals.pendingAsyncActivityResolutions ??= new Map();
-  const queued = internals.pendingAsyncActivityResolutions.get(workflowId) ?? [];
-  queued.push(resolution);
-  internals.pendingAsyncActivityResolutions.set(workflowId, queued);
-}
-
-/** Take the queued resolution for `token`, if one is waiting. */
-export function takePendingAsyncActivityResolution(
+/** The outcome recorded for one Activity, or `undefined` when none is. */
+export async function readAsyncActivityResolution(
   internals: EngineInternals,
   workflowId: string,
   token: string,
-): PendingAsyncActivityResolution | undefined {
-  internals.pendingAsyncActivityResolutions ??= new Map();
-  const queued = internals.pendingAsyncActivityResolutions.get(workflowId);
-  if (queued === undefined) return undefined;
-  const index = queued.findIndex((resolution) => resolution.token === token);
-  if (index === -1) return undefined;
-  const resolution = queued[index];
-  if (resolution === undefined) return undefined;
-  queued.splice(index, 1);
-  if (queued.length === 0) {
-    internals.pendingAsyncActivityResolutions.delete(workflowId);
+): Promise<PendingAsyncActivityResolution | undefined> {
+  const bytes = await internals.storage.get(KEYS.asyncActivityResolution(workflowId, token));
+  if (bytes === null) return undefined;
+  const decoded = decode(bytes);
+  if (!isPersistedAsyncActivityResolution(decoded)) {
+    throw new Error(`The recorded outcome of async activity "${token}" cannot be read.`);
   }
-  return resolution;
+  return recordedResolution(decoded);
 }

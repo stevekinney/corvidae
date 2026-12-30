@@ -45,6 +45,8 @@ A **claim** is the durable ownership record for a workflow. Its fencing identity
 
 The current owner renews its claims. If it crashes, another engine can acquire an expired claim and resume from durable state. Takeover still depends on a participating engine running recovery or maintenance; expiry does not start a replacement process for you.
 
+What reaches a workflow through another engine waits in the store for its owner. In the pass that renews its claims, an owner also looks for signals, coordinated updates, and the answers remote workers gave another engine's server, and resumes the workflows they belong to.
+
 | Option | Default | Constraint |
 | --- | --- | --- |
 | `workflowClaimTtl` | 30 seconds | Positive and at least three times the renewal interval |

@@ -19,6 +19,7 @@
 import { defineOperation, type Principal } from '@lostgradient/backchannel';
 import {
   authorizeWorkspaceClass,
+  type BureauInternals,
   type WorkspaceMembership,
   type WorkspaceMembershipOptions,
 } from '@lostgradient/bureau';
@@ -26,6 +27,7 @@ import type { Storage } from '@lostgradient/storage';
 import type { WeftServer } from '@lostgradient/weft';
 import { z } from 'zod';
 
+import { createWorkerAccess } from './worker-access.ts';
 import { workerConnection, workerEnrollmentRoutes } from './worker-enrollment-routes.ts';
 import {
   createWorkerEnrollment,
@@ -256,6 +258,8 @@ type HostWorkerEnrollmentOptions = {
   readonly pairingOrigin: () => string | undefined;
   /** Weft's Worker registry, or `undefined` before its server exists. */
   readonly registry: () => WeftServer['registry'] | undefined;
+  /** The Bureau's process ID and which others run, or `undefined` while there is no Bureau. */
+  readonly processLease: () => BureauInternals['processLease'] | undefined;
 };
 
 /**
@@ -269,6 +273,7 @@ export function createHostWorkerEnrollment(options: HostWorkerEnrollmentOptions)
     now: options.now,
     rowPrefix: `${WORKER_ENROLLMENT_PREFIX}presence:`,
     registry: options.registry,
+    processLease: options.processLease,
   });
 
   const membership = async (owner: string): Promise<WorkspaceMembership | null> => {
@@ -329,8 +334,7 @@ export function createHostWorkerEnrollment(options: HostWorkerEnrollmentOptions)
     routes: workerEnrollmentRoutes(enrollment),
     operations: workerEnrollmentOperations(() => host),
     presence,
-    /** Before the listener opens: no other program may take a paired Worker's identifier. */
-    reserveStored: enrollment.reserveStored,
+    access: createWorkerAccess(options.storage),
     connect: workerConnection(enrollment, presence),
   };
 }

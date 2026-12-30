@@ -14,10 +14,8 @@ import { MemoryStorage } from '@lostgradient/storage';
 import { KEYS } from '../../storage/keys.ts';
 import type { OperationOutcome } from '../types.ts';
 import { AsyncActivityDeferral, parkDeferredAsyncActivity } from './async-activity-completion.ts';
-import {
-  queuePendingAsyncActivityResolution,
-  type PendingAsyncActivityResolution,
-} from './async-activity-records.ts';
+import type { PendingAsyncActivityResolution } from './async-activity-records.ts';
+import { queuePendingAsyncActivityResolution } from './async-activity-resolution-queue.ts';
 import { Engine } from './index.ts';
 import { getInternals, type EngineInternals } from './internals.ts';
 import {

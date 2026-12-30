@@ -144,6 +144,7 @@ describe('icons/index', () => {
       area: 'Layers',
       calendar: 'CalendarIcon',
       place: 'MapPin',
+      locate: 'LocateFixed',
       run: 'Play',
       agent: 'Bot',
       workflow: 'Workflow',

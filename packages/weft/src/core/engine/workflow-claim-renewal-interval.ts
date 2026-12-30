@@ -2,7 +2,7 @@
  * Interval-mode driving for `workflow-claim-renewal-task.ts`'s claim-renewal
  * task. Split out purely to keep that module under the repository's
  * implementation-file-size ceiling as the number of independent interval-mode
- * sub-passes has grown (renewal, reclaim, signal poll, update poll) — see
+ * sub-passes has grown (renewal, reclaim, signal, update and activity poll) — see
  * that module's own doc for the "each sub-pass gets its own single-flight
  * slot" design this file implements. `workflow-claim-renewal-task.ts` is the
  * only expected caller; `runOnce()`/the manual combined pass stays there,
@@ -11,9 +11,11 @@
  * @module core/engine/workflow-claim-renewal-interval
  */
 
+import type { OwnerSideActivityPollTarget } from './owner-side-activity-poll.ts';
 import type { OwnerSideSignalPollTarget } from './owner-side-signal-poll.ts';
 import type { OwnerSideUpdatePollTarget } from './owner-side-update-poll.ts';
 import {
+  runActivityPollSubPass,
   runReclaimPass,
   runRenewalSubPass,
   runSignalPollSubPass,
@@ -35,6 +37,7 @@ export type WorkflowClaimRenewalIntervalDriverOptions = {
   reclaimTarget?: WorkflowClaimReclaimTarget;
   signalPollTarget?: OwnerSideSignalPollTarget;
   updatePollTarget?: OwnerSideUpdatePollTarget;
+  activityPollTarget?: OwnerSideActivityPollTarget;
   onPassComplete?: (result: WorkflowClaimRenewalPassResult) => void;
 };
 
@@ -78,9 +81,9 @@ export function defaultWorkflowClaimRenewalScheduler(): WorkflowClaimRenewalInte
 }
 
 /**
- * Create the interval-mode driver: four independent single-flight sub-passes
- * (renewal, reclaim, signal poll, update poll), each on its OWN cadence slot
- * so a slow or hung sub-pass never delays a different one — see
+ * Create the interval-mode driver: five independent single-flight sub-passes
+ * (renewal, reclaim, signal poll, update poll, activity poll), each on its OWN
+ * cadence slot so a slow or hung sub-pass never delays a different one — see
  * `workflow-claim-renewal-task.ts`'s module doc for the full rationale
  * (WFT-79 Finding 2 and its extensions).
  */
@@ -95,11 +98,12 @@ export function createWorkflowClaimRenewalIntervalDriver(
     reclaimTarget,
     signalPollTarget,
     updatePollTarget,
+    activityPollTarget,
     onPassComplete,
   } = options;
 
   let intervalHandle: unknown = null;
-  // FOUR independent single-flight slots, not one shared slot, so a slow
+  // FIVE independent single-flight slots, not one shared slot, so a slow
   // sub-pass from an earlier tick can never block a different sub-pass from
   // firing on a later tick. Renewal is cheap and MUST keep firing every tick
   // regardless of the others. Reclaim is an unbounded, potentially-hanging
@@ -110,6 +114,7 @@ export function createWorkflowClaimRenewalIntervalDriver(
   let inFlightReclaim: Promise<WorkflowClaimRenewalPassResult> | null = null;
   let inFlightSignalPoll: Promise<WorkflowClaimRenewalPassResult> | null = null;
   let inFlightUpdatePoll: Promise<WorkflowClaimRenewalPassResult> | null = null;
+  let inFlightActivityPoll: Promise<WorkflowClaimRenewalPassResult> | null = null;
 
   /**
    * Fire `onPassComplete` for one completed sub-pass, falling back to the
@@ -210,7 +215,30 @@ export function createWorkflowClaimRenewalIntervalDriver(
   }
 
   /**
-   * Interval-tick entry point. Starts up to four independent sub-passes per
+   * Interval mode's standalone activity-poll sub-pass (COR-3679), under its own
+   * `inFlightActivityPoll` slot. Delivery drives a workflow and can take long,
+   * so it must not hold up a signal, an update, or a renewal.
+   */
+  async function runActivityPollTickPass(
+    pollTarget: OwnerSideActivityPollTarget,
+  ): Promise<WorkflowClaimRenewalPassResult> {
+    const startedAt = getNow();
+    const activityPoll = await runActivityPollSubPass(pollTarget, getNow);
+    const finishedAt = getNow();
+    const result: WorkflowClaimRenewalPassResult = {
+      startedAt,
+      finishedAt,
+      outcomes: [],
+      renewedCount: 0,
+      failedCount: 0,
+      activityPoll,
+    };
+    emitPassComplete(result);
+    return result;
+  }
+
+  /**
+   * Interval-tick entry point. Starts up to five independent sub-passes per
    * tick, each single-flight guarded on its OWN slot:
    *
    * - Renewal ({@link runRenewalTickPass}), guarded by `inFlightRenewal`. A
@@ -224,6 +252,9 @@ export function createWorkflowClaimRenewalIntervalDriver(
    *   configured.
    * - Update poll ({@link runUpdatePollTickPass}), guarded by
    *   `inFlightUpdatePoll`, and only started when `updatePollTarget` was
+   *   configured.
+   * - Activity poll ({@link runActivityPollTickPass}), guarded by
+   *   `inFlightActivityPoll`, and only started when `activityPollTarget` was
    *   configured.
    *
    * Never lets a rejection (e.g. `listHeldWorkflowIds` or
@@ -287,6 +318,20 @@ export function createWorkflowClaimRenewalIntervalDriver(
         })
         .finally(() => {
           inFlightUpdatePoll = null;
+        });
+    }
+
+    if (inFlightActivityPoll === null && activityPollTarget !== undefined) {
+      const pass = runActivityPollTickPass(activityPollTarget);
+      inFlightActivityPoll = pass;
+      void pass
+        .catch(() => {
+          // Swallow for the same reason as the renewal branch above:
+          // runActivityPollTickPass already captures poll failures as a result
+          // field, not a rejection.
+        })
+        .finally(() => {
+          inFlightActivityPoll = null;
         });
     }
   }

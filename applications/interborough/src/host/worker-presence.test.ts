@@ -659,9 +659,10 @@ describe('what a restart keeps', () => {
     await waitUntil(() => world.seams.writes === before + 1);
     const [[, began]] = (await stored()) as [[string, string]];
     expect(JSON.parse(began)).toEqual({
-      version: 1,
+      version: 2,
       lastSeenAt: expect.any(Number),
       connections: announcement(own.destination().scopeId, ['kept-model']).interborough.connections,
+      holder: world.host().bureau.internals.processLease.processId,
     });
 
     world.clock.advance(60_000);
@@ -699,7 +700,7 @@ describe('what a restart keeps', () => {
       .storage()
       .put(
         `${ROWS}presence:${damaged.installationId}`,
-        new TextEncoder().encode('{"version":2,"lastSeenAt":1,"connections":[]}'),
+        new TextEncoder().encode('{"version":3,"lastSeenAt":1,"connections":[]}'),
       );
     await world.restart();
     for (const own of [older, damaged]) {

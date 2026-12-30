@@ -349,6 +349,7 @@ import { createToolSourceManager, type ToolSourceManager } from './tool-source-m
 import { toolSourceRoutes } from './tool-source-routes.ts';
 import { TOOL_SOURCE_SECRET_PREFIX } from './tool-source-vault.ts';
 import { TRIGGER_ROUTE, triggerRoutes } from './trigger-routes.ts';
+import { authorizeTaskQueue } from './worker-access.ts';
 import { createHostWorkerEnrollment } from './worker-enrollment-operations.ts';
 import type { WorkerPresence } from './worker-presence.ts';
 import { createWorkspaceSecrets } from './workspace-secrets.ts';
@@ -2273,9 +2274,9 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       auditTrail: () => held.bureau?.internals.auditTrail,
       pairingOrigin: () => (hosted === undefined ? hostOrigin : undefined),
       registry: () => held.server?.registry,
+      processLease: () => held.bureau?.internals.processLease,
     });
     held.workers = workers.presence;
-    await workers.reserveStored();
     const publicRoutes = {
       ...workers.routes,
       ...sharedBrowserRoutes(
@@ -2727,8 +2728,10 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       port: 0,
       auth: createLocalAuthentication(key, workers.presence.principalOf),
       // Who may use a paired Worker's queue or its identifier (COR-3273).
-      authorizeTaskQueue: workers.presence.authorizeTaskQueue,
-      workerAdmissionPolicy: workers.presence.workerAdmissionPolicy,
+      authorizeTaskQueue,
+      workerAdmissionPolicy: workers.access.workerAdmissionPolicy,
+      // Access removed at any host on this storage ends a Worker's claims and answers (COR-3679).
+      taskCommitGuard: workers.access.taskCommitGuard,
       // Signs the worker start-override previews an operator spends on a terminal run's restart.
       // Derived from this process's key, so a restart of the host invalidates every outstanding
       // token, which is the safe direction, and nothing secret is written to disk.

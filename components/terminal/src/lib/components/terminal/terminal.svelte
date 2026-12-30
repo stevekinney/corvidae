@@ -480,6 +480,7 @@
     {/if}
     <Textarea
       id={`${reviewId}-preview`}
+      class="cinder-terminal__program-text"
       label="Paste preview, with line breaks and control characters shown"
       value={displayedReview.visibleText}
       readonly

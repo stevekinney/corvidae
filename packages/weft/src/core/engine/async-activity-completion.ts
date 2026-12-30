@@ -47,8 +47,8 @@
  * (message, name, failure category and validated upstream facts) — the same fidelity the worker resume path
  * has always had.
  *
- * The persisted record shapes, decode guards, key derivations, and the queued
- * resolution buffer live in `async-activity-records.ts`.
+ * The persisted record shapes, decode guards, and key derivations live in `async-activity-records.ts`,
+ * the queued resolution buffer in `async-activity-resolution-queue.ts`.
  */
 
 import { KEYS } from '../../storage/keys.ts';
@@ -59,13 +59,15 @@ import { WeftError } from '../weft-error.ts';
 import { asyncActivityFailureCategory } from './async-activity-cancellation.ts';
 import {
   buildAsyncActivityAcknowledgementOperations,
-  queuePendingAsyncActivityResolution,
   registerPendingAsyncActivity,
-  shouldBufferPendingAsyncActivityResolution,
-  takePendingAsyncActivityResolution,
   type PendingAsyncActivity,
   type PendingAsyncActivityResolution,
 } from './async-activity-records.ts';
+import {
+  queuePendingAsyncActivityResolution,
+  shouldBufferPendingAsyncActivityResolution,
+  takePendingAsyncActivityResolution,
+} from './async-activity-resolution-queue.ts';
 import { stageAtomicWorkflowCommitSideEffects } from './checkpoint-side-effects.ts';
 import type { AfterRegister } from './first-enqueue.ts';
 import { clearDeferredInFlightOperation } from './in-flight-operation.ts';
@@ -74,7 +76,7 @@ import { commitWhileRunIsLive } from './live-run-write.ts';
 import { isCurrentOperation, workflowExecutionTokenForWorkflow } from './strategy-helpers.ts';
 import { confirmWakeOwnership, wakeNeedsOwnershipCheck } from './wake-ownership-guard.ts';
 
-type AsyncActivityResolutionCallbacks = {
+export type AsyncActivityResolutionCallbacks = {
   feedOperationResult: (
     workflowId: string,
     outcome: OperationOutcome,
@@ -375,7 +377,7 @@ async function deliverPendingAsyncActivityResolution(
  * entry from 'running' to 'completed'/'failed', matching the normal inline
  * activity completion path in operations-router.ts.
  */
-async function resolvePendingAsyncActivity(
+export async function resolvePendingAsyncActivity(
   internals: EngineInternals,
   token: string,
   outcome: OperationOutcome,
@@ -434,10 +436,8 @@ export async function completeAsyncActivity(
  * generator so try/catch/finally blocks inside the interceptor run correctly
  * instead of being abandoned.
  *
- * Placed here to reduce the line count of operations-activity.ts (which was
- * approaching the 500-line lint ceiling). The function is used only from
- * `executeActivity` in operations-activity.ts and has no coupling to the async
- * activity completion logic — it is a general generator-driving utility.
+ * Used only from `executeActivity` in operations-activity.ts, and not coupled to
+ * the async activity completion logic.
  */
 export async function driveWorkflowInterceptorGenerator(
   generator: Generator<unknown, unknown, unknown>,

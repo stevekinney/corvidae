@@ -60,6 +60,12 @@
     background: var(--cinder-status-dot-color);
   }
 
+  /* Beside a word, the dot sits on the middle of its first line, not of all its lines. */
+  .cinder-status-dot__indicator:has(+ .cinder-status-dot__label) {
+    align-self: flex-start;
+    margin-block-start: calc((1lh - var(--cinder-status-dot-size)) / 2);
+  }
+
   .cinder-status-dot__label {
     color: inherit;
   }

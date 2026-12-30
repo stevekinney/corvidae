@@ -240,24 +240,42 @@ test.describe('the Settings tab', () => {
     expect(restored.definition?.instructions).toBe('First instructions.');
   });
 
-  test('deletes the agent and returns to the list', async ({ page, request }) => {
-    const id = 'e2e-page-delete';
-    agents.add(id);
-    await createAgentFile(request, id);
+  for (const input of ['mouse', 'keyboard'] as const) {
+    test(`deletes the agent by ${input} and returns to the list, taking no focus`, async ({
+      page,
+      request,
+    }) => {
+      const id = `e2e-page-delete-${input}`;
+      agents.add(id);
+      await createAgentFile(request, id);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-    await page.goto(`/agents/${id}/settings`);
-    await page.getByRole('button', { name: AGENT_PAGE_COPY.settings.deleteAction }).click();
-    // The identifier typed arms the delete (row 39a).
-    const dialog = page.getByRole('dialog');
-    await dialog.getByLabel(AGENT_PAGE_COPY.settings.deleteDialog.typeLabel(id)).fill(id);
-    await dialog
-      .getByRole('button', { name: AGENT_PAGE_COPY.settings.deleteDialog.confirm })
-      .click();
+      await page.goto(`/agents/${id}/settings`);
+      await page.getByRole('button', { name: AGENT_PAGE_COPY.settings.deleteAction }).click();
+      // The identifier typed arms the delete (row 39a).
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel(AGENT_PAGE_COPY.settings.deleteDialog.typeLabel(id)).fill(id);
+      const confirm = dialog.getByRole('button', {
+        name: AGENT_PAGE_COPY.settings.deleteDialog.confirm,
+      });
+      if (input === 'mouse') await confirm.click();
+      else {
+        await confirm.focus();
+        await page.keyboard.press('Enter');
+      }
 
-    await expect(page).toHaveURL(/\/agents$/);
-    const gone = await bureau(request, 'bureau.agents.definitions.get', { id });
-    expect(gone.fault).toBeDefined();
-  });
+      await expect(page).toHaveURL(/\/agents$/);
+      await expect(dialog).toBeHidden();
+      await page.evaluate(async () => {
+        for (let count = 0; count < 4; count += 1) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+      });
+      await expect(page.locator('body')).toBeFocused();
+      const gone = await bureau(request, 'bureau.agents.definitions.get', { id });
+      expect(gone.fault).toBeDefined();
+    });
+  }
 });
 
 for (const width of WIDTHS) {

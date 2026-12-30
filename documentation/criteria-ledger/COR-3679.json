@@ -1,0 +1,59 @@
+{
+  "issue": "COR-3679",
+  "branch": "steve/cor-3679-worker-hosts",
+  "checkedAt": "8bca6d89fb55f2bb74ca4815c48464a1658d2c4b",
+  "briefVersion": "276488e2538c",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/worker-hosts.test.ts, \"a claim\": \"after access is removed at B / the Worker is paired again at B / the key is changed at B is never made, and closes the socket\", \"after access is removed at A ...\", and \"that read the pairing before ... loses its write\" for each. All but the removal at A, whose socket is closed already, failed with the guard switched off"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "worker-hosts.test.ts, \"an answer\": \"after ... is not accepted, and closes the socket\" and \"that read the pairing before ... loses its write\", for a removal, a new pairing and a new key at B. The task stays leased and its stored rows keep their bytes. All failed with the guard switched off"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-hosts.test.ts: \"waits while the pairing can't be read, and the task runs once afterwards\" and \"that can't be checked is not written, and the task is delivered again\"; task-commit-guard.test.ts: \"that cannot be checked hears nothing, leaves no row, and frees the task later\""
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/server/task-commit-guard.test.ts, \"without taskCommitGuard\"; worker-hosts.test.ts: \"on another queue reads no pairing, and neither does its answer\""
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "worker-hosts.test.ts, \"an identifier\", one test per row of the table; task-commit-guard.test.ts, \"workerAdmissionPolicy that returns a promise\", for long-poll and for a socket closed during the check, which failed with that check removed"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "worker-hosts.test.ts, \"presence\": \"The holder's lease is live\", \"The session ended\", \"A closed normally\" and \"A was killed: connected until its lease lapses, then offline\", with the hosts' own injected clocks"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "worker-hosts.test.ts, \"presence\", one test per row, a late end after the Worker moved included. The memory-storage row is \"without a process ID no holder is written, and an end still is\" in worker-presence-rules.test.ts, because the real host refuses to start over such a storage. The older-host row is shown by a host meeting an unknown version"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/core/engine/owner-side-activity-poll.test.ts, 7 tests; 6 failed with the poll unwired"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/worker-hosts.slow.test.ts: 5 pass, none skipped, over PostgreSQL 18.7 and the S3 test server on a Sprite"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/README.md, \"Pairing a Worker\", holds the five sentences word for word"
+    }
+  ]
+}

@@ -332,6 +332,13 @@ export interface BureauInternals {
   readonly kv: ConditionalTextValueStore | undefined;
 
   /**
+   * COR-3679 — the ID of the process this Bureau runs in, and whether a process of a given ID is
+   * running now, over the same storage. A host that stores something only its own process holds (an
+   * open socket) stores the ID with it, so a peer can tell a process that is gone.
+   */
+  readonly processLease: Pick<import('../process-lease').ProcessLease, 'processId' | 'isLive'>;
+
+  /**
    * The durable audit trail (Layer B glass-box).
    *
    * Present when the bureau has a KV store configured (`storage`). `undefined`

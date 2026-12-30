@@ -28,7 +28,7 @@
  * and never imports `lease-deposition.ts`: coupling to the registry's exact
  * shape here would tie two patches built in parallel together, and duplicating
  * its warning-emission would double-emit once the two are wired together.
- * Interval-mode driving (four independent single-flight sub-pass slots) lives
+ * Interval-mode driving (five independent single-flight sub-pass slots) lives
  * in `workflow-claim-renewal-interval.ts`, split out to keep this file under
  * the repository's implementation-file-size ceiling — see that module's doc
  * for the full "each sub-pass gets its own slot" rationale (WFT-79 Finding 2
@@ -39,10 +39,10 @@
  * `runMaintenance()` gets one coherent pass (serialized against any other
  * concurrent `runOnce()` call — see `inFlightManualPass`). Interval mode's
  * `start()`/`stop()` (delegated to `workflow-claim-renewal-interval.ts`)
- * gives renewal, reclaim, signal poll, and update poll each their own
- * cadence instead.
+ * gives renewal, reclaim, signal poll, update poll, and activity poll each
+ * their own cadence instead.
  *
- * **Three more ADR 0002 responsibilities besides renewal itself**, each
+ * **Four more responsibilities besides renewal itself**, each
  * OPTIONAL: a reclaim scan that attempts `takeover` for workflows whose
  * holders have passed the grace-adjusted `expire` judgment (ADR § Reclaiming
  * stranded claims), driven through the {@link WorkflowClaimReclaimTarget}
@@ -51,14 +51,15 @@
  * plus `WorkflowClaimRegistry.takeover`, adapted by `ownership-bootstrap.ts`
  * — owner-side polling of the durable signal buffer for parked
  * `waitForSignal` workflows (ADR § signal delivery, "owner-side polling"),
- * and owner-side polling of pending coordinated updates (WFT-79). All three
- * are `undefined` in {@link WorkflowClaimRenewalPassResult} when their target
+ * owner-side polling of pending coordinated updates (WFT-79), and owner-side
+ * polling of the answers remote Workers gave another server (COR-3679). All are `undefined` in {@link WorkflowClaimRenewalPassResult} when their target
  * option is omitted, which is how a caller with only the renewal target (or
  * a test) opts out of running them at all.
  *
  * @module core/engine/workflow-claim-renewal-task
  */
 
+import type { OwnerSideActivityPollTarget } from './owner-side-activity-poll.ts';
 import type { OwnerSideSignalPollTarget } from './owner-side-signal-poll.ts';
 import type { OwnerSideUpdatePollTarget } from './owner-side-update-poll.ts';
 import {
@@ -66,6 +67,7 @@ import {
   defaultWorkflowClaimRenewalScheduler,
 } from './workflow-claim-renewal-interval.ts';
 import {
+  runActivityPollSubPass,
   runReclaimPass,
   runRenewalSubPass,
   runSignalPollSubPass,
@@ -121,6 +123,11 @@ export type WorkflowClaimRenewalTaskOptions = {
    * `OwnerSideUpdatePollTarget`.
    */
   updatePollTarget?: OwnerSideUpdatePollTarget;
+  /**
+   * Optional owner-side activity-poll target (COR-3679). Omitted (the default) leaves
+   * `result.activityPoll` `undefined`. See `owner-side-activity-poll.ts`.
+   */
+  activityPollTarget?: OwnerSideActivityPollTarget;
   /**
    * Called after every completed pass, interval-driven or explicit. This is
    * the reporting seam a later observability stage hangs a metrics counter
@@ -190,6 +197,7 @@ export function createWorkflowClaimRenewalTask(
     reclaimTarget,
     signalPollTarget,
     updatePollTarget,
+    activityPollTarget,
     onPassComplete,
   } = options;
   const scheduler = options.scheduler ?? defaultWorkflowClaimRenewalScheduler();
@@ -224,7 +232,7 @@ export function createWorkflowClaimRenewalTask(
 
   /**
    * The full combined pass: renewal, then reclaim, then signal poll, then
-   * update poll, in one awaited call. This is what {@link runOnce} serializes
+   * update poll, then activity poll, in one awaited call. This is what {@link runOnce} serializes
    * behind `inFlightManualPass` — a single coherent pass per ADR 0002, not
    * split across the independent slots interval mode uses.
    */
@@ -242,6 +250,10 @@ export function createWorkflowClaimRenewalTask(
       updatePollTarget === undefined
         ? undefined
         : await runUpdatePollSubPass(updatePollTarget, getNow);
+    const activityPoll =
+      activityPollTarget === undefined
+        ? undefined
+        : await runActivityPollSubPass(activityPollTarget, getNow);
 
     const finishedAt = getNow();
     const result: WorkflowClaimRenewalPassResult = {
@@ -251,6 +263,7 @@ export function createWorkflowClaimRenewalTask(
       ...(reclaim === undefined ? {} : { reclaim }),
       ...(signalPoll === undefined ? {} : { signalPoll }),
       ...(updatePoll === undefined ? {} : { updatePoll }),
+      ...(activityPoll === undefined ? {} : { activityPoll }),
     };
     emitPassComplete(result);
     return result;
@@ -287,6 +300,7 @@ export function createWorkflowClaimRenewalTask(
     ...(reclaimTarget === undefined ? {} : { reclaimTarget }),
     ...(signalPollTarget === undefined ? {} : { signalPollTarget }),
     ...(updatePollTarget === undefined ? {} : { updatePollTarget }),
+    ...(activityPollTarget === undefined ? {} : { activityPollTarget }),
     ...(onPassComplete === undefined ? {} : { onPassComplete }),
   });
 
