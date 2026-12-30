@@ -178,13 +178,27 @@ const refusedByTheStore = await outcomeOf(async () => {
   await using opened = await open((options) =>
     withTicks(() => modelWorld({ ...options, storage })),
   );
-  const { world, first, asked } = opened;
-  await first.run();
+  const { world, first, asked, stepOf } = opened;
+  const worker = await first.run();
   const run = await world.ask();
   await waitUntil(() => storage.refused > 0);
+  // The task is offered again each time its lease has run out.
   const now = Date.now;
-  const later = spyOn(Date, 'now').mockImplementation(() => now() + PAST_A_LEASE);
+  const later = spyOn(Date, 'now').mockImplementation(() => now() + storage.refused * PAST_A_LEASE);
   try {
+    // The Worker gives the answer it kept, and asks for no other.
+    await waitUntil(
+      () => {
+        world.tick(60_000);
+        return storage.refused >= 3;
+      },
+      { message: 'the answer to be refused after several leases' },
+    );
+    expect(await stepOf(run)).toMatchObject({ status: 'running' });
+    expect(asked).toHaveLength(1);
+    // Once restarted it has none, and knows only that the call may have been sent.
+    await worker.kill();
+    await first.run();
     await waitUntil(
       async () => {
         world.tick(60_000);

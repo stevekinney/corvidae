@@ -2866,7 +2866,7 @@ function modelStepsOf(options: Pick<HostOptions, 'workerModelSteps'>): WorkerMod
 function attachWorkerModelSteps(
   steps: WorkerModelSteps,
   bureau: Bureau<AgentDefinitions>,
-  host: Omit<Parameters<WorkerModelSteps['attach']>[0], 'engine' | 'ownerOf'>,
+  host: Omit<Parameters<WorkerModelSteps['attach']>[0], 'engine' | 'ownerOf' | 'chatIsGone'>,
 ): void {
   const engine = bureau.durableEngine();
   if (engine === undefined) return;
@@ -2877,6 +2877,14 @@ function attachWorkerModelSteps(
     ownerOf: async (runId) => {
       const task = await bureau.tasks.get(runId);
       return task?.owner;
+    },
+    chatIsGone: async (runId) => {
+      const { sessionStore, taskRegistry } = bureau.internals;
+      const task = await taskRegistry.record(runId);
+      // A run outside a chat names no incarnation, and a chat made again under the ID has its own.
+      if (task === undefined || task.incarnation === '') return false;
+      const chat = await sessionStore?.load(task.contextId);
+      return chat?.incarnation !== task.incarnation;
     },
   });
 }

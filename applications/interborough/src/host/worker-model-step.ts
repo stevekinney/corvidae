@@ -233,6 +233,8 @@ export type WorkerModelStepHost = {
   /** What the Worker offers while it is connected at any host and taking work. */
   readonly offersOf: (installationId: string) => Promise<readonly WorkerOffer[] | undefined>;
   readonly ownerOf: (runId: string) => Promise<string | undefined>;
+  /** Whether the chat the run is in was deleted. A run at another host goes on all the same. */
+  readonly chatIsGone: (runId: string) => Promise<boolean>;
   /** Everyone whose work is in the run, its owner included, or `undefined` when that isn't known. */
   readonly peopleOf: (runId: string) => Promise<readonly string[] | undefined>;
 };
@@ -491,12 +493,13 @@ export function createWorkerModelSteps() {
     // Started by hand on a one-person install: whoever did that has no run that could end.
     if (proven === undefined) return [];
     const run = await storedWorkflow(storage, proven.input.run);
-    if (!step.over && run?.over === false) return [step.unchanged, run.unchanged];
+    const gone = run === undefined || (await host.chatIsGone(proven.input.run));
+    if (!step.over && !gone && !run.over) return [step.unchanged, run.unchanged];
     if (!step.over) await engine.cancel(workflowId);
     // The engine's cancel reaches only the tasks this host knows of.
     const task = await currentTask(storage, workflowId);
     if (task?.state === 'queued') await host.cancelTask(task.operationId);
-    if (run !== undefined || (await engine.purgeById(workflowId))) return undefined;
+    if (!gone || (await engine.purgeById(workflowId))) return undefined;
     if ((await storage.get(KEYS.workflow(workflowId))) !== null)
       throw new Error('A model step of a deleted run is still stored.');
     return undefined;
@@ -551,8 +554,10 @@ export function createWorkerModelSteps() {
       try {
         // Over at another host, whose signal never reaches this one: nothing may start now.
         const own = await storedWorkflow(host.storage, run.id);
-        // Without a workflow of its own, nothing could say when the run is over.
-        if (own === undefined) throw new WorkerModelStepError('worker-not-only-yours');
+        // Without a workflow of its own, nothing could say when the run is over. Without its chat,
+        // it is over, and no signal says so.
+        if (own === undefined || (await host.chatIsGone(run.id)))
+          throw new WorkerModelStepError('worker-not-only-yours');
         if (own.over) return undefined;
         owner = await host.ownerOf(run.id);
         pairing = await host.pairingOf(installationId);

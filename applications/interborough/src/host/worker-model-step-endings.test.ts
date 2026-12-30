@@ -56,6 +56,8 @@ class HoldsPeople extends SharedStorage {
 /** Storage that holds the write which starts a `model` workflow, while a test says so. */
 class HoldsStarts extends SharedStorage {
   start: ReturnType<typeof barrier> | undefined;
+  /** How many held writes went on. */
+  started = 0;
 
   async #pass(operations: readonly { readonly type: string; readonly key: string }[]) {
     const { start } = this;
@@ -66,6 +68,7 @@ class HoldsStarts extends SharedStorage {
       return;
     this.start = undefined;
     await start.pause();
+    this.started += 1;
   }
 
   override async batch(...parameters: Parameters<SharedStorage['batch']>): Promise<void> {
@@ -540,26 +543,35 @@ describe('a store that refuses a value for its size', () => {
     expect(calls).toEqual([]);
   });
 
-  // As the shipped Worker does, which `worker-model-step.integration.test.ts` shows: offered an
-  // operation it has a record of, it calls nobody, and says only that the call may have been sent.
-  test('an answer it refuses is lost, and is never asked for again', async () => {
+  // The peer does as the shipped Worker, which `worker-model-step.integration.test.ts` shows. Offered
+  // the operation again it calls nobody: it gives the answer it kept, and once it has restarted and
+  // kept none, it says that the call may have been sent.
+  test('an answer it refuses is offered until the Worker restarts, and is asked for once', async () => {
     const storage = new Limited();
     const world = await opened({ storage });
     const own = await pairedAt(world);
-    let requests = 0;
+    let restarted = false;
     const { calls } = await connected(world, own, async () => {
-      if (calls.length > 1) return { status: 'ambiguous', dispatched: true };
-      requests += 1;
+      if (restarted) return { status: 'ambiguous', dispatched: true };
       storage.limit = 30_000;
       return completed('A long answer. '.repeat(4000));
     });
     const run = await world.ask();
-    // The task is offered again once its lease has run out.
+    // The task is offered again each time its lease has run out.
     const now = Date.now;
     const later = spyOn(Date, 'now').mockImplementation(
       () => now() + storage.refused * PAST_A_LEASE,
     );
     cleanups.push(() => later.mockRestore());
+    await waitUntil(
+      () => {
+        world.tick(60_000);
+        return storage.refused >= 3;
+      },
+      { message: 'the answer to be refused after several leases' },
+    );
+    expect(await stepOf(world, run)).toMatchObject({ status: 'running' });
+    restarted = true;
     await waitUntil(
       async () => {
         world.tick(60_000);
@@ -568,10 +580,9 @@ describe('a store that refuses a value for its size', () => {
       },
       { message: 'the step to end' },
     );
-    expect(storage.refused).toBeGreaterThan(0);
     expect(await world.ending(run)).toEqual({ status: 'completed', error: LOST });
     expect(world.codes).toEqual(['ambiguous']);
-    expect([requests, new Set(calls.map(({ operationId }) => operationId)).size]).toEqual([1, 1]);
+    expect(new Set(calls.map(({ operationId }) => operationId)).size).toBe(1);
   });
 });
 
@@ -646,12 +657,63 @@ describe('nothing of a step stays once its chat is deleted', () => {
     expect(await holding(world, QUESTION)).toEqual([]);
   });
 
+  test('before the step’s start is written, with no Worker left to take it', async () => {
+    const storage = new HoldsStarts();
+    const world = await opened({ storage });
+    const own = await pairedAt(world);
+    const { worker, calls } = await connected(world, own);
+    const start = barrier();
+    cleanups.push(start.release);
+    storage.start = start;
+    const run = await world.ask(words);
+    await start.entered;
+    worker[Symbol.dispose]();
+    const { contextId } = (await world.host().bureau.tasks.get(run))!;
+    // Everything the deletion removes is gone before the start is stored.
+    await world.host().bureau.contexts.delete(contextId);
+    await gone(world, QUESTION);
+    start.release();
+    await waitUntil(
+      async () => {
+        world.tick(60_000);
+        const task = await world.host().bureau.tasks.get(run);
+        return task?.status !== 'working' && storage.started > 0;
+      },
+      { message: 'the start to be stored and the run to be over' },
+    );
+    await gone(world, QUESTION);
+    expect(calls).toEqual([]);
+  });
+
+  test('at A, while the step at B waits for its Worker', async () => {
+    const { a, b } = await pair(new SharedStorage());
+    const own = await pairedAt(a, b);
+    const presence = b.seams.hold('read', 'presence:');
+    cleanups.push(presence.release);
+    const run = await b.ask(words);
+    await presence.entered;
+    const { contextId } = (await a.host().bureau.tasks.get(run))!;
+    await a.host().bureau.contexts.delete(contextId);
+    presence.release();
+    // The run ends by itself, though no signal reaches it and no Worker comes.
+    await waitUntil(
+      async () => {
+        b.tick(60_000);
+        const state = await b.host().engine.get(run);
+        return state === null || state.status !== 'running';
+      },
+      { message: 'the run at B to be over' },
+    );
+    const { calls } = await connected(a, own);
+    await answersAnother(a, own, calls);
+    expect(calls).toHaveLength(1);
+    expect(await tasksOf(a, run)).toEqual([]);
+  });
+
   test('at A, while the step at B makes its last check', async () => {
     const { a, b } = await pair(new SharedStorage());
     const own = await pairedAt(a, b);
     const { calls } = await connected(a, own);
-    const last = barrier();
-    cleanups.push(last.release);
     // The pairing is read once more after every other check.
     const presence = b.seams.hold('read', 'presence:');
     cleanups.push(presence.release);
@@ -665,8 +727,19 @@ describe('nothing of a step stays once its chat is deleted', () => {
     await a.host().bureau.contexts.delete(contextId);
     check.release();
     await answersAnother(a, own, calls);
-    await gone(a, QUESTION);
     expect(calls).toHaveLength(1);
+    await waitUntil(
+      async () => {
+        b.tick(60_000);
+        const state = await b.host().engine.get(run);
+        return state === null || state.status !== 'running';
+      },
+      { message: 'the run at B to be over' },
+    );
+    expect(await stepOf(b, run)).toBeNull();
     expect(await tasksOf(a, run)).toEqual([]);
+    // A deletion finishes for a run at another host once that run is over, as for any provider.
+    await a.host().bureau.maintain();
+    await gone(a, QUESTION);
   });
 });
