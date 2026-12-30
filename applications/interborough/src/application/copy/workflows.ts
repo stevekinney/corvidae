@@ -151,7 +151,7 @@ export const WORKFLOW_COPY = {
       model: {
         title: 'Model step on a Worker',
         description:
-          'Sends one step of an agent to its paired Worker and keeps the answer, so the step is paid for once.',
+          'Sends one step of an agent to the paired Worker it uses and keeps the answer, so the step is paid for once.',
       },
     },
     /** There is nothing to list because none have been registered: said as the environment, not as a promise. */

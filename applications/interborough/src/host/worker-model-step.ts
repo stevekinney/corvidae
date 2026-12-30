@@ -656,7 +656,8 @@ export function createWorkerModelSteps() {
   /**
    * Ends the workflow of a step that fails, before its run hears of it. Nothing stored says that a
    * step has failed, so this can't wait for the rule. When it can't be ended now, the rule ends it
-   * with the run.
+   * with the run. So does a step that a hook in code aborts (`abortStep`): its signal says the same
+   * when this host only loses the run to another, which still wants the answer.
    */
   async function endWithStep(host: WorkerModelStepHost, workflowId: string): Promise<void> {
     try {
