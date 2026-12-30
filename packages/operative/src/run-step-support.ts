@@ -313,6 +313,7 @@ export function accumulateUsage(
   }
   if (usage) {
     if (answered) runState.billing = addBilling(runState.billing, usage.billing);
+    if (answered && usage.runtime !== undefined) runState.runtime = usage.runtime;
     // Priced per request here, where the request's own usage is still separate from the sum.
     if (costEstimation && answered) {
       // A step on a model with no price adds no cost: it is unknown, and counting it at another

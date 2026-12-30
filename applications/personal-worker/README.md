@@ -155,13 +155,13 @@ At a terminal, echo stays off from the first prompt until the command ends, and 
 
 ## Running the Worker
 
-`run` keeps the paired installation online as a Weft Worker until it is stopped. It hosts one Activity, `model.generate`, which sends one text prompt to one model over this machine's own connection and returns the text. The installation has to be paired, and the provider connected, first.
+`run` keeps the paired installation online as a Weft Worker until it is stopped. It hosts one Activity, `model.generate`, which sends the text messages of one model step to one model over this machine's own connection, and returns the text and the token counts the provider stated. The installation has to be paired, and the provider connected, first.
 
 ```sh
 corvidae-worker run --provider openai --model <model-id>
 ```
 
-It connects to the Interborough it is paired with, on a queue that belongs to this installation alone, and proves who it is with its pairing key, so it asks for nothing. Interborough's Workers page then shows it as connected, with the model and who pays for it. The Worker tells Interborough the scope, the connection's name and revision, the provider, how it is billed and the model; no key, account or email address is sent. Interborough doesn't send it work yet.
+It connects to the Interborough it is paired with, on a queue that belongs to this installation alone, and proves who it is with its pairing key, so it asks for nothing. Interborough's Workers page then shows it as connected, with the model and who pays for it. The Worker tells Interborough the scope, the connection's name and revision, the provider, how it is billed and the model; no key, account or email address is sent. It gets work only from an agent that is set up to use it.
 
 `--provider` and `--model` are your approval, for this run only: a task that names another connection, payer, model or any tool makes no provider request.
 
@@ -190,7 +190,7 @@ Ready.
 Receipt <operation-id>: succeeded, openai, <model-id>, billed to api-key
 ```
 
-A task's input is `{ "model": "<model-id>", "tools": [], "input": { "prompt": "…" } }`, and its result has a `status` and says whether the call was `dispatched`. Weft names an Activity on the wire after its workflow, so `model.generate` is the Activity `generate` of a workflow of type `model`.
+A task's input is `{ "model": "<model-id>", "tools": [], "input": { "messages": [{ "role": "user", "content": "…" }] } }`, where a role is `system`, `user` or `assistant` and content is text. Any other input is denied without a provider request. Its result has a `status`, says whether the call was `dispatched`, and once completed carries the `output` `{ "text": "…", "usage": { "inputTokens": 11, "outputTokens": 7, "cachedInputTokens": 4 } }`, without any count the provider did not state. Weft names an Activity on the wire after its workflow, so `model.generate` is the Activity `generate` of a workflow of type `model`.
 
 Each call also appends one event to `receipts.jsonl` in the home (mode `0600`): the outcome, the token counts the provider reported and who was billed. It holds no prompt, answer, key or charge.
 

@@ -57,6 +57,7 @@ export async function readRunStateFromCheckpoint(
     runState.totalUsage = { ...checkpoint.cursor.totalUsage };
     runState.cost = checkpoint.cursor.cost ? { ...checkpoint.cursor.cost } : undefined;
     runState.billing = restoredBilling(checkpoint.cursor);
+    if (checkpoint.cursor.runtime) runState.runtime = checkpoint.cursor.runtime;
     if (checkpoint.cursor.callWithoutUsage) runState.callWithoutUsage = true;
     runState.lastContent = checkpoint.cursor.lastContent;
     runState.lastParts = checkpoint.cursor.lastParts;

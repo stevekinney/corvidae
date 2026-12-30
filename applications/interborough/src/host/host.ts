@@ -351,6 +351,7 @@ import { TOOL_SOURCE_SECRET_PREFIX } from './tool-source-vault.ts';
 import { TRIGGER_ROUTE, triggerRoutes } from './trigger-routes.ts';
 import { authorizeTaskQueue } from './worker-access.ts';
 import { createHostWorkerEnrollment } from './worker-enrollment-operations.ts';
+import { createWorkerModelSteps, type WorkerModelSteps } from './worker-model-step.ts';
 import type { WorkerPresence } from './worker-presence.ts';
 import { createWorkspaceSecrets } from './workspace-secrets.ts';
 
@@ -568,6 +569,12 @@ export type HostOptions = {
     ServeOptions,
     'cancellationGracePeriodMs' | 'workerReconnectGracePeriodMs'
   >;
+  /**
+   * The model steps sent to paired Workers (COR-3669), made by a caller whose
+   * {@link HostOptions.extraAgents} answer with them. The host attaches and stops them, and makes its
+   * own when it is given none.
+   */
+  readonly workerModelSteps?: WorkerModelSteps;
   /** Agents to define beside the ones the plugins contribute, for tests that need an agent of their own. */
   readonly extraAgents?: ExtraAgents;
   /** Reviewed operation contributions and their background worker, owned by the host. */
@@ -1924,6 +1931,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       a2a: a2aExposure.authentication,
       managedA2aKeys,
     });
+    const workerModelSteps = modelStepsOf(options);
+    held.workerModelSteps = workerModelSteps;
     const approvals = createHostApprovals({
       bureau: () => held.bureau,
       workspace,
@@ -1951,6 +1960,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       id: bungalow.workspaceId,
       chatSemanticEventExporter: options.chatSemanticEventExporter,
       ...runtimeBureauOptions(options),
+      modelWorkflow: workerModelSteps.modelWorkflow,
       agents: { ...options.extraAgents?.agents, ...options.reviewedOperations?.agents },
       ...(options.reviewedOperations === undefined
         ? {}
@@ -2283,6 +2293,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       pairingOrigin: () => (hosted === undefined ? hostOrigin : undefined),
       registry: () => held.server?.registry,
       processLease: () => held.bureau?.internals.processLease,
+      onChange: workerModelSteps.changed,
     });
     held.workers = workers.presence;
     const publicRoutes = {
@@ -2739,7 +2750,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       authorizeTaskQueue,
       workerAdmissionPolicy: workers.access.workerAdmissionPolicy,
       // Access removed at any host on this storage ends a Worker's claims and answers (COR-3679).
-      taskCommitGuard: workers.access.taskCommitGuard,
+      // A step of a run that is over is given to nobody (COR-3669).
+      taskCommitGuard: workerModelSteps.guarding(workers.access.taskCommitGuard),
       // Signs the worker start-override previews an operator spends on a terminal run's restart.
       // Derived from this process's key, so a restart of the host invalidates every outstanding
       // token, which is the safe direction, and nothing secret is written to disk.
@@ -2752,6 +2764,14 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     });
     held.server = server;
     await server.ready;
+    attachWorkerModelSteps(workerModelSteps, bureau, {
+      storage,
+      signingKey: sha256HexSync(`interborough:worker-model-step:${delegation}`),
+      cancelTask: (operationId, reason) => server.cancelTask(operationId, reason),
+      pairingOf: workers.pairingOf,
+      offersOf: workers.presence.offersOf,
+      peopleOf: connectionGate.peopleOf,
+    });
     engineUpstream?.({ url: server.url, key });
     // Both catalogs are known here. A name they both define stops the host from starting.
     bureauMethods?.(
@@ -2861,6 +2881,41 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
   }
 }
 
+/** The steps for paired Workers: the caller's, or this host's own. */
+function modelStepsOf(options: Pick<HostOptions, 'workerModelSteps'>): WorkerModelSteps {
+  return options.workerModelSteps ?? createWorkerModelSteps();
+}
+
+/**
+ * Lets the steps for paired Workers begin (COR-3669). A Worker may be at a peer on the same storage,
+ * which tells this host nothing, so each renewal of the Bureau's lease is a moment to look again.
+ */
+function attachWorkerModelSteps(
+  steps: WorkerModelSteps,
+  bureau: Bureau<AgentDefinitions>,
+  host: Omit<Parameters<WorkerModelSteps['attach']>[0], 'engine' | 'ownerOf' | 'chatIsGone'>,
+): void {
+  const engine = bureau.durableEngine();
+  if (engine === undefined) return;
+  bureau.internals.processLease.onRenewed(steps.changed);
+  steps.attach({
+    ...host,
+    engine,
+    ownerOf: async (runId) => {
+      const task = await bureau.tasks.get(runId);
+      return task?.owner;
+    },
+    chatIsGone: async (runId) => {
+      const { sessionStore, taskRegistry } = bureau.internals;
+      const task = await taskRegistry.record(runId);
+      // A run outside a chat names no incarnation, and a chat made again under the ID has its own.
+      if (task === undefined || task.incarnation === '') return false;
+      const chat = await sessionStore?.load(task.contextId);
+      return chat?.incarnation !== task.incarnation;
+    },
+  });
+}
+
 async function failHostStartup(held: Held, error: unknown): Promise<never> {
   try {
     await teardown(held);
@@ -2930,6 +2985,7 @@ type Held = {
   publicServer?: Bun.Server<HostSocketData>;
   /** The sockets of paired Workers. */
   workers?: WorkerPresence;
+  workerModelSteps?: WorkerModelSteps;
   devReload?: DevReload;
   closing?: Promise<void>;
 };
@@ -2954,6 +3010,8 @@ async function teardown(held: Held): Promise<void> {
       failures.push(error);
     }
   };
+  // Before anything ends a run or a socket, which from here on is not a reason to cancel a step.
+  held.workerModelSteps?.stop();
   // First, while the home lock is still held, so nothing reads the address of a host that is going away.
   const { instanceRecord } = held;
   await step(

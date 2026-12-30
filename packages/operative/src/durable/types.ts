@@ -55,6 +55,8 @@ export interface RunCursor {
    * recorded.
    */
   billing?: Array<NonNullable<TokenUsage['billing']>> | undefined;
+  /** A call so far was made on a customer's own computer. */
+  runtime?: TokenUsage['runtime'];
   /** A call so far answered with no usage. */
   callWithoutUsage?: true | undefined;
   /** Content of the most recent assistant turn. */

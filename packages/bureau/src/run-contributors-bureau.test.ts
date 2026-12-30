@@ -811,6 +811,45 @@ describe('what a caller can read', () => {
   });
 });
 
+describe('an install with one person (COR-3669)', () => {
+  const PERSON = 'anonymous:local';
+  const alone = (state: { shared: boolean }) =>
+    start({ overrides: { isWorkspaceShared: () => state.shared } });
+
+  it('names them for an agent that names nobody, until there are members', async () => {
+    const state = { shared: false };
+    const world = await alone(state);
+    await overrideAgent(world, 'writer', PERSON);
+    const { id, answer } = await ran(world, 'writer', PERSON);
+    expect(answer).toEqual(known(PERSON));
+    state.shared = true;
+    // No member is `anonymous:local`, so whoever asks refuses the earlier run too.
+    expect(await world.bureau.contributorsOf(id)).toEqual(known(PERSON));
+    expect(await answerOf(world, 'writer', PERSON)).toEqual(UNKNOWN);
+  });
+
+  it('names a key for the versions it saved of a workflow, beside theirs', async () => {
+    const world = await alone({ shared: false });
+    const definition = { ...workflowDefinition('digest'), trigger: { kind: 'manual' as const } };
+    const { hash } = await world.bureau.workflows!.create('digest', definition, { actor: BOB });
+    // Another title leaves the engine's version, so which of the two ran can't be told.
+    await world.bureau.workflows!.update(
+      'digest',
+      { ...definition, title: 'The digest' },
+      { expectedHash: hash, actor: PERSON },
+    );
+    const { runId } = await world.bureau.workflows!.start('digest', { owner: PERSON });
+    expect(await answerOnceRecorded(world, runId)).toEqual(known(PERSON, BOB));
+  });
+
+  it('names them for an agent they try and never save', async () => {
+    const world = await alone({ shared: false });
+    const tried = await world.bureau.agents.try(agentDefinition(), 'hello', { principal: PERSON });
+    await world.bureau.durableEngine()!.getHandle(tried.taskId).result();
+    expect(await world.bureau.contributorsOf(tried.taskId)).toEqual(known(PERSON));
+  });
+});
+
 describe('a record that lasts', () => {
   it('is read after a restart, and goes with its run', async () => {
     const storage = new MemoryStorage();

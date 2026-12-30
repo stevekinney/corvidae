@@ -36,6 +36,8 @@ export type TaskCommitRequest = {
   readonly principal: Principal;
   /** The task's own queue. */
   readonly queue: string;
+  /** The workflow whose Activity it is. Absent for a task its host dispatched by itself. */
+  readonly workflowId?: string;
   /** Absent when a long-poll answer states none. */
   readonly workerId?: string;
   /** How the Worker is connected. */
@@ -125,11 +127,12 @@ export function taskLedgerGuard(
   if (taskCommitGuard === undefined) return undefined;
   const { operation, workerId, transport } = caller;
   const principal = caller.principal ?? principalFromUnauthenticatedLocal(WEFT_SCOPE_VOCABULARY);
-  return ({ queue }) =>
+  return ({ queue, workflowId }) =>
     taskCommitGuard({
       operation,
       principal,
       queue,
+      ...(workflowId === undefined ? {} : { workflowId }),
       ...(workerId === undefined ? {} : { workerId }),
       transport,
     });

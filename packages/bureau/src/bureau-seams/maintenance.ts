@@ -33,6 +33,7 @@ import { UNSTARTED_RUN_REFERENCE_GRACE_MILLISECONDS } from '../agent-file-runtim
 import { RunRemovedEvent } from '../events';
 import type { TaskRecord } from '../task-registry';
 import type { WorkflowState } from '@lostgradient/weft';
+import { purgeModelWorkflows } from '../model-workflow';
 import { serializeUnknownError } from '../serialization';
 import { settledActionTimestamp } from '../run-settlement';
 
@@ -562,6 +563,8 @@ export function createMaintenance<D extends AgentDefinitions>(
           });
           throw error;
         }
+        // COR-3669: and so do its model steps on a Worker. The run's own workflow stays.
+        await purgeModelWorkflows(runtime.durable?.engine, record.taskId);
       },
     );
     for (const runId of expired) {

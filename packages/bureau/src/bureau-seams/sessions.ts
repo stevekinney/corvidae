@@ -53,6 +53,7 @@ import {
   resolveSessionOwner,
 } from '../session-authority';
 import { ownerOrLocal } from '../owner-of-record';
+import { purgeModelWorkflows } from '../model-workflow';
 import { runtimeWorkspaceOwnerAuthority } from '../http/workspace-principal.ts';
 import { serializeUnknownError } from '../serialization';
 import { writeContextTombstone } from '../context-tombstone';
@@ -421,6 +422,9 @@ export function createSessions<D extends AgentDefinitions>(
     if (!purged && (await durable.engine.get(runId)) !== null) {
       throw new Error(`The durable workflow of run "${runId}" was not purged and is still stored`);
     }
+    // COR-3669: its model steps on a Worker after the run, never before. One whose start is stored
+    // from here on finds no run, and is removed by the host that started it.
+    await purgeModelWorkflows(durable.engine, runId);
     await durable.checkpointStore.clear(runId);
     // COR-3422: the record of who shaped the run goes with its workflow.
     await core.runContributors.forget(runId);

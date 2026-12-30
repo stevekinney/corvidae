@@ -34,6 +34,8 @@ import {
   taskRequestFieldsOf,
 } from '../run-request-validation';
 import { TRY_AGENT_NAME_START, tryToolProblem } from '../agent-try';
+import { NO_RUN_TOOLS } from '../run-request-context';
+import type { SessionAgentRun } from '../runtime-composition-types';
 import type { TaskToolGrant } from '../task-registry';
 import { startedByField } from '../run-starter';
 import type { WorkflowState } from '@lostgradient/weft';
@@ -192,9 +194,11 @@ export function createTaskStart<D extends AgentDefinitions>(
   /**
    * COR-1710, COR-1911 — the tools a task starting now is granted: the settings', less
    * `scheduleWakeup` and `decide` for a tried agent, whatever the settings offer. The admission
-   * record keeps the grant, so the task's recovery offers the same tools.
+   * record keeps the grant, so the task's recovery offers the same tools. An agent that takes none
+   * of them (`runTools: false`, COR-3669) is granted none, tried or not.
    */
-  function toolGrantFor(triedRun: boolean): TaskToolGrant {
+  function toolGrantFor(triedRun: boolean, agent: SessionAgentRun | undefined): TaskToolGrant {
+    if (agent?.runTools === false) return NO_RUN_TOOLS;
     return triedRun ? { ...toolGrantNow(), wakeup: false, decide: false } : toolGrantNow();
   }
 

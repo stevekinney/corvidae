@@ -78,7 +78,13 @@ const detail = (page: Page) => page.locator('[data-page="workflow-detail"]');
 const row = (page: Page, name: string) => page.locator(`[data-workflow="${name}"]`);
 
 /** The types the Bureau registers for itself: the host whose console is the Bureau's engine holds them, and the fixtures' engine does not. */
-const ENGINE_TYPES = ['agentRun', 'durableHeartbeatTick', 'goalRun', 'scheduleTick'] as const;
+const ENGINE_TYPES = [
+  'agentRun',
+  'durableHeartbeatTick',
+  'goalRun',
+  'model',
+  'scheduleTick',
+] as const;
 
 test.describe('the list', () => {
   for (const width of WIDTHS) {
