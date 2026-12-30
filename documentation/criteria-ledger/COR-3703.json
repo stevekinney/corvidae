@@ -1,7 +1,7 @@
 {
   "issue": "COR-3703",
   "branch": "steve/cor-3703-velveteen-test-lanes",
-  "checkedAt": "8c0a99b62f6c04bcb8b508a9674c7919d4d81ecb",
+  "checkedAt": "b03b4e4026dfb3676c83e9ea09e538e90f0346bb",
   "briefVersion": "79bd05b3626f",
   "status": "READY",
   "criteria": [
@@ -13,27 +13,27 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "test ignores *.integration.test.ts, *.slow.test.ts and tests/reference/**; test:slow selects both suffixes; strace on the fast files showed no child program beyond the runner's own; no velveteen line from check-test-durations on the Sprite."
+      "evidence": "test ignores *.integration.test.ts, *.slow.test.ts and tests/reference/**; test:slow selects both suffixes; strace on the fast files showed no child program beyond the runner's own."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "git ls-files lists 73 velveteen test files; the two lanes ran 44 and 29. Selection is by name pattern only."
+      "evidence": "git ls-files lists 74 velveteen test files; the two lanes ran 45 and 29. tests/build/inline-page.test.ts runs once, in test, with 15 cases. Selection is by name pattern only."
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "Product repair: the Svelte plugin composes compiler maps into written bundle maps (compiler.test.ts and production.integration.test.ts). Test repair: entry-discovery creates its own directory and republishes from a rescan, 30 of 30 alone on a fresh Sprite clone."
+      "evidence": "Product repair: the Svelte plugin composes compiler maps into written bundle maps, written with node:fs so ./compiler reaches nothing new. Test repairs: entry-discovery republishes from a rescan; one helper makes the .velveteen parent of every temporary folder. Each of the 74 files passes alone (bun ../../scripts/bun-test.ts ./<file>, exit 0) with no .velveteen; a slow file keeps .velveteen/reference, which test:slow's prepare:reference makes."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "Scripts that only ran test files are removed; chains call test and test:slow; READMEs, turbo.json and documentation/backchannel-clients-and-tool-approvals.md follow."
+      "evidence": "Scripts that only ran test files and the aliases test:batch-c, -d, -gh, -i and -j are removed; test:batch-ef calls test:first-batch; READMEs, turbo.json and the two documentation files name commands that exist."
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "Shown on a Sprite only: all 40 run in the two lanes. The pull request's own CI runs and JUnit reports were not read by the worker; the coordinator reads them."
+      "evidence": "Shown on a Sprite only. The pull request's own CI runs and JUnit reports were not read by the worker; the coordinator reads them."
     }
   ]
 }
