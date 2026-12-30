@@ -50,6 +50,8 @@ export type ChildApprovalsDependencies = {
     readonly sessionId?: string | undefined;
     readonly agentName?: string | undefined;
   };
+  /** Whether an API key's words are behind the run, so that no remembered answer counts for it. */
+  readonly isKeyRun: (runId: string) => Promise<boolean>;
   /** The owner of the run, whom the live `review.requested` event names. */
   readonly ownerOf: (runId: string) => Promise<string>;
   /** Tells whoever follows the parent that a person is asked. */
@@ -136,6 +138,7 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
         ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
         ...(input.changes === undefined ? {} : { changes: input.changes }),
         ...(input.fileCount === undefined ? {} : { fileCount: input.fileCount }),
+        ...(input.insideFolder === undefined ? {} : { insideFolder: input.insideFolder }),
         ...(input.reason === undefined ? {} : { reason: input.reason }),
         ...(input.rememberScope === undefined ? {} : { rememberScope: input.rememberScope }),
       },
@@ -234,6 +237,7 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
       return decision.outcome;
     },
     requestDecision,
+    mayRemember: async (runId) => !(await dependencies.isKeyRun(runId)),
   };
 
   /** Closes, unanswered, every review of `runId`; a decision already being recorded stands. */

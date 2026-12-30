@@ -116,13 +116,21 @@ function recoverFilePreviews(state: JSONValue | undefined): Map<string, FilePrev
   );
 }
 
-/** The key a remembered answer is kept under: the chat, and the folder it leads to now. */
-async function chatFolder(
-  sessionId: string | undefined,
+/**
+ * The key a remembered answer is kept under: the chat, and the folder `directory` leads to now.
+ * `undefined` for a turn that has no chat, or whose run may use no remembered answer.
+ */
+async function rememberingChat(
+  { sessionId, approvals }: ExternalTurnInput,
   directory: string,
 ): Promise<string | undefined> {
-  const folder = await realpath(directory).catch(() => undefined);
-  return folder === undefined ? undefined : JSON.stringify([sessionId, folder]);
+  if (sessionId === undefined) return undefined;
+  try {
+    if ((await approvals.mayRemember?.()) === false) return undefined;
+    return JSON.stringify([sessionId, await realpath(directory)]);
+  } catch {
+    return undefined;
+  }
 }
 
 function approvalsFor(
@@ -190,10 +198,11 @@ function approvalsFor(
     },
     async fileChange(request, { requestId, fileChange }) {
       // Only the live preview decides; a stored one is shown to the person.
-      const inside =
-        request.grantRoot == null && (await fileChangeScope(directory, fileChange)) === 'inside';
-      if (inside && mode === 'commands-only') return 'accept';
-      const chat = inside && mayRemember ? await chatFolder(input.sessionId, directory) : undefined;
+      const scope =
+        request.grantRoot == null ? await fileChangeScope(directory, fileChange) : 'unknown';
+      const free = scope === 'free';
+      if (free && mode === 'commands-only') return 'accept';
+      const chat = free ? await rememberingChat(input, directory) : undefined;
       if (chat !== undefined && rememberedFileChanges.has(chat)) return 'accept';
       const shown = fileChange ?? restoreFile(String(requestId));
       const answer = await decide(
@@ -206,6 +215,7 @@ function approvalsFor(
           cwd: request.grantRoot ?? directory,
           changes: shown?.changes,
           fileCount: shown?.fileCount,
+          insideFolder: scope === 'unknown' ? undefined : true,
           reason: request.reason ?? undefined,
           prompt: 'Codex asks to change files',
           signal: input.signal,

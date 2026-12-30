@@ -29623,6 +29623,10 @@
                             "minimum": 0,
                             "type": "integer"
                           },
+                          "insideFolder": {
+                            "const": true,
+                            "type": "boolean"
+                          },
                           "protocol": {
                             "type": "string"
                           },
@@ -30422,6 +30426,10 @@
                       "maximum": 9007199254740991,
                       "minimum": 0,
                       "type": "integer"
+                    },
+                    "insideFolder": {
+                      "const": true,
+                      "type": "boolean"
                     },
                     "protocol": {
                       "type": "string"

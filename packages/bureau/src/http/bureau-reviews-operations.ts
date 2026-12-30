@@ -400,6 +400,8 @@ const humanWaitReviewSchema = z.object({
         .optional(),
       /** Number of files described by the original approval request. */
       fileCount: z.number().int().nonnegative().optional(),
+      /** Present when every file is inside `cwd` once links are followed. */
+      insideFolder: z.literal(true).optional(),
       /** The permission offered for the rest of the native session. */
       rememberScope: z
         .discriminatedUnion('kind', [
@@ -641,6 +643,7 @@ function projectChildOrigin(origin: ChildReviewOrigin): {
   cwd?: string;
   changes?: NonNullable<ChildReviewOrigin['changes']>[number][];
   fileCount?: number;
+  insideFolder?: true;
   reason?: string;
   rememberScope?: NonNullable<ChildReviewOrigin['rememberScope']>;
 } {
@@ -652,6 +655,7 @@ function projectChildOrigin(origin: ChildReviewOrigin): {
     ...(origin.cwd === undefined ? {} : { cwd: origin.cwd }),
     ...(origin.changes === undefined ? {} : { changes: [...origin.changes] }),
     ...(origin.fileCount === undefined ? {} : { fileCount: origin.fileCount }),
+    ...(origin.insideFolder === undefined ? {} : { insideFolder: origin.insideFolder }),
     ...(origin.rememberScope === undefined ? {} : { rememberScope: origin.rememberScope }),
     ...(origin.reason === undefined ? {} : { reason: origin.reason }),
   };

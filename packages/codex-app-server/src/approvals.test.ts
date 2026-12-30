@@ -36,6 +36,30 @@ test('a preview names both ends of a move, also when its diff is cut', () => {
   expect(preview?.changes[1]).not.toHaveProperty('movePath');
 });
 
+test('a preview shows where an entry moves a file, also when its kind has no moves', () => {
+  const entry = { ...add('/work/a.md'), kind: { type: 'add', move_path: '/outside/b.md' } };
+  expect(previewOf([entry])?.changes).toMatchObject([{ movePath: '/outside/b.md' }]);
+});
+
+test('the patch of a move ends before the target Codex adds to it', () => {
+  const kind = { type: 'update', move_path: '/work/b.md' };
+  const diffOf = (diff: string) =>
+    previewOf([{ path: '/work/a.md', kind, diff }])?.changes[0]?.diff;
+  expect(diffOf('@@ -1 +1 @@\n-a\n+b\n\nMoved to: /work/b.md')).toBe('@@ -1 +1 @@\n-a\n+b');
+  expect(diffOf('\n\nMoved to: /work/b.md')).toBe('');
+  // Another ending is the file's own text.
+  expect(diffOf('+a\n\nMoved to: /work/c.md')).toBe('+a\n\nMoved to: /work/c.md');
+});
+
+test('a preview is gone once its change is finished', () => {
+  const pending = pendingFileChanges();
+  const item = { type: 'fileChange', id: 'item-1', changes: [add('/work/a.md')] };
+  pending.observe({ method: 'item/started', params: { ...ids, item } });
+  expect(pending.forRequest({ ...ids, itemId: 'item-1' })).toBeDefined();
+  pending.observe({ method: 'item/completed', params: { ...ids, item } });
+  expect(pending.forRequest({ ...ids, itemId: 'item-1' })).toBeUndefined();
+});
+
 test('a preview is complete up to 32 files', () => {
   const many = (count: number) => previewOf(Array.from({ length: count }, (_, i) => add(`/${i}`)));
   expect(many(32)).toMatchObject({ fileCount: 32, complete: true });
@@ -46,6 +70,12 @@ test('a preview is complete up to 32 files', () => {
 for (const [name, entry] of [
   ['no kind', { path: '/work/a.md', diff: '+new' }],
   ['a kind it does not know', { ...add('/work/a.md'), kind: { type: 'copy' } }],
+  [
+    'a kind it does not know that moves nothing',
+    { ...add('/work/a.md'), kind: { type: 'copy', move_path: null } },
+  ],
+  ['an add that also moves', { ...add('/a'), kind: { type: 'add', move_path: '/b' } }],
+  ['a delete that also moves', { ...add('/a'), kind: { type: 'delete', move_path: '/b' } }],
   ['a kind that is only a name', { ...add('/work/a.md'), kind: 'add' }],
   ['an update that does not say whether it moves', { ...add('/a'), kind: { type: 'update' } }],
   ['a move target that is not text', { ...add('/a'), kind: { type: 'update', move_path: 1 } }],

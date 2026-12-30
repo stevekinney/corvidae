@@ -41,6 +41,7 @@ const OPERATION_KEY = 'run-1:step-0:tool-0:codex';
 function harness(
   fakeOptions: FakeCodexOptions = {},
   startOverride?: (fakeStart: StartCodexClient) => StartCodexClient,
+  directories: Readonly<Record<string, string>> = DIRECTORIES,
 ) {
   const fake = createFakeCodex(fakeOptions);
   const approvals = createFakeApprovals();
@@ -62,7 +63,7 @@ function harness(
   const interruptWaits: Array<{ milliseconds: number; fire: () => void }> = [];
   const tool = createCodexDelegationTool({
     name: 'codex',
-    directories: DIRECTORIES,
+    directories,
     approvals,
     journal,
     start: startOverride === undefined ? fake.start : startOverride(fake.start),
@@ -398,6 +399,28 @@ describe('createCodexDelegationTool: what Codex does becomes what Bureau holds',
 
     h.approvals.answer(0, 'approve');
     expect(await decision).toBe('accept');
+    turn.complete('completed');
+    await result;
+  });
+
+  it('says that the files are in its folder only when they are', async () => {
+    const h = harness({}, undefined, { ...DIRECTORIES, app: import.meta.dir });
+    const { result, client, turn } = await runningCall(h);
+    for (const [index, [path, inside, extra]] of (
+      [
+        ['new.md', true, {}],
+        ['../new.md', undefined, {}],
+        ['new.md', undefined, { grantRoot: '/elsewhere' }],
+      ] as const
+    ).entries()) {
+      const changes = [{ path, diff: '+new' }];
+      const preview = { fileCount: 1, complete: true, changes };
+      const decision = client.askFileChange(`req-${index}`, extra, preview);
+      const request = await h.approvals.requestAt(index);
+      expect(request.insideFolder).toBe(inside);
+      h.approvals.answer(index, 'approve');
+      expect(await decision).toBe('accept');
+    }
     turn.complete('completed');
     await result;
   });

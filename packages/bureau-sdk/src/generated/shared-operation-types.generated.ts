@@ -69,7 +69,7 @@ export type SharedAgeMillisecondsAgentName_3244363e = {
     | 'canceled'
     | 'superseded';
 };
-export type SharedAgeMillisecondsAgentName_d6996819 = {
+export type SharedAgeMillisecondsAgentName_8f99d76d = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
   readonly caller?: { readonly chat?: true };
@@ -84,6 +84,7 @@ export type SharedAgeMillisecondsAgentName_d6996819 = {
     readonly command?: string;
     readonly cwd?: string;
     readonly fileCount?: number;
+    readonly insideFolder?: true;
     readonly protocol: string;
     readonly reason?: string;
     readonly rememberScope?:

@@ -1,5 +1,5 @@
 import type { ApprovalContext } from '@lostgradient/codex-app-server';
-import { lstat, realpath } from 'node:fs/promises';
+import { lstat, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 
 /**
@@ -18,32 +18,31 @@ function isProtected(name: string): boolean {
   return PROTECTED_NAMES.has(folded);
 }
 
-function isMissing(error: unknown): boolean {
-  return error instanceof Error && Reflect.get(error, 'code') === 'ENOENT';
-}
-
 /** The real path of `path`, or `undefined` when nothing is there. Throws when a link leads nowhere. */
 async function realPathOf(path: string): Promise<string | undefined> {
   try {
     return await realpath(path);
   } catch (error) {
-    if (!isMissing(error)) throw error;
+    if (!(error instanceof Error) || Reflect.get(error, 'code') !== 'ENOENT') throw error;
   }
-  try {
-    await lstat(path);
-  } catch (error) {
-    if (isMissing(error)) return undefined;
-    throw error;
-  }
+  const link = await lstat(path).catch(() => undefined);
+  if (link === undefined) return undefined;
   throw new Error('A link leads to a file that does not exist.');
 }
 
 /**
- * Whether the absolute `path` ends below `root`, a real path, with no protected name on the way.
- * It follows the path part by part, so the parts below the folder are known however the path spells
- * the folder itself. Throws when the path cannot be followed.
+ * What is known about where a change lands: `free` when every file is inside the agent's folder and
+ * the change needs no question for that, `inside` when every file is inside it and one of them is
+ * asked about, `unknown` for any other change.
  */
-async function endsInside(root: string, path: string): Promise<boolean> {
+export type FileChangeScope = 'free' | 'inside' | 'unknown';
+
+/**
+ * Where the absolute `path` ends, seen from `root`, a real path. It follows the path part by part,
+ * so the parts below the folder are known however the path spells the folder itself. Throws when the
+ * path cannot be followed.
+ */
+async function scopeOfPath(root: string, path: string): Promise<FileChangeScope> {
   let real = '/';
   let missing = false;
   let below: string[] | undefined = root === real ? [] : undefined;
@@ -62,19 +61,24 @@ async function endsInside(root: string, path: string): Promise<boolean> {
     else if (real === root) below = [];
   }
   const prefix = root === '/' ? root : `${root}/`;
-  if (!real.startsWith(prefix)) return false;
-  return ![...(below ?? []), ...real.slice(prefix.length).split('/')].some(isProtected);
+  if (!real.startsWith(prefix)) return 'unknown';
+  if ([...(below ?? []), ...real.slice(prefix.length).split('/')].some(isProtected)) {
+    return 'inside';
+  }
+  if (missing) return 'free';
+  // The content of a file with a second hard link is also a file somewhere else.
+  const { nlink } = await stat(real);
+  return nlink === 1 ? 'free' : 'inside';
 }
 
 /**
- * Whether every file a change touches, both ends of a move included, is `inside` the agent's folder
- * and outside the protected names. The answer is `ask` for any other change, and whenever the files
- * are not all known or a path cannot be followed.
+ * The scope of a whole change, both ends of a move included. It is `unknown` whenever the files are
+ * not all known or a path cannot be followed.
  */
 export async function fileChangeScope(
   directory: string,
   change: ApprovalContext['fileChange'],
-): Promise<'inside' | 'ask'> {
+): Promise<FileChangeScope> {
   if (
     change === undefined ||
     !change.complete ||
@@ -82,23 +86,26 @@ export async function fileChangeScope(
     change.changes.length !== change.fileCount ||
     !isAbsolute(directory)
   ) {
-    return 'ask';
+    return 'unknown';
   }
+  let scope: FileChangeScope = 'free';
   try {
     const root = await realpath(directory);
     for (const { path, movePath } of change.changes) {
       for (const end of movePath === undefined ? [path] : [path, movePath]) {
         // A replacement character stands for bytes the path lost on the way here.
-        if (end === '' || end.includes('\u{fffd}')) return 'ask';
+        if (end.includes('\u{fffd}')) return 'unknown';
         const absolute = isAbsolute(end) ? end : `${directory}/${end}`;
         // Codex drops `..` with the part before it, and the file system follows a link first.
         for (const spelling of new Set([absolute, resolve(absolute)])) {
-          if (!(await endsInside(root, spelling))) return 'ask';
+          const found = await scopeOfPath(root, spelling);
+          if (found === 'unknown') return found;
+          if (found === 'inside') scope = found;
         }
       }
     }
-    return 'inside';
   } catch {
-    return 'ask';
+    return 'unknown';
   }
+  return scope;
 }

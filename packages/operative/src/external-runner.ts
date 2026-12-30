@@ -117,6 +117,11 @@ export interface ExternalApprovalGate {
   requestDecision?(
     input: Omit<ChildApprovalRequest, 'parentRunId' | 'childRunId'>,
   ): Promise<ChildApprovalDecision>;
+  /**
+   * Whether an answer a person gave for the rest of the chat counts for this run now, and may be
+   * offered to it: `ChildApprovalGate.mayRemember`, asked before each use.
+   */
+  mayRemember?(): Promise<boolean>;
 }
 
 /** What a runner is given to run one turn. */
@@ -279,6 +284,7 @@ export function createExternalActiveRun(
       const outcome = await approvalGate.request(bound);
       return { outcome };
     },
+    mayRemember: async () => (await approvalGate.mayRemember?.(runId)) ?? true,
   };
 
   /** The ids of the inputs claimed since the last step began, which that step announces. */

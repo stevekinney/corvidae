@@ -200,6 +200,7 @@ export const reviewsOutputSchemas = {
               command: { type: 'string' },
               cwd: { type: 'string' },
               fileCount: { maximum: 9007199254740991, minimum: 0, type: 'integer' },
+              insideFolder: { const: true, type: 'boolean' },
               protocol: { type: 'string' },
               reason: { type: 'string' },
               rememberScope: {
@@ -500,6 +501,7 @@ export const reviewsOutputSchemas = {
                     command: { type: 'string' },
                     cwd: { type: 'string' },
                     fileCount: { maximum: 9007199254740991, minimum: 0, type: 'integer' },
+                    insideFolder: { const: true, type: 'boolean' },
                     protocol: { type: 'string' },
                     reason: { type: 'string' },
                     rememberScope: {
@@ -884,6 +886,7 @@ export const reviewsOutputSchemas = {
                     command: { type: 'string' },
                     cwd: { type: 'string' },
                     fileCount: { maximum: 9007199254740991, minimum: 0, type: 'integer' },
+                    insideFolder: { const: true, type: 'boolean' },
                     protocol: { type: 'string' },
                     reason: { type: 'string' },
                     rememberScope: {

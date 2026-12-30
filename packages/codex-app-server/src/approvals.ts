@@ -102,13 +102,16 @@ function fileChangeKey(params: Record<string, unknown>, itemId: unknown): string
   return JSON.stringify([threadId, turnId, itemId]);
 }
 
-/** Where a change moves its file: a path, `null` for nowhere, `undefined` when its kind is unreadable. */
-function moveTargetOf(kind: unknown): string | null | undefined {
-  if (!isRecord(kind)) return undefined;
-  if (kind['type'] === 'add' || kind['type'] === 'delete') return null;
-  if (kind['type'] !== 'update') return undefined;
-  const target = kind['move_path'];
-  return typeof target === 'string' || target === null ? target : undefined;
+/**
+ * Where a change's kind moves its file, and whether the kind is one Codex describes: an update that
+ * says whether it moves the file, or an add or a delete that names no place to move to.
+ */
+function moveOf(kind: unknown): { readonly movePath?: string; readonly readable: boolean } {
+  if (!isRecord(kind)) return { readable: false };
+  const { type, move_path: target } = kind;
+  if (typeof target === 'string') return { movePath: target, readable: type === 'update' };
+  if (type === 'update') return { readable: target === null };
+  return { readable: (type === 'add' || type === 'delete') && target == null };
 }
 
 /** A notification and the approval request can arrive in one read from Codex. Capture the file
@@ -151,14 +154,20 @@ export function pendingFileChanges() {
           complete = false;
           return [];
         }
-        const { path, diff } = file;
-        const movePath = moveTargetOf(file['kind']);
-        if (movePath === undefined) complete = false;
+        const { path } = file;
+        const { movePath, readable } = moveOf(file['kind']);
+        if (!readable) complete = false;
+        // Codex ends the patch of a move with the target that `movePath` already names.
+        const ending = `\n\nMoved to: ${movePath}`;
+        const diff =
+          movePath !== undefined && file['diff'].endsWith(ending)
+            ? file['diff'].slice(0, -ending.length)
+            : file['diff'];
         return [
           {
             path,
             diff: diff.length <= 4000 ? diff : `${diff.slice(0, 3999)}…`,
-            ...(typeof movePath === 'string' ? { movePath } : {}),
+            ...(movePath === undefined ? {} : { movePath }),
           },
         ];
       });

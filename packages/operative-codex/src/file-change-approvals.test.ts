@@ -1,7 +1,7 @@
 /**
  * Which file changes a Codex agent's session puts to a person, with real folders and links. A
- * change is asked about unless every file it touches is inside the agent's folder and outside
- * `.git`, `.codex`, `.agents` and `.aws`.
+ * change is asked about unless every file it touches is inside the agent's folder, outside `.git`,
+ * `.codex`, `.agents` and `.aws`, and has no second hard link.
  */
 import {
   PINNED_CODEX_VERSION,
@@ -12,9 +12,9 @@ import {
 import type { ChildApprovalRequest, ExternalTurnInput, JSONValue } from '@lostgradient/operative';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { link, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
 import {
   createCodexSessionRunner,
@@ -59,6 +59,11 @@ beforeAll(async () => {
   await symlink(join(folder, 'notes'), join(root, 'outside', 'link-back-in'));
   await symlink(join(folder, '.git', 'hooks'), join(folder, 'link-to-hooks'));
   await symlink(join(folder, 'loop'), join(folder, 'loop'));
+  await symlink(join(folder, 'packages', 'one'), join(folder, 'link-deep'));
+  await symlink(join(folder, 'notes'), join(folder, 'packages', '.codex'));
+  await writeFile(join(folder, 'named-twice.md'), 'inside');
+  await link(join(folder, 'named-twice.md'), join(folder, 'notes', 'second-name.md'));
+  await link(join(root, 'outside', 'file.md'), join(folder, 'name-of-outside.md'));
 });
 
 afterAll(async () => {
@@ -148,12 +153,16 @@ function host(options: Partial<CodexSessionRunnerOptions> = {}) {
     {
       chat = 'chat-1',
       remember = false,
+      mayRemember,
       grantRoot = null,
       restore,
       again,
     }: {
-      chat?: string;
+      /** `null` for a run outside a chat. */
+      chat?: string | null;
       remember?: boolean;
+      /** What the host says about remembered answers for this run. */
+      mayRemember?: () => Promise<boolean>;
       grantRoot?: string | null;
       /** Continues a turn from what an earlier host kept. */
       restore?: JSONValue;
@@ -172,7 +181,7 @@ function host(options: Partial<CodexSessionRunnerOptions> = {}) {
     };
     const input: ExternalTurnInput = {
       runId: 'run',
-      sessionId: chat,
+      sessionId: chat ?? undefined,
       message: 'Change the notes.',
       history: new Conversation().current,
       state: undefined,
@@ -182,6 +191,7 @@ function host(options: Partial<CodexSessionRunnerOptions> = {}) {
           question = request;
           return { outcome: 'approve', ...(remember ? { remember: true as const } : {}) };
         },
+        ...(mayRemember === undefined ? {} : { mayRemember }),
       },
       checkpoint: async (state) => {
         if (state !== undefined) checkpoints.push(structuredClone(state));
@@ -275,7 +285,26 @@ describe('commands only: changes that are asked about', () => {
       () => join(root, 'folder-link'),
     ],
     ['a folder that does not exist', () => files('new.md'), () => join(root, 'missing')],
-    ['a folder that is not a full path', () => files('new.md'), () => 'packages'],
+    [
+      'a folder that is not a full path',
+      () => files(join(folder, 'new.md')),
+      () => relative(process.cwd(), folder),
+    ],
+    ['a file with a second name outside the folder', () => files('name-of-outside.md')],
+    ['a file with a second name inside the folder', () => files('named-twice.md')],
+    ['a link to a file with a second name', () => files('link-in/second-name.md')],
+    ['a move onto a file with a second name', () => files(['new.md', 'named-twice.md'])],
+    ['a protected name with a character nobody sees', () => files('.g\u{200c}it/config')],
+    ['a link with a protected name', () => files('packages/.codex/new.md')],
+    ['a path that leaves a missing folder by ..', () => files('missing/../new.md')],
+    [
+      'a path that is inside only when its link is followed before ..',
+      () => files('link-deep/../../new.md'),
+    ],
+    [
+      'a path that is inside only when .. is dropped before its link is followed',
+      () => files('link-out/../inside-by-spelling.md'),
+    ],
     ['no preview', () => undefined],
     ['a preview without files', () => files()],
     [
@@ -323,6 +352,31 @@ describe('commands only: changes that are asked about', () => {
   });
 });
 
+describe('a question names the folder of the files only when they are all inside it', () => {
+  const cases: [name: string, change: () => Preview | undefined, inside: true | undefined][] = [
+    ['a file in .git', () => files('.git/config'), true],
+    ['a file with a second name', () => files('new.md', 'named-twice.md'), true],
+    ['a file outside', () => files('../outside/new.md'), undefined],
+    ['a file outside after one in .git', () => files('.git/config', '../outside/a'), undefined],
+    ['a move out', () => files(['notes/today.md', '../outside/new.md']), undefined],
+    ['files that are not known', () => undefined, undefined],
+  ];
+  for (const [name, change, inside] of cases) {
+    test(name, async () => {
+      const { question } = await host()(change());
+      expect(question).toMatchObject({ cwd: folder });
+      expect(question?.insideFolder).toBe(inside);
+    });
+  }
+
+  test('extra write access to another folder', async () => {
+    const outside = join(root, 'outside');
+    const { question } = await host()(files('new.md'), { grantRoot: outside });
+    expect(question).toMatchObject({ cwd: outside });
+    expect(question?.insideFolder).toBeUndefined();
+  });
+});
+
 test('a question about a move carries both ends to the person and to what the host keeps', async () => {
   const outside = join(root, 'outside', 'moved.md');
   const { question, checkpoints } = await host()(files(['notes/today.md', outside]));
@@ -360,6 +414,41 @@ describe('commands and file changes', () => {
     expect(await change(files('new.md'), { grantRoot: folder })).toMatchObject(askedAbout);
     expect(await change(files('new.md'), { chat: 'chat-2' })).toMatchObject(askedAbout);
     expect(await host(both)(files('new.md'))).toMatchObject(askedAbout);
+  });
+
+  test('a run outside a chat is not offered the rest of the chat', async () => {
+    const { question } = await host(both)(files('new.md'), { chat: null });
+    expect(question).toBeDefined();
+    expect(question?.rememberScope).toBeUndefined();
+  });
+
+  test('a remembered answer is neither used nor offered while the host says it does not count', async () => {
+    const change = host(both);
+    await change(files('first.md'), { remember: true });
+    for (const mayRemember of [
+      async () => false,
+      async () => {
+        throw new Error('The host cannot tell.');
+      },
+    ]) {
+      const { question } = await change(files('second.md'), { mayRemember });
+      expect(question).toBeDefined();
+      expect(question?.rememberScope).toBeUndefined();
+    }
+    expect(await change(files('third.md'), { mayRemember: async () => true })).toMatchObject(
+      unasked,
+    );
+  });
+
+  test('a remembered answer ends when the folder leads somewhere else', async () => {
+    const directory = join(root, 'moving-link');
+    await symlink(folder, directory);
+    const change = host({ ...both, directory });
+    await change(files('first.md'), { remember: true });
+    expect(await change(files('second.md'))).toMatchObject(unasked);
+    await rm(directory);
+    await symlink(join(root, 'folder-beside'), directory);
+    expect(await change(files('third.md'))).toMatchObject(askedAbout);
   });
 
   test('a remembered answer lasts when the agent is resolved again, for its folder alone', async () => {
