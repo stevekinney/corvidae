@@ -939,6 +939,10 @@ const alices = await bureau.audit.query({}, { owner: 'api-key:alice' });
 console.log(first.records.length, next?.records.length, alices.records.length);
 ```
 
+The handler's JSON answer (never `jsonl`, and never `bureau.audit.query` in process) also carries `actedBy` beside each record that names an actor: `kind` is `self` (the reader), `person`, `service`, `agent` (an agent's run), `host` (the Bureau, its host or a plugin), `former` (the directory no longer has that owner) or `unknown` (a failed lookup, or an owner the directory answers nothing usable for). More kinds may be added, so a reader expects one it does not know and never takes it for the caller. A `person` or `service` carries the directory's `name` only for a reader with `workspace:manage`, who alone is told more of another person than `unknown`; an `agent` carries its identifier only for a caller who may name that agent. A home with one person, and a Bureau with no workspace, send no `actedBy` for the person's own records.
+
+`actedBy` says who the record's `principal` is. A host that records its own act under the responsible person, as Interborough does for `worker.refused` and `worker.rotated`, gets that person there, and a reader words such a record by its type.
+
 The raw, unredacted trail is `bureau.internals.auditTrail`:
 
 ```typescript

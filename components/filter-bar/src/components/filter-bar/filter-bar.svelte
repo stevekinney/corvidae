@@ -935,7 +935,13 @@
      charge-card"). A filter no facet owns, and an applied facet that lives only in the Filter menu
      (`menuOnly`), are drawn this way. -->
 {#snippet appliedChip(filter: AppliedFilter)}
-  {const summary = $derived(appliedValues(filter).join(', '))}
+  <!-- The words the facet itself reads, so a chip never shows an option's value. -->
+  {const summary = $derived.by(() => {
+    const facet = facets.find((candidate) => candidate.key === filter.key);
+    return facet?.type === 'select' || facet?.type === 'choice'
+      ? facetSummary(facet)
+      : appliedValues(filter).join(', ');
+  })}
   <span
     class="cinder-filter-bar__chip"
     data-cinder-applied=""

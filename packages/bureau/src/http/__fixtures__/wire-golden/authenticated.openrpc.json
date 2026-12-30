@@ -38976,7 +38976,7 @@
       }
     },
     {
-      "description": "Returns audit records, oldest first (or newest first with `order: 'newest'`), as metadata only: `timestamp`, `type`, `resource` (what the record is about), `principal` (the actor), and a few scalar fields in `detail`. No record carries a secret, transcript, tool argument, tool result, or memory content. A caller sees the records about the resources it owns; a caller holding `bureau.audit:read` sees every record, and a record about a resource with no owner is read only through that scope. `runId` narrows to one resource, `type` to one kind, `types` to any of several kinds, `principal` to one actor, and `since` and `until` to a time range (both ends inclusive). `format: 'jsonl'` returns the page as JSON Lines in `body` (one record per line, with the same redaction) instead of `records`, for export. `includeTotal: true` also returns `total`, how many records match and the caller may see. Pages with `limit` (1 to 100, default 50) and `cursor`; `nextCursor` is `null` on the last page, and a page is filled from the records the caller may see, so a cursor advances across any number of records it may not.",
+      "description": "Returns audit records, oldest first (or newest first with `order: 'newest'`), as metadata only: `timestamp`, `type`, `resource` (what the record is about), `principal` (the actor), and a few scalar fields in `detail`. No record carries a secret, transcript, tool argument, tool result, or memory content. A record that names an actor also carries `actedBy`, who that actor is to the caller; `jsonl` does not. Its `kind` is `self` (the caller), `person` (another member), `service` (a service credential), `agent` (an agent’s run), `host` (the Bureau, its host or a plugin), `former` (an owner the directory no longer has) or `unknown` (anyone else, a failed lookup included). More kinds may be added: a reader has to expect a kind it does not know, and never take it for the caller. A `person` or `service` has a `name` only for a caller with `workspace:manage`, and an `agent` only for a caller who may name that agent. A home with one person, and a Bureau with no workspace, send no `actedBy` for the person’s own records. `actedBy` says who `principal` is: a host that records its own act under the responsible person, as Interborough does for `worker.refused` and `worker.rotated`, gets that person there, and a reader words such a record by its type. A caller sees the records about the resources it owns; a caller holding `bureau.audit:read` sees every record, and a record about a resource with no owner is read only through that scope. `runId` narrows to one resource, `type` to one kind, `types` to any of several kinds, `principal` to one actor, and `since` and `until` to a time range (both ends inclusive). `format: 'jsonl'` returns the page as JSON Lines in `body` (one record per line, with the same redaction) instead of `records`, for export. `includeTotal: true` also returns `total`, how many records match and the caller may see. Pages with `limit` (1 to 100, default 50) and `cursor`; `nextCursor` is `null` on the last page, and a page is filled from the records the caller may see, so a cursor advances across any number of records it may not.",
       "errors": [
         {
           "$ref": "#/components/errors/Unauthorized"
@@ -39130,6 +39130,23 @@
                   "items": {
                     "additionalProperties": false,
                     "properties": {
+                      "actedBy": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "description": "Who the actor is to the caller: `self` the caller; `person` another member; `service` a service credential; `agent` an agent’s run; `host` the Bureau, its host or a plugin; `former` an owner the directory no longer has; `unknown` anyone else, a failed lookup included. More kinds may be added, so a reader has to expect one it does not know, and never take it for the caller.",
+                            "type": "string"
+                          },
+                          "name": {
+                            "description": "For `person` and `service`, the directory’s display name, only to a caller with `workspace:manage`; for `agent`, the agent’s identifier, only to a caller who may name that agent.",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "type": "object"
+                      },
                       "detail": {
                         "anyOf": [
                           {

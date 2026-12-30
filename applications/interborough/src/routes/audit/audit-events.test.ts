@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { AuditRecord } from '~/src/lib/bureau-audit.ts';
 import type { BureauToolApproval } from '~/src/lib/bureau-reviews.ts';
 import {
+  actorChoicesOf,
   amountOf,
   callLabelOf,
   dayGroupOf,
@@ -19,6 +20,7 @@ import {
   type AuditLookups,
 } from './audit-events.ts';
 import { changedWords, detailOf } from './audit-facts.ts';
+import { createAuditPeople } from './audit-people.ts';
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -375,6 +377,168 @@ describe('narrowing the events', () => {
   });
 });
 
+describe('who did it, on a host with several people (COR-3681)', () => {
+  type ActedBy = NonNullable<AuditRecord['actedBy']>;
+
+  /** A removed key by `principal`, answered as `actedBy`. */
+  const removed = (sequence: number, principal: string, actedBy?: ActedBy) =>
+    record({
+      type: 'provider.disconnected',
+      sequence,
+      resource: 'provider:anthropic',
+      principal,
+      detail: { provider: 'anthropic' },
+      ...(actedBy === undefined ? {} : { actedBy }),
+    });
+
+  const RECORDS = [
+    removed(1, 'team:ada', { kind: 'self' }),
+    removed(2, 'team:grace', { kind: 'person', name: 'Grace Hopper' }),
+    removed(3, 'team:gone', { kind: 'former' }),
+    removed(4, 'team:broken', { kind: 'unknown' }),
+    removed(5, 'team:quiet', { kind: 'person' }),
+    removed(6, 'api-key:ci', { kind: 'service', name: 'Release bot' }),
+    removed(7, 'api-key:a2a', { kind: 'service' }),
+  ];
+
+  test('says You, the name, or the label, and titles the pane with it', () => {
+    const events = describeRecords(RECORDS, LOOKUPS);
+
+    expect(events.map((event) => event.actor.name)).toEqual([
+      'You',
+      'Grace Hopper',
+      'A former member',
+      'A member',
+      'A member',
+      'Release bot',
+      'An API key',
+    ]);
+    expect(events[1]?.title).toBe('Grace Hopper removed the Anthropic key');
+    // No owner string stands where a person reads.
+    for (const event of events) {
+      expect(`${event.actor.name} ${event.title} ${event.target}`).not.toMatch(/team:|api-key:/);
+    }
+  });
+
+  test('a record the Bureau says nothing about is the reader’s own, as on a host with one person', () => {
+    expect(describeRecords([removed(1, 'anonymous:local')], LOOKUPS)[0]?.actor.name).toBe('You');
+    expect(actorChoicesOf(describeRecords([removed(1, 'anonymous:local')], LOOKUPS), '')).toEqual([
+      { value: 'you', label: 'You' },
+      { value: 'agents', label: 'Agents' },
+      { value: 'interborough', label: 'Interborough' },
+    ]);
+  });
+
+  test('Who lists You, each named person, one entry per label, Agents and Interborough', () => {
+    const events = describeRecords(RECORDS, LOOKUPS);
+    const choices = actorChoicesOf(events, '');
+
+    expect(choices.map((choice) => choice.label)).toEqual([
+      'You',
+      'Grace Hopper',
+      'Release bot',
+      'A former member',
+      'A member',
+      'An API key',
+      'Agents',
+      'Interborough',
+    ]);
+    const counts = choices.map(({ value }) => narrowEvents(events, value, '').length);
+    expect(counts).toEqual([1, 1, 1, 1, 2, 1, 0, 0]);
+  });
+
+  test('two people with one name stay two entries, numbered the same in every order', () => {
+    const named = { kind: 'person', name: 'Sam Lee' } as const;
+    const records = [
+      removed(1, 'team:sam-b', named),
+      removed(2, 'team:sam-a', named),
+      removed(3, 'team:sam-b', named),
+    ];
+    for (const ordered of [records, records.toReversed()]) {
+      const events = describeRecords(ordered, LOOKUPS);
+      const choices = actorChoicesOf(events, '').slice(1, 3);
+      expect(choices.map((choice) => choice.label)).toEqual(['Sam Lee (1)', 'Sam Lee (2)']);
+      // A choice says its person by a token, never by the owner.
+      for (const { value } of choices) expect(value).toMatch(/^person:[0-9a-f]{16}$/);
+      expect(
+        narrowEvents(events, choices[1]!.value, '')
+          .map((event) => [event.record.sequence ?? 0, event.title] as const)
+          .toSorted(([left], [right]) => left - right),
+      ).toEqual([
+        [1, 'Sam Lee (2) removed the Anthropic key'],
+        [3, 'Sam Lee (2) removed the Anthropic key'],
+      ]);
+    }
+  });
+
+  test('a choice from the address stays listed when no event read so far is by it', () => {
+    expect(actorChoicesOf([], 'person:0a')[1]).toEqual({
+      value: 'person:0a',
+      label: 'Someone not in these events',
+    });
+    expect(actorChoicesOf([], 'person:0a', createAuditPeople(), true)[1]?.label).toBe('One person');
+    expect(actorChoicesOf([], 'former').map((choice) => choice.value)).toContain('former');
+  });
+
+  test('a visit keeps everyone it has named, and no number passes to another person', () => {
+    const people = createAuditPeople();
+    const named = { kind: 'person', name: 'Sam Lee' } as const;
+    const labels = (records: AuditRecord[]) =>
+      actorChoicesOf(describeRecords(records, LOOKUPS, people), '', people)
+        .filter(({ value }) => value.startsWith('person:'))
+        .map(({ label }) => label);
+
+    expect(labels([removed(1, 'team:sam-b', named)])).toEqual(['Sam Lee']);
+    // The one seen first stays first, though their owner string sorts last.
+    expect(labels([removed(2, 'team:sam-a', named)])).toEqual(['Sam Lee (1)', 'Sam Lee (2)']);
+    const [event] = describeRecords([removed(3, 'team:sam-b', named)], LOOKUPS, people);
+    expect(event?.actor.name).toBe('Sam Lee (1)');
+    // Nobody in the events listed now is forgotten.
+    expect(labels([])).toEqual(['Sam Lee (1)', 'Sam Lee (2)']);
+  });
+
+  // Every kind of actor the Bureau writes into a record, as a host that answers nothing of it
+  // leaves it and as the Bureau answers it.
+  test.each([
+    ['anonymous:local', undefined, 'You'],
+    ['agent-run:r1', undefined, 'An agent'],
+    ['run:r1', undefined, 'An agent'],
+    ['system:host', undefined, 'Interborough'],
+    ['plugin:notes', undefined, 'Interborough'],
+    ['governance:bureau.memory', undefined, 'Interborough'],
+    ['api-key:ci', undefined, 'An API key'],
+    ['team:grace', undefined, 'A member'],
+    ['something-new', undefined, 'A member'],
+    ['agent-run:r1', { kind: 'agent' }, 'An agent'],
+    ['run:r1', { kind: 'agent', name: 'tool-runner' }, 'Tool runner'],
+    ['system:host', { kind: 'host' }, 'Interborough'],
+    ['api-key:a2a', { kind: 'service' }, 'An API key'],
+    ['api-key:ci', { kind: 'service', name: 'Release bot' }, 'Release bot'],
+    ['team:ada', { kind: 'self' }, 'You'],
+    ['team:grace', { kind: 'person', name: 'Grace Hopper' }, 'Grace Hopper'],
+    ['team:quiet', { kind: 'person' }, 'A member'],
+    ['team:gone', { kind: 'former' }, 'A former member'],
+    ['anonymous:local', { kind: 'unknown' }, 'A member'],
+    ['team:later', { kind: 'a-kind-added-later' }, 'A member'],
+  ] as const)('reads a record by %s, answered as %o, as %s', (principal, actedBy, expected) => {
+    const [event] = describeRecords([removed(1, principal, actedBy)], LOOKUPS);
+
+    expect(event?.actor.name).toBe(expected);
+    // Where the row stands under Who; a named person or service stands under their own token.
+    const under = new Map<string, string>([
+      ['You', 'you'],
+      ['An agent', 'agents'],
+      ['Tool runner', 'agents'],
+      ['Interborough', 'interborough'],
+      ['An API key', 'api-key'],
+      ['A member', 'member'],
+      ['A former member', 'former'],
+    ]).get(expected);
+    if (under === undefined) expect(event?.actorFilter).toStartWith('person:');
+    else expect<string | undefined>(event?.actorFilter).toBe(under);
+  });
+});
+
 describe('what the page looks up', () => {
   test('asks for the chats, reviews, schedules and memories the events name, once each', () => {
     const requests = lookupRequestsFor([
@@ -471,7 +635,7 @@ describe('the pane’s facts', () => {
     const model = detailOf(event!, LOOKUPS, now);
     expect(model.facts.map((fact) => fact.term)).toEqual(['Provider', 'Effect']);
     expect(model.links).toEqual([{ label: 'Open Providers', href: '/settings/models' }]);
-    expect(model.whenLine).toMatch(/^Today at .*, from this browser$/);
+    expect(model.whenLine).toBe(whenOf(event!.at, now));
   });
 
   test('a decided call is Done, and a call whose review is gone reads as waiting', () => {
