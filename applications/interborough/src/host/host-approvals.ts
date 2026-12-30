@@ -36,6 +36,7 @@ type HostApprovalsDependencies = {
   readonly warn: ((message: string) => void) | undefined;
 };
 
+/** Who may answer an approval on this host, and the closing of those nobody may answer. */
 export type HostApprovals = {
   /** The Bureau's `approvalAuthority`. */
   readonly authority: ApprovalAuthority;
