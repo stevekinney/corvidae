@@ -24,14 +24,10 @@ afterEach(async () => {
 
 const HOUR = 60 * 60 * 1000;
 
-const workflow = (more: object = {}) => ({
-  trigger: { kind: 'manual' },
+const workflow = <More extends object>(more?: More, message = 'Write the digest') => ({
+  trigger: { kind: 'manual' as const },
   steps: [
-    {
-      kind: 'activity',
-      handler: 'agent',
-      input: { agent: 'personal', message: 'Write the digest' },
-    },
+    { kind: 'activity' as const, handler: 'agent' as const, input: { agent: 'personal', message } },
   ],
   ...more,
 });
@@ -336,12 +332,18 @@ describe('what an API key changed on a one-person install is the key’s', () =>
     const host = await opened();
     const { world } = host;
     const { workflows } = world.host().bureau;
-    await workflows!.create('saved', workflow({ name: 'saved' }) as never, {
+    const { hash } = await workflows!.create('saved', workflow({ name: 'saved' }), {
       actor: 'api-key:a2a',
     });
     await call(world, 'bureau.workflows.start', { id: 'saved' });
     expect(await refusals(host)).toEqual(['worker-not-only-yours']);
     expect(host.calls).toEqual([]);
+
+    const definition = workflow({}, 'Write another digest');
+    await call(world, 'bureau.workflows.update', { id: 'saved', expectedHash: hash, definition });
+    await call(world, 'bureau.workflows.start', { id: 'saved' });
+    expect(await refusals(host, 2)).toEqual(['worker-not-only-yours']);
+    expect(host.calls).toHaveLength(1);
   });
 });
 
