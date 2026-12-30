@@ -558,4 +558,52 @@ test.describe('personal worker enrollment, in every state', () => {
     await expect(dialog(page)).toHaveCount(0);
     await expect(opener).toBeFocused();
   });
+
+  test.describe('Open deployment, pressed while a Back is loading', () => {
+    const opened = /\/health\/workers\?tab=deployments&deployment=/;
+
+    /** Opens a deployment from a reloaded page and goes Back, whose data waits for `letGo`. */
+    async function backInProgress(page: Page) {
+      await openPairingState(page, pairingState('section-presence'));
+      const button = pairedSection(page).getByRole('button', { name: /^Open deployment/ });
+      await expect(button).toBeVisible();
+      await page.reload();
+      const here = page.url();
+      await button.press('Enter');
+      await expect(page).toHaveURL(opened);
+      // The host has no such deployment, whose card would take the focus from the button.
+      await pairedSection(page).getByRole('button', { name: 'Pair a Worker' }).focus();
+      const asked = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      await page.route(here, async (route) => {
+        asked.resolve();
+        await release.promise;
+        await route.fallback();
+      });
+      await page.goBack();
+      await asked.promise;
+      expect(page.url()).toBe(here);
+      return { button, here, letGo: release.resolve };
+    }
+
+    test('adds an entry, and one more Back returns to the page', async ({ page }) => {
+      const { button, here, letGo } = await backInProgress(page);
+      await button.press('Enter');
+      await expect(page).toHaveURL(opened);
+      letGo();
+      await page.goBack();
+      await expect(page).toHaveURL(here);
+      await expect(button).toBeVisible();
+    });
+
+    test('is not lost when the Back ends between the focus and the key', async ({ page }) => {
+      const { button, letGo } = await backInProgress(page);
+      await button.focus();
+      letGo();
+      // The tab the opened address named gives way once the page is at the address Back reached.
+      await expect(page.getByRole('tab', { name: 'Deployments', selected: true })).toHaveCount(0);
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(opened);
+    });
+  });
 });

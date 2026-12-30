@@ -35,15 +35,17 @@ export function bindNativeRouteState(
   const { navigation, registerNavigationHook } = state;
   if (navigation === undefined || registerNavigationHook === undefined)
     throw new Error('Native document navigation is unavailable');
-  const renderedKey = () => {
-    const { url, definition, params } = readLocation(state.page.payload, true);
+  const keyOf = (location: Parameters<typeof readLocation>[0], restoredFromDocument: boolean) => {
+    const { url, definition, params } = readLocation(location, restoredFromDocument);
     return identifierViewKey(
       url.pathname,
       definition === undefined ? null : { definition, params },
       url.searchParams,
     );
   };
+  const renderedKey = () => keyOf(state.page.payload, true);
   let generation = $state(0);
+  // The key of a page that was kept while the address went on to name another one.
   let retainedKey: string | undefined;
   let forced = false;
   const removeBefore = registerNavigationHook('before', (event) => {
@@ -51,7 +53,9 @@ export function bindNativeRouteState(
   });
   const removeAfter = registerNavigationHook('after', () => {
     if (state.shallow !== undefined) {
-      retainedKey ??= renderedKey();
+      // A kept page whose address changed only in its query is still that page, so coming back to
+      // it leaves it mounted, with the button a person is on.
+      if (keyOf(state.shallow, false) !== renderedKey()) retainedKey ??= renderedKey();
       return;
     }
     if (retainedKey !== undefined && retainedKey === renderedKey()) generation += 1;

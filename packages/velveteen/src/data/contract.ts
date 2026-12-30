@@ -156,6 +156,11 @@ export type NavigationProtocol = {
   goto(
     url: string | URL,
     options?: {
+      /**
+       * Replace the current history entry instead of adding one. While a Back or
+       * Forward is still loading, the browser has already left that entry, so this
+       * adds one after the entry it reached, unless the address is the same.
+       */
       replace?: boolean;
       invalidateAll?: boolean;
       noScroll?: boolean;

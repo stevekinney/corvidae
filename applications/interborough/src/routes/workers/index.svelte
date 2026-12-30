@@ -687,11 +687,13 @@
   function openDeployment(installationId: string): void {
     const deployment = personalDeployment(installationId);
     const search = new URLSearchParams({ tab: 'deployments', deployment }).toString();
+    const address = `/health/workers?${search}`;
     // Kept on this page, or the router would take the focus from the card as it finishes. Asked for
-    // again at the address it already has, it leaves Back nothing to step through.
-    router.navigate(`/health/workers?${search}`, {
+    // again at the address it already has, it leaves Back nothing to step through. The browser says
+    // which address that is: while a Back is loading, the router still has the one it left.
+    router.navigate(address, {
       keep: true,
-      replace: router.search.toString() === search,
+      replace: `${window.location.pathname}${window.location.search}` === address,
     });
     // The address may be the one that is open already, with Advanced closed since. It opens at
     // once, because a page that is still sliding open is too short to scroll to the card.

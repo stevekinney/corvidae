@@ -480,6 +480,206 @@ for (const mode of ["development", "production"] as const)
       expect(await page.locator("[data-page]").textContent()).toBe("fast");
     });
 
+    describe("while a Back or Forward is still loading", () => {
+      const chat = (id: string) => `/lifecycle-fixture/chat/${id}`;
+
+      /** A page whose entries are `ids`, at the last of them. */
+      async function visit(ids: string[]) {
+        page = await createPage(browser!);
+        await page.goto(new URL(chat(ids[0]!), runtime!.server.url).href);
+        await page.waitForFunction(() => Boolean(globalThis.lifecycle));
+        for (const id of ids.slice(1))
+          await page.evaluate(
+            (url) => globalThis.lifecycle.goto(url),
+            chat(id),
+          );
+        return page;
+      }
+      /** Goes back or forward to `id`, and answers once its data is asked for. */
+      async function hold(target: Page, step: -1 | 1, id: string) {
+        const asked = Promise.withResolvers<void>();
+        const release = Promise.withResolvers<void>();
+        await target.route(`**${chat(id)}`, async (route) => {
+          asked.resolve();
+          await release.promise;
+          await route.fallback();
+        });
+        await target.evaluate((by) => history.go(by), step);
+        await asked.promise;
+        return async () => {
+          release.resolve();
+          await target.unroute(`**${chat(id)}`);
+        };
+      }
+      /** The address, the page shown and the position in the history. */
+      const standing = (target: Page) =>
+        target.evaluate(() => ({
+          address: location.pathname + location.search,
+          shown: document.querySelector("[data-page]")?.textContent,
+          index: history.state.__velveteen.index,
+        }));
+      async function step(target: Page, by: -1 | 1, shown: string) {
+        await target.evaluate((distance) => history.go(distance), by);
+        await target.waitForFunction(
+          (id) => document.querySelector("[data-page]")?.textContent === id,
+          shown,
+        );
+      }
+
+      test("the next navigation wins, and the entry that was reached is kept", async () => {
+        runtime = await startNavigationLifecycleRuntime(mode);
+        browser = await chromium.launch({ headless: true });
+        const next = [
+          { options: { shallow: true }, address: chat("next") },
+          { options: { shallow: true, replace: true }, address: chat("next") },
+          { options: {}, address: chat("next") },
+          { options: { replace: true }, address: chat("next") },
+          { options: "link", address: chat("link") },
+        ] as const;
+        for (const direction of ["back", "forward"] as const)
+          for (const { options, address } of next) {
+            const target = await visit(["first", "second", "third"]);
+            const back = direction === "back";
+            if (!back) await step(target, -1, "second");
+            const left = back ? "third" : "second";
+            const reached = back ? "second" : "third";
+            const letGo = await hold(target, back ? -1 : 1, reached);
+            if (options === "link") {
+              await target.locator("#lifecycle-link").click();
+              await target.waitForFunction(
+                () =>
+                  document.querySelector("[data-page]")?.textContent === "link",
+              );
+            } else
+              await target.evaluate(
+                ([url, settings]) => globalThis.lifecycle.goto(url, settings),
+                [address, options] as const,
+              );
+            await letGo();
+            const shallow = options !== "link" && "shallow" in options;
+            const name = `${direction}, then ${JSON.stringify(options)}`;
+            expect({ name, ...(await standing(target)) }).toEqual({
+              name,
+              address,
+              shown: shallow ? left : address.split("/").at(-1)!,
+              index: back ? 2 : 3,
+            });
+            await step(target, -1, reached);
+            expect({ name, ...(await standing(target)) }).toEqual({
+              name,
+              address: chat(reached),
+              shown: reached,
+              index: back ? 1 : 2,
+            });
+            await target.close();
+          }
+      });
+
+      test("a replacement at the address that was reached adds no entry", async () => {
+        runtime = await startNavigationLifecycleRuntime(mode);
+        browser = await chromium.launch({ headless: true });
+        const target = await visit(["first", "second", "third"]);
+        const letGo = await hold(target, -1, "second");
+        await target.evaluate(
+          (url) =>
+            globalThis.lifecycle.goto(url, { shallow: true, replace: true }),
+          chat("second"),
+        );
+        await letGo();
+        expect(await standing(target)).toEqual({
+          address: chat("second"),
+          shown: "third",
+          index: 1,
+        });
+        await step(target, -1, "first");
+      });
+
+      test("another Back wins, and one that is canceled returns to where the browser was", async () => {
+        runtime = await startNavigationLifecycleRuntime(mode);
+        browser = await chromium.launch({ headless: true });
+        const again = await visit(["first", "second", "third"]);
+        let letGo = await hold(again, -1, "second");
+        await step(again, -1, "first");
+        await letGo();
+        expect(await standing(again)).toEqual({
+          address: chat("first"),
+          shown: "first",
+          index: 0,
+        });
+        await again.close();
+
+        const target = await visit(["first", "second", "third"]);
+        const canceledBack = async () => {
+          await target.evaluate(() => {
+            globalThis.lifecycleBlock = true;
+            globalThis.lifecyclePopCount = 0;
+            addEventListener("popstate", () => globalThis.lifecyclePopCount++);
+            history.back();
+          });
+          await target.waitForFunction(() => globalThis.lifecyclePopCount >= 2);
+          await target.evaluate(() => (globalThis.lifecycleBlock = false));
+        };
+        // Canceled while the first Back is loading, which goes on to finish.
+        letGo = await hold(target, -1, "second");
+        await canceledBack();
+        await letGo();
+        await target.waitForFunction(
+          () => document.querySelector("[data-page]")?.textContent === "second",
+        );
+        expect(await standing(target)).toEqual({
+          address: chat("second"),
+          shown: "second",
+          index: 1,
+        });
+
+        // Canceled after a shallow navigation took the place of a loading Back.
+        letGo = await hold(target, -1, "first");
+        await target.evaluate(
+          (url) => globalThis.lifecycle.goto(url, { shallow: true }),
+          chat("next"),
+        );
+        await letGo();
+        expect((await standing(target)).index).toBe(1);
+        await canceledBack();
+        expect(await standing(target)).toEqual({
+          address: chat("next"),
+          shown: "second",
+          index: 1,
+        });
+      });
+
+      test("the focus stays where a person moved it, and is reset otherwise", async () => {
+        runtime = await startNavigationLifecycleRuntime(mode);
+        browser = await chromium.launch({ headless: true });
+        const target = await visit(["same", "same?view=wide"]);
+        const field = target.locator("[data-dirty]");
+        const settled = () =>
+          target.waitForFunction(() =>
+            document
+              .querySelector("#lifecycle-pending")
+              ?.hasAttribute("hidden"),
+          );
+        let letGo = await hold(target, -1, "same");
+        await field.focus();
+        await letGo();
+        await settled();
+        await target.keyboard.type("typed");
+        expect(await field.inputValue()).toBe("typed");
+
+        await target.evaluate(
+          (url) => globalThis.lifecycle.goto(url),
+          chat("same?view=wide"),
+        );
+        await field.focus();
+        letGo = await hold(target, -1, "same");
+        await letGo();
+        await settled();
+        expect(
+          await target.evaluate(() => document.activeElement === document.body),
+        ).toBe(true);
+      });
+    });
+
     test("rejects keepView without replace before committing", async () => {
       runtime = await startNavigationLifecycleRuntime(mode);
       browser = await chromium.launch({ headless: true });

@@ -48,21 +48,36 @@ export function createHistory() {
   const positions = new Map<number, Position>();
   const save = () => positions.set(current.index, { x: scrollX, y: scrollY });
   addEventListener("scroll", save, { passive: true });
+  // The entry the browser is on. Back and Forward move it before their page has
+  // loaded, so until then it is not `current`, whose page is still shown.
+  let reached = current;
   let reverting = false;
   return {
     save,
     current: () => current,
     isRenderedView: (entry?: HistoryEntry) => entry?.view === renderedView,
+    /** Follows a Back or Forward, whose entry is `pop`; other navigations stay. */
+    follow(pop = reached) {
+      reached = pop;
+    },
+    traversing: () => reached !== current,
+    /**
+     * Whether a navigation asked to replace may. A Back or Forward that is still
+     * loading has left the entry that was meant, and replacing the one it reached
+     * would lose that entry, unless the address is the same.
+     */
+    replaces: (url: URL, asked = false) =>
+      asked && (reached === current || url.href === location.href),
     pop(value: unknown) {
       const target = read(value);
-      if (reverting && target?.index === current.index) {
+      if (reverting && target?.index === reached.index) {
         reverting = false;
         return null;
       }
       reverting = false;
       return (
         target ?? {
-          index: current.index,
+          index: reached.index,
           view: newHistoryKey(),
           entryKey: newHistoryKey(),
           lineage: newHistoryKey(),
@@ -70,9 +85,9 @@ export function createHistory() {
       );
     },
     revert(target: HistoryEntry) {
-      if (target.index !== current.index) {
+      if (target.index !== reached.index) {
         reverting = true;
-        history.go(current.index - target.index);
+        history.go(reached.index - target.index);
       }
     },
     commit(
@@ -87,15 +102,15 @@ export function createHistory() {
     ) {
       if (options.refresh) return;
       if (options.pop) {
-        current = options.pop;
+        current = reached = options.pop;
         renderedView = current.view;
         return;
       }
       const entry: HistoryEntry = {
-        index: current.index + (options.replace ? 0 : 1),
+        index: reached.index + (options.replace ? 0 : 1),
         view: options.renderedUrl ? renderedView : newHistoryKey(),
-        entryKey: options.replace ? current.entryKey : newHistoryKey(),
-        lineage: current.lineage,
+        entryKey: options.replace ? reached.entryKey : newHistoryKey(),
+        lineage: reached.lineage,
         renderedUrl: options.renderedUrl,
         state: options.state,
       };
@@ -104,7 +119,7 @@ export function createHistory() {
         "",
         url,
       );
-      current = entry;
+      current = reached = entry;
       renderedView = entry.view;
       if (!options.replace) {
         for (const index of positions.keys())
@@ -118,6 +133,8 @@ export function createHistory() {
         noScroll?: boolean;
         keepFocus?: boolean;
         refresh?: boolean;
+        /** What had the focus when the navigation began. */
+        focused?: Element | null;
       },
     ) {
       if (options.refresh) return;
@@ -141,7 +158,15 @@ export function createHistory() {
           else scrollTo({ left: 0, top: 0, behavior: "instant" });
         } else scrollTo({ left: 0, top: 0, behavior: "instant" });
       }
-      if (!options.keepFocus) {
+      // A person can move on while a Back or Forward loads. What they moved to
+      // keeps the focus, or their next key goes nowhere.
+      const { activeElement } = document;
+      const movedOn =
+        options.pop !== undefined &&
+        options.focused !== undefined &&
+        activeElement !== options.focused &&
+        activeElement !== document.body;
+      if (!options.keepFocus && !movedOn) {
         const old = document.body.getAttribute("tabindex");
         document.body.tabIndex = -1;
         document.body.focus({ preventScroll: true });
