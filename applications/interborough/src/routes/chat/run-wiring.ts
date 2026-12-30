@@ -337,6 +337,12 @@ export type ChatRunWiring = {
    * is forgotten: the next attach opens on the thread's snapshot.
    */
   history(threadId: string, signal?: AbortSignal): Promise<ConversationHistory | undefined>;
+  /**
+   * The ids of the thread's rows in the thread's own order, and nothing else: unlike `history`,
+   * it replaces no transcript, so it leaves the cursor and what the page says of the run alone.
+   * Rejects when the thread cannot be read.
+   */
+  storedIds(threadId: string, signal?: AbortSignal): Promise<readonly string[]>;
   /** Drops an attach that was opened and never read. */
   discardAttach(): Promise<void>;
   /**
@@ -1135,6 +1141,8 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
   /** The start the mount has not answered, so a retry of the same request is the same run. */
   let unanswered: { readonly fingerprint: string; readonly runId: string } | undefined;
   let attached: AsyncGenerator<unknown> | undefined;
+  /** The rows the page and the thread held when that stream was opened. */
+  let attachedOver: ReadonlySet<string> = new Set();
   /** Ends the read of the attached run, so that a Stop need not wait for the run's next event. */
   let attachedReader = new AbortController();
   let lastAttachCursor: string | undefined;
@@ -1673,7 +1681,14 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
 
   const transport: ChatSessionTransport = (request) => {
     refusal = undefined;
-    const attachedStream = attached;
+    const last = request.conversation.messages[request.conversation.ids.at(-1) ?? ''];
+    // A stream an attach opened and no turn read is for the turn that joins it. A message written
+    // since, which finds it left over, starts a run of its own: answered by that stream, it would
+    // never reach the Bureau.
+    const written = last?.role === 'user' && last.hidden !== true && !attachedOver.has(last.id);
+    const attachedStream = written ? undefined : attached;
+    // What was read and is not taken here is not on the page, so the next attach reads the snapshot.
+    if (attached !== undefined && attachedStream === undefined) lastAttachCursor = undefined;
     attached = undefined;
     // Only a start has a fetch of its own for a Stop to wait on; an attach reads a stream the page
     // opened earlier, whose run already has a name, so a Stop lets go of it at once.
@@ -1840,6 +1855,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       } else {
         restored = options.conversation();
       }
+      attachedOver = new Set([...options.conversation().ids, ...(restored?.ids ?? [])]);
       attached = (async function* () {
         try {
           for (const event of opened) {
@@ -1855,6 +1871,17 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
         }
       })();
       return restored;
+    },
+    async storedIds(threadId, signal) {
+      const messages = await getThreadMessages(threadId, {
+        fetch: send,
+        ...(signal === undefined ? {} : { signal }),
+      });
+      const snapshot = { type: 'MESSAGES_SNAPSHOT', messages };
+      if (!isMessagesSnapshot(snapshot)) {
+        throw new Error('The server answered with messages this page cannot read.');
+      }
+      return mergeAGUIMessages(createConversationHistory({ id: threadId }), snapshot.messages).ids;
     },
     async history(threadId, signal) {
       // An attach that resumed from the old cursor would keep this history and replay the run from

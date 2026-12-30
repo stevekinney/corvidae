@@ -692,10 +692,9 @@ export class ChatSessionState {
     if (unsent.length === 0 || this.#abort.signal.aborted) return;
     const historyToken = this.controller.captureHistoryToken();
     const historyGeneration = this.#historyGeneration;
-    void this.#wiring.history(this.sessionId, this.#abort.signal).then(
-      (history) => {
+    void this.#wiring.storedIds(this.sessionId, this.#abort.signal).then(
+      (ids) => {
         if (
-          history === undefined ||
           this.#abort.signal.aborted ||
           this.streaming ||
           this.attaching ||
@@ -703,7 +702,7 @@ export class ChatSessionState {
           this.#historyGeneration !== historyGeneration
         )
           return undefined;
-        this.controller.markFollowUpsStored(unsent, history.ids);
+        this.controller.markFollowUpsStored(unsent, ids);
         return undefined;
       },
       () => undefined,

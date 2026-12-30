@@ -713,6 +713,11 @@ const AROUND_A_READ: [string, string, string[]][] = [
     ['msg-0'],
   ],
   [
+    'a new message after a rejoin given up starts its own run, not the one left unread',
+    'step ~4, send ~3, drop ~1, hold starts ~3, rejoin by snapshot ~0, hold reads ~5, call ~4, step ~5, error ~0, lost msg-0 ~1, answer start ~3, answer start ~3, next ~8',
+    ['msg-0 failed', 'msg-9'],
+  ],
+  [
     'Remove on a follow-up the host never got takes it away',
     'send ~3, offline msg-0 ~3, remove msg-0 ~5',
     [],
