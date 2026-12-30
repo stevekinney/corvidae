@@ -94,6 +94,17 @@ describe('auditNoMatches', () => {
     );
   });
 
+  test('a person or a label narrowed to is named, and never by the owner string', () => {
+    const said = (actor: AuditDraft['actor'], name?: string) =>
+      auditNoMatches(draft({ actor, period: 'today' }), name).description;
+
+    expect(said('person:team:grace', 'Grace Hopper')).toStartWith('Nothing by Grace Hopper was');
+    expect(said('person:team:grace')).toStartWith('Nothing by this person was');
+    expect(said('former')).toStartWith('Nothing by a former member was');
+    expect(said('member')).toStartWith('Nothing by a member was');
+    expect(said('api-key')).toStartWith('Nothing by an API key was');
+  });
+
   test('a search names itself in the title and says how to search, whatever else is set', () => {
     expect(auditNoMatches(draft({ text: 'refund 9999' }))).toEqual({
       title: 'No events match “refund 9999”',

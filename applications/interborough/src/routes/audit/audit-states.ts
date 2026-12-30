@@ -8,7 +8,7 @@ import { HttpClientError } from '@lostgradient/weft/client';
 
 import { AUDIT_COPY } from '~/src/application/copy/audit.ts';
 import { classifyFault, isNetworkFailure } from '~/src/lib/faults.ts';
-import type { AuditDraft } from './audit-filter.ts';
+import { isPersonFilter, type AuditDraft } from './audit-filter.ts';
 
 /** A search title longer than this ends with an ellipsis, so a pasted paragraph is not a heading. */
 const SEARCH_TITLE_LENGTH = 80;
@@ -65,7 +65,7 @@ function searchTitleText(text: string): string {
  * Without one, the sentence says what was not recorded, in the words of the filters that are set:
  * "Nothing approved by you was recorded in the last 30 days. Try a longer period."
  */
-export function auditNoMatches(draft: AuditDraft): AuditNoMatches {
+export function auditNoMatches(draft: AuditDraft, personName?: string): AuditNoMatches {
   const copy = AUDIT_COPY.noMatches;
   if (draft.text.trim() !== '') {
     return {
@@ -76,7 +76,9 @@ export function auditNoMatches(draft: AuditDraft): AuditNoMatches {
   const subject = [
     copy.nothing,
     ...(draft.action === '' ? [] : [copy.actionWords[draft.action]]),
-    ...(draft.actor === '' ? [] : [copy.byActor[draft.actor]]),
+    ...(draft.actor === ''
+      ? []
+      : [isPersonFilter(draft.actor) ? copy.byPerson(personName) : copy.byActor[draft.actor]]),
     copy.wasRecorded[draft.period],
   ].join(' ');
   const suggestion =

@@ -17,11 +17,32 @@ import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
 import { scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
 import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
 
-/** Who the Who select narrows to; the empty string is anyone. */
-export const AUDIT_ACTORS = ['you', 'agents', 'interborough'] as const;
+/**
+ * Who the Who select narrows to; the empty string is anyone. A named person or service is
+ * `person:<owner>`, so two with one name stay apart.
+ */
+export type AuditActorFilter =
+  'you' | 'agents' | 'interborough' | AuditUnnamedActor | `person:${string}`;
 
-/** One of the actors the Who select offers. */
-export type AuditActorFilter = (typeof AUDIT_ACTORS)[number];
+/** The labels of those the directory gives no name, in the order the Who select lists them. */
+export const AUDIT_UNNAMED_ACTORS = ['former', 'member', 'api-key'] as const;
+
+/** One of the actors known only by a label. */
+export type AuditUnnamedActor = (typeof AUDIT_UNNAMED_ACTORS)[number];
+
+const PERSON_PREFIX = 'person:';
+
+/** Whether a Who choice is one named person or service. */
+export function isPersonFilter(actor: string): actor is `person:${string}` {
+  return actor.startsWith(PERSON_PREFIX) && actor.length > PERSON_PREFIX.length;
+}
+
+/** The choice an address's `actor` names, or anyone for a value the page does not offer. */
+function actorFilterOf(value: string | null): AuditActorFilter | '' {
+  if (value === null) return '';
+  if (isPersonFilter(value)) return value;
+  return oneOf(['you', 'agents', 'interborough', ...AUDIT_UNNAMED_ACTORS], value) ?? '';
+}
 
 /** How far back the Period select reaches. */
 export const AUDIT_PERIODS = ['today', '7d', '30d', '90d', 'all'] as const;
@@ -97,7 +118,7 @@ function oneOf<T extends string>(values: readonly T[], value: string | null): T 
 /** The draft an address holds; a value the page does not offer is the default. */
 export function draftFromSearch(search: URLSearchParams): AuditDraft {
   return {
-    actor: oneOf(AUDIT_ACTORS, search.get('actor')) ?? '',
+    actor: actorFilterOf(search.get('actor')),
     period: oneOf(AUDIT_PERIODS, search.get('period')) ?? DEFAULT_AUDIT_PERIOD,
     action: oneOf(AUDIT_ACTION_KINDS, search.get('action')) ?? '',
     text: search.get('q') ?? '',

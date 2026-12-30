@@ -24,7 +24,13 @@ import { AUDIT_EVENT_KINDS } from '~/src/lib/audit-event-types.ts';
 import type { AuditRecord } from '~/src/lib/bureau-audit.ts';
 import type { BureauToolApproval } from '~/src/lib/bureau-reviews.ts';
 import { providerDisplayName } from '~/src/routes/settings/models/format-model.ts';
-import { splitResource, type AuditActorFilter } from './audit-filter.ts';
+import {
+  AUDIT_UNNAMED_ACTORS,
+  isPersonFilter,
+  splitResource,
+  type AuditActorFilter,
+  type AuditUnnamedActor,
+} from './audit-filter.ts';
 
 /** What the page has looked up to word records; anything absent leaves a plainer sentence. */
 export interface AuditLookups {
@@ -64,9 +70,12 @@ export const NO_LOOKUPS: AuditLookups = {
 
 /** Who did it, as the table's Who column reads it. */
 export interface AuditActor {
-  /** `you` for a person at this host, `agent` for an agent, `host` for Interborough itself. */
-  readonly kind: 'you' | 'agent' | 'host';
-  /** The name to show: "You", "Tool runner" or "Interborough". */
+  /**
+   * `you` for the reader, `person` for another member or a service, `agent` for an agent, `host`
+   * for Interborough itself.
+   */
+  readonly kind: 'you' | 'person' | 'agent' | 'host';
+  /** The name to show: "You", "Ada Lovelace", "A member", "Tool runner" or "Interborough". */
   readonly name: string;
 }
 
@@ -78,6 +87,8 @@ export interface AuditEvent {
   /** When it happened, in epoch milliseconds. */
   readonly at: number;
   readonly actor: AuditActor;
+  /** What the Who select narrows to for this actor. */
+  readonly actorFilter: AuditActorFilter;
   /** What was done, as a sentence that starts with a verb: "Removed the Anthropic key". */
   readonly action: string;
   /** What it was done to, as one short line: "Anthropic provider". */
@@ -211,8 +222,46 @@ function toolTitle(record: AuditRecord, lookups: AuditLookups): string {
   return lookups.tools.get(name)?.title ?? humanizeIdentifier(name, { casing: 'sentence' });
 }
 
-/** Who did it: a person at this host, an agent, or Interborough. */
-export function actorOf(record: AuditRecord, lookups: AuditLookups): AuditActor {
+/** Who did it, and what the Who select narrows to for them. */
+type Attribution = Pick<AuditEvent, 'actor' | 'actorFilter'>;
+
+const byAnAgent = (name: string): Attribution => ({
+  actor: { kind: 'agent', name },
+  actorFilter: 'agents',
+});
+const BY_HOST: Attribution = {
+  actor: { kind: 'host', name: AUDIT_EVENT_COPY.host },
+  actorFilter: 'interborough',
+};
+const BY_YOU: Attribution = {
+  actor: { kind: 'you', name: AUDIT_EVENT_COPY.you },
+  actorFilter: 'you',
+};
+
+/** The label of someone the Bureau answered no name for. */
+function unnamed(label: AuditUnnamedActor): Attribution {
+  return { actor: { kind: 'person', name: AUDIT_COPY.actors[label] }, actorFilter: label };
+}
+
+/**
+ * The person or service behind a record's principal, as the Bureau answered it. A record it says
+ * nothing about is the reader's own: a host with one person has no other.
+ */
+function personOf(record: AuditRecord): Attribution {
+  const actedBy = record.actedBy;
+  if (actedBy === undefined || actedBy.kind === 'self') return BY_YOU;
+  if (actedBy.name !== undefined && record.principal !== null) {
+    return {
+      actor: { kind: 'person', name: actedBy.name },
+      actorFilter: `person:${record.principal}`,
+    };
+  }
+  if (actedBy.kind === 'former') return unnamed('former');
+  return unnamed(actedBy.kind === 'service' ? 'api-key' : 'member');
+}
+
+/** Who did it: the reader, another person or service, an agent, or Interborough. */
+function attributionOf(record: AuditRecord, lookups: AuditLookups): Attribution {
   const agent = text(record, 'agentName');
   const principal = record.principal;
   // A tool's records and a memory an agent wrote name no actor, or the run: the agent did it.
@@ -220,19 +269,15 @@ export function actorOf(record: AuditRecord, lookups: AuditLookups): AuditActor 
     agent !== undefined &&
     (record.type === 'tool.settled' ||
       (record.type === 'memory.corrected' && text(record, 'writer') === 'agent'));
-  if (byAgent) return { kind: 'agent', name: lookups.agentName(agent) };
+  if (byAgent) return byAnAgent(lookups.agentName(agent));
   // A Worker rotates its own key and the host refuses it: the record names whose Worker it is,
   // not who did this.
   const byHost = record.type === 'worker.rotated' || record.type === 'worker.refused';
-  if (byHost || principal?.startsWith('system:')) {
-    return { kind: 'host', name: AUDIT_EVENT_COPY.host };
-  }
+  if (byHost || principal?.startsWith('system:')) return BY_HOST;
   if (principal === null) {
-    return agent === undefined
-      ? { kind: 'host', name: AUDIT_EVENT_COPY.host }
-      : { kind: 'agent', name: lookups.agentName(agent) };
+    return agent === undefined ? BY_HOST : byAnAgent(lookups.agentName(agent));
   }
-  return { kind: 'you', name: AUDIT_EVENT_COPY.you };
+  return personOf(record);
 }
 
 /** What a record says was done and to what, before it is dressed as an event. */
@@ -508,13 +553,14 @@ export function describeRecord(
   if (kind === undefined) return undefined;
   const wording = wordingOf(record, lookups, newestRuns);
   if (wording === undefined) return undefined;
-  const actor = actorOf(record, lookups);
+  const { actor, actorFilter } = attributionOf(record, lookups);
   const at = Date.parse(record.timestamp);
   return {
     key: recordKey(record),
     record,
     at,
     actor,
+    actorFilter,
     action: wording.action,
     target: wording.target,
     title: wording.title ?? `${actor.name} ${lowerFirst(wording.action)}`,
@@ -546,14 +592,75 @@ export function describeRecords(
   lookups: AuditLookups,
 ): AuditEvent[] {
   const newestRuns = newestRunOfEachChat(records);
-  return records.flatMap((record) => {
-    const event = describeRecord(record, lookups, newestRuns);
-    return event === undefined ? [] : [event];
-  });
+  return tellApart(
+    records.flatMap((record) => {
+      const event = describeRecord(record, lookups, newestRuns);
+      return event === undefined ? [] : [event];
+    }),
+  );
 }
 
 /**
- * The events a Who choice and a search keep: the actor's kind, and the text anywhere in the actor,
+ * The events with a number after a name two of their actors share, in the order of their owner
+ * strings, so each keeps its number however the events are ordered.
+ */
+function tellApart(events: AuditEvent[]): AuditEvent[] {
+  const holders = new Map<string, Set<string>>();
+  for (const { actor, actorFilter } of events) {
+    if (!isPersonFilter(actorFilter)) continue;
+    holders.set(actor.name, (holders.get(actor.name) ?? new Set()).add(actorFilter));
+  }
+  return events.map((event) => {
+    const { actor, actorFilter } = event;
+    const shared = isPersonFilter(actorFilter) ? holders.get(actor.name) : undefined;
+    if (shared === undefined || shared.size < 2) return event;
+    const name = AUDIT_EVENT_COPY.namesake(
+      actor.name,
+      [...shared].toSorted().indexOf(actorFilter) + 1,
+    );
+    return {
+      ...event,
+      actor: { ...actor, name },
+      title: `${name} ${lowerFirst(event.action)}`,
+    };
+  });
+}
+
+/** A choice of the Who select. */
+export interface AuditActorChoice {
+  readonly value: AuditActorFilter;
+  readonly label: string;
+}
+
+/**
+ * The Who choices for the events read so far: the reader, each named person and service, each
+ * label of the unnamed that some event is by, agents and Interborough. `chosen`, the address's
+ * choice, stays listed when no event read so far is by it.
+ */
+export function actorChoicesOf(
+  events: readonly AuditEvent[],
+  chosen: AuditActorFilter | '',
+): AuditActorChoice[] {
+  const seen = new Map(events.map((event) => [event.actorFilter, event.actor.name]));
+  if (isPersonFilter(chosen) && !seen.has(chosen)) seen.set(chosen, AUDIT_COPY.actorUnseen);
+  const named = [...seen]
+    .flatMap(([value, label]) => (isPersonFilter(value) ? [{ value, label }] : []))
+    .toSorted((left, right) => left.label.localeCompare(right.label, 'en-US'));
+  const fixed = (value: Exclude<AuditActorFilter, `person:${string}`>): AuditActorChoice => ({
+    value,
+    label: AUDIT_COPY.actors[value],
+  });
+  return [
+    fixed('you'),
+    ...named,
+    ...AUDIT_UNNAMED_ACTORS.filter((label) => seen.has(label) || chosen === label).map(fixed),
+    fixed('agents'),
+    fixed('interborough'),
+  ];
+}
+
+/**
+ * The events a Who choice and a search keep: who did it, and the text anywhere in the actor,
  * the action or the target, whatever its case.
  */
 export function narrowEvents(
@@ -563,9 +670,7 @@ export function narrowEvents(
 ): AuditEvent[] {
   const wanted = query.trim().toLowerCase();
   return events.filter((event) => {
-    if (actor === 'you' && event.actor.kind !== 'you') return false;
-    if (actor === 'agents' && event.actor.kind !== 'agent') return false;
-    if (actor === 'interborough' && event.actor.kind !== 'host') return false;
+    if (actor !== '' && event.actorFilter !== actor) return false;
     return (
       wanted === '' ||
       `${event.actor.name} ${event.action} ${event.target}`.toLowerCase().includes(wanted)

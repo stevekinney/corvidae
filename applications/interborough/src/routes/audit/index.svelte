@@ -81,6 +81,7 @@
     toJsonLines,
   } from './audit-export.ts';
   import {
+    actorChoicesOf,
     clockOf,
     dayGroupOf,
     describeRecords,
@@ -90,12 +91,12 @@
     type AuditEvent,
   } from './audit-events.ts';
   import {
-    AUDIT_ACTORS,
     AUDIT_PERIODS,
     DEFAULT_AUDIT_PERIOD,
     draftFromSearch,
     filterOf,
     isNarrowed,
+    isPersonFilter,
     pathOf,
     type AuditDraft,
   } from './audit-filter.ts';
@@ -225,10 +226,9 @@
     void trail.fetchNextPage();
   });
 
-  const actorOptions = [
-    { value: '', label: copy.anyone },
-    ...AUDIT_ACTORS.map((actor) => ({ value: actor, label: copy.actors[actor] })),
-  ];
+  // Who did it is read from the records loaded so far, so the choices follow them.
+  const actorChoices = $derived(actorChoicesOf(allEvents, applied.actor));
+  const actorOptions = $derived([{ value: '', label: copy.anyone }, ...actorChoices]);
   const periodOptions = AUDIT_PERIODS.map((period) => ({
     value: period,
     label: copy.periods[period],
@@ -240,13 +240,13 @@
 
   // On a phone the three filters live in the Filter sheet. Each facet's own first row clears it:
   // Anyone, Any action, and the default period (the page's own 7 days).
-  const phoneFacets: FacetDefinition[] = [
+  const phoneFacets = $derived<FacetDefinition[]>([
     {
       type: 'select',
       key: 'actor',
       label: copy.actorLabel,
       placeholder: copy.anyone,
-      options: actorOptions.filter((option) => option.value !== ''),
+      options: actorChoices,
     },
     {
       type: 'select',
@@ -262,7 +262,7 @@
       placeholder: copy.anyAction,
       options: actionOptions.filter((option) => option.value !== ''),
     },
-  ];
+  ]);
   const phoneApplied = $derived<AppliedFilter[]>(
     [
       { key: 'actor', value: applied.actor, label: copy.actorLabel },
@@ -351,7 +351,14 @@
   const awaitingEmptiness = $derived(settledEmpty && anyEvent.isPending);
   const stopped = $derived(trail.isPending && loadStopped);
   const loading = $derived((trail.isPending && !loadStopped) || awaitingEmptiness);
-  const noMatches = $derived(auditNoMatches(applied));
+  const noMatches = $derived(
+    auditNoMatches(
+      applied,
+      isPersonFilter(applied.actor)
+        ? allEvents.find((event) => event.actorFilter === applied.actor)?.actor.name
+        : undefined,
+    ),
+  );
   // The filter row has nothing to filter while the log is empty, unread or failed.
   const showControls = $derived(!failedFirstLoad && !stopped && !logIsEmpty);
 

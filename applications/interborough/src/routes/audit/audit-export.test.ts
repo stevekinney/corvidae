@@ -74,6 +74,12 @@ describe('toJsonLines', () => {
     expect(toJsonLines([])).toBe('');
   });
 
+  // COR-3681: who acted is answered for the page, and a download holds what the trail holds.
+  test('writes each record without who acted, so no name leaves in a download', () => {
+    const answered = { ...record(1), actedBy: { kind: 'person' as const, name: 'Grace Hopper' } };
+    expect(toJsonLines([answered])).toBe(`${JSON.stringify(record(1))}\n`);
+  });
+
   test('keeps a newline inside a value on its own line, escaped', () => {
     const text = toJsonLines([{ ...record(1), type: 'a\nb' }]);
     expect(text.trimEnd().split('\n')).toHaveLength(1);

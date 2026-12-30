@@ -392,7 +392,7 @@ describe('the open event', () => {
     const detail = await findByTestId('audit-detail');
 
     expect(detail.querySelector('h3')?.textContent).toBe('You removed the Anthropic key');
-    expect(detail.textContent).toContain('from this browser');
+    expect(detail.textContent).not.toContain('from this browser');
     expect(detail.textContent).toContain('Anthropic');
     expect(detail.textContent).toContain(AUDIT_COPY.providerRemovedEffect);
     expect(rowsOf(container)[0]?.getAttribute('aria-current')).toBe('true');
@@ -1355,6 +1355,98 @@ describe('copying from the pane', () => {
     await waitFor(() => expect(written).toHaveLength(2));
     expect(JSON.parse(written[1] ?? '')).toMatchObject({ type: 'storage.key.deleted' });
     expect(await view.findByText(AUDIT_COPY.copiedAsJson)).not.toBeNull();
+  });
+});
+
+describe('who did it, on a host with several people (COR-3681)', () => {
+  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  afterEach(() => {
+    if (original) Object.defineProperty(navigator, 'clipboard', original);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  });
+
+  const removed = (
+    sequence: number,
+    principal: string,
+    actedBy: Record<string, string>,
+    provider = 'anthropic',
+  ) =>
+    record(sequence, sequence, {
+      type: 'provider.disconnected',
+      resource: `provider:${provider}`,
+      principal,
+      detail: { provider },
+      actedBy,
+    });
+
+  const SHARED: Page = {
+    records: [
+      removed(1, 'team:ada', { kind: 'self' }),
+      removed(2, 'team:sam-1', { kind: 'person', name: 'Sam Lee' }, 'openai'),
+      removed(3, 'team:sam-2', { kind: 'person', name: 'Sam Lee' }),
+      removed(4, 'team:gone', { kind: 'former' }),
+      removed(5, 'team:sam-1', { kind: 'person', name: 'Sam Lee' }),
+    ],
+    nextCursor: null,
+  };
+
+  const whoOf = (container: HTMLElement): string[] =>
+    rowsOf(container).map((row) => cellsOf(row)[1] ?? '');
+
+  test('Who offers each person, and choosing one of two with one name shows only theirs', async () => {
+    const view = open(SHARED);
+    await view.findAllByText('Sam Lee (1)');
+    expect(whoOf(view.container)).toEqual([
+      'You',
+      'Sam Lee (1)',
+      'Sam Lee (2)',
+      'A former member',
+      'Sam Lee (1)',
+    ]);
+    expect(view.container.textContent).not.toMatch(/team:/);
+
+    await fireEvent.click(view.getByLabelText(AUDIT_COPY.actorLabel));
+    expect(
+      (await within(document.body).findAllByRole('option')).map((option) =>
+        option.textContent?.trim(),
+      ),
+    ).toEqual([
+      'Anyone',
+      'You',
+      'Sam Lee (1)',
+      'Sam Lee (2)',
+      'A former member',
+      'Agents',
+      'Interborough',
+    ]);
+    await fireEvent.click(within(document.body).getByRole('option', { name: 'Sam Lee (1)' }));
+
+    await waitFor(() => expect(whoOf(view.container)).toEqual(['Sam Lee (1)', 'Sam Lee (1)']));
+    expect(new URLSearchParams(window.location.search).get('actor')).toBe('person:team:sam-1');
+  });
+
+  test('an address that names a person opens narrowed to them', async () => {
+    const view = open(SHARED, {}, { at: '/health/audit?actor=person%3Ateam%3Asam-2' });
+
+    await waitFor(() => expect(whoOf(view.container)).toEqual(['Sam Lee (2)']));
+    expect(view.getByLabelText(AUDIT_COPY.actorLabel).textContent).toContain('Sam Lee (2)');
+  });
+
+  test('Copy as JSON copies the record as the trail holds it, with no name', async () => {
+    render(ToastHost);
+    const written: string[] = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (text: string) => void written.push(text) },
+    });
+    const stored = removed(2, 'team:sam-1', { kind: 'person', name: 'Sam Lee' });
+    const view = open({ records: [stored], nextCursor: null });
+    await view.findByTestId('audit-detail');
+
+    await fireEvent.click(view.getByRole('button', { name: AUDIT_COPY.copyAsJson }));
+
+    const { actedBy: _actedBy, ...expected } = stored as Record<string, unknown>;
+    await waitFor(() => expect(written).toEqual([JSON.stringify(expected, null, 2)]));
   });
 });
 

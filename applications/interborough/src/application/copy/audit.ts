@@ -5,7 +5,16 @@ export const AUDIT_COPY = {
   actorLabel: 'Who',
   /** The Who select's first option: no narrowing by who did it. */
   anyone: 'Anyone',
-  actors: { you: 'You', agents: 'Agents', interborough: 'Interborough' },
+  actors: {
+    you: 'You',
+    agents: 'Agents',
+    interborough: 'Interborough',
+    former: 'A former member',
+    member: 'A member',
+    'api-key': 'An API key',
+  },
+  /** The Who choice of an address that names someone none of the events read so far is by. */
+  actorUnseen: 'Someone not in these events',
   periodLabel: 'Period',
   periods: {
     today: 'Today',
@@ -48,7 +57,6 @@ export const AUDIT_COPY = {
   /** The line under an event's title. `when` reads "Today at 10:45:12 AM". */
   whenLine: (when: string, context: string | null): string =>
     context === null ? when : `${when}, ${context}`,
-  fromThisBrowser: 'from this browser',
   inTheChat: (title: string): string => `in the chat “${title}”`,
   fact: {
     provider: 'Provider',
@@ -153,7 +161,15 @@ export const AUDIT_COPY = {
     clear: 'Clear filters',
     /** "Nothing", then the action and who when they are set, then when. */
     nothing: 'Nothing',
-    byActor: { you: 'by you', agents: 'by agents', interborough: 'by Interborough' },
+    byActor: {
+      you: 'by you',
+      agents: 'by agents',
+      interborough: 'by Interborough',
+      former: 'by a former member',
+      member: 'by a member',
+      'api-key': 'by an API key',
+    },
+    byPerson: (name: string | undefined): string => `by ${name ?? 'this person'}`,
     actionWords: {
       approved: 'approved',
       deleted: 'deleted',
@@ -211,6 +227,8 @@ export const AUDIT_EVENT_COPY = {
   /** The actor of what the host itself did or noticed. */
   host: 'Interborough',
   you: 'You',
+  /** Two people or services with one name, told apart by a number. */
+  namesake: (name: string, number: number): string => `${name} (${String(number)})`,
   serverStarted: 'Server started',
   serverStartedTarget: 'Interborough',
   /** The target of a start that recorded its version: "Interborough 2.4.1". */

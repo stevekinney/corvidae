@@ -332,9 +332,9 @@ test.describe('Health › Audit log on the sample world', () => {
     await expect(rows(page).first()).toHaveAttribute('aria-current', 'true');
 
     // 82m, 82n: the pane of the key removal, top to bottom, with its footer.
-    await expect(pane).toContainText(
-      /^You removed the Anthropic key\s*Today at 10:45:00\sAM, from this browser/,
-    );
+    await expect(pane).toContainText(/^You removed the Anthropic key\s*Today at 10:45:00\sAM/);
+    // No record says how its actor signed in, so the pane says nothing about it (COR-3681).
+    await expect(pane).not.toContainText('from this browser');
     // One flat list holds every fact, a row each, with no box around any of them.
     await expect(pane.getByTestId('audit-facts').locator('dl')).toHaveCount(1);
     const facts = pane.locator('.ib-audit-detail__fact');
@@ -522,7 +522,7 @@ test.describe('Health › Audit log on the sample world', () => {
 
     // 82p: the title, the line, and the rows Agent (a link), Version and Changed.
     await expect(pane.locator('h3')).toHaveText('You edited an agent');
-    await expect(pane).toContainText('Thu Oct 29 at 7:40:12\u00a0AM, from this browser');
+    await expect(pane).toContainText('Thu Oct 29 at 7:40:12\u00a0AM');
     const rows = pane.locator('.ib-audit-detail__fact');
     await expect(rows.nth(0)).toContainText('Agent');
     await expect(rows.nth(0).getByRole('link', { name: 'Tool runner' })).toHaveAttribute(
