@@ -811,9 +811,7 @@ for (const width of [375, 1280]) {
 
     await expect(stop).toBeHidden();
     await send('fail-command');
-    const failedCommand = transcript.getByRole('button', {
-      name: /^Failed to run missing-command/,
-    });
+    const failedCommand = toolStep(transcript, /Failed to run missing-command/);
     await expect(failedCommand.locator('[data-status=failed]')).toBeVisible();
     await expect(failedCommand).toHaveAccessibleName('Failed to run missing-command');
     await expect(transcript.getByText('Executable not found', { exact: true })).toBeVisible();
