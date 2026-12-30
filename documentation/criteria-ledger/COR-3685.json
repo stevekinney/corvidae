@@ -1,39 +1,39 @@
 {
   "issue": "COR-3685",
   "branch": "steve/cor-3685-chat-tool-calls",
-  "checkedAt": "4f34d80818",
+  "checkedAt": "dfd50a34c6",
   "briefVersion": "b81249bfa236",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "unhydrated-chat-tool-calls.playwright.ts: red on main at c6aa3046ba (18 failed, 3 passed, three engines, exit 1); 62 passed, 4 skipped at 4f34d80818, exit 0."
+      "evidence": "unhydrated-chat-tool-calls.playwright.ts: red on main at c6aa3046ba (18 failed, 3 passed, exit 1); 74 passed, 4 skipped at dfd50a34c6, exit 0."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "Same spec, through-hydration cases at three widths in three engines, exit 0 at 4f34d80818."
+      "evidence": "Same spec, through-hydration cases at three widths in three engines, exit 0 at dfd50a34c6."
     },
     {
       "id": "AC3",
-      "status": "needs-decision",
-      "evidence": "Spec arrival cases pass: the run stays open, and the rows move only by the header's own change of height (two lines to one, about 21px), which main's header also does. At the transcript's resting end the chat follows new calls, as on main."
+      "status": "met-on-branch",
+      "evidence": "Coordinator decided on review that following at the end of the chat stays as on main. Spec arrival cases pass at dfd50a34c6: the run stays open. One movement remains and was not named by that decision: a run's header going from two lines to one moves the rows below it about 21px, as main's header does."
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "Same spec, 'keeps a call that opens an inspector a button', exit 0 at 4f34d80818."
+      "evidence": "Same spec, 'keeps a call that opens an inspector a button'; focus stays on a row that becomes one. Exit 0 at dfd50a34c6."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "chat.meta.json exemption removed; components/core unhydrated-contract 521 passed, exit 0 at 89ab0e170e."
+      "evidence": "chat.meta.json exemption removed; core unhydrated-contract 521 passed and examples contract 29 pass, exit 0 at dfd50a34c6."
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "Trigger sizes identical to main at 320, 390 and 1280; chat browser suite 756 passed at fb15dea842; Interborough chat specs pass with row lookups updated. One difference: opening a repeated call's list moves the pressed row 745px on main and not at all here."
+      "evidence": "Chat browser suite 806 passed at 19b73b07cb, its 2 failures the new spec's own assertion, fixed at dfd50a34c6; Interborough turn spec 18 passed at 19b73b07cb; opening a call at the end shows its Input with the row kept on screen; trigger sizes identical to main at 320, 390 and 1280 at 4f34d80818."
     },
     {
       "id": "AC7",
