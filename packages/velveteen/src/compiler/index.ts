@@ -8,6 +8,7 @@ import {
 } from "svelte/compiler";
 import ts from "typescript";
 import remapping from "@jridgewell/remapping";
+import { writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { stableHotUpdate } from "./hot-update.ts";
 
@@ -185,7 +186,7 @@ async function composeSourceMaps(
       return map ?? null;
     });
     if (composesAny)
-      await Bun.write(
+      await writeFile(
         output.path,
         JSON.stringify({
           // Keeps what the composition does not model, such as Bun's debug identifier.
