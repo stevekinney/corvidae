@@ -628,6 +628,18 @@ test.describe('Health › Audit log on the sample world', () => {
     });
     expect(who.x).toBe(target.x);
     expect(who.x + who.width).toBeLessThanOrEqual(320);
+
+    // Chosen, the name wraps inside its chip beside a label that stays one word.
+    await chooseAuditFilter(page, 'Who', name);
+    const chips = page.locator('main .cinder-filter-bar__applied');
+    const { label, value, remove } = await readBoxes(page, {
+      label: chips.locator('.cinder-filter-bar__chip-label'),
+      value: chips.locator('.cinder-filter-bar__chip-value'),
+      remove: chips.locator('.cinder-filter-bar__chip-remove'),
+    });
+    expect(value.height).toBeGreaterThan(label.height * 2);
+    expect(label.width).toBeGreaterThan(label.height);
+    expect(remove.x + remove.width).toBeLessThanOrEqual(320);
   });
 
   test('at 1280, a long name wraps and leaves What and Target in the list (COR-3681)', async ({

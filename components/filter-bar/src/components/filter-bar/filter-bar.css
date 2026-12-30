@@ -133,7 +133,13 @@
 
   .cinder-filter-bar__applied .cinder-filter-bar__chip-trigger {
     min-inline-size: 0;
+    padding-block: var(--cinder-space-1);
     overflow-wrap: anywhere;
+  }
+
+  /* Only the value wraps: a label that shrinks beside a long one breaks into single letters. */
+  .cinder-filter-bar__applied .cinder-filter-bar__chip-label {
+    flex: none;
   }
 
   /* The Filter and search buttons are painted at the row's height too. A medium Button's own
