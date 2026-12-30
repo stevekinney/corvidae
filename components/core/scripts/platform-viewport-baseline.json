@@ -11,7 +11,7 @@
   },
   {
     "filePath": "src/components/dropdown/dropdown.css",
-    "query": "@media (width < 640px)",
+    "query": "@media (max-width: 639.98px)",
     "allowedCount": 1
   },
   {
