@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3686",
+  "branch": "steve/cinder-popover-and-speed-dial",
+  "checkedAt": "d35a05a74858b2f50cba9b6420061b997e1e58e3",
+  "briefVersion": "d9c8e0061520",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/unhydrated-speed-dial.playwright.ts in Chromium, Firefox and WebKit, JavaScript off: opens by each gesture, Tab and Escape, beside its trigger and in the viewport at 320 and 1280; failed on main"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-speed-dial.playwright.ts, \"<direction> opens by <gesture>, neither inert nor transparent\""
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-speed-dial.playwright.ts, the hydration group: left open where it is, reported once, no warning, focus kept"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "The existing tests in components/speed-dial and components/examples/src/components/speed-dial pass unchanged"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "unhydratedExemptions removed from speed-dial.meta.json; unhydrated-contract.playwright.ts passed"
+    },
+    {
+      "id": "AC6",
+      "status": "needs-decision",
+      "evidence": "README \"Without a script\" says a function-only action does nothing and points to a link or FloatingAction with href outside the dial; SpeedDial.Action types href as undefined"
+    }
+  ]
+}
