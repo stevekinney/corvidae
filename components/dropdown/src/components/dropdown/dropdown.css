@@ -387,6 +387,42 @@
     );
   }
 
+  /* Lucide icons state their size, so until the measurement an icon of 14 or 20 keeps its text in
+     place as one of 16 does (COR-3654). */
+  .cinder-dropdown-item__label:has(> svg[width='14']:first-child) + .cinder-dropdown-item__reason,
+  .cinder-dropdown-item__label:has(> .cinder-dropdown-item__check + svg[width='14'])
+    + .cinder-dropdown-item__reason,
+  .cinder-dropdown-group:has(
+      > .cinder-dropdown-item > .cinder-dropdown-item__check + svg[width='14']
+    )
+    > .cinder-dropdown-label,
+  .cinder-dropdown-group:has(
+      > .cinder-dropdown-item
+        > .cinder-dropdown-item__label
+        > .cinder-dropdown-item__check
+        + svg[width='14']
+    )
+    > .cinder-dropdown-label {
+    --_cinder-dropdown-icon-size: 14px;
+  }
+
+  .cinder-dropdown-item__label:has(> svg[width='20']:first-child) + .cinder-dropdown-item__reason,
+  .cinder-dropdown-item__label:has(> .cinder-dropdown-item__check + svg[width='20'])
+    + .cinder-dropdown-item__reason,
+  .cinder-dropdown-group:has(
+      > .cinder-dropdown-item > .cinder-dropdown-item__check + svg[width='20']
+    )
+    > .cinder-dropdown-label,
+  .cinder-dropdown-group:has(
+      > .cinder-dropdown-item
+        > .cinder-dropdown-item__label
+        > .cinder-dropdown-item__check
+        + svg[width='20']
+    )
+    > .cinder-dropdown-label {
+    --_cinder-dropdown-icon-size: 20px;
+  }
+
   /* Sticky-hover suppression on touch: wrap hover-only chrome so it doesn't
  * "stick" after tap. Placed before :active rules so press feedback wins on tap. */
   @media (hover: hover) {
@@ -409,7 +445,7 @@
   /* An open menu shows on its button before any script has set `aria-expanded` (COR-3654). A rule
      of its own, since a browser without `:popover-open` drops a whole selector list that names it,
      and after the hover rule, whose specificity it matches. */
-  .cinder-dropdown:has(> .cinder-dropdown-menu:popover-open) > .cinder-dropdown-trigger {
+  .cinder-dropdown:has(.cinder-dropdown-menu:popover-open) > .cinder-dropdown-trigger {
     background: var(--cinder-surface-pressed);
   }
 
@@ -910,12 +946,16 @@
  * The same sheet before any script, so a phone's menu is docked from the start and nothing moves
  * when the script arrives. The rules repeat the block above: a media query is all a stylesheet has,
  * and it knows the default `sheetBelow` only. The selectors are long enough to beat every placement
- * rule, which the served menu still carries.
+ * rule, which the served menu still carries. Only a popover docks: a legacy menu served open is a
+ * panel nothing closes without a script, so it stays at its button. The query is written as other
+ * sheets write it, since the build rounds `width < 640px` up to a width that matches 640.
  * ---------------------------------------- */
 
-  @media (width < 640px) {
-    .cinder-dropdown > .cinder-dropdown__menu.cinder-dropdown__menu[data-cinder-served='640px'],
-    .cinder-dropdown > .cinder-dropdown-menu.cinder-dropdown-menu[data-cinder-served='640px'] {
+  @media (max-width: 639.98px) {
+    .cinder-dropdown
+      .cinder-dropdown__menu.cinder-dropdown__menu[popover][data-cinder-served='640px'],
+    .cinder-dropdown
+      .cinder-dropdown-menu.cinder-dropdown-menu[popover][data-cinder-served='640px'] {
       position: fixed;
       position-try-fallbacks: none;
       inset: auto 0 0;
@@ -934,13 +974,13 @@
       translate: none;
     }
 
-    .cinder-dropdown__menu[data-cinder-served='640px']::backdrop,
-    .cinder-dropdown-menu[data-cinder-served='640px']::backdrop {
+    .cinder-dropdown__menu[popover][data-cinder-served='640px']::backdrop,
+    .cinder-dropdown-menu[popover][data-cinder-served='640px']::backdrop {
       background-color: var(--cinder-modal-backdrop, var(--cinder-overlay-backdrop));
     }
 
-    .cinder-dropdown__menu[data-cinder-served='640px']::before,
-    .cinder-dropdown-menu[data-cinder-served='640px']::before {
+    .cinder-dropdown__menu[popover][data-cinder-served='640px']::before,
+    .cinder-dropdown-menu[popover][data-cinder-served='640px']::before {
       content: '';
       display: block;
       position: sticky;
@@ -966,12 +1006,12 @@
         var(--cinder-surface-raised);
     }
 
-    .cinder-dropdown-menu[data-cinder-served='640px'] {
+    .cinder-dropdown-menu[popover][data-cinder-served='640px'] {
       --_cinder-dropdown-sheet-inset: var(--cinder-space-1);
     }
 
-    .cinder-dropdown__menu[data-cinder-served='640px'] .cinder-dropdown-item,
-    .cinder-dropdown-menu[data-cinder-served='640px'] .cinder-dropdown-item {
+    .cinder-dropdown__menu[popover][data-cinder-served='640px'] .cinder-dropdown-item,
+    .cinder-dropdown-menu[popover][data-cinder-served='640px'] .cinder-dropdown-item {
       min-block-size: var(--cinder-touch-target-min);
     }
   }

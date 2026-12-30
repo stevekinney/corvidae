@@ -37,7 +37,9 @@ On a page that is never hydrated, the compound form's menu is in the server HTML
 
 A served menu is placed by the stylesheet. At the default `sheetBelow`, `'640px'`, a narrower viewport docks it at the bottom from the start. The stylesheet cannot read another width, so there the served menu opens at its button, and one that is open when the script arrives docks only after it closes; with `sheetBelow={false}` it never docks. Where it is not docked it may also flip to the far corner, and it is at most `50vh - 3rem` tall, so that one side of its button always holds it, and scrolls; a long served menu is shorter than a scripted one.
 
-The legacy `trigger` snippet still needs a script: a button of your own has nothing that opens the menu. One that starts with `open` is served open, and its links work; if focus is inside it when the script arrives, it stays as served until it closes.
+An item's `disabledReason` and a group's label start beside the item's text before the script has measured it where the icon leads the item, is the item's own `<svg>`, and is 16px wide, or states a `width` of `14` or `20`, as a Lucide icon does with `size`. An icon of another size, one that comes last, or one wrapped in a `<span>` is placed when the script measures it, and the text then moves.
+
+The legacy `trigger` snippet still needs a script: a button of your own has nothing that opens the menu. One that starts with `open` is served open, and its links work; if focus is inside it when the script arrives, it stays as served until it closes. It is not a popover, so nothing closes it without a script and it never docks before one: on a phone it opens at its button, and docks when the script arrives.
 
 ## Props
 

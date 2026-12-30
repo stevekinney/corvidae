@@ -24,12 +24,6 @@ export type DropdownContext = {
    * anchoring to its trigger. Only Dropdown sets it (from its `sheetBelow`).
    */
   readonly sheet?: boolean | undefined;
-  /**
-   * Set until a script takes over the menu the server drew, to the `sheetBelow` width (`''` when
-   * it never docks). The menu carries it, and the stylesheet places a served menu by it. Only
-   * Dropdown sets it.
-   */
-  readonly servedSheetBelow?: string | undefined;
   close: () => void;
   focusTrigger: () => void;
 };

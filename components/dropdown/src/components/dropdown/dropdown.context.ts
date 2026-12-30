@@ -4,7 +4,16 @@ import type { DropdownContext } from './dropdown.types.ts';
 
 export type { DropdownContext };
 
-const [getDropdownContextStrict, setDropdownContext] = createContext<DropdownContext>();
+/** The context with what only `Dropdown` and its `Menu` share, kept out of the exported type. */
+type ProvidedDropdownContext = DropdownContext & {
+  /**
+   * Set until a script takes over the menu the server drew, to the `sheetBelow` width (`''` when
+   * it never docks). The menu carries it, and the stylesheet places a served menu by it.
+   */
+  readonly servedSheetBelow?: string | undefined;
+};
+
+const [getDropdownContextStrict, setDropdownContext] = createContext<ProvidedDropdownContext>();
 export { setDropdownContext };
 export const getDropdownContext = getDropdownContextStrict;
 
