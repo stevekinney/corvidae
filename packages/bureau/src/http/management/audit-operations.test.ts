@@ -5,6 +5,8 @@ import {
   type WorkspacePrivacyActor,
   workspaceAdministratorDirectory,
 } from '../workspace-privacy-fixtures.test-support.ts';
+import { principalFromApiKey } from '@lostgradient/backchannel';
+import { BUREAU_SCOPES } from '../bureau-scopes.ts';
 /**
  * COR-1482 — `bureau.audit.query` over a real Bureau and its handler: what an owner and an
  * operator see, that no record carries a secret, a transcript, a tool argument, or memory
@@ -725,4 +727,110 @@ it('workspace audit keeps execution records private and shares only redacted con
 
 it('the workspace operation inventory has six executed actor witnesses', () => {
   witnesses.verify();
+});
+
+describe('who acted, on a host with several people (COR-3681)', () => {
+  type ActedBy = { kind: string; name?: string };
+
+  /** The directory: two named administrators, a member, two services and someone without a name. */
+  const PEOPLE = {
+    ada: { owner: 'team:ada', actorKind: 'user', displayName: 'Ada Lovelace', manages: true },
+    grace: { owner: 'team:grace', actorKind: 'user', displayName: 'Grace Hopper', manages: true },
+    bob: { owner: 'team:bob', actorKind: 'user', displayName: 'Bob Kahn', manages: false },
+    quiet: { owner: 'team:quiet', actorKind: 'user', displayName: undefined, manages: true },
+    ci: { owner: 'api-key:ci', actorKind: 'service', displayName: 'Release bot', manages: false },
+    a2a: { owner: 'api-key:a2a', actorKind: 'service', displayName: undefined, manages: false },
+  } as const;
+  type Person = keyof typeof PEOPLE;
+
+  const isPerson = (subject: string): subject is Person => Object.hasOwn(PEOPLE, subject);
+
+  async function openShared() {
+    /** Each owner the directory was asked about. */
+    const lookups: string[] = [];
+    const membership = (subject: Person) => ({
+      version: 1 as const,
+      workspaceId: 'shared',
+      actorId: subject,
+      actorKind: PEOPLE[subject].actorKind,
+      owner: PEOPLE[subject].owner,
+      ...(PEOPLE[subject].displayName === undefined
+        ? {}
+        : { displayName: PEOPLE[subject].displayName }),
+      membershipRevision: 'revision-1',
+      capabilities: PEOPLE[subject].manages
+        ? ['workspace:use' as const, 'workspace:manage' as const]
+        : ['workspace:use' as const],
+    });
+    // `ada-key` is Ada's own key: another credential of the same owner.
+    const subjectOf = (credential: string | undefined) =>
+      credential === 'ada-key' ? 'ada' : (credential ?? '');
+    const workspace = {
+      workspaceId: 'shared',
+      resolveMembership: async ({ subject }: { subject?: string | undefined }) => {
+        const name = subjectOf(subject);
+        return isPerson(name) ? membership(name) : null;
+      },
+      resolveOwnerMembership: async (owner: string) => {
+        lookups.push(owner);
+        if (owner === 'team:broken') throw new Error(`no answer about ${owner}`);
+        const name = Object.keys(PEOPLE)
+          .filter(isPerson)
+          .find((candidate) => PEOPLE[candidate].owner === owner);
+        return name === undefined ? null : membership(name);
+      },
+    };
+    const opened = await openBureau({
+      authentication: {
+        resolveApiKeyPrincipal: async (key) =>
+          principalFromApiKey({ subject: key, scopes: [...BUREAU_SCOPES] }),
+      },
+      handlerOptions: { workspace },
+    });
+    cleanups.push(() => opened.dispose());
+
+    /** A change to shared configuration, which every administrator of the workspace reads. */
+    const changedBy = async (principal: string) => {
+      await opened.bureau.internals.auditTrail!.record({
+        runId: `provider:${principal}`,
+        type: 'provider.disconnected',
+        principal,
+        detail: { provider: 'anthropic' },
+      });
+    };
+    /** The answer to `reader`, as who acted by the record's principal. */
+    const read = async (reader: string, params: object = {}) => {
+      lookups.splice(0);
+      const answered = await rpc(
+        opened.handler,
+        'bureau.audit.query',
+        { types: ['provider.disconnected'], ...params },
+        reader,
+      );
+      expect(answered.error).toBeUndefined();
+      const records = answered.result!['records'] as Array<View & { actedBy?: ActedBy }>;
+      return {
+        records,
+        text: JSON.stringify(answered),
+        who: Object.fromEntries(records.map((record) => [record.principal, record.actedBy])),
+        lookups: [...lookups].toSorted(),
+      };
+    };
+    return { opened, changedBy, read };
+  }
+
+  it('lets each of two administrators read who made both changes', async () => {
+    const { changedBy, read } = await openShared();
+    await changedBy('team:ada');
+    await changedBy('team:grace');
+
+    expect((await read('ada')).who).toEqual({
+      'team:ada': { kind: 'self' },
+      'team:grace': { kind: 'person', name: 'Grace Hopper' },
+    });
+    expect((await read('grace')).who).toEqual({
+      'team:ada': { kind: 'person', name: 'Ada Lovelace' },
+      'team:grace': { kind: 'self' },
+    });
+  });
 });
