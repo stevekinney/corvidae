@@ -248,7 +248,7 @@
               <span class="cinder-tool-picker__group-name">{section.name}</span><span
                 class="cinder-tool-picker__group-count"
               >
-                {#if longList}{` ${groupSummary(section)}`}{:else}{`, ${groupSummary(section)}`}{/if}
+                {` ${groupSummary(section)}`}
               </span>
             </h3>
           {/if}
@@ -281,8 +281,7 @@
                     <span class="cinder-tool-picker__heading">
                       <span class="cinder-tool-picker__name">{item.label}</span>
                       {#if item.code}<code class="cinder-tool-picker__code">{item.code}</code>{/if}
-                      {#if item.suffix}<span class="cinder-tool-picker__suffix"
-                          >, {item.suffix}</span
+                      {#if item.suffix}<span class="cinder-tool-picker__suffix">{item.suffix}</span
                         >{/if}
                     </span>
                     {#if item.description}

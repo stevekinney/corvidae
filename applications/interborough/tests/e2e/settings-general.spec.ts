@@ -1529,7 +1529,7 @@ test.describe('Settings › General, the Embedder row', () => {
     await expect(picker(page)).toContainText('Ollama');
     await showPickerOpen(page);
 
-    await expect(optionLabelled(page, 'Text hashing, built in')).toBeVisible();
+    await expect(optionLabelled(page, 'Text hashing built in')).toBeVisible();
     const gemini = optionLabelled(page, 'Gemini');
     await expect(gemini).toHaveAttribute('aria-disabled', 'true');
     await expect(gemini.getByText('Needs setup', { exact: true })).toBeVisible();

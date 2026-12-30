@@ -17,7 +17,7 @@ What the Fields view draws:
 
 Fields formats only what the JSON says unambiguously: an ISO date reads "Oct 24, 2026", a boolean "Yes" or "No", null "None", an empty string "Empty". A number reads as stored; anything else (cents as dollars) comes from `formatValue`, keyed by path.
 
-The header counts top-level keys in words ("1 field", "3 fields"), adds the size only above 1 KB ("2 fields, 1.4 KB"), and a nested label carries its own count ("Parts, 3 items").
+The header counts top-level keys in words ("1 field", "3 fields"), adds the size only above 1 KB ("2 fields, 1.4 KB"), and a nested label carries its own count, muted and a space after it ("Parts", then "3 items").
 
 States, in the order they win over each other:
 
