@@ -204,6 +204,7 @@ export type AgentsOperationTypes = {
     };
     readonly faults:
       | 'Conflict'
+      | 'Forbidden'
       | 'InvalidParams'
       | 'NotFound'
       | 'StaleRevision'
@@ -242,7 +243,12 @@ export type AgentsOperationTypes = {
     };
     readonly output: SharedHashId_cce87f20;
     readonly faults:
-      'InvalidParams' | 'NotFound' | 'StaleRevision' | 'Unprocessable' | 'UnsupportedCapability';
+      | 'Forbidden'
+      | 'InvalidParams'
+      | 'NotFound'
+      | 'StaleRevision'
+      | 'Unprocessable'
+      | 'UnsupportedCapability';
   };
   'bureau.agents.disable': {
     readonly input: { readonly dryRun?: boolean; readonly id: string };
@@ -304,7 +310,7 @@ export type AgentsOperationTypes = {
       readonly id: string;
       readonly version: number | null;
     };
-    readonly faults: 'InvalidParams' | 'NotFound' | 'StaleRevision' | 'Unprocessable';
+    readonly faults: 'Forbidden' | 'InvalidParams' | 'NotFound' | 'StaleRevision' | 'Unprocessable';
   };
   'bureau.agents.references': {
     readonly input: { readonly agentName: string };
@@ -362,7 +368,12 @@ export type AgentsOperationTypes = {
       readonly revision: number | null;
     };
     readonly faults:
-      'InvalidParams' | 'NotFound' | 'StaleRevision' | 'Unprocessable' | 'UnsupportedCapability';
+      | 'Forbidden'
+      | 'InvalidParams'
+      | 'NotFound'
+      | 'StaleRevision'
+      | 'Unprocessable'
+      | 'UnsupportedCapability';
   };
   'bureau.guardrails.list': {
     readonly input: {};

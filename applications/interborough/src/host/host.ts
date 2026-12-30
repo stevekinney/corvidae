@@ -344,7 +344,7 @@ import {
   withoutListingOf,
   type ToolListingMemory,
 } from './tool-listing-memory.ts';
-import { agentToolUseOf } from './tool-source-agents.ts';
+import { agentToolUseOf, toolsNamedBy } from './tool-source-agents.ts';
 import { createToolSourceManager, type ToolSourceManager } from './tool-source-manager.ts';
 import { toolSourceRoutes } from './tool-source-routes.ts';
 import { TOOL_SOURCE_SECRET_PREFIX } from './tool-source-vault.ts';
@@ -1805,6 +1805,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       // The Bureau is built after the sources, so the agent files are read through `held`.
       agentToolUse: async () =>
         held.bureau === undefined ? [] : agentToolUseOf(held.bureau.agents)(),
+      namedTools: async () => (held.bureau === undefined ? [] : toolsNamedBy(held.bureau.agents)()),
       // A hosted administrator's browser can come back to the public origin alone.
       origin: () => hosted?.publicOrigin.origin ?? hostOrigin ?? `http://${LOOPBACK}:${startPort}`,
       warn: options.warn ?? ((message) => console.warn(message)),
@@ -1945,6 +1946,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       recoverableStartedApprovals,
       codexFileAgent: codex.resolveFileAgent,
       unsupportedTools: codex.unsupportedTools,
+      savedToolApprovals: () => toolSources.savedToolApprovals(),
       workspace,
       id: bungalow.workspaceId,
       chatSemanticEventExporter: options.chatSemanticEventExporter,

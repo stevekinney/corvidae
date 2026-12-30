@@ -1,6 +1,10 @@
 import type { WorkspaceIdentity } from '@lostgradient/backchannel';
 import { expect, test } from 'bun:test';
-import { createHostMutationContext, parseHostMutationInput } from './host-mutation-context.ts';
+import {
+  createHostMutationContext,
+  createLocalHostMutationContext,
+  parseHostMutationInput,
+} from './host-mutation-context.ts';
 
 const administrator: WorkspaceIdentity = {
   version: 1,
@@ -36,6 +40,21 @@ test('mutation context pins identity while allowing current membership revisions
     );
     expect(result).toBe('forbidden');
   }
+});
+
+test('a caller that does not say how it signed in may only make approvals stricter', async () => {
+  const input = { operationId: 'client-operation', expectedRevision: null };
+  const resolve = async () => administrator;
+  expect(createHostMutationContext(administrator, input, resolve).approvalChanges).toBe('stricter');
+  expect(createHostMutationContext(administrator, input, resolve, 'any').approvalChanges).toBe(
+    'any',
+  );
+  const home = {
+    workspaceId: 'workspace',
+    readConfiguration: async () => ({ text: undefined, revision: null }),
+  };
+  const local = await createLocalHostMutationContext(home);
+  expect(local.approvalChanges).toBe('any');
 });
 
 test('publication operation IDs are stable and scoped by resource and identity', () => {
