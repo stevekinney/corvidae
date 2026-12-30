@@ -1,14 +1,14 @@
 {
   "issue": "COR-3682",
   "branch": "steve/cor-3682-loosen-approvals",
-  "checkedAt": "99ae52ee577d32f02a661394314dc9c03126c116",
+  "checkedAt": "dde1e23506",
   "briefVersion": "4efb253ede13",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/http/management/approval-loosening-operations.test.ts, \"loosening an agent's approvals\": one block each for creating, updating, renaming with a definition, restoring a file agent and a code agent, a code agent's overrides and trying; \"a chat's permission mode\", with a durable log and in memory; \"keeps the refusal of a memberKey / serviceKey\". applications/interborough/src/host/tool-source-approvals.test.ts: saving a source, removing a source, settings per tool, each 403 with stored configuration unchanged, also for the retry of a prepared write. Each for an administrator's key and a connected app's token"
+      "evidence": "packages/bureau/src/http/management/approval-loosening-operations.test.ts, \"loosening an agent's approvals\": one block each for creating, updating, renaming with a definition, restoring a file agent and a code agent, a code agent's overrides and trying; \"a chat's permission mode\", with a durable log and in memory, and the receipt of a branch that one caller begins and another finishes;\"keeps the refusal of a memberKey / serviceKey\". applications/interborough/src/host/tool-source-approvals.test.ts: saving a source, removing a source, settings per tool, each 403 with stored configuration unchanged, also for the retry of a prepared write. Each for an administrator's key and a connected app's token"
     },
     {
       "id": "AC2",
