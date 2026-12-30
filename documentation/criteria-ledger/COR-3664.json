@@ -1,9 +1,9 @@
 {
   "issue": "COR-3664",
   "branch": "steve/cor-3664-approval-owner",
-  "checkedAt": "a5bca1ed5b70b1a165d076dee8cc54fe8655077b",
+  "checkedAt": "0d1500d15a67fe10aa0fffd76c3081f358be2a82",
   "briefVersion": "2cf455a624d3",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -92,8 +92,8 @@
     },
     {
       "id": "AC18",
-      "status": "needs-decision",
-      "evidence": "applications/interborough/src/routes/reviews/reviews-time-and-asker.test.ts and components/approval-card/src/components/approval-card/approval-card-detail.test.ts exit 0: 23 hours, 59 minutes, 12 seconds, the end while the page is open, and the address of one whose time is up, at 320 and 1280 px; a page that is open at the end reads the review once and says when it expired only if the Bureau says so, and never says so of one answered elsewhere, also while the page is offline; packages/bureau/src/review-expiry-read.test.ts exit 0: expired from the deadline with nothing written, not while a decision is in flight. Open: which readers take that answer"
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/reviews/reviews-time-and-asker.test.ts and components/approval-card/src/components/approval-card/approval-card-detail.test.ts exit 0: 23 hours, 59 minutes, 12 seconds, the end while the page is open, and the address of one whose time is up, at 320 and 1280 px; a page that is open at the end reads the review once and says when it expired only if the Bureau says so, and never says so of one answered elsewhere, also while the page is offline; packages/bureau/src/review-expiry-read.test.ts and applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: bureau.reviews.get reads an undecided approval as expired from its deadline, with nothing written, and the same deadline after the Bureau records it; 31-reviews.spec.ts exit 0: both through a real deadline in a browser"
     },
     {
       "id": "AC19",
