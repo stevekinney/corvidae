@@ -8,10 +8,12 @@
  *
  * Every schedule here is made through the host's REST API and removed after the file.
  */
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
 import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { PALETTE_COPY } from '~/src/application/copy/shell.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -38,6 +40,14 @@ async function createSchedule(request: APIRequestContext): Promise<void> {
     },
   });
   expect(response.status(), 'creating the schedule').toBe(201);
+}
+
+async function settleFrames(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    for (let count = 0; count < 4; count += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  });
 }
 
 test.beforeEach(async ({ request }) => {
@@ -256,3 +266,81 @@ test('an invalid custom cron field moves focus to it on Create, and nothing is m
   const body = (await listed.json()) as { items: Array<{ description?: string }> };
   expect(body.items.some((item) => item.description === 'Refused for its cron')).toBe(false);
 });
+
+// A page that changes under an overlay loses no focus: it stays on the body, where the router puts
+// it. With reduced motion an overlay is often gone too soon to show this.
+for (const motion of ['no-preference', 'reduce'] as const) {
+  for (const input of ['mouse', 'keyboard'] as const) {
+    for (const from of ['button', 'field'] as const) {
+      test(`a palette command chosen from a ${from} leaves the next page alone (${input}, ${motion})`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ reducedMotion: motion });
+        // The schedules list has no field, so that case starts on the agents list.
+        await page.goto(from === 'button' ? '/schedules' : '/agents');
+        const main = page.locator('main');
+        const origin =
+          from === 'button'
+            ? main.getByRole('button').first()
+            : main.getByRole('searchbox', { name: AGENTS_COPY.searchLabel });
+        await expect(origin).toBeVisible();
+        // The palette's key is registered once the shell's search button is drawn.
+        await expect(page.getByRole('button', { name: /^Search everything/ })).toBeVisible();
+        if (input === 'mouse') await origin.click();
+        else await origin.focus();
+        await page.keyboard.press('Control+k');
+        const palette = page.getByRole('dialog', { name: PALETTE_COPY.label });
+        await expect(palette).toBeVisible();
+        await page.keyboard.type('Hooks');
+        const command = palette.getByRole('option', { name: 'Go to Hooks', exact: true });
+        await expect(command).toBeVisible();
+        if (input === 'mouse') await command.click();
+        else await page.keyboard.press('Enter');
+
+        await expect(page).toHaveURL(/\/hooks$/);
+        await expect(palette).toBeHidden();
+        await settleFrames(page);
+        await expect(page.locator('body')).toBeFocused();
+      });
+    }
+
+    test(`deleting a schedule leaves the list alone (${input}, ${motion})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: motion });
+      await page.goto(`/schedules/${SCHEDULE_ID}`);
+      const activate = async (target: Locator): Promise<void> => {
+        if (input === 'mouse') return target.click();
+        await target.focus();
+        await page.keyboard.press('Enter');
+      };
+      await activate(page.locator('main').getByRole('button', { name: 'More actions' }));
+      await activate(page.getByRole('menuitem', { name: 'Delete schedule' }));
+      const dialog = page.getByRole('dialog', { name: `Delete ${DESCRIPTION}?` });
+      await activate(dialog.getByRole('button', { name: 'Delete schedule' }));
+
+      await expect(page).toHaveURL(/\/schedules$/);
+      await expect(dialog).toBeHidden();
+      await settleFrames(page);
+      await expect(page.locator('body')).toBeFocused();
+    });
+  }
+
+  test(`a page chosen in the phone's navigation drawer takes no focus (${motion})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await resizeAndSettle(page, { width: 390, height: 800 });
+    await page.goto('/schedules');
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    const views = page.getByRole('navigation', { name: 'Views' });
+    await views.getByRole('link', { name: /^Hooks/ }).click();
+
+    await expect(page).toHaveURL(/\/hooks$/);
+    await expect(views).toBeHidden();
+    await settleFrames(page);
+    const focused = await page.evaluate(
+      () => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName,
+    );
+    console.log(`navigation drawer left focus on ${String(focused)}`);
+    expect(await page.evaluate(() => document.activeElement?.closest('main') ?? null)).toBeNull();
+  });
+}

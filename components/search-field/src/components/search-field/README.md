@@ -16,6 +16,16 @@ Dedicated text input with a clear button and search icon for filtering or queryi
 
 `appearance` is forwarded to the inner Input: `"filled"` draws the inset fill inside the 1px `--cinder-control-border` edge, and a field with no `appearance` is filled under `data-density="comfortable"` and outlined otherwise.
 
+## Icon size
+
+Both icons, the magnifying glass and the clear glyph, are `1rem` at every `size`. A page that enlarges the field's text sets `--cinder-search-field-icon-size` on the field or any ancestor. The clear button is then at least 32px wide, so its 44px target never covers the text.
+
+```css
+.filters {
+  --cinder-search-field-icon-size: 1.5rem;
+}
+```
+
 ## Props
 
 <!-- generated:props:start -->

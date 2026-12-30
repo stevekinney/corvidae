@@ -126,6 +126,7 @@
     <div class="cinder-terminal__search">
       <Textarea
         id={searchId}
+        class="cinder-terminal__program-text"
         label="Search terminal output"
         rows={1}
         value={view.query}
@@ -179,6 +180,7 @@
     </div>
     <Textarea
       id={snapshotId}
+      class="cinder-terminal__program-text"
       label="Terminal output snapshot"
       value={shown.snapshot.text}
       readonly
