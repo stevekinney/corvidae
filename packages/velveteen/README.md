@@ -198,6 +198,24 @@ The option adds a browser graph analysis pass. Use it for features rendered on d
 
 `createApplication` and prerendering accept a `template` string for the HTML document. The first `%sveltekit.head%` in it becomes the rendered head and stylesheet links, and the first `%sveltekit.body%` becomes the application element and its scripts. Keep both. Without a `template`, the document sets `lang="en"`, a UTF-8 `charset` and a `width=device-width, initial-scale=1` viewport, so supply your own for another language.
 
+## Self-contained pages
+
+`buildInlinePage` from `@lostgradient/velveteen/build/inline-page` bundles a browser entry into one HTML document with its script and styles inline, such as the page of an MCP App, which a host shows under a policy that lets it load nothing.
+
+```ts
+import { buildInlinePage } from "@lostgradient/velveteen/build/inline-page";
+import { createSveltePlugin } from "@lostgradient/velveteen/compiler";
+
+const { html, contentDigest, inputs } = await buildInlinePage({
+  entry: new URL("./round-card.ts", import.meta.url).pathname,
+  title: "Round",
+  styles: "body { margin: 0; }",
+  plugins: [createSveltePlugin({ css: "external", hmr: false })],
+});
+```
+
+The entry mounts itself into `#root`. `contentDigest` is `sha256:` and the digest of `html`, and `inputs` lists every file the build read. The build fails when it makes more than one script or any other file, such as an imported image. The module imports no Svelte compiler, so pass one as a plugin when the entry imports a component.
+
 ## Page metadata
 
 Export `metadata` from `+layout.ts` and `+page.ts`, and Velveteen renders one title, description, canonical link, set of Open Graph tags and JSON-LD script for the page. It does the same after a client navigation. The root layout holds what every page shares:
