@@ -11,7 +11,7 @@ export type ToolPickerItem = {
    * not repeated anywhere else on the row.
    */
   code?: string;
-  /** Muted words after the identifier ("Skill"), drawn after a comma. */
+  /** Muted words after the identifier ("Skill"), drawn a space after the words before it. */
   suffix?: string;
   /** One line saying what the item does, under the name. */
   description?: string;
