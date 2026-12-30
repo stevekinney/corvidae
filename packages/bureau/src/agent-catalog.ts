@@ -57,6 +57,7 @@ import type { AgentDefinitionPin } from './agent-definition-pin';
 import {
   createAgentOverrideStore,
   hashAgentOverrides,
+  type AgentOverrides,
   type AgentOverrideStore,
 } from './agent-override-store';
 import { type CodeAgentOverrides, createCodeAgentOverrides } from './code-agent-overrides';
@@ -65,7 +66,22 @@ import {
   type DefinitionEditorStore,
   UNKNOWN_EDITOR,
 } from './definition-editor';
-import { effectiveCodeAgent, type EffectiveCodeAgentDeployment } from './code-agent-effective';
+import {
+  effectiveCodeAgent,
+  type EffectiveCodeAgentDeployment,
+  rebuildsToolbox,
+} from './code-agent-effective';
+import {
+  type ApprovalChanges,
+  assertApprovalChange,
+  copiedApprovals,
+  declaredDefaultLevel,
+  defaultLevels,
+  type SavedToolLevels,
+  type ToolDeclaration,
+  type ToolDefaults,
+} from './approval-loosening';
+import type { ToolApprovalMode } from './tool-approval';
 import type { AgentRevision, AgentSnapshotStore } from './agent-snapshot-store';
 import { ownerOrLocal } from './owner-of-record';
 import {
@@ -394,6 +410,8 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
       readonly referenceDocuments?: readonly AgentReferenceDocument[] | undefined;
       /** Who asks (COR-3421), recorded as the renamed agent's editor. */
       readonly actor?: string | undefined;
+      /** Which changes to approvals the `definition` may make, as `update` takes it. */
+      readonly approvalChanges?: ApprovalChanges | undefined;
     },
   ): Promise<AgentIdRenameRecord>;
   /**
@@ -413,6 +431,10 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
    * COR-2231 — the result names what the copy loses in `dropped`: for a code agent, each of
    * `generate`, `stopWhen`, `approvals`, `outputSchema` and `guardrails` the agent has and a file
    * cannot state. A copy of a file agent loses nothing, so its `dropped` is empty.
+   *
+   * With `approvalChanges` `stricter`, each tool of the copy asks as it does in the source or as it
+   * does by default, whichever is stricter. A code agent whose own toolbox holds approval rules
+   * cannot be compared, so its copy is refused with an `ApprovalLooseningError`.
    */
   duplicate: (
     id: string,
@@ -503,6 +525,7 @@ export interface CreateAgentCatalogOptions {
         definition?: AgentFileDefinitionInput,
         referenceDocuments?: readonly AgentReferenceDocument[],
         actor?: string,
+        approvalChanges?: ApprovalChanges,
       ) => Promise<AgentIdRenameRecord>)
     | undefined;
   /** Where the last editor of each agent revision is kept (COR-3421). */
@@ -555,6 +578,8 @@ export interface CreateAgentCatalogOptions {
    * until the plugin is enabled, instead of being refused with `unknown-tool`.
    */
   readonly unavailableTools?: readonly string[] | undefined;
+  /** The levels saved for the deployment's tools, as {@link BureauOptions.savedToolApprovals} says. */
+  readonly savedToolApprovals?: (() => Promise<SavedToolLevels>) | undefined;
   /**
    * COR-2009 — what applying a built-in agent's overrides to its runs needs from the deployment:
    * the model resolver, the tool catalog, the plugin guardrails, the approval secret and the
@@ -709,22 +734,33 @@ export function createAgentCatalog<D extends AgentDefinitions>(
     ]),
   );
 
+  const overrideStore =
+    options?.overrides ??
+    createAgentOverrideStore({
+      // COR-2009: a version is stamped on the Bureau's clock when the catalog has one.
+      nowISO: options?.codeAgentRuns?.runtime?.clock.nowISO ?? (() => new Date().toISOString()),
+    });
+  const defaultApprovals = async (): Promise<ToolDefaults> => {
+    const saved = await options?.savedToolApprovals?.();
+    return defaultLevels(options?.codeAgentRuns?.toolCatalog?.() ?? {}, saved);
+  };
   const overrides = createCodeAgentOverrides({
-    store:
-      options?.overrides ??
-      createAgentOverrideStore({
-        // COR-2009: a version is stamped on the Bureau's clock when the catalog has one.
-        nowISO: options?.codeAgentRuns?.runtime?.clock.nowISO ?? (() => new Date().toISOString()),
-      }),
+    store: overrideStore,
     codeAgents: new Map(
       entries.map(
         (entry) =>
           [
             entry.name,
-            { tools: codeToolNames(entry.agent), resolvesRuns: hasDefinitionResolver(entry.agent) },
+            {
+              tools: codeToolNames(entry.agent),
+              resolvesRuns: hasDefinitionResolver(entry.agent),
+              defaults: ownToolDefaults(entry.agent),
+              ownRules: holdsOwnApprovalRules(entry.agent),
+            },
           ] as const,
       ),
     ),
+    defaultApprovals,
     isUnavailable: (id) => unavailable.has(id),
     listsOtherAgent: (id) => (files?.list() ?? []).some((listing) => listing.id === id),
     toolNames: () => new Set((files?.tools() ?? []).map((tool) => tool.name)),
@@ -976,6 +1012,7 @@ export function createAgentCatalog<D extends AgentDefinitions>(
         renameOptions.definition,
         renameOptions.referenceDocuments,
         renameOptions.actor,
+        renameOptions.approvalChanges,
       );
     },
     duplicate: async (id, writeOptions) => {
@@ -994,7 +1031,17 @@ export function createAgentCatalog<D extends AgentDefinitions>(
         ]),
         version: pluginDetails.get(id)?.version,
       });
-      const written = await writer.create(id.slice(id.indexOf(':') + 1), definition, writeOptions);
+      let approvals: Readonly<Record<string, ToolApprovalMode>> = {};
+      if (writeOptions?.approvalChanges === 'stricter') {
+        const saved = await overrideStore.current(id);
+        const names = definition.tools ?? [];
+        approvals = approvalsOfCodeCopy(agent, names, saved.overrides, await defaultApprovals());
+      }
+      const written = await writer.create(
+        id.slice(id.indexOf(':') + 1),
+        Object.keys(approvals).length === 0 ? definition : { ...definition, approvals },
+        writeOptions,
+      );
       return { ...written, dropped };
     },
   };
@@ -1090,6 +1137,53 @@ function copyOfCodeAgent(
   return { definition, dropped: droppedBehaviorsOf(agent, descriptors, policy) };
 }
 
+/** Whether a code agent was made with a toolbox or permissions of its own, whose rules cannot be read. */
+function holdsOwnApprovalRules(agent: object): boolean {
+  return (agent as { readonly approvals?: unknown }).approvals === true;
+}
+
+/** The levels a code agent's own tools are enforced at by default, for each tool it describes. */
+function ownToolDefaults(agent: object): ReadonlyMap<string, ToolApprovalMode> {
+  const { toolCapabilities } = agent as { readonly toolCapabilities?: unknown };
+  if (!(toolCapabilities instanceof Map)) return new Map();
+  return new Map(
+    [...(toolCapabilities as ReadonlyMap<string, ToolDeclaration>)].map(([name, declaration]) => [
+      name,
+      declaredDefaultLevel(declaration),
+    ]),
+  );
+}
+
+/**
+ * What a copy of a plugin's code agent states so that no tool in it asks for less than it does in
+ * the agent, with its saved `overrides`, or by default. `names` are the copy's tools, in the order
+ * of the agent's own. An agent whose own rules are in force is refused: they cannot be compared.
+ */
+function approvalsOfCodeCopy(
+  agent: AnyRunnableAgent,
+  names: readonly string[],
+  overrides: AgentOverrides,
+  copyDefaults: ToolDefaults,
+): Readonly<Record<string, ToolApprovalMode>> {
+  const ruled = holdsOwnApprovalRules(agent) && !rebuildsToolbox(overrides);
+  assertApprovalChange('stricter', { unread: ruled ? 'own-toolbox' : undefined }, {});
+  const own = codeToolNames(agent);
+  const defaults = ownToolDefaults(agent);
+  const stated = new Map(Object.entries(overrides.approvals ?? {}));
+  return copiedApprovals(
+    names.map((name, index) => {
+      const source = own[index] ?? name;
+      return {
+        name,
+        entry: stated.get(source) ?? stated.get(name),
+        // Beside it stands the level the deployment has for the copy's tool, saved ones included.
+        sourceDefault: defaults.get(source) ?? copyDefaults.defaultOf(source),
+      };
+    }),
+    copyDefaults,
+  );
+}
+
 /**
  * COR-2231 — what a code agent has that a file cannot state: its own `generate` where it names no
  * model (a scripted or routed agent), and the stop condition, approval rules, output schema and
@@ -1104,13 +1198,12 @@ function droppedBehaviorsOf(
   const hasOwnGenerate = describeAgentModels(agent, descriptors, policy).default === null;
   const stated = agent as {
     readonly stopWhen?: unknown;
-    readonly approvals?: unknown;
     readonly guardrails?: unknown;
   };
   const has: Record<DroppedCodeAgentBehavior, boolean> = {
     generate: hasOwnGenerate,
     stopWhen: stated.stopWhen !== undefined,
-    approvals: stated.approvals === true,
+    approvals: holdsOwnApprovalRules(agent),
     outputSchema: agent.hasOutput,
     guardrails: stated.guardrails !== undefined,
   };

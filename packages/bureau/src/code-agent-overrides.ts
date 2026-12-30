@@ -33,7 +33,12 @@ import {
   refusedGuardrailConfigurations,
   unresolvedContributions,
 } from './agent-contributions';
-import { AgentFileError, type AgentFileIssue, agentGuardrailSelectionsSchema } from './agent-file';
+import {
+  AgentFileConflictError,
+  AgentFileError,
+  type AgentFileIssue,
+  agentGuardrailSelectionsSchema,
+} from './agent-file';
 import { resolveModelDescriptor } from './agent-file-catalog';
 import type { AgentFileSaveOptions } from './agent-file-writer';
 import {
@@ -45,8 +50,19 @@ import {
   agentOverridesSchema,
   hashAgentOverrides,
 } from './agent-override-store';
+import {
+  type ApprovalComparison,
+  agentToolLevels,
+  assertApprovalChange,
+  lostEntries,
+  type ToolDefaults,
+  toolStandings,
+  unversionedTool,
+} from './approval-loosening';
+import { rebuildsToolbox } from './code-agent-effective';
 import { modelPolicyDenialOf, type BureauModelPolicyOptions } from './model-policy';
 import { ownerOrLocal } from './owner-of-record';
+import type { ToolApprovalMode } from './tool-approval';
 
 /** The overrides of the code agents, as `bureau.agents.overrides` offers them. */
 export interface CodeAgentOverrides {
@@ -60,6 +76,11 @@ export interface CodeAgentOverrides {
    * `expectedHash`; `undefined` when `id` is not a code agent the catalog runs.
    */
   get(id: string): Promise<AgentOverrideState | undefined>;
+  /**
+   * The overrides saved for `id`, whether or not the catalog runs it: the agent of a disabled
+   * plugin has its overrides when the plugin is enabled again. Empty when none were saved.
+   */
+  saved(id: string): Promise<AgentOverrides>;
   /**
    * Saves `overrides` as the next version of code agent `id`, replacing every override in
    * force (a key left out is no longer overridden), if those still hash to `options.expectedHash`.
@@ -129,6 +150,69 @@ export interface CodeAgentOverrides {
   ): Promise<AgentOverrideWriteResult>;
 }
 
+/** A code agent as its overrides are checked against it. */
+interface OverridableAgent {
+  /** The tools it states itself. */
+  readonly tools: readonly string[];
+  /** Whether it has a definition resolver, which an override is applied through. */
+  readonly resolvesRuns: boolean;
+  /** The levels its own tools are enforced at by default; one left out cannot be read. */
+  readonly defaults?: ReadonlyMap<string, ToolApprovalMode> | undefined;
+  /** Whether its own toolbox holds approval rules, which cannot be read as levels. */
+  readonly ownRules?: boolean | undefined;
+}
+
+/**
+ * `after` as a caller who may not loosen approvals saves it over the overrides `before` of code agent
+ * `id`, or an `ApprovalLooseningError`. While neither set rebuilds the toolbox, the agent asks as it
+ * does on its own, unchanged. A set that does is read as levels; going from one to the agent's own
+ * toolbox, or away from one that holds rules, cannot be compared.
+ *
+ * A tool that `after` does not offer keeps the level `before` states for it, so it has that level
+ * when it is offered again.
+ */
+function stricterOverrides(
+  id: string,
+  agent: OverridableAgent,
+  before: AgentOverrides,
+  after: AgentOverrides,
+  defaults: ToolDefaults,
+): AgentOverrides {
+  const [rebuilt, rebuilds] = [rebuildsToolbox(before), rebuildsToolbox(after)];
+  if (!rebuilt && !rebuilds) return after;
+  const own = new Set(agent.tools);
+  // A plugin's agent names its plugin's tool `send`, which the deployment holds as `plugin:send`.
+  const plugin = id.slice(0, id.indexOf(':') + 1);
+  const deployedName = (tool: string) => (own.has(tool) ? `${plugin}${tool}` : tool);
+  const identityOf = (tool: string) => unversionedTool(deployedName(tool));
+  const comparison: ApprovalComparison = {
+    ...agentToolLevels({
+      tools: agent.tools,
+      declared: agent.defaults ?? new Map(),
+      deployment: defaults,
+      deployedName,
+    }),
+    identityOf,
+  };
+  const sideOf = (overrides: AgentOverrides, unread: boolean) => ({
+    tools: toolStandings(overrides.tools ?? agent.tools, overrides.approvals),
+    unread: unread ? 'own-toolbox' : undefined,
+  });
+  const held = sideOf(before, !rebuilt && agent.ownRules === true);
+  let next = after;
+  if (rebuilds) {
+    const offered = new Set((after.tools ?? agent.tools).map(identityOf));
+    const kept = Object.entries(lostEntries(held, sideOf(after, false), comparison)).filter(
+      ([tool]) => !offered.has(identityOf(tool)),
+    );
+    if (kept.length > 0) {
+      next = { ...after, approvals: { ...after.approvals, ...Object.fromEntries(kept) } };
+    }
+  }
+  assertApprovalChange('stricter', held, sideOf(next, !rebuilds), comparison);
+  return next;
+}
+
 /** What {@link createCodeAgentOverrides} reads from the catalog. */
 export interface CodeAgentOverridesOptions {
   /** Where the versions live. */
@@ -138,10 +222,12 @@ export interface CodeAgentOverridesOptions {
    * plugins. `tools` is what each names itself, and `resolvesRuns` whether it has a definition
    * resolver, without which an override has nothing to be applied to.
    */
-  readonly codeAgents: ReadonlyMap<
-    string,
-    { readonly tools: readonly string[]; readonly resolvesRuns: boolean }
-  >;
+  readonly codeAgents: ReadonlyMap<string, OverridableAgent>;
+  /**
+   * Reads the levels the deployment's tools are enforced at when nothing states one. Omitted, no
+   * level can be read.
+   */
+  readonly defaultApprovals?: (() => Promise<ToolDefaults>) | undefined;
   /** Whether `id` is the agent of a plugin that is not running, which the catalog lists `unavailable`. */
   readonly isUnavailable: (id: string) => boolean;
   /** Whether `id` names an agent the catalog lists as something other than a code agent. */
@@ -180,6 +266,7 @@ function checkTools(
   overrides: AgentOverrides,
   agentTools: readonly string[],
   held: ReadonlySet<string>,
+  kept: AgentOverrides['approvals'],
 ) {
   const own = new Set(agentTools);
   const missing = (overrides.tools ?? []).flatMap((name, index) =>
@@ -195,8 +282,10 @@ function checkTools(
     );
   }
   const allowed = new Set(overrides.tools ?? agentTools);
-  const strays = Object.keys(overrides.approvals ?? {}).flatMap((name) =>
-    allowed.has(name)
+  // An entry the overrides in force keep for a tool they do not offer is one a save may repeat.
+  const keptLevels = new Map(Object.entries(kept ?? {}));
+  const strays = Object.entries(overrides.approvals ?? {}).flatMap(([name, level]) =>
+    allowed.has(name) || keptLevels.get(name) === level
       ? []
       : [
           {
@@ -392,7 +481,7 @@ export function createCodeAgentOverrides(options: CodeAgentOverridesOptions): Co
     }
   }
 
-  function requireOverridable(id: string): { readonly tools: readonly string[] } {
+  function requireOverridable(id: string): OverridableAgent {
     const agent = codeAgents.get(id);
     if (agent !== undefined) {
       if (agent.resolvesRuns) return agent;
@@ -416,8 +505,8 @@ export function createCodeAgentOverrides(options: CodeAgentOverridesOptions): Co
     throw new AgentFileError('agent-file-not-found', `No agent is named "${id}".`);
   }
 
-  function check(id: string, overrides: AgentOverrides): AgentOverrides {
-    const agent = requireOverridable(id);
+  /** `overrides` parsed, before any await: the caller owns them. */
+  function parse(overrides: AgentOverrides): AgentOverrides {
     const parsed = agentOverridesSchema.safeParse(overrides);
     if (!parsed.success) {
       const issues = parsed.error.issues.map((issue) => ({
@@ -430,12 +519,20 @@ export function createCodeAgentOverrides(options: CodeAgentOverridesOptions): Co
         issues,
       });
     }
-    checkTools(parsed.data, agent.tools, options.toolNames());
-    checkModels(parsed.data, options.descriptors(), options.modelPolicy());
-    checkGuardrails(parsed.data, options.contributions);
-    checkInterceptors(parsed.data, options.contributions);
-    checkEscalations(parsed.data, options.contributions);
     return parsed.data;
+  }
+
+  /** Refuses overrides the deployment cannot apply; `kept` are entries they may repeat. */
+  function check(
+    agent: OverridableAgent,
+    overrides: AgentOverrides,
+    kept: AgentOverrides['approvals'],
+  ): void {
+    checkTools(overrides, agent.tools, options.toolNames(), kept);
+    checkModels(overrides, options.descriptors(), options.modelPolicy());
+    checkGuardrails(overrides, options.contributions);
+    checkInterceptors(overrides, options.contributions);
+    checkEscalations(overrides, options.contributions);
   }
 
   const saveOptionsOf = (
@@ -445,6 +542,30 @@ export function createCodeAgentOverrides(options: CodeAgentOverridesOptions): Co
     savedBy: ownerOrLocal(writeOptions.savedBy),
     owner: ownerOrLocal(undefined),
   });
+
+  /**
+   * What a save of `next` writes: `next`, or for a caller who may not loosen approvals what
+   * {@link stricterOverrides} answers. The overrides compared are the ones `expectedHash` names,
+   * which are the only ones the store then lets the save replace.
+   */
+  async function overridesToSave(
+    id: string,
+    next: AgentOverrides,
+    current: AgentOverrideState,
+    writeOptions: Pick<AgentFileSaveOptions, 'approvalChanges'> & { readonly expectedHash: string },
+  ): Promise<AgentOverrides> {
+    if (writeOptions.approvalChanges !== 'stricter') return next;
+    const agent = requireOverridable(id);
+    if (current.hash !== writeOptions.expectedHash) {
+      throw new AgentFileConflictError(
+        'agent-file-changed',
+        `The overrides of agent "${id}" changed since they were read.`,
+        current.hash,
+      );
+    }
+    const defaults = (await options.defaultApprovals?.()) ?? { defaultOf: () => undefined };
+    return stricterOverrides(id, agent, current.overrides, next, defaults);
+  }
 
   const editors =
     options.definitionEditors ??
@@ -470,6 +591,10 @@ export function createCodeAgentOverrides(options: CodeAgentOverridesOptions): Co
     isCodeAgent,
     async get(id) {
       return isCodeAgent(id) ? store.current(id) : undefined;
+    },
+    async saved(id) {
+      const { overrides } = await store.current(id);
+      return overrides;
     },
     async editorOf(id, version, hash) {
       if (!isCodeAgent(id)) return undefined;
@@ -503,28 +628,45 @@ export function createCodeAgentOverrides(options: CodeAgentOverridesOptions): Co
     async save(id, overrides, writeOptions) {
       // Read before the first await: the caller owns `writeOptions`.
       const saveOptions = saveOptionsOf(writeOptions);
-      const writer = { expectedHash: saveOptions.expectedHash, savedBy: writeOptions.savedBy };
-      const checked = check(id, overrides);
-      return writing(id, async () => ({
-        result: await savingWithEditor(id, writer, () => store.save(id, checked, saveOptions)),
-        overrides: checked,
-      }));
+      const { savedBy, approvalChanges } = writeOptions;
+      const writer = { expectedHash: saveOptions.expectedHash, savedBy, approvalChanges };
+      const agent = requireOverridable(id);
+      const parsed = parse(overrides);
+      return writing(id, async () => {
+        const current = await store.current(id);
+        check(agent, parsed, current.overrides.approvals);
+        const next = await overridesToSave(id, parsed, current, writer);
+        return {
+          result: await savingWithEditor(id, writer, () => store.save(id, next, saveOptions)),
+          overrides: next,
+        };
+      });
     },
     async versions(id) {
       return isCodeAgent(id) ? store.list(id) : [];
     },
     async restore(id, version, writeOptions) {
       const saveOptions = saveOptionsOf(writeOptions);
-      const writer = { expectedHash: saveOptions.expectedHash, savedBy: writeOptions.savedBy };
-      requireOverridable(id);
+      const { savedBy, approvalChanges } = writeOptions;
+      const writer = { expectedHash: saveOptions.expectedHash, savedBy, approvalChanges };
+      const agent = requireOverridable(id);
       const versions = await store.list(id);
-      const restored = versions.find((record) => record.version === version);
+      const restored = versions.find((record) => record.version === version)?.overrides;
       // Checked again: a tool or model a version named may have gone from the deployment since.
-      if (restored !== undefined) check(id, restored.overrides);
-      return writing(id, async () => ({
-        result: await savingWithEditor(id, writer, () => store.restore(id, version, saveOptions)),
-        overrides: restored?.overrides ?? {},
-      }));
+      if (restored !== undefined) check(agent, restored, restored.approvals);
+      return writing(id, async () => {
+        const next =
+          restored && (await overridesToSave(id, restored, await store.current(id), writer));
+        return {
+          result: await savingWithEditor(id, writer, () =>
+            // What is saved is the version, or the version with the levels it keeps.
+            next === undefined || next === restored
+              ? store.restore(id, version, saveOptions)
+              : store.save(id, next, saveOptions),
+          ),
+          overrides: next ?? {},
+        };
+      });
     },
     inForce(id) {
       return (isCodeAgent(id) ? inForce.get(id) : undefined) ?? {};

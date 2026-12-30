@@ -231,6 +231,26 @@ function stopMeasuring(panel: HTMLElement): void {
   measuring.delete(panel);
 }
 
+/**
+ * The tallest a panel's stylesheet lets it be, for a panel whose own `style` caps nothing.
+ *
+ * A computed `max-block-size` is only sometimes a length: a percentage, or `min()` or `calc()` with
+ * one in it, stays as written. For those the browser is asked instead: a panel given more height
+ * than any limit is as tall as its limit, and is put back before anything is painted or observed.
+ */
+function getStylesheetHeightLimit(panel: HTMLElement): number {
+  const written = getComputedStyle(panel).maxBlockSize;
+  // `fit-content`, `max-content` and `min-content` are the content's own height, which is no limit:
+  // written as a cap, a list filtered to one option would stay that short.
+  if (written === 'none' || written === '' || written.includes('content')) return Infinity;
+  if (/^[\d.]+px$/.test(written)) return Number.parseFloat(written);
+  const { blockSize } = panel.style;
+  panel.style.blockSize = '1000000px';
+  const limit = panel.offsetHeight;
+  panel.style.blockSize = blockSize;
+  return limit;
+}
+
 /** How many times a panel may change size under its new coordinates before `autoUpdate` takes over. */
 const SETTLING_ROUNDS = 12;
 
@@ -350,6 +370,18 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
     let generation = 0;
     let stopAutoUpdate: (() => void) | undefined;
     let boundaryResizeObserver: ResizeObserver | undefined;
+    // A list's panel is resized by the cap written here. An observer still delivering when that
+    // happens makes browsers report "ResizeObserver loop completed with undelivered
+    // notifications", which Floating UI's cannot help, so this one looks away until the next frame.
+    let listResizeObserver: ResizeObserver | undefined;
+    let observeAgainFrame = 0;
+    let observedSize = '';
+    const lookAwayFromPanel = () => {
+      if (!listResizeObserver) return;
+      listResizeObserver.unobserve(panel);
+      cancelAnimationFrame(observeAgainFrame);
+      observeAgainFrame = requestAnimationFrame(() => listResizeObserver?.observe(panel));
+    };
 
     void (async () => {
       const {
@@ -406,8 +438,7 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
                     const { scrollTop } = scroller;
                     // The inline cap outranks the stylesheet's own limit, so it has to keep to it.
                     panel.style.removeProperty('max-block-size');
-                    const limit = Number.parseFloat(getComputedStyle(panel).maxBlockSize);
-                    const room = Math.min(availableHeight, Number.isNaN(limit) ? Infinity : limit);
+                    const room = Math.min(availableHeight, getStylesheetHeightLimit(panel));
                     panel.style.maxBlockSize = 'none';
                     const holder = scroller === panel ? null : scroller.parentElement;
                     // Cleared first, so an earlier measure never holds this one open.
@@ -495,7 +526,21 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         positionReady = true;
       };
 
-      stopAutoUpdate = autoUpdate(anchor, panel, updatePosition);
+      if (fitsAvailableSpace && typeof ResizeObserver !== 'undefined') {
+        listResizeObserver = new ResizeObserver((entries) => {
+          const size = `${panel.offsetWidth}x${panel.offsetHeight}`;
+          // Observing the panel again reports it, changed or not.
+          if (size === observedSize && entries.every((entry) => entry.target === panel)) return;
+          observedSize = size;
+          lookAwayFromPanel();
+          void updatePosition();
+        });
+        if (anchor instanceof Element) listResizeObserver.observe(anchor);
+        listResizeObserver.observe(panel);
+        stopAutoUpdate = autoUpdate(anchor, panel, updatePosition, { elementResize: false });
+      } else {
+        stopAutoUpdate = autoUpdate(anchor, panel, updatePosition);
+      }
 
       if (
         boundary &&
@@ -522,6 +567,9 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
       cancelled = true;
       stopAutoUpdate?.();
       boundaryResizeObserver?.disconnect();
+      listResizeObserver?.disconnect();
+      listResizeObserver = undefined;
+      cancelAnimationFrame(observeAgainFrame);
       // Before anything else changes the style, so the measuring one is still recognised.
       stopMeasuring(panel);
       panel.style.removeProperty('max-block-size');

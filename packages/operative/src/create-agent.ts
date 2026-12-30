@@ -722,6 +722,14 @@ export interface StandaloneAgent<
   readonly toolNames: readonly string[];
 
   /**
+   * What each of {@link toolNames} declares about itself: the `metadata` and `tags` a host reads its
+   * capability and default approval from. Read-only description for a host that compares the agent's
+   * approvals with the levels its tools have by default. A name a supplied toolbox holds two tools
+   * under is left out, because the name alone does not say which one is meant.
+   */
+  readonly toolCapabilities: ReadonlyMap<string, Pick<ToolConfiguration, 'metadata' | 'tags'>>;
+
+  /**
    * Always `true`: a `createAgent` agent resolves its own guardrails and
    * honors `AgentRunContext.inheritedGuardrails`, so a host hands its policy
    * down rather than layering it on top (COR-1367).
@@ -1013,6 +1021,16 @@ export function createAgent(options: CreateAgentOptions): StandaloneAgent<unknow
       : [...new Set(providedToolbox.tools().map((tool) => tool.name))],
   );
 
+  const namedTools: readonly (readonly [string, Tool])[] =
+    providedToolbox === undefined
+      ? Object.entries(tools ?? {})
+      : providedToolbox.tools().map((tool) => [tool.name, tool] as const);
+  const toolCapabilities = new Map(
+    namedTools
+      .filter(([name], _index, all) => all.filter(([other]) => other === name).length === 1)
+      .map(([name, { metadata, tags }]) => [name, { metadata, tags }] as const),
+  );
+
   // Shared by `run()` and the AB-21 definition-resolution protocol below —
   // both need the exact same `RunOptions` bag; only what happens to it
   // (start an in-memory run vs. hand it to a durable engine) differs.
@@ -1211,6 +1229,7 @@ export function createAgent(options: CreateAgentOptions): StandaloneAgent<unknow
     // COR-1818 — omitted when undeclared or empty, matching `skills` above.
     ...(instructions === undefined || instructions === '' ? {} : { instructions }),
     toolNames,
+    toolCapabilities,
     [OPERATIVE_RESOLVES_GUARDRAILS]: true,
     run(input: AgentInput, context?: AgentRunContext): AgentRun<unknown, boolean> {
       // AB-241 review finding: `createActiveRun` derives `LivenessSnapshot.owner`
