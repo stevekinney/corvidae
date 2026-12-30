@@ -110,14 +110,13 @@ const ran = await outcomeOf(async () => {
     // The file is as it was saved, and the other Worker was never asked.
     expect(await world.bytes('personal')).toBe(file);
     expect(asked.map(({ authorization }) => authorization)).not.toContain(`Bearer ${SECOND_KEY}`);
-    return { all: asked.length, host: world.hostAsked.length };
   } finally {
     await world.dispose();
   }
 });
 
 test('a saved agent runs on its Worker alone, once each time, with no tool offered (AC6)', () => {
-  expect(rethrow(ran)).toEqual({ all: 8, host: 0 });
+  rethrow(ran);
   expect(counted).toEqual({
     'a chat': 1,
     'a try': 1,

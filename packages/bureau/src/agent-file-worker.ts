@@ -23,7 +23,7 @@ import { z } from 'zod';
 export const WORKER_PROVIDER = 'worker';
 
 /** Who pays for an agent on a Worker: an API key on that computer, or its account's plan. */
-export type AgentWorkerBilling = 'api-key' | 'plan';
+type AgentWorkerBilling = 'api-key' | 'plan';
 
 /** An agent file's `worker`: which paired Worker, and the payer it was saved with. */
 export interface AgentFileWorker {

@@ -30,14 +30,17 @@ import { join, relative } from 'node:path';
 import { startLoopbackListener } from '@lostgradient/chatgpt-sign-in/loopback-listener';
 
 import { answerEncryptionKeys } from './answer-encryption.ts';
+import { CHATGPT_CONNECTION_ID } from './chatgpt-plan.ts';
 import { createHomeCredentials } from './home-credentials.ts';
 import { startHost, type Host } from './host.ts';
 import {
   ACCOUNT,
   checkSeededHome,
   HOME_IDENTITY,
+  HOME_KEY,
   SAVED_MODEL,
   savedAgentFile,
+  sealedText,
   secretNameOf,
   SENTINELS,
   STORE_KEYS,

@@ -55,24 +55,16 @@ const KNOWN_ERROR_KINDS: ReadonlySet<string> = new Set(ERROR_KINDS);
 const IDENTIFIER = /^[A-Z][A-Z0-9_]{0,63}$/;
 
 /**
- * The members of `AgentWorkerErrorCode` (COR-3670), as a runtime list the type is checked against
- * below. They name a write or a start that a Worker can't take, and never which Worker.
+ * Every `AgentWorkerErrorCode` (COR-3670); a member this lacks fails to compile. They name a write
+ * or a start that a Worker can't take, and never which Worker.
  */
-const WORKER_ERROR_CODES = [
-  'worker-not-paired',
-  'worker-choice-not-offered',
-  'worker-setting-not-supported',
-] as const satisfies readonly AgentWorkerErrorCode[];
+const WORKER_ERROR_CODES: Readonly<Record<AgentWorkerErrorCode, true>> = {
+  'worker-not-paired': true,
+  'worker-choice-not-offered': true,
+  'worker-setting-not-supported': true,
+};
 
-/** Fails to compile when `AgentWorkerErrorCode` gains a member this list lacks. */
-export const WORKER_ERROR_CODES_ARE_EXHAUSTIVE: Exclude<
-  AgentWorkerErrorCode,
-  (typeof WORKER_ERROR_CODES)[number]
-> extends never
-  ? true
-  : never = true;
-
-const KNOWN_WORKER_ERROR_CODES: ReadonlySet<string> = new Set(WORKER_ERROR_CODES);
+const KNOWN_WORKER_ERROR_CODES: ReadonlySet<string> = new Set(Object.keys(WORKER_ERROR_CODES));
 
 /** The members of `FinishReason`, as a runtime list the type is checked against below. */
 const FINISH_REASONS = [
