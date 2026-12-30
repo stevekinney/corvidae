@@ -23,9 +23,9 @@ export type ComboboxOption<T extends string = string> = {
    */
   code?: string;
   /**
-   * Muted words on the label's own line, after a comma ("Chat with an agent, built in"). Use
-   * it for a fact that belongs beside the name; a sentence goes in `description`, and a short
-   * trailing value in `meta`.
+   * Muted words on the label's own line, a space after it: "Chat with an agent", then "built in".
+   * No comma is drawn; the option's accessible name keeps the pause. Use it for a fact that belongs
+   * beside the name; a sentence goes in `description`, and a short trailing value in `meta`.
    */
   suffix?: string;
   /**

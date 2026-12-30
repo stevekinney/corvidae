@@ -440,11 +440,11 @@
   const panelLabel = $derived(ariaLabel ?? sheetTitle);
 
   /**
-   * The accessible name of a `code` option: its whole label, then what the row adds, as the row
-   * reads. Its middle cut draws the label as two boxes, which an accessible name taken from the
-   * content would split in two.
+   * The accessible name of a `code` option or one with a `suffix`: its whole label, then what the
+   * row adds. A middle cut draws a code label as two boxes, which a name taken from the content
+   * would split in two; a suffix is drawn a space after the label, and the name keeps the pause.
    */
-  function codeOptionName(option: SelectOption<T>): string {
+  function optionName(option: SelectOption<T>): string {
     const words = [option.description, option.note].filter(
       (part): part is string => part !== undefined && part !== '',
     );
@@ -461,7 +461,7 @@
     role="option"
     class="cinder-_option-row cinder-select__option"
     aria-selected={selected}
-    aria-label={option.code ? codeOptionName(option) : undefined}
+    aria-label={option.code || option.suffix ? optionName(option) : undefined}
     aria-disabled={option.disabled || undefined}
     data-cinder-active={index === activeIndex || undefined}
     onmousedown={(event) => {
@@ -487,8 +487,8 @@
             truncate="middle"
             text={option.label}
             tabindex={-1}
-          />{:else}{option.label}{/if}{#if option.suffix}<span class="cinder-select__suffix"
-            >{`, ${option.suffix}`}</span
+          />{:else}{option.label}{/if}{#if option.suffix}{' '}<span class="cinder-select__suffix"
+            >{option.suffix}</span
           >{/if}</span
       >
       {#if option.description}
@@ -571,8 +571,8 @@
               truncate="middle"
               text={selectedOption.label}
               tabindex={-1}
-            />{:else}{selectedOption.label}{/if}{#if selectedOption.triggerSuffix}<span
-              class="cinder-select__suffix">{`, ${selectedOption.triggerSuffix}`}</span
+            />{:else}{selectedOption.label}{/if}{#if selectedOption.triggerSuffix}{' '}<span
+              class="cinder-select__suffix">{selectedOption.triggerSuffix}</span
             >{/if}</span
         >
       {:else if placeholder}

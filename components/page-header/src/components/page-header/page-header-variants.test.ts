@@ -411,10 +411,7 @@ describe('PageHeader hero (COR-2320)', () => {
 
   test('the accent and night bands draw a white focus ring for filled and outlined controls', () => {
     expect(stylesheet).toContain('--_cinder-hero-ring: oklch(100% 0 0);');
-    expect(stylesheet).toMatch(/--_cinder-focus-ring-shadow:[^;]*var\(--_cinder-hero-ring\);/);
-    expect(stylesheet).toMatch(
-      /--_cinder-focus-ring-filled-shadow:[^;]*var\(--_cinder-hero-ring\)\s*;/,
-    );
+    expect(stylesheet).toContain('--_cinder-focus-ring-color: var(--_cinder-hero-ring);');
     expect(stylesheet).toMatch(/--_cinder-button-ring: var\(--_cinder-hero-ring\);/);
   });
 
