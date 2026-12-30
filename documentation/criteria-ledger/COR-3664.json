@@ -3,7 +3,7 @@
   "branch": "steve/cor-3664-approval-owner",
   "checkedAt": "318194979bf84b08f42a89d22fad663f2fcb633b",
   "briefVersion": "2cf455a624d3",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
@@ -92,8 +92,8 @@
     },
     {
       "id": "AC18",
-      "status": "met-on-branch",
-      "evidence": "applications/interborough/src/routes/reviews/reviews-time-and-asker.test.ts and components/approval-card/src/components/approval-card/approval-card-detail.test.ts exit 0: 23 hours, 59 minutes, 12 seconds, the end while the page is open, and the address of one whose time is up, at 320 and 1280 px; a page that is open at the end reads the review once and says when it expired only if the Bureau says so, and never says so of one answered elsewhere, also while the page is offline"
+      "status": "needs-decision",
+      "evidence": "applications/interborough/src/routes/reviews/reviews-time-and-asker.test.ts and components/approval-card/src/components/approval-card/approval-card-detail.test.ts exit 0: 23 hours, 59 minutes, 12 seconds, the end while the page is open, and the address of one whose time is up, at 320 and 1280 px; a page that is open at the end reads the review once and says when it expired only if the Bureau says so, and never says so of one answered elsewhere, also while the page is offline. Open: a host answers NotFound for the review between its deadline and the next maintenance pass, so the page keeps the general sentence there; the test of the sentence with the time uses a stub that answers expired at the deadline"
     },
     {
       "id": "AC19",
