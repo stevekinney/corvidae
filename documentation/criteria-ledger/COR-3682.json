@@ -1,19 +1,19 @@
 {
   "issue": "COR-3682",
   "branch": "steve/cor-3682-loosen-approvals",
-  "checkedAt": "1103409cf14ec056e3c299bd4a3f68bdd404a834",
+  "checkedAt": "99ae52ee577d32f02a661394314dc9c03126c116",
   "briefVersion": "4efb253ede13",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/http/management/approval-loosening-operations.test.ts, \"loosening an agent's approvals\": one block each for creating, updating, renaming with a definition, restoring a file agent and a code agent, a code agent's overrides and trying; \"a chat's permission mode\"; \"keeps the refusal of a memberKey / serviceKey\". applications/interborough/src/host/tool-source-approvals.test.ts: saving a source, removing a source, settings per tool, each 403 with stored configuration unchanged. Each for an administrator's key and a connected app's token. The refusals fail with the caller rule switched off"
+      "evidence": "packages/bureau/src/http/management/approval-loosening-operations.test.ts, \"loosening an agent's approvals\": one block each for creating, updating, renaming with a definition, restoring a file agent and a code agent, a code agent's overrides and trying; \"a chat's permission mode\", with a durable log and in memory; \"keeps the refusal of a memberKey / serviceKey\". applications/interborough/src/host/tool-source-approvals.test.ts: saving a source, removing a source, settings per tool, each 403 with stored configuration unchanged, also for the retry of a prepared write. Each for an administrator's key and a connected app's token"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/approval-loosening.test.ts, the table over loosensApprovals: levels, defaults, added and removed tools, Codex, chat modes, and values that cannot be compared"
+      "evidence": "As amended. packages/bureau/src/approval-loosening.test.ts, the table over loosensApprovals: levels, defaults, saved levels that wait for a restart, added and removed tools, Codex, chat modes, and values that cannot be compared. approval-loosening-operations.test.ts: \"a level saved for a tool that waits for a restart\", \"one change after another\", \"another version of a tool\". tool-source-approvals.test.ts: \"a source that is removed and added again\", \"the levels saved for the tools of sources\". host-tool-source-approval.test.ts: \"a caller who may only make approvals stricter\", on a started host"
     },
     {
       "id": "AC3",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "approval-loosening-operations.test.ts, \"a copy made by a key\": \"asks at the stricter of the source's level and the default\", and \"is no looser than the agent copyOf names\""
+      "evidence": "approval-loosening-operations.test.ts, \"a copy made by a key\" for a code agent and for the agent copyOf names, and \"a copy of a plugin's agent file made by a key\": levels, a pinned tool, Codex, and the last version under its id"
     },
     {
       "id": "AC5",
