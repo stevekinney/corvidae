@@ -6,6 +6,7 @@
  */
 import { ANONYMOUS_LOCAL_OWNER, EXPIRY_ACTOR } from '../owner-of-record';
 import type { ActiveRun, AgentSession, JSONValue, PermissionMode } from '@lostgradient/operative';
+import { getOwn } from 'conversationalist';
 import type { AgentDefinitions } from '../agent-catalog';
 import type { AgentFileDefinitionInput } from '../agent-file';
 import type {
@@ -1433,7 +1434,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
           if (runId === undefined || (await peers.a2aTaskOf(runId)) === undefined) continue;
           const requestedAt = approvalRequestedAt.get(id) ?? core.savedAsks.askedAt(session);
           const rounds = session.metadata['pendingApprovalRounds'];
-          const round = isJsonObject(rounds) ? rounds[id] : undefined;
+          const round = isJsonObject(rounds) ? getOwn(rounds, id) : undefined;
           const expired = await expireReview({
             kind: 'tool-approval',
             id,
