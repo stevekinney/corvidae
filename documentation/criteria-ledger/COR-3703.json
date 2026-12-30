@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3703",
+  "branch": "steve/cor-3703-velveteen-test-lanes",
+  "checkedAt": "8c0a99b62f6c04bcb8b508a9674c7919d4d81ecb",
+  "briefVersion": "79bd05b3626f",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "All 40 run once each on 91c95ff688 on a Sprite (Bun 1.4.4, Node 24, no capabilities). One failed (compiler/production, source map line). One passed once and then hung 9 runs in 10 (entry-discovery). The table is in the pull request."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "test ignores *.integration.test.ts, *.slow.test.ts and tests/reference/**; test:slow selects both suffixes; strace on the fast files showed no child program beyond the runner's own; no velveteen line from check-test-durations on the Sprite."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "git ls-files lists 73 velveteen test files; the two lanes ran 44 and 29. Selection is by name pattern only."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Product repair: the Svelte plugin composes compiler maps into written bundle maps (compiler.test.ts and production.integration.test.ts). Test repair: entry-discovery creates its own directory and republishes from a rescan, 30 of 30 alone on a fresh Sprite clone."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Scripts that only ran test files are removed; chains call test and test:slow; READMEs, turbo.json and documentation/backchannel-clients-and-tool-approvals.md follow."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Shown on a Sprite only: all 40 run in the two lanes. The pull request's own CI runs and JUnit reports were not read by the worker; the coordinator reads them."
+    }
+  ]
+}
