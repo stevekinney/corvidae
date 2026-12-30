@@ -1,7 +1,7 @@
 import { MemoryStorage } from '@lostgradient/storage';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { createApplication } from '@lostgradient/velveteen/server';
-import { expect, expectTypeOf, setSystemTime, test } from 'bun:test';
+import { expect, expectTypeOf, setSystemTime, spyOn, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -457,7 +457,7 @@ function githubSetup(
         return Response.json({ message: 'nope' }, { status: fault.userStatus });
       return Response.json('userBody' in fault ? fault.userBody : { id: 4242, login: 'octocat' });
     }
-    if (url === 'https://api.github.com/user/emails' && fault.emails) return fault.emails();
+    if (url.startsWith('https://api.github.com/user/emails') && fault.emails) return fault.emails();
     return new Response('Not Found', { status: 404 });
   };
   const storage = new MemoryStorage();
@@ -817,11 +817,27 @@ for (const [name, fault, email] of githubEmails) {
     const response = await finish(attempt);
     expect(response.status).toBe(303);
     expect(received).toEqual([[{ issuer: 'https://github.com', subject: '4242' }, { email }]]);
-    expect(calls.some((call) => call.url.endsWith('/user/emails'))).toBe(fault.scope !== '');
+    expect(calls.some((call) => call.url.includes('/user/emails'))).toBe(fault.scope !== '');
     for await (const [key, value] of storage.scan(''))
       expect(key + new TextDecoder().decode(value)).not.toContain('octocat@example.test');
   });
 }
+
+test('the email request gives up after five seconds, and no other request does', async () => {
+  const timeout = spyOn(AbortSignal, 'timeout');
+  try {
+    const { start, finish } = githubSetup({
+      email: true,
+      fault: { scope: 'user:email', emails: answer([primaryEmail]) },
+    });
+    expect((await finish(await start())).status).toBe(303);
+    const waits = timeout.mock.calls.map(([milliseconds]) => milliseconds);
+    expect(waits.filter((milliseconds) => milliseconds === 5_000)).toHaveLength(1);
+    expect(waits.length).toBeGreaterThan(1);
+  } finally {
+    timeout.mockRestore();
+  }
+});
 
 for (const email of [undefined, false]) {
   test(`github sign-in asks for no address with email: ${email}`, async () => {
@@ -838,7 +854,7 @@ for (const email of [undefined, false]) {
     expect(attempt.authorization.searchParams.get('scope')).toBeNull();
     expect((await finish(attempt)).status).toBe(303);
     expect(received).toEqual([[{ issuer: 'https://github.com', subject: '4242' }]]);
-    expect(calls.some((call) => call.url.endsWith('/user/emails'))).toBe(false);
+    expect(calls.some((call) => call.url.includes('/user/emails'))).toBe(false);
   });
 }
 

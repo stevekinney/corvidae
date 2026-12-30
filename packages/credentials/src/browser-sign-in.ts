@@ -84,7 +84,8 @@ const githubIssuer = 'https://github.com';
 /** The issuer GitHub's authorization server metadata publishes and its callback sends as `iss`. */
 const githubAuthorizationIssuer = 'https://github.com/login/oauth';
 const githubUserUrl = 'https://api.github.com/user';
-const githubEmailsUrl = 'https://api.github.com/user/emails';
+// One page of the largest size, so the primary address is not missed behind a long list.
+const githubEmailsUrl = 'https://api.github.com/user/emails?per_page=100';
 const githubEmailScope = 'user:email';
 /** How long a sign-in waits for the email address before it goes on without it, in seconds. */
 const githubEmailTimeout = 5;
