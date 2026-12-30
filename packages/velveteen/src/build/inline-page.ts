@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -107,7 +108,7 @@ export async function buildInlinePage(
   const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeText(options.title)}</title><style>${inlineStyle(styles)}</style><div id="root"></div><script type="module">${inlineScript(code)}</script>`;
   return {
     html,
-    contentDigest: `sha256:${new Bun.CryptoHasher("sha256").update(html).digest("hex")}`,
+    contentDigest: `sha256:${createHash("sha256").update(html).digest("hex")}`,
     // The metafile names inputs relative to the working directory the build ran in, and names the
     // modules a plugin made up, such as a component's extracted styles, which are not on disk.
     inputs: Object.keys(result.metafile?.inputs ?? {})
