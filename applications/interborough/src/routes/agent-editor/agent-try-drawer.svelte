@@ -48,6 +48,7 @@
   import { router } from '~/src/lib/router.svelte.ts';
   import { approvalQuestion, declaredSummary } from '~/src/lib/tool-text.ts';
   import { composerStatusOf } from '~/src/routes/chat/composer-state.ts';
+  import { withoutFailedStopLine } from '~/src/routes/chat/stop-line.ts';
   import { toolDisplayName } from '~/src/routes/chat/tool-activity.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
   import { AgentTrySession, type TryPlacement } from './agent-try-session.svelte.ts';
@@ -149,8 +150,15 @@
     },
   };
 
-  /** The conversation as Try it shows it: a message the trial could not answer is not "Not sent". */
-  function answered(conversation: ConversationHistory): ConversationHistory {
+  /**
+   * The conversation as Try it shows it: a message the trial could not answer is not "Not sent", and
+   * a failure the block under it says is not said again by the transcript.
+   */
+  function answered(shown: ConversationHistory): ConversationHistory {
+    const conversation =
+      trial.chat?.failure === undefined || trial.chat.streaming
+        ? shown
+        : withoutFailedStopLine(shown);
     const failed = Object.entries(conversation.messages).filter(
       ([, row]) => row.metadata['_deliveryStatus'] === 'failed',
     );

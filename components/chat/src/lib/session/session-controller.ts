@@ -162,7 +162,11 @@ export function createChatSessionController(
     lifecycle,
     toolOwners,
     pendingApprovals,
-    update,
+    update: (next) => {
+      const before = options.getConversation();
+      for (const id of next.ids) if (!Object.hasOwn(before.messages, id)) turnRows.add(id);
+      update(next);
+    },
     emit,
     notifyStreaming,
     reportError,
@@ -179,12 +183,13 @@ export function createChatSessionController(
   };
   // Messages whose turn failed before it wrote anything. One may be retried wherever it stands.
   const unanswered = new Set<string>();
-  /** Whether a reply or a tool row stands after this one. */
-  const wroteAfter = (messageId: string): boolean => {
+  // The rows the latest turn wrote itself: rows a host read into the history meanwhile are not.
+  const turnRows = new Set<string>();
+  const wroteNothing = (): boolean => {
     const history = options.getConversation();
-    return history.ids
-      .slice(history.ids.indexOf(messageId) + 1)
-      .some((id) => getOwn(history.messages, id)?.role !== 'user');
+    return !history.ids.some(
+      (id) => turnRows.has(id) && getOwn(history.messages, id) !== undefined,
+    );
   };
   /** Runs one turn to its end, then deals with the follow-ups still waiting for it. */
   const executeRun = async (
@@ -196,11 +201,12 @@ export function createChatSessionController(
     let outcome: RunOutcome = 'completed';
     let dropped = false;
     unanswered.delete(userMessageId);
+    turnRows.clear();
     try {
       await executeRunner(userMessageId, attachments);
       if (stopRequested) outcome = 'stopped';
     } catch (error) {
-      if (!wroteAfter(userMessageId)) unanswered.add(userMessageId);
+      if (wroteNothing()) unanswered.add(userMessageId);
       outcome = stopRequested ? 'stopped' : 'failed';
       // A stream that broke without the run saying it failed leaves the run going on a
       // host that holds follow-ups for it: they wait for the run the host rejoins.

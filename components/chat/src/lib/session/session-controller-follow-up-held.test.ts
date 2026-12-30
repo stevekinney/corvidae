@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { appendAssistantMessage } from '../components/chat/builders.ts';
 import {
   createHarness,
   deliveryStatus,
@@ -196,6 +197,19 @@ describe('Retry on an earlier message that never went out', () => {
     expect(harness.turns).toHaveLength(3);
     expect(deliveryStatus(harness.conversation(), 'one')).toBeUndefined();
     expect(contents(harness)).toEqual(['two', 'one', 'reply']);
+  });
+
+  test('moves past a reply the host read in before the refusal landed', async () => {
+    const harness = createHarness({ turns: [offline] });
+    await harness.controller.adapter
+      .sendMessage({ role: 'user', content: 'next' }, [])
+      .catch(() => undefined);
+    // The run the page rejoins brings its own reply, which this turn did not write.
+    harness.setConversation(appendAssistantMessage(harness.conversation(), 'First.'));
+
+    await harness.controller.adapter.retryMessage!(harness.rowNamed('next')!.id);
+
+    expect(contents(harness)).toEqual(['First.', 'next', 'reply']);
   });
 
   test('stands after a reply that arrived while it was unsent', async () => {

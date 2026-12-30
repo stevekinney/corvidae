@@ -69,6 +69,7 @@ import {
   type Refusal,
   type RunUsage,
 } from './run-wiring.ts';
+import { failedStopReason, hasStopLine } from './stop-line.ts';
 import { lastTurnStart, mayChange, type ToolInfo } from './tool-activity.ts';
 
 export type ChatSessionOptions = {
@@ -235,8 +236,8 @@ export class ChatSessionState {
   readonly #inputFailures = new WeakMap<object, string>();
   /** Whether that message was refused only for a busy thread, which "Not sent" on its row says. */
   #busyRefusal = $state(false);
-  /** What a dropped stream said, told only if the rejoin finds its run over without an answer. */
-  #droppedFailure: string | undefined;
+  /** A run's stream broke, and whether that run was answered is not known yet. */
+  #dropped = false;
 
   /**
    * What the last failed turn said, for a person who needs to know why a row is marked failed. It
@@ -468,7 +469,7 @@ export class ChatSessionState {
       onTerminal: () => {
         this.#attachedRun = false;
         this.runDropped = false;
-        this.#droppedFailure = undefined;
+        this.#dropped = false;
       },
       ...(options.onGrantNotLoosened === undefined
         ? {}
@@ -556,7 +557,7 @@ export class ChatSessionState {
           if (streaming) {
             this.runDropped = false;
             // The run is read again, or a new turn begins: what the broken stream said is past.
-            this.#droppedFailure = undefined;
+            this.#dropped = false;
             if (!this.attaching) {
               this.failure = undefined;
               this.approvalNotice = undefined;
@@ -627,7 +628,7 @@ export class ChatSessionState {
           // A run's stream that broke is not the run failing: while it is read again the page
           // says only that it is reconnecting.
           if (reading && refusal === undefined && fromStream) {
-            this.#droppedFailure = failure;
+            this.#dropped = true;
             this.failure = undefined;
           }
           // A busy thread is not told when it refused a resume: the next send repeats it. A start
@@ -1165,15 +1166,21 @@ export class ChatSessionState {
    * ends in a reply.
    */
   #tellDropIfUnanswered(): void {
-    const dropped = this.#droppedFailure;
-    this.#droppedFailure = undefined;
-    if (dropped === undefined) return;
+    const dropped = this.#dropped;
+    this.#dropped = false;
+    // A run somebody stopped was not left unanswered. A failed run's own line does not stop this:
+    // a page that draws that line with Retry leaves the failure unsaid above it.
+    if (!dropped) return;
+    const reason = failedStopReason(this.conversation);
+    if (reason === undefined && hasStopLine(this.conversation)) return;
     const id = this.conversation.ids.findLast(
       (candidate) => this.conversation.messages[candidate]?.hidden === false,
     );
     const last = id === undefined ? undefined : this.conversation.messages[id];
     if (last?.role === 'assistant' && last.content.length > 0) return;
-    this.failure = dropped;
+    // What broke the stream says nothing of the run.
+    this.failure = reason ?? CHAT_COPY.stopReasons.failed;
+    this.failureWasTransport = false;
   }
 
   /** Stops telling the person of the last failure. */
@@ -1796,7 +1803,7 @@ export class ChatSessionState {
       }
       this.#attachedRun = false;
       this.runDropped = false;
-      this.#droppedFailure = undefined;
+      this.#dropped = false;
       this.failure = undefined;
       const historyToken = this.controller.captureHistoryToken();
       const historyGeneration = this.#historyGeneration;

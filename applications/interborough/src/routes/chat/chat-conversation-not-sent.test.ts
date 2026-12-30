@@ -7,8 +7,15 @@ import { cleanup, fireEvent } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
-import { typeInComposer } from '~/src/lib/route-component.test-support.ts';
-import { mount, restoreBureau, serve, TURNS } from './chat-more-menu.test-support.ts';
+import { AGENT, CONTEXT, typeInComposer } from '~/src/lib/route-component.test-support.ts';
+import {
+  type Answers,
+  callsTo,
+  mount,
+  restoreBureau,
+  serve,
+  TURNS,
+} from './chat-more-menu.test-support.ts';
 
 afterEach(() => {
   cleanup();
@@ -207,16 +214,147 @@ describe('a message sent while the run’s stream is down', () => {
     const box = await typeInComposer(view.container, WORDS);
     await fireEvent.keyDown(box, { key: 'Enter' });
     await view.findByText('Up next');
+    // Nothing can be handed to a run the page cannot read, and only the reconnect is said.
+    expect(view.queryByRole('button', { name: 'Send now instead' }) === null).toBe(true);
+    expect(alert()).toBe(false);
 
     await waitUntil(() => reads.length === 2, { message: 'the run is joined again' });
-    await view.findByRole('button', { name: /stop/i });
+    await view.findByRole('button', { name: 'Send now instead' });
     expect(served.runs).toHaveLength(0);
     expect(page()).toContain('Up next');
+    expect(alert()).toBe(false);
 
     reads[1]!.finish();
     await waitUntil(() => served.runs.length === 1, { message: 'the message goes out' });
     await waitUntil(() => !page().includes('Up next'), { message: 'the queue is empty' });
     expect(served.runs).toHaveLength(1);
     expect(page()).not.toContain('Not sent');
+  });
+
+  test('waits under Up next for a Codex agent too, and is not sent as input', async () => {
+    const reads: ReturnType<typeof liveRun>[] = [];
+    const served = serve(
+      TURNS,
+      {
+        'bureau.agents.definitions.get': () => ({
+          definition: { ...AGENT, codex: { workingDirectory: '/work' } },
+        }),
+        'bureau.contexts.get': () => ({ ...CONTEXT, activity: 'running' }),
+      },
+      undefined,
+      () => {
+        const read = liveRun();
+        read.write(started, snapshot, running);
+        reads.push(read);
+        return read.response;
+      },
+    );
+    const view = mount();
+    await view.findByRole('button', { name: /stop/i });
+
+    reads[0]!.drop();
+    await waitUntil(() => page().includes('Reconnecting'), { message: 'the page says it is down' });
+    const box = await typeInComposer(view.container, WORDS);
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    await view.findByText('Up next');
+
+    await waitUntil(() => reads.length === 2, { message: 'the run is joined again' });
+    await view.findByRole('button', { name: 'Send now instead' });
+    expect(served.runs).toHaveLength(0);
+    expect(callsTo(served, 'bureau.contexts.input')).toHaveLength(0);
+
+    reads[1]!.finish();
+    await waitUntil(() => served.runs.length === 1, { message: 'the message goes out' });
+    await waitUntil(() => !page().includes('Up next'), { message: 'the queue is empty' });
+    expect(callsTo(served, 'bureau.contexts.input')).toHaveLength(0);
+  });
+});
+
+describe('a run that ends while its stream is down', () => {
+  const unanswered = [...TURNS, { id: 'u3', role: 'user', content: 'Third question' }];
+
+  /** Joins a run whose stream then drops; the join after it finds no run going. */
+  async function dropAndFail(answers: Answers = {}) {
+    const read = liveRun();
+    read.write(started, { type: 'MESSAGES_SNAPSHOT', messages: unanswered }, running);
+    let joins = 0;
+    const served = serve(unanswered, answers, undefined, () => {
+      joins += 1;
+      if (joins === 1) return read.response;
+      return new Response(frame({ type: 'RUN_ERROR', code: 'RUN_NOT_FOUND', message: 'none' }), {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    });
+    const view = mount();
+    await view.findByRole('button', { name: /stop/i });
+    read.drop();
+    await waitUntil(() => page().includes('Reconnecting'), { message: 'the page says it is down' });
+    expect(alert()).toBe(false);
+    await waitUntil(() => joins === 2, { message: 'the run is found over' });
+    return { view, served };
+  }
+
+  const count = (text: string) => page().split(text).length - 1;
+
+  test('says the agent did not answer, once', async () => {
+    await dropAndFail();
+
+    await waitUntil(alert, { message: 'the page says so' });
+    expect(count(CHAT_COPY.failureTitle)).toBe(1);
+    expect(count(CHAT_COPY.stopReasons.failed)).toBe(1);
+    expect(page()).not.toContain('Failed to fetch');
+  });
+
+  const record = (status: string, statusMessage: string) => ({
+    'bureau.tasks.list': () => ({
+      tasks: [
+        {
+          id: 'run',
+          status,
+          finishReason: status === 'failed' ? 'error' : 'aborted',
+          statusMessage,
+          updatedAt: '2026-10-01T00:00:00.000Z',
+        },
+      ],
+      nextOffset: null,
+    }),
+  });
+
+  test('says it on the turn alone, with Retry, where the run’s record can be read', async () => {
+    const { view } = await dropAndFail(record('failed', 'The model is gone.'));
+
+    await view.findByText('The model is gone.');
+    expect(count('The model is gone.')).toBe(1);
+    expect(alert()).toBe(false);
+    expect(view.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  });
+
+  test('does not call a run stopped elsewhere unanswered', async () => {
+    const { view } = await dropAndFail(record('canceled', 'Stopped in another window.'));
+
+    await view.findByText('Stopped in another window.');
+    expect(alert()).toBe(false);
+  });
+});
+
+describe('two messages that did not go out', () => {
+  test('lets the first be retried, and it moves after the second', async () => {
+    let online = false;
+    const { view } = await send(() => (online ? busy() : lost()));
+    await view.findByRole('button', { name: 'Not sent: details' });
+    const box = await typeInComposer(view.container, 'And order 4477.');
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    await waitUntil(
+      () => view.queryAllByRole('button', { name: 'Not sent: details' }).length === 2,
+      { message: 'both read Not sent' },
+    );
+    online = true;
+
+    await fireEvent.click(view.getAllByRole('button', { name: 'Not sent: details' })[0]!);
+    await fireEvent.click(await view.findByRole('button', { name: 'Retry' }));
+
+    await waitUntil(() => page().indexOf(WORDS) > page().indexOf('And order 4477.'), {
+      message: 'the first went out, after the second',
+    });
   });
 });

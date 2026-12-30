@@ -431,6 +431,93 @@ describe('Try it', () => {
       expect(view.getByText(copy.try.hint)).not.toBeNull();
     });
 
+    test.each(['unreadable', 'failed'] as const)(
+      'a run that fails while its stream is down says so once, with Try again, its record %s (COR-3678)',
+      async (record) => {
+        let drop!: () => void;
+        let reads = 0;
+        const rejoin = Promise.withResolvers<void>();
+        const asked = [{ id: 'u1', role: 'user', content: 'Where is order 4471?' }];
+        bureau(
+          {
+            'bureau.tasks.list': () => ({
+              tasks:
+                record === 'failed'
+                  ? [
+                      {
+                        id: 'task-1',
+                        status: 'failed',
+                        finishReason: 'error',
+                        statusMessage: 'The model is gone.',
+                        updatedAt: '2026-10-01T00:00:00.000Z',
+                      },
+                    ]
+                  : [],
+              nextPageToken: null,
+            }),
+            'bureau.contexts.get': () => ({ id: 'ctx-1' }),
+          },
+          {
+            hostProviders: [{ name: 'anthropic', hasKey: true, connected: true }],
+            agUi: (pathname) => {
+              if (pathname.endsWith('/messages'))
+                return Response.json({ threadId: 'ctx-1', messages: asked });
+              reads += 1;
+              if (reads > 1)
+                return rejoin.promise.then(() =>
+                  sse([{ type: 'RUN_ERROR', code: 'RUN_NOT_FOUND', message: 'none' }]),
+                );
+              const body = new ReadableStream<Uint8Array>({
+                start(controller) {
+                  controller.enqueue(frame(started));
+                  controller.enqueue(frame({ type: 'MESSAGES_SNAPSHOT', messages: asked }));
+                  drop = () => controller.error(new TypeError('Failed to fetch'));
+                },
+              });
+              return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
+            },
+          },
+        );
+        const view = mount();
+        await startChat(view, 'Where is order 4471?');
+        await view.findByRole('button', { name: 'Stop generating' });
+
+        drop();
+        await view.findAllByText(/Reconnecting/);
+        expect(view.queryByTestId('agent-try-answer-failure') === null).toBe(true);
+        rejoin.resolve();
+
+        const block = await view.findByTestId('agent-try-answer-failure');
+        expect(within(block).getByRole('button', { name: copy.try.tryAgain })).not.toBeNull();
+        const text = view.container.textContent ?? '';
+        expect(text.split(copy.try.failureTitle)).toHaveLength(2);
+        expect(text).not.toContain('Failed to fetch');
+        // The record's reason is said by the block, and nowhere else.
+        expect(text.split('The model is gone.')).toHaveLength(record === 'failed' ? 2 : 1);
+      },
+    );
+
+    test('a message a busy thread refused says why, with Try again (COR-3678)', async () => {
+      let reads = 0;
+      const view = tryWith(() => {
+        reads += 1;
+        return sse(
+          reads === 1
+            ? [started, { type: 'RUN_FINISHED', threadId: 'ctx-1', runId: 'task-1' }]
+            : [{ type: 'RUN_ERROR', code: 'THREAD_BUSY', message: 'The thread is busy.' }],
+        );
+      });
+      await startChat(view, 'My order 4471 arrived broken.');
+      await view.findByRole('region', { name: copy.try.chatLabel });
+      await view.findByRole('button', { name: /^Send/ });
+
+      await startChat(view, 'And order 4472.');
+
+      const block = await view.findByTestId('agent-try-answer-failure');
+      expect(block.textContent).toContain('The thread is busy.');
+      expect(within(block).getByRole('button', { name: copy.try.tryAgain })).not.toBeNull();
+    });
+
     test('a failed answer is a titled danger block under the message, with what failed, that nothing was saved, and Try again', async () => {
       const view = tryWith(() =>
         sse([
