@@ -111,6 +111,47 @@ describe('MarkdownField', () => {
     expect(reported.at(-1)?.trim()).toBe('**plain**');
   });
 
+  test('an edited value holds no empty block, and no newline at either end', async () => {
+    const reported: string[] = [];
+    const field = await mount({
+      initialValue: '<br />\n\none\n\n<br />\n\ntwo\n\n* <br />\n\n<br />\n',
+      onValueChange: (next: string) => reported.push(next),
+    });
+    await field.selectAll();
+    await field.bold();
+    const written = '**one**\n\n**two**';
+    expect(field.submitted()).toEqual([written]);
+    await waitUntil(() => field.component.getValue() === written, {
+      message: 'the edit reaches the bound value',
+    });
+    expect(reported.at(-1)).toBe(written);
+  });
+
+  test('a value nobody edited keeps its empty blocks', async () => {
+    const value = 'one\n\n<br />\n\ntwo\n';
+    const field = await mount({ initialValue: value });
+    await quietFor(SETTLED_MILLISECONDS);
+    expect(field.component.getValue()).toBe(value);
+    expect(field.submitted()).toEqual([value]);
+  });
+
+  test('offers a key to onBeforeKeyDown first, and a key it takes goes no further', async () => {
+    const keys: string[] = [];
+    const field = await mount({
+      initialValue: 'word',
+      onBeforeKeyDown: (event: KeyboardEvent) => {
+        keys.push(event.key);
+        return event.key === 'Enter';
+      },
+    });
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    field.surface().dispatchEvent(event);
+    await tick();
+    expect(keys).toEqual(['Enter']);
+    expect(event.defaultPrevented).toBe(true);
+    expect(field.surface().querySelectorAll('p')).toHaveLength(1);
+  });
+
   test('setting value renders it formatted and keeps it as given', async () => {
     const reported: string[] = [];
     const field = await mount({

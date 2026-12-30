@@ -1,13 +1,39 @@
 <script lang="ts">
-  import { FormField, Textarea } from '@lostgradient/cinder';
-  import { MarkdownField } from '@lostgradient/editor';
+  import { Button, FormField, Modal, Textarea } from '@lostgradient/cinder';
+  import { MarkdownField, type MarkdownFieldProps } from '@lostgradient/editor';
 
   const SOURCE = '## Title\n\n- first\n- second';
   // `assertion` is the fields the specs drive; `states` is every state at rest in one viewport;
   // `suppressed` is the toolbar and image options; a button lets remote images load, as a control.
+  // `sheet` is a form in a Modal: what Escape closes, what is submitted, and the key and name props.
   const fixture = new URLSearchParams(globalThis.location.search).get('fixture');
   const showsStates = fixture === 'states';
   const showsOptions = fixture === 'suppressed';
+  const showsSheet = fixture === 'sheet';
+
+  const BUTTON_NAMES: NonNullable<MarkdownFieldProps['toolbarButtonLabels']> = {
+    'block-type': 'Style',
+    bold: 'Heavy',
+    link: 'Add link',
+    'bullet-list': 'Bulleted',
+  };
+  let sheetOpen = $state(false);
+  let lockedOpen = $state(false);
+  let sheetBody = $state('');
+  let sheetSubmitted = $state<string[]>([]);
+
+  /** Command or Control with Enter saves, and so does Shift with Enter. */
+  function saveOnEnter(event: KeyboardEvent): boolean {
+    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey || event.shiftKey)) return false;
+    (document.getElementById('sheet-form') as HTMLFormElement).requestSubmit();
+    return true;
+  }
+
+  function recordSheet(event: SubmitEvent): void {
+    event.preventDefault();
+    const [body] = new FormData(event.currentTarget as HTMLFormElement).getAll('body');
+    sheetSubmitted = [...sheetSubmitted, String(body)];
+  }
 
   let loadsImages = $state(false);
   let initialImage = $state('Before ![A cat](https://images.example/value.png) after.');
@@ -55,7 +81,27 @@
   }
 </script>
 
-{#if showsOptions}
+{#if showsSheet}
+  <Button onclick={() => (sheetOpen = true)}>Open sheet</Button>
+  <Button onclick={() => (lockedOpen = true)}>Open locked sheet</Button>
+  <Modal bind:open={sheetOpen} title="Capture">
+    <form id="sheet-form" onsubmit={recordSheet}>
+      <MarkdownField
+        id="sheet-body"
+        name="body"
+        label="Body"
+        bind:value={sheetBody}
+        onBeforeKeyDown={saveOnEnter}
+        toolbarButtonLabels={BUTTON_NAMES}
+      />
+    </form>
+    <output data-testid="sheet-value">{JSON.stringify(sheetBody)}</output>
+    <output data-testid="sheet-submitted">{JSON.stringify(sheetSubmitted)}</output>
+  </Modal>
+  <Modal bind:open={lockedOpen} title="Locked" dismissOnEscape={false}>
+    <MarkdownField id="locked-body" label="Kept open" />
+  </Modal>
+{:else if showsOptions}
   <div class="fixture-markdown-field-options">
     <MarkdownField
       id="held"

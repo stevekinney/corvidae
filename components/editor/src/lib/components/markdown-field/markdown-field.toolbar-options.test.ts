@@ -77,6 +77,28 @@ describe('MarkdownField toolbar options', () => {
     expect(field.queryByRole('button', { name: 'More formatting' })).toBeNull();
   });
 
+  test('gives a named button its new name, and leaves the rest their own', async () => {
+    const field = await mount({
+      initialValue: 'text',
+      toolbarButtonLabels: { bold: 'Heavy', link: 'Add link', 'block-type': 'Style' },
+    });
+    const names = field.names().map((label) => label?.split(' (')[0]);
+    for (const name of ['Heavy', 'Add link', 'Style: Paragraph', 'Italic', 'Undo']) {
+      expect(names).toContain(name);
+    }
+    expect(names).not.toContain('Bold');
+    expect(names).not.toContain('Insert Link');
+  });
+
+  test('keeps a button’s own name when the name given is empty', async () => {
+    const field = await mount({
+      initialValue: 'text',
+      toolbarButtons: FOUR,
+      toolbarButtonLabels: { bold: '' },
+    });
+    expect(field.names()[0]?.split(' (')[0]).toBe('Bold');
+  });
+
   test('a listed button formats the selection', async () => {
     const field = await mount({ initialValue: 'plain', toolbarButtons: FOUR });
     await field.press('a');

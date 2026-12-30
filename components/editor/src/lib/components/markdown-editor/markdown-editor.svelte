@@ -558,11 +558,22 @@
     debounceMs: DEFAULT_DEBOUNCE_MS,
     getPlugins: () => plugins,
     ...(documentEditListener === undefined ? {} : { ondocumentedit: documentEditListener }),
-    ...(fieldOptions && { suppressRemoteImages: fieldOptions.suppressRemoteImages }),
+    // A field's value holds no empty block; the editor's own value is left as it is (COR-3597).
+    ...(fieldOptions && {
+      suppressRemoteImages: fieldOptions.suppressRemoteImages,
+      omitEmptyBlocks: true,
+    }),
     getReferenceSchemes: () => referenceSchemes,
     // Read through the prop on every call, so a host can replace either callback.
     oncaretcontextchange: (context) => onCaretContextChange?.(context),
-    onbeforekeydown: (event) => onBeforeKeyDown?.(event),
+    onbeforekeydown: (event) => {
+      if (onBeforeKeyDown?.(event) === true) return true;
+      // The link panel is open while the caret is still in the surface, so this Escape is its.
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return false;
+      if (!linkPopoverOpen) return false;
+      handleLinkPopoverOutsideDismiss();
+      return true;
+    },
     getPlaceholderConfiguration: () => placeholders.configuration,
     placeholderListboxId: placeholders.listboxId,
     onPlaceholderStatusChange: (message) => placeholders.setStatusMessage(message),
@@ -874,6 +885,7 @@
               onRedo={toolbarContext.onRedo}
               buttons={fieldOptions?.toolbarButtons()}
               label={fieldOptions?.toolbarLabel()}
+              buttonLabels={fieldOptions?.toolbarButtonLabels()}
             />
           {/if}
 

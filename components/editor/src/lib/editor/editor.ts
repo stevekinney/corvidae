@@ -9,6 +9,7 @@ import {
 import { preloadCommandRuntime } from './commands.ts';
 import type { DocumentEditHook } from './document-edit-hook.ts';
 import { notifySelection } from './editor-selection.ts';
+import { trimBlankEnds, withoutEmptyBlocks, type EmptyBlocksOption } from './empty-blocks.ts';
 import { createFlankingMarkInputRules } from './flanking-input-rules.ts';
 import { createEditorKeymap } from './keymap-plugin.ts';
 import { markdownTextSlice, type MarkdownParser } from './markdown-text.ts';
@@ -298,6 +299,21 @@ function caretReader(view: EditorState['view']): () => void {
 }
 
 /**
+ * Offer Escape to the plugins as ProseMirror would, and leave it alone when none takes it.
+ * ProseMirror prevents the default action of every Escape that reaches its own handling, which
+ * keeps a `<dialog>` around the editor from ever hearing it (COR-3597). Returning `true` from here
+ * skips that handling, so the plugins' handlers are called here, in ProseMirror's order.
+ */
+function handleEscape(view: EditorState['view'], event: KeyboardEvent): boolean {
+  for (const plugin of view.state.plugins) {
+    if (plugin.props.handleDOMEvents?.keydown?.call(plugin, view, event)) return true;
+    if (event.defaultPrevented) return true;
+  }
+  if (view.someProp('handleKeyDown', (handle) => handle(view, event))) event.preventDefault();
+  return true;
+}
+
+/**
  * Read the caret, then offer every keydown to the host before the editor's own handling. A direct
  * view prop is consulted before any plugin's, so the host's hook runs ahead of the keymaps and of
  * the placeholder completion's keys. A key the hook takes has its default action prevented here,
@@ -316,8 +332,12 @@ function installKeyHook(
       keydown: (editorView, event) => {
         if (isDestroyed()) return false;
         // An input method's keys are left alone, as ProseMirror leaves them.
-        if (!editorView.composing && event.keyCode !== 229) readCaret();
-        if (onbeforekeydown?.(event) !== true) return false;
+        const composing = editorView.composing || event.keyCode === 229;
+        if (!composing) readCaret();
+        if (onbeforekeydown?.(event) !== true) {
+          if (event.key !== 'Escape' || composing || !editorView.editable) return false;
+          return handleEscape(editorView, event);
+        }
         event.preventDefault();
         return true;
       },
@@ -467,6 +487,14 @@ export async function createEditor(
   const debounceTimeout = { value: null as ReturnType<typeof setTimeout> | null };
   let hasPendingInternalChange = false;
   const versions = createDocumentVersions();
+  const { omitEmptyBlocks } = config as EditorConfig & EmptyBlocksOption;
+  /** The document as `getMarkdown`, a flush and the change callback all write it. */
+  function writtenMarkdown(): string {
+    if (!omitEmptyBlocks) return editor.action(getMarkdown());
+    const doc = withoutEmptyBlocks(editor.ctx.get(editorViewCtx).state.doc);
+    // The serializer cannot write a document with no blocks at all.
+    return doc.childCount === 0 ? '' : trimBlankEnds(editor.ctx.get(core.serializerCtx)(doc));
+  }
   const onmarkdownupdated = createMarkdownChangeHandler(
     () => isDestroyed,
     () => isExternalUpdate,
@@ -475,7 +503,7 @@ export async function createEditor(
     (pending) => {
       hasPendingInternalChange = pending;
     },
-    onchange,
+    onchange && ((markdown) => onchange(omitEmptyBlocks ? writtenMarkdown() : markdown)),
     changeDebounceMs,
   );
 
@@ -588,7 +616,7 @@ export async function createEditor(
     },
 
     getMarkdown() {
-      return editor.action(getMarkdown());
+      return writtenMarkdown();
     },
 
     hasPendingInternalChange() {
@@ -628,7 +656,7 @@ export async function createEditor(
       if (!hasPendingInternalChange) return null;
       cancelPendingChange();
       versions.settle();
-      return editor.action(getMarkdown());
+      return writtenMarkdown();
     },
 
     resetDocument(content: string) {

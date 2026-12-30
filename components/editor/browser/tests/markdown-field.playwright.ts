@@ -735,3 +735,185 @@ test('novalidate and formnovalidate skip the check', async ({ componentPage }) =
   });
   await expect(page.getByTestId('submissions')).toHaveText('2');
 });
+
+/** The sheet, open, with the caret in its field. */
+async function openSheet(componentPage: ComponentPage, width = VIEWPORT.width): Promise<Page> {
+  const page = await componentPage.open({
+    entry,
+    theme: 'light',
+    viewport: { ...VIEWPORT, width },
+    fixtureName: 'sheet',
+  });
+  await page.getByRole('button', { name: 'Open sheet' }).click();
+  await expect(page.locator('.markdown-editor-wrapper[data-ready="true"]')).toHaveCount(1);
+  await surface(page, 'sheet-body').click();
+  return page;
+}
+
+const sheet = (page: Page) => page.getByRole('dialog', { name: 'Capture' });
+const sheetValue = async (page: Page): Promise<string> =>
+  JSON.parse((await page.getByTestId('sheet-value').textContent()) ?? '""') as string;
+
+test('one Escape in the field closes its Modal', async ({ componentPage }) => {
+  const page = await openSheet(componentPage);
+  await page.keyboard.type('word');
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toBeHidden();
+});
+
+test('an Escape in the field leaves a Modal that takes none open', async ({ componentPage }) => {
+  const page = await componentPage.open({
+    entry,
+    theme: 'light',
+    viewport: VIEWPORT,
+    fixtureName: 'sheet',
+  });
+  await page.getByRole('button', { name: 'Open locked sheet' }).click();
+  await surface(page, 'locked-body').click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(SETTLED_MILLISECONDS);
+  await expect(page.getByRole('dialog', { name: 'Locked' })).toBeVisible();
+});
+
+test('Escape closes an open link panel first, then the Modal', async ({ componentPage }) => {
+  const page = await openSheet(componentPage);
+  const panel = page.getByRole('dialog', { name: 'Insert Link' });
+  await sheet(page)
+    .getByRole('button', { name: /^Add link/ })
+    .click();
+  await expect(panel.getByRole('textbox', { name: 'URL' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(sheet(page)).toBeVisible();
+  await surface(page, 'sheet-body').focus();
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toBeHidden();
+});
+
+test('with the caret back in the surface, Escape still closes only the link panel', async ({
+  componentPage,
+}) => {
+  const page = await openSheet(componentPage);
+  const panel = page.getByRole('dialog', { name: 'Insert Link' });
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(panel.getByRole('textbox', { name: 'URL' })).toBeFocused();
+  await surface(page, 'sheet-body').focus();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(sheet(page)).toBeVisible();
+  await expect(surface(page, 'sheet-body')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toBeHidden();
+});
+
+test('Escape closes the formatting panel first, then the Modal', async ({ componentPage }) => {
+  const page = await openSheet(componentPage, 320);
+  const more = sheet(page).getByRole('button', { name: 'More formatting' });
+  await more.click();
+  const panel = page.getByRole('group', { name: 'Additional formatting' });
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(sheet(page)).toBeVisible();
+  await surface(page, 'sheet-body').click();
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toBeHidden();
+});
+
+test('Escape closes the block type menu first, then the Modal', async ({ componentPage }) => {
+  const page = await openSheet(componentPage);
+  await sheet(page).getByRole('button', { name: 'Style: Paragraph' }).click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(sheet(page)).toBeVisible();
+  await surface(page, 'sheet-body').click();
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toBeHidden();
+});
+
+test('typed empty lines and list items are not written', async ({ componentPage }) => {
+  const page = await openSheet(componentPage);
+  await page.keyboard.type('one');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('two');
+  await expect.poll(() => sheetValue(page)).toBe('one\n\ntwo');
+  // A new list item with nothing in it, left at the end.
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('- item');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => sheetValue(page)).toBe('one\n\ntwo\n\n* item');
+  await page.evaluate(() =>
+    (document.getElementById('sheet-form') as HTMLFormElement).requestSubmit(),
+  );
+  await expect(page.getByTestId('sheet-submitted')).toHaveText(
+    JSON.stringify(['one\n\ntwo\n\n* item']),
+  );
+});
+
+test('an empty line keeps the caret, takes typing and undoes as before', async ({
+  componentPage,
+}) => {
+  const page = await openSheet(componentPage);
+  const paragraphs = surface(page, 'sheet-body').locator('p');
+  await page.keyboard.type('one');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(SETTLED_MILLISECONDS);
+  // The empty lines are still there, with the caret on the last.
+  await expect(paragraphs).toHaveCount(3);
+  await page.keyboard.type('three');
+  await expect(paragraphs).toHaveText(['one', '', 'three']);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(paragraphs.first()).toHaveText('one');
+  await expect(surface(page, 'sheet-body')).not.toContainText('three');
+});
+
+test('a break typed as characters, and one in a block of code, are written', async ({
+  componentPage,
+}) => {
+  const page = await openSheet(componentPage);
+  await page.keyboard.type('a <br /> b');
+  await expect.poll(() => sheetValue(page)).toMatch(/^a \\?<br \/> b$/);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('``` ');
+  await page.keyboard.type('<br />');
+  await expect.poll(() => sheetValue(page)).toMatch(/\n```\n<br \/>\n```$/);
+});
+
+test('onBeforeKeyDown is offered Enter first, and takes it', async ({ componentPage }) => {
+  const page = await openSheet(componentPage);
+  await page.keyboard.type('save me');
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await page.keyboard.press('Shift+Enter');
+  await expect(page.getByTestId('sheet-submitted')).toHaveText(
+    JSON.stringify(['save me', 'save me']),
+  );
+  await expect(surface(page, 'sheet-body').locator('p')).toHaveCount(1);
+});
+
+test('a given name is the button’s name and tooltip, also in the overflow panel', async ({
+  componentPage,
+}) => {
+  const page = await openSheet(componentPage);
+  await sheet(page)
+    .getByRole('button', { name: /^Heavy/ })
+    .hover();
+  await expect(page.getByRole('tooltip').filter({ hasText: 'Heavy' })).toBeVisible();
+  await expect(sheet(page).getByRole('button', { name: /^Bold/ })).toHaveCount(0);
+  await expect(sheet(page).getByRole('button', { name: 'Style: Paragraph' })).toBeVisible();
+  // The link panel's own heading keeps its words.
+  await sheet(page)
+    .getByRole('button', { name: /^Add link/ })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Insert Link' })).toBeVisible();
+
+  const narrow = await openSheet(componentPage, 320);
+  await sheet(narrow).getByRole('button', { name: 'More formatting' }).click();
+  const panel = narrow.getByRole('group', { name: 'Additional formatting' });
+  await expect(panel.getByRole('button', { name: /^Bulleted/ })).toBeVisible();
+  await expect(panel.getByRole('button', { name: /^Bullet List/ })).toHaveCount(0);
+});
