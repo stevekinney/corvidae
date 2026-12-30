@@ -566,21 +566,19 @@ describe('after a dispatch', () => {
     );
   });
 
-  test('each message ends the step as its row says, after one call', async () => {
-    const own = await pairedAt(solo);
-    let message = '';
-    const { calls } = await connected(solo, own, async () => {
-      throw new Error(message);
-    });
-    for (message of [...NOTHING_SENT, ...NO_PROOF]) {
-      solo.codes.length = 0;
-      calls.length = 0;
+  test.each([...NOTHING_SENT, ...NO_PROOF])(
+    'the message `%s` ends the step as its row says, after one call',
+    async (message) => {
+      const own = await pairedAt(solo);
+      const { calls } = await connected(solo, own, async () => {
+        throw new Error(message);
+      });
       const run = await solo.ask('Hello?', { agent: 'retrying' });
       if (NO_PROOF.includes(message)) await ended(solo, run, 'ambiguous', LOST);
       else await ended(solo, run, 'worker-refused', REFUSED);
-      expect([message, calls.length]).toEqual([message, 1]);
-    }
-  });
+      expect(calls).toHaveLength(1);
+    },
+  );
 });
 
 describe('races', () => {
@@ -672,6 +670,8 @@ describe('races', () => {
     });
     const run = await solo.ask();
     await waitUntil(async () => {
+      // The engine's timers, as they are once the second before another try is over.
+      await solo.host().engine.runMaintenance(Date.now() + 1_000);
       const tasks = await tasksOf(solo, run);
       return tasks.some((task) => task.state === 'queued' && task.operationId.endsWith(':2'));
     });
@@ -783,7 +783,7 @@ describe('races', () => {
   );
 
   test('the host stops while a step waits, and while its task is queued', async () => {
-    const world = await modelWorld();
+    const world = await withTicks(() => modelWorld());
     cleanups.push(world.close);
     const offered: number[] = [];
     world.around((context, step) => {
@@ -799,13 +799,29 @@ describe('races', () => {
     const before = await modelWorker(world, own);
     await claim.entered;
     await taskIn(world, run, 'queued');
-    const restarted = world.restart();
+    const restarted = again(world);
     claim.release();
     before.worker[Symbol.dispose]();
     await restarted;
     expect(await stepOf(world, run)).toMatchObject({ status: 'running' });
 
+    // The host leased the task to a Worker that left without it. The next start can't tell that from
+    // a Worker that holds the call, so it offers the task to nobody until the lease, of 30 seconds,
+    // has run out: the call could be paid for twice otherwise. The Worker is back long before.
+    const { leaseDeadline } = await taskIn(world, run, 'leased');
     const after = await connected(world, own);
+    const realNow = Date.now.bind(Date);
+    const now = spyOn(Date, 'now').mockImplementation(() => leaseDeadline! - 1);
+    cleanups.push(() => now.mockRestore());
+    world.tick(5_000);
+    world.tick(60_000);
+    await quietFor(100);
+    expect([before.calls, after.calls]).toEqual([[], []]);
+    expect(await tasksOf(world, run)).toMatchObject([{ state: 'leased' }]);
+    expect(await world.host().bureau.tasks.get(run)).toMatchObject({ status: 'working' });
+
+    now.mockImplementation(() => realNow() + PAST_A_LEASE);
+    world.tick(5_000);
     expect(await world.ending(run)).toEqual({ status: 'completed', content: 'Four.' });
     expect(before.calls.length + after.calls.length).toBe(1);
     // The run was granted none of its own tools, at its start and each time it was recovered.

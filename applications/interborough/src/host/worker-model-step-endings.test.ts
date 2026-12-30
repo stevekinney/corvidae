@@ -516,7 +516,8 @@ describe('each check before a step is sent', () => {
       { message: 'B to end the step' },
     );
     expect(await tasksOf(b, run)).toMatchObject([{ state: 'terminal' }]);
-    // B's Bureau closes only once it has read how its run ended at A, which it does every five seconds.
+    // B notices that its run ended at A only by a check it makes every five seconds, and doesn't
+    // close before that. The test makes the check now, in place of that wait.
     await b.host().engine.runMaintenance();
   });
 
