@@ -78,6 +78,7 @@ Toast sits **above** Modal so confirmation and error toasts reach users even whe
 
 - The top-most open overlay handles ESC; lower overlays ignore the event.
 - Implemented via the module-level escape stack in `overlay.ts`. Each overlay calls `pushEscapeHandler()` on open and the returned `release()` on close.
+- One press closes one layer: the stack calls `preventDefault()` for the handler it runs, so the browser does not also close the `<dialog>` around it. A handler that did nothing returns `false`. An overlay the browser closes itself (a native modal `<dialog>`, an `auto` popover) registers with `leavesKeyToBrowser`.
 - Native `<dialog>` ESC dispatches via `onCancel`/`onClose`, not via the JS stack — Modal handles its own ESC routing while still pushing/popping so non-dialog overlays above it don't accidentally swallow the keystroke.
 
 ## Outside-click

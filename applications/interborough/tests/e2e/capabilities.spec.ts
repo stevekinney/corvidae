@@ -11,6 +11,7 @@ import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+import { PALETTE_COPY } from '~/src/application/copy/shell.ts';
 import { readCatalog } from './agent-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
@@ -24,6 +25,69 @@ const copy = CAPABILITIES_COPY;
 const area = (page: Page) => page.locator('[data-view="capabilities"]');
 const toolRows = (page: Page) => page.locator('[data-tool-row]');
 const skillRows = (page: Page) => page.locator('[data-skill-row]');
+
+// A new query rebuilds this page, so closing the palette has nowhere to put focus back.
+test.describe('the palette on a page rebuilt for a new query', () => {
+  const settleFrames = (page: Page) =>
+    page.evaluate(async () => {
+      for (let count = 0; count < 4; count += 1) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+    });
+  const palette = (page: Page) => page.getByRole('dialog', { name: PALETTE_COPY.label });
+
+  for (const input of ['mouse', 'keyboard'] as const) {
+    test(`choosing a tool by ${input} leaves the page alone, with motion`, async ({
+      page,
+      request,
+    }) => {
+      const { tools } = await readCatalog(request);
+      const tool = tools.at(-1)!.name;
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.goto('/capabilities');
+      await expect(area(page)).toHaveAttribute('data-state', 'ready');
+      const origin = toolRows(page).first();
+      await origin.focus();
+      await expect(origin).toBeFocused();
+      await page.keyboard.press('Control+k');
+      await expect(palette(page)).toBeVisible();
+      await page.keyboard.type(tool);
+      const option = palette(page).getByRole('option', { name: new RegExp(`${tool}, tool`) });
+      await expect(option).toBeVisible();
+      if (input === 'mouse') await option.click();
+      else await page.keyboard.press('Enter');
+
+      await expect(page).toHaveURL(new RegExp(`tool=${encodeURIComponent(tool)}`));
+      await expect(palette(page)).toBeHidden();
+      await settleFrames(page);
+      await expect(page.locator('body')).toBeFocused();
+    });
+  }
+
+  // Back between tabs swaps the panel only, so the tabs around the row are still where the person was.
+  test('going Back between tabs with the palette open keeps focus on the tabs, with motion', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/capabilities');
+    await expect(area(page)).toHaveAttribute('data-state', 'ready');
+    await page.getByRole('tab', { name: new RegExp(`^${copy.tabs.skills}`) }).click();
+    await expect(page).toHaveURL(/tab=skills/);
+    const origin = skillRows(page).first();
+    await origin.focus();
+    await expect(origin).toBeFocused();
+    await page.keyboard.press('Control+k');
+    await expect(palette(page)).toBeVisible();
+    await page.goBack();
+    await expect(page).not.toHaveURL(/tab=skills/);
+    await expect(skillRows(page)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await expect(palette(page)).toBeHidden();
+    await settleFrames(page);
+    await expect(area(page).locator('.ib-capabilities__tabs')).toBeFocused();
+  });
+});
 
 test.describe('the Tools tab', () => {
   test('lists every tool of the catalog with its sentence and badge set, and counts them in the tab', async ({
