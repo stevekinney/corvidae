@@ -371,8 +371,11 @@ describe('how a run began', () => {
         expect(read.result).toMatchObject({ id });
         // An AG-UI run is a chat's and an A2A message a task's, and the review of one a caller began
         // says so.
-        const caller =
-          { 'an AG-UI run': { chat: true }, 'an A2A message': { task: true } }[what] ?? {};
+        const caller = new Map<string, object>([
+          ['an AG-UI run', { chat: true }],
+          ['an A2A message', { task: true }],
+          ['a schedule', {}],
+        ]).get(what);
         expect(read.result.caller).toEqual(starter === undefined ? undefined : caller);
       });
     }

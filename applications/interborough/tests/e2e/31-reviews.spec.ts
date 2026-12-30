@@ -1763,8 +1763,8 @@ test('/reviews says what became of a remote agent’s review, and of one a key a
 }) => {
   const agents = { 'demo:tool-runner': true, [EXPIRING_APPROVAL_AGENT]: true };
   const held = await shareOverA2A(request, agents);
-  const key = await issueA2AKey(request);
   const chats: string[] = [];
+  let key: Awaited<ReturnType<typeof issueA2AKey>> | undefined;
   try {
     const asked = async (agent: string, secret?: string) => {
       const text = 'Refund order-1001';
@@ -1773,9 +1773,10 @@ test('/reviews says what became of a remote agent’s review, and of one a key a
       if (secret === undefined) chats.push(chat.contextId);
       return waitingReviewOf(request, chat.contextId);
     };
-    const approved = await asked('demo:tool-runner', key.secret);
     const denied = await asked('demo:tool-runner');
     const expired = await asked(EXPIRING_APPROVAL_AGENT);
+    key = await issueA2AKey(request);
+    const approved = await asked('demo:tool-runner', key.secret);
     const capture = (state: string) =>
       captureForDesignReview(page, { route: '/reviews', state, source: '31-reviews.spec.ts' });
 
@@ -1811,7 +1812,7 @@ test('/reviews says what became of a remote agent’s review, and of one a key a
       }
     }
   } finally {
-    await apiKeys(request, 'api.keys.revoke', { id: key.id });
+    if (key !== undefined) await apiKeys(request, 'api.keys.revoke', { id: key.id });
     await shareOverA2A(request, held);
     await deleteChats(chats);
   }
@@ -1897,10 +1898,9 @@ test('/reviews says which remote agent asked, after the rest, and links the chat
         const over = await source.evaluate((line) => line.scrollWidth - line.clientWidth);
         expect(over).toBeLessThanOrEqual(0);
         if (width === 1280) {
-          for (const decision of ['Deny', /^(Approve|Refund)/] as const) {
-            const button = paneOf(page).getByRole('button', { name: decision }).first();
-            await expect(button).toBeInViewport({ ratio: 1 });
-          }
+          const deny = paneOf(page).getByRole('button', { name: 'Deny', exact: true });
+          await expect(deny).toBeInViewport({ ratio: 1 });
+          await expect(decisionPrimary(paneOf(page))).toBeInViewport({ ratio: 1 });
         }
         await captureForDesignReview(page, {
           route: '/reviews',

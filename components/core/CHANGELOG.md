@@ -57,7 +57,7 @@
 - A `ContextMenu` near the edge of the page can open elsewhere: near a side edge of a narrow page it goes below or above the point, where it ran off the screen, and near the bottom it stays beside the point and is moved up, where it opened upward from it.
 - A `SpeedDial` that fans `left` or `right` chooses its side and shape once, when it opens or the window changes size. Where neither side has room its actions stand in a column below or above the trigger, on the screen, with round buttons.
 - Cinder no longer installs `@lucide/svelte` 1.97.0, whose published `exports` name files that are not in the package, so every `@lucide/svelte/icons/…` import failed. The accepted range is now `>=1.56.0 <1.97.0`; later versions stay out until a release's icons resolve.
-- `ApprovalCard`'s `noteDescription` sets the words under the note field in every layout, where only `detail` read it. A host's `approval` facts in `Chat` accept it, and `decisionNoteCaption`.
+- `ApprovalCard`'s `noteDescription` sets the words under the note field in every layout. A host's `approval` facts in `Chat` accept it, and `decisionNoteCaption`.
 
 ## 0.43.0
 
