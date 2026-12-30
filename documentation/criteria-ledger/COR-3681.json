@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3681",
+  "branch": "steve/cor-3681-audit-names",
+  "checkedAt": "67cffafd214453b5e0b14a805cbe6d1c56bc1bc7",
+  "briefVersion": "d46a67f7689b",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "audit-actor-names.test.ts, audit-operations.test.ts, audit-events.test.ts, audit-page.test.ts"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "audit-operations.test.ts; a lookup must settle, stated on resolveOwnerMembership"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "audit-operations.test.ts"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "audit-wording.test.ts"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "audit-page.test.ts, audit-events.test.ts, audit-people.test.ts"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "audit-operations.test.ts one-person case"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "audit-operations.test.ts"
+    }
+  ]
+}

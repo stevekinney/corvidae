@@ -23,6 +23,7 @@
   import { AUDIT_COPY } from '~/src/application/copy/audit.ts';
   import { showToast } from '~/src/application/toast-host.svelte';
   import { listAgentVersions } from '~/src/lib/agent-definitions.ts';
+  import { storedRecord } from '~/src/lib/bureau-audit.ts';
   import type { CatalogOperations } from '@lostgradient/bureau-sdk';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
@@ -47,7 +48,7 @@
 
   const copy = AUDIT_COPY;
   const model = $derived(detailOf(event, lookups, now));
-  const json = $derived(JSON.stringify(event.record, null, 2));
+  const json = $derived(JSON.stringify(storedRecord(event.record), null, 2));
 
   // The change an agent's version made to its instructions: the Bureau keeps each saved version's
   // definition, and the record names the version it made and the one before it.

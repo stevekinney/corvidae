@@ -2083,17 +2083,25 @@ describe.each(INSTALLS)('COR-3663: Worker events on the audit page, on $install'
       ['worker.rotated', about, { installationId, reason: 'key' }],
       ['worker.revoked', about, { installationId, reason: 'administrator' }],
     ];
-    const expected = events.map(([type, resource, detail]) => ({
-      sequence: expect.any(Number),
-      timestamp: expect.any(String),
-      type,
-      resource,
-      principal: owner,
-      detail,
-    }));
-    const administrators: Record<string, string>[] = members
-      ? [{ 'x-api-key': 'admin' }, { 'x-api-key': 'other-admin' }]
-      : [{}];
+    // `actedBy` says whom `principal` is to the reader (COR-3681): each record here is under the
+    // administrator who made the code, who has no name in this directory. A home with one person
+    // adds nothing. The page words `worker.refused` and `worker.rotated` by their type.
+    const expected = (actedBy?: { kind: 'self' | 'person' }) =>
+      events.map(([type, resource, detail]) => ({
+        sequence: expect.any(Number),
+        timestamp: expect.any(String),
+        type,
+        resource,
+        principal: owner,
+        detail,
+        ...(actedBy === undefined ? {} : { actedBy }),
+      }));
+    const administrators: [Record<string, string>, ReturnType<typeof expected>][] = members
+      ? [
+          [{ 'x-api-key': 'admin' }, expected({ kind: 'self' })],
+          [{ 'x-api-key': 'other-admin' }, expected({ kind: 'person' })],
+        ]
+      : [[{}, expected()]];
     const record = (await world().record(installationId))!;
     const secrets = [
       cancelled.code,
@@ -2108,10 +2116,10 @@ describe.each(INSTALLS)('COR-3663: Worker events on the audit page, on $install'
       stands.marker,
       behind.marker,
     ];
-    for (const headers of administrators) {
+    for (const [headers, answered] of administrators) {
       const read = await readAudit(world(), headers);
-      expect(read.records).toEqual(expected);
-      expect(read.total).toBe(expected.length);
+      expect(read.records).toEqual(answered);
+      expect(read.total).toBe(events.length);
       const exported = await readAudit(world(), headers, 'jsonl');
       for (const secret of secrets) {
         expect(read.text).not.toContain(secret);
@@ -2144,7 +2152,7 @@ describe.each(INSTALLS)('COR-3663: Worker events on the audit page, on $install'
     );
 
     // The page words what an administrator was answered, not what a test made up.
-    const { records } = await readAudit(world(), administrators[0]!);
+    const { records } = await readAudit(world(), administrators[0]![0]);
     const refusal = records!.find(({ type }) => type === 'worker.refused');
     const event = describeRecord(refusal!, NO_LOOKUPS);
     expect(event).toMatchObject({

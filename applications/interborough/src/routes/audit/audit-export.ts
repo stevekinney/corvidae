@@ -5,7 +5,12 @@
  * to be on screen.
  */
 import type { CatalogOperations } from '@lostgradient/bureau-sdk';
-import { queryAudit, type AuditFilter, type AuditRecord } from '~/src/lib/bureau-audit.ts';
+import {
+  queryAudit,
+  storedRecord,
+  type AuditFilter,
+  type AuditRecord,
+} from '~/src/lib/bureau-audit.ts';
 
 /** The most records one request asks for: the Bureau's own ceiling, to read the trail in few requests. */
 export const EXPORT_PAGE_SIZE = 100;
@@ -32,7 +37,7 @@ export async function readAuditExport(
 
 /** The records as JSON Lines: each record on its own line, and a final newline when there are any. */
 export function toJsonLines(records: readonly AuditRecord[]): string {
-  return records.map((record) => `${JSON.stringify(record)}\n`).join('');
+  return records.map((record) => `${JSON.stringify(storedRecord(record))}\n`).join('');
 }
 
 /** The file's name: the day it was exported, with no character a file system refuses. */
