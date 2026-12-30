@@ -12,6 +12,14 @@ type Transaction = {
 };
 type Session = { subjectId: string; workspaceId: string; expires: number; consentBinding: string };
 
+/**
+ * What GitHub answered about the person's email address, when `github()` was asked to read it:
+ * their primary address, which GitHub has verified; `none`, because they have no such address or
+ * did not grant `user:email`; or `unreadable`, because the request failed.
+ */
+export type GithubEmail =
+  { status: 'verified'; address: string } | { status: 'none' } | { status: 'unreadable' };
+
 /** Why a verified sign-in produced no session: no account for the identity, or no membership. */
 export type SignInRefusal = 'account' | 'membership';
 
@@ -27,8 +35,12 @@ export type BrowserSignInOptions = {
   cookieName: string;
   /** The identity provider, discovered or given. */
   provider: Promise<client.Configuration> | (() => Promise<client.Configuration>) | GithubProvider;
-  /** The application's account for a verified identity, or `null` to refuse it. */
-  resolveAccount: (identity: Identity) => Promise<string | null>;
+  /**
+   * The application's account for a verified identity, or `null` to refuse it. With
+   * `github({ email: true })` it also receives the person's email address, for contact only: an
+   * address can change hands, so never look an account up by it.
+   */
+  resolveAccount: (identity: Identity, contact?: { email: GithubEmail }) => Promise<string | null>;
   /** The account's current membership, or `null` when it has none. */
   resolveMembership: (identity: {
     subjectId: string;
@@ -72,6 +84,11 @@ const githubIssuer = 'https://github.com';
 /** The issuer GitHub's authorization server metadata publishes and its callback sends as `iss`. */
 const githubAuthorizationIssuer = 'https://github.com/login/oauth';
 const githubUserUrl = 'https://api.github.com/user';
+// One page of the largest size, so the primary address is not missed behind a long list.
+const githubEmailsUrl = 'https://api.github.com/user/emails?per_page=100';
+const githubEmailScope = 'user:email';
+/** How long a sign-in waits for the email address before it goes on without it, in seconds. */
+const githubEmailTimeout = 5;
 const githubUserAgent = 'lostgradient-credentials';
 
 /** A GitHub OAuth app registration, created by `github()`. */
@@ -80,23 +97,32 @@ export type GithubProvider = {
   readonly [githubBrand]: {
     clientId: string;
     clientSecret: string;
+    email: boolean;
     fetch: client.CustomFetch | undefined;
   };
 };
 
 /**
  * Sign in with a GitHub OAuth app. GitHub issues no ID token, so the account is the numeric user
- * ID from `GET /user`, reported with the issuer `https://github.com`. Email is never read.
+ * ID from `GET /user`, reported with the issuer `https://github.com`. Email is read only with
+ * `email: true`.
  */
 export function github(options: {
   clientId: string;
   clientSecret: string;
+  /**
+   * Ask for GitHub's `user:email` scope and hand `resolveAccount` the person's primary verified
+   * address. A sign-in never fails because the address is missing or could not be read.
+   * @default false
+   */
+  email?: boolean;
   fetch?: client.CustomFetch;
 }): GithubProvider {
   return {
     [githubBrand]: {
       clientId: options.clientId,
       clientSecret: options.clientSecret,
+      email: options.email === true,
       fetch: options.fetch,
     },
   };
@@ -120,21 +146,57 @@ function githubConfiguration(registration: GithubProvider[typeof githubBrand]) {
   return configuration;
 }
 
-async function githubIdentity(configuration: client.Configuration, accessToken: string) {
-  const response = await client.fetchProtectedResource(
+const githubGet = (configuration: client.Configuration, accessToken: string, url: string) =>
+  client.fetchProtectedResource(
     configuration,
     accessToken,
-    new URL(githubUserUrl),
+    new URL(url),
     'GET',
     null,
     new Headers({ accept: 'application/vnd.github+json', 'user-agent': githubUserAgent }),
   );
+
+async function githubIdentity(configuration: client.Configuration, accessToken: string) {
+  const response = await githubGet(configuration, accessToken, githubUserUrl);
   if (!response.ok) throw new Error('Invalid identity');
   const user = (await response.json()) as { id?: unknown } | null;
   const id = user?.id;
   if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0)
     throw new Error('Invalid identity');
   return { issuer: githubIssuer, subject: String(id) };
+}
+
+/**
+ * The person's primary verified address. `scope` is what the token response says was granted, since
+ * a person can grant less than was asked; GitHub separates scopes with commas. It never rejects.
+ */
+async function githubEmail(
+  registration: GithubProvider[typeof githubBrand],
+  accessToken: string,
+  scope: string | undefined,
+): Promise<GithubEmail> {
+  if (
+    scope !== undefined &&
+    !scope.split(/[\s,]+/).some((granted) => granted === githubEmailScope || granted === 'user')
+  )
+    return { status: 'none' };
+  try {
+    // A configuration of its own, so the shorter wait does not reach the sign-in's other requests.
+    const configuration = githubConfiguration(registration);
+    configuration.timeout = githubEmailTimeout;
+    const response = await githubGet(configuration, accessToken, githubEmailsUrl);
+    if (!response.ok) return { status: 'unreadable' };
+    const emails: unknown = await response.json();
+    if (!Array.isArray(emails)) return { status: 'unreadable' };
+    const primary = emails.find(
+      (entry: { primary?: unknown } | null) => entry?.primary === true,
+    ) as { email?: unknown; verified?: unknown } | undefined;
+    if (primary?.verified !== true) return { status: 'none' };
+    if (typeof primary.email !== 'string' || !primary.email) return { status: 'unreadable' };
+    return { status: 'verified', address: primary.email };
+  } catch {
+    return { status: 'unreadable' };
+  }
 }
 
 const encoder = new TextEncoder();
@@ -265,7 +327,11 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
       redirect_uri: new URL('/auth/callback', origin).href,
       response_type: 'code',
       state,
-      ...(githubRegistration ? {} : { scope: 'openid', nonce }),
+      ...(githubRegistration
+        ? githubRegistration.email
+          ? { scope: githubEmailScope }
+          : {}
+        : { scope: 'openid', nonce }),
       code_challenge: await client.calculatePKCECodeChallenge(verifier),
       code_challenge_method: 'S256',
     });
@@ -314,10 +380,13 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
         ...(githubRegistration ? {} : { expectedNonce: transaction.nonce }),
       });
       let identity: Identity;
+      let email: GithubEmail | undefined;
       if (githubRegistration) {
         if (typeof result.access_token !== 'string' || !result.access_token)
           throw new Error('Invalid identity');
         identity = await githubIdentity(configuration, result.access_token);
+        if (githubRegistration.email)
+          email = await githubEmail(githubRegistration, result.access_token, result.scope);
       } else {
         const claims = result.claims();
         if (
@@ -329,7 +398,9 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
           throw new Error('Invalid identity');
         identity = { issuer: claims.iss, subject: claims.sub };
       }
-      const subjectId = await options.resolveAccount(identity);
+      const subjectId = await (email
+        ? options.resolveAccount(identity, { email })
+        : options.resolveAccount(identity));
       if (!subjectId) return await refuse(request, state, 'account');
       const membership = await options.resolveMembership({
         subjectId,

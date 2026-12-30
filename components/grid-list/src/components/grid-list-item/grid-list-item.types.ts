@@ -2,6 +2,8 @@ import type { Snippet } from 'svelte';
 import type { HTMLAnchorAttributes, HTMLAttributes } from 'svelte/elements';
 /** The most lines a card's subtitle takes before it ends in an ellipsis. */
 type GridListItemLines = 1 | 2;
+/** The `aria-current` values a card's link can carry. */
+type GridListItemCurrent = 'page' | 'step' | 'location' | 'date' | 'time' | 'true';
 type LiEventAttribute = Extract<keyof HTMLAttributes<HTMLLIElement>, `on${string}`>;
 type GridListItemBase = Omit<
   HTMLAttributes<HTMLLIElement>,
@@ -83,6 +85,7 @@ type GridListItemStatic = GridListItemBase & {
   href?: never;
   target?: never;
   rel?: never;
+  current?: never;
 };
 /**
  * Linkified item — `title` becomes a stretched link covering the entire card
@@ -106,5 +109,13 @@ type GridListItemLinked = GridListItemBase & {
   target?: HTMLAnchorAttributes['target'];
   /** `rel` attribute forwarded to the stretched-link anchor; `noopener noreferrer` is merged automatically when `target="_blank"`. */
   rel?: HTMLAnchorAttributes['rel'];
+  /**
+   * Marks the one card whose item is being viewed. Sets `aria-current` on the card's link, `"true"`
+   * for `true` or the value given, sets `data-cinder-current` on the card and draws an accent
+   * outline. It is not selection: it draws no checkbox, and a card that is also `selected` keeps its
+   * tinted fill and has a thicker outline.
+   * @default false
+   */
+  current?: boolean | GridListItemCurrent;
 };
 export type GridListItemProps = GridListItemStatic | GridListItemLinked;
