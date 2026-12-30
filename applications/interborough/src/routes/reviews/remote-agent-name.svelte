@@ -18,7 +18,7 @@
   let { name, around, reachable = false }: RemoteAgentNameProps = $props();
 </script>
 
-<span class="ib-remote-agent-name"
+<span class="ib-remote-agent-name" data-reachable={reachable ? '' : undefined}
   ><span class="ib-remote-agent-name__words">{around[0]}</span>{#if reachable}<Text
       as="bdi"
       truncate="end"
@@ -32,6 +32,12 @@
     max-inline-size: 100%;
     white-space: nowrap;
     vertical-align: bottom;
+  }
+
+  /* About 28 characters of the name. A longer one would take a line of its own and push the
+     decision out of a 900px window, and its tooltip has the rest. */
+  .ib-remote-agent-name[data-reachable] {
+    max-inline-size: min(100%, 21rem);
   }
 
   .ib-remote-agent-name__words {
