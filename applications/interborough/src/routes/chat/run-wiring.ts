@@ -243,6 +243,10 @@ export type ChatRunWiringOptions = {
   readonly onRunStarted?: () => void;
   /** A read of the thread could not read its last run's record, so how that run ended is unknown. */
   readonly onRunRecordUnread?: () => void;
+  /** A start is about to carry these messages: its own, and any not sent before. */
+  readonly onStartCarries?: (messageIds: readonly string[]) => void;
+  /** The mount took a start, so the thread holds every message of the person's it carried. */
+  readonly onStartTaken?: (messageIds: readonly string[]) => void;
   /**
    * Told what the run is waiting on a person to answer: the questions a run ended on that have no
    * answer held yet, and none when a run begins. The person's next message answers the first of
@@ -346,8 +350,6 @@ export type ChatRunWiring = {
    * Rejects when the thread cannot be read.
    */
   storedIds(threadId: string, signal?: AbortSignal): Promise<readonly string[]>;
-  /** Whether a start of this page that carried the message was taken, so the thread holds it. */
-  wasAdmitted(messageId: string): boolean;
   /**
    * For a Stop: the message whose start the mount has not answered, if there is one. A start not
    * yet issued is never issued. `went` settles to whether the mount took one that was.
@@ -1668,7 +1670,10 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
               ? refused
               : { ...refused, opener };
         // The mount appends every message a start brought that the thread lacked.
-        else for (const id of carried) admitted.add(id);
+        else {
+          for (const id of carried) admitted.add(id);
+          if (carried.length > 0) options.onStartTaken?.(carried);
+        }
         if (refused?.resume === true) refusedResume = true;
         // A refusal is the mount's answer to a start, but not to a resume: the entries it carried
         // are still owed, and what is still pending is read again before they are sent.
@@ -1713,6 +1718,17 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
           }
         : undefined;
     unansweredStart = start;
+    const carried = input.messages.flatMap((message) =>
+      message.role === 'user' ? [message.id] : [],
+    );
+    // The opener, and any message not sent before that goes along with it.
+    if (resume.entries.length === 0)
+      options.onStartCarries?.(
+        carried.filter(
+          (id) =>
+            id === opener || conversation.messages[id]?.metadata['_deliveryStatus'] !== undefined,
+        ),
+      );
     const events = untilAnswered(
       readEvents(
         () => {
@@ -1737,7 +1753,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       ),
       resume.entries,
       opener,
-      input.messages.flatMap((message) => (message.role === 'user' ? [message.id] : [])),
+      carried,
       start,
     );
     return { events, answerRowIds: resume.answerRowIds, held: false };
@@ -1978,7 +1994,6 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       if (!start.issued) start.went.resolve(false);
       return { opener: start.opener, went: start.went.promise };
     },
-    wasAdmitted: (messageId) => admitted.has(messageId),
     async storedIds(threadId, signal) {
       let messages: readonly unknown[];
       try {

@@ -6,7 +6,6 @@ import type {
 import {
   appendMessages,
   appendUserMessage,
-  clearMessageDeliveryStatus,
   isFollowUpMessage,
   promoteFollowUpMessage,
   replaceToolResult,
@@ -28,6 +27,7 @@ import {
   retireSettledApprovals,
   toolResultOf,
 } from './session-controller-approval-state.ts';
+import { createDelivery } from './session-controller-delivery.ts';
 import { createFollowUpQueue, type RunOutcome } from './session-controller-follow-ups.ts';
 import {
   captureHistoryToken as captureToken,
@@ -134,7 +134,7 @@ export function createChatSessionController(
     // Every accepted write advances the revision, which is what retires a
     // full-session snapshot someone is still holding a token for.
     lifecycle.revision += 1;
-    options.setConversation(conversation);
+    options.setConversation(delivery.settleAll(conversation));
   };
   const captureHistoryToken = (): ChatHistoryToken =>
     captureToken(lifecycle, options.getConversation().id);
@@ -155,6 +155,7 @@ export function createChatSessionController(
     update(history);
     return true;
   };
+  const delivery = createDelivery(() => options.getConversation(), update);
   const { executeRun: executeRunner, stopActiveRun: stopRunner } = createSessionRunner({
     options,
     maxTurns,
@@ -173,6 +174,7 @@ export function createChatSessionController(
     onTerminalHistory: (terminal) => {
       terminalIds = new Set(terminal.ids);
     },
+    failTurn: delivery.failTurn,
   });
   let stopRequested = false;
   // The ids in the history the run's terminal frame carried, if one arrived.
@@ -207,15 +209,19 @@ export function createChatSessionController(
       if (stopRequested) outcome = 'stopped';
     } catch (error) {
       if (wroteNothing()) unanswered.add(userMessageId);
-      outcome = stopRequested ? 'stopped' : 'failed';
+      const unstarted = delivery.unanswered(userMessageId);
+      outcome = stopRequested ? 'stopped' : unstarted ? 'unstarted' : 'failed';
       // A stream that broke without the run saying it failed leaves the run going on a
-      // host that holds follow-ups for it: they wait for the run the host rejoins.
+      // host that holds follow-ups for it: they wait for the run the host rejoins. A turn
+      // whose request was never answered has no run the page knows of.
       dropped =
         !stopRequested &&
+        !unstarted &&
         !(error instanceof ChatRunFailureError) &&
         options.retractRunInput !== undefined;
       throw error;
     } finally {
+      delivery.endTurn();
       // Not awaited: this run's promise is about this run. A follow-up that
       // becomes its own turn reports through its own send promise, and a
       // failure that escapes the detached call goes to the isolated observer
@@ -289,7 +295,7 @@ export function createChatSessionController(
       resolvedApprovalOwners.clear();
       if (continuationOwner) {
         await executeRun(continuationOwner, messageAttachments.get(continuationOwner) ?? []);
-        update(clearMessageDeliveryStatus(options.getConversation(), continuationOwner));
+        delivery.take(continuationOwner);
       }
     }
     return 'resolved';
@@ -330,6 +336,7 @@ export function createChatSessionController(
     // The host appends the turn to the thread now, so its row goes last, ahead of its reply.
     const ids = [...promoted.ids.filter((id) => id !== messageId), messageId];
     update({ ...promoted, ids });
+    delivery.carry(messageId);
     await executeRun(messageId, messageAttachments.get(messageId) ?? []);
   };
   const followUps = createFollowUpQueue({
@@ -337,6 +344,7 @@ export function createChatSessionController(
     lifecycle,
     messageAttachments,
     update,
+    delivery,
     reportError,
     hasRunInProgress,
     runAsTurn: runFollowUpAsTurn,
@@ -432,7 +440,8 @@ export function createChatSessionController(
             ))
       )
         throw new Error('Only the latest failed owning user turn can be retried');
-      const cleared = clearMessageDeliveryStatus(options.getConversation(), messageId);
+      delivery.carry(messageId);
+      const cleared = options.getConversation();
       // A message whose turn wrote nothing has nothing to clean up: what stands after it is
       // another run's. The host appends it to the thread now, so it goes last.
       update(
@@ -581,6 +590,17 @@ export function createChatSessionController(
     markFollowUpsStored: (messageIds, threadIds) => {
       if (!lifecycle.disposed) followUps.stored(messageIds, threadIds);
     },
+    markCarried: (messageIds) => {
+      if (!lifecycle.disposed) for (const id of messageIds) delivery.announce(id);
+    },
+    markTaken: (messageIds) => {
+      if (!lifecycle.disposed) followUps.delivered(messageIds);
+    },
+    abandonWaiting: (messageIds) => {
+      if (!lifecycle.disposed) followUps.abandon(messageIds);
+    },
+    isCarried: delivery.carries,
+    settleDelivery: delivery.settleAll,
     holdMessage,
     sendHeld,
     isHeld: followUps.isHeld,
@@ -602,6 +622,7 @@ export function createChatSessionController(
       lifecycle.disposed = true;
       messageAttachments.clear();
       followUps.dispose();
+      delivery.clear();
     },
   };
 }

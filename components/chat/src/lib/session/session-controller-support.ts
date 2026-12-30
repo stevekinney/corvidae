@@ -354,6 +354,25 @@ export type ChatSessionController = {
    */
   markFollowUpsStored: (messageIds: Iterable<string>, threadIds: readonly string[]) => void;
   /**
+   * A request that starts a turn carries these messages and has had no answer. Each reads as the
+   * turn's own message does, and as not sent if the turn ends before `markTaken` names it.
+   */
+  markCarried: (messageIds: Iterable<string>) => void;
+  /** The host's thread holds these: they read as sent from now on, and are not sent again. */
+  markTaken: (messageIds: Iterable<string>) => void;
+  /**
+   * The thread was read and no run is going that would take these: each follow-up among them that
+   * was still on its way reads as not sent.
+   */
+  abandonWaiting: (messageIds: Iterable<string>) => void;
+  /** Whether a turn that is starting now has these words with it. */
+  isCarried: (messageId: string) => boolean;
+  /**
+   * `conversation` with each row's delivery status saying what the session knows of the message.
+   * A host that writes the conversation itself passes it through here.
+   */
+  settleDelivery: (conversation: ConversationHistory) => ConversationHistory;
+  /**
    * Appends the row of a message the host is not ready to send, shown as being
    * sent, and returns its identifier. Nothing is sent until `sendHeld`. The
    * person may remove it meanwhile.

@@ -591,6 +591,7 @@ async function play(seed: number, script?: readonly string[]) {
   const refusalAtRest = page.failure === REFUSAL;
   // Read before the settle, whose reconnect clears whatever the page was saying.
   const failureAtRest = page.failure;
+  const uncheckedAtRest = page.uncheckedRetry;
 
   const threadAtRest = bureau.rows.map((row) => String(row['content']));
   const joinsAtRest = bureau.joins;
@@ -640,6 +641,7 @@ async function play(seed: number, script?: readonly string[]) {
     refusalShown: refusalAtRest || page.failure === REFUSAL,
     refused: bureau.refused,
     failureAtRest,
+    uncheckedAtRest,
     // An alert about a send with no row left marked not sent. The agent's own failure stays.
     strayAlert:
       page.failure !== undefined &&
@@ -991,7 +993,8 @@ describe('messages sent during a run, in random orders with faults', () => {
     ];
     const result = await play(1, script);
     expect(result.atRest).toEqual(['msg-9 failed']);
-    expect(result.failureAtRest).toBe(CHAT_COPY.notSent.unchecked);
+    // The row's own popover says why, and no alert does.
+    expect(result.uncheckedAtRest).toBe(true);
   });
 
   test('are never lost or drawn twice, say whether they were sent, and keep the thread’s order', async () => {

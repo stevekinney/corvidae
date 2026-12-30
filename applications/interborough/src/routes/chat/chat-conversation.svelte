@@ -3498,7 +3498,11 @@
                 retryDisabled: true,
                 retryNote: CHAT_COPY.notSent.retryNote,
               }
-            : { summary: CHAT_COPY.notSent.online }}
+            : {
+                summary: session.uncheckedRetry
+                  ? CHAT_COPY.notSent.unchecked
+                  : CHAT_COPY.notSent.online,
+              }}
           disabled={readOnly || session.disconnected || gone || answerHeld}
           composerHint={false}
           composerPlaceholder={answering

@@ -1,14 +1,12 @@
 import {
   appendMessages,
-  clearMessageDeliveryStatus,
-  markMessageDeliveryFailed,
-  markMessageDeliveryPending,
   markMessageFollowUp,
   removeMessage,
 } from '../components/chat/builders.ts';
 import type { ConversationHistory, MessageInput } from '../components/chat/conversation-model.ts';
 import type { ChatAttachment } from '../components/chat/input/chat-attachment.ts';
 import { getOwn } from '../utilities/get-own.ts';
+import type { Delivery } from './session-controller-delivery.ts';
 import type { SessionRunState } from './session-controller-history.ts';
 import { placeDeliveredFollowUps, placeStoredRows } from './session-controller-rows.ts';
 import {
@@ -16,8 +14,11 @@ import {
   type ChatSessionControllerOptions,
 } from './session-controller-support.ts';
 
-/** How a run ended, which decides what happens to the follow-ups still waiting. */
-export type RunOutcome = 'completed' | 'failed' | 'stopped';
+/**
+ * How a run ended, which decides what happens to the follow-ups still waiting. `unstarted` is a
+ * turn whose request was never answered: nothing is known to be running that would take them.
+ */
+export type RunOutcome = 'completed' | 'failed' | 'stopped' | 'unstarted';
 
 type FollowUp = {
   id: string;
@@ -49,6 +50,8 @@ type FollowUp = {
     | 'removed';
   /** The host said the run took it while its acknowledgement was still owed. */
   reportedDelivered?: boolean;
+  /** The thread was read after its run and did not have it, so it is held nowhere. */
+  abandoned?: boolean;
   /** A removal in flight, so a second Remove waits on the first instead of asking twice. */
   removing?: Promise<void>;
   /**
@@ -68,6 +71,8 @@ type FollowUpQueueDependencies = {
   lifecycle: SessionRunState;
   messageAttachments: Map<string, ChatAttachment[]>;
   update: (conversation: ConversationHistory) => void;
+  /** Where the facts about each row are kept, which is what writes its delivery status. */
+  delivery: Delivery;
   reportError: (error: unknown) => void;
   /** Whether a run is working, or is parked on a tool approval. */
   hasRunInProgress: () => boolean;
@@ -94,6 +99,7 @@ export function createFollowUpQueue({
   lifecycle,
   messageAttachments,
   update,
+  delivery,
   reportError,
   hasRunInProgress,
   runAsTurn,
@@ -119,17 +125,10 @@ export function createFollowUpQueue({
    * host reports the run reached it, or the run's end shows it did.
    */
   const holdsUntilDelivered = options.retractRunInput !== undefined;
-  /** The row reads as a sent message from now on. A row already reading so is not written again. */
-  const showSent = (record: FollowUp): void => {
-    if (!rowIsVisible(record)) return;
-    const row = getOwn(options.getConversation().messages, record.id);
-    if (row?.metadata['_deliveryStatus'] === undefined) return;
-    update(clearMessageDeliveryStatus(options.getConversation(), record.id));
-  };
   /** The run has it: the row reads as sent, and the run's end will not resend it. */
   const markDelivered = (record: FollowUp): void => {
     record.state = 'delivered';
-    showSent(record);
+    delivery.take(record.id);
   };
   /** Takes the row out of the transcript and forgets the follow-up: it will never be sent. */
   const drop = (record: FollowUp): void => {
@@ -145,8 +144,7 @@ export function createFollowUpQueue({
   const stateOf = (record: FollowUp): FollowUp['state'] => record.state;
   const markFailed = (record: FollowUp): void => {
     record.state = 'failed';
-    if (rowIsVisible(record))
-      update(markMessageDeliveryFailed(options.getConversation(), record.id));
+    delivery.release(record.id);
   };
 
   /**
@@ -158,15 +156,12 @@ export function createFollowUpQueue({
    */
   const classify = (record: FollowUp): void => {
     if (record.state !== 'acknowledged' || !record.runEnd) return;
-    // The host read the thread after the run and marked the row as not in it. It waits
+    const { outcome, terminalIds } = record.runEnd;
+    if (delivery.holds(record.id)) return markDelivered(record);
+    // The host read the thread after the run and found nothing that would take it. It waits
     // for the person: neither a later run's history, which was asked with the row in it,
     // nor its end sends it unasked.
-    const row = getOwn(options.getConversation().messages, record.id);
-    if (row?.metadata['_deliveryStatus'] === 'failed') {
-      record.state = 'failed';
-      return;
-    }
-    const { outcome, terminalIds } = record.runEnd;
+    if (!delivery.waits(record.id) || outcome === 'unstarted') return markFailed(record);
     // A promoted receipt means the host already committed the turn to the
     // conversation, so it is delivered even when the run sent no history.
     if (record.receiptPromoted || terminalIds?.has(record.id)) markDelivered(record);
@@ -277,7 +272,8 @@ export function createFollowUpQueue({
     }
     record.state = 'acknowledged';
     if (record.reportedDelivered) markDelivered(record);
-    else if (!holdsUntilDelivered || record.receiptPromoted) showSent(record);
+    else if (record.receiptPromoted) delivery.take(record.id);
+    else if (!holdsUntilDelivered) delivery.accept(record.id);
     record.settled.resolve();
     // The run may have ended before this acknowledgement arrived. Now both
     // halves are known, so the follow-up's fate is too.
@@ -311,6 +307,7 @@ export function createFollowUpQueue({
     // ended before it; that run's outcome must not classify the new attempt.
     delete record.runEnd;
     delete record.receiptPromoted;
+    delete record.abandoned;
     record.epoch = epoch;
     record.settled = Promise.withResolvers<void>();
     const stale = order.indexOf(record);
@@ -349,7 +346,8 @@ export function createFollowUpQueue({
     const id = appended.ids.at(-1);
     if (!id) return undefined;
     messageAttachments.set(id, [...attachments]);
-    update(markMessageDeliveryPending(markMessageFollowUp(appended, id), id));
+    update(markMessageFollowUp(appended, id));
+    delivery.wait(id);
     return id;
   };
 
@@ -427,7 +425,7 @@ export function createFollowUpQueue({
       const record = records.get(messageId);
       if (!record) throw new Error('This follow-up can no longer be resent');
       record.conversationId = options.getConversation().id;
-      update(markMessageDeliveryPending(options.getConversation(), messageId));
+      delivery.wait(messageId);
       return submit(record);
     },
     /**
@@ -440,7 +438,11 @@ export function createFollowUpQueue({
       const taken: string[] = [];
       for (const id of messageIds) {
         const record = records.get(id);
-        if (record === undefined || !isLive(record)) continue;
+        if (record !== undefined && !isLive(record)) continue;
+        // The thread holds it, whether or not this queue ever did. One whose own request is
+        // still out reads as being sent until that is answered.
+        if (record?.state !== 'handed' && record?.state !== 'queued') delivery.take(id);
+        if (record === undefined) continue;
         // A failed one was taken all the same: its send reached the host and its receipt did not.
         if (record.state === 'acknowledged' || record.state === 'failed') markDelivered(record);
         // The acknowledgement is still owed, or a Retry still waits its turn to be handed over:
@@ -469,19 +471,36 @@ export function createFollowUpQueue({
      */
     stored(messageIds: Iterable<string>, threadIds: readonly string[]): void {
       const held = new Set(threadIds);
-      let conversation = options.getConversation();
+      const conversation = options.getConversation();
       const found = [...messageIds].filter(
         (id) =>
           held.has(id) &&
           getOwn(conversation.messages, id)?.metadata['_deliveryStatus'] === 'failed',
       );
-      if (found.length === 0) return;
       for (const id of found) {
         const record = records.get(id);
         if (record !== undefined && isLive(record)) record.state = 'delivered';
-        conversation = clearMessageDeliveryStatus(conversation, id);
+        delivery.take(id);
       }
-      update(placeStoredRows(conversation, found, threadIds));
+      if (found.length > 0)
+        update(placeStoredRows(options.getConversation(), found, threadIds));
+    },
+    /** The thread was read, and no run is going that would take these (`abandonWaiting`). */
+    abandon(messageIds: Iterable<string>): void {
+      for (const id of messageIds) {
+        const record = records.get(id);
+        // A row still held for a rejoin is sent once the read is in.
+        if (record === undefined || !isLive(record) || delivery.holds(id)) continue;
+        if (record.state === 'held') continue;
+        // Its request is still out: the answer decides, with no run left to take it.
+        if (record.state === 'handed') {
+          record.runEnd ??= { outcome: 'unstarted', terminalIds: undefined };
+          delivery.release(id);
+        } else if (record.state !== 'delivered' && record.state !== 'promoted') {
+          record.abandoned = true;
+          markFailed(record);
+        }
+      }
     },
     /**
      * Takes back a follow-up the run has not taken. One the host still holds is
@@ -494,7 +513,12 @@ export function createFollowUpQueue({
      */
     remove(messageId: string): Promise<void> {
       const record = records.get(messageId) ?? adoptFailedTurn(messageId);
-      if (record === undefined || record.state === 'delivered' || record.state === 'promoted')
+      if (
+        record === undefined ||
+        record.state === 'delivered' ||
+        record.state === 'promoted' ||
+        delivery.holds(messageId)
+      )
         return Promise.reject(new Error('This follow-up was already sent'));
       // Whether the person pressed Remove on a row that already read as not sent.
       const readFailed = record.state === 'failed';
@@ -504,12 +528,10 @@ export function createFollowUpQueue({
           if (record.state === 'handed') await record.settled.promise.catch(() => undefined);
           const settled = stateOf(record);
           if (settled === 'delivered') return;
-          // A row the host marked as not in the thread is held nowhere else.
-          const row = getOwn(options.getConversation().messages, record.id);
           // A send that failed may have reached the host all the same. One that says the run
           // has it is not removed: the row reads as sent. Any other answer, or none it can give,
           // drops the row.
-          if (readFailed && settled === 'failed' && holdsUntilDelivered) {
+          if (readFailed && settled === 'failed' && holdsUntilDelivered && !record.abandoned) {
             const taken = await options
               .retractRunInput?.(record.conversationId, { messageId: record.id })
               .catch(() => undefined);
@@ -518,7 +540,8 @@ export function createFollowUpQueue({
             else drop(record);
             return;
           }
-          if (settled !== 'acknowledged' || row?.metadata['_deliveryStatus'] === 'failed') {
+          // A row nothing would take is held nowhere else.
+          if (settled !== 'acknowledged' || !delivery.waits(record.id)) {
             drop(record);
             return;
           }
@@ -566,12 +589,13 @@ export function createFollowUpQueue({
           classify(record);
         }
       }
-      if (outcome === 'stopped') {
+      if (outcome === 'stopped' || outcome === 'unstarted') {
+        const why = outcome === 'stopped' ? 'was stopped' : 'did not start';
         for (const record of records.values()) {
           if (record.state !== 'queued' || !isLive(record)) continue;
           markFailed(record);
           record.settled.reject(
-            new Error('This follow-up was not delivered: the run was stopped before it was sent'),
+            new Error(`This follow-up was not delivered: the run ${why} before it was sent`),
           );
         }
       }
