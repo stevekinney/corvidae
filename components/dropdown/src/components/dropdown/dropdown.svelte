@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { createAnchoredOverlayExitState } from '@lostgradient/foundation/_internal/anchored-overlay-exit.svelte.ts';
   import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import {
@@ -15,6 +15,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import {
+    isPopoverOpen,
     setDropdownContext,
     setDropdownRegister,
     setDropdownRegisterTrigger,
@@ -49,22 +50,32 @@
 
   const sheetBreakpoint = $derived(readViewportBreakpoint(sheetBelow, 'Dropdown', 'sheetBelow'));
   const narrowViewport = useViewportBelow(() => sheetBreakpoint);
+  // True for the menu the server drew, until a script has taken it over (COR-3654): at once when
+  // nobody is in it, and otherwise when it closes.
+  let served = $state(true);
   // Docking is presentation only, so it follows the viewport live: the menu's
   // focus, keyboard, and dismissal owners stay the same in either form. The
   // anchored placement attributes are dropped while docked so no placement
-  // rule competes with the sheet's insets.
-  const sheet = $derived(narrowViewport.current);
+  // rule competes with the sheet's insets. A served menu is docked by the
+  // stylesheet, which knows the default width only; at another width an open
+  // one stays where it is until it closes.
+  const sheet = $derived(
+    narrowViewport.current && (!served || sheetBreakpoint === PHONE_VIEWPORT_BREAKPOINT),
+  );
   const renderedPlacement = $derived(sheet ? undefined : placement);
+  const servedSheetBelow = $derived(served ? (sheetBreakpoint ?? '') : undefined);
 
   let compoundMenuElement = $state<HTMLElement | null>(null);
   let compoundTriggerElement = $state<HTMLElement | null>(null);
   let compoundOpen = $state(false);
 
-  // Popover + CSS Anchor Positioning detection is deferred to after mount so
-  // the server and client produce identical initial markup (both start with the
-  // fallback {#if open} branch). Popover alone is not enough: without anchor()
-  // support, top-layer menus cannot stay positioned relative to the trigger.
-  let supportsPopover = $state(false);
+  // Popover and CSS anchor positioning are assumed until mounted: the server draws the menu in a
+  // closed native popover that the trigger opens with no script (COR-3654), and hydration keeps that
+  // element. Popover alone is not enough for a script: without anchor() support, top-layer menus
+  // cannot stay positioned relative to the trigger, so detection then takes the fallback. A legacy
+  // `trigger` menu that starts open is drawn without `popover`, which no script could open.
+  const legacyStartsOpen = untrack(() => Boolean(trigger) && open);
+  let supportsPopover = $state(!legacyStartsOpen);
 
   // $props.id() returns a framework-managed SSR-stable identifier — always a
   // valid CSS ident, so it can be safely interpolated into the inline
@@ -125,6 +136,9 @@
     get sheet() {
       return sheet;
     },
+    get servedSheetBelow() {
+      return servedSheetBelow;
+    },
     close: closeCompoundMenu,
     focusTrigger: focusCompoundTrigger,
   });
@@ -150,7 +164,9 @@
   });
 
   $effect(() => {
-    // Runs only on the client after mount — safe to check browser APIs.
+    // Runs only on the client after mount — safe to check browser APIs. A menu the person is in
+    // stays as it was served until it closes.
+    if (served) return;
     supportsPopover =
       typeof HTMLElement !== 'undefined' &&
       'showPopover' in HTMLElement.prototype &&
@@ -305,6 +321,29 @@
     exitState.sync();
   });
 
+  // Takes over the served menu: a popover a person opened before this script, or a legacy panel
+  // served open that holds focus, is left alone until it closes.
+  $effect(() => {
+    if (!served) return;
+    if (legacyStartsOpen) {
+      const inUse =
+        exitState.renderPanel &&
+        untrack(() => Boolean(menuElement?.contains(document.activeElement)));
+      if (!inUse) served = false;
+      return;
+    }
+    const panel = untrack(() => compoundMenuElement ?? menuElement);
+    if (!panel || !isPopoverOpen(panel)) {
+      served = false;
+      return;
+    }
+    const release = (event: Event): void => {
+      if ((event as ToggleEvent).newState === 'closed') served = false;
+    };
+    panel.addEventListener('toggle', release);
+    return () => panel.removeEventListener('toggle', release);
+  });
+
   onDestroy(() => {
     exitState.destroy();
   });
@@ -352,6 +391,7 @@
         class="cinder-dropdown__menu"
         popover="auto"
         role="menu"
+        data-cinder-served={servedSheetBelow}
         data-cinder-placement={renderedPlacement}
         data-cinder-sheet={sheet ? 'docked' : undefined}
         style={sheet ? undefined : `position-anchor: --${menuId};`}
@@ -369,6 +409,7 @@
         id={menuId}
         class="cinder-dropdown__menu"
         role="menu"
+        data-cinder-served={servedSheetBelow}
         data-cinder-placement={renderedPlacement}
         data-cinder-sheet={sheet ? 'docked' : undefined}
         data-cinder-closing={exitState.isClosing ? '' : undefined}

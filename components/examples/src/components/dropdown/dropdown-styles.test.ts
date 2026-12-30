@@ -173,3 +173,20 @@ describe('dropdown adjacent groups', () => {
     expect(declaration(rule, 'block-size')).toBe('var(--cinder-border-width)');
   });
 });
+
+describe('dropdown menu where the browser has no popovers', () => {
+  test('a menu still marked as a popover, which nothing can open, is hidden', () => {
+    const rules: Rule[] = [];
+    parse(dropdownCss).walkAtRules('supports', (guard) => {
+      if (guard.params !== 'not selector(:popover-open)') return;
+      guard.walkRules((rule) => {
+        rules.push(rule);
+      });
+    });
+    expect(rules.flatMap((rule) => rule.selectors)).toEqual([
+      '.cinder-dropdown-menu[popover]',
+      '.cinder-dropdown__menu[popover]',
+    ]);
+    expect(rules.map((rule) => declaration(rule, 'display'))).toEqual(['none']);
+  });
+});

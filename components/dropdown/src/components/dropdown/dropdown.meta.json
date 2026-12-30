@@ -33,11 +33,5 @@
       "dropdown-group"
     ]
   },
-  "exampleOrder": ["open-menu", "basic", "placement", "with-items", "with-label", "with-separator"],
-  "unhydratedExemptions": [
-    {
-      "rule": "content-in-html",
-      "reason": "Where its trigger holds no text, nothing a caller passes it is in the server HTML, because its menu draws the items only once hydrated."
-    }
-  ]
+  "exampleOrder": ["open-menu", "basic", "placement", "with-items", "with-label", "with-separator"]
 }

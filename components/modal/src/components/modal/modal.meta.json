@@ -20,7 +20,7 @@
   "unhydratedExemptions": [
     {
       "rule": "content-in-html",
-      "reason": "Draws no dialog until hydrated, open or closed, so what a caller passes is not in the server HTML."
+      "reason": "A modal interaction needs a script, and the rest of the page stays usable without it. Content a person must reach on a page without a script belongs in the page."
     }
   ]
 }
