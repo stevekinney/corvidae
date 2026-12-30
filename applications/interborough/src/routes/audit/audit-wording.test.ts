@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { AUDIT_COPY } from '~/src/application/copy/audit.ts';
 import { AUDIT_EVENT_KINDS } from '~/src/lib/audit-event-types.ts';
 
 import type { AuditRecord } from '~/src/lib/bureau-audit.ts';
@@ -96,7 +97,8 @@ describe('the words of each kind of record', () => {
     ];
     for (const [type, actor, action, target, kind] of kinds) {
       const detail = type.startsWith('worker.code') ? {} : { installationId };
-      const event = worded({ type, principal: 'team:admin', detail });
+      // The one person of a home, whose own records the host says nothing about.
+      const event = worded({ type, principal: 'anonymous:local', detail });
       expect([event.actor.kind, event.action, event.target, event.kind]).toEqual([
         actor,
         action,
@@ -106,19 +108,18 @@ describe('the words of each kind of record', () => {
     }
   });
 
-  test('removing access was done in this browser, and pairing, which ends in a terminal, was not', () => {
-    const pane = (type: string) => {
-      const event = worded({ type, detail: { installationId: 'w-1' } });
-      return [event.title, detailOf(event, LOOKUPS, event.at).whenLine];
-    };
-    expect(pane('worker.revoked')).toEqual([
-      'You removed a Worker’s access',
-      expect.stringMatching(/, from this browser$/),
-    ]);
-    expect(pane('worker.paired')).toEqual([
-      'You paired a Worker',
-      expect.not.stringContaining('from this browser'),
-    ]);
+  // No record holds how its actor signed in, so no pane may say (COR-3681).
+  test('no event of any kind says it was done from this browser, and no copy holds the words', () => {
+    expect(JSON.stringify(AUDIT_COPY)).not.toContain('this browser');
+    const lines = [...AUDIT_EVENT_KINDS.keys()].flatMap((type) => {
+      const event = describeRecord(
+        record({ type, detail: { status: 'paused', installationId: 'w-1' } }),
+        LOOKUPS,
+      );
+      return event === undefined ? [] : [detailOf(event, LOOKUPS, event.at).whenLine];
+    });
+    expect(lines.length).toBeGreaterThan(20);
+    for (const line of lines) expect(line).not.toContain('this browser');
   });
 
   // `worker-enrollment.test.ts` words a refusal the real host wrote and answered.

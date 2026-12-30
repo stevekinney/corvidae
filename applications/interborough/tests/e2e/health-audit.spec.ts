@@ -332,9 +332,9 @@ test.describe('Health › Audit log on the sample world', () => {
     await expect(rows(page).first()).toHaveAttribute('aria-current', 'true');
 
     // 82m, 82n: the pane of the key removal, top to bottom, with its footer.
-    await expect(pane).toContainText(
-      /^You removed the Anthropic key\s*Today at 10:45:00\sAM, from this browser/,
-    );
+    await expect(pane).toContainText(/^You removed the Anthropic key\s*Today at 10:45:00\sAM/);
+    // No record says how its actor signed in, so the pane says nothing about it (COR-3681).
+    await expect(pane).not.toContainText('from this browser');
     // One flat list holds every fact, a row each, with no box around any of them.
     await expect(pane.getByTestId('audit-facts').locator('dl')).toHaveCount(1);
     const facts = pane.locator('.ib-audit-detail__fact');
@@ -522,7 +522,7 @@ test.describe('Health › Audit log on the sample world', () => {
 
     // 82p: the title, the line, and the rows Agent (a link), Version and Changed.
     await expect(pane.locator('h3')).toHaveText('You edited an agent');
-    await expect(pane).toContainText('Thu Oct 29 at 7:40:12\u00a0AM, from this browser');
+    await expect(pane).toContainText('Thu Oct 29 at 7:40:12\u00a0AM');
     const rows = pane.locator('.ib-audit-detail__fact');
     await expect(rows.nth(0)).toContainText('Agent');
     await expect(rows.nth(0).getByRole('link', { name: 'Tool runner' })).toHaveAttribute(
@@ -592,6 +592,89 @@ test.describe('Health › Audit log on the sample world', () => {
     await showAll.click();
     await expect(diff.getByRole('button', { name: 'Show all' })).toHaveCount(0);
     await expect(diff).toContainText('Follow rule 59 before replying.');
+  });
+
+  test('at 320, a long name wraps beside its label, in line with the other values (COR-3681)', async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 320, height: 640 });
+    const name = 'Wilhelmina Alexandra Featherstonehaugh-Vanterpool of the Night Operations Team';
+    await answerBureau(page, {
+      'bureau.audit.query': (params) =>
+        params['includeTotal'] === true
+          ? { records: [], nextCursor: null, total: 1 }
+          : {
+              records: [
+                recordAt(40, 11, 2, 9, 12, 0, {
+                  type: 'provider.disconnected',
+                  resource: 'provider:anthropic',
+                  principal: 'team:wilhelmina',
+                  detail: { provider: 'anthropic' },
+                  actedBy: { kind: 'person', name },
+                }),
+              ],
+              nextCursor: null,
+            },
+    });
+    await openAudit(page);
+
+    const cells = rows(page).first().locator('th, td');
+    await expect(cells.nth(1)).toHaveText(name);
+    // Each value is the one element of its line, after the label the card draws. What is the card's
+    // title and has no label, so Target is the value beside one.
+    const { who, target } = await readBoxes(page, {
+      who: cells.nth(1).locator('.ib-audit__who'),
+      target: cells.nth(3).locator('.ib-audit__target'),
+    });
+    expect(who.x).toBe(target.x);
+    expect(who.x + who.width).toBeLessThanOrEqual(320);
+
+    // Chosen, the name wraps inside its chip beside a label that stays one word.
+    await chooseAuditFilter(page, 'Who', name);
+    const chips = page.locator('main .cinder-filter-bar__applied');
+    const { label, value, remove } = await readBoxes(page, {
+      label: chips.locator('.cinder-filter-bar__chip-label'),
+      value: chips.locator('.cinder-filter-bar__chip-value'),
+      remove: chips.locator('.cinder-filter-bar__chip-remove'),
+    });
+    expect(value.height).toBeGreaterThan(label.height * 2);
+    expect(label.width).toBeGreaterThan(label.height);
+    expect(remove.x + remove.width).toBeLessThanOrEqual(320);
+  });
+
+  test('at 1280, a long name wraps and leaves What and Target in the list (COR-3681)', async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    const name = 'Wilhelmina Alexandra Featherstonehaugh-Vanterpool of the Night Operations Team';
+    await answerBureau(page, {
+      'bureau.audit.query': (params) =>
+        params['includeTotal'] === true
+          ? { records: [], nextCursor: null, total: 1 }
+          : {
+              records: [
+                recordAt(40, 11, 2, 9, 12, 0, {
+                  type: 'provider.disconnected',
+                  resource: 'provider:anthropic',
+                  principal: 'team:wilhelmina',
+                  detail: { provider: 'anthropic' },
+                  actedBy: { kind: 'person', name },
+                }),
+              ],
+              nextCursor: null,
+            },
+    });
+    await openAudit(page);
+
+    const cells = rows(page).first().locator('th, td');
+    await expect(cells.nth(1)).toHaveText(name);
+    const { pane, what, target } = await readBoxes(page, {
+      pane: page.locator('main .cinder-table-scroll').first(),
+      what: cells.nth(2),
+      target: cells.nth(3),
+    });
+    expect(what.x + what.width).toBeLessThanOrEqual(pane.x + pane.width);
+    expect(target.x + target.width).toBeLessThanOrEqual(pane.x + pane.width);
   });
 
   test('a very long target is one line in its row and whole in the pane, with its length and Copy key', async ({
