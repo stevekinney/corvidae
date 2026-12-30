@@ -11,7 +11,7 @@
 </script>
 
 <script lang="ts">
-  import { tick, untrack, type Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import {
     drawsWhenFolded,
     hydratedHiddenAttribute,
@@ -549,24 +549,27 @@
   // A call that fails into an inspector changes its row from a `<summary>` to a `<button>`, a new
   // element: the focus that was on the row goes to it. Read before the rows are drawn again.
   let timeline = $state<HTMLElement>();
+  let focusedRow: HTMLElement | null = null;
   $effect.pre(() => {
     void rows.map((row) => row.inspects);
-    const focused = untrack(() => timeline)?.querySelector<HTMLElement>(
-      '[data-cinder-tool-call-row]:focus',
-    );
-    if (!focused) return;
-    const call = focused.dataset['cinderToolCallRow'];
-    void focusRedrawnRow(focused, call);
+    focusedRow =
+      untrack(() => timeline)?.querySelector<HTMLElement>('[data-cinder-tool-call-row]:focus') ??
+      null;
   });
-
-  async function focusRedrawnRow(row: HTMLElement, call: string | undefined): Promise<void> {
-    await tick();
-    if (row.isConnected) return;
+  // Once the rows are drawn, and before the chat rescues a lost focus onto its transcript. Only a
+  // lost focus is taken back: the page may have put it somewhere else.
+  $effect(() => {
+    void rows.map((row) => row.inspects);
+    const lost = focusedRow;
+    focusedRow = null;
+    if (lost === null || lost.isConnected) return;
+    const focused = document.activeElement;
+    if (focused !== null && focused !== document.body && focused !== lost) return;
     const drawn = timeline?.querySelectorAll<HTMLElement>('[data-cinder-tool-call-row]') ?? [];
     [...drawn]
-      .find((candidate) => candidate.dataset['cinderToolCallRow'] === call)
+      .find((row) => row.dataset['cinderToolCallRow'] === lost.dataset['cinderToolCallRow'])
       ?.focus({ preventScroll: true });
-  }
+  });
 
   function isStructured(value: unknown): boolean {
     return value === null || typeof value === 'object';
