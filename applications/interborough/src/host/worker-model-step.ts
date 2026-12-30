@@ -197,7 +197,7 @@ export type WorkerModelChoice = {
   readonly connection: string;
   /** Who that connection must bill. */
   readonly billing: z.infer<typeof billing>;
-  /** The model, as that connection names it. */
+  /** The model the step asks for, which the Worker must offer on that connection. */
   readonly model: string;
 };
 
@@ -205,11 +205,11 @@ export type WorkerModelChoice = {
 export type StandingPairing = {
   /** The person who paired it, as a run's owner is written. */
   readonly owner: string;
-  /** Which pairing of the installation this is. A step ends when it changes. */
+  /** Which pairing of that installation this is. A step begun under an earlier one is refused. */
   readonly generation: number;
   /** The random identifier of that person, which the Worker's own approval names. */
   readonly principal: string;
-  /** The one identifier of the storage this host keeps its pairings in. */
+  /** The storage's one scope, which the Worker's connections are named in. */
   readonly scopeId: string;
   /** Whether that person is an administrator still. */
   readonly standing: () => Promise<Standing>;
@@ -219,29 +219,29 @@ export type StandingPairing = {
 export type WorkerOffer = {
   /** The Worker's own name for the connection. */
   readonly id: string;
-  /** Which state of the connection the offer describes. */
+  /** The connection's revision, which the step's claim names. */
   readonly revision: number;
   /** Who the connection bills. */
   readonly billing: string;
-  /** The models the connection can answer with. */
+  /** The models it may call. */
   readonly models: readonly string[];
 };
 
 /** What a step needs of the host, all of it only once the host has started. */
 export type WorkerModelStepHost = {
-  /** The Bureau's engine, which runs the `model` workflows. */
+  /** The engine that runs each step as a workflow. */
   readonly engine: RegistryAgnosticEngine;
   /** Where the engine keeps its workflows and tasks. */
   readonly storage: Pick<Storage, 'get' | 'scan'>;
   /** Signs the steps this host starts. Hosts on one storage share it, and no caller has it. */
   readonly signingKey: string;
-  /** Cancels the task a step gave to a Worker. */
+  /** Cancels a step's task, such as one still queued or one whose Worker is no longer paired. */
   readonly cancelTask: WeftServer['cancelTask'];
   /** The `active` pairing, or `undefined` for none. Rejects when the row can't be read. */
   readonly pairingOf: (installationId: string) => Promise<StandingPairing | undefined>;
   /** What the Worker offers while it is connected at any host and taking work. */
   readonly offersOf: (installationId: string) => Promise<readonly WorkerOffer[] | undefined>;
-  /** The owner of a run, or `undefined` when it has none that is known. */
+  /** The person whose run it is, or `undefined` when none is known. */
   readonly ownerOf: (runId: string) => Promise<string | undefined>;
   /** Whether the chat the run is in was deleted. A run at another host goes on all the same. */
   readonly chatIsGone: (runId: string) => Promise<boolean>;
