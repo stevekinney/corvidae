@@ -198,6 +198,17 @@ async function readFromRun(page: Page): Promise<void> {
   await nextFrames(page);
 }
 
+/**
+ * Where the run's header starts, and where the rows are under it. The header's own height follows
+ * its words, which change while a step runs: on a narrow transcript two lines become one and the
+ * rows rise with it, as they did when the header was a button.
+ */
+async function readingPlaces(page: Page) {
+  const { run, call, list } = await places(page);
+  const under = ([x, y, width, height]: number[]) => [x, y! - run[1]! - run[3]!, width, height];
+  return { header: run.slice(0, 3), call: under(call), list: under(list) };
+}
+
 for (const javaScriptEnabled of [false, true]) {
   test.describe(`unhydrated, JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, () => {
     test.use({ javaScriptEnabled, viewport: VIEWPORT });
@@ -356,7 +367,7 @@ test.describe('through hydration', () => {
           expect(await places(page)).toEqual(opened);
         }
         await readFromRun(page);
-        const before = await places(page);
+        const before = await readingPlaces(page);
         const steps: [keyof Calls, ...string[]][] = [
           // The list's own tool again, which grows the open list.
           ['add', 'read-4', 'success', 'read_file'],
@@ -370,7 +381,7 @@ test.describe('through hydration', () => {
           for (const name of ['run', 'call', 'list'] as const) {
             await expectDrawn(fold(page, name).region, true, `${name} after ${step.join(' ')}`);
           }
-          expect(await places(page), step.join(' ')).toEqual(before);
+          expect(await readingPlaces(page), step.join(' ')).toEqual(before);
         }
         if (hydratedFirst) {
           await expect(page.locator('.chat-tool-call-repeated-call')).toHaveCount(4);
