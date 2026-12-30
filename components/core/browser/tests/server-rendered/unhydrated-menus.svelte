@@ -1,36 +1,119 @@
 <!--
-  Menus for `unhydrated-menus.playwright.ts` (COR-3654): one composed from `Dropdown`'s namespace at
-  the start of a row, one from the named parts at its end, so both inline edges are measured. The
-  room above and below lets a menu open either way.
+  Menus for `unhydrated-menus.playwright.ts` (COR-3654). `scenario` picks the page; the server render
+  and the hydration take the same one.
+
+  - `menus`: one composed from `Dropdown`'s namespace at the start of a row, with icons, a disabled
+    item's reason and a labelled group, and one from the named parts at its end, so both inline edges
+    are measured. The room above and below lets a menu open either way.
+  - `corners` and `long`: a trigger in each corner, edge and the middle, with 7 or 30 items.
+  - `widths`: a `sheetBelow` of its own, and none.
+  - `legacy`: the `trigger` snippet form, served open.
 -->
 <script lang="ts">
-  import { Dropdown, DropdownItem, DropdownMenu, DropdownTrigger } from '@lostgradient/cinder';
+  import {
+    Dropdown,
+    DropdownGroup,
+    DropdownItem,
+    DropdownLabel,
+    DropdownMenu,
+    DropdownTrigger,
+  } from '@lostgradient/cinder';
+
+  let { scenario = 'menus' }: { scenario?: 'menus' | 'corners' | 'long' | 'widths' | 'legacy' } =
+    $props();
+
+  const BLOCK = { t: 'top: 0', m: 'top: calc(50% - 1.25rem)', b: 'bottom: 0' } as const;
+  const INLINE = {
+    l: 'inset-inline-start: 0',
+    m: 'inset-inline-start: calc(50% - 1.5rem)',
+    r: 'inset-inline-end: 0',
+  } as const;
+  const POSITIONS = (['t', 'm', 'b'] as const).flatMap((block) =>
+    (['l', 'm', 'r'] as const).map((inline) => ({
+      name: `${block}${inline}`,
+      style: `position: fixed; ${BLOCK[block]}; ${INLINE[inline]}`,
+    })),
+  );
+  const count = $derived(scenario === 'long' ? 30 : 7);
 </script>
 
-<h1 style="margin: 0 0 6rem">Project settings</h1>
+{#snippet icon()}
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+    <circle cx="8" cy="8" r="6" fill="currentColor" />
+  </svg>
+{/snippet}
 
-<div style="display: flex; justify-content: space-between; gap: 0.5rem">
-  <Dropdown id="actions">
-    <Dropdown.Trigger>Actions</Dropdown.Trigger>
-    <Dropdown.Menu>
-      <Dropdown.Item>Edit</Dropdown.Item>
-      <Dropdown.Item disabled>Archive</Dropdown.Item>
-      <Dropdown.Item href="#documentation">Documentation</Dropdown.Item>
-      <Dropdown.Item href="#billing" disabled>Billing</Dropdown.Item>
-      <Dropdown.Item variant="danger">Delete</Dropdown.Item>
-    </Dropdown.Menu>
-  </Dropdown>
+{#if scenario === 'menus'}
+  <h1 style="margin: 0 0 6rem">Project settings</h1>
 
-  <Dropdown id="share" placement="bottom-end">
-    <DropdownTrigger>Share</DropdownTrigger>
-    <DropdownMenu>
-      <DropdownItem>Copy address</DropdownItem>
-      <DropdownItem disabled>Embed</DropdownItem>
-      <DropdownItem href="#exports">Exports</DropdownItem>
-      <DropdownItem href="#printing" disabled>Print</DropdownItem>
-      <DropdownItem>Invite people</DropdownItem>
-    </DropdownMenu>
-  </Dropdown>
-</div>
+  <div style="display: flex; justify-content: space-between; gap: 0.5rem">
+    <Dropdown id="actions">
+      <Dropdown.Trigger>Actions</Dropdown.Trigger>
+      <Dropdown.Menu>
+        <Dropdown.Item>{@render icon()}Edit</Dropdown.Item>
+        <Dropdown.Item disabled disabledReason="Only an owner can archive a project.">
+          {@render icon()}Archive
+        </Dropdown.Item>
+        <Dropdown.Item href="#documentation">{@render icon()}Documentation</Dropdown.Item>
+        <Dropdown.Item href="#billing" disabled>{@render icon()}Billing</Dropdown.Item>
+        <DropdownGroup label="Sort by">
+          <DropdownLabel>Sort by</DropdownLabel>
+          <DropdownItem itemRole="menuitemradio" checked>{@render icon()}Name</DropdownItem>
+          <DropdownItem itemRole="menuitemradio">{@render icon()}Date</DropdownItem>
+        </DropdownGroup>
+        <Dropdown.Item variant="danger">{@render icon()}Delete</Dropdown.Item>
+      </Dropdown.Menu>
+    </Dropdown>
 
-<div style="block-size: 24rem"></div>
+    <Dropdown id="share" placement="bottom-end">
+      <DropdownTrigger>Share</DropdownTrigger>
+      <DropdownMenu>
+        <DropdownItem>Copy address</DropdownItem>
+        <DropdownItem disabled>Embed</DropdownItem>
+        <DropdownItem href="#exports">Exports</DropdownItem>
+        <DropdownItem href="#printing" disabled>Print</DropdownItem>
+        <DropdownItem>Invite people</DropdownItem>
+      </DropdownMenu>
+    </Dropdown>
+  </div>
+
+  <div style="block-size: 24rem"></div>
+{:else if scenario === 'corners' || scenario === 'long'}
+  {#each POSITIONS as { name, style } (name)}
+    <div {style}>
+      <Dropdown id={name}>
+        <DropdownTrigger>{name}</DropdownTrigger>
+        <DropdownMenu>
+          {#each { length: count }, index (index)}
+            <DropdownItem>Choice number {index + 1}</DropdownItem>
+          {/each}
+        </DropdownMenu>
+      </Dropdown>
+    </div>
+  {/each}
+{:else if scenario === 'widths'}
+  <div style="display: flex; justify-content: space-between; margin-block-start: 6rem">
+    <Dropdown id="own" sheetBelow="900px">
+      <DropdownTrigger>Own width</DropdownTrigger>
+      <DropdownMenu>
+        <DropdownItem>First</DropdownItem>
+        <DropdownItem>Second</DropdownItem>
+      </DropdownMenu>
+    </Dropdown>
+    <Dropdown id="never" sheetBelow={false} placement="bottom-end">
+      <DropdownTrigger>Never docks</DropdownTrigger>
+      <DropdownMenu>
+        <DropdownItem>First</DropdownItem>
+        <DropdownItem>Second</DropdownItem>
+      </DropdownMenu>
+    </Dropdown>
+  </div>
+{:else}
+  <div style="margin-block-start: 6rem">
+    <Dropdown id="legacy" open>
+      {#snippet trigger()}<button type="button">Legacy</button>{/snippet}
+      <DropdownItem href="#legacy-link">Open the page</DropdownItem>
+      <DropdownItem>Refresh</DropdownItem>
+    </Dropdown>
+  </div>
+{/if}

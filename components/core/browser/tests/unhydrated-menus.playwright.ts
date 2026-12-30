@@ -30,10 +30,16 @@ const PHONE_WIDTH = 320;
 const DESKTOP_WIDTH = 1280;
 
 const MENUS = [
-  { id: 'actions', name: 'Actions', stops: ['Edit', 'Documentation', 'Delete'] },
+  { id: 'actions', name: 'Actions', stops: ['Edit', 'Documentation', 'Name', 'Date', 'Delete'] },
   { id: 'share', name: 'Share', stops: ['Copy address', 'Exports', 'Invite people'] },
 ] as const;
 
+const SCENARIOS = ['menus', 'corners', 'long', 'widths', 'legacy'] as const;
+type Scenario = (typeof SCENARIOS)[number];
+/** The names of the `corners` and `long` menus: top, middle, bottom by left, middle, right. */
+const POSITIONS = ['tl', 'tm', 'tr', 'ml', 'mm', 'mr', 'bl', 'bm', 'br'] as const;
+
+const renderedBy = new Map<Scenario, ServerRenderedPage>();
 let rendered: ServerRenderedPage;
 let styles: string;
 /** The client build of `hydrate-unhydrated-menus.ts`. */
@@ -63,25 +69,29 @@ async function buildHydration() {
 }
 
 test.beforeAll(async () => {
-  [rendered, styles, scripts] = await Promise.all([
-    renderServerPage(SOURCE),
-    allComponentStyles(),
-    buildHydration(),
-  ]);
+  [styles, scripts] = await Promise.all([allComponentStyles(), buildHydration()]);
+  for (const scenario of SCENARIOS) {
+    renderedBy.set(scenario, await renderServerPage(SOURCE, { scenario }));
+  }
+  rendered = renderedBy.get('menus')!;
 });
 
-async function open(
-  page: Page,
-  options: { theme?: ServerRenderedTheme; direction?: 'ltr' | 'rtl' } = {},
-): Promise<void> {
+type OpenOptions = {
+  theme?: ServerRenderedTheme;
+  direction?: 'ltr' | 'rtl';
+  scenario?: Scenario;
+};
+
+async function open(page: Page, options: OpenOptions = {}): Promise<void> {
   // The menus fade and slide in; their boxes are only comparable once they have arrived.
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  const served = renderedBy.get(options.scenario ?? 'menus')!;
   await openServerRenderedPage(
     page,
     {
-      ...rendered,
+      ...served,
       document: (theme) =>
-        rendered
+        served
           .document(theme)
           .replace('</head>', () => `<style>${styles}</style></head>`)
           .replace('<html', `<html dir="${options.direction ?? 'ltr'}"`),
@@ -140,7 +150,7 @@ for (const javaScriptEnabled of [false, true]) {
         await page.keyboard.press('Enter');
         for (const stop of stops) {
           await page.keyboard.press('Tab');
-          await expect(item(page, id, stop)).toBeFocused();
+          await expect(menu(page, id).locator(':focus')).toHaveAccessibleName(stop);
         }
         await page.keyboard.press('Escape');
         await expect(menu(page, id)).toBeHidden();
@@ -255,6 +265,14 @@ for (const javaScriptEnabled of [false, true]) {
             expect(panel.x + panel.width).toBeLessThanOrEqual(width);
             expect(panel.y).toBeGreaterThanOrEqual(0);
             expect(panel.y + panel.height).toBeLessThanOrEqual(800);
+            if (width < 640) {
+              // A phone menu is docked across the bottom before any script.
+              expect(Math.round(panel.y + panel.height)).toBe(800);
+              expect(Math.round(panel.width)).toBe(width);
+              await page.keyboard.press('Escape');
+              await expect(menu(page, id)).toBeHidden();
+              continue;
+            }
             // Directly under or over the trigger, and sharing part of its inline span.
             const gap = Math.min(
               Math.abs(panel.y - (button.y + button.height)),
@@ -273,10 +291,7 @@ for (const javaScriptEnabled of [false, true]) {
 }
 
 /** The served page with its hydration script loaded but not yet run. */
-async function openForHydration(
-  page: Page,
-  options: { theme?: ServerRenderedTheme; direction?: 'ltr' | 'rtl' } = {},
-) {
+async function openForHydration(page: Page, options: OpenOptions = {}) {
   const warnings: string[] = [];
   page.on('console', (message) => {
     if (message.type() === 'warning' || message.type() === 'error') warnings.push(message.text());
@@ -303,7 +318,7 @@ async function openForHydration(
 
   /** Runs the script, then waits past the frames any queued `toggle` and focus move need. */
   async function hydrate(): Promise<void> {
-    await page.evaluate(() => window.hydrateMenus!());
+    await page.evaluate((scenario) => window.hydrateMenus!(scenario), options.scenario ?? 'menus');
     await settle(page);
   }
 
@@ -354,11 +369,10 @@ test.describe('hydration', () => {
       await expect(menu(page, 'actions')).toHaveAttribute('data-served', '');
       await expect(trigger(page, 'Actions')).toHaveAttribute('aria-expanded', 'true');
       expect(await layout(page)).toEqual(before);
-      if (width >= 640) expect(await box(menu(page, 'actions'))).toEqual(panel);
-      else {
+      expect(await box(menu(page, 'actions'))).toEqual(panel);
+      if (width < 640) {
         await expect(menu(page, 'actions')).toHaveAttribute('data-cinder-sheet', 'docked');
-        const docked = await box(menu(page, 'actions'));
-        expect(Math.round(docked.y + docked.height)).toBe(800);
+        expect(Math.round(panel.y + panel.height)).toBe(800);
       }
       expect(await served.toggles()).toBe('');
 
@@ -399,7 +413,7 @@ test.describe('hydration', () => {
     await expect(item(page, 'actions', 'Documentation')).toHaveAttribute('tabindex', '0');
     await expect(menu(page, 'actions').locator('[tabindex="0"]')).toHaveCount(1);
     await page.keyboard.press('ArrowDown');
-    await expect(item(page, 'actions', 'Delete')).toBeFocused();
+    await expect(menu(page, 'actions').locator(':focus')).toHaveAccessibleName('Name');
     await page.keyboard.press('Escape');
     await expect(menu(page, 'actions')).toBeHidden();
     await expect(trigger(page, 'Actions')).toBeFocused();
@@ -525,6 +539,229 @@ test.describe('hydration where a feature is missing', () => {
   });
 });
 
+/** Every box a takeover could move inside a menu, and the indents its script measures. */
+async function insides(page: Page, id: string) {
+  return menu(page, id).evaluate((panel) => {
+    const parts = [
+      panel,
+      ...panel.querySelectorAll<HTMLElement>(
+        '.cinder-dropdown-item, .cinder-dropdown-item__reason, .cinder-dropdown-label',
+      ),
+    ];
+    return parts.map((part) => {
+      const { x, y, width, height } = part.getBoundingClientRect();
+      return `${x} ${y} ${width} ${height} ${getComputedStyle(part).paddingInlineStart}`;
+    });
+  });
+}
+
+/** The items of an open menu that cannot be brought on screen and hit. */
+async function unreachable(page: Page, id: string): Promise<string[]> {
+  return menu(page, id).evaluate((panel) => {
+    const missed: string[] = [];
+    for (const option of panel.querySelectorAll<HTMLElement>('[role^="menuitem"]')) {
+      option.scrollIntoView({ block: 'nearest' });
+      const { top, right, bottom, left, width, height } = option.getBoundingClientRect();
+      const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+      const inside =
+        top >= -0.5 &&
+        left >= -0.5 &&
+        bottom <= window.innerHeight + 0.5 &&
+        right <= window.innerWidth + 0.5;
+      if (!inside || !hit || !option.contains(hit)) missed.push(option.textContent.trim());
+    }
+    return missed;
+  });
+}
+
+const background = (locator: Locator) =>
+  locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+
+test.describe('where a served menu opens', () => {
+  for (const width of [640, DESKTOP_WIDTH]) {
+    for (const direction of ['ltr', 'rtl'] as const) {
+      for (const scenario of ['corners', 'long'] as const) {
+        test(`every item can be reached, ${scenario} at ${width}px, ${direction}`, async ({
+          page,
+        }) => {
+          await resizeAndSettle(page, { width, height: 800 });
+          await open(page, { scenario, direction });
+          const missed: Record<string, string[]> = {};
+          for (const position of POSITIONS) {
+            await trigger(page, position).click();
+            await expect(menu(page, position)).toBeVisible();
+            const items = await unreachable(page, position);
+            if (items.length > 0) missed[position] = items;
+            await page.keyboard.press('Escape');
+            await expect(menu(page, position)).toBeHidden();
+          }
+          expect(missed).toEqual({});
+        });
+      }
+    }
+  }
+
+  for (const width of [PHONE_WIDTH, 390]) {
+    for (const scenario of ['corners', 'long'] as const) {
+      test(`docks across the bottom, ${scenario} at ${width}px`, async ({ page }) => {
+        await resizeAndSettle(page, { width, height: 700 });
+        await open(page, { scenario });
+        for (const position of ['br', 'bl', 'mm'] as const) {
+          await trigger(page, position).click();
+          await expect(menu(page, position)).toBeVisible();
+          const panel = await box(menu(page, position));
+          expect(Math.round(panel.x)).toBe(0);
+          expect(Math.round(panel.width)).toBe(width);
+          expect(Math.round(panel.y + panel.height)).toBe(700);
+          expect(await unreachable(page, position)).toEqual([]);
+          await page.keyboard.press('Escape');
+          await expect(menu(page, position)).toBeHidden();
+        }
+      });
+    }
+  }
+});
+
+test.describe('the takeover of an open menu', () => {
+  for (const width of [PHONE_WIDTH, 390, DESKTOP_WIDTH]) {
+    for (const direction of ['ltr', 'rtl'] as const) {
+      test(`moves nothing inside it at ${width}px, ${direction}`, async ({ page }) => {
+        await resizeAndSettle(page, { width, height: 800 });
+        const served = await openForHydration(page, { direction });
+        await trigger(page, 'Actions').click();
+        await expect(menu(page, 'actions')).toBeVisible();
+        const before = await insides(page, 'actions');
+        await served.hydrate();
+        expect(await insides(page, 'actions')).toEqual(before);
+        expect(served.warnings).toEqual([]);
+      });
+    }
+
+    test(`a press that starts before it hits its item at ${width}px`, async ({ page }) => {
+      await resizeAndSettle(page, { width, height: 800 });
+      const served = await openForHydration(page);
+      await trigger(page, 'Actions').click();
+      const link = await box(item(page, 'actions', 'Documentation'));
+      await page.mouse.move(link.x + link.width / 2, link.y + link.height / 2);
+      await page.mouse.down();
+      await served.hydrate();
+      await page.mouse.up();
+      await expect(page).toHaveURL(/#documentation$/);
+    });
+  }
+
+  for (const scenario of ['corners', 'long'] as const) {
+    test(`leaves a ${scenario} menu where it was fitted`, async ({ page }) => {
+      await resizeAndSettle(page, { width: DESKTOP_WIDTH, height: 800 });
+      const served = await openForHydration(page, { scenario });
+      await trigger(page, 'br').click();
+      await expect(menu(page, 'br')).toBeVisible();
+      const panel = await box(menu(page, 'br'));
+      await served.hydrate();
+      expect(await box(menu(page, 'br'))).toEqual(panel);
+      // Once it closes it is a scripted menu like any other.
+      await page.keyboard.press('Escape');
+      await expect(menu(page, 'br')).not.toHaveAttribute('data-cinder-served');
+      expect(served.warnings).toEqual([]);
+    });
+  }
+
+  test('a width of its own leaves an open menu where it is until it closes', async ({ page }) => {
+    await resizeAndSettle(page, { width: 800, height: 800 });
+    const served = await openForHydration(page, { scenario: 'widths' });
+    await trigger(page, 'Own width').click();
+    const panel = await box(menu(page, 'own'));
+    await served.hydrate();
+    expect(await box(menu(page, 'own'))).toEqual(panel);
+    await expect(menu(page, 'own')).not.toHaveAttribute('data-cinder-sheet');
+
+    await page.keyboard.press('Escape');
+    await expect(menu(page, 'own')).toBeHidden();
+    await trigger(page, 'Own width').click();
+    await expect(menu(page, 'own')).toHaveAttribute('data-cinder-sheet', 'docked');
+    expect(served.warnings).toEqual([]);
+  });
+
+  test('sheetBelow false never docks, served or hydrated', async ({ page }) => {
+    await resizeAndSettle(page, { width: 390, height: 800 });
+    const served = await openForHydration(page, { scenario: 'widths' });
+    await trigger(page, 'Never docks').click();
+    const panel = await box(menu(page, 'never'));
+    expect(panel.width).toBeLessThan(390);
+    await served.hydrate();
+    expect(await box(menu(page, 'never'))).toEqual(panel);
+    await page.keyboard.press('Escape');
+    await trigger(page, 'Never docks').click();
+    await expect(menu(page, 'never')).not.toHaveAttribute('data-cinder-sheet');
+    expect(served.warnings).toEqual([]);
+  });
+
+  for (const width of [390, DESKTOP_WIDTH]) {
+    test(`an open menu shows on its button at ${width}px`, async ({ page }) => {
+      await resizeAndSettle(page, { width, height: 800 });
+      const served = await openForHydration(page);
+      const button = trigger(page, 'Actions');
+      const closed = await background(button);
+      // The pointer stays on the button, so its hover fill is in play too.
+      await button.click();
+      await expect(menu(page, 'actions')).toBeVisible();
+      await settle(page);
+      await expect.poll(() => background(button)).not.toBe(closed);
+      const opened = await background(button);
+      await served.hydrate();
+      expect(await background(button)).toBe(opened);
+      await page.mouse.move(1, 1);
+      await expect.poll(() => background(button)).toBe(opened);
+    });
+  }
+});
+
+test.describe('a legacy menu served open', () => {
+  const panel = (page: Page) => page.locator('.cinder-dropdown__menu');
+  const link = (page: Page) => page.getByRole('menuitem', { name: 'Open the page' });
+
+  for (const javaScriptEnabled of [false, true]) {
+    test.describe(`JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, () => {
+      test.use({ javaScriptEnabled });
+
+      test('is open, and its link is followed', async ({ page }) => {
+        await open(page, { scenario: 'legacy' });
+        await expect(panel(page)).toBeVisible();
+        await link(page).click();
+        await expect(page).toHaveURL(/#legacy-link$/);
+      });
+    });
+  }
+
+  for (const width of [390, DESKTOP_WIDTH]) {
+    test(`keeps its element and focus through hydration at ${width}px`, async ({ page }) => {
+      await resizeAndSettle(page, { width, height: 800 });
+      const served = await openForHydration(page, { scenario: 'legacy' });
+      await link(page).focus();
+      const before = await box(panel(page));
+      await served.hydrate();
+      await expect(link(page)).toBeFocused();
+      await expect(panel(page)).toHaveAttribute('data-served', '');
+      expect(await box(panel(page))).toEqual(before);
+      await page.keyboard.press('Escape');
+      await expect(panel(page)).toBeHidden();
+      // From then on the popover takes it, as for any other.
+      await page.getByRole('button', { name: 'Legacy' }).click();
+      await expect(panel(page)).toBeVisible();
+      await expect(panel(page)).toHaveAttribute('popover', 'auto');
+      expect(served.warnings).toEqual([]);
+    });
+  }
+
+  test('with nobody in it, is taken over open', async ({ page }) => {
+    const served = await openForHydration(page, { scenario: 'legacy' });
+    await served.hydrate();
+    await expect(panel(page)).toBeVisible();
+    await expect(panel(page)).toHaveAttribute('popover', 'auto');
+    expect(served.warnings).toEqual([]);
+  });
+});
+
 /** A screenshot for design review, in the folder the browser workflow uploads. */
 async function capture(page: Page, testInfo: TestInfo, name: string): Promise<void> {
   // `rootDir` is the repository: the config's `testDir`.
@@ -554,6 +791,18 @@ test.describe('design review captures, unhydrated menus', () => {
         await capture(page, testInfo, `${label}-${width}-before`);
         await served.hydrate();
         await capture(page, testInfo, `${label}-${width}-after`);
+      });
+    }
+  }
+
+  for (const scenario of ['corners', 'long'] as const) {
+    for (const width of [390, DESKTOP_WIDTH]) {
+      test(`${scenario} menu from the bottom right at ${width}px`, async ({ page }, testInfo) => {
+        await resizeAndSettle(page, { width, height: 640 });
+        await open(page, { scenario });
+        await trigger(page, 'br').click();
+        await expect(menu(page, 'br')).toBeVisible();
+        await capture(page, testInfo, `${scenario}-${width}`);
       });
     }
   }
