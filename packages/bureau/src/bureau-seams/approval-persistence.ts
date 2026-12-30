@@ -20,7 +20,7 @@ import type {
   SessionPendingReview,
 } from '../bureau-types/reviews';
 import { type BureauCore, REVIEW_AUDIT_OUTBOX_NAMESPACE, type ReviewAuditAttachment } from './core';
-import { BureauError } from '../bureau-errors';
+import { BureauError, ReviewAlreadyResolvedError } from '../bureau-errors';
 import type { AgentSession, JSONValue } from '@lostgradient/operative';
 import type { ReviewDecisionRequest } from '../review-decision-record';
 import { SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS } from '../bureau-construction-support';
@@ -134,15 +134,26 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     }));
   }
 
+  /**
+   * Records that a decision is about to act. Resolves false, and records nothing, for a review the
+   * session holds as settled: another process, whose clock may be ahead, has the last word on it.
+   */
   async function persistApprovalResolutionStarted(
     sessionId: string,
     reviewId: string,
     peerRecovery?: ApprovalPeerRecovery,
     reviewedRecovery?: ReviewedApprovalRecovery,
-  ): Promise<void> {
-    if (!runtime.sessionStore) return;
+  ): Promise<boolean> {
+    if (!runtime.sessionStore) return true;
+    let settled = false;
     await runtime.sessionStore.update(sessionId, (session) => {
+      settled = false;
       if (!session) return session;
+      const resolved = session.metadata['resolvedReviewIds'];
+      if (Array.isArray(resolved) && resolved.includes(reviewId)) {
+        settled = true;
+        return undefined;
+      }
       const started = readApprovalResolutionStarted(
         session.metadata['approvalResolutionStartedIds'],
       );
@@ -179,6 +190,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
         },
       };
     });
+    return !settled;
   }
 
   async function prunePersistedPendingApprovalOverrides(
@@ -354,15 +366,23 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
   ): Promise<void> {
     let lastError: unknown;
     for (let attempt = 1; attempt <= SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS; attempt += 1) {
+      let recorded: boolean;
       try {
-        await persistApprovalResolutionStarted(sessionId, reviewId, peerRecovery, reviewedRecovery);
-        return;
+        recorded = await persistApprovalResolutionStarted(
+          sessionId,
+          reviewId,
+          peerRecovery,
+          reviewedRecovery,
+        );
       } catch (error) {
         lastError = error;
         if (attempt < SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS) {
           await sessionPersistenceSleep(sessionPersistenceRetryDelayMilliseconds);
         }
+        continue;
       }
+      if (recorded) return;
+      throw new ReviewAlreadyResolvedError(`Review with id "${reviewId}" is already resolved`);
     }
     throw lastError;
   }
