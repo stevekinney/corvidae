@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3682",
+  "branch": "steve/cor-3682-loosen-approvals",
+  "checkedAt": "1103409cf14ec056e3c299bd4a3f68bdd404a834",
+  "briefVersion": "4efb253ede13",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/management/approval-loosening-operations.test.ts, \"loosening an agent's approvals\": one block each for creating, updating, renaming with a definition, restoring a file agent and a code agent, a code agent's overrides and trying; \"a chat's permission mode\"; \"keeps the refusal of a memberKey / serviceKey\". applications/interborough/src/host/tool-source-approvals.test.ts: saving a source, removing a source, settings per tool, each 403 with stored configuration unchanged. Each for an administrator's key and a connected app's token. The refusals fail with the caller rule switched off"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/approval-loosening.test.ts, the table over loosensApprovals: levels, defaults, added and removed tools, Codex, chat modes, and values that cannot be compared"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "The same blocks of both files write the same request as a signed-in person (browser-session) and as the person of a one-person host (unauthenticated-local); \"what a key may write\" covers a key that leaves approvals alone or makes them stricter"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "approval-loosening-operations.test.ts, \"a copy made by a key\": \"asks at the stricter of the source's level and the default\", and \"is no looser than the agent copyOf names\""
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "approval-loosening-operations.test.ts: \"is refused a mixed request as a whole\" and \"is refused a rename as a whole, so the agent keeps its identifier\"; tool-source-approvals.test.ts: \"a mixed request is refused as a whole\""
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/README.md, \"Who answers approvals\"; the operation descriptions in the regenerated wire golden files, checked by packages/bureau/src/http/wire-golden.test.ts"
+    }
+  ]
+}
