@@ -663,12 +663,14 @@ for (const [name, field, shows] of [
 ] as const) {
   test(`a whole date typed early into a ${name} field is its value, said once`, async ({
     page,
+    browserName,
   }) => {
     const { form, release } = await open(page, 'date');
     const date = page.locator(field);
     await date.focus();
     await page.keyboard.type('12252026');
     const typed = await date.inputValue();
+    expect(typed).toBe(browserName === 'webkit' ? '' : '2026-12-25');
     release();
     await ready(page, form);
     await expect(date).toHaveValue(typed);
