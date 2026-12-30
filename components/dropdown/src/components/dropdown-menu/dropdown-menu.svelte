@@ -381,6 +381,7 @@
         ? preferredPlacement
         : anchoredFallback.resolvedPlacement}
     data-cinder-sheet={context.sheet ? 'docked' : undefined}
+    data-cinder-served={context.servedSheetBelow}
     data-cinder-position-ready={!context.supportsPopover && fallbackPositionReady !== undefined
       ? fallbackPositionReady
       : undefined}

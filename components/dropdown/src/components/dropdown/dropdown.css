@@ -352,13 +352,36 @@
 
   .cinder-dropdown-item__reason {
     max-inline-size: 16rem;
-    padding-inline-start: var(--_cinder-dropdown-item-reason-indent, 0px);
+    /* A script measures where the label's text starts. Until it does, and in server HTML, the
+       offset of what leads the label stands: a check mark, an icon one rem wide, or both, each
+       with the row gap (COR-3654). */
+    padding-inline-start: var(
+      --_cinder-dropdown-item-reason-indent,
+      var(--_cinder-dropdown-reason-lead, 0px)
+    );
     /* Never brighter than the disabled label it explains (COR-2680): the same colour, smaller. */
     color: var(--cinder-text-disabled);
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-snug);
     text-align: start;
     white-space: normal;
+  }
+
+  .cinder-dropdown-item__label:has(> .cinder-dropdown-item__check) + .cinder-dropdown-item__reason {
+    --_cinder-dropdown-reason-lead: calc(
+      var(--_cinder-dropdown-check-size) + var(--cinder-space-2)
+    );
+  }
+
+  .cinder-dropdown-item__label:has(> svg:first-child) + .cinder-dropdown-item__reason {
+    --_cinder-dropdown-reason-lead: calc(1rem + var(--cinder-space-2));
+  }
+
+  .cinder-dropdown-item__label:has(> .cinder-dropdown-item__check + svg)
+    + .cinder-dropdown-item__reason {
+    --_cinder-dropdown-reason-lead: calc(
+      var(--_cinder-dropdown-check-size) + 1rem + var(--cinder-space-2) * 2
+    );
   }
 
   /* Sticky-hover suppression on touch: wrap hover-only chrome so it doesn't
@@ -378,6 +401,13 @@
       background: var(--cinder-status-danger-background);
       color: var(--cinder-status-danger-text);
     }
+  }
+
+  /* An open menu shows on its button before any script has set `aria-expanded` (COR-3654). A rule
+     of its own, since a browser without `:popover-open` drops a whole selector list that names it,
+     and after the hover rule, whose specificity it matches. */
+  .cinder-dropdown:has(> .cinder-dropdown-menu:popover-open) > .cinder-dropdown-trigger {
+    background: var(--cinder-surface-pressed);
   }
 
   /* :active stays unwrapped — fires on tap. */
@@ -431,6 +461,19 @@
     padding-inline-start: var(
       --_cinder-dropdown-label-indent,
       calc(var(--cinder-space-2) + var(--_cinder-dropdown-check-size) + var(--cinder-space-2))
+    );
+  }
+
+  /* The same group with leading icons, one rem wide, on its items. */
+  .cinder-dropdown-group:has(> .cinder-dropdown-item > .cinder-dropdown-item__check + svg)
+    > .cinder-dropdown-label,
+  .cinder-dropdown-group:has(
+      > .cinder-dropdown-item > .cinder-dropdown-item__label > .cinder-dropdown-item__check + svg
+    )
+    > .cinder-dropdown-label {
+    padding-inline-start: var(
+      --_cinder-dropdown-label-indent,
+      calc(var(--cinder-space-2) * 3 + var(--_cinder-dropdown-check-size) + 1rem)
     );
   }
 
@@ -521,6 +564,28 @@
       ) {
       left: anchor(left);
     }
+  }
+
+  /* A served menu has no script to move it (COR-3654). Where neither a side nor a flip fits it, it
+   * flips to the far corner, and failing that leaves its trigger for the top of the screen, where
+   * `max-height` keeps it inside and it scrolls. The fallbacks above are tried first. */
+  @supports (anchor-name: --x) and (position-anchor: --x) and (top: anchor(bottom)) {
+    .cinder-dropdown-menu[popover][data-cinder-served],
+    .cinder-dropdown__menu[popover][data-cinder-served] {
+      position-try-fallbacks:
+        flip-block,
+        flip-inline,
+        flip-block flip-inline,
+        --cinder-dropdown-pinned,
+        --cinder-dropdown-pinned flip-inline;
+      max-height: calc(100vh - 2rem);
+      overflow-y: auto;
+    }
+  }
+
+  @position-try --cinder-dropdown-pinned {
+    inset-block-start: var(--cinder-space-4);
+    inset-block-end: auto;
   }
 
   /* The menu is served as a closed popover. A browser with no popovers ignores the attribute, so
@@ -839,5 +904,78 @@
   .cinder-dropdown__menu[data-cinder-sheet='docked'] .cinder-dropdown-item,
   .cinder-dropdown-menu[data-cinder-sheet='docked'] .cinder-dropdown-item {
     min-block-size: var(--cinder-touch-target-min);
+  }
+
+  /* ----------------------------------------
+ * The served sheet (COR-3654)
+ * ----------------------------------------
+ *
+ * The same sheet before any script, so a phone's menu is docked from the start and nothing moves
+ * when the script arrives. The rules repeat the block above: a media query is all a stylesheet has,
+ * and it knows the default `sheetBelow` only. The selectors are long enough to beat every placement
+ * rule, which the served menu still carries.
+ * ---------------------------------------- */
+
+  @media (width < 640px) {
+    .cinder-dropdown > .cinder-dropdown__menu.cinder-dropdown__menu[data-cinder-served='640px'],
+    .cinder-dropdown > .cinder-dropdown-menu.cinder-dropdown-menu[data-cinder-served='640px'] {
+      position: fixed;
+      position-try-fallbacks: none;
+      inset: auto 0 0;
+      width: 100%;
+      min-width: 0;
+      max-width: none;
+      max-height: 90dvh;
+      margin: 0;
+      overflow-y: auto;
+      padding-bottom: max(var(--cinder-space-4), env(safe-area-inset-bottom));
+      border-width: var(--cinder-border-width) 0 0;
+      border-radius: var(--cinder-radius-lg) var(--cinder-radius-lg) 0 0;
+      box-shadow:
+        var(--cinder-shadow-overlay),
+        0 6rem 0 0 var(--cinder-surface-raised);
+      translate: none;
+    }
+
+    .cinder-dropdown__menu[data-cinder-served='640px']::backdrop,
+    .cinder-dropdown-menu[data-cinder-served='640px']::backdrop {
+      background-color: var(--cinder-modal-backdrop, var(--cinder-overlay-backdrop));
+    }
+
+    .cinder-dropdown__menu[data-cinder-served='640px']::before,
+    .cinder-dropdown-menu[data-cinder-served='640px']::before {
+      content: '';
+      display: block;
+      position: sticky;
+      inset-block-start: calc(var(--cinder-space-1) * -1);
+      z-index: 1;
+      block-size: 1.25rem;
+      margin-block: calc(var(--cinder-space-1) * -1) 0;
+      margin-inline: calc(var(--_cinder-dropdown-sheet-inset, 0px) * -1);
+      background:
+        radial-gradient(
+            circle at 100% 50%,
+            var(--cinder-border-contrast) 0.125rem,
+            transparent 0.14rem
+          )
+          calc(50% - 1.125rem) 50% / 0.25rem 0.25rem no-repeat,
+        radial-gradient(
+            circle at 0 50%,
+            var(--cinder-border-contrast) 0.125rem,
+            transparent 0.14rem
+          )
+          calc(50% + 1.125rem) 50% / 0.25rem 0.25rem no-repeat,
+        linear-gradient(var(--cinder-border-contrast) 0 0) center / 2rem 0.25rem no-repeat,
+        var(--cinder-surface-raised);
+    }
+
+    .cinder-dropdown-menu[data-cinder-served='640px'] {
+      --_cinder-dropdown-sheet-inset: var(--cinder-space-1);
+    }
+
+    .cinder-dropdown__menu[data-cinder-served='640px'] .cinder-dropdown-item,
+    .cinder-dropdown-menu[data-cinder-served='640px'] .cinder-dropdown-item {
+      min-block-size: var(--cinder-touch-target-min);
+    }
   }
 }
