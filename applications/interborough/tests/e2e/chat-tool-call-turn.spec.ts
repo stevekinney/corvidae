@@ -358,11 +358,11 @@ test.describe('the shipped turn display is Chat’s one timeline (21a, 21b, 21c)
   }) => {
     await openLongTurn(page, request);
     // Each group's header is one disclosure.
-    await expect(rail(page).locator('.chat-tool-call-toggle[aria-expanded]')).toHaveCount(3);
+    await expect(rail(page).locator('details > .chat-tool-call-toggle')).toHaveCount(3);
     await expect(openChat(page).getByRole('tree')).toHaveCount(0);
     // Every step is a disclosure of its own, closed until chosen.
-    await expect(railRows(page).filter({ has: page.locator('[aria-expanded]') })).toHaveCount(0);
-    await expect(rail(page).locator('.chat-tool-call-row[aria-expanded="true"]')).toHaveCount(0);
+    await expect(railRows(page).filter({ has: page.locator('summary') })).toHaveCount(0);
+    await expect(rail(page).locator('details[open] > .chat-tool-call-row')).toHaveCount(0);
   });
 
   test('is not grouped by tool: no chips, no count per kind, no "Show all" (21b), and time order is kept', async ({

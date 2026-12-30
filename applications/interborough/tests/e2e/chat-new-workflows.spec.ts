@@ -429,7 +429,7 @@ test.describe('After the agent created it (24k, 24m)', () => {
     );
     // A click on the row opens the call in place, and a click on the link goes to the page.
     await item.locator('.chat-tool-call-row').click();
-    await expect(item.locator('.chat-tool-call-row')).toHaveAttribute('aria-expanded', 'true');
+    await expect(item.locator('details[open] > .chat-tool-call-row')).toHaveCount(1);
     await expect(page).toHaveURL(/\/chats\/sample-chat-workflow-created$/);
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/workflows/${CREATED_WORKFLOW.id}$`));

@@ -535,6 +535,16 @@
     untrack(() => rows).flatMap((row) => [row.detailsId, `${row.detailsId}-repeated`]),
   );
 
+  // A `<details>` opened before this script ran says so only once its attachment reads it. Until
+  // then the state may be stale: `hidden` written from it would collapse what is on screen, and the
+  // browser would move the transcript to make up the height.
+  let stateRead = $state(false);
+  $effect(() => {
+    stateRead = true;
+  });
+  const hiddenWhenClosed = (open: boolean): true | undefined =>
+    stateRead ? hydratedHiddenAttribute(open) : undefined;
+
   function isStructured(value: unknown): boolean {
     return value === null || typeof value === 'object';
   }
@@ -835,7 +845,7 @@
         variant="rows"
         entries={timelineEntries}
         aria-label={callsLabel}
-        hidden={hydratedHiddenAttribute(groupOpen)}
+        hidden={hiddenWhenClosed(groupOpen)}
         children={entryContent}
       />
     {/snippet}
@@ -1015,7 +1025,7 @@
               <div
                 id={row.detailsId}
                 class="chat-tool-call-details"
-                hidden={hydratedHiddenAttribute(open)}
+                hidden={hiddenWhenClosed(open)}
               >
                 {#if drawsDetails(row.detailsId, open)}{@render stepOutput(row)}{/if}
               </div>
@@ -1062,7 +1072,7 @@
           <div
             id={`${first.detailsId}-repeated`}
             class="chat-tool-call-details"
-            hidden={hydratedHiddenAttribute(open)}
+            hidden={hiddenWhenClosed(open)}
           >
             {#if drawsDetails(`${first.detailsId}-repeated`, open)}
               {#each step.rows as member, memberIndex (member.key)}
