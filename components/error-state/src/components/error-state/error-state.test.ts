@@ -48,12 +48,8 @@ describe('ErrorState rendering', () => {
     );
     const details = withDetail.container.querySelector('.cinder-error-state-details');
     expect(details).not.toBeNull();
-    expect(details?.querySelector('.cinder-error-state-detail')?.hasAttribute('hidden')).toBe(true);
-    expect(
-      withDetail
-        .getByRole('button', { name: 'Show the error details' })
-        .getAttribute('aria-expanded'),
-    ).toBe('false');
+    expect(details?.querySelector('details')?.open).toBe(false);
+    expect(details?.querySelector('summary')?.textContent?.trim()).toBe('Show the error details');
     cleanup();
 
     const withoutDetail = render(ErrorState, { props: { title: 'Failed', description: 'Nope.' } });
@@ -237,7 +233,10 @@ describe('ErrorState variant', () => {
     // The row has no padding, so its content box is its width: 28rem keeps the retry at the inline
     // end whenever it has room, and a full-width row on a phone still drops it.
     expect(row.get('padding')).toBe('0');
-    expect(css).not.toMatch(/@media[^{]*width/);
+    // The one width query is the page's phone padding, which no row rule is in.
+    expect(css.match(/@media[^{]*width[^{]*/g)?.map((query) => query.trim())).toEqual([
+      '@media (width < 640px)',
+    ]);
     const action = atRuleDeclarationsFor(
       css,
       'container',
@@ -449,16 +448,15 @@ describe('ErrorState details disclosure', () => {
   });
 
   test('detailsLabel overrides the disclosure text and the disclosure opens by activation', async () => {
-    const { container, getByRole } = render(ErrorState, {
+    const { container } = render(ErrorState, {
       props: { title: 'Failed', description: 'Nope.', detail: 'HTTP 500', detailsLabel: 'Details' },
     });
-    const trigger = getByRole('button', { name: 'Details' });
+    const trigger = container.querySelector<HTMLElement>('summary')!;
+    expect(trigger.textContent?.trim()).toBe('Details');
     const detail = container.querySelector<HTMLElement>('.cinder-error-state-detail');
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    expect(detail?.hidden).toBe(true);
+    expect(trigger.closest('details')?.open).toBe(false);
     await fireEvent.click(trigger);
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(detail?.hidden).toBe(false);
+    expect(trigger.closest('details')?.open).toBe(true);
     expect(detail?.textContent).toBe('HTTP 500');
   });
 });
@@ -745,7 +743,9 @@ describe('family with the empty state', () => {
       'var(--cinder-space-8) var(--cinder-space-20)',
     );
     expect(
-      declarationsFor(css, '.cinder-error-state[data-cinder-phone]').get('padding-block'),
+      atRuleDeclarationsFor(css, 'media', '(width < 640px)', '.cinder-error-state').get(
+        'padding-block',
+      ),
     ).toBe('var(--cinder-space-6) var(--cinder-space-12)');
   });
 

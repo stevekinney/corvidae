@@ -11,6 +11,7 @@ import { Window } from 'happy-dom';
 
 import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
 import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import { findDisclosure, isDisclosureOpen } from '~/src/lib/disclosure.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import {
   codeDefinition,
@@ -337,7 +338,7 @@ describe('the details of a schedule', () => {
 
 describe('the past runs of a schedule', () => {
   test('fold the fires an agent run missed into one band below Now, which opens to each with why and how many', async () => {
-    const { findByRole, findByText } = open(`/schedules/${AGENT_SCHEDULE}`, {
+    const { findByText } = open(`/schedules/${AGENT_SCHEDULE}`, {
       missedFires: {
         [AGENT_SCHEDULE]: [
           { occurrence: Date.parse('2030-01-01T09:00:00.000Z'), reason: 'late', count: 1 },
@@ -347,7 +348,10 @@ describe('the past runs of a schedule', () => {
     });
 
     await findByText(/^Missed 3 times since /);
-    await fireEvent.click(await findByRole('button', { name: /Show each/ }));
+    const showEach = await findDisclosure(document.body, /Show each/);
+    expect(isDisclosureOpen(showEach)).toBe(false);
+    await fireEvent.click(showEach);
+    expect(isDisclosureOpen(showEach)).toBe(true);
     await findByText('while Interborough was off');
     await findByText('2 times because the clock skipped this time');
     expect(stub?.callsTo('bureau.schedules.missed')[0]?.params).toEqual({

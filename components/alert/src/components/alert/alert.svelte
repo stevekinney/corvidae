@@ -6,6 +6,7 @@
   import type { HTMLAttributes } from 'svelte/elements';
   import { tick } from 'svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { isInsideClosedDetails } from '@lostgradient/foundation/utilities/focus.ts';
   import { statusGlyph } from '@lostgradient/foundation/utilities/status-glyph.ts';
   import type { AlertProps } from './alert.types.ts';
   import '@lostgradient/foundation/components/_dismiss-button.css';
@@ -13,7 +14,7 @@
   import './alert.css';
 
   const FOCUSABLE_SELECTOR =
-    'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    'details > summary:first-of-type, button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
   let {
     variant = 'info',
@@ -66,7 +67,8 @@
         !alertElement.contains(element) &&
         !element.hidden &&
         element.getAttribute('aria-hidden') !== 'true' &&
-        !element.closest('[hidden], [inert], [aria-hidden="true"]'),
+        !element.closest('[hidden], [inert], [aria-hidden="true"]') &&
+        !isInsideClosedDetails(element),
     );
 
     const next = candidates.find((element) =>

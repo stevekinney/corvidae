@@ -15,6 +15,8 @@
     customEmpty?: boolean;
     /** Exposes selection changes for native browser activation assertions. */
     withSelectionCount?: boolean;
+    /** Draws each row as a native disclosure, which holds the row's only control. */
+    disclosureRows?: boolean;
   };
 
   const defaultItems: Chat[] = [
@@ -29,6 +31,7 @@
     withFooter = false,
     customEmpty = false,
     withSelectionCount = false,
+    disclosureRows = false,
     onSelectedKeyChange,
     ...rest
   }: FixtureProps = $props();
@@ -63,7 +66,14 @@
     {#snippet trailingActions()}
       <button type="button" aria-label={`More actions for ${chat.title}`}>⋯</button>
     {/snippet}
-    {#if chat.href !== undefined}
+    {#if disclosureRows}
+      <li data-cinder-list-detail-key={chat.id}>
+        <details>
+          <summary>{chat.title}</summary>
+          Inside
+        </details>
+      </li>
+    {:else if chat.href !== undefined}
       <SelectableRow selected={row.selected} href={chat.href} {title} {trailingActions} />
     {:else}
       <SelectableRow

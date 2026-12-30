@@ -13,6 +13,7 @@ import type { HttpClient, ScheduleSummary, WorkflowSummary } from '@lostgradient
 import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
 
 import type { MissedFire } from '~/src/lib/bureau-schedules.ts';
+import { findDisclosure, isDisclosureOpen } from '~/src/lib/disclosure.test-support.ts';
 import type { RowBlocker } from './schedule-row-model.ts';
 import ScheduleRunsHarness from './schedule-runs-test-harness.test-harness.svelte';
 
@@ -249,7 +250,7 @@ describe('the missed runs (rows 72i, 73l and 73m)', () => {
   }));
 
   test('are one band that says why once, and opens to when each was missed and nothing else', async () => {
-    const { container, findByRole, findByText } = render(ScheduleRunsHarness, {
+    const { container, findByText } = render(ScheduleRunsHarness, {
       props: {
         client: client({
           missed: MISSED,
@@ -262,14 +263,17 @@ describe('the missed runs (rows 72i, 73l and 73m)', () => {
     });
 
     await findByText('Missed 4 times since Oct 30');
-    const toggle = await findByRole('button', { name: /Show each/ });
+    const toggle = await findDisclosure(container, /Show each/);
+    expect(isDisclosureOpen(toggle)).toBe(false);
     await fireEvent.click(toggle);
+    expect(isDisclosureOpen(toggle)).toBe(true);
     const band = rows(container, 'band')[0];
     if (band === undefined) throw new Error('expected the band');
     expect(band.querySelectorAll('time')).toHaveLength(4);
     expect(within(band).getAllByText(/Interborough was off/)).toHaveLength(1);
-    // The header's Run now starts a run, so the band has only the button that closes it.
-    expect(within(band).getAllByRole('button')).toHaveLength(1);
+    // The header's Run now starts a run, so the band has only the summary that closes it.
+    expect(band.querySelectorAll('summary')).toHaveLength(1);
+    expect(within(band).queryAllByRole('button')).toHaveLength(0);
   });
 
   test('sit where the newest of them falls among the runs', async () => {

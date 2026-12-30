@@ -234,24 +234,23 @@ describe('StackedListItem status-first row', () => {
 
 describe('StackedListItem group row', () => {
   test('a group row is not a link and reveals its details through a Show / Hide button', async () => {
-    const { container, getByRole, getByTestId } = render(ExtrasFixture, {
+    const { container, getByTestId } = render(ExtrasFixture, {
       props: { mode: 'group' },
     });
     const row = container.querySelector('.cinder-stacked-list-item');
     expect(row?.querySelector('a')).toBeNull();
     expect(row?.classList.contains('cinder-stacked-list-item--linked')).toBe(false);
 
-    const button = getByRole('button', { name: /show/i });
-    expect(button.getAttribute('aria-expanded')).toBe('false');
-    const details = row?.querySelector('.cinder-stacked-list-item__details');
-    expect(details?.hasAttribute('hidden')).toBe(true);
-    expect(button.getAttribute('aria-controls')).toBe(details?.getAttribute('id') ?? null);
+    const summary = row!.querySelector('summary')!;
+    const disclosure = summary.closest('details')!;
+    expect(disclosure.open).toBe(false);
+    // What it opens follows the `<details>`, after line two, not inside it.
+    expect(row!.querySelector('.cinder-stacked-list-item__details')).not.toBeNull();
+    expect(disclosure.querySelector('.cinder-stacked-list-item__details')).toBeNull();
     expect(row?.hasAttribute('data-cinder-expanded')).toBe(false);
 
-    await fireEvent.click(button);
-    expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(button.textContent).toContain('Hide');
-    expect(details?.hasAttribute('hidden')).toBe(false);
+    await fireEvent.click(summary);
+    expect(disclosure.open).toBe(true);
     expect(row?.hasAttribute('data-cinder-expanded')).toBe(true);
     expect(getByTestId('missed').textContent).toContain('3:00 AM');
   });
