@@ -19,7 +19,11 @@ import type {
   ReviewStatus,
   SessionPendingReview,
 } from '../bureau-types/reviews';
-import { type ApprovedCallAudit, approvalGrantsOf } from '../approval-state-records';
+import {
+  type ApprovedCallAudit,
+  approvalGrantsOf,
+  readApprovalResolutionStarted,
+} from '../approval-state-records';
 import type { BureauChildChat } from '../child-topology-store';
 import type {
   BureauCore,
@@ -1196,7 +1200,8 @@ export function createReviewRecords<D extends AgentDefinitions>(
         ...(found.inChat === true ? { inChat: true } : {}),
       };
     };
-    if (!core.auditTrailInstance) return recorded();
+    // What is stored of the review comes first; one nobody decided in time reads as expired.
+    if (!core.auditTrailInstance) return (await recorded()) ?? lapsedApprovalOf(id);
 
     const runId = reviewRunId(id);
     if (!runId) return undefined;
@@ -1217,7 +1222,12 @@ export function createReviewRecords<D extends AgentDefinitions>(
       // match found in iteration order IS the chronologically-last one.
       match = record;
     }
-    if (!match) return recorded();
+    if (!match) return (await recorded()) ?? lapsedApprovalOf(id);
+    // An approval gated again is recorded as superseded, and its next round may have run out.
+    if (reviewStatusFromAuditType(match.type) === 'superseded') {
+      const lapsed = await lapsedApprovalOf(id);
+      if (lapsed !== undefined) return lapsed;
+    }
 
     // A record written before `round` existed has none at runtime, whatever the type says.
     const reviewDetail = (match.detail as Record<string, unknown>)['review'] as PendingReview;
@@ -1242,6 +1252,95 @@ export function createReviewRecords<D extends AgentDefinitions>(
         : { decisionSurface: decision.decisionSurface }),
       ...startedByField(own?.startedBy),
       ...(own?.inChat === true ? { inChat: true } : {}),
+    };
+  }
+
+  /**
+   * The undecided approval `id` that this process holds past its binding's expiry, read as expired
+   * at that expiry before {@link sweepExpiredReviews} records it, from the moment the list leaves it
+   * out. Nothing is written. `undefined` for one with no binding, one still waiting, one whose
+   * decision is in flight or stored here or by another process, and one gated again elsewhere.
+   */
+  async function lapsedApprovalOf(
+    id: string,
+  ): Promise<(PendingReview & ReviewResolutionFields) | undefined> {
+    const runId = reviewRunId(id);
+    if (runId === undefined || !id.startsWith('approval:') || catalogRunIds.has(runId)) {
+      return undefined;
+    }
+    const undecided = (): boolean =>
+      !resolvedReviewIds.has(id) &&
+      !invalidApprovalReviewIds.has(id) &&
+      !resolvingReviewIds.has(id) &&
+      !reviewResolutionCleanupPending.has(id);
+    if (!undecided()) return undefined;
+
+    const now = runtimeServices.clock.now();
+    const runState = store.getState().runs.get(runId);
+    const terminalReview = terminalReviewSessions.get(runId);
+    const stepIndex =
+      runState?.steps.findIndex((step) =>
+        step.results.some(
+          (result) =>
+            result.outcome === 'action_required' &&
+            result.pendingApproval !== undefined &&
+            `approval:${runId}:${result.pendingApproval.callId}` === id,
+        ),
+      ) ?? -1;
+    const asked = runState?.steps[stepIndex]?.results.find(
+      (result) =>
+        result.pendingApproval !== undefined &&
+        `approval:${runId}:${result.pendingApproval.callId}` === id,
+    );
+    const approval = pendingApprovalOverrides.get(id) ?? asked?.pendingApproval;
+    const expiresAt = approval?.approvalBinding?.expiresAt;
+    // The clock a binding's expiry was signed on, as the list reads it.
+    if (approval === undefined || expiresAt === undefined || expiresAt > core.shownClock.now()) {
+      return undefined;
+    }
+    let held: { sessionId: string; agentName: string | undefined; requestedAt: number };
+    if (runState !== undefined && asked !== undefined) {
+      const completed = runState.actions.filter((action) => action.type === 'step.completed');
+      held = {
+        sessionId: peers.getRunSessionIdentifier(runState),
+        agentName: findRunAgentName(runState),
+        requestedAt: completed[stepIndex]?.timestamp ?? now,
+      };
+    } else if (terminalReview !== undefined) {
+      held = {
+        sessionId: terminalReview.sessionId,
+        agentName: terminalReview.agentName,
+        requestedAt: approvalRequestedAt.get(id) ?? terminalReview.requestedAt,
+      };
+    } else {
+      return undefined;
+    }
+    const round = pendingApprovalRounds.get(id) ?? 0;
+
+    // Another process on this storage may have decided it, be deciding it, or have gated it again.
+    const session = await runtime.sessionStore?.load(held.sessionId);
+    const metadata = session?.metadata;
+    const decided = metadata?.['resolvedReviewIds'];
+    if (Array.isArray(decided) && decided.includes(id)) return undefined;
+    const started = readApprovalResolutionStarted(metadata?.['approvalResolutionStartedIds']);
+    if (started.some((record) => record.id === id)) return undefined;
+    const rounds = metadata?.['pendingApprovalRounds'];
+    if (rounds !== null && typeof rounds === 'object' && Object.hasOwn(rounds, id)) {
+      const current: unknown = Reflect.get(rounds, id);
+      if (typeof current === 'number' && current > round) return undefined;
+    }
+    if (!undecided()) return undefined;
+    return {
+      kind: 'tool-approval',
+      id,
+      runId,
+      ...held,
+      approval,
+      ageMilliseconds: now - held.requestedAt,
+      round,
+      status: 'expired',
+      resolvedBy: EXPIRY_ACTOR,
+      resolvedAt: expiresAt,
     };
   }
 
