@@ -396,6 +396,9 @@ describe('the pass over the stored sessions', () => {
         createAgentSession({ agentName: 'payer', id: `chat-${index}`, conversationHistory }),
       );
     }
+    // Each chat's first save leaves an entry that is delivered once, and delivering it opens the chat.
+    await first.bureau.maintain();
+    await quietFor(100);
     // A body's key holds the session's id, each character as its four-digit code.
     const chats = Array.from('chat-', (letter) =>
       letter.charCodeAt(0).toString(16).padStart(4, '0'),

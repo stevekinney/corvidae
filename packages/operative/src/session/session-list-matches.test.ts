@@ -1,6 +1,7 @@
 /** A listing narrowed by what a caller looks for in a session's summary. */
 import { MemoryStorage, textValueStore } from '@lostgradient/storage';
 import { describe, expect, it, spyOn } from 'bun:test';
+import { createConversationHistory } from 'conversationalist';
 
 import { createAgentSession } from '../agent-session';
 import { createSessionStore } from './create-session-store';

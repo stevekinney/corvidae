@@ -234,6 +234,7 @@ for (const [name, open] of [
         if (stop.stage === 'claimed' || stop.stage === 'started') await expire(next);
         const task = await endOf(next, id);
         expectNoCall(task);
+        const runs = await runsOf(next, contextId);
         const end = {
           stage: stop.stage,
           state: task.status.state,
@@ -242,7 +243,7 @@ for (const [name, open] of [
           interrupted: JSON.stringify(seen).includes(INTERRUPTED),
           // A decision that was about to run its call may have run it, and nothing runs it again.
           ran: next.world.charges.length + (stop.stage === 'started' ? 0 : stop.charges),
-          runs: (await runsOf(next, contextId)).length,
+          runs: runs.length,
         };
         await next.world.dispose();
         await close();
