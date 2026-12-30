@@ -467,15 +467,32 @@ async function accountingOfRun(
 }
 
 describe('a durable run', () => {
-  const calls: Call[] = [{}, { usage: { ...counts, billing: 'plan' } }];
-  const expected: RunAccounting = {
-    costBasis: 'estimated',
-    costIncomplete: true,
-    billing: ['plan', 'unknown'],
-    tokensUnstated: true,
-  };
+  const rows: { name: string; calls: Call[]; expected: RunAccounting }[] = [
+    {
+      name: 'a call with no usage',
+      calls: [{}, { usage: { ...counts, billing: 'plan' } }],
+      expected: {
+        costBasis: 'estimated',
+        costIncomplete: true,
+        billing: ['plan', 'unknown'],
+        tokensUnstated: true,
+      },
+    },
+    {
+      name: 'a call on a customer’s own computer',
+      calls: [
+        { usage: { ...counts, billing: 'plan', runtime: 'customer-managed' } },
+        { usage: apiKey },
+      ],
+      expected: {
+        costBasis: 'estimated',
+        billing: ['api-key', 'plan'],
+        runtime: 'customer-managed',
+      },
+    },
+  ];
 
-  it('ends with the same accounting resumed from its checkpoint as uninterrupted', async () => {
+  it.each(rows)('ends as an uninterrupted one after $name', async ({ calls, expected }) => {
     const whole = checkpoints();
     const services = durableServices('whole', scripted(calls));
     const engine = await engineFor(whole, services);
@@ -724,10 +741,8 @@ describe('TokenUsage.billing', () => {
   });
 
   it('survives the token usage schema', () => {
-    expect(tokenUsageSchema.parse({ ...counts, billing: 'plan' })).toStrictEqual({
-      ...counts,
-      billing: 'plan',
-    });
+    const usage = { ...counts, billing: 'plan', runtime: 'customer-managed' };
+    expect(tokenUsageSchema.parse(usage)).toEqual(usage as TokenUsage);
   });
 });
 
