@@ -97,7 +97,8 @@ describe('the words of each kind of record', () => {
     ];
     for (const [type, actor, action, target, kind] of kinds) {
       const detail = type.startsWith('worker.code') ? {} : { installationId };
-      const event = worded({ type, principal: 'team:admin', detail });
+      // The one person of a home, whose own records the host says nothing about.
+      const event = worded({ type, principal: 'anonymous:local', detail });
       expect([event.actor.kind, event.action, event.target, event.kind]).toEqual([
         actor,
         action,

@@ -31,6 +31,7 @@ import {
   type AuditActorFilter,
   type AuditUnnamedActor,
 } from './audit-filter.ts';
+import { createAuditPeople, type AuditPeople } from './audit-people.ts';
 
 /** What the page has looked up to word records; anything absent leaves a plainer sentence. */
 export interface AuditLookups {
@@ -243,21 +244,39 @@ function unnamed(label: AuditUnnamedActor): Attribution {
   return { actor: { kind: 'person', name: AUDIT_COPY.actors[label] }, actorFilter: label };
 }
 
+/** The one person of a home, whose own records a host says nothing about. */
+const HOME_OWNER = 'anonymous:local';
+
 /**
- * The person or service behind a record's principal, as the Bureau answered it. A record it says
- * nothing about is the reader's own: a host with one person has no other.
+ * Who a principal is when the Bureau says nothing of it, by how it is written: only the one person
+ * of a home is "You", and a string the page does not know is nobody in particular.
  */
-function personOf(record: AuditRecord): Attribution {
+function unsaid(principal: string): Attribution {
+  if (principal === HOME_OWNER) return BY_YOU;
+  if (/^(agent-run|run):/.test(principal)) return byAnAgent(AUDIT_EVENT_COPY.anAgent);
+  if (/^(system|plugin|governance):/.test(principal)) return BY_HOST;
+  return unnamed(principal.startsWith('api-key:') ? 'api-key' : 'member');
+}
+
+/**
+ * Who is behind a record's principal, as the Bureau answered it. A kind added later reads as a
+ * member, never as the reader. A named person's filter still carries the owner here;
+ * `describeRecords` puts the token the address says in its place.
+ */
+function actorOf(record: AuditRecord, principal: string, lookups: AuditLookups): Attribution {
   const actedBy = record.actedBy;
-  if (actedBy === undefined || actedBy.kind === 'self') return BY_YOU;
-  if (actedBy.name !== undefined && record.principal !== null) {
-    return {
-      actor: { kind: 'person', name: actedBy.name },
-      actorFilter: `person:${record.principal}`,
-    };
+  if (actedBy === undefined) return unsaid(principal);
+  const { kind, name } = actedBy;
+  if (kind === 'self') return BY_YOU;
+  if (kind === 'host') return BY_HOST;
+  if (kind === 'agent') {
+    return byAnAgent(name === undefined ? AUDIT_EVENT_COPY.anAgent : lookups.agentName(name));
   }
-  if (actedBy.kind === 'former') return unnamed('former');
-  return unnamed(actedBy.kind === 'service' ? 'api-key' : 'member');
+  if ((kind === 'person' || kind === 'service') && name !== undefined) {
+    return { actor: { kind: 'person', name }, actorFilter: `person:${principal}` };
+  }
+  if (kind === 'former') return unnamed('former');
+  return unnamed(kind === 'service' ? 'api-key' : 'member');
 }
 
 /** Who did it: the reader, another person or service, an agent, or Interborough. */
@@ -273,11 +292,11 @@ function attributionOf(record: AuditRecord, lookups: AuditLookups): Attribution 
   // A Worker rotates its own key and the host refuses it: the record names whose Worker it is,
   // not who did this.
   const byHost = record.type === 'worker.rotated' || record.type === 'worker.refused';
-  if (byHost || principal?.startsWith('system:')) return BY_HOST;
+  if (byHost) return BY_HOST;
   if (principal === null) {
     return agent === undefined ? BY_HOST : byAnAgent(lookups.agentName(agent));
   }
-  return personOf(record);
+  return actorOf(record, principal, lookups);
 }
 
 /** What a record says was done and to what, before it is dressed as an event. */
@@ -586,10 +605,14 @@ function newestRunOfEachChat(records: readonly AuditRecord[]): ReadonlySet<strin
   return new Set([...newest.values()].map(recordKey));
 }
 
-/** The events of a trail's records, in the trail's order. */
+/**
+ * The events of a trail's records, in the trail's order. `people` is what the visit has named; a
+ * caller that keeps none tells apart only those of these records.
+ */
 export function describeRecords(
   records: readonly AuditRecord[],
   lookups: AuditLookups,
+  people: AuditPeople = createAuditPeople(),
 ): AuditEvent[] {
   const newestRuns = newestRunOfEachChat(records);
   return tellApart(
@@ -597,31 +620,39 @@ export function describeRecords(
       const event = describeRecord(record, lookups, newestRuns);
       return event === undefined ? [] : [event];
     }),
+    people,
   );
 }
 
 /**
- * The events with a number after a name two of their actors share, in the order of their owner
- * strings, so each keeps its number however the events are ordered.
+ * The events with each named actor's token, and a number after a name two people share. New people
+ * are numbered in the order of their owner strings, and nobody's number changes afterwards.
  */
-function tellApart(events: AuditEvent[]): AuditEvent[] {
-  const holders = new Map<string, Set<string>>();
-  for (const { actor, actorFilter } of events) {
-    if (!isPersonFilter(actorFilter)) continue;
-    holders.set(actor.name, (holders.get(actor.name) ?? new Set()).add(actorFilter));
-  }
+function tellApart(events: AuditEvent[], people: AuditPeople): AuditEvent[] {
+  const named = new Map(
+    events.flatMap(({ actor, actorFilter }): [string, string][] =>
+      isPersonFilter(actorFilter) ? [[actorFilter, actor.name]] : [],
+    ),
+  );
+  const filters = new Map(
+    [...named]
+      .toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+      .map(([owned, name]) => {
+        const filter = people.filterOf(owned.slice('person:'.length));
+        people.remember(filter, name);
+        return [owned, filter] as const;
+      }),
+  );
   return events.map((event) => {
     const { actor, actorFilter } = event;
-    const shared = isPersonFilter(actorFilter) ? holders.get(actor.name) : undefined;
-    if (shared === undefined || shared.size < 2) return event;
-    const name = AUDIT_EVENT_COPY.namesake(
-      actor.name,
-      [...shared].toSorted().indexOf(actorFilter) + 1,
-    );
+    const filter = filters.get(actorFilter);
+    if (filter === undefined) return event;
+    const name = people.nameOf(filter) ?? actor.name;
     return {
       ...event,
+      actorFilter: filter,
       actor: { ...actor, name },
-      title: `${name} ${lowerFirst(event.action)}`,
+      title: name === actor.name ? event.title : `${name} ${lowerFirst(event.action)}`,
     };
   });
 }
@@ -634,15 +665,21 @@ export interface AuditActorChoice {
 
 /**
  * The Who choices for the events read so far: the reader, each named person and service, each
- * label of the unnamed that some event is by, agents and Interborough. `chosen`, the address's
- * choice, stays listed when no event read so far is by it.
+ * label of the unnamed that some event is by, agents and Interborough. Everyone the visit has
+ * named stays listed, and so does `chosen`, the address's choice, under a label that names nobody
+ * until an event is by it: one while the log is still `reading`, another once it is read.
  */
 export function actorChoicesOf(
   events: readonly AuditEvent[],
   chosen: AuditActorFilter | '',
+  people: AuditPeople = createAuditPeople(),
+  reading = false,
 ): AuditActorChoice[] {
   const seen = new Map(events.map((event) => [event.actorFilter, event.actor.name]));
-  if (isPersonFilter(chosen) && !seen.has(chosen)) seen.set(chosen, AUDIT_COPY.actorUnseen);
+  for (const [filter, name] of people.seen()) seen.set(filter, name);
+  if (isPersonFilter(chosen) && !seen.has(chosen)) {
+    seen.set(chosen, reading ? AUDIT_COPY.actorReading : AUDIT_COPY.actorUnseen);
+  }
   const named = [...seen]
     .flatMap(([value, label]) => (isPersonFilter(value) ? [{ value, label }] : []))
     .toSorted((left, right) => left.label.localeCompare(right.label, 'en-US'));

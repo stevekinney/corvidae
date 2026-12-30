@@ -13,6 +13,8 @@ export const AUDIT_COPY = {
     member: 'A member',
     'api-key': 'An API key',
   },
+  /** The Who choice of a reloaded address while the log is read and its person not yet found. */
+  actorReading: 'One person',
   /** The Who choice of an address that names someone none of the events read so far is by. */
   actorUnseen: 'Someone not in these events',
   periodLabel: 'Period',

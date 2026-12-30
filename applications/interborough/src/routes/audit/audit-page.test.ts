@@ -179,7 +179,7 @@ const CATALOG = {
 function open(
   answer: Page | ((params: Query) => Page),
   extra: Record<string, BureauHandler> = {},
-  options: { scopes?: readonly string[]; at?: string } = {},
+  options: { scopes?: readonly string[]; at?: string; workspace?: object } = {},
 ) {
   const respond = typeof answer === 'function' ? answer : () => answer;
   stub = installBureauStub({
@@ -231,7 +231,11 @@ function open(
   });
   landAt(options.at ?? '/health/audit');
   return render(RouteOutletHarness, {
-    props: { client: client(), scopes: options.scopes ?? AUTHORIZATION_SCOPES },
+    props: {
+      client: client(),
+      scopes: options.scopes ?? AUTHORIZATION_SCOPES,
+      ...(options.workspace === undefined ? {} : { workspace: options.workspace }),
+    },
   } as never);
 }
 
@@ -1363,6 +1367,7 @@ describe('who did it, on a host with several people (COR-3681)', () => {
   afterEach(() => {
     if (original) Object.defineProperty(navigator, 'clipboard', original);
     else Reflect.deleteProperty(navigator, 'clipboard');
+    window.sessionStorage.clear();
   });
 
   const removed = (
@@ -1419,13 +1424,65 @@ describe('who did it, on a host with several people (COR-3681)', () => {
     await fireEvent.click(within(document.body).getByRole('option', { name: 'Sam Lee (1)' }));
 
     await waitFor(() => expect(whoOf(view.container)).toEqual(['Sam Lee (1)', 'Sam Lee (1)']));
-    expect(new URLSearchParams(window.location.search).get('actor')).toBe('person:team:sam-1');
+    // The address says who by a token, never by the owner.
+    expect(new URLSearchParams(window.location.search).get('actor')).toMatch(
+      /^person:[0-9a-f]{16}$/,
+    );
   });
 
-  test('an address that names a person opens narrowed to them', async () => {
-    const view = open(SHARED, {}, { at: '/health/audit?actor=person%3Ateam%3Asam-2' });
+  const WORKSPACE = { workspaceId: 'shared', actorId: 'ada' };
+
+  /** Leaves the page as a closed tab's visit does, so the next one opens on a stub of its own. */
+  function close(): void {
+    cleanup();
+    stub?.restore();
+    stub = undefined;
+  }
+
+  async function choose(view: ReturnType<typeof open>, control: string, option: string) {
+    await fireEvent.click(view.getByLabelText(control));
+    await fireEvent.click(await within(document.body).findByRole('option', { name: option }));
+  }
+
+  test('a reload of the tab finds the chosen person by the address’s token', async () => {
+    const first = open(SHARED, {}, { workspace: WORKSPACE });
+    await first.findAllByText('Sam Lee (2)');
+    await choose(first, AUDIT_COPY.actorLabel, 'Sam Lee (2)');
+    await waitFor(() => expect(whoOf(first.container)).toEqual(['Sam Lee (2)']));
+    const at = `${window.location.pathname}${window.location.search}`;
+    close();
+
+    const view = open(SHARED, {}, { workspace: WORKSPACE, at });
 
     await waitFor(() => expect(whoOf(view.container)).toEqual(['Sam Lee (2)']));
+    expect(view.getByLabelText(AUDIT_COPY.actorLabel).textContent).toContain('Sam Lee (2)');
+  });
+
+  test('a link opened elsewhere names nobody, and shows everyone’s events', async () => {
+    for (const actor of ['person:0123456789abcdef', 'person:team:sam-2']) {
+      const view = open(SHARED, {}, { at: `/health/audit?actor=${encodeURIComponent(actor)}` });
+
+      await view.findAllByText('Sam Lee (2)');
+      expect(whoOf(view.container)).toHaveLength(SHARED.records.length);
+      expect(view.getByLabelText(AUDIT_COPY.actorLabel).textContent).toContain(AUDIT_COPY.anyone);
+      close();
+    }
+  });
+
+  test('a chosen person keeps their name and number when the events listed change', async () => {
+    // A narrower action lists nothing by anyone.
+    const view = open((params) =>
+      (params['types'] as string[]).length < AUDIT_EVENT_TYPES.length
+        ? { records: [], nextCursor: null }
+        : SHARED,
+    );
+    await view.findAllByText('Sam Lee (2)');
+    await choose(view, AUDIT_COPY.actorLabel, 'Sam Lee (2)');
+    await waitFor(() => expect(whoOf(view.container)).toEqual(['Sam Lee (2)']));
+
+    await choose(view, AUDIT_COPY.actionLabel, AUDIT_COPY.actions.approved);
+
+    await view.findByText(/^Nothing approved by Sam Lee \(2\) was recorded/);
     expect(view.getByLabelText(AUDIT_COPY.actorLabel).textContent).toContain('Sam Lee (2)');
   });
 

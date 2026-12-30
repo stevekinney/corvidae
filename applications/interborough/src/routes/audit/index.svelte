@@ -101,6 +101,8 @@
     type AuditDraft,
   } from './audit-filter.ts';
   import { useAuditLookups } from './audit-lookups.svelte.ts';
+  import { createAuditPeople } from './audit-people.ts';
+  import { browserWorkspaceStorage } from '~/src/application/workspace-lifetime.ts';
   import { auditExportFailure, auditLoadFailure, auditNoMatches } from './audit-states.ts';
 
   const copy = AUDIT_COPY;
@@ -134,8 +136,16 @@
   /** The widest the Target column grows before it ends a value with an ellipsis, so the row stays one line tall. */
   const TARGET_COLUMN_WIDTH = 220;
 
-  // The filters the address holds are the ones the log is read with.
-  const applied = $derived(draftFromSearch(router.current.search));
+  // Who this visit has named, kept while the filters change what is listed.
+  const people = createAuditPeople(() =>
+    browserWorkspaceStorage(principal.principal?.workspace, 'sessionStorage'),
+  );
+  // The filters the address holds are the ones the log is read with. A person this tab gave no
+  // token is a value the page does not offer, which is anyone.
+  const asked = $derived(draftFromSearch(router.current.search));
+  const applied = $derived<AuditDraft>(
+    isPersonFilter(asked.actor) && !people.knows(asked.actor) ? { ...asked, actor: '' } : asked,
+  );
   // The reference time, read once: "Today" and the start of the period are as of when the page opened.
   const now = Date.now();
   const filter = $derived(filterOf(applied, now));
@@ -199,7 +209,7 @@
     ),
   );
   const lookups = useAuditLookups(bureau, queryScope, () => loaded);
-  const allEvents = $derived(describeRecords(loaded, lookups.current));
+  const allEvents = $derived(describeRecords(loaded, lookups.current, people));
   const events = $derived(narrowEvents(allEvents, applied.actor, applied.text));
   const searchedPages = $derived(trail.data?.pages.length ?? 0);
 
@@ -226,8 +236,14 @@
     void trail.fetchNextPage();
   });
 
-  // Who did it is read from the records loaded so far, so the choices follow them.
-  const actorChoices = $derived(actorChoicesOf(allEvents, applied.actor));
+  // Who did it is read from the records loaded so far, so the choices follow them, and keep
+  // everyone named earlier in the visit.
+  const reading = $derived(
+    trail.isPending ||
+      trail.isFetchingNextPage ||
+      (narrowing && !trail.isError && trail.hasNextPage && searchedPages < NARROWING_PAGES),
+  );
+  const actorChoices = $derived(actorChoicesOf(allEvents, applied.actor, people, reading));
   const actorOptions = $derived([{ value: '', label: copy.anyone }, ...actorChoices]);
   const periodOptions = AUDIT_PERIODS.map((period) => ({
     value: period,
@@ -351,11 +367,12 @@
   const awaitingEmptiness = $derived(settledEmpty && anyEvent.isPending);
   const stopped = $derived(trail.isPending && loadStopped);
   const loading = $derived((trail.isPending && !loadStopped) || awaitingEmptiness);
+  // Read after `allEvents`, which is what tells `people` the names.
   const noMatches = $derived(
     auditNoMatches(
       applied,
-      isPersonFilter(applied.actor)
-        ? allEvents.find((event) => event.actorFilter === applied.actor)?.actor.name
+      isPersonFilter(applied.actor) && allEvents !== undefined
+        ? people.nameOf(applied.actor)
         : undefined,
     ),
   );
