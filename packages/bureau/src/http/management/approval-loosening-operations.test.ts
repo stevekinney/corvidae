@@ -814,15 +814,36 @@ describe('one change after another (COR-3682)', () => {
     expect(await create(definition(null))).toMatchObject({ error: forbidden });
   });
 
-  it('a key does not remove a tool whose level it cannot compare', async () => {
-    const made = await world();
+  it.each([
+    ['is gone', {}],
+    ['comes back at the next start', { gone: 'unknown' }],
+  ] as const)('a person saves the agent without a tool whose source %s', async (_what, saved) => {
+    const made = await world({ saved });
     await made.put('writer', {
       ...text,
       tools: '[issue-refund, gone]',
-      approvals: '{ gone: on-changes }',
+      approvals: '{ gone: always, issue-refund: always }',
     });
-    const answer = await update(made, 'key', definition(null));
-    expect(answer.error).toMatchObject(forbidden);
+    const without = { 'issue-refund': 'always' };
+    expect(await update(made, 'key', definition(without))).toMatchObject({
+      error: {
+        message: `${APPROVAL_LOOSENING_MESSAGE}. The deployment has no tool "gone", so a signed-in person has to save the agent without it.`,
+      },
+    });
+    expect(await update(made, 'key', NONE)).toMatchObject({
+      error: {
+        message: `${APPROVAL_LOOSENING_MESSAGE}. Set "issue-refund" to "blocked" instead of removing it. The deployment has no tool "gone", so a signed-in person has to save the agent without it.`,
+      },
+    });
+    // No caller can name the tool, at any level.
+    const blocked = definition(
+      { ...without, gone: 'blocked' },
+      { tools: ['issue-refund', 'gone'] },
+    );
+    expect(await update(made, 'key', blocked)).toHaveProperty('error');
+    expect(await update(made, 'person', definition(without))).toHaveProperty('result');
+    const edited = definition(without, { instructions: 'Write short.\n' });
+    expect(await update(made, 'key', edited)).toHaveProperty('result');
   });
 
   const save = async (made: World, who: Caller, id: string, overrides: object) =>

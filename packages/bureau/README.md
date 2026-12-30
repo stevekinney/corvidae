@@ -634,9 +634,9 @@ Only a signed-in person can loosen an agent's approvals: a caller whose `method`
 
 - A tool's level is the agent's own `approvals` entry, else the level the tool is enforced at by default. From loose to strict: `never`, `on-changes`, `always`, `blocked`.
 - A new agent and an added tool are compared with the defaults. A host that saves a default for the next start passes `savedToolApprovals`: until then the stricter of the saved and the loaded level is the one to match, and a tool that relies on its default is taken at the looser of the two. A tool keeps its level under every name it has, a pinned version and a plugin's own name for it included.
-- A level stricter than the default stays with its tool. When any other caller removes the tool from a code agent's overrides, its entry stays in `approvals` and applies when the tool is back. An agent file holds no such entry, so the write is `Forbidden` and the answer says to set the tool to `blocked` instead. Removing any other tool loosens nothing.
+- A level stricter than the default stays with its tool. When any other caller removes the tool from a code agent's overrides, its entry stays in `approvals` and applies when the tool is back. An agent file holds no such entry, so the write is `Forbidden` and the answer says to set the tool to `blocked` instead. A tool the deployment does not hold, such as one whose source is removed, cannot be set, so the answer says that a signed-in person has to save the agent without it. Removing any other tool loosens nothing.
 - An agent created under an identifier that has saved versions, a copy included, is also compared with the last of them.
-- A tool of a source that is new to the agent starts at its default level, whoever adds it.
+- A new chat, a new tool and a new source start at their default level, whoever adds them.
 - `codex.approvals` goes from `commands-only` to `commands-and-file-changes`, the default, and a chat's mode from `allow-all` to `on-changes`, `always` and `read-only`.
 - A changed value that cannot be compared, such as the level of a tool the deployment does not hold, loosens; an unchanged one does not.
 

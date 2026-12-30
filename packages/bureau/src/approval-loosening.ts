@@ -25,15 +25,29 @@ export const APPROVAL_LOOSENING_MESSAGE = "Only a signed-in person can loosen an
 
 /**
  * A write that would loosen approvals, asked for by a caller who is not a signed-in person. When all
- * it does is remove tools whose level is stricter than their default, `removed` names them and the
- * message says to set them to `blocked`, which takes a tool away and keeps a level for it.
+ * it does is remove tools whose level is stricter than their default, the message names them and a
+ * step that works. One in `removed` can be set to `blocked`, which takes a tool away and keeps a
+ * level for it. One in `absent` is not in the deployment, so no write can name it, and a signed-in
+ * person saves the agent without it.
  */
 export class ApprovalLooseningError extends Error {
-  constructor(removed: readonly string[] = []) {
+  constructor(removed: readonly string[] = [], absent: readonly string[] = []) {
+    const named = (tools: readonly string[]) => tools.map((tool) => `"${tool}"`).join(', ');
+    const them = (tools: readonly string[]) => (tools.length === 1 ? 'it' : 'them');
+    const steps = [
+      ...(removed.length === 0
+        ? []
+        : [`Set ${named(removed)} to "blocked" instead of removing ${them(removed)}.`]),
+      ...(absent.length === 0
+        ? []
+        : [
+            `The deployment has no tool ${named(absent)}, so a signed-in person has to save the agent without ${them(absent)}.`,
+          ]),
+    ];
     super(
-      removed.length === 0
+      steps.length === 0
         ? APPROVAL_LOOSENING_MESSAGE
-        : `${APPROVAL_LOOSENING_MESSAGE}. Set ${removed.map((tool) => `"${tool}"`).join(', ')} to "blocked" instead of removing ${removed.length === 1 ? 'it' : 'them'}.`,
+        : `${APPROVAL_LOOSENING_MESSAGE}. ${steps.join(' ')}`,
     );
     this.name = 'ApprovalLooseningError';
   }
@@ -126,6 +140,11 @@ export interface ToolDefaults {
    * {@link ToolDefaults.defaultOf}.
    */
   readonly lowestOf?: (tool: string) => ToolApprovalMode | undefined;
+  /**
+   * Whether the deployment holds the tool, so that a write can name it. A tool whose level is saved
+   * for the next start is not held until then. Defaults to whether its level can be read.
+   */
+  readonly holds?: (tool: string) => boolean;
 }
 
 /** How {@link loosensApprovals} reads the tools it compares. */
@@ -231,8 +250,7 @@ export function loosensApprovals(
 
 /**
  * Throws {@link ApprovalLooseningError} when `changes` allows only stricter approvals and these
- * loosen ({@link loosensApprovals}), naming the tools whose level would go with them. A tool whose
- * default cannot be read is not named: the deployment may not hold it, and then it cannot be set.
+ * loosen ({@link loosensApprovals}), naming the tools whose level would go with them.
  */
 export function assertApprovalChange(
   changes: ApprovalChanges | undefined,
@@ -241,9 +259,13 @@ export function assertApprovalChange(
   comparison: ApprovalComparison = NO_DEFAULTS,
 ): void {
   if (changes !== 'stricter' || !loosensApprovals(before, after, comparison)) return;
+  if (asksForLess(before, after, comparison)) throw new ApprovalLooseningError();
+  const { defaultOf, holds = (tool: string) => defaultOf(tool) !== undefined } = comparison;
   const lost = Object.keys(lostEntries(before, after, comparison));
-  const settable = lost.every((tool) => comparison.defaultOf(tool) !== undefined);
-  throw new ApprovalLooseningError(settable && !asksForLess(before, after, comparison) ? lost : []);
+  throw new ApprovalLooseningError(
+    lost.filter((tool) => holds(tool)),
+    lost.filter((tool) => !holds(tool)),
+  );
 }
 
 /** What a tool declares about itself that its default level is read from. */
@@ -285,6 +307,7 @@ export function defaultLevels(
     return { loaded: loaded && declaredDefaultLevel(loaded), waiting };
   };
   return {
+    holds: (tool) => levelsOf(tool).loaded !== undefined,
     defaultOf(tool) {
       const { loaded, waiting } = levelsOf(tool);
       if (waiting === undefined) return loaded;
@@ -319,7 +342,7 @@ export interface AgentToolLevels {
  * tool, under any of its names, and as the lowest at the looser. Any other tool is at the
  * deployment's.
  */
-export function agentToolLevels(agent: AgentToolLevels): Required<ToolDefaults> {
+export function agentToolLevels(agent: AgentToolLevels): ToolDefaults {
   const { defaultOf, lowestOf = defaultOf } = agent.deployment;
   const own = new Set(agent.tools);
   const identities = new Map(
