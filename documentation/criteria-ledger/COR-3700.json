@@ -1,14 +1,14 @@
 {
   "issue": "COR-3700",
   "branch": "steve/cor-3700-codex-file-changes",
-  "checkedAt": "3ee891e3bf5e8ff7bcb527a6cdbcabcda7a7c805",
+  "checkedAt": "2afcdbcdedb41368f25356330858acbc06851411",
   "briefVersion": "b432dac4e813",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/operative-codex/src/file-change-approvals.test.ts, \"commands only: changes that go unasked\": absolute and relative paths, new folders, both ends of a move, a folder that is a link; \"changes that are asked about\": a move with either end outside"
+      "evidence": "packages/operative-codex/src/file-change-approvals.test.ts, \"commands only: changes that go unasked\": absolute and relative paths, new folders, both ends of a move, a folder that is a link; \"changes that are asked about\": a move with either end outside, and a file with a second hard link outside or inside the folder"
     },
     {
       "id": "AC2",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "packages/operative-codex/src/file-change-approvals.test.ts, \"commands and file changes\": what the answer is offered on, what it covers in a later turn, and that another chat and a new host ask. applications/interborough/src/host/codex-direct.integration.test.ts, \"lasts while the host runs, for that chat alone\""
+      "evidence": "packages/operative-codex/src/file-change-approvals.test.ts, \"commands and file changes\": what the answer is offered on, what it covers in a later turn, and that another chat, a new host, another folder behind the same link and a run it does not count for ask. packages/bureau/src/external-session-runs.test.ts, \"an answer remembered for the rest of a chat\". applications/interborough/src/host/codex-direct.integration.test.ts, \"lasts while the host runs, for that chat alone\""
     },
     {
       "id": "AC5",
@@ -38,7 +38,7 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "packages/codex-app-server/src/approvals.test.ts, \"a preview names both ends of a move, also when its diff is cut\" and the unreadable kinds; packages/operative-codex/src/file-change-approvals.test.ts, \"a question about a move carries both ends to the person and to what the host keeps\"; packages/bureau/src/child-approvals.test.ts, \"serves where a file moves to beside the file\"; applications/interborough/src/routes/reviews/codex-file-change.test.ts; the wire golden files and the generated SDK"
+      "evidence": "packages/codex-app-server/src/approvals.test.ts, \"a preview names both ends of a move, also when its diff is cut\" and the unreadable kinds; packages/operative-codex/src/file-change-approvals.test.ts, \"a question about a move carries both ends to the person and to what the host keeps\"; packages/bureau/src/child-approvals.test.ts, \"serves where a file moves to beside the file\"; applications/interborough/src/routes/reviews/codex-file-change.test.ts; applications/interborough/tests/e2e/chat-tool-call-turn.spec.ts, \"keeps several files and a long move inside the approval\"; the wire golden files and the generated SDK"
     },
     {
       "id": "AC8",
