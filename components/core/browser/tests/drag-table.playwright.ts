@@ -149,7 +149,8 @@ for (const width of [390, 1280]) {
                 const held = await measure(row, align, rightToLeft);
                 const seen = frames(row);
                 await page.mouse.up();
-                const rest = (await seen).map(Math.abs);
+                const positions = await seen;
+                const rest = positions.map(Math.abs);
                 const after = await measure(row, align, rightToLeft);
                 const jump = Math.max(0, ...rest.slice(1).map((at, i) => Math.abs(at - rest[i]!)));
                 const stuck = step === 'on' ? before.at >= before.end - 2 : before.at <= 2;
