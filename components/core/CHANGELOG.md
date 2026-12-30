@@ -18,6 +18,8 @@
 - A `WorkerList` action accepts `destructive`, which draws it as ghost-danger, and `icon`. A Worker accepts `standing: { label, tone }`, the host's words and dot tone in place of the status's. It is display only.
 - `WorkerList` accepts `unreportedVisible={false}`, which leaves a location, last-seen time, eligibility or capabilities out of a row when its Worker is given without them. By default the row still says they aren't known. A Worker's `location` is now optional.
 - A `Modal` title that is one long word wraps instead of running past the dialog's edge.
+- A linked `GridList.Item` accepts `current`, which marks the one card being viewed: it puts `aria-current` on the card's link and draws an accent outline, with no checkbox. A card that is also selected has a thicker outline.
+- A highlighted `GridList.Item` keeps its accent bar in forced colors, where the bar disappeared.
 - `Skeleton`'s `grouped` rows draw the leading slot with `timed` too, so the bars start where the loaded text does. It accepts `leadingKind`, as `GroupedListItem` does.
 - In a time-led `GroupedList`, an `action` button with words shares the name's first baseline.
 - A time-led list with a picture and an `action` in its rows puts every time above its name under `23rem`, so a wide font no longer breaks a word of the name or drops the button under it. With enlarged text in the narrowest list, "Suggested" wraps instead of widening its row.

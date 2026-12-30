@@ -113,7 +113,7 @@ type GridListItemLinked = GridListItemBase & {
    * Marks the one card whose item is being viewed. Sets `aria-current` on the card's link, `"true"`
    * for `true` or the value given, sets `data-cinder-current` on the card and draws an accent
    * outline. It is not selection: it draws no checkbox, and a card that is also `selected` keeps its
-   * tinted fill inside the same outline.
+   * tinted fill and has a thicker outline.
    * @default false
    */
   current?: boolean | GridListItemCurrent;
