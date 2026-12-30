@@ -56,7 +56,7 @@ class HoldsPeople extends SharedStorage {
 /** Storage that holds the write which starts a `model` workflow, while a test says so. */
 class HoldsStarts extends SharedStorage {
   start: ReturnType<typeof barrier> | undefined;
-  /** How many held writes went on. */
+  /** How many held writes were made in the end. */
   started = 0;
 
   async #pass(operations: readonly { readonly type: string; readonly key: string }[]) {
@@ -65,22 +65,25 @@ class HoldsStarts extends SharedStorage {
       start === undefined ||
       !operations.some(({ type, key }) => type === 'put' && key.startsWith(KEYS.workflow('model:')))
     )
-      return;
+      return false;
     this.start = undefined;
     await start.pause();
-    this.started += 1;
+    return true;
   }
 
   override async batch(...parameters: Parameters<SharedStorage['batch']>): Promise<void> {
-    await this.#pass(parameters[0]);
-    return super.batch(...parameters);
+    const held = await this.#pass(parameters[0]);
+    await super.batch(...parameters);
+    if (held) this.started += 1;
   }
 
   override async conditionalBatch(
     ...parameters: Parameters<SharedStorage['conditionalBatch']>
   ): Promise<boolean> {
-    await this.#pass(parameters[1]);
-    return super.conditionalBatch(...parameters);
+    const held = await this.#pass(parameters[1]);
+    const written = await super.conditionalBatch(...parameters);
+    if (held && written) this.started += 1;
+    return written;
   }
 }
 
@@ -285,9 +288,11 @@ describe('a restart takes the request that was sent', () => {
     const step = (await stepOf(world, real))!;
     first.worker[Symbol.dispose]();
     await waitUntil(() => !first.worker.connected);
+    // A step that another dispatcher sent is taken as it is, so its tag is the one worth copying.
+    await again(world);
 
-    // The next run waits for its Worker, and the program is first with the very same request. It
-    // copies every tag of a step this host did start.
+    // The next run waits for its Worker, and the program is first with a request of its own. It
+    // copies every tag of the step that was sent before the restart.
     const read = world.seams.hold('read', 'presence:');
     cleanups.push(read.release);
     const run = await world.ask('Hello?');
@@ -667,20 +672,23 @@ describe('nothing of a step stays once its chat is deleted', () => {
     storage.start = start;
     const run = await world.ask(words);
     await start.entered;
+    // Were the Worker still there, the check of its claim would remove the step too.
     worker[Symbol.dispose]();
+    await waitUntil(
+      async () => {
+        const listed = await world.list('local');
+        return listed.every(({ presence }) => presence?.state !== 'connected');
+      },
+      { message: 'the host to see the Worker leave' },
+    );
     const { contextId } = (await world.host().bureau.tasks.get(run))!;
     // Everything the deletion removes is gone before the start is stored.
     await world.host().bureau.contexts.delete(contextId);
     await gone(world, QUESTION);
     start.release();
-    await waitUntil(
-      async () => {
-        world.tick(60_000);
-        const task = await world.host().bureau.tasks.get(run);
-        return task?.status !== 'working' && storage.started > 0;
-      },
-      { message: 'the start to be stored and the run to be over' },
-    );
+    await waitUntil(() => storage.started > 0, { message: 'the start to be stored' });
+    // The renewal of the lease, and not the maintenance, which would remove it too in the end.
+    world.tick(10_000);
     await gone(world, QUESTION);
     expect(calls).toEqual([]);
   });
@@ -695,7 +703,7 @@ describe('nothing of a step stays once its chat is deleted', () => {
     const { contextId } = (await a.host().bureau.tasks.get(run))!;
     await a.host().bureau.contexts.delete(contextId);
     presence.release();
-    // The run ends by itself, though no signal reaches it and no Worker comes.
+    // B's own Bureau ends the run, though no Worker comes.
     await waitUntil(
       async () => {
         b.tick(60_000);
@@ -704,6 +712,7 @@ describe('nothing of a step stays once its chat is deleted', () => {
       },
       { message: 'the run at B to be over' },
     );
+    expect(await stepOf(b, run)).toBeNull();
     const { calls } = await connected(a, own);
     await answersAnother(a, own, calls);
     expect(calls).toHaveLength(1);

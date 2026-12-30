@@ -554,10 +554,8 @@ export function createWorkerModelSteps() {
       try {
         // Over at another host, whose signal never reaches this one: nothing may start now.
         const own = await storedWorkflow(host.storage, run.id);
-        // Without a workflow of its own, nothing could say when the run is over. Without its chat,
-        // it is over, and no signal says so.
-        if (own === undefined || (await host.chatIsGone(run.id)))
-          throw new WorkerModelStepError('worker-not-only-yours');
+        // Without a workflow of its own, nothing could say when the run is over.
+        if (own === undefined) throw new WorkerModelStepError('worker-not-only-yours');
         if (own.over) return undefined;
         owner = await host.ownerOf(run.id);
         pairing = await host.pairingOf(installationId);
