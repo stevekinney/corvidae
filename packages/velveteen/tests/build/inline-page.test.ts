@@ -79,6 +79,14 @@ for (const [name, files, styles, reference] of [
     "https://example.test/x.js",
   ],
   [
+    "a script loads a remote module later",
+    {
+      "page.ts": `document.body.onclick = () => import("https://example.test/y.js");\n`,
+    },
+    "",
+    "https://example.test/y.js",
+  ],
+  [
     "a stylesheet imports a remote one",
     {
       "page.ts": `import "./page.css";\n`,
@@ -163,6 +171,27 @@ test("an escaped comment opener keeps the script valid", async () => {
   const scope: { found?: unknown } = {};
   new Function("globalThis", script)(scope);
   expect(scope.found).toEqual([true, "<!--"]);
+});
+
+test("accepts a re-export the bundler dropped, which the page never loads", async () => {
+  const directory = await fixture({
+    "page.ts": `import { used } from "kit";\ndocument.title = used;\n`,
+    "node_modules/kit/package.json": JSON.stringify({
+      name: "kit",
+      type: "module",
+      exports: "./index.ts",
+      sideEffects: false,
+    }),
+    "node_modules/kit/index.ts": `export { used } from "./used.ts";\nexport { unused } from "./unused.ts";\n`,
+    "node_modules/kit/used.ts": `export const used = "kept";\n`,
+    "node_modules/kit/unused.ts": `export const unused = "dropped";\n`,
+  });
+  const { html } = await buildInlinePage({
+    entry: join(directory, "page.ts"),
+    title: "Fixture",
+  });
+  expect(html).toContain("kept");
+  expect(html).not.toContain("dropped");
 });
 
 test("lists a file that was removed while the build ran", async () => {
