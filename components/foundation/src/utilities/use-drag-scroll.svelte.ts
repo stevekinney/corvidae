@@ -3,16 +3,13 @@ import {
   DRAG_FRICTION,
   DRAG_SETTLE_VELOCITY_EPSILON,
   damp,
+  dragSnap,
   project,
-  reachableSnapPositions,
   shouldSnap,
   snapSelect,
 } from './drag-scroll-physics.ts';
 
 const DRAG_THRESHOLD_PX = 10;
-/** The release speed is read from the moves of this last stretch; a pointer that rested has none. */
-const RELEASE_WINDOW_MS = 100;
-const FRAME_MS = 16;
 
 /**
  * A press on one of these, or inside it, is its own: what the page made draggable, and the controls
@@ -70,14 +67,12 @@ export function useDragScroll(
   const scrollProperty = axis === 'x' ? 'scrollLeft' : 'scrollTop';
   const clientSizeProperty = axis === 'x' ? 'clientWidth' : 'clientHeight';
   const clientAxisProperty = axis === 'x' ? 'clientX' : 'clientY';
+  const movementAxisProperty = axis === 'x' ? 'movementX' : 'movementY';
 
   return (node: HTMLElement) => {
     let pointerId: number | null = null;
     let heldButtons = 0;
     let startClientPosition = 0;
-    let startScroll = 0;
-    let samples: { time: number; position: number }[] = [];
-    let lastClientPosition = 0;
     let target = 0;
     let virtualScroll = 0;
     let velocity = 0;
@@ -106,12 +101,8 @@ export function useDragScroll(
       // the options object across browsers.
       node[scrollProperty] = virtualScroll;
 
-      const settled =
-        pointerId === null &&
-        Math.abs(velocity) < DRAG_SETTLE_VELOCITY_EPSILON &&
-        Math.abs(target - virtualScroll) < 0.5;
+      const settled = pointerId === null && Math.abs(velocity) < DRAG_SETTLE_VELOCITY_EPSILON;
       if (settled) {
-        node[scrollProperty] = target;
         rafId = null;
         lastFrameTime = 0;
         node.removeAttribute('data-cinder-dragging');
@@ -210,48 +201,12 @@ export function useDragScroll(
         // on the link or button under the pointer.
         if ('setPointerCapture' in node) node.setPointerCapture(event.pointerId);
       }
-      // Read from the positions: WebKit may report no `movementX` at all.
-      const movement = clientPosition - lastClientPosition;
-      lastClientPosition = clientPosition;
-      samples = [
-        ...recentSamples(event.timeStamp),
-        { time: event.timeStamp, position: clientPosition },
-      ];
       if (!dragged) return;
       // Dragging the pointer forward reveals content behind it — the scroll
       // position decreases as the finger/cursor moves in the positive direction.
-      const scrollDelta = -movement;
+      const scrollDelta = -event[movementAxisProperty];
       target += scrollDelta;
-    }
-
-    function recentSamples(now: number): typeof samples {
-      return samples.filter((sample) => now - sample.time <= RELEASE_WINDOW_MS);
-    }
-
-    /** Scroll pixels per frame over the last moves before `now`. */
-    function releaseVelocity(now: number): number {
-      const recent = recentSamples(now);
-      const first = recent[0];
-      const last = recent.at(-1);
-      if (!first || !last) return 0;
-      const elapsed = Math.max(FRAME_MS, last.time - first.time);
-      return ((first.position - last.position) / elapsed) * FRAME_MS;
-    }
-
-    /** Sends a released drag to where it lands, or leaves it to coast where nothing snaps. */
-    function land(speed: number): void {
-      velocity = speed;
-      const snapPositions = getSnapPositions?.() ?? [];
-      const projected = project(target, speed, DRAG_FRICTION);
-      const viewSize = node[clientSizeProperty];
-      const landing = snapSelect(
-        projected,
-        reachableSnapPositions(snapPositions, startScroll, viewSize),
-      );
-      if (landing === null || !shouldSnap(landing - projected, viewSize, snapMode)) return;
-      // Eased there by the damping alone, which arrives in a fraction of a second.
-      target = landing;
-      velocity = 0;
+      velocity += scrollDelta;
     }
 
     function stopFollowing(): void {
@@ -269,8 +224,8 @@ export function useDragScroll(
       const snapPositions = heading === null ? [] : (getSnapPositions?.() ?? []);
       const resting = heading === null ? null : snapSelect(heading, snapPositions);
       if (resting !== null) {
-        // The ticker is still running, and settles the row there.
-        target = resting;
+        // The ticker is still running, and coasts the row there.
+        velocity = dragSnap(resting - target, DRAG_FRICTION);
         return;
       }
       stopTicker();
@@ -297,8 +252,24 @@ export function useDragScroll(
 
       stopFollowing();
       suppressNextClick();
-      land(releaseVelocity(event.timeStamp));
-      // The ticker (already running) carries the release through to settle.
+      const snapPositions = getSnapPositions?.();
+      if (snapPositions && snapPositions.length > 0) {
+        const projected = project(target, velocity, DRAG_FRICTION);
+        const snapTarget = snapSelect(projected, snapPositions);
+        if (
+          snapTarget !== null &&
+          shouldSnap(snapTarget - projected, node[clientSizeProperty], snapMode)
+        ) {
+          // `target` stays where it is — the ticker below applies `velocity`
+          // to it every frame, and `dragSnap` sizes that velocity so those
+          // frame-by-frame additions sum to exactly `snapTarget - target`.
+          // Jumping `target` to `snapTarget` directly here would double the
+          // distance: the ticker would then add the same span again on top.
+          velocity = dragSnap(snapTarget - target, DRAG_FRICTION);
+        }
+      }
+      // The ticker (already running) carries the release through to settle,
+      // snapped or not.
     }
 
     function onPointerDown(event: PointerEvent): void {
@@ -306,14 +277,11 @@ export function useDragScroll(
       if (!enabled()) return;
       if (event.target instanceof Element && event.target.closest(OWNS_ITS_DRAG)) return;
       // Still ticking: a released drag has not arrived yet.
-      if (rafId === null) stoppedGlide = null;
-      else stoppedGlide = velocity === 0 ? target : project(target, velocity, DRAG_FRICTION);
+      stoppedGlide = rafId === null ? null : project(target, velocity, DRAG_FRICTION);
       pointerId = event.pointerId;
       heldButtons = event.buttons;
       startClientPosition = event[clientAxisProperty];
-      lastClientPosition = startClientPosition;
-      startScroll = node[scrollProperty];
-      samples = [{ time: event.timeStamp, position: startClientPosition }];
+      const startScroll = node[scrollProperty];
       target = startScroll;
       virtualScroll = startScroll;
       velocity = 0;

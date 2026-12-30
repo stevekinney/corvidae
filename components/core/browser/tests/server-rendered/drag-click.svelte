@@ -167,6 +167,20 @@
   </div>
 {/each}
 
+{#each ['ltr', 'rtl'] as direction (direction)}
+  <div
+    data-testid="centred-{direction}"
+    dir={direction}
+    style="width: 40rem; margin-inline-start: 12rem"
+  >
+    <Carousel slides={seven} label="centered {direction}" align="center" slidesPerView={3}>
+      {#snippet slide(item)}
+        <p style="min-height: 10rem">{item.label}</p>
+      {/snippet}
+    </Carousel>
+  </div>
+{/each}
+
 <p data-testid="clicked">{clicked.join(', ')}</p>
 
 {#each carousels as carousel (carousel.name)}

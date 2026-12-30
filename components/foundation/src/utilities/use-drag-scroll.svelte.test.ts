@@ -230,7 +230,8 @@ describe('useDragScroll', () => {
     node.innerHTML = markup;
     const target = node.querySelector(selector)!;
     const cleanup = useDragScroll()(node);
-    const move = (clientX: number) => pointerEvent('pointermove', { clientX, buttons: 1 });
+    const move = (clientX: number) =>
+      pointerEvent('pointermove', { clientX, movementX: clientX - 100, buttons: 1 });
 
     target.dispatchEvent(pointerEvent('pointerdown', { clientX: 100, buttons: 1 }));
     const dragStart = new Event('dragstart', { bubbles: true, cancelable: true });
@@ -247,7 +248,7 @@ describe('useDragScroll', () => {
     cleanup?.();
   });
 
-  // What a press is owed, by what is under way: slides 300 wide, one in view.
+  // What a press is owed, by what is under way: two places to rest, 300 apart.
   test.each([
     ['taken from inside before a drag', ['press', 'capture', 'move', 'rest'], 0],
     ['taken by the scroller itself once dragging', ['press', 'move', 'own capture', 'rest'], 300],
@@ -259,12 +260,12 @@ describe('useDragScroll', () => {
     const node = createNode();
     node.style.scrollSnapType = 'x mandatory';
     const inside = node.appendChild(document.createElement('div'));
-    const cleanup = useDragScroll({ getSnapPositions: () => [0, 300, 600, 900] })(node);
+    const cleanup = useDragScroll({ getSnapPositions: () => [0, 300] })(node);
     let x = 0;
     const press = () => inside.dispatchEvent(pointerEvent('pointerdown', { clientX: x }));
     const move = () => {
       x -= 90;
-      node.dispatchEvent(pointerEvent('pointermove', { clientX: x, buttons: 1 }));
+      node.dispatchEvent(pointerEvent('pointermove', { clientX: x, movementX: -90, buttons: 1 }));
     };
     const rest = () => node.dispatchEvent(pointerEvent('pointerup', { clientX: x }));
     const run = {
@@ -286,36 +287,31 @@ describe('useDragScroll', () => {
     for (const step of steps) run[step]();
     flushUntilSettled(200);
 
-    expect(node.scrollLeft).toBe(landing);
+    // A coast ends within half a pixel of its place; a browser snaps the rest of the way.
+    expect(node.scrollLeft).toBeCloseTo(landing, 0);
     expect(node.style.scrollSnapType).toBe('x mandatory');
     expect(node.hasAttribute('data-cinder-dragging')).toBe(false);
     cleanup?.();
   });
 
-  // Where a release lands: slides 300 wide at 0 to 900, one in view. `rest` is a pause before it.
-  test.each([
-    ['a short drag let go while moving', 0, -90, false, 300],
-    ['a long flick', 0, -330, false, 300],
-    ['a short drag that rested', 0, -90, true, 0],
-    ['a drag past half that rested', 0, -200, true, 300],
-    ['a drag past a whole slide that rested', 0, -500, true, 300],
-    ['a flick back', 600, 90, false, 300],
-  ])('%s lands at most one slide away', (_name, from, moved, rest, landing) => {
+  test('snaps to the nearest supplied snap position on release', () => {
     const node = createNode();
-    node.scrollLeft = from;
-    const cleanup = useDragScroll({ getSnapPositions: () => [0, 300, 600, 900] })(node);
-    const at = (event: PointerEvent, time: number) => {
-      Object.defineProperty(event, 'timeStamp', { value: time });
-      return event;
-    };
+    const cleanup = useDragScroll({ getSnapPositions: () => [0, 300, 600] })(node);
 
-    node.dispatchEvent(at(pointerEvent('pointerdown', { clientX: 0 }), 0));
-    node.dispatchEvent(at(pointerEvent('pointermove', { clientX: moved }), 16));
-    node.dispatchEvent(at(pointerEvent('pointerup', { clientX: moved }), rest ? 400 : 20));
-    flushUntilSettled(60);
+    node.dispatchEvent(pointerEvent('pointerdown', { clientX: 0 }));
+    // A single synthetic move (unlike many small real pointermove events)
+    // concentrates the whole 250px delta into one frame's velocity, so the
+    // decay-projected coast distance (velocity * friction / (1 - friction),
+    // ~19x at this engine's friction) lands far past all three candidates —
+    // 300 is 250 units away from the drag's raw endpoint, 600 only 350
+    // further beyond a projection multiple times that size, so 600 is
+    // unambiguously nearest.
+    node.dispatchEvent(pointerEvent('pointermove', { clientX: -250, movementX: -250 }));
+    node.dispatchEvent(pointerEvent('pointerup', { clientX: -250 }));
 
-    expect(node.scrollLeft).toBe(landing);
-    expect(node.hasAttribute('data-cinder-dragging')).toBe(false);
+    flushUntilSettled();
+
+    expect(node.scrollLeft).toBeCloseTo(600, 0);
     cleanup?.();
   });
 

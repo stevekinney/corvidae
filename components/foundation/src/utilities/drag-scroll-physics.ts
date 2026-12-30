@@ -43,22 +43,14 @@ export function project(current: number, velocity: number, friction: number): nu
 }
 
 /**
- * Where a released drag may come to rest: at most one view of slides from the one it began at, which
- * is one slide with one in view. The count comes from the spacing, so a gap between slides does not
- * make two in view one short.
+ * The inverse of `project`: the initial velocity needed for a `friction`-decaying
+ * trajectory to travel exactly `distance` before coming to rest. Used to snap a
+ * released drag onto a specific point by feeding the result back through the
+ * same damping physics that already governs the coast.
  */
-export function reachableSnapPositions(
-  snapPositions: readonly number[],
-  startPosition: number,
-  snapportSize: number,
-): number[] {
-  const from = snapSelect(startPosition, snapPositions);
-  if (from === null) return [];
-  const ordered = [...snapPositions].sort((first, second) => first - second);
-  const start = ordered.indexOf(from);
-  const spacing = Math.abs((ordered[start + 1] ?? ordered[start - 1] ?? from) - from);
-  const reach = spacing === 0 ? 1 : Math.max(1, Math.round(snapportSize / spacing));
-  return ordered.slice(Math.max(0, start - reach), start + reach + 1);
+export function dragSnap(distance: number, friction: number): number {
+  if (friction <= 0 || friction >= 1) return 0;
+  return (distance * (1 - friction)) / friction;
 }
 
 /**

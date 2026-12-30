@@ -497,17 +497,8 @@
   function getSlideSnapPositions(): number[] {
     const viewport = viewportElement;
     if (viewport === null) return [];
-    const rightToLeft = isRightToLeft(viewport);
     return [...viewport.children].map((child) => {
       const slide = child as HTMLElement;
-      // Right to left, the row scrolls through negative positions and a slide starts at its right.
-      if (rightToLeft) {
-        return (
-          viewport.scrollLeft +
-          slideAnchor(slide.getBoundingClientRect(), true) -
-          slideAnchor(viewport.getBoundingClientRect(), true)
-        );
-      }
       if (align !== 'center') return slide.offsetLeft;
       return slide.offsetLeft - (viewport.clientWidth - slide.offsetWidth) / 2;
     });
@@ -522,7 +513,6 @@
   const dragScroll = useDragScroll({
     enabled: () => finePointer.current && !reducedMotion.current,
     getSnapPositions: getSlideSnapPositions,
-    onSettle: () => handleSettle(),
   });
 
   function removePointerEndListeners(): void {
@@ -553,9 +543,6 @@
       nativeScrollEndTimer = null;
     }
     if (activePointerIds.size > 0) return;
-    // A mouse drag moves the row by setting its position, and each step ends a scroll of its own.
-    // Nothing is settled until the drag is; it says so itself.
-    if (viewportElement?.hasAttribute('data-cinder-dragging')) return;
     if (!force && motion.kind !== 'user') return;
     setMotion({ kind: 'idle' });
     if (viewportElement === null) return;

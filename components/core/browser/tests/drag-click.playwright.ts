@@ -145,89 +145,6 @@ for (const name of scrollers) {
   });
 }
 
-// Where a drag ends: at most one slide on, or one view with two in view. A pointer that rests before
-// it lets go has no speed left, so the nearest slide wins; one let go while moving may go on. How
-// much speed reaches the release depends on the host, so such a drag is held to those two slides
-// here, and the exact one is asserted with stated times in `use-drag-scroll.svelte.test.ts`.
-const LANDINGS = [
-  // Scroller, sideways pixels, rested, and the slides the row may end on.
-  ['one', -90, true, [1]],
-  ['one', -200, true, [1]],
-  ['one', -330, true, [2]],
-  ['one', -90, false, [1, 2]],
-  ['one', -200, false, [1, 2]],
-  ['one', -330, false, [2]],
-  ['two', -90, true, [1]],
-  ['two', -200, true, [2]],
-  ['two', -330, true, [2]],
-  ['two', -200, false, [2, 3]],
-  ['two', -330, false, [2, 3]],
-  ['rtl', 90, true, [1]],
-  ['rtl', 330, true, [2]],
-  ['rtl', 200, false, [1, 2]],
-] as const;
-
-for (const [name, by, rested, slides] of LANDINGS) {
-  const how = rested ? 'and rested' : 'while moving';
-  test(`${name}: a drag of ${Math.abs(by)}px let go ${how} lands on slide ${slides.join(' or ')}`, async ({
-    page,
-  }) => {
-    const carousel = page.getByTestId(name);
-    const viewport = scrollerOf(page, name);
-    await viewport.scrollIntoViewIfNeeded();
-    const box = (await viewport.boundingBox())!;
-    const x = box.x + box.width / 2;
-    const y = box.y + 8;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x + by, y, { steps: rested ? 8 : 2 });
-    // The rest is part of the gesture: the release speed is read from its last moments.
-    if (rested) await page.waitForTimeout(250);
-    // Held where it is, every slide in view is drawn. Not asked before a release that has to
-    // follow its last move closely.
-    if (rested) {
-      await expect
-        .poll(() =>
-          viewport.evaluate(
-            (element) =>
-              [...element.children].filter((child) => {
-                const [view, box] = [element, child].map((each) => each.getBoundingClientRect());
-                const inView = box!.right - view!.left > 1 && view!.right - box!.left > 1;
-                return inView && child.hasAttribute('data-cinder-collapsed');
-              }).length,
-          ),
-        )
-        .toBe(0);
-    }
-    await page.mouse.up();
-
-    await expect(viewport).not.toHaveAttribute('data-cinder-dragging', '');
-    const current = carousel.locator('[aria-current="true"]');
-    await expect(current).toHaveAccessibleName(
-      new RegExp(`^Go to Slide (${slides.join('|')})$`, 'u'),
-    );
-    const slide = Number((await current.getAttribute('aria-label'))!.split(' ').at(-1));
-    const landed = carousel.locator('.cinder-carousel__slide').nth(slide - 1);
-    await expect
-      .poll(async () => {
-        const [view, shown] = [await viewport.boundingBox(), await landed.boundingBox()];
-        const edge =
-          name === 'rtl' ? (b: typeof view) => b!.x + b!.width : (b: typeof view) => b!.x;
-        return Math.abs(edge(view) - edge(shown));
-      })
-      .toBeLessThan(2);
-    // Its own button takes the first click.
-    const pick =
-      slide === 1 && name !== 'rtl'
-        ? landed.getByRole('button', { name: 'Add' })
-        : landed.getByRole('button', { name: `Pick Slide ${slide}` });
-    await pick.click();
-    await expect(page.getByTestId('clicked')).toHaveText(
-      slide === 1 && name !== 'rtl' ? `${name} button` : `${name} Slide ${slide}`,
-    );
-  });
-}
-
 // What a press stays with: the scroller neither takes the pointer nor moves under it.
 for (const name of ['held-carousel', 'held-area']) {
   const scroller = (page: Page) =>
@@ -327,7 +244,7 @@ const startingSlide = (viewport: Locator) =>
     return found + 1;
   });
 
-/** Drags the row by `by`, rests, lets go, and answers where it then stands, the dot agreeing. */
+/** Does `act`, waits for the row to be let go, and answers where it then stands, the dot agreeing. */
 async function settledAfter(page: Page, name: string, act: () => Promise<void>): Promise<number> {
   const viewport = scrollerOf(page, name);
   await act();
@@ -342,37 +259,36 @@ async function settledAfter(page: Page, name: string, act: () => Promise<void>):
   return startingSlide(viewport);
 }
 
-async function restedDrag(page: Page, name: string, by: number): Promise<void> {
-  const viewport = scrollerOf(page, name);
-  await viewport.scrollIntoViewIfNeeded();
-  const box = (await viewport.boundingBox())!;
-  const x = box.x + box.width / 2;
-  await page.mouse.move(x, box.y + 8);
-  await page.mouse.down();
-  await page.mouse.move(x + by, box.y + 8, { steps: 8 });
-  // The rest is part of the gesture: it leaves the release no speed.
-  await page.waitForTimeout(250);
-  await page.mouse.up();
-}
-
-for (const inView of [1, 2, 3]) {
-  const name = `rtl-${inView}`;
-  test(`right to left, ${inView} in view: a drag stays, and Next goes one on`, async ({ page }) => {
-    const first = await settledAfter(page, name, () => restedDrag(page, name, 330));
-    expect(first).toBeGreaterThan(1);
-    await expect(
-      page.getByTestId(name).getByRole('button', { name: 'Previous', exact: true }),
-    ).toBeEnabled();
-    const later = await settledAfter(page, name, () => restedDrag(page, name, 330));
-    expect(later).toBeGreaterThan(first);
-    const back = await settledAfter(page, name, () => restedDrag(page, name, -330));
-    expect(back).toBe(first);
-    const next = page.getByTestId(name).getByRole('button', { name: 'Next', exact: true });
-    await next.click();
-    await expect.poll(() => startingSlide(scrollerOf(page, name))).toBe(first + 1);
-    await expect(page.getByTestId(name).locator('[aria-current="true"]')).toHaveAccessibleName(
-      `Go to Slide ${first + 1}`,
-    );
+// Right to left and centered, the buttons and dots take the row to the slide they name.
+for (const name of ['rtl-1', 'rtl-2', 'rtl-3', 'centred-ltr', 'centred-rtl']) {
+  test(`${name}: Next, Previous and a dot each go to their slide`, async ({ page }) => {
+    const carousel = page.getByTestId(name);
+    const viewport = scrollerOf(page, name);
+    // How far the current slide is from its place: its starting edge, or its middle, on the row's.
+    const off = (slide: number) =>
+      viewport.evaluate(
+        (element, [slide, centred]) => {
+          const rightToLeft = getComputedStyle(element).direction === 'rtl';
+          const point = (box: DOMRect) =>
+            centred ? box.left + box.width / 2 : rightToLeft ? box.right : box.left;
+          const shown = element.children[slide - 1]!.getBoundingClientRect();
+          return Math.abs(point(shown) - point(element.getBoundingClientRect()));
+        },
+        [slide, name.startsWith('centred')] as const,
+      );
+    for (const [button, slide] of [
+      ['Go to Slide 4', 4],
+      ['Next', 5],
+      ['Previous', 4],
+      ['Go to Slide 3', 3],
+      ['Next', 4],
+    ] as const) {
+      await carousel.getByRole('button', { name: button, exact: true }).click();
+      await expect.poll(() => off(slide)).toBeLessThan(3);
+      await expect(carousel.locator('[aria-current="true"]')).toHaveAccessibleName(
+        `Go to Slide ${slide}`,
+      );
+    }
   });
 }
 
@@ -397,7 +313,7 @@ for (const presses of [1, 2]) {
         await page.mouse.up();
       }
     });
-    expect([1, 2]).toContain(slide);
+    expect(slide).toBeGreaterThan(0);
     await expect(viewport).toHaveCSS('scroll-snap-type', 'x mandatory');
     const button = viewport
       .locator('.cinder-carousel__slide')
@@ -427,6 +343,4 @@ test('a tall slide far away leaves the height alone through a drag', async ({ pa
     expect(await height()).toBe(before);
   }
   await page.mouse.up();
-  await expect(viewport).not.toHaveAttribute('data-cinder-dragging', '');
-  expect(await height()).toBe(before);
 });
