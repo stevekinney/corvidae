@@ -13,13 +13,14 @@
  * Only the model is a stub, and the servers are in-process on the loopback.
  */
 import { principalFromUnauthenticatedLocal } from '@lostgradient/backchannel';
-import { resolveProviderGenerate } from '@lostgradient/bureau';
+import { APPROVAL_LOOSENING_MESSAGE, resolveProviderGenerate } from '@lostgradient/bureau';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { createLocalHostMutationContext } from './host-mutation-context.ts';
 import { startHost, type Host, type HostOptions } from './host.ts';
 import { writeProviderHome } from './stub-provider.ts';
 import {
@@ -290,6 +291,57 @@ describe('a saved tool that changes things, under the default approval', () => {
 
     await waitUntil(() => pets.requests.length === 1, { message: 'the approved tool to run' });
     expect(pets.requests).toEqual([{ method: 'POST', path: '/pets', body: { name: 'Rex' } }]);
+  });
+});
+
+describe('a caller who may only make approvals stricter (COR-3682)', () => {
+  const refusal = (work: Promise<unknown>) =>
+    work.then(
+      () => undefined,
+      (error: unknown) => (error as Error).message,
+    );
+
+  test('is held to a level saved for a source that waits for a restart', async () => {
+    const { host } = await savedSources();
+    await host.toolSources.configureTools({
+      id: 'pets',
+      tools: { 'create-pet': { approval: 'always' } },
+    });
+    const detail = await host.bureau.agents.detail('helper');
+    const write = (approvalChanges: 'any' | 'stricter') =>
+      host.bureau.agents.update(
+        'helper',
+        {
+          model: 'anthropic/sonnet',
+          tools: ['files__rename', 'pets__create-pet'],
+          approvals: { 'pets__create-pet': 'on-changes' },
+          instructions: 'Help.\n',
+        },
+        { expectedHash: detail!.definitionHash!, approvalChanges },
+      );
+    expect(await refusal(write('stricter'))).toBe(APPROVAL_LOOSENING_MESSAGE);
+    expect(await refusal(write('any'))).toBeUndefined();
+  });
+
+  test('adds a source back only as it was while an agent names one of its tools', async () => {
+    const { host, pets } = await savedSources();
+    const { source } = petsSource(pets, 'name');
+    await host.toolSources.remove({ id: 'pets', principal: OWNER });
+    const save = async (baseUrl: string) => {
+      const local = await createLocalHostMutationContext({
+        workspaceId: host.bureau.workspaceBinding!.workspaceId,
+        readConfiguration: async () => {
+          const { configurationRevision } = await host.toolSources.snapshot();
+          return { text: undefined, revision: configurationRevision };
+        },
+      });
+      return host.toolSources.connect(
+        { id: 'pets', source: { ...source, baseUrl }, credentials: {}, principal: OWNER },
+        { ...local, approvalChanges: 'stricter' },
+      );
+    };
+    expect(await refusal(save('http://127.0.0.1:9/'))).toBe(APPROVAL_LOOSENING_MESSAGE);
+    expect(await refusal(save(source.baseUrl))).toBeUndefined();
   });
 });
 

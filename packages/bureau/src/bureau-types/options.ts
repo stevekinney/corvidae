@@ -2,6 +2,7 @@ import type { CodexFileAgentResolver } from '../agent-file-catalog';
 import type { AgentExecutionDriver } from '../weft-execution-driver';
 import type { WorkspaceMembershipOptions } from '../http/workspace-principal.ts';
 import type { AgentContributions } from '../agent-contributions';
+import type { SavedToolLevels } from '../approval-loosening';
 import type { AgentWithBureauTools } from '../agents-with-bureau-tools';
 import type { AnswerEncryptionKeys } from '../secret-answers';
 import type { VersionedCatalog } from '../versioned-catalog';
@@ -568,6 +569,13 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * whatever this names.
    */
   unsupportedTools?: Readonly<Record<string, { readonly reason: string; readonly remedy: string }>>;
+  /**
+   * COR-3682: reads the levels the host has saved for its tools, for a host where a saved level waits
+   * for a restart. It answers the level of a tool by the name an agent uses, or `undefined` for a
+   * tool it has saved none for. A write that may only make approvals `stricter` is compared with the
+   * stricter of that level and the one the tool carries, so it is read again for each such write.
+   */
+  savedToolApprovals?: () => Promise<SavedToolLevels>;
   /**
    * Proves this Bureau starts while an external, crash-released lock owns all
    * managed agent-source and schedule writers. It permits saved-agent ID

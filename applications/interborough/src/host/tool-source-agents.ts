@@ -12,7 +12,12 @@
  * @module tool-source-agents
  */
 
-import type { AgentFileDetail, AgentListing } from '@lostgradient/bureau';
+import type {
+  AgentFileDetail,
+  AgentListing,
+  AgentOverrides,
+  ToolApprovalMode,
+} from '@lostgradient/bureau';
 
 /** The tool names one agent file mentions. */
 export type AgentToolUse = {
@@ -63,6 +68,37 @@ export function agentToolUseOf(catalog: AgentFileReader): () => Promise<readonly
       });
     }
     return found;
+  };
+}
+
+/** A tool an agent names, by its file or by its overrides, with the level it states for the tool. */
+export type NamedTool = {
+  /** The name the agent uses, which can pin a version. */
+  readonly tool: string;
+  /** The level the agent states, or `undefined` when the tool's default applies. */
+  readonly level: ToolApprovalMode | undefined;
+};
+
+/** What the Bureau's agent catalog offers that {@link toolsNamedBy} reads. */
+export type NamedToolReader = AgentFileReader & {
+  readonly overrides: { saved(id: string): Promise<AgentOverrides> };
+};
+
+/** Read every tool an agent names: a file agent in its file, a code agent in its overrides. */
+export function toolsNamedBy(catalog: NamedToolReader): () => Promise<readonly NamedTool[]> {
+  return async () => {
+    const named: NamedTool[] = [];
+    for (const listing of catalog.list()) {
+      const detail = listing.source === 'file' ? await catalog.detail(listing.id) : undefined;
+      const stated =
+        listing.source === 'file' ? detail?.definition : await catalog.overrides.saved(listing.id);
+      if (stated === undefined || stated === null) continue;
+      const levels = new Map(Object.entries(stated.approvals ?? {}));
+      for (const tool of new Set([...(stated.tools ?? []), ...levels.keys()])) {
+        named.push({ tool, level: levels.get(tool) });
+      }
+    }
+    return named;
   };
 }
 
