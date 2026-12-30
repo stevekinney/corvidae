@@ -1,0 +1,59 @@
+{
+  "issue": "COR-3665",
+  "branch": "steve/cor-3665-a2a-continue",
+  "checkedAt": "145f9ad72b00d46549bbec57cad61aa6c7f9d2e3",
+  "briefVersion": "3a977e42fb5d",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "a2a-approval-continuation.test.ts: goes on once approved, denied, expired; waits for the last approval of the turn; starts nothing for a child's approval; exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "a2a-approval-continuation.test.ts: one task over two runs (listing, blocking send, streams, resubscription, push); exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "a2a-approval-continuation.test.ts: what the agent is shown (three cases); exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "a2a-approval-continuation.test.ts: a host that stops (both sides of the write per outcome, two hosts, a task that ended without an intent, repeats and races); exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "a2a-approval-continuation.test.ts: a context with more than one task; exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "a2a-approval-continuation.test.ts: holds the task again for another approval; reads as input required when it asks its caller; exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "a2a-approval-continuation.test.ts: a canceled task; exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "a2a-approval-continuation.test.ts: a task whose agent is gone; exit 0"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "bureau-reviews-operations.test.ts, reviews-panes.test.ts and reviews-time-and-asker.test.ts; exit 0"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "built-in-notifications.test.ts and host-a2a-approvals.test.ts; exit 0"
+    }
+  ]
+}
