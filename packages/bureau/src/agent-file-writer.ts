@@ -424,7 +424,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     );
   }
 
-  /** The definition the file `id` holds now, or none where there is none or it cannot be read. */
+  /** The definition the file `id` holds, or none where there is none or it cannot be read. */
   async function definitionInFile(
     id: string,
     hash?: string,
@@ -438,7 +438,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     return parsed?.ok === true ? parsed.file.definition : undefined;
   }
 
-  /** The payer the file `id` names now, or none where it has none or cannot be read. */
+  /** The payer the file `id` names, or none where it has none or cannot be read. */
   async function payerInFile(id: string, hash?: string): Promise<KeptCodexPayer | undefined> {
     const definition = await definitionInFile(id, hash);
     return definition === undefined ? undefined : payerOf(definition);

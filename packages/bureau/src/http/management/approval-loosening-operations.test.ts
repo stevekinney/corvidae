@@ -557,7 +557,8 @@ describe('finishing an interrupted rename (COR-3682)', () => {
       definition: LOOSE,
     };
     const rename = (who: Caller) => made.call(who, 'agents.definitions.rename', params);
-    expect(await rename('person')).toHaveProperty('error');
+    // The file operation above stops it, with its definition reserved.
+    expect(await rename('person')).toMatchObject({ error: { message: 'internal error' } });
     const held = await made.state();
     expect(await rename('key')).toMatchObject({ error: forbidden });
     expect(await made.state()).toEqual(held);
