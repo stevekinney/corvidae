@@ -240,7 +240,9 @@ function stopMeasuring(panel: HTMLElement): void {
  */
 function getStylesheetHeightLimit(panel: HTMLElement): number {
   const written = getComputedStyle(panel).maxBlockSize;
-  if (written === 'none' || written === '') return Infinity;
+  // `fit-content`, `max-content` and `min-content` are the content's own height, which is no limit:
+  // written as a cap, a list filtered to one option would stay that short.
+  if (written === 'none' || written === '' || written.includes('content')) return Infinity;
   if (/^[\d.]+px$/.test(written)) return Number.parseFloat(written);
   const { blockSize } = panel.style;
   panel.style.blockSize = '1000000px';

@@ -38,6 +38,7 @@ type Query = {
   text?: 'short' | 'long' | 'tall';
   scrollable?: 'yes';
   options?: '1';
+  filterable?: 'yes';
 };
 
 const calendarButtons = {
@@ -619,6 +620,42 @@ for (const [kind, height] of [
     await paintedBoxes(page, limited[kind][0]);
     expect(Math.abs((await panel.boundingBox())!.height - height)).toBeLessThan(2);
   });
+}
+
+// A limit that is the content's own height is no limit: a list filtered down grows back.
+for (const kind of ['combobox', 'picker', 'autocomplete', 'multi-select'] as const) {
+  for (const limit of ['fit-content', 'max-content', 'min-content'] as const) {
+    test(`a ${kind} limited to ${limit} grows back when its filter is cleared`, async ({
+      page,
+    }) => {
+      const query = { kind, surface: 'page', align: 'top', placement: 'bottom' } as const;
+      const extra = kind === 'multi-select' ? ({ filterable: 'yes' } as const) : {};
+      await openPanel(page, 1920, { ...query, ...extra }, 1080);
+      const selector = kind === 'autocomplete' ? '.cinder-autocomplete__panel' : lists[kind].panel;
+      await page.addStyleTag({ content: `${selector} { max-block-size: ${limit}; }` });
+      if (kind === 'autocomplete') await page.keyboard.type('Op');
+      const panel = page.locator(selector);
+      const options = panel.getByRole('option');
+      const height = async () => {
+        await paintedBoxes(page, selector);
+        return Math.round((await panel.boundingBox())!.height);
+      };
+      await expect(options).toHaveCount(30);
+      const whole = await height();
+      // Opened by a click, `MultiSelect` leaves focus on its trigger.
+      if (kind === 'multi-select') await page.locator('#choices-filter').click();
+      await page.keyboard.press('ControlOrMeta+a');
+      // No space: `MultiSelect` takes that key to tick a row.
+      await page.keyboard.type('12');
+      await expect(options).toHaveCount(1);
+      expect(await height()).toBeLessThan(whole);
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.press('Backspace');
+      if (kind === 'autocomplete') await page.keyboard.type('Op');
+      await expect(options).toHaveCount(30);
+      expect(await height()).toBe(whole);
+    });
+  }
 }
 
 test('measuring a percentage limit leaves a scrolled list where it was', async ({ page }) => {
