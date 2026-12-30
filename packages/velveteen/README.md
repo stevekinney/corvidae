@@ -81,6 +81,9 @@ An application now answers at one public origin, checks every write, renders unm
 - **Mounts**: a group's `start` and a function mount receive `{ publicOrigin, mountPath }` instead of the base path string. `mountPath` is the mount's full path.
 - **`waitUntil`**: `RequestEvent` and `FetchArrival` require it. Code that builds either by hand adds one.
 - **Prerendering**: `prerender`'s `origin` must be HTTPS or loopback, and defaults to `https://velveteen.invalid`.
+- **Navigating while a Back or Forward is loading**: a new entry follows the one the browser reached, and `goto` with `replace: true` still replaces the one it reached. With `shallow: true` as well, `goto` now adds an entry after the one reached, unless the address is the same. The entries ahead are then gone, as after any new entry. Before, it overwrote the entry reached and kept those ahead.
+- **Focus after a Back or Forward**: what a person moved the focus to while the page loaded now keeps it. Otherwise the focus is still reset.
+- **Back from a shallow entry after a reload**: the page stays and loads nothing, as it already did without a reload.
 - **`velveteen dev`**: visited at `http://localhost:<port>`, and replaces `PUBLIC_ORIGIN` from `vars` and `.dev.vars`.
 
 ## Private routes

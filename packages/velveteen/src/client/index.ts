@@ -284,6 +284,8 @@ export async function startClient(
       return;
     }
     const address = settings.pop ? new URL(location.href) : url;
+    const replace = historyOwner.replaces(address, settings);
+    const focused = document.activeElement;
     const renderedUrl = settings.shallow
       ? currentUrl.href
       : settings.pop?.renderedUrl;
@@ -316,7 +318,7 @@ export async function startClient(
     };
     const runHooks = !settings.refresh && !silentPop;
     const stageSnapshot = () =>
-      !settings.refresh && !settings.replace
+      !settings.refresh && (!replace || historyOwner.traversing())
         ? snapshots.stage(historyOwner.current())
         : undefined;
     const commitHistory = (
@@ -326,17 +328,19 @@ export async function startClient(
     ) => {
       historyOwner.commit(destination, {
         ...settings,
+        replace,
         renderedUrl: historyAddress,
         state: entryState,
       });
       if (!settings.refresh && !settings.pop)
-        snapshots.discard(historyOwner.current(), settings.replace === true);
+        snapshots.discard(historyOwner.current(), replace);
     };
     if (runHooks && hooks.canceled(event)) {
       if (settings.pop) historyOwner.revert(settings.pop);
       return;
     }
     if (!settings.refresh) historyOwner.save();
+    historyOwner.follow(settings.pop);
     const sequence = ++version;
     if (settings.shallow || sameView) {
       pending?.abort(new DOMException("Superseded navigation", "AbortError"));
@@ -451,7 +455,7 @@ export async function startClient(
       preloads.clear();
       await tick();
       if (sequence !== version || disposed) return;
-      historyOwner.restore(addressUrl, settings);
+      historyOwner.restore(addressUrl, { ...settings, focused });
       if (runHooks) hooks.finish(event, complete);
       if (settings.pop && sequence === version)
         snapshots.restore(historyOwner.current());
