@@ -397,6 +397,14 @@
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: calc(var(--cinder-ring-width) * -1);
     }
+
+    /* The disabled colour is forced away, which left a disabled item looking like any other, and a
+       disabled link looking followable. */
+    .cinder-dropdown-item[data-disabled],
+    .cinder-dropdown-item[data-cinder-variant='danger'][data-disabled],
+    .cinder-dropdown-item[data-disabled] .cinder-dropdown-item__reason {
+      color: GrayText;
+    }
   }
 
   /* An inset item, and the label of a group of radio or checkbox items, start their text where a

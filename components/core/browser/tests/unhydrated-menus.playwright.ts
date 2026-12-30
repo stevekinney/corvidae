@@ -186,6 +186,21 @@ for (const javaScriptEnabled of [false, true]) {
       await expect(item(page, 'actions', 'Edit')).not.toHaveAttribute('tabindex');
     });
 
+    test('in forced colors a disabled item does not look like an enabled one', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await open(page);
+      await trigger(page, 'Actions').click();
+      const color = (locator: Locator) =>
+        locator.evaluate((element) => getComputedStyle(element).color);
+      for (const [disabled, enabled] of [
+        ['Archive', 'Edit'],
+        ['Billing', 'Documentation'],
+      ] as const) {
+        const off = menu(page, 'actions').getByRole('menuitem', { name: disabled, exact: true });
+        expect(await color(off)).not.toBe(await color(item(page, 'actions', enabled)));
+      }
+    });
+
     test('a served trigger says nothing about whether its menu is open', async ({ page }) => {
       await open(page);
       for (const { id, name } of MENUS) {
