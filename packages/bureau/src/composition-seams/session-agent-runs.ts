@@ -50,6 +50,7 @@ import {
   hasDispatchEvent,
   recoveredOwnerOf,
   recoveredRequestContext,
+  runToolsField,
   wireDurableOptInTools,
 } from '../run-request-context';
 import { normalizeRunRequestContext } from '../session-request-context.ts';
@@ -195,6 +196,7 @@ export function createSessionAgentRuns(core: CompositionCore, peers: SessionAgen
           : { agentTaintThreshold: resolution.agentTaintThreshold }),
         generationMode: resolution.generationMode,
         instructions: agentInstructionsFromRunOptions(resolution.options),
+        ...runToolsField(resolution),
       },
     };
   }
@@ -313,8 +315,11 @@ export function createSessionAgentRuns(core: CompositionCore, peers: SessionAgen
     const servicesRef: { current?: DurableRunDeps } = {};
     // COR-1710 — the grant the task started with, not the settings of the moment.
     const grant = grantedTools(
-      runId === undefined ? undefined : await dependencies.toolGrantFor?.(runId),
+      runId === undefined
+        ? undefined
+        : await dependencies.toolGrantFor?.(runId, sessionAgent?.runTools),
       options,
+      sessionAgent?.runTools,
     );
     const wantsHumanInput = grant.humanInput && runId !== undefined;
     const wantsWakeup = grant.wakeup && runId !== undefined;

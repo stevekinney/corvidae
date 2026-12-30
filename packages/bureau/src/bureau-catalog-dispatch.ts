@@ -47,7 +47,7 @@ import { goalAttemptId } from './goal-state';
 import { ownerOrLocal } from './owner-of-record';
 import { unsetMediaOptions } from './provider-resolution';
 import { type RuntimeComposition } from './runtime-composition-types';
-import { wireDurableOptInTools } from './run-request-context';
+import { NO_RUN_TOOLS, runToolsField, wireDurableOptInTools } from './run-request-context';
 import type { RunAttribution } from './serialization';
 import type { DecideToolWiring } from './decisions/decide-tool';
 import { humanInputEnabled, humanInputSchemasOf } from './human-input-option';
@@ -798,7 +798,8 @@ export function createCatalogDispatcher({
     // the tool parks the workflow through the run's own `ctx.services`, captured by `onServices`
     // as the engine starts it, and announces the park on the emitter the run's `ActiveRun` uses.
     // COR-1710 — read once, offered from, and recorded on the recovery record below.
-    const grant = toolGrant?.();
+    // COR-3669 — an agent that takes none of these tools is granted none.
+    const grant = runToolsField(agent).runTools === false ? NO_RUN_TOOLS : toolGrant?.();
     const offersHumanInput =
       (grant === undefined ? humanInputEnabled(humanInput) : grant.humanInput !== false) &&
       runIdOverride === undefined &&

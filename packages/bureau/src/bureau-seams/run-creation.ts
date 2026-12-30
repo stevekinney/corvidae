@@ -145,8 +145,8 @@ export interface RunCreationPeers {
   readonly bindStartSignal: (signal: AbortSignal, id: string, settled: Promise<unknown>) => void;
   /** The refusal of a run of an agent that no catalog agent resolves. */
   readonly missingAgentError: (agentName: string) => BureauError;
-  /** The tools a task starting now is granted. */
-  readonly toolGrantFor: (triedRun: boolean) => TaskToolGrant;
+  /** The tools a task of `agent` starting now is granted. */
+  readonly toolGrantFor: (triedRun: boolean, agent: SessionAgentRun | undefined) => TaskToolGrant;
   /** The origin a tried context records once, when its session is created. */
   readonly triedOriginMetadata: (
     triedRun: boolean,
@@ -1303,7 +1303,7 @@ export function createRunCreation<D extends AgentDefinitions>(
       // admission record below, so its recovery offers the same ones.
       // COR-1911 — a tried agent is granted neither `scheduleWakeup` nor `decide`, whatever the
       // settings offer, and the admission record below keeps that grant for its recovery.
-      const toolGrant = peers.toolGrantFor(triedRun);
+      const toolGrant = peers.toolGrantFor(triedRun, sessionAgent);
       const wantsHumanInput = toolGrant.humanInput !== false && !!runtime.durable;
       const wantsWakeup = toolGrant.wakeup && !!runtime.durable;
       // COR-1709: offered to exactly the runs that are offered `requestHumanInput`.

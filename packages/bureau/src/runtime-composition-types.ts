@@ -164,6 +164,8 @@ export type CatalogAgentRunOptionsResolution =
        * version and override hash), which a run that starts records. Absent for a file agent.
        */
       agentPin?: AgentDefinitionPin;
+      /** COR-3669 — `false` when the agent takes none of the tools Bureau adds to a run. */
+      runTools?: false;
     }
   | { status: 'missing-agent' }
   /**
@@ -234,6 +236,8 @@ export interface SessionAgentRun {
   readonly generationMode: GenerationMode;
   /** The agent's own system prompt, or `undefined` when its definition declares none. */
   readonly instructions: string | undefined;
+  /** COR-3669 — `false` when the agent takes none of the tools Bureau adds to a run. */
+  readonly runTools?: false;
 }
 export type SessionAgentRunResolution =
   | { status: 'resolved'; run: SessionAgentRun }
@@ -404,9 +408,10 @@ export type RuntimeCompositionDependencies = {
   /**
    * COR-1710 — the tools task `taskId` was granted when it started, from its admission record;
    * for a task recorded before grants were, the settings now, recorded on it once. Without this,
-   * a resumed task is offered what the options say, as before grants existed.
+   * a resumed task is offered what the options say, as before grants existed. `runTools` is the
+   * task's agent's (COR-3669): `false` makes a grant that is only now recorded an empty one.
    */
-  toolGrantFor?: (taskId: string) => Promise<TaskToolGrant>;
+  toolGrantFor?: (taskId: string, runTools: false | undefined) => Promise<TaskToolGrant>;
   /**
    * COR-1524 — the definition a file-backed agent's run started with. A scheduled fire records its
    * binding here as a session run does, so recovering it resolves the agent it started with, not the

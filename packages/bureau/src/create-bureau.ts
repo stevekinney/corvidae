@@ -422,6 +422,7 @@ import {
   resumeHooks,
 } from './bureau-construction-support';
 import { createPendingApprovalPersistHook, NotifyingReviewIdSet } from './approval-state-records';
+import { NO_RUN_TOOLS, runToolsField } from './run-request-context';
 import { validateAgentRunInput, createTasksRespondLedger } from './run-request-validation';
 import {
   type BureauCore,
@@ -1156,9 +1157,10 @@ async function constructBureau<const D extends AgentDefinitions>(
         // `models` is assigned later in this function; a step reads it only once the Bureau runs.
         catalog: () => models.catalog().descriptors,
       },
-      toolGrantFor: async (taskId) =>
-        (await taskRegistryHolder.current?.recordToolGrant(taskId, toolGrantNow())) ??
-        toolGrantNow(),
+      toolGrantFor: async (taskId, runTools) => {
+        const now = runTools === false ? NO_RUN_TOOLS : toolGrantNow();
+        return (await taskRegistryHolder.current?.recordToolGrant(taskId, now)) ?? now;
+      },
       agentRunReferences: {
         reference: async (runId) => fileAgents?.snapshots.reference(runId),
         record: async (binding, runId) => fileAgents?.recordBoundRun(binding, runId),
@@ -3847,6 +3849,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         agentResolvesGuardrails: resolvesOwnGuardrails(agent),
         ...agentTaintThresholdField(agent),
         generationMode: readGenerationProfile(agent).mode,
+        ...runToolsField(agent),
         recoveredChild: childContext !== undefined,
         ...(agentBinding === undefined ? {} : { agentBinding }),
         ...(agentPin === undefined ? {} : { agentPin }),
@@ -6342,7 +6345,11 @@ async function constructBureau<const D extends AgentDefinitions>(
               },
         message: fire.message,
         // COR-1710: the fire's grant, recorded once with it; a rebuilt fire reads it back.
-        tools: toolGrantNow(),
+        // COR-3669: empty when the agent takes none of these tools.
+        tools:
+          runToolsField(agentCatalog.find(fire.agentName)).runTools === false
+            ? NO_RUN_TOOLS
+            : toolGrantNow(),
       });
     } catch (error) {
       diagnose({
