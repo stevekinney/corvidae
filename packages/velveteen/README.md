@@ -214,7 +214,7 @@ const { html, contentDigest, inputs } = await buildInlinePage({
 });
 ```
 
-The entry mounts itself into `#root`. `contentDigest` is `sha256:` and the digest of `html`, and `inputs` lists every file the build read. The build fails when it makes more than one script or any other file, such as an imported image. The module imports no Svelte compiler, so pass one as a plugin when the entry imports a component.
+The entry mounts itself into `#root`. `contentDigest` is `sha256:` and the digest of `html`, and `inputs` lists every file the build read. The build fails when it makes more than one script or any other file, such as an imported image, and when the page would load something from outside itself, such as a remote font. A `data:` URL is fine. The module imports no Svelte compiler, so pass one as a plugin when the entry imports a component.
 
 ## Page metadata
 

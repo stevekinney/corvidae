@@ -71,6 +71,85 @@ test("refuses a build with a file the document would have to load", async () => 
   ).rejects.toThrow(/Fixture page did not build into one script/);
 });
 
+for (const [name, files, styles, reference] of [
+  [
+    "a script imports a remote module",
+    { "page.ts": `import x from "https://example.test/x.js";\nconsole.log(x);\n` },
+    "",
+    "https://example.test/x.js",
+  ],
+  [
+    "a stylesheet imports a remote one",
+    {
+      "page.ts": `import "./page.css";\n`,
+      "page.css": `@import url("https://example.test/font.css");\n`,
+    },
+    "",
+    "https://example.test/font.css",
+  ],
+  [
+    "a stylesheet names a remote image",
+    {
+      "page.ts": `import "./page.css";\n`,
+      "page.css": `a { background: url(https://example.test/a.png); }\n`,
+    },
+    "",
+    "https://example.test/a.png",
+  ],
+  [
+    "the given styles name a remote image",
+    { "page.ts": "" },
+    `a { background: url("https://example.test/b.png"); }`,
+    "https://example.test/b.png",
+  ],
+  [
+    "the given styles import a stylesheet",
+    { "page.ts": "" },
+    `@import "https://example.test/c.css";`,
+    "https://example.test/c.css",
+  ],
+] as const) {
+  test(`refuses a page when ${name}`, async () => {
+    const directory = await fixture(files);
+    await expect(
+      buildInlinePage({
+        entry: join(directory, "page.ts"),
+        title: "Fixture",
+        styles,
+      }),
+    ).rejects.toThrow(reference);
+  });
+}
+
+test("accepts references that stay inside the document", async () => {
+  const inside = `/* url(https://example.test/a.png) */ a { mask: url(#mask); background: url( "data:image/png;base64,AA==" ); content: "url(https://example.test/b.png)"; }`;
+  const directory = await fixture({
+    "page.ts": `import "./page.css";\n`,
+    "page.css": inside,
+  });
+  const { html } = await buildInlinePage({
+    entry: join(directory, "page.ts"),
+    title: "Fixture",
+    styles: inside,
+  });
+  expect(html).toContain("data:image/png");
+});
+
+test("an escaped comment opener keeps the script valid", async () => {
+  const directory = await fixture({
+    "page.ts": `globalThis.found = [/<!--/u.test("a <!-- b"), "<!--"];\n`,
+  });
+  const { html } = await buildInlinePage({
+    entry: join(directory, "page.ts"),
+    title: "Fixture",
+  });
+  expect(html).not.toContain("<!--");
+  const script = /<script type="module">([\s\S]*)<\/script>/.exec(html)![1]!;
+  const scope: { found?: unknown } = {};
+  new Function("globalThis", script)(scope);
+  expect(scope.found).toEqual([true, "<!--"]);
+});
+
 test("reports a build that fails", async () => {
   const directory = await fixture({ "page.ts": `import "./missing.ts";\n` });
   await expect(
@@ -92,11 +171,14 @@ test("builds a Svelte component with the compiler plugin", async () => {
     join(directory, "page.ts"),
     `import { mount } from "svelte";\nimport Panel from "./Panel.svelte";\nmount(Panel, { target: document.getElementById("root")! });\n`,
   );
-  const { html } = await buildInlinePage({
+  const { html, inputs } = await buildInlinePage({
     entry: join(directory, "page.ts"),
     title: "Fixture",
     plugins: [createSveltePlugin({ css: "external", hmr: false })],
   });
+  expect(inputs).toContain(join(directory, "Panel.svelte"));
+  for (const path of inputs)
+    expect(await Bun.file(path).exists(), path).toBe(true);
   expect(html).toContain("Round card");
   expect(html).toMatch(/<style>p\.[^<]*\{color:/);
   expect(html).not.toMatch(/<link\b/);
