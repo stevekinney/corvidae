@@ -8,7 +8,6 @@ import type { AgentDefinitions } from '../agent-catalog';
 import {
   type AgentSession,
   type SessionInputAdmissionOutcome,
-  type SessionInputAdmissionRequest,
   type SessionInputReceipt,
   type SessionInputRetractionOutcome,
   type SessionInputRetractionRequest,
@@ -41,13 +40,17 @@ import {
   readSessionInputReceipt,
 } from '../session-input-durability';
 import { SESSION_INPUT_RUN_ENDED_REASON } from '../session-input-settlement';
+import type { ContextInputRequest } from '../bureau-types/contexts';
 import type { SessionPendingReview } from '../bureau-types/reviews';
+import { isRunStarter, type RunStarter, startedByField } from '../run-starter';
 import { humanWaitDeliveryId } from '../run-human-waits';
 import { serializeUnknownError } from '../serialization';
 import { withoutGrantsFor } from '../session-grants';
 
 /** The callables session input admission reads from elsewhere in `constructBureau`. */
 export interface SessionInputAdmissionPeers {
+  /** Records, before words from a key reach a run, that they came from one. */
+  readonly recordWords: (runId: string, from: RunStarter | undefined) => Promise<void>;
   /** Whether this Bureau no longer admits session input. */
   readonly isSessionInputClosed: () => boolean;
   /** The mailbox of a session incarnation, if its id is addressable. */
@@ -228,7 +231,7 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
 
   async function submitSessionInput(
     sessionId: string,
-    callerRequest: SessionInputAdmissionRequest,
+    callerRequest: ContextInputRequest,
     targetRunId?: string,
   ): Promise<SessionInputAdmissionOutcome> {
     // Unlike signalSession, this does NOT throw
@@ -259,7 +262,11 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
     // The caller owns its payload and may edit it as soon as this call yields, but the
     // admission awaits the session, its liveness, and the mailbox before it persists.
     // Copy what was validated, now, and admit the copy.
-    const request: SessionInputAdmissionRequest = {
+    const { startedBy } = callerRequest;
+    if (startedBy !== undefined && !isRunStarter(startedBy)) {
+      toBadRequest('"startedBy" must be "api-key" or "a2a"');
+    }
+    const request: ContextInputRequest = {
       ...callerRequest,
       payload: snapshotPayload(callerRequest.payload),
     };
@@ -335,6 +342,7 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
       payload: request.payload,
       ...(request.expiresAt !== undefined ? { expiresAt: request.expiresAt } : {}),
       ...(request.supersedes !== undefined ? { supersedes: request.supersedes } : {}),
+      ...startedByField(startedBy),
     };
 
     // ORDERING (see `session-input-settlement.ts`): the session's marker is
@@ -357,6 +365,11 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
           session.incarnation,
           targetRunId !== undefined,
         );
+        // On every run that may take it, before it is there to take. One that starts to run after
+        // this read is recorded as it takes the input (`session-input-delivery.ts`).
+        for (const runId of targetRunId === undefined ? preAdmission.liveRunIds : [targetRunId]) {
+          await peers.recordWords(runId, startedBy);
+        }
         return admitSessionInput({
           storage,
           kv,

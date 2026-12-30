@@ -15,6 +15,38 @@ export const REVIEWS_COPY = {
   keysHint: 'J and K move between reviews.',
   /** The bands the Done list is grouped under, before the day's date. */
   day: { today: 'Today', yesterday: 'Yesterday' },
+  /** The two bands of the Waiting list, drawn only when it holds both. */
+  asker: { own: 'From your work', outside: 'From remote agents and API keys' },
+  /**
+   * What a review says of who else is behind it: a remote caller, whose run it is, or an API key,
+   * whose text is in the chat the run belongs to.
+   */
+  outside: {
+    remoteAgent: {
+      /** On a row's second line, in Reviews and on Home. */
+      fact: 'Asked by a remote agent',
+      /** Over an open approval's heading, in place of `toolApproval`. */
+      toolApproval: 'Tool approval for a remote agent',
+      /** In the source line, after the agent and in place of its chat. */
+      source: 'for a remote agent',
+    },
+    chat: {
+      fact: 'Includes text from an API key',
+      toolApproval: 'Tool approval that includes text from an API key',
+      /** In the source line, after the chat. */
+      source: 'with text from an API key',
+    },
+  },
+  /** Where the note goes on an approval a remote caller's run asks for: its agent waits for them. */
+  remoteAgentNote: {
+    /** Under the note field. */
+    description:
+      'Saved with your decision. If you deny, the agent reads it only if the remote agent writes again.',
+    /** After the note of a denial. */
+    read: 'The agent reads it if the remote agent writes again.',
+  },
+  /** On a row, in place of its age, with less than an hour left. */
+  expiresIn: (left: string): string => `Expires in ${left}`,
   /** The small line over an open question's and an open workflow review's heading (an approval's is `toolApproval`). */
   questionEyebrow: 'Question from an agent',
   workflowEyebrow: 'Review requested by a workflow',
@@ -27,10 +59,22 @@ export const REVIEWS_COPY = {
   cantBeUndone: 'can’t be undone',
   /** The placeholder of the note field on an approval. */
   notePlaceholder: 'Add a note',
-  /** Said in place of a review that left the queue while it was open: the agent moved on. */
+  /** Said in place of a review that left the queue while it was open. */
   noLongerWaiting: {
-    message: 'No longer waiting. The agent already moved on, so nothing is needed from you.',
+    message:
+      'No longer waiting. It was answered or canceled, or it expired, so you don’t need to do anything.',
+    /** In place of `message` once the Bureau says that it expired: "3:33 AM UTC". */
+    expired: (time: string): string => `It expired at ${time}, so you don’t need to do anything.`,
     next: 'Next review',
+  },
+  /** What a decision that may not have landed says to do. */
+  decisionUnconfirmed:
+    'The decision could not be confirmed. Refresh the review before trying again.',
+  /** Who decided a review, when it is not the viewer and the workspace's directory has no name. */
+  decider: {
+    apiKey: 'an API key',
+    interborough: 'Interborough',
+    unnamed: 'someone else',
   },
   /** The words a decision is announced with, politely, once it has landed. */
   announced: {
@@ -105,6 +149,8 @@ export const REVIEWS_COPY = {
   source: {
     askedBy: 'Asked by',
     in: 'in',
+    /** After the agent, for a chat the viewer can't open, whose title they are not told. */
+    inAChat: 'in a chat',
     /** Before how long it has waited, as a duration: "waiting 4 min" (rows 25f, 26o). */
     waiting: 'waiting',
     askedAt: 'asked',
@@ -124,6 +170,7 @@ export const REVIEWS_COPY = {
     needsChanges: 'Changes requested',
     answered: 'Answered',
     expired: 'Expired',
+    canceled: 'Canceled',
     closed: 'Closed',
   },
   approvalClosed: {

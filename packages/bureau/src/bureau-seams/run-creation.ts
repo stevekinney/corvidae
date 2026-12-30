@@ -127,6 +127,7 @@ import { isTryAgentName } from '../agent-try';
 import { announceSteeringTransitions } from '../steering-transition-events';
 import { normalizeRunRequestContext, persistedRequestAuthority } from '../session-request-context';
 import { ownerFromPrincipal, ownerOrLocal } from '../owner-of-record';
+import { startedByField } from '../run-starter';
 import { chatRunAttribution, serializeRunState, serializeUnknownError } from '../serialization';
 
 /** The callables run creation reads from elsewhere in `constructBureau`. */
@@ -1495,6 +1496,7 @@ export function createRunCreation<D extends AgentDefinitions>(
           incarnation: runSessionIncarnations.get(runId) ?? savedAsRunning?.incarnation ?? '',
           agentName,
           owner,
+          ...startedByField(request.startedBy),
           origin: taskOrigin,
           // The text the run began with, whether it came as `message` or as an appended user row.
           message: request.message ?? (requestText === '' ? undefined : requestText),

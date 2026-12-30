@@ -39,6 +39,7 @@ import {
 import type { SkillActivationRecord, SkillEventMap } from './skills';
 import type { DecideToolWiring } from './decisions/decide-tool';
 import type { TaskToolGrant } from './task-registry';
+import type { RunStarter } from './run-starter';
 import type { ChatPermissionReading } from './tool-approval';
 import type {
   AnyWorkflowDefinition,
@@ -392,6 +393,12 @@ export type RuntimeCompositionDependencies = {
    */
   permissionModeOfRun?: (runId: string) => Promise<ChatPermissionReading | undefined>;
   /**
+   * How long an approval run `runId` asks for waits, in milliseconds, read when the call pauses;
+   * `undefined` for the agent's toolbox's own time. `createBureau` supplies it with
+   * `BureauOptions.approvalAuthority`, and without that every toolbox keeps its own.
+   */
+  approvalLifetimeOfRun?: ((runId: string) => Promise<number | undefined>) | undefined;
+  /**
    * COR-3235 — which recalled memories run `runId` may be shown. `createBureau` supplies it for a
    * shared workspace. Without it a run recalls every memory its authority admits.
    */
@@ -454,6 +461,8 @@ export type ScheduledFireNotice = {
   readonly agentName: string;
   /** The schedule's owner of record, which also owns this fire's run and, if it creates one, its session. */
   readonly owner: string;
+  /** How the schedule was made, when a person did not make it. */
+  readonly startedBy?: RunStarter | undefined;
   /** The text the fire delivers to its agent: the originating message of the fire's task. */
   readonly message: string;
   /** `true` when a person started this fire with `schedules.runNow` instead of the cadence (COR-1829). */

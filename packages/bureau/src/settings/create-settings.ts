@@ -265,11 +265,13 @@ export interface SettingsDependencies {
   readonly decisionModels?: ReadonlySet<string>;
   /**
    * Checks a patch's parsed values against state only the running Bureau holds (the model catalog
-   * as it is now), before it is written. A failure refuses the write as `invalid-value`.
+   * as it is now), before it is written. `current` holds the settings it changes, so a check can
+   * judge only what is new. A failure refuses the write as `invalid-value`.
    */
   readonly checkPatch?: (
     values: SettingsValues,
-    hides?: SettingsUpdateOptions['hides'],
+    hides: SettingsUpdateOptions['hides'],
+    current: SettingsValues,
   ) => readonly SettingsFailure[] | Promise<readonly SettingsFailure[]>;
   /** The record as `createBureau` read it at boot, before it applied the `restart` keys. */
   readonly boot: StoredSettings;
@@ -454,7 +456,7 @@ export function createSettings(dependencies: SettingsDependencies): SettingsComp
         if (invalid.length > 0) {
           return reject('invalid-value', invalid, messages.join('; '), known);
         }
-        const checked = (await dependencies.checkPatch?.(values, options.hides)) ?? [];
+        const checked = (await dependencies.checkPatch?.(values, options.hides, configured)) ?? [];
         if (checked.length > 0) {
           return reject(
             'invalid-value',

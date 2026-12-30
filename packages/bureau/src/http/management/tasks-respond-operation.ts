@@ -115,12 +115,13 @@ function respondFault(error: unknown, taskId: string): unknown {
 /**
  * Answers one open wait of a task as `principal`: the body of `bureau.tasks.respond`, which an
  * A2A continuation of an `INPUT_REQUIRED` task reaches too. A refusal is thrown as the
- * operation's fault.
+ * operation's fault. `questionsOnly` leaves every approval out of what it can answer.
  */
 export async function respondToTask(
   host: BureauTasksRespondOperationHost,
   principal: Principal,
   input: TasksRespondInput,
+  questionsOnly = false,
 ): Promise<TaskRespondResult> {
   const caller = ownerOfPrincipal(principal);
   if (caller === undefined) {
@@ -142,8 +143,10 @@ export async function respondToTask(
     return await host.respond({
       ...input,
       principal: caller,
+      reviewer: principal,
       // The responder checks caller-owned receipts before task retention, then task ownership.
       operator: mayUseCrossOwnerScope(principal, 'bureau.tasks:write'),
+      ...(questionsOnly ? { questionsOnly } : {}),
     });
   } catch (error) {
     throw respondFault(error, input.taskId);

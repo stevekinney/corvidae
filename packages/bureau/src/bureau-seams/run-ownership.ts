@@ -27,10 +27,14 @@ import { type ScheduledAgentRunInput, isScheduledAgentRunInput } from '@lostgrad
 import type { WorkflowScheduleBlocker } from '../workflow-runtime';
 import { startOfRun } from '../workflow-run-start';
 import { ownerOrLocal } from '../owner-of-record';
+import type { ApprovalRun } from '../approval-authority';
+import { type RunStarter, recordedStarter } from '../run-starter';
+import { type StoredTaskOrigin, taskOriginParentOf } from '../task-origin';
 import { resolvePersistedRunOwningPrincipal, resolveSessionOwner } from '../session-authority';
 import { scheduleInputPreview } from '../schedule-input-preview';
 import {
   AGENT_SCHEDULE_WORKFLOW_TYPE,
+  scheduleStarterOf,
   storedAgentInputOf,
   workflowScheduleOwnerOf,
 } from '../workflow-schedule';
@@ -123,6 +127,83 @@ export function createRunOwnership<D extends AgentDefinitions>(
     return catalog.attribution === undefined
       ? undefined
       : ownerOrLocal(catalog.attribution.principal);
+  }
+
+  const { keyWords } = core.runContributors;
+
+  /**
+   * Records, before words from a caller reach run or workflow instance `runId`, that they came from a
+   * key. It then counts as one a key began, and so does what it starts from there. Words from a
+   * person change nothing. Rejects when it could not be recorded, and the words are then not to be
+   * delivered.
+   *
+   * What the run is part of is not marked, since no run that another waits on takes words: an
+   * attempt of a goal and an agent step of a workflow ask no question and take no input.
+   */
+  async function recordWords(runId: string, from: RunStarter | undefined): Promise<void> {
+    if (from === 'api-key') await keyWords.record(runId);
+  }
+
+  /**
+   * How run `runId` began: `api-key` once it took words from a key, and else as its own record says:
+   * its task's, its claim's for one whose task is not admitted yet, or, for a workflow instance, the
+   * tag its start set, else the schedule that fired it, or the instance it is part of or a fork of.
+   * `undefined` for a run a person began and for one whose record does not say. Rejects when the
+   * records cannot be read.
+   */
+  async function runStarter(runId: string): Promise<RunStarter | undefined> {
+    if (await keyWords.recorded(runId)) return 'api-key';
+    const task = await core.tasks.record(runId);
+    if (task !== undefined) return task.startedBy;
+    const claim = await runtime.loadCatalogRunRecoveryRecord(runId);
+    if (claim.status === 'found') return claim.record.startedBy;
+    if (claim.status === 'read-error') throw claim.error;
+    const instance = await runtime.durable?.engine.get(runId);
+    if (runtime.durable === undefined || instance === null || instance === undefined) {
+      return undefined;
+    }
+    const start = await startOfRun(runtime.durable.engine, instance);
+    if (start.scheduleId === null) {
+      // An instance another instance started is part of that one, and a fork goes on with its source.
+      const source = instance.parentWorkflowId ?? instance.forkedFrom?.workflowId;
+      return start.startedBy === undefined && source !== undefined
+        ? await runStarter(source)
+        : start.startedBy;
+    }
+    if (start.startedBy !== undefined) return start.startedBy;
+    const schedule = await storedScheduleRecord(start.scheduleId);
+    return schedule === undefined ? undefined : scheduleStarterOf(schedule);
+  }
+
+  /** How the goal, run or workflow instance that `origin` names began, for the run it starts. */
+  async function starterOfOrigin(origin: StoredTaskOrigin): Promise<RunStarter | undefined> {
+    const parent = taskOriginParentOf(origin);
+    if (parent === null) return undefined;
+    if (origin.kind !== 'goal') return runStarter(parent);
+    const goal = await core.goalsComposition.goals.get(parent);
+    return goal?.startedBy;
+  }
+
+  /** What `BureauOptions.approvalAuthority` is asked about: `runId` as its records describe it. */
+  async function approvalRunOf(runId: string): Promise<ApprovalRun> {
+    const owner = ownerOrLocal(await runOwner(runId));
+    const record = await core.tasks.record(runId);
+    return {
+      owner,
+      runId,
+      agentName: record?.agentName ?? attributionOf(runId)?.agentName,
+      startedBy: recordedStarter(await runStarter(runId), owner),
+    };
+  }
+
+  /**
+   * Whether an API key began run `runId`, for the rules `BureauOptions.approvalAuthority` brings;
+   * always `false` without the option.
+   */
+  async function isKeyRun(runId: string): Promise<boolean> {
+    if (core.options.approvalAuthority === undefined) return false;
+    const { startedBy } = await approvalRunOf(runId);
+    return startedBy === 'api-key';
   }
 
   /** The session a durable run's input names, as a session run's `createRun` recorded it. */
@@ -352,6 +433,11 @@ export function createRunOwnership<D extends AgentDefinitions>(
   return {
     attributionOf,
     runOwner,
+    recordWords,
+    runStarter,
+    starterOfOrigin,
+    approvalRunOf,
+    isKeyRun,
     durableInputSessionId,
     scheduleOwner,
     readScheduledAgentInput,

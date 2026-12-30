@@ -33,7 +33,7 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
   import { approvalQuestion, argumentEntries, declaredSummary } from '~/src/lib/tool-text.ts';
-  import { decidedByName } from './review-items.ts';
+  import { decidedByName, outsideAskerOf, stillWaits } from './review-items.ts';
   import ReviewSource from './review-source.svelte';
   import type { ReviewOutcome } from './review-outcome.ts';
 
@@ -47,6 +47,8 @@
     readonly outcome: ReviewOutcome | undefined;
     readonly onDecide: (resolution: ApprovalResolution) => void;
     readonly actions: ToolApprovalActions;
+    /** The page's clock, in epoch milliseconds. */
+    readonly now: number;
   }
 
   let {
@@ -56,6 +58,7 @@
     outcome,
     onDecide,
     actions,
+    now,
   }: ApprovalPaneProps = $props();
 
   const states = {
@@ -70,7 +73,7 @@
   } satisfies Record<BureauToolApproval['status'], ApprovalState>;
   const principalStore = getPrincipalStore();
   const connection = getConnection();
-  const waiting = $derived(review.status === 'pending');
+  const waiting = $derived(stillWaits(review, now));
   const toolLabel = $derived(humanizeIdentifier(review.approval.toolName, { casing: 'sentence' }));
   const question = $derived(
     approvalQuestion({
@@ -141,6 +144,7 @@
         ? REVIEWS_COPY.approvalClosed.expiredRefund
         : undefined,
   );
+  const asker = $derived(outsideAskerOf(review));
   const resolution = $derived(review.resolution);
   const appearance = $derived({
     headingLevel: 2 as const,
@@ -156,6 +160,15 @@
     },
     ...(action?.consequence === undefined ? {} : { consequence: action.consequence }),
     ...(action?.expiresAt === undefined ? {} : { expiresAt: action.expiresAt }),
+    ...(asker === undefined ? {} : { eyebrow: REVIEWS_COPY.outside[asker].toolApproval }),
+    // Its agent goes on only once the caller writes again, and reads a denial's note then. A chat's
+    // goes on with the decision, so the card's own words for the note hold there.
+    ...(asker === 'remoteAgent'
+      ? {
+          noteDescription: REVIEWS_COPY.remoteAgentNote.description,
+          ...(state === 'denied' ? { decisionNoteCaption: REVIEWS_COPY.remoteAgentNote.read } : {}),
+        }
+      : {}),
     ...(actions.canRemember ? { rememberScope: CHAT_COPY.approval.rememberScope } : {}),
     ...(connection.unreachable ? { disabledReason: CHAT_COPY.approval.unreachable } : {}),
     ...(deciding === undefined ? {} : { resolving: deciding }),
@@ -165,10 +178,7 @@
     ...(resolution === undefined
       ? {}
       : {
-          decidedBy: decidedByName(
-            resolution.decidedBy,
-            principalStore.principal?.subject ?? undefined,
-          ),
+          decidedBy: decidedByName(resolution, principalStore.principal?.subject ?? undefined),
           decidedAt: resolution.decidedAt,
           ...(resolution.reason === undefined ? {} : { decisionNote: resolution.reason }),
         }),
@@ -191,7 +201,7 @@
     <ReviewApprovalButtons {actions} label={question} {controls} />
   {/snippet}
   {#snippet source()}
-    <ReviewSource {review} {waiting} />
+    <ReviewSource {review} {waiting} {now} />
     {#if review.effect?.kind === 'refund'}
       <p>
         {new Intl.NumberFormat('en-US', {

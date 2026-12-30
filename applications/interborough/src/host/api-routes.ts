@@ -26,6 +26,7 @@
  *
  * @module api-routes
  */
+import { principalFromUnauthenticatedLocal, type Principal } from '@lostgradient/backchannel';
 import { BureauError, WorkflowInputInvalidError } from '@lostgradient/bureau';
 import type { z } from 'zod';
 
@@ -103,7 +104,13 @@ export interface ApiBureau {
         getRun(runId: string): Promise<RunRecord | undefined>;
         start(
           id: string,
-          options: { readonly input?: unknown; readonly owner: string; readonly surface?: 'api' },
+          options: {
+            readonly input?: unknown;
+            readonly owner: string;
+            /** Always a person: these routes take no API key. */
+            readonly startedBy: undefined;
+            readonly surface?: 'api';
+          },
         ): Promise<{ readonly runId: string }>;
       }
     | undefined;
@@ -143,6 +150,8 @@ export interface ApiBureau {
       readonly id: string;
       readonly decision: 'approve' | 'deny';
       readonly principal: string;
+      /** The verified principal that decides, which says whether it may. */
+      readonly reviewer: Principal;
       readonly reason?: string;
     }): Promise<{ readonly id: string; readonly decision: 'approve' | 'deny' | 'reject' }>;
   };
@@ -340,6 +349,7 @@ function operationsOf(
           const started = await workflows.start(body.workflow, {
             ...(body.input === undefined ? {} : { input: body.input }),
             owner: principal.subject,
+            startedBy: undefined,
             surface: 'api',
           });
           const run = await workflows.getRun(started.runId);
@@ -454,6 +464,8 @@ function operationsOf(
             id: review,
             decision: body.decision,
             principal: principal.subject,
+            // The route admits only the local owner (`host-route-policy.ts`), so that is who decides.
+            reviewer: principalFromUnauthenticatedLocal(),
             ...(body.reason === undefined ? {} : { reason: body.reason }),
           });
           return {

@@ -31,6 +31,8 @@ import type { Bureau } from '../bureau-types/facade.ts';
 import type { BureauContexts } from '../bureau-types/contexts.ts';
 import type { BureauReviews, PendingToolApprovalReview } from '../bureau-types/reviews.ts';
 import type { BureauTasks } from '../bureau-types/tasks.ts';
+import type { RunStarter, SaysHowRunsBegin } from '../run-starter.ts';
+import { isChatOrigin } from '../task-origin.ts';
 import { releaseQuietly } from './ag-ui-lease.ts';
 import { readSessionOwnedBy } from './ag-ui-session-owner.ts';
 import { createThreadAdmission, type ThreadAdmission } from './ag-ui-thread-admission.ts';
@@ -53,7 +55,7 @@ export class ContinuationOutcomeNotWrittenError extends Error {
 
 /** What {@link startChatContinuation} reads and starts through. */
 export type ChatContinuationBureau = {
-  readonly tasks: Pick<BureauTasks, 'start'>;
+  readonly tasks: SaysHowRunsBegin<Pick<BureauTasks, 'start'>, 'start'>;
   readonly contexts: Pick<BureauContexts, 'get'>;
 };
 
@@ -67,6 +69,8 @@ export type ChatContinuationRequest = {
   readonly agentName: string;
   /** The chat's owner of record, who owns the continuation. */
   readonly owner: string;
+  /** How the decided run began, as `runStarter` answers it. */
+  readonly startedBy: RunStarter | undefined;
   /** The calls whose decided outcome the conversation must hold before a run answers it. */
   readonly callIds: readonly string[];
 };
@@ -113,6 +117,8 @@ async function startContinuationFrom(
     {
       contextId: request.sessionId,
       principal: request.owner,
+      // The continuation finishes the decided run's work, so it began as that run did.
+      startedBy: request.startedBy,
       commandId: reviewContinuationCommandId(request.sessionId, request.runId),
       // The continuation is the chat's own: the Bureau fills the context, agent, and principal.
       origin: { kind: 'chat' },
@@ -150,7 +156,7 @@ export type ReviewContinuationBureau = {
   readonly tasks: Pick<BureauTasks, 'get' | 'start' | 'workflow'>;
   readonly contexts: Pick<BureauContexts, 'get'>;
   readonly reviews: Pick<BureauReviews, 'list' | 'pendingOf'>;
-  readonly internals: Pick<Bureau['internals'], 'kv'>;
+  readonly internals: Pick<Bureau['internals'], 'kv' | 'runStarter' | 'taskRegistry'>;
   readonly runtimeServices: Bureau['runtimeServices'];
 };
 
@@ -184,7 +190,7 @@ export function createReviewContinuation(bureau: ReviewContinuationBureau): Revi
   };
   return async (decided) => {
     const task = await bureau.tasks.get(decided.runId).catch(() => undefined);
-    if (task === undefined || task.origin?.kind !== 'chat') return { status: 'not-chat' };
+    if (task === undefined || !isChatOrigin(task.origin)) return { status: 'not-chat' };
     // The reviews of the run a person can still be asked, as the chat's own resume reads them: this
     // process's, and the waits a run another process holds is parked on.
     let current: Awaited<ReturnType<BureauReviews['pendingOf']>>;
@@ -215,6 +221,7 @@ export function createReviewContinuation(bureau: ReviewContinuationBureau): Revi
       } catch {
         return { status: 'not-started', reason: NOT_STARTED_REASONS.threadBusy };
       }
+      const startedBy = await bureau.internals.runStarter(decided.runId);
       // Admission alone decides. When it refuses, the same rule is asked again only to word the
       // reason: a newer read can change the words, never whether a run started.
       const admitted = await thread.admit(lease, session, () =>
@@ -225,6 +232,7 @@ export function createReviewContinuation(bureau: ReviewContinuationBureau): Revi
             runId: decided.runId,
             agentName,
             owner: task.owner,
+            startedBy,
             callIds: [decided.approval.callId],
           },
           session,

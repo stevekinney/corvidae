@@ -245,6 +245,7 @@ import {
 } from './folder-plugins.ts';
 import { createHomeCredentials, PLAN_CONNECTION_SOURCE } from './home-credentials.ts';
 import { hookOptionsFor } from './hook-options.ts';
+import { createHostApprovals } from './host-approvals.ts';
 import { buildDiagnostics, providerDiagnostics, type HostDiagnostics } from './host-diagnostics.ts';
 import { createHostEvents } from './host-events.ts';
 import { HOST_STATUS_ROUTE, type HostStatus } from './host-status.ts';
@@ -1926,6 +1927,13 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     });
     const workerModelSteps = modelStepsOf(options);
     held.workerModelSteps = workerModelSteps;
+    const approvals = createHostApprovals({
+      bureau: () => held.bureau,
+      workspace,
+      a2aAgents,
+      hasUsableA2aKey: () => managedA2aKeys.hasUsable(),
+      warn: options.warn,
+    });
     const bureau = await createBureau({
       // A local Bungalow holds the kernel home lock from before this host
       // starts until after Bureau shuts down. A crashed holder loses it, so a
@@ -2030,6 +2038,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       // The approvals a file agent's tools raise are signed with the host's approval secret, so a
       // restart still resolves a pending one.
       agentApprovalSecret: approval,
+      // Who answers the approvals of a run an API key began, and for how long (COR-3664).
+      approvalAuthority: approvals.authority,
       children: {
         delegation: {
           secret: delegation,
@@ -2093,6 +2103,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       ],
     });
     held.bureau = bureau;
+    held.stopWatchingApprovals = approvals.watch();
     await attachReviewedWorker(held, options.reviewedOperations, bureau);
     // The records past their retention window go once a night (COR-2009): the Bureau leaves them
     // to this clean-up (`expiredRecords: 'on-request'`), and Data and retention reports it.
@@ -2292,10 +2303,14 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         ),
       },
       '/host/api-keys/jsonrpc': {
-        POST: (request: Request) =>
-          sharedBrowser?.matches(request)
+        POST: async (request: Request) => {
+          const response = await (sharedBrowser?.matches(request)
             ? sharedBrowser.manageKeys(request, authority.authenticate)
-            : manageLocalKeys(request),
+            : manageLocalKeys(request));
+          // The key it revoked may have been the last that works.
+          void approvals.close();
+          return response;
+        },
       },
       '/host/connected-apps/access': {
         GET: (request: Request) =>
@@ -2479,7 +2494,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
           principal: apiPrincipal,
           log,
           // A message sent through the API takes the admission Chat's own send takes.
-          startTurn: (input) => startIdleTurn(bureau, input),
+          // These routes take no API key: every caller is the local person.
+          startTurn: (input) => startIdleTurn(bureau, { ...input, startedBy: undefined }),
         },
         refuse,
       ),
@@ -2549,6 +2565,9 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     // `a2a.enabled` is a restart-applied setting too: off, no A2A mount is built, so no remote
     // call is answered and there is no push delivery to run (COR-2019).
     const a2aEnabled = bootedSettings['a2a.enabled'] !== false;
+    // An agent, a key or the setting may have changed while the host was stopped, so the calls
+    // nobody may answer are canceled before a person can reach one.
+    await approvals.close();
     // Nothing is awaited from here until Bureau’s handler and the engine’s server both exist, so
     // no request is served before them: `/bureau/*` never answers that it is not serving, and
     // `/host/status` never reads a server that is not there (COR-3529). Await what a start needs
@@ -2953,6 +2972,8 @@ type Held = {
   server?: WeftServer;
   pushDelivery?: HostPushDelivery;
   nightlyCleanUp?: NightlyCleanUp;
+  /** Stops canceling calls nobody may answer, and resolves once none is being canceled. */
+  stopWatchingApprovals?: () => Promise<void>;
   publicServer?: Bun.Server<HostSocketData>;
   /** The sockets of paired Workers. */
   workers?: WorkerPresence;
@@ -3004,6 +3025,7 @@ async function teardown(held: Held): Promise<void> {
   await step(held.server && (() => held.server?.stop()));
   await step(held.pushDelivery && (() => held.pushDelivery?.stop()));
   await step(held.nightlyCleanUp && (() => held.nightlyCleanUp?.close()));
+  await step(held.stopWatchingApprovals);
   await step(held.reviewedWorker && (() => held.reviewedWorker?.dispose()));
   await step(held.bureau && (() => held.bureau?.shutdown({ policy: 'detach' })));
   // After the Bureau has detached, so a daemon turn it left running keeps running.

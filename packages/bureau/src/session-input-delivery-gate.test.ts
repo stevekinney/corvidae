@@ -6,6 +6,7 @@ import {
 } from '@lostgradient/operative';
 import { type ApplicationCommandClaim } from '@lostgradient/weft';
 import { textValueStore, MemoryStorage } from '@lostgradient/storage';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, it } from 'bun:test';
 import { CURRENT_SCHEMA_VERSION, createConversationHistory } from 'conversationalist';
 
@@ -16,9 +17,11 @@ import {
   SESSION_INPUT_DELIVERY_RETENTION_MS,
   SESSION_INPUT_EXPIRED_MESSAGE,
 } from './session-input-durability';
+import { type RunStarter, startedByField } from './run-starter';
 import {
   createSessionInputDeliveryGate,
   decodeSessionInputCommand,
+  type SessionInputDeliveryOptions,
 } from './session-input-delivery';
 
 /**
@@ -273,6 +276,7 @@ describe('session input delivery gate (COR-1476)', () => {
     id: string,
     now: number,
     incarnation = fixture.incarnation,
+    startedBy?: RunStarter,
   ) {
     const outcome = await admitSessionInput({
       storage: fixture.storage,
@@ -283,7 +287,12 @@ describe('session input delivery gate (COR-1476)', () => {
       id,
       principal: 'alice',
       deliveryMode: 'steer',
-      payload: { schemaVersion: SCHEMA_VERSION, incarnation, payload: `text of ${id}` },
+      payload: {
+        schemaVersion: SCHEMA_VERSION,
+        incarnation,
+        payload: `text of ${id}`,
+        ...startedByField(startedBy),
+      },
       principalBacklogLimit: 100,
       sessionBacklogLimitForCrossSessionRead: 100,
       nowMs: now,
@@ -295,6 +304,7 @@ describe('session input delivery gate (COR-1476)', () => {
     fixture: Awaited<ReturnType<typeof createFixture>>,
     mailbox: ReturnType<typeof createSessionInputMailbox>,
     runId = 'run-1',
+    recordWords: SessionInputDeliveryOptions['recordWords'] = () => Promise.resolve(),
   ) {
     return createSessionInputDeliveryGate({
       sessionId: SESSION_ID,
@@ -304,6 +314,7 @@ describe('session input delivery gate (COR-1476)', () => {
       deliveryStore: fixture.deliveryStore,
       isOwnerLive: () => Promise.resolve(true),
       recordSender: () => Promise.resolve(),
+      recordWords,
       now: () => START,
     });
   }
@@ -340,6 +351,40 @@ describe('session input delivery gate (COR-1476)', () => {
     );
     const capacity = await mailbox.capacity();
     expect(capacity.open).toBe(0);
+  });
+
+  it('gives a run a key’s input only once it is recorded that a key sent it', async () => {
+    const fixture = await createFixture();
+    let now = START;
+    const mailbox = createSessionInputMailbox(
+      fixture.storage,
+      SESSION_ID,
+      fixture.incarnation,
+      100,
+      () => now,
+    );
+    await admitAs(fixture, mailbox, 'by-a-person', START);
+    await admitAs(fixture, mailbox, 'by-a-key', START, fixture.incarnation, 'api-key');
+    const recorded: string[] = [];
+    let answers = false;
+    const gate = gateFor(fixture, mailbox, 'run-1', async (from) => {
+      if (!answers) throw new Error('the store does not answer');
+      recorded.push(from);
+    });
+
+    const failure = await rejectionOf(gate.claimPending());
+    expect(failure).toMatchObject({ message: 'the store does not answer' });
+    expect(JSON.stringify(await fixture.deliveryStore.read(SESSION_ID))).not.toContain('run-1');
+    expect(recorded).toEqual([]);
+
+    // The commands it had claimed come back once their leases lapse and their backoff ends.
+    now += HOUR_MS;
+    await mailbox.runMaintenance();
+    now += HOUR_MS;
+    answers = true;
+    const delivered = await gate.claimPending();
+    expect(delivered.map(({ id }) => id)).toEqual(['by-a-person', 'by-a-key']);
+    expect(recorded).toEqual(['api-key']);
   });
 
   it('closes an input nobody could deliver with an honest terminal receipt, not an eternal accepted', async () => {

@@ -36,6 +36,7 @@ import { TRY_AGENT_NAME_START, tryToolProblem } from '../agent-try';
 import { NO_RUN_TOOLS } from '../run-request-context';
 import type { SessionAgentRun } from '../runtime-composition-types';
 import type { TaskToolGrant } from '../task-registry';
+import { startedByField } from '../run-starter';
 import type { WorkflowState } from '@lostgradient/weft';
 import { createTaskHandle, seedsConversation } from '../tasks/create-tasks';
 import { isPlainAuthorityRecord } from '../session-authority';
@@ -102,6 +103,7 @@ export function createTaskStart<D extends AgentDefinitions>(
       ...(startOptions.contextId === undefined ? {} : { sessionId: startOptions.contextId }),
       ...(startOptions.reservation === undefined ? {} : { reservation: startOptions.reservation }),
       ...(startOptions.principal === undefined ? {} : { principal: startOptions.principal }),
+      ...startedByField(startOptions.startedBy),
       ...(startOptions.commandId === undefined
         ? {}
         : { runCreationRequestId: startOptions.commandId }),
@@ -280,6 +282,7 @@ export function createTaskStart<D extends AgentDefinitions>(
       const handle = await startTask(agentName, input, {
         contextId,
         principal: owner,
+        ...startedByField(tryOptions.startedBy),
         origin: { kind: 'chat' },
         ...(tryOptions.requestContext === undefined
           ? {}

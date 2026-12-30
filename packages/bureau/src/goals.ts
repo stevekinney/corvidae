@@ -73,6 +73,7 @@ import type {
 import { updateGoal } from './goal-update';
 import { ownerOrLocal } from './owner-of-record';
 import { principalAllows } from './principal-allows';
+import { isRunStarter, startedByField } from './run-starter';
 
 export interface BureauGoalsDependencies extends GoalControlDependencies {
   readonly workspace?: WorkspaceRuntimeAuthority | undefined;
@@ -272,6 +273,7 @@ export function createBureauGoals<TName extends string = string>(
         // `createGoalState` refuses it with `principalDefect`, before anything
         // is stored.
         principal: ownerOrLocal(request.principal),
+        startedBy: request.startedBy,
         ...(source === undefined ? {} : { source }),
         now: clock.nowISO(),
       });
@@ -640,6 +642,7 @@ export function createBureauGoals<TName extends string = string>(
     const supplied: Record<string, unknown> =
       typeof untyped === 'object' && untyped !== null ? (untyped as Record<string, unknown>) : {};
     const { principal, expectedRevision, prompt, agentName, validator, maximumAttempts } = supplied;
+    const { startedBy } = supplied;
     // COR-3422 — recorded, never authorized with. What is not text names no one.
     const editedBy = typeof supplied['editedBy'] === 'string' ? supplied['editedBy'] : undefined;
     if (!isOptionalText(principal)) return { outcome: 'not-found' };
@@ -658,13 +661,14 @@ export function createBureauGoals<TName extends string = string>(
       !isOptionalText(prompt) ||
       !isOptionalText(agentName) ||
       !isOptionalIdentity(validator) ||
-      !(maximumAttempts === undefined || typeof maximumAttempts === 'number')
+      !(maximumAttempts === undefined || typeof maximumAttempts === 'number') ||
+      !(startedBy === undefined || isRunStarter(startedBy))
     ) {
       return {
         outcome: 'rejected',
         code: 'invalid-configuration',
         reason:
-          'An update’s prompt and agent name must be text, its validator a name and version, and its attempt limit a number.',
+          'An update’s prompt and agent name must be text, its validator a name and version, its attempt limit a number, and its startedBy "api-key" or "a2a".',
       };
     }
     const request: BureauGoalUpdateRequest = {
@@ -684,6 +688,7 @@ export function createBureauGoals<TName extends string = string>(
             },
           }),
       ...(maximumAttempts === undefined ? {} : { maximumAttempts }),
+      ...startedByField(startedBy),
     };
     const record = await authorized(goalRunId, request);
     return record === undefined

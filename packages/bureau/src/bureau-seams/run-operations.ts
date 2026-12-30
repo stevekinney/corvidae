@@ -15,6 +15,7 @@ import type {
   Subscription,
 } from '@lostgradient/operative';
 import type { AgentDefinitions } from '../agent-catalog';
+import { isApproval } from '../approval-authority';
 import type { BureauCore, ScheduledFireApprovalEnding } from './core';
 import { BureauError } from '../bureau-errors';
 import type { ListFilter, ListOptions } from '@lostgradient/weft';
@@ -72,6 +73,8 @@ export interface RunOperationsPeers {
   ) => Promise<void>;
   /** Lists the pending reviews. */
   readonly listPendingReviews: () => SessionPendingReview[];
+  /** Reads what a run waits on, a child run's approvals included. */
+  readonly pendingReviewsOfRun: (runId: string) => Promise<PendingReview[]>;
   /** Reads what a held run is attributed to. */
   readonly attributionOf: (runId: string) => RunAttribution | undefined;
   /** Reads the session a durable run input names. */
@@ -429,6 +432,23 @@ export function createRunOperations<D extends AgentDefinitions>(
   }
 
   /**
+   * Closes the waiting approvals of `runId` and cancels its task, for one nobody may answer. Answers
+   * whether any waited, and does nothing when none did. An approval that wins the race stands.
+   *
+   * The task goes first, because its cancel is what records it as canceled while its approval still
+   * holds it open. What is left is then closed here: the approval of a task that had already ended,
+   * and a child's, which waits inside a run that is still going.
+   */
+  async function closeRunApprovals(runId: string): Promise<boolean> {
+    const waiting = await peers.pendingReviewsOfRun(runId);
+    if (!waiting.some(isApproval)) return false;
+    await core.tasks.cancel(runId, 0);
+    core.childApprovals.closeOf(runId);
+    await cancelParkedToolApproval(runId);
+    return true;
+  }
+
+  /**
    * A parked approval's invocation has already completed, so Stop cannot rely
    * on the invocation to replace its pending tool result. Keep the call in the
    * conversation as canceled evidence, but remove the stale action that would
@@ -459,8 +479,17 @@ export function createRunOperations<D extends AgentDefinitions>(
       // Stop. Armorer's binding decides that race; this guards a durable
       // outcome from a preceding process as well.
       if (waiting?.toolResult?.outcome !== 'action_required') return undefined;
+      const resolved = session.metadata['resolvedReviewIds'];
       return {
         ...session,
+        // The saved chat is where a review by id is read once this process has closed it.
+        metadata: {
+          ...session.metadata,
+          resolvedReviewIds: [
+            ...(Array.isArray(resolved) ? resolved.filter((id) => id !== review.id) : []),
+            review.id,
+          ],
+        },
         conversationHistory: resolveToolResult(session.conversationHistory, callId, outcome),
       };
     });
@@ -1083,6 +1112,7 @@ export function createRunOperations<D extends AgentDefinitions>(
     listAbortingRuns,
     revokePendingApprovalsForRun,
     cancelParkedToolApproval,
+    closeRunApprovals,
     deleteRun,
     getDurableRun,
     durableEngine,

@@ -94,6 +94,8 @@ import {
 } from '../run-request-context';
 import { mayUseAutomationInput, recoverRunWorkspaceAuthority } from '../run-authority.ts';
 import { ownerOrLocal } from '../owner-of-record';
+import { startedByField } from '../run-starter';
+import { scheduledRunStarter } from '../workflow-run-start';
 import { ContextArchivedError } from '../bureau-errors';
 import { registerTrailingOnStep, scheduledFireApprovalMetadata } from '../bureau-invariant-hooks';
 import { scheduledAgentRunOptions } from '../session-agent-options';
@@ -677,6 +679,7 @@ export function createScheduledRunServices(
       sessionId,
       agentName,
       owner,
+      ...startedByField(scheduledRunStarter(info, scheduledInput.startedBy)),
       message: payloadText(scheduledInput.input),
       ...(info.schedule?.manual === true ? { manual: true as const } : {}),
     });

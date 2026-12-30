@@ -9,7 +9,8 @@
    * - Agent card URL, the address a caller reaches the list of shared agents at. It is the host's
    *   to say, since only it knows the public origin.
    * - Shared agents (`a2a.agents`), a switch per agent in the order the Agents page lists them.
-   *   Each is live and overrides what the agent's own file says.
+   *   Each is live and overrides what the agent's own file says. An agent that runs on Codex can't
+   *   answer a remote call, so its switch is off, cannot be changed and says so.
    * - Push notifications (`a2a.push.enabled`), and the interval its leftovers are swept at.
    *
    * With Accept A2A calls off the three rows after it stay visible but cannot be changed, and a line
@@ -193,6 +194,15 @@
     return [...running, ...held];
   });
 
+  /** The agents that run on Codex, which answers no remote call. */
+  const codexAgents = $derived(
+    new Set(
+      (definitions.data ?? [])
+        .filter((entry) => entry.runtime === 'codex')
+        .map((entry) => entry.id),
+    ),
+  );
+
   /** What the `a2a.agents` record holds now: the agents the person named, each shared or withdrawn. */
   const overrides = $derived.by((): Readonly<Record<string, boolean>> => {
     const draft = form.draft(AGENTS);
@@ -253,16 +263,22 @@
       {:else}
         <ul class="ib-a2a__agent-list" aria-label={copy.agents.listLabel}>
           {#each listed as agent (agent.name)}
+            {const codex = $derived(codexAgents.has(agent.name))}
             <li data-agent={agent.name}>
               <Toggle
                 id={switchId(id, agent.name)}
                 label={agentLabel(agent.name, listed)}
                 standalone
                 labelPosition="start"
-                checked={shared(agent.name, agent.definition)}
-                {disabled}
+                {...codex ? { description: copy.agents.codex, descriptionVisible: false } : {}}
+                checked={!codex && shared(agent.name, agent.definition)}
+                disabled={disabled || codex}
                 onCheckedChange={(next) => share(agent.name, next)}
               />
+              {#if codex}
+                <!-- Under the name, so the switch keeps its column. It describes the switch above. -->
+                <p class="ib-a2a__muted" aria-hidden="true">{copy.agents.codex}</p>
+              {/if}
             </li>
           {/each}
         </ul>

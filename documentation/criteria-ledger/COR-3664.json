@@ -1,0 +1,114 @@
+{
+  "issue": "COR-3664",
+  "branch": "steve/cor-3664-approval-owner",
+  "checkedAt": "1d8236829ec4e21f4588dacc914b149645938f32",
+  "briefVersion": "2cf455a624d3",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/approval-authority.test.ts exit 0: each answer, a rejection, and the refusal with execution"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/approval-authority.test.ts exit 0: a key and a missing principal are refused as NOT_FOUND on every path"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/bureau-reviews-operations.test.ts exit 0: only an accepted principal lists, gets and finds an approval"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/approval-authority.test.ts exit 0: allow-all and remembered approvals in a run a key began"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/approval-authority.test.ts and packages/armorer/src/approval-lifetime.test.ts exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/a2a-approval-authority.test.ts exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/a2a-approval-authority.test.ts exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/a2a-approval-authority.test.ts exit 0"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/a2a-approval-authority.test.ts exit 0"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/a2a-approval-authority.test.ts exit 0"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: what cancels a waiting call and what does not, also for one asked after its agent is unshared, and by maintenance once the last key has expired; packages/bureau/src/approval-authority.test.ts exit 0: two Bureaus on one storage"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: a person who manages the workspace answers, for 24 hours, for a key that reads and writes and for one that only reads"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: a run whose record does not say how it began"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/a2a-opt-in.test.ts exit 0; applications/interborough/tests/e2e/settings-a2a.spec.ts exit 0"
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/run-starter.test.ts exit 0: each way a run begins; applications/interborough/tests/e2e/31-reviews.spec.ts exit 0 at 320, 375, 390, 1280 and 1920 px"
+    },
+    {
+      "id": "AC16",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/reviews/reviews-panes.test.ts and applications/interborough/src/application/notification-items.test.ts exit 0"
+    },
+    {
+      "id": "AC17",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/reviews/reviews-page.test.ts and applications/interborough/src/routes/home/home-rows.test.ts exit 0"
+    },
+    {
+      "id": "AC18",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/reviews/reviews-time-and-asker.test.ts and components/approval-card/src/components/approval-card/approval-card-detail.test.ts exit 0: 23 hours, 59 minutes, 12 seconds, the end while the page is open, and the address of one whose time is up, at 320 and 1280 px; a page that is open at the end reads the review once and says when it expired only if the Bureau says so, and never says so of one answered elsewhere, also while the page is offline; packages/bureau/src/review-expiry-read.test.ts and applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: bureau.reviews.get reads an undecided approval as expired from its deadline, with nothing written, and the same deadline after the Bureau records it; 31-reviews.spec.ts exit 0: both through a real deadline in a browser"
+    },
+    {
+      "id": "AC19",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/reviews/reviews-time-and-asker.test.ts exit 0: the label and the words after the agent"
+    },
+    {
+      "id": "AC20",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/reviews/reviews-time-and-asker.test.ts exit 0: the note's words; applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: the agent reads the note of a denial once the remote agent writes again, and each end is a completed task; applications/interborough/src/routes/reviews/reviews-panes.test.ts, reviews-page.test.ts and applications/interborough/src/routes/home/home.test.ts exit 0: a person's chat, a chat a key started, an A2A call and a viewer who can't open the chat, in the row, on Home, in the pane and in Done; applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: a member who may answer it reads no title; packages/bureau/src/words-sent-to-a-run.test.ts exit 0: the agent of a chat reads the note of a denial as the reason, and the review says its run is a chat's, waiting and decided"
+    },
+    {
+      "id": "AC21",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/run-starter.test.ts exit 0: a schedule and a goal that a key edits ask for approval, whoever edits them afterward; packages/bureau/src/words-sent-to-a-run.test.ts exit 0: a run that takes text from a key asks, through a stop, a retry, a fork and a continued turn; applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: the same on the real host; typecheck exit 0: a start that leaves out how it begins does not compile; packages/bureau/src/run-starter.test.ts exit 0: a key's resume of a schedule on a host with a workspace; packages/bureau/src/run-starter.test.ts exit 0 at this head: a manual run of a schedule belongs to whoever started it, and so does a retried workflow and a delivery that is sent again; applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: the same on a real host"
+    }
+  ]
+}
