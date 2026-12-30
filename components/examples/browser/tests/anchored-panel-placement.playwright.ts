@@ -38,6 +38,7 @@ type Query = {
   text?: 'short' | 'long' | 'tall';
   scrollable?: 'yes';
   options?: '1';
+  filterable?: 'yes';
 };
 
 const calendarButtons = {
@@ -559,6 +560,155 @@ for (const kind of ['autocomplete', 'combobox', 'select', 'multi-select'] as con
       });
     }
   }
+}
+
+// A limit a page sets as a percentage, alone or inside `min()` or `calc()`, stays unresolved in
+// the computed style. The heights are those each list has under it with no inline cap at all.
+const pageLimits = ['50%', 'min(28rem, 40%)', 'calc(100% - 700px)', '300px'] as const;
+const limited = {
+  autocomplete: ['.cinder-autocomplete__panel', [540, 432, 380, 300]],
+  select: [lists.select.panel, [394, 394, 380, 300]],
+  combobox: [lists.combobox.panel, [266, 266, 266, 266]],
+  'multi-select': [lists['multi-select'].panel, [266, 266, 266, 266]],
+} as const;
+
+async function openLimited(
+  page: Page,
+  kind: keyof typeof limited,
+  surface: 'page' | 'modal',
+  limit: string,
+): Promise<Locator> {
+  const [selector] = limited[kind];
+  const query = { kind, surface, placement: 'bottom' } as const;
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await resizeAndSettle(page, { width: 1920, height: 1080 });
+  const search = new URLSearchParams({
+    text: 'long',
+    dir: 'ltr',
+    align: surface === 'page' ? 'top' : 'center',
+    ...query,
+  });
+  await page.goto(`${fixtureRoute('anchored-panel-placement')}&${search}`, { waitUntil: 'load' });
+  await page.addStyleTag({ content: `${selector} { max-block-size: ${limit}; }` });
+  if (surface === 'modal') {
+    await page.getByRole('button', { name: 'Open hours', exact: true }).click();
+  }
+  await triggerOf(page, kind).click();
+  if (kind === 'autocomplete') await page.keyboard.type('Op');
+  const panel = page.locator(selector);
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+for (const [kind, [selector, heights]] of Object.entries(limited)) {
+  for (const [index, limit] of pageLimits.entries()) {
+    test(`a ${kind} keeps a height limit of ${limit}`, async ({ page }) => {
+      const panel = await openLimited(page, kind as keyof typeof limited, 'page', limit);
+      expect(await paintedBoxes(page, selector)).toHaveLength(1);
+      expect(Math.abs((await panel.boundingBox())!.height - heights[index]!)).toBeLessThan(2);
+    });
+  }
+}
+
+// In a dialog a percentage is of the dialog.
+for (const [kind, height] of [
+  ['autocomplete', 229],
+  ['select', 229],
+] as const) {
+  test(`a ${kind} in a dialog keeps a height limit of 50%`, async ({ page }) => {
+    const panel = await openLimited(page, kind, 'modal', '50%');
+    await paintedBoxes(page, limited[kind][0]);
+    expect(Math.abs((await panel.boundingBox())!.height - height)).toBeLessThan(2);
+  });
+}
+
+// A limit that is the content's own height is no limit: a list filtered down grows back.
+for (const kind of ['combobox', 'picker', 'autocomplete', 'multi-select'] as const) {
+  for (const limit of ['fit-content', 'max-content', 'min-content'] as const) {
+    test(`a ${kind} limited to ${limit} grows back when its filter is cleared`, async ({
+      page,
+    }) => {
+      const query = { kind, surface: 'page', align: 'top', placement: 'bottom' } as const;
+      const extra = kind === 'multi-select' ? ({ filterable: 'yes' } as const) : {};
+      await openPanel(page, 1920, { ...query, ...extra }, 1080);
+      const selector = kind === 'autocomplete' ? '.cinder-autocomplete__panel' : lists[kind].panel;
+      await page.addStyleTag({ content: `${selector} { max-block-size: ${limit}; }` });
+      if (kind === 'autocomplete') await page.keyboard.type('Op');
+      const panel = page.locator(selector);
+      const options = panel.getByRole('option');
+      const height = async () => {
+        await paintedBoxes(page, selector);
+        return Math.round((await panel.boundingBox())!.height);
+      };
+      await expect(options).toHaveCount(30);
+      const whole = await height();
+      // Opened by a click, `MultiSelect` leaves focus on its trigger.
+      if (kind === 'multi-select') await page.locator('#choices-filter').click();
+      await page.keyboard.press('ControlOrMeta+a');
+      // `Autocomplete` closes on an emptied field, so its text stays long enough to match every row.
+      // The others type no space: `MultiSelect` takes that key to tick a row.
+      await page.keyboard.type(kind === 'autocomplete' ? 'Option number 12' : '12');
+      await expect(options).toHaveCount(1);
+      expect(await height()).toBeLessThan(whole);
+      if (kind === 'autocomplete') {
+        await page.keyboard.press('Backspace');
+        await page.keyboard.press('Backspace');
+      } else {
+        await page.keyboard.press('ControlOrMeta+a');
+        await page.keyboard.press('Backspace');
+      }
+      await expect(options).toHaveCount(30);
+      expect(await height()).toBe(whole);
+    });
+  }
+}
+
+test('measuring a percentage limit leaves a scrolled list where it was', async ({ page }) => {
+  const panel = await openLimited(page, 'autocomplete', 'page', '50%');
+  await paintedBoxes(page, limited.autocomplete[0]);
+  await panel.evaluate((element) => (element.scrollTop = 200));
+  // A resized window positions the panel again, measuring its limit on the way.
+  await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+  expect(await paintedBoxes(page, limited.autocomplete[0])).toHaveLength(1);
+  expect(await panel.evaluate((element) => element.scrollTop)).toBe(200);
+});
+
+// Filtering changes a list's height, and with it the side it opens on and the room there. The
+// browser reports an observer that could not deliver a size change as a window error.
+for (const [surface, width, height] of [
+  ['page', 390, 340],
+  ['page', 640, 360],
+  ['modal', 640, 200],
+] as const) {
+  test(`filtering a combobox logs no observer error: ${surface}, ${width}x${height}`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const messages: string[] = [];
+      Object.assign(window, { errorMessages: messages });
+      window.addEventListener('error', (event) => messages.push(event.message));
+    });
+    const query = { kind: 'combobox', surface, align: 'center', placement: 'bottom' } as const;
+    await openPanel(page, width, query, height);
+    const settle = () =>
+      page.evaluate(async () => {
+        for (let frame = 0; frame < 6; frame += 1) await new Promise(requestAnimationFrame);
+      });
+    await settle();
+    // Each letter narrows the list; clearing brings all of it back.
+    for (const key of 'Option number 12') {
+      await page.keyboard.type(key);
+      await settle();
+    }
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Backspace');
+    await settle();
+    await page.keyboard.type('Op');
+    await settle();
+    expect(
+      await page.evaluate(() => (window as unknown as { errorMessages: string[] }).errorMessages),
+    ).toEqual([]);
+  });
 }
 
 test('an autocomplete with many matches in a dialog keeps its first ones on the screen', async ({
