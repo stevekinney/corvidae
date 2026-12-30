@@ -79,14 +79,28 @@ describe('a message', () => {
 
   test('that fails leaves the reason for a person to read, and the row failed', async () => {
     const session = open(async () =>
-      sse([{ type: 'RUN_ERROR', message: 'The thread is busy.', code: 'THREAD_BUSY' }]),
+      sse([{ type: 'RUN_ERROR', message: 'The run could not start.', code: 'RUN_FAILED' }]),
     );
 
     await session.controller.adapter
       .sendMessage({ role: 'user', content: 'Hi' }, [])
       .catch(() => undefined);
 
-    expect(session.failure).toBe('The thread is busy.');
+    expect(session.failure).toBe('The run could not start.');
+  });
+
+  test('that a busy thread refused says so on its row alone', async () => {
+    const session = open(async () =>
+      sse([{ type: 'RUN_ERROR', message: 'Thread session-1 is busy.', code: 'THREAD_BUSY' }]),
+    );
+
+    await session.controller.adapter
+      .sendMessage({ role: 'user', content: 'Hi' }, [])
+      .catch(() => undefined);
+
+    expect(session.failure).toBeUndefined();
+    const row = Object.values(session.conversation.messages).find((m) => m.content === 'Hi');
+    expect(row?.metadata['_deliveryStatus']).toBe('failed');
   });
 
   test('keeps a live child settlement after the session applies the stream snapshot', async () => {

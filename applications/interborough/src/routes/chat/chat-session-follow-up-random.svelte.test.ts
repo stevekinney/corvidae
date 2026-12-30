@@ -589,6 +589,13 @@ async function play(seed: number, script?: readonly string[]) {
     unstarted: bureau.unstarted,
     refusalShown: refusalAtRest || page.failure === REFUSAL,
     refused: bureau.refused,
+    // An alert about a send with no row left marked not sent. The agent's own failure stays.
+    strayAlert:
+      page.failure !== undefined &&
+      page.failure !== 'Failed' &&
+      !onPage.some((message) => message.metadata['_deliveryStatus'] === 'failed')
+        ? page.failure
+        : undefined,
     // A message crosses a reply at most once. Two messages may cross twice, each moving once: one
     // moves past the other when it is taken, and the other past it when it is. A message the
     // thread never took goes to the end once its run is over, so it is not held to this.
@@ -630,7 +637,8 @@ function wrongIn(result: Awaited<ReturnType<typeof play>>) {
     misplaced ||
     // A refusal the page could not check against the thread is shown.
     (result.refusalShown && !result.steps.some((step) => /^(next unread|fail read)/.test(step))) ||
-    result.flipped.length > 0
+    result.flipped.length > 0 ||
+    result.strayAlert !== undefined
     ? { lost, misplaced, ...result }
     : undefined;
 }

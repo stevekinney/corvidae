@@ -3475,7 +3475,7 @@
           emptyTitle={CHAT_COPY.emptyTranscript.title}
           {emptyDescription}
           {emptyPrompts}
-          streaming={session.streaming && !choosing}
+          streaming={(session.streaming || session.runDropped) && !choosing}
           trailingAskPending={!session.streaming && session.humanRequests.length > 0}
           lapsedApprovals={lapsedCalls}
           keepToolCallGroups
