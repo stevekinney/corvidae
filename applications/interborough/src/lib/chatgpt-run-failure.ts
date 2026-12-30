@@ -28,6 +28,7 @@ export function messageOfRunReason(reason: string): string {
   return reason;
 }
 
+/** The ChatGPT plan failure a run's reason names, or undefined when it names none. */
 export function chatgptRunFailure(reason: string | undefined): ChatgptRunFailure | undefined {
   const message = reason === undefined ? undefined : messageOfRunReason(reason);
   if (message === CHATGPT_RUN_FAILURE['usage-limit']) return 'usage-limit';
