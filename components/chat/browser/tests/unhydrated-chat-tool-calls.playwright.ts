@@ -208,14 +208,24 @@ async function readFromRun(page: Page): Promise<void> {
 }
 
 /**
- * Where the run's header starts, and where the rows are under it. The header's own height follows
- * its words, which change while a step runs: on a narrow transcript two lines become one and the
- * rows rise with it, as they did when the header was a button.
+ * The open run is still where it was read. The header's own height follows its words, which change
+ * while a step runs (two lines can become one), as when it was a button. That height is all that
+ * may move: the rows stay put on screen where the engine anchors the scroll below the header, and
+ * otherwise rise or fall with it under a header that stays put.
  */
-async function readingPlaces(page: Page) {
-  const { run, call, list } = await places(page);
-  const under = ([x, y, width, height]: number[]) => [x, y! - run[1]! - run[3]!, width, height];
-  return { header: run.slice(0, 3), call: under(call), list: under(list) };
+async function expectUnmoved(
+  page: Page,
+  before: Awaited<ReturnType<typeof places>>,
+  step: string,
+): Promise<void> {
+  const now = await places(page);
+  const grown = now.run[3]! - before.run[3]!;
+  const moved = now.call[1]! - before.call[1]!;
+  expect([0, grown], `${step}: rows moved ${moved}px, header grew ${grown}px`).toContain(moved);
+  const shifted = (box: number[], by: number) => [box[0], box[1]! + by, box[2], box[3]];
+  expect(now.call, step).toEqual(shifted(before.call, moved));
+  expect(now.list, step).toEqual(shifted(before.list, moved));
+  expect(now.run.slice(0, 3), step).toEqual(shifted(before.run, moved - grown).slice(0, 3));
 }
 
 for (const javaScriptEnabled of [false, true]) {
@@ -376,7 +386,7 @@ test.describe('through hydration', () => {
           expect(await places(page)).toEqual(opened);
         }
         await readFromRun(page);
-        const before = await readingPlaces(page);
+        const before = await places(page);
         const steps: [keyof Calls, ...string[]][] = [
           // The list's own tool again, which grows the open list.
           ['add', 'read-4', 'success', 'read_file'],
@@ -390,7 +400,7 @@ test.describe('through hydration', () => {
           for (const name of ['run', 'call', 'list'] as const) {
             await expectDrawn(fold(page, name).region, true, `${name} after ${step.join(' ')}`);
           }
-          expect(await readingPlaces(page), step.join(' ')).toEqual(before);
+          await expectUnmoved(page, before, step.join(' '));
         }
         if (hydratedFirst) {
           await expect(page.locator('.chat-tool-call-repeated-call')).toHaveCount(4);
