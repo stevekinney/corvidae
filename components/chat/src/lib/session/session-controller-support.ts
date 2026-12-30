@@ -263,6 +263,10 @@ export type ChatSessionControllerOptions = {
    * when the input will never be delivered, so its row leaves the transcript,
    * and `delivered` when the run already had it, so the row reads as sent.
    * Reject when the host could not say, and the row stays queued.
+   *
+   * Also asked when the person removes a follow-up that reads as not sent, since
+   * a send that failed may have arrived: on `delivered` the row stays, as sent;
+   * any other answer, or a rejection, removes it.
    */
   retractRunInput?: ChatSessionRetractRunInput;
   /**
@@ -339,6 +343,14 @@ export type ChatSessionController = {
    * controller is not holding are ignored.
    */
   markFollowUpsDelivered: (messageIds: Iterable<string>) => void;
+  /**
+   * The host read its thread and found these rows, shown as not sent, in it:
+   * `threadIds` is the thread's own order. Each of them still marked not sent
+   * reads as sent and moves to where the thread holds it, and the run's end does
+   * not resend it. No other row changes and none is removed, so a read can be
+   * applied beside anything this session alone holds.
+   */
+  markFollowUpsStored: (messageIds: Iterable<string>, threadIds: readonly string[]) => void;
   /**
    * Retires every outstanding token and aborts work in flight.
    *

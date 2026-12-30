@@ -364,6 +364,8 @@ export class ChatSessionState {
   #attachedRun = false;
   /** Every transcript replacement, so a delayed read cannot overwrite a newer live snapshot. */
   #historyGeneration = 0;
+  /** The rows this page has handed to a run as follow-ups. */
+  readonly #followUpIds = new Set<string>();
   /** A stale history read waits for the session to become idle, then gets one replacement read. */
   #historyRepairPending = false;
   #historyRepairQueued = false;
@@ -478,6 +480,7 @@ export class ChatSessionState {
       // same row is the same input.
       sendRunInput: async (conversationId, message, _attachments, { messageId }) => {
         if (options.closed?.() === true) throw new Error(CHAT_COPY.gone.title);
+        this.#followUpIds.add(messageId);
         const result = await sendContextInput(
           conversationId,
           { id: messageId, payload: inputPayload(message) },
@@ -521,6 +524,8 @@ export class ChatSessionState {
             this.#stampAnnouncedAssets();
             this.#dropSettledAnswerRows();
             this.#readAgainAfterRefusal();
+            // After the controller has said what the turn's end made of each follow-up.
+            queueMicrotask(() => this.#readForUnsentFollowUps());
             if (this.#historyRepairPending) this.#requestHistoryRepair();
           }
         },
@@ -558,7 +563,9 @@ export class ChatSessionState {
           if (
             refusal?.code === 'INVALID_INPUT' &&
             !refusal.resume &&
-            refusal.opener !== undefined
+            refusal.opener !== undefined &&
+            // Only a follow-up sent again: the thread may hold it without the page knowing.
+            this.#followUpIds.has(refusal.opener)
           ) {
             void this.#readAfterRepeatedStart(refusal.opener, failure);
             return;
@@ -588,7 +595,6 @@ export class ChatSessionState {
         if (this.#holdsAsAnswer(message)) return;
         // Waited for only when there is something to read, so that a send with nothing unsettled
         // reaches the controller as soon as it did.
-        if (this.#hasUnsettledFollowUp()) await this.#readWhatBecameOfFollowUps();
         if (options.closed?.() === true) throw new Error(CHAT_COPY.gone.title);
         const turn = adapter.sendMessage(messageWithAttachments(message, attachments), attachments);
         this.#activeTurn = turn.catch(() => undefined);
@@ -670,29 +676,38 @@ export class ChatSessionState {
     this.#restoreHistory(history, historyToken, historyGeneration);
   }
 
-  /** Whether a follow-up still reads as unsent or not sent, with no run being read. */
-  #hasUnsettledFollowUp(): boolean {
-    if (this.streaming) return false;
-    return this.conversation.ids.some((id) => {
-      const metadata = this.conversation.messages[id]?.metadata;
-      return (
-        metadata?.[FOLLOW_UP_METADATA_KEY] === true && metadata['_deliveryStatus'] !== undefined
-      );
-    });
-  }
-
   /**
-   * A follow-up still marked unsent may have been taken by a run the page stopped reading. The new
-   * turn's end would send it again, so the thread is asked first. A thread that cannot be read
-   * changes nothing here, and the new message is sent as it would have been.
+   * After a turn, asks the thread about the follow-ups that still read as not sent: the run may
+   * have taken one whose receipt was lost, or one sent while the page was not reading. Nothing
+   * waits on the answer. It only marks and places rows the thread holds, and an answer that comes
+   * after anything newer is dropped. A read that fails or never answers changes nothing; the next
+   * turn's end, or the next read of the thread, asks again.
    */
-  async #readWhatBecameOfFollowUps(): Promise<void> {
+  #readForUnsentFollowUps(): void {
+    const unsent = this.conversation.ids.filter(
+      (id) =>
+        this.#followUpIds.has(id) &&
+        this.conversation.messages[id]?.metadata['_deliveryStatus'] === 'failed',
+    );
+    if (unsent.length === 0 || this.#abort.signal.aborted) return;
     const historyToken = this.controller.captureHistoryToken();
     const historyGeneration = this.#historyGeneration;
-    const history = await this.#wiring
-      .history(this.sessionId, this.#abort.signal)
-      .catch(() => undefined);
-    if (history !== undefined) this.#restoreHistory(history, historyToken, historyGeneration);
+    void this.#wiring.history(this.sessionId, this.#abort.signal).then(
+      (history) => {
+        if (
+          history === undefined ||
+          this.#abort.signal.aborted ||
+          this.streaming ||
+          this.attaching ||
+          !this.controller.isHistoryTokenCurrent(historyToken) ||
+          this.#historyGeneration !== historyGeneration
+        )
+          return undefined;
+        this.controller.markFollowUpsStored(unsent, history.ids);
+        return undefined;
+      },
+      () => undefined,
+    );
   }
 
   /**

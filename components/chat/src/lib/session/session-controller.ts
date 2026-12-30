@@ -533,6 +533,9 @@ export function createChatSessionController(
     markFollowUpsDelivered: (messageIds) => {
       if (!lifecycle.disposed) followUps.delivered(messageIds);
     },
+    markFollowUpsStored: (messageIds, threadIds) => {
+      if (!lifecycle.disposed) followUps.stored(messageIds, threadIds);
+    },
     invalidate,
     dispose: () => {
       invalidate();

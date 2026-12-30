@@ -7,6 +7,32 @@ import type { ConversationHistory } from '../components/chat/conversation-model.
 import { getOwn } from '../utilities/get-own.ts';
 
 /**
+ * Moves each of `ids` to where the thread holds it: behind the nearest row on
+ * screen that precedes it in `threadIds`, or failing that ahead of the nearest
+ * one that follows it. Every other row keeps its place among the others.
+ */
+export function placeStoredRows(
+  history: ConversationHistory,
+  ids: readonly string[],
+  threadIds: readonly string[],
+): ConversationHistory {
+  let order = [...history.ids];
+  for (const id of ids.toSorted((a, b) => threadIds.indexOf(a) - threadIds.indexOf(b))) {
+    const at = threadIds.indexOf(id);
+    const rest = order.filter((other) => other !== id);
+    const preceding = threadIds.slice(0, at).findLast((other) => rest.includes(other));
+    const following = threadIds.slice(at + 1).find((other) => rest.includes(other));
+    if (preceding !== undefined) rest.splice(rest.indexOf(preceding) + 1, 0, id);
+    else if (following !== undefined) rest.splice(rest.indexOf(following), 0, id);
+    else continue;
+    order = rest;
+  }
+  return order.every((id, index) => id === history.ids[index])
+    ? history
+    : { ...history, ids: order };
+}
+
+/**
  * The history without the follow-ups that are still being sent or were not sent.
  * Those are this page's rows, not yet the host's, so nothing that stands for what
  * the host holds, such as a run's terminal history, may start from them.

@@ -117,7 +117,7 @@ export type Refusal = {
    * repeats it. Every other refusal is a failure to be told.
    */
   readonly busy: boolean;
-  /** The row a refused start was to open its turn with. */
+  /** The row a refused start was to open its turn with, unless an earlier start was admitted with it. */
   readonly opener?: string | undefined;
 };
 
@@ -1583,6 +1583,8 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     options.onHumanRequests?.(unansweredRequests());
   }
 
+  const admitted = new Set<string>();
+
   async function* untilAnswered(
     events: AsyncIterable<unknown>,
     sent: readonly ResumeEntry[],
@@ -1593,7 +1595,14 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       if (!answered) {
         answered = true;
         const refused = refusalOf(event, sent.length > 0);
-        if (refused !== undefined) refusal = refused.resume ? refused : { ...refused, opener };
+        if (refused !== undefined)
+          // A row a start of this page was admitted with is known to be in the thread, so a
+          // refusal of it says something else.
+          refusal =
+            refused.resume || (opener !== undefined && admitted.has(opener))
+              ? refused
+              : { ...refused, opener };
+        else if (opener !== undefined) admitted.add(opener);
         if (refused?.resume === true) refusedResume = true;
         // A refusal is the mount's answer to a start, but not to a resume: the entries it carried
         // are still owed, and what is still pending is read again before they are sent.

@@ -2960,3 +2960,36 @@ describe('what a reloaded thread says of its last run', () => {
     });
   });
 });
+
+describe('the row a refused start was to open its turn with (COR-3678)', () => {
+  const busy = () => stream([{ type: 'RUN_ERROR', code: 'INVALID_INPUT', message: 'No.' }]);
+
+  /** Starts the same turn once for each answer, and reads what each was refused with. */
+  async function startedTwice(answers: Response[]) {
+    const conversation = appendUserMessage(empty(), 'Refund it');
+    // Counted first: the mount takes each answer off the list as it gives it.
+    const starts = answers.length;
+    const stubbed = mount(answers);
+    const wiring = createChatRunWiring({
+      agentName: () => 'request-human-input',
+      fetch: stubbed.fetch,
+      conversation: () => conversation,
+    });
+    const openers: Array<string | undefined> = [];
+    for (let start = 0; start < starts; start += 1) {
+      await frames(wiring, conversation).catch(() => undefined);
+      openers.push(wiring.takeRefusal()?.opener);
+    }
+    return { openers, row: conversation.ids.at(-1) };
+  }
+
+  test('is named when no start has been admitted with it', async () => {
+    const { openers, row } = await startedTwice([busy()]);
+    expect(openers).toEqual([row]);
+  });
+
+  test('is not named once a start has been admitted with it, so the refusal is shown', async () => {
+    const { openers } = await startedTwice([stream([started(), finished()]), busy()]);
+    expect(openers).toEqual([undefined, undefined]);
+  });
+});

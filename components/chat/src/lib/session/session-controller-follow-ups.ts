@@ -10,7 +10,7 @@ import type { ConversationHistory, MessageInput } from '../components/chat/conve
 import type { ChatAttachment } from '../components/chat/input/chat-attachment.ts';
 import { getOwn } from '../utilities/get-own.ts';
 import type { SessionRunState } from './session-controller-history.ts';
-import { placeDeliveredFollowUps } from './session-controller-rows.ts';
+import { placeDeliveredFollowUps, placeStoredRows } from './session-controller-rows.ts';
 import {
   ownRowEnvironment,
   type ChatSessionControllerOptions,
@@ -377,6 +377,26 @@ export function createFollowUpQueue({
       if (placed !== current) update(placed);
     },
     /**
+     * The host's thread holds these rows, shown as not sent. Marks and places them,
+     * and nothing else (`ChatSessionController.markFollowUpsStored`).
+     */
+    stored(messageIds: Iterable<string>, threadIds: readonly string[]): void {
+      const held = new Set(threadIds);
+      let conversation = options.getConversation();
+      const found = [...messageIds].filter(
+        (id) =>
+          held.has(id) &&
+          getOwn(conversation.messages, id)?.metadata['_deliveryStatus'] === 'failed',
+      );
+      if (found.length === 0) return;
+      for (const id of found) {
+        const record = records.get(id);
+        if (record !== undefined && isLive(record)) record.state = 'delivered';
+        conversation = clearMessageDeliveryStatus(conversation, id);
+      }
+      update(placeStoredRows(conversation, found, threadIds));
+    },
+    /**
      * Takes back a follow-up the run has not taken. One the host still holds is
      * retracted through `retractRunInput`; one the host was never handed, or
      * whose run ended without taking it, is only dropped here. Either way its row
@@ -389,6 +409,8 @@ export function createFollowUpQueue({
       const record = records.get(messageId);
       if (record === undefined || record.state === 'delivered' || record.state === 'promoted')
         return Promise.reject(new Error('This follow-up was already sent'));
+      // Whether the person pressed Remove on a row that already read as not sent.
+      const readFailed = record.state === 'failed';
       record.removing ??= (async () => {
         try {
           // An acknowledgement in flight decides whether the host holds it.
@@ -397,6 +419,18 @@ export function createFollowUpQueue({
           if (settled === 'delivered') return;
           // A row the host marked as not in the thread is held nowhere else.
           const row = getOwn(options.getConversation().messages, record.id);
+          // A send that failed may have reached the host all the same. One that says the run
+          // has it is not removed: the row reads as sent. Any other answer, or none it can give,
+          // drops the row.
+          if (readFailed && settled === 'failed' && holdsUntilDelivered) {
+            const taken = await options
+              .retractRunInput?.(record.conversationId, { messageId: record.id })
+              .catch(() => undefined);
+            if (stateOf(record) !== 'failed') return;
+            if (taken === 'delivered') markDelivered(record);
+            else drop(record);
+            return;
+          }
           if (settled !== 'acknowledged' || row?.metadata['_deliveryStatus'] === 'failed') {
             drop(record);
             return;

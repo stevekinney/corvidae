@@ -4,7 +4,8 @@
  * the events after the page's cursor with no snapshot, or, for a cursor it no longer holds, the
  * thread as a snapshot. The session and its controller are real; the Bureau is a model of the
  * thread, so the page is judged against what the thread holds and never against what the
- * controller believes. A failure names its seed and the steps it took, which can be replayed by
+ * controller believes. After every step, each message sent is on the page, and each is in the thread
+ * once, on its way, or marked as not sent. A failure names its seed and the steps it took, which can be replayed by
  * name.
  */
 import { awakeTurns, waitUntil } from '@lostgradient/testing/wait-until';
@@ -60,8 +61,18 @@ class Bureau {
   took = false;
   /** Whether the next read of the thread fails. */
   unreadable = false;
+  /** Whether reads of the thread, or starts, wait to be answered. */
+  holdsReads = false;
+  holdsStarts = false;
+  /** Whether the answer to the next start is lost, its rows stored. */
+  losesStarts = false;
+  reads: ((ok: boolean) => void)[] = [];
+  starts: (() => void)[] = [];
   /** Starts refused for adding nothing. */
   refused = 0;
+
+  /** The signal of the request a stream answers. */
+  signal: AbortSignal | undefined;
 
   open(): Response {
     let opened: ReadableStreamDefaultController<Uint8Array> | undefined;
@@ -69,6 +80,16 @@ class Bureau {
       start: (controller) => {
         opened = controller;
         this.stream = controller;
+        // Giving the request up errors its body, as it does in a browser.
+        this.signal?.addEventListener(
+          'abort',
+          () => {
+            if (this.stream !== opened) return;
+            this.stream = undefined;
+            controller.error(new DOMException('Aborted', 'AbortError'));
+          },
+          { once: true },
+        );
       },
       // A page that stops reading loses the stream as it would to a drop.
       cancel: () => {
@@ -184,7 +205,15 @@ class Bureau {
   /** A start: the thread gains the rows it lacks, and the run of a resent message ends at once. */
   start(messages: Row[]): Response {
     const held = new Set(this.rows.map((row) => row.id));
-    const added = messages.filter((row) => !held.has(row.id));
+    // The page's copy of a call or a result the thread holds comes under its own row id.
+    const calls = (row: Row) => [
+      ...((row['toolCalls'] as { id: string }[] | undefined) ?? []).map((call) => call.id),
+      ...(typeof row['toolCallId'] === 'string' ? [`${row['toolCallId']}-result`] : []),
+    ];
+    const heldCalls = new Set(this.rows.flatMap(calls));
+    const added = messages.filter(
+      (row) => !held.has(row.id) && !calls(row).some((id) => heldCalls.has(id)),
+    );
     // What the Bureau refuses: a start that adds no message of the person's, last.
     if (added.at(-1)?.role !== 'user') {
       this.refused += 1;
@@ -229,37 +258,63 @@ async function play(seed: number, script?: readonly string[]) {
   const steps: string[] = [];
   restore = installFetchImplementation(async (_input, init) => {
     const body = typeof init?.body === 'string' ? init.body : '';
-    let admitted = true;
-    if (body.includes('bureau.contexts.input')) {
-      const text = /msg-\d+/.exec(body)![0];
-      const answer = Promise.withResolvers<boolean>();
-      bureau.receipts.push({ text, answer: answer.resolve });
-      admitted = await answer.promise;
+    const admitted = (result: unknown) => Response.json({ jsonrpc: '2.0', id: 1, result });
+    if (body.includes('bureau.contexts.retract')) {
+      const { params } = JSON.parse(body) as { params: { inputId: string } };
+      const taken = bureau.rows.some((row) => row.id === params.inputId);
+      bureau.held = bureau.held.filter((row) => row.id !== params.inputId);
+      return admitted({ outcome: taken ? 'delivered' : 'retracted' });
     }
-    if (!admitted) throw new TypeError('offline');
-    return Response.json({
-      jsonrpc: '2.0',
-      id: 1,
-      result: { outcome: 'admitted', receipt: { id: 'row', state: 'accepted' }, tasks: [] },
-    });
+    if (body.includes('bureau.contexts.input')) {
+      const sentText = /msg-\d+/.exec(body)![0];
+      const answer = Promise.withResolvers<boolean>();
+      bureau.receipts.push({ text: sentText, answer: answer.resolve });
+      if (!(await answer.promise)) throw new TypeError('offline');
+    }
+    return admitted({ outcome: 'admitted', receipt: { id: 'row', state: 'accepted' }, tasks: [] });
   });
   const page = new ChatSessionState({
     sessionId: THREAD,
     agentName: () => 'assistant',
     fetch: async (input, init) => {
       const url = String(input instanceof Request ? input.url : input);
-      if (url.endsWith('/messages') && bureau.unreadable) {
-        bureau.unreadable = false;
-        throw new TypeError('unreadable');
+      if (url.endsWith('/messages')) {
+        if (bureau.unreadable) {
+          bureau.unreadable = false;
+          throw new TypeError('unreadable');
+        }
+        // What the thread held when it was asked, however late the answer comes.
+        const messages = [...bureau.rows];
+        if (bureau.holdsReads) {
+          const answer = Promise.withResolvers<boolean>();
+          bureau.reads.push(answer.resolve);
+          if (!(await answer.promise)) throw new TypeError('unreadable');
+        }
+        return Response.json({ threadId: THREAD, messages });
       }
-      if (url.endsWith('/messages'))
-        return Response.json({ threadId: THREAD, messages: bureau.rows });
+      if (url.endsWith('/cancel')) {
+        if (bureau.going) bureau.end('error');
+        return sse(started, finished);
+      }
       if (init?.method === 'POST') {
         const body = typeof init.body === 'string' ? init.body : '';
+        if (bureau.holdsStarts) {
+          const answer = Promise.withResolvers<void>();
+          bureau.starts.push(answer.resolve);
+          await answer.promise;
+          // A request the page gave up before it got through never reached the Bureau.
+          if (init.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+        }
         if (bureau.going) return sse({ type: 'RUN_ERROR', code: 'THREAD_BUSY', message: 'Busy' });
-        return bureau.start((JSON.parse(body) as { messages: Row[] }).messages);
+        bureau.signal = init.signal ?? undefined;
+        const answered = bureau.start((JSON.parse(body) as { messages: Row[] }).messages);
+        if (!bureau.losesStarts) return answered;
+        // Stored by the Bureau, and the answer lost on the way back.
+        bureau.losesStarts = false;
+        throw new TypeError('lost');
       }
       if (!bureau.going) return sse({ type: 'RUN_ERROR', code: 'RUN_NOT_FOUND', message: 'None' });
+      bureau.signal = init?.signal ?? undefined;
       return bureau.rejoin(new Headers(init?.headers).get('Last-Event-ID'));
     },
   });
@@ -275,10 +330,8 @@ async function play(seed: number, script?: readonly string[]) {
   /** How often each pair of rows has changed places. */
   const flips = new Map<string, number>();
   let before: string[] = [];
-  const drawn = new Set<string>();
   const watch = () => {
     const now = rowsOnPage().map((message) => textOf(message.content));
-    for (const text of now) drawn.add(text);
     const common = before.filter((text) => now.includes(text));
     for (const [index, first] of common.entries())
       for (const second of common.slice(index + 1))
@@ -287,6 +340,38 @@ async function play(seed: number, script?: readonly string[]) {
           flips.set(pair, (flips.get(pair) ?? 0) + 1);
         }
     before = now;
+  };
+  /** Sent messages that have been removed, which nothing is owed for. */
+  const removed = new Set<string>();
+  /**
+   * Messages a Stop caught before their turn reached the thread. As on `main`, such a row stays
+   * unmarked until the next read of the thread takes it away, so the rules are not held to it.
+   */
+  const stoppedUnstarted = new Set<string>();
+  const stop = () => {
+    for (const message of rowsOnPage())
+      if (
+        message.metadata['_deliveryStatus'] === undefined &&
+        !bureau.rows.some((row) => row['content'] === message.content)
+      )
+        stoppedUnstarted.add(textOf(message.content));
+    return page.adapter.stopGenerating?.();
+  };
+  /** The first step after which one of the two rules did not hold. */
+  let broken: string | undefined;
+  const check = (earlier: readonly string[]) => {
+    const rows = rowsOnPage().filter((message) => textOf(message.content).startsWith('msg'));
+    for (const sentText of earlier) {
+      const shown = rows.filter((message) => message.content === sentText);
+      // A send waits for a rejoin under way before it draws its row.
+      if (removed.has(sentText) || stoppedUnstarted.has(sentText)) continue;
+      if (shown.length === 0 && page.attaching) continue;
+      const stored = bureau.rows.filter((row) => row['content'] === sentText).length;
+      const status: unknown = shown[0]?.metadata['_deliveryStatus'];
+      const onItsWay = status === 'sending' || page.streaming || page.attaching;
+      if (shown.length !== 1 || stored > 1 || (status === undefined && stored === 0 && !onItsWay))
+        broken ??= `after ${steps.join(', ')}: ${sentText} drawn ${shown.length}, stored ${stored}, ${String(status)}`;
+    }
   };
 
   void page.adapter.sendMessage({ role: 'user', content: 'Start' }, []).catch(() => undefined);
@@ -297,6 +382,7 @@ async function play(seed: number, script?: readonly string[]) {
   bureau.send(running);
   bureau.write({ type: 'STEP_STARTED', stepName: 'step-0' });
   await interleave(script === undefined ? next(6) : 3);
+  await waitUntil(() => page.streaming, { message: 'the run is read' });
 
   const sent: string[] = [];
   const answer = (receipt: Receipt, how: 'accepted' | 'lost' | 'offline') => {
@@ -314,8 +400,9 @@ async function play(seed: number, script?: readonly string[]) {
 
   for (let count = 0; count < (script?.length ?? 24); count += 1) {
     const choices: [string, () => unknown][] = [];
+    const followUps = sent.filter((sentText) => Number(sentText.slice(4)) < 5);
     if (
-      sent.filter((text) => text !== 'msg-9').length < 3 &&
+      followUps.length < 3 &&
       page.streaming &&
       !page.attaching &&
       page.adapter.sendRunInput !== undefined
@@ -323,21 +410,22 @@ async function play(seed: number, script?: readonly string[]) {
       choices.push([
         'send',
         () => {
-          const text = `msg-${sent.filter((sentText) => sentText !== 'msg-9').length}`;
+          const text = `msg-${followUps.length}`;
           sent.push(text);
           void page.adapter.sendRunInput!(THREAD, { role: 'user', content: text }, []).catch(
             () => undefined,
           );
         },
       ]);
-    // A new message after a run the page lost or saw fail has ended, before it has rejoined.
-    if (!sent.includes('msg-9') && !bureau.going && !page.streaming && !page.attaching) {
+    // New messages once no run is going: after one lost or failed, before any rejoin, and more
+    // than one while a read or a start is out.
+    const openers = sent.length - followUps.length;
+    if (openers < 3 && !bureau.going && !page.streaming && !page.attaching) {
       const sendNext = () => {
-        sent.push('msg-9');
+        const content = `msg-${9 - openers}`;
+        sent.push(content);
         // The composer's own send.
-        void page.adapter
-          .sendMessage({ role: 'user', content: 'msg-9' }, [])
-          .catch(() => undefined);
+        void page.adapter.sendMessage({ role: 'user', content }, []).catch(() => undefined);
       };
       choices.push(['next', sendNext]);
       // Written orders only: after a failed read, nothing need ever ask the thread again.
@@ -349,6 +437,37 @@ async function play(seed: number, script?: readonly string[]) {
             sendNext();
           },
         ]);
+    }
+    if (!bureau.holdsReads) choices.push(['hold reads', () => (bureau.holdsReads = true)]);
+    if (!bureau.holdsStarts) choices.push(['hold starts', () => (bureau.holdsStarts = true)]);
+    if (bureau.reads.length > 0) {
+      choices.push(['answer read', () => bureau.reads.shift()!(true)]);
+      choices.push(['fail read', () => bureau.reads.shift()!(false)]);
+    }
+    if (bureau.starts.length > 0) choices.push(['answer start', () => bureau.starts.shift()!()]);
+    if (page.streaming && !page.attaching) choices.push(['stop', stop]);
+    // Written orders only: what the person presses on a row.
+    if (script !== undefined) {
+      const rowOf = (content: string) =>
+        rowsOnPage().find((message) => message.content === content)!.id;
+      choices.push([
+        'retry Start',
+        () => page.adapter.retryMessage?.(rowOf('Start')).catch(() => undefined),
+      ]);
+      choices.push(['lose starts', () => (bureau.losesStarts = true)]);
+      choices.push([
+        'retry msg-9',
+        () => page.adapter.retryMessage?.(rowOf('msg-9')).catch(() => undefined),
+      ]);
+      choices.push([
+        'remove msg-0',
+        () => {
+          const id = rowOf('msg-0');
+          return page.adapter.removeRunInput?.(id).then(() => {
+            if (page.conversation.messages[id] === undefined) removed.add('msg-0');
+          });
+        },
+      ]);
     }
     for (const receipt of bureau.receipts)
       for (const how of ['accepted', 'lost', 'offline'] as const)
@@ -381,10 +500,12 @@ async function play(seed: number, script?: readonly string[]) {
         : choices.find(([name]) => name === written[0]);
     if (chosen === undefined) throw new Error(`Step ${count} cannot happen: ${script![count]}`);
     const turns = written === undefined ? next(6) : Number(written[1]);
+    const earlier = [...sent];
     steps.push(`${chosen[0]} ~${turns}`);
     void chosen[1]();
     await interleave(turns);
     watch();
+    check(earlier);
   }
 
   // What stands on the page before the settling read can put anything right.
@@ -399,7 +520,14 @@ async function play(seed: number, script?: readonly string[]) {
   // An error the person is shown before anything else puts the page right counts too.
   const refusalAtRest = page.failure === REFUSAL;
 
+  const threadAtRest = bureau.rows.map((row) => String(row['content']));
+
   // Everything settles: the receipts arrive, the run ends, and the page reads what it missed.
+  bureau.holdsReads = false;
+  bureau.holdsStarts = false;
+  for (const release of bureau.starts.splice(0)) release();
+  for (const release of bureau.reads.splice(0)) release(true);
+  await interleave(8);
   for (const receipt of Array.from(bureau.receipts)) answer(receipt, 'accepted');
   if (bureau.going) bureau.end('finished');
   steps.push('settle');
@@ -414,9 +542,10 @@ async function play(seed: number, script?: readonly string[]) {
   return {
     steps,
     atRest,
-    // A send refused before a row was drawn keeps its text in the composer, not on the page.
+    threadAtRest,
+    broken,
     sent: sent
-      .filter((text) => drawn.has(text) || inThread.includes(text))
+      .filter((text) => !removed.has(text) && !stoppedUnstarted.has(text))
       .map((text) => {
         const shown = onPage.filter((message) => message.content === text);
         return {
@@ -446,21 +575,36 @@ async function play(seed: number, script?: readonly string[]) {
   };
 }
 
+/** Openers count down from `msg-9`. */
+function isLaterOpener(text: string, than: string) {
+  const [later, earlier] = [Number(text.slice(4)), Number(than.slice(4))];
+  return later >= 5 && later < earlier;
+}
+
 /** What a played order left wrong on the page, judged against the thread. */
 function wrongIn(result: Awaited<ReturnType<typeof play>>) {
   const lost = result.sent.filter(
     (message) =>
       message.onPage !== 1 ||
       message.inThread > 1 ||
-      message.status !== (message.inThread === 1 ? undefined : 'failed'),
+      (message.status !== (message.inThread === 1 ? undefined : 'failed') &&
+        // As on `main`: a later start carries an opener that was not sent into the thread with
+        // it, still marked.
+        !(
+          message.status === 'failed' &&
+          Number(message.text.slice(4)) >= 5 &&
+          result.threadOrder.some(
+            (row) => row.startsWith('msg') && isLaterOpener(row, message.text),
+          )
+        )),
   );
   const misplaced =
     result.order.join() !== result.threadOrder.filter((text) => result.order.includes(text)).join();
-  return lost.length > 0 ||
+  return result.broken !== undefined ||
+    lost.length > 0 ||
     misplaced ||
-    // A thread that could not be read leaves the send to be refused, which is not shown.
-    (result.refused > 0 && !result.steps.some((step) => step.startsWith('next unread'))) ||
-    result.refusalShown ||
+    // A refusal the page could not check against the thread is shown.
+    (result.refusalShown && !result.steps.some((step) => /^(next unread|fail read)/.test(step))) ||
     result.flipped.length > 0
     ? { lost, misplaced, ...result }
     : undefined;
@@ -530,6 +674,55 @@ const FOUND: [string, string, string[]?][] = [
   ],
 ];
 
+/**
+ * A follow-up the run takes as the person stops it, its receipt lost: the read after the turn finds
+ * it in the thread. That read is held back.
+ */
+const READ_OUT = 'send ~3, lost msg-0 ~3, hold reads ~0, step ~0, stop ~5';
+const UNREAD = ['msg-0 failed', 'msg-9', 'msg-8'];
+
+/** Orders around a read of the thread, and what stands on the page before anything settles. */
+const AROUND_A_READ: [string, string, string[]][] = [
+  ['two new messages, the read never answering', `${READ_OUT}, next ~3, next ~3`, UNREAD],
+  [
+    'the read answered early',
+    `${READ_OUT}, answer read ~5, next ~3, next ~3`,
+    ['msg-0', 'msg-9', 'msg-8'],
+  ],
+  ['the read answered late', `${READ_OUT}, next ~3, next ~3, answer read ~5`, UNREAD],
+  ['the read failing', `${READ_OUT}, next ~3, next ~3, fail read ~5`, UNREAD],
+  [
+    'a follow-up the run never got, with two new messages before the read answers',
+    'send ~3, offline msg-0 ~3, hold reads ~0, stop ~5, next ~3, next ~3, answer read ~5',
+    UNREAD,
+  ],
+  [
+    'a new message while the read is out is on the page and sent at once',
+    'send ~3, accepted msg-0 ~3, drop ~3, step ~3, error ~3, hold reads ~0, next ~5',
+    ['msg-9', 'msg-0 failed'],
+  ],
+  [
+    'a rejoin while the read is out',
+    'send ~3, lost msg-0 ~3, drop ~3, step ~3, error ~3, hold reads ~0, rejoin by snapshot ~3',
+    ['msg-0 failed'],
+  ],
+  [
+    'a follow-up the run took without the page hearing of it reads as sent after a Stop',
+    'send ~3, lost msg-0 ~3, step ~0, stop ~5',
+    ['msg-0'],
+  ],
+  [
+    'Remove on a follow-up that says not sent but was taken keeps it, as sent',
+    'send ~3, lost msg-0 ~3, drop ~3, step ~3, remove msg-0 ~5',
+    ['msg-0'],
+  ],
+  [
+    'Remove on a follow-up the host never got takes it away',
+    'send ~3, offline msg-0 ~3, remove msg-0 ~5',
+    [],
+  ],
+];
+
 describe('messages sent during a run, in random orders with faults', () => {
   test.each(FOUND)(
     'end right: %s', // Rest parameters, so that a row without the third value is not handed `done` for it.
@@ -539,6 +732,24 @@ describe('messages sent during a run, in random orders with faults', () => {
       expect(wrongIn(result)).toBeUndefined();
     },
   );
+
+  test.each(AROUND_A_READ)('end right: %s', async (_name, script, atRest) => {
+    const result = await play(1, script.split(', '));
+    expect(result.atRest.filter((row) => row.startsWith('msg'))).toEqual(atRest);
+    expect(wrongIn(result)).toBeUndefined();
+  });
+
+  test('show the refusal of Retry on the message that opened a failed run', async () => {
+    const result = await play(1, ['error ~5', 'retry Start ~5']);
+    expect(result.refused).toBe(1);
+    expect(result.refusalShown).toBe(true);
+  });
+
+  test('show the refusal of Retry on a message that was no follow-up', async () => {
+    const result = await play(1, ['error ~5', 'lose starts ~0', 'next ~5', 'retry msg-9 ~5']);
+    expect(result.refused).toBe(1);
+    expect(result.refusalShown).toBe(true);
+  });
 
   test('are never lost or drawn twice, say whether they were sent, and keep the thread’s order', async () => {
     const failures: unknown[] = [];

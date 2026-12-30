@@ -322,6 +322,90 @@ describe('removing a queued follow-up', () => {
   });
 });
 
+describe('a follow-up whose send failed, though the host may have it (COR-3678)', () => {
+  /** A follow-up the send answered with an error, so its row reads as not sent. */
+  async function failedFollowUp(
+    retract?: (call: RetractCall) => Promise<ChatSessionRunInputRetraction>,
+  ) {
+    const acknowledgement = deferred();
+    const held = holdingHarness({
+      acknowledgement: acknowledgement.promise,
+      ...(retract === undefined ? {} : { retract }),
+    });
+    const { run, sent, id } = await held.sendFollowUp();
+    acknowledgement.reject(new TypeError('offline'));
+    await throwingRejectionOf(sent);
+    return { ...held, run, id };
+  }
+
+  test('reads as sent, where the thread holds it, once the host finds it there', async () => {
+    const { harness, run, id } = await failedFollowUp();
+    const [opener, ...rest] = harness.conversation().ids;
+    const after = rest.filter((other) => other !== id);
+
+    harness.controller.markFollowUpsStored([id], [opener!, id, ...after]);
+
+    expect(deliveryStatus(harness.conversation(), FOLLOW_UP)).toBeUndefined();
+    expect(harness.conversation().ids).toEqual([opener!, id, ...after]);
+    harness.releaseRun();
+    await run;
+    expect(harness.turns).toHaveLength(1);
+  });
+
+  test('changes nothing for a row the thread does not hold, and removes none', async () => {
+    const { harness, run, id } = await failedFollowUp();
+    const before = harness.conversation();
+
+    harness.controller.markFollowUpsStored([id], [before.ids[0]!]);
+
+    expect(harness.conversation()).toBe(before);
+    harness.releaseRun();
+    await run;
+  });
+
+  test('leaves a follow-up that is still on its way as it is', async () => {
+    const { harness, sendFollowUp } = holdingHarness();
+    const { run, sent, id } = await sendFollowUp();
+    await sent;
+    const before = harness.conversation();
+
+    harness.controller.markFollowUpsStored([id], [...before.ids]);
+
+    expect(harness.conversation()).toBe(before);
+    harness.releaseRun();
+    await run;
+  });
+
+  test('is kept, as sent, when Remove learns the run took it', async () => {
+    const { harness, retractions, run, id } = await failedFollowUp(async () => 'delivered');
+
+    await harness.controller.adapter.removeRunInput!(id);
+
+    expect(retractions).toHaveLength(1);
+    expect(deliveryStatus(harness.conversation(), FOLLOW_UP)).toBeUndefined();
+    expect(harness.rowNamed(FOLLOW_UP)?.id).toBe(id);
+    harness.releaseRun();
+    await run;
+  });
+
+  test('is removed when Remove learns the host never got it, or cannot ask', async () => {
+    for (const retract of [
+      async () => 'retracted' as const,
+      async (): Promise<never> => {
+        throw new TypeError('offline');
+      },
+    ]) {
+      const { harness, run, id } = await failedFollowUp(retract);
+
+      await harness.controller.adapter.removeRunInput!(id);
+
+      expect(harness.rowNamed(FOLLOW_UP)).toBeUndefined();
+      harness.releaseRun();
+      await run;
+    }
+  });
+});
+
 describe('countQueuedFollowUps', () => {
   test('counts the follow-ups that still read as queued, and none once the run took them', async () => {
     const { harness, sendFollowUp } = holdingHarness();
