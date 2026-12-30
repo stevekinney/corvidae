@@ -392,13 +392,11 @@ describe('what a session keeps of its tasks', () => {
     const engine = served.bureau.durableEngine()!;
     const list = engine.list.bind(engine);
     let refused = 0;
-    const listing = spyOn(engine, 'list').mockImplementation((async (
-      filter: Parameters<typeof list>[0],
-    ) => {
+    const listing = spyOn(engine, 'list').mockImplementation(async (filter) => {
       if (filter?.type !== MODEL_WORKFLOW_TYPE) return list(filter);
       refused += 1;
       throw new Error('The store is away.');
-    }) as typeof engine.list);
+    });
     served.world.runtime.moveTo(3 * DAY);
     await served.bureau.maintain();
     await served.bureau.maintain();

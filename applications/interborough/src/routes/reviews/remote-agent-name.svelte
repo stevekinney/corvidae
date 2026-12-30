@@ -34,10 +34,10 @@
     vertical-align: bottom;
   }
 
-  /* About 28 characters of the name. A longer one would take a line of its own and push the
-     decision out of a 900px window, and its tooltip has the rest. */
+  /* About 22 characters of the name, so a long one stays on the line of the words around it. Its
+     tooltip has the rest. */
   .ib-remote-agent-name[data-reachable] {
-    max-inline-size: min(100%, 21rem);
+    max-inline-size: min(100%, 18rem);
   }
 
   .ib-remote-agent-name__words {

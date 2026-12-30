@@ -11,10 +11,11 @@
   min-inline-size: 0;
 }
 
-/* ListDetail fills the height it is given and scrolls each pane, so the frame gives it one. The
- * inbox uses the page's review measure, with no border or radius around the frame. */
+/* ListDetail fills the height it is given and scrolls each pane, so the frame gives it one, tall
+ * enough that a source line of three rows leaves an approval's buttons in a 900px window. The inbox
+ * uses the page's review measure, with no border or radius around the frame. */
 .ib-reviews__frame {
-  block-size: max(28rem, calc(100dvh - 16rem));
+  block-size: max(28rem, calc(100dvh - 15rem));
   min-inline-size: 0;
   overflow: hidden;
 }

@@ -1886,9 +1886,14 @@ test('/reviews says which remote agent asked, after the rest, and links the chat
       // Each caller's row, side by side: a long name takes the ellipsis inside its own.
       await page.goto('/reviews');
       await expect(rowOf(page, remote)).toBeVisible();
-      for (const names of await page.locator('.ib-review-row__from').all()) {
-        const over = await names.evaluate((facts) => facts.scrollWidth - facts.clientWidth);
-        expect(over).toBeLessThanOrEqual(0);
+      const names = page.locator('.ib-review-row__from .ib-remote-agent-name');
+      await expect(names).toHaveCount(4);
+      for (const name of await names.all()) {
+        const over = await name.evaluate((words) => {
+          const room = words.closest('.ib-review-row__from')!.getBoundingClientRect();
+          return words.getBoundingClientRect().right - room.right;
+        });
+        expect(over).toBeLessThanOrEqual(1);
       }
       await captureForDesignReview(page, {
         route: '/reviews',
