@@ -33,6 +33,10 @@ Hover-and-focus triggered rich preview card for non-interactive contextual conte
 - The trigger needs a short accessible description — use tooltip.
 - The information is needed only inside the card; touch has no hover, so the trigger's own destination must show it too.
 
+## Unhydrated pages
+
+On a page that is never hydrated, only the trigger is shown; the card is not in the server HTML. It previews what its trigger links to, and opens on hover or focus, which needs a script. The same information is at the link.
+
 ## Props
 
 <!-- generated:props:start -->

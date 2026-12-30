@@ -28,5 +28,17 @@ export default packageSuiteConfiguration({
       grep: /moves no closed or open|selects no text/u,
       use: { ...devices['Desktop Safari'] },
     },
+    {
+      name: 'firefox-menus',
+      testMatch: '**/unhydrated-menus.playwright.ts',
+      grepInvert: /design review captures/u,
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit-menus',
+      testMatch: '**/unhydrated-menus.playwright.ts',
+      grepInvert: /design review captures/u,
+      use: { ...devices['Desktop Safari'] },
+    },
   ],
 });

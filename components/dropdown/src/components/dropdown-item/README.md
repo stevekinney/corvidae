@@ -8,6 +8,8 @@ Selectable item within a dropdown menu, supporting icons, labels, and keyboard n
 
 A disabled item that cannot say why on its own takes `disabledReason`: the item draws the reason as a second line under its label, in the disabled colour at the extra-small size, so it never reads louder than the label, starting where the label's text starts, past a leading icon, and names it as its description (`aria-describedby`), while its name stays the label. It is drawn at every width, so a phone reads it without a hover, which a `title` never gives. An enabled item ignores it.
 
+On a page that is never hydrated, an enabled item is a Tab stop, a disabled one is not, and only an item with an `href` does anything ([without a script](../dropdown/README.md#without-a-script)).
+
 ## Props
 
 <!-- generated:props:start -->
