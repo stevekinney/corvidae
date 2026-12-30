@@ -78,7 +78,7 @@ describe('AC1: the section', () => {
     const page = await open();
     const said = page.text(page.section);
     expect(said).toContain(
-      "Programs you paired on Interborough's computer. Interborough doesn't send them work yet.",
+      "Programs you paired on Interborough's computer. One gets work only from an agent that is set up to use it.",
     );
     expect(said).not.toContain('connect a worker above');
     expect(said).toContain('No Worker paired');
@@ -278,7 +278,9 @@ describe('whether a paired Worker is connected', () => {
       enrolled({ presence: { ...presence, connections: [...presence.connections] } }),
     ]);
     expect(said(page, FIRST)).toEqual({ words, tone });
-    expect(page.text(page.section)).toContain("Interborough doesn't send them work yet.");
+    expect(page.text(page.section)).toContain(
+      "Programs you paired on Interborough's computer. One gets work only from an agent that is set up to use it.",
+    );
   });
 
   test('seen before: when that was', async () => {
@@ -529,7 +531,7 @@ describe('a paired Worker that is running', () => {
       ['removed, since the host restarted', enrolled({ state: 'revoked' }), []],
     ] as const)('%s', async (_name, record, sessions) => {
       const page = await alone([record], [...sessions], '?tab=deployments');
-      expect(page.text(emptyState(page))).toContain('All work runs inside Interborough');
+      expect(page.text(emptyState(page))).toContain('No other workers connected');
       expect(page.view.queryByTestId('workers-summary')).toBeNull();
       for (const name of ['Resume', 'Drain'])
         expect(within(card()!).getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(
@@ -1709,7 +1711,7 @@ describe('AC13: the Weft workers', () => {
     await settle();
     const empty = emptyState(page);
     expect(page.text(empty)).toStartWith(
-      'All work runs inside Interborough Connect a worker to run it elsewhere.',
+      'No other workers connected Work runs inside Interborough, unless an agent is set up to use a paired Worker.',
     );
     expect(page.text(document.body)).not.toContain('No workers connected');
     expect(page.text(empty)).not.toContain('You can also pair one');
@@ -1718,7 +1720,7 @@ describe('AC13: the Weft workers', () => {
     ]);
     expect(empty.querySelector('[data-list-empty]')).toBeNull();
     expect(page.text(page.section)).toContain(
-      "Programs you paired on Interborough's computer. Interborough doesn't send them work yet.",
+      "Programs you paired on Interborough's computer. One gets work only from an agent that is set up to use it.",
     );
   });
 });
@@ -1746,7 +1748,7 @@ describe('a page with no Workers at all', () => {
     const empty = emptyState(page);
     expect(empty.dataset['state']).toBe('empty');
     expect(page.text(empty)).toContain(
-      "Work runs inside Interborough. Connect a worker to run it elsewhere. You can also pair one on Interborough's computer, but Interborough doesn't send it work yet.",
+      "Work runs inside Interborough. Connect a worker to run it elsewhere. You can also pair one on Interborough's computer, for an agent that is set up to use it.",
     );
     expect(secondaryButtons(page, empty)).toEqual([
       expect.stringContaining('How to connect a worker'),
@@ -1795,9 +1797,9 @@ describe('a page with no Workers at all', () => {
     host.refuse('list', 500);
     const page = new Page(clock, WorkersRoute);
     await settle();
-    expect(
-      page.view.getAllByRole('heading', { name: 'All work runs inside Interborough' }),
-    ).toHaveLength(1);
+    expect(page.view.getAllByRole('heading', { name: 'No other workers connected' })).toHaveLength(
+      1,
+    );
     expect(page.text(document.body)).not.toContain('No workers connected');
     expect(emptyState(page).querySelector('[data-list-empty]')).toBeNull();
     expect(page.text(page.section)).toContain("Couldn't load paired Workers.");
