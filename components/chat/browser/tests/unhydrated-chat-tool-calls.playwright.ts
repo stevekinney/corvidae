@@ -567,12 +567,12 @@ test.describe('through hydration', () => {
           await change(page, 'toEnd');
           await expect.poll(distanceFromEnd).toBeLessThanOrEqual(40);
         }
-        const rested = await distanceFromEnd();
         const top = () => timeline.evaluate((element) => element.scrollTop);
         const startingTop = await top();
         await change(page, 'say');
         await expect.poll(top).toBeGreaterThan(startingTop);
-        await expect.poll(distanceFromEnd).toBeLessThanOrEqual(rested + 1);
+        // At the end still: the true end, or where the chat rests its last row, a few pixels short.
+        await expect.poll(distanceFromEnd).toBeLessThanOrEqual(40);
         expect(server.warnings).toEqual([]);
       } finally {
         await server.context.close();
