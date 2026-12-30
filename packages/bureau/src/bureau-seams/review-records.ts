@@ -20,6 +20,7 @@ import type {
   ReviewStatus,
   SessionPendingReview,
 } from '../bureau-types/reviews';
+import { waitingTasksOf } from '../a2a-continuation';
 import {
   type ApprovedCallAudit,
   approvalGrantsOf,
@@ -75,8 +76,20 @@ import { CHILD_APPROVAL_ID_PREFIX } from '../child-approvals';
 import { startedByField, type RunStarter } from '../run-starter';
 import { isChatOrigin } from '../task-origin';
 
-/** How many stored sessions one page of the sweep reads. */
-const STORED_SESSIONS_PAGE = 100;
+/** The tool approvals a session holds that ran out by `expiryNow`, by review id. */
+function lapsedApprovalsOf(
+  metadata: Readonly<Record<string, JSONValue>>,
+  expiryNow: number,
+): Array<[string, PendingToolApproval]> {
+  const waiting = metadata['pendingApprovalOverrides'];
+  if (!isJsonObject(waiting)) return [];
+  return Object.entries(waiting).flatMap(([id, held]) => {
+    if (!isJsonObject(held)) return [];
+    const approval = held as unknown as PendingToolApproval;
+    const expiresAt = approval.approvalBinding?.expiresAt;
+    return expiresAt === undefined || expiresAt > expiryNow ? [] : [[id, approval]];
+  });
+}
 
 /** The callables review records reads from elsewhere in `constructBureau`. */
 export interface ReviewRecordsPeers {
@@ -84,7 +97,7 @@ export interface ReviewRecordsPeers {
   readonly a2aTaskOf: (runId: string) => Promise<string | undefined>;
   /** Tells the Bureau that an A2A task may be owed the run that continues it. */
   readonly continueTask: (contextId: string, taskId: string) => void;
-  /** Looks at the A2A tasks a stored session says are owed a run, whoever left them so. */
+  /** Looks at the A2A tasks a stored session says wait for a run, whoever left them so. */
   readonly takeUpOwedTasks: (session: Pick<AgentSession, 'id' | 'metadata'>) => void;
   /** Records the expiry of an A2A task's approval in its session, with the intent to go on. */
   readonly persistTaskApprovalExpiry: (
@@ -1415,43 +1428,42 @@ export function createReviewRecords<D extends AgentDefinitions>(
   async function sweepStoredTasks(now: number, expiryNow: number): Promise<number> {
     const { sessionStore } = runtime;
     if (sessionStore === undefined) return 0;
+    // Judged by what the summary index keeps of each session, so no other session is opened. Listed
+    // at once: what settles here leaves the listing, and a second page would pass over some.
+    const sessions = await sessionStore.list({
+      limit: Number.MAX_SAFE_INTEGER,
+      matches: ({ metadata }) =>
+        waitingTasksOf(metadata).size > 0 || lapsedApprovalsOf(metadata, expiryNow).length > 0,
+    });
     let sweptCount = 0;
-    for (let offset = 0; ; offset += STORED_SESSIONS_PAGE) {
-      const page = await sessionStore.list({ limit: STORED_SESSIONS_PAGE, offset });
-      for (const session of page) {
-        peers.takeUpOwedTasks(session);
-        const waiting = session.metadata['pendingApprovalOverrides'];
-        if (!isJsonObject(waiting)) continue;
-        if (!core.agentCatalog.find(session.agentName, { includeDisabled: true })) continue;
-        for (const [id, held] of Object.entries(waiting)) {
-          const approval = held as unknown as PendingToolApproval;
-          const expiresAt = approval.approvalBinding?.expiresAt;
-          if (expiresAt === undefined || expiresAt > expiryNow) continue;
-          // Decided here: settled in its own time, unless what it came to could not be saved.
-          const settling = resolvedReviewIds.has(id) && !reviewResolutionCleanupPending.has(id);
-          if (settling || resolvingReviewIds.has(id) || invalidApprovalReviewIds.has(id)) continue;
-          const runId = reviewRunId(id);
-          if (runId === undefined || (await peers.a2aTaskOf(runId)) === undefined) continue;
-          const requestedAt = approvalRequestedAt.get(id) ?? core.savedAsks.askedAt(session);
-          const rounds = session.metadata['pendingApprovalRounds'];
-          const round = isJsonObject(rounds) ? getOwn(rounds, id) : undefined;
-          const expired = await expireReview({
-            kind: 'tool-approval',
-            id,
-            runId,
-            sessionId: session.id,
-            agentName: session.agentName,
-            approval,
-            requestedAt,
-            ageMilliseconds: now - requestedAt,
-            status: 'expired',
-            round: typeof round === 'number' ? round : 0,
-          });
-          if (expired) sweptCount += 1;
-        }
+    for (const session of sessions) {
+      peers.takeUpOwedTasks(session);
+      if (!core.agentCatalog.find(session.agentName, { includeDisabled: true })) continue;
+      for (const [id, approval] of lapsedApprovalsOf(session.metadata, expiryNow)) {
+        // Decided here: settled in its own time, unless what it came to could not be saved.
+        const settling = resolvedReviewIds.has(id) && !reviewResolutionCleanupPending.has(id);
+        if (settling || resolvingReviewIds.has(id) || invalidApprovalReviewIds.has(id)) continue;
+        const runId = reviewRunId(id);
+        if (runId === undefined || (await peers.a2aTaskOf(runId)) === undefined) continue;
+        const requestedAt = approvalRequestedAt.get(id) ?? core.savedAsks.askedAt(session);
+        const rounds = session.metadata['pendingApprovalRounds'];
+        const round = isJsonObject(rounds) ? getOwn(rounds, id) : undefined;
+        const expired = await expireReview({
+          kind: 'tool-approval',
+          id,
+          runId,
+          sessionId: session.id,
+          agentName: session.agentName,
+          approval,
+          requestedAt,
+          ageMilliseconds: now - requestedAt,
+          status: 'expired',
+          round: typeof round === 'number' ? round : 0,
+        });
+        if (expired) sweptCount += 1;
       }
-      if (page.length < STORED_SESSIONS_PAGE) return sweptCount;
     }
+    return sweptCount;
   }
 
   /**

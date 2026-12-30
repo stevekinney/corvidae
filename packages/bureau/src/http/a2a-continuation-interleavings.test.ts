@@ -3,10 +3,11 @@
  * its next run starts: another answer, a stopped host, a refused start, a message sent again. Each
  * test holds that moment open, so the order it is about is the order it runs in.
  */
-import type { GenerateFunction } from '@lostgradient/operative';
+import { createAgentSession, type GenerateFunction } from '@lostgradient/operative';
 import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
+import { createConversationHistory } from 'conversationalist';
 
 import { MODEL_WORKFLOW_TYPE } from '../model-workflow.ts';
 import {
@@ -37,6 +38,7 @@ import {
   type Seen,
   settle,
   stateOf,
+  statesOf,
   stoppingStore,
   TASK_CONTINUATIONS_METADATA_KEY,
   taskIn,
@@ -276,6 +278,138 @@ describe('a host that stops while another is open', () => {
 
     expect(textOf(await taskIn(other, id, COMPLETED))).toBe('It ended as success.');
     expect(await runsOf(other, contextId)).toHaveLength(2);
+  });
+});
+
+/** Whether a write saves the record of a run that goes on with the task `id`. */
+const savesNextRecord = (id: string) => (written: string) =>
+  written.includes('bureau-task:v1:') &&
+  written.includes(`"a2aTask":"${id}"`) &&
+  !written.includes(`"taskId":"${id}"`);
+
+/** Whether a write saves the workflow of a run other than `id` as being in `status`. */
+const savesNextWorkflow = (id: string, status: string) => (written: string) =>
+  written
+    .split('\n')
+    .some((line) => /^wf:[^: ]+ /.test(line) && line.includes(status) && !line.includes(id));
+
+describe('a host that stops while it starts the run that goes on', () => {
+  for (const [saved, matches] of [
+    ['its record', savesNextRecord],
+    ['its workflow', (id: string) => savesNextWorkflow(id, 'pending')],
+  ] as const) {
+    for (const other of ['another that is open', 'one that opens later'] as const) {
+      it(`with only ${saved} saved leaves the start to ${other}`, async () => {
+        const store = stoppingStore();
+        const seen: Seen = [];
+        const first = await openServed({ storage: store.storage, generate: chargesThenReports() });
+        const { id, contextId, review } = await heldTask(first);
+        const next = () => nextHost(store.shared, { generate: chargesThenReports(seen) }, 0);
+        const open = other === 'another that is open' ? await next() : undefined;
+        const stopped = store.leaveAfter(matches(id));
+        await settle(first, review, 'approved');
+        await stopped;
+        expect(first.world.charges).toEqual([4242]);
+
+        const host = open ?? (await nextHost(store.shared, { generate: chargesThenReports(seen) }));
+        const read = await host.follow('SubscribeToTask', { id });
+        host.world.runtime.moveTo(60_000);
+        await host.bureau.maintain();
+
+        expect(textOf(await taskIn(host, id, COMPLETED))).toBe('It ended as success.');
+        await waitUntil(() => statesOf(read).includes(COMPLETED), {
+          message: 'the end to be read',
+        });
+        expect(statesOf(read).filter((state) => state !== WORKING)).toEqual([COMPLETED]);
+        expect(seen).toHaveLength(1);
+        expect(host.world.charges).toEqual([]);
+        expect(await runsOf(host, contextId)).toHaveLength(2);
+      });
+    }
+  }
+
+  it('with the start recorded and its workflow not launched leaves it to one that is open', async () => {
+    const store = stoppingStore();
+    const seen: Seen = [];
+    const first = await openServed({ storage: store.storage, generate: chargesThenReports() });
+    const { id, contextId, review } = await heldTask(first);
+    const other = await nextHost(store.shared, { generate: chargesThenReports(seen) }, 0);
+    const launch = store.hold(savesNextWorkflow(id, 'running'));
+    await settle(first, review, 'approved');
+    await launch.reached;
+    await untilKept('started', first, contextId, id);
+    store.leave();
+    await other.bureau.maintain();
+    await quietFor(100);
+    expect(await stateOf(other, id)).toBe(WORKING);
+    expect(seen).toEqual([]);
+
+    other.world.runtime.moveTo(60_000);
+    await other.bureau.maintain();
+    expect(textOf(await taskIn(other, id, COMPLETED))).toBe('It ended as success.');
+    expect(seen).toHaveLength(1);
+    expect(await runsOf(other, contextId)).toHaveLength(2);
+  });
+});
+
+describe('two hosts whose clocks differ', () => {
+  for (const decision of ['approved', 'denied'] as const) {
+    it(`refuse an approval ${decision} on one after it expired on the other`, async () => {
+      const store = stoppingStore();
+      const seen: Seen = [];
+      const generate = chargesThenReports(seen);
+      const first = await openServed({
+        storage: store.storage,
+        generate,
+        bureauOptions: manual,
+      });
+      const { id, contextId, review } = await heldTask(first);
+      const ahead = await nextHost(store.shared, { generate, bureauOptions: manual }, 0);
+      ahead.world.runtime.moveTo(DAY + 60_000);
+      await ahead.bureau.maintain();
+      await taskIn(ahead, id, COMPLETED);
+      expect(first.bureau.reviews.list().map((waiting) => waiting.id)).toEqual([review]);
+
+      const refused = await throwingRejectionOf(settle(first, review, decision));
+      expect(refused).toThrow(`Review with id "${review}" is already resolved`);
+      expect(first.world.charges).toEqual([]);
+      expect(JSON.stringify(seen)).toContain(EXPIRED);
+      expect(seen).toHaveLength(1);
+      expect(await runsOf(first, contextId)).toHaveLength(2);
+
+      await first.bureau.maintain();
+      const session = await first.bureau.internals.sessionStore!.load(contextId);
+      expect(session!.metadata['approvalResolutionStartedIds'] ?? []).toEqual([]);
+    });
+  }
+});
+
+describe('the pass over the stored sessions', () => {
+  it('opens none but those with an approval that ran out or a task that waits for its run', async () => {
+    const store = stoppingStore();
+    const first = await openServed({ storage: store.storage, generate: chargesThenReports() });
+    const held = await heldTask(first);
+    const { sessionStore } = first.bureau.internals;
+    for (let index = 0; index < 20; index += 1) {
+      const conversationHistory = createConversationHistory();
+      await sessionStore!.save(
+        createAgentSession({ agentName: 'payer', id: `chat-${index}`, conversationHistory }),
+      );
+    }
+    // A body's key holds the session's id, each character as its four-digit code.
+    const chats = Array.from('chat-', (letter) =>
+      letter.charCodeAt(0).toString(16).padStart(4, '0'),
+    );
+    const read = spyOn(store.shared, 'get');
+    cleanups.push(() => read.mockRestore());
+    const opened = () => read.mock.calls.filter(([key]) => key.includes(chats.join('')));
+    await sessionStore!.load('chat-0');
+    expect(opened()).toHaveLength(1);
+
+    await first.bureau.maintain();
+    await expire(first);
+    await taskIn(first, held.id, COMPLETED);
+    expect(opened()).toHaveLength(1);
   });
 });
 
