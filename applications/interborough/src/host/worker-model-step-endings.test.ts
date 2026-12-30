@@ -8,6 +8,8 @@ import type { GenerateContext } from '@lostgradient/operative';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { KEYS, type RemoteWorker } from '@lostgradient/weft';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import {
   barrier,
@@ -137,11 +139,18 @@ function saying(context: GenerateContext, words: string): GenerateContext {
 }
 
 /** Starts the host again, whose periodic work the test then drives in place of the old one's. */
-const again = (world: Ticking): Promise<unknown> =>
+const again = (world: Ticking, whileClosed?: () => Promise<void>): Promise<unknown> =>
   withTicks(async () => {
-    await world.restart();
+    await world.restart(undefined, whileClosed);
     return world;
   });
+
+/** Gives a closed host another secret to sign with, so it can prove no step that was sent before. */
+const newSecret = (world: Ticking): Promise<void> =>
+  writeFile(
+    join(world.home, 'secrets', 'delegation-secret'),
+    `${crypto.randomUUID()}${crypto.randomUUID()}`,
+  );
 
 /** The last question a Worker was sent. What the agent remembers may follow it. */
 const lastWords = (call: Call): string =>
@@ -167,12 +176,13 @@ async function answersAnother(world: Ticking, own: Peer, calls: readonly Call[])
 
 /**
  * A run whose task is queued and was never taken: its Worker leaves as it takes it. The host stops
- * then, runs `whileStopping`, and starts again.
+ * then, runs `whileStopping`, closes, runs `whileClosed`, and starts again.
  */
 async function queuedOver(
   world: Ticking,
   own: Peer,
   whileStopping?: (run: string) => Promise<unknown>,
+  whileClosed?: (run: string) => Promise<void>,
 ): Promise<string> {
   const claim = world.seams.hold('guarded', 'pairing:');
   cleanups.push(claim.release);
@@ -183,7 +193,7 @@ async function queuedOver(
   // From here the host is stopping, as `close` begins.
   world.steps().stop();
   await whileStopping?.(run);
-  const restarted = again(world);
+  const restarted = again(world, async () => whileClosed?.(run));
   claim.release();
   worker[Symbol.dispose]();
   await restarted;
@@ -332,6 +342,75 @@ describe('a run that is over costs nothing more', () => {
     await answersAnother(world, own, calls);
     expect(calls).toHaveLength(1);
     expect(await stepOf(world, run)).toMatchObject({ status: 'cancelled' });
+  });
+
+  test('which the host it stops at leaves to the next start', async () => {
+    const world = await opened();
+    const own = await pairedAt(world);
+    const run = await queuedOver(world, own, async (id) => {
+      await world.host().bureau.tasks.cancel(id);
+      // The step is told that something changed, and it had time to look.
+      world.steps().changed();
+      await quietFor(100);
+      expect(await stepOf(world, id)).toMatchObject({ status: 'running' });
+    });
+    await waitUntil(
+      async () => {
+        const step = await stepOf(world, run);
+        return step?.status === 'cancelled';
+      },
+      { message: 'the next start to end the step' },
+    );
+  });
+
+  test('canceled as its host stops, whose secret is another one at the next start', async () => {
+    const world = await opened();
+    const own = await pairedAt(world);
+    const run = await queuedOver(
+      world,
+      own,
+      (id) => world.host().bureau.tasks.cancel(id),
+      () => newSecret(world),
+    );
+    const { calls } = await connected(world, own);
+    await answersAnother(world, own, calls);
+    expect(calls).toHaveLength(1);
+    expect(await stepOf(world, run)).toMatchObject({ status: 'cancelled' });
+  });
+
+  test('gone while its host was closed, whose secret is another one at the next start', async () => {
+    const storage = new SharedStorage();
+    const world = await opened({ storage });
+    const own = await pairedAt(world);
+    const run = await queuedOver(world, own, undefined, async (id) => {
+      await newSecret(world);
+      await storage.delete(KEYS.workflow(id));
+    });
+    const { calls } = await connected(world, own);
+    await answersAnother(world, own, calls);
+    expect(calls).toHaveLength(1);
+    expect(await stepOf(world, run)).toBeNull();
+  });
+
+  test('canceled at A as the claim it makes for B’s step is about to be written', async () => {
+    const { a, b, own, calls, claim, run } = await queuedAtB();
+    // A has read that the run goes on. B is closed, so nothing ends its step before the write.
+    let entered = false;
+    void claim.entered.then(() => (entered = true));
+    await waitUntil(
+      () => {
+        a.tick(60_000);
+        return entered;
+      },
+      { message: 'A to claim the task' },
+    );
+    await b.host().close();
+    await a.host().bureau.tasks.cancel(run);
+    expect(await stepOf(a, run)).toMatchObject({ status: 'running' });
+    claim.release();
+    await answersAnother(a, own, calls);
+    expect(calls).toHaveLength(1);
+    expect(await stepOf(a, run)).toMatchObject({ status: 'cancelled' });
   });
 
   /** A run at B whose task is queued for a Worker that is at A and takes no work yet. */

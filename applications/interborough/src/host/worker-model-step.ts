@@ -263,19 +263,25 @@ function signed(key: string, dispatcher: string, id: string, input: ModelInput):
   return `model-run:started-${dispatcher}-${signature}`;
 }
 
+type StoredStep = {
+  readonly id: string;
+  readonly input?: unknown;
+  readonly tags?: readonly string[] | undefined;
+};
+
+/** The input of a `model` workflow whose ID is that of the step it names, or `undefined`. */
+function namedStep(state: StoredStep): ModelInput | undefined {
+  const { success, data } = modelInput.safeParse(state.input);
+  return success && state.id === modelWorkflowId(data.run, data.step) ? data : undefined;
+}
+
 /** The input of a `model` workflow and the dispatcher that started it, or `undefined` without proof. */
 function provenStep(
   key: string,
-  state: {
-    readonly id: string;
-    readonly input?: unknown;
-    readonly tags?: readonly string[] | undefined;
-  },
+  state: StoredStep,
 ): { readonly dispatcher: string; readonly input: ModelInput } | undefined {
-  const parsed = modelInput.safeParse(state.input);
-  if (!parsed.success) return undefined;
-  const input = parsed.data;
-  if (state.id !== modelWorkflowId(input.run, input.step)) return undefined;
+  const input = namedStep(state);
+  if (input === undefined) return undefined;
   for (const tag of state.tags ?? []) {
     const [, dispatcher] = SIGNED.exec(tag) ?? [];
     if (dispatcher === undefined) continue;
@@ -478,9 +484,10 @@ export function createWorkerModelSteps() {
   let stopping = false;
 
   /**
-   * The rule: a `model` workflow a dispatcher started lasts as long as its run goes on. Answers what
-   * must still hold in a write that acts for the step, and `undefined` once nobody waits for it. Then
-   * it is canceled, its task is offered to nobody, and it is removed when its run is gone.
+   * The rule: a `model` workflow lasts as long as the run it names goes on. Answers what must still
+   * hold in a write that acts for the step, and `undefined` once nobody waits for it. Then it is
+   * canceled, its task is offered to nobody, and it is removed when its run is gone. Whether a
+   * dispatcher sent it matters only to whoever takes its answer over ({@link same}).
    */
   async function wanted(
     host: WorkerModelStepHost,
@@ -489,11 +496,13 @@ export function createWorkerModelSteps() {
     const { engine, storage } = host;
     const step = await storedWorkflow(storage, workflowId);
     if (step === undefined) return undefined;
-    const proven = provenStep(host.signingKey, step);
-    // Started by hand on a one-person install: whoever did that has no run that could end.
-    if (proven === undefined) return [];
-    const run = await storedWorkflow(storage, proven.input.run);
-    const gone = run === undefined || (await host.chatIsGone(proven.input.run));
+    const named = namedStep(step);
+    if (named === undefined) return [];
+    const run = await storedWorkflow(storage, named.run);
+    // Started by hand on a one-person install, for a run that never was. A dispatcher's tag says that
+    // there was one, also when the secret it was signed with has changed since.
+    if (run === undefined && step.tags?.some((tag) => SIGNED.test(tag)) !== true) return [];
+    const gone = run === undefined || (await host.chatIsGone(named.run));
     if (!step.over && !gone && !run.over) return [step.unchanged, run.unchanged];
     if (!step.over) await engine.cancel(workflowId);
     // The engine's cancel reaches only the tasks this host knows of.
@@ -652,7 +661,7 @@ export function createWorkerModelSteps() {
   async function endWithStep(host: WorkerModelStepHost, workflowId: string): Promise<void> {
     try {
       const step = await storedWorkflow(host.storage, workflowId);
-      if (step === undefined || step.over || !provenStep(host.signingKey, step)) return;
+      if (step === undefined || step.over || namedStep(step) === undefined) return;
       await host.engine.cancel(workflowId);
       await wanted(host, workflowId);
     } catch {
