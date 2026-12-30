@@ -1200,8 +1200,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
         ...(found.inChat === true ? { inChat: true } : {}),
       };
     };
-    // What is stored of the review comes first; one nobody decided in time reads as expired.
-    if (!core.auditTrailInstance) return (await recorded()) ?? lapsedApprovalOf(id);
+    if (!core.auditTrailInstance) return recorded();
 
     const runId = reviewRunId(id);
     if (!runId) return undefined;
@@ -1222,12 +1221,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
       // match found in iteration order IS the chronologically-last one.
       match = record;
     }
-    if (!match) return (await recorded()) ?? lapsedApprovalOf(id);
-    // An approval gated again is recorded as superseded, and its next round may have run out.
-    if (reviewStatusFromAuditType(match.type) === 'superseded') {
-      const lapsed = await lapsedApprovalOf(id);
-      if (lapsed !== undefined) return lapsed;
-    }
+    if (!match) return recorded();
 
     // A record written before `round` existed has none at runtime, whatever the type says.
     const reviewDetail = (match.detail as Record<string, unknown>)['review'] as PendingReview;
@@ -1480,6 +1474,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
     prepareHumanWaitDelivery,
     resolveAnyReview,
     getReview,
+    lapsedApprovalOf,
     sweepExpiredReviews,
   };
 }

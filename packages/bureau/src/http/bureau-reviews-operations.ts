@@ -113,6 +113,8 @@ export type BureauReviewsOperationHost = {
   readonly approvals?: BureauInternals['approvals'];
   /** How a run began, which a review of one a person did not begin carries as `caller`. */
   readonly runStarter?: BureauInternals['runStarter'];
+  /** What `bureau.reviews.get` answers of an approval whose deadline passed with nobody deciding it. */
+  readonly lapsedApprovalOf?: BureauInternals['lapsedApprovalOf'];
   /** Whether a run is a chat's, which `caller` says. */
   readonly isChatRun?: (runId: string) => Promise<boolean>;
   /** What the workspace's directory says of an owner, whose name a decided review is shown with. */
@@ -1338,6 +1340,20 @@ export const reviewsListOperation = defineOperation<
   },
 });
 
+/**
+ * The review `id` as `bureau.reviews.get` answers it. An approval nobody decided reads as expired
+ * from its deadline, before the maintenance pass that records it; whatever is recorded comes first,
+ * apart from the end of an earlier round of the same approval.
+ */
+async function readReview(
+  host: BureauReviewsOperationHost,
+  id: string,
+): Promise<(PendingReview & ReviewResolutionFields) | undefined> {
+  const kept = await host.reviews.get(id);
+  if (kept !== undefined && kept.status !== 'superseded') return kept;
+  return (await host.lapsedApprovalOf?.(id)) ?? kept;
+}
+
 export const reviewsGetOperation = defineOperation<
   z.ZodObject<{ id: z.ZodString }>,
   typeof bureauReviewSchema,
@@ -1349,7 +1365,7 @@ export const reviewsGetOperation = defineOperation<
   mcpExposable: true,
   summary: 'Read one review by id',
   description:
-    'Returns a review of one of the caller’s own runs, pending or resolved where the Bureau persists resolutions; a caller holding `bureau.reviews:read` reads any owner’s. Another owner’s review answers as a missing id does.',
+    'Returns a review of one of the caller’s own runs, pending or resolved where the Bureau persists resolutions; a caller holding `bureau.reviews:read` reads any owner’s. Another owner’s review answers as a missing id does. An approval that nobody decides by its deadline reads as `expired` from that moment.',
   destructive: false,
   tags: ['Reviews'],
   inputSchema: z.object({
@@ -1362,7 +1378,7 @@ export const reviewsGetOperation = defineOperation<
   transports,
   unknownKeyPolicy,
   invoke: async ({ input, host, principal }) => {
-    const review = await host.reviews.get(input.id);
+    const review = await readReview(host, input.id);
     if (
       review === undefined ||
       !(await mayReadReview(host, principal, review)) ||

@@ -26,8 +26,9 @@ import {
 } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
-import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
+import { expect, goOffline, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
+import { EXPIRING_APPROVAL_AGENT } from './regeneration-proof-agent.ts';
 import { sampleCatalogModels } from './sample-catalog.ts';
 import {
   approveReview,
@@ -1856,6 +1857,75 @@ for (const [settled, settle] of [
     }
   });
 }
+
+test.describe('an open approval whose time runs out', () => {
+  /** An approval that waits for 20 real seconds, open in Reviews beside one that goes on waiting. */
+  async function openExpiring(page: Page, request: APIRequestContext, chats: string[]) {
+    const kept = newThreadId('reviews-kept');
+    const ending = newThreadId('reviews-ending');
+    chats.push(kept, ending);
+    await runToEnd(request, 'demo:tool-runner', kept, 'Refund order-1001');
+    const other = await waitingReviewOf(request, kept);
+    await runToEnd(request, EXPIRING_APPROVAL_AGENT, ending, 'Prove the expiry');
+    const review = await waitingReviewOf(request, ending);
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await page.goto(inboxAt(review));
+    await expect(paneOf(page).getByRole('button', { name: 'Deny', exact: true })).toBeVisible();
+    return { other, review };
+  }
+  const statusOf = async (request: APIRequestContext, id: string) => {
+    const read = (await bureauCall(request, 'bureau.reviews.get', { id })) as { status: string };
+    return read.status;
+  };
+
+  test('says when it expired, as the Bureau does', async ({ page, request }) => {
+    const chats: string[] = [];
+    try {
+      const { other, review } = await openExpiring(page, request, chats);
+      const gone = page.getByTestId('review-gone');
+      await expect(gone).toContainText(
+        /It expired at \d+:\d\d\s[AP]M \S+, so you don’t need to do/,
+      );
+      expect(await statusOf(request, review.id)).toBe('expired');
+      await expect(rowOf(page, other)).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/reviews',
+        state: 'expired-while-open',
+        source: '31-reviews.spec.ts',
+      });
+    } finally {
+      await deleteChats(chats);
+    }
+  });
+
+  test('does not say so of one answered elsewhere while the page is offline', async ({
+    context,
+    page,
+    pageErrors,
+    request,
+  }) => {
+    const chats: string[] = [];
+    try {
+      const { other, review } = await openExpiring(page, request, chats);
+      const gone = page.getByTestId('review-gone');
+      await goOffline(context, pageErrors);
+      await bureauCall(request, 'bureau.reviews.resolve', { id: review.id, decision: 'deny' });
+      await expect(gone).toContainText('It was answered or canceled, or it expired');
+      await captureForDesignReview(page, {
+        route: '/reviews',
+        state: 'answered-while-offline',
+        source: '31-reviews.spec.ts',
+      });
+      await context.setOffline(false);
+      await expect(rowOf(page, review)).toHaveCount(0);
+      await expect(rowOf(page, other)).toBeVisible();
+      await expect(gone).not.toContainText('It expired at');
+    } finally {
+      await context.setOffline(false);
+      await deleteChats(chats);
+    }
+  });
+});
 
 test.describe('the count in the navigation', () => {
   test('is what is waiting across both services, and follows it with no reload', async ({

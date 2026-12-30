@@ -29970,7 +29970,7 @@
       }
     },
     {
-      "description": "Returns a review of one of the caller’s own runs, pending or resolved where the Bureau persists resolutions; a caller holding `bureau.reviews:read` reads any owner’s. Another owner’s review answers as a missing id does.",
+      "description": "Returns a review of one of the caller’s own runs, pending or resolved where the Bureau persists resolutions; a caller holding `bureau.reviews:read` reads any owner’s. Another owner’s review answers as a missing id does. An approval that nobody decides by its deadline reads as `expired` from that moment.",
       "errors": [
         {
           "$ref": "#/components/errors/Unauthorized"

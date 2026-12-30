@@ -425,6 +425,12 @@ export interface BureauInternals {
   runStarter(runId: string): Promise<RunStarter | undefined>;
 
   /**
+   * The approval `id` read as expired when nobody decided it by its deadline and no maintenance pass
+   * has recorded that yet, which `bureau.reviews.get` answers with; `undefined` for any other id.
+   */
+  lapsedApprovalOf(id: string): Promise<(PendingReview & ReviewResolutionFields) | undefined>;
+
+  /**
    * COR-1731 — what this Bureau is holding right now: the recovery outcome, the lifecycle, the
    * live-frame and event-feed subscriber counts, each definition watcher's last scan, the model
    * catalog revision, and the running, aborting, and pending-review counts. Synchronous: it reads

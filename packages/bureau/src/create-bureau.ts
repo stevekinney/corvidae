@@ -2915,6 +2915,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     prepareHumanWaitDelivery,
     resolveAnyReview,
     getReview,
+    lapsedApprovalOf,
     sweepExpiredReviews,
   } = createReviewRecords<D>(core, peers);
   const {
@@ -5800,6 +5801,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         const { startedBy } = await approvalRunOf(runId);
         return startedBy;
       },
+      lapsedApprovalOf,
       reviewPolicy: options.reviewPolicy,
       // COR-3184: a review the execution engine holds carries no reviewed provenance of Weft's, so
       // it reads as an ordinary one, which the review policy alone governs.

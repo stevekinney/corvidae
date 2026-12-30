@@ -437,6 +437,7 @@ export type BureauHandlerSource = Pick<
     | 'hasExplicitId'
     | 'approvals'
     | 'runStarter'
+    | 'lapsedApprovalOf'
     | 'reviewPolicy'
     | 'reviewedProvenance'
     | 'reviewedRunState'
@@ -1484,6 +1485,7 @@ export function buildBureauHandlerHost(
       : { reviewPolicy: bureau.internals.reviewPolicy }),
     ...(bureau.internals.approvals === undefined ? {} : { approvals: bureau.internals.approvals }),
     runStarter: (runId) => bureau.internals.runStarter(runId),
+    lapsedApprovalOf: (id) => bureau.internals.lapsedApprovalOf(id),
     isChatRun: async (runId) => {
       const record = await bureau.internals.taskRegistry.record(runId);
       return isChatOrigin(record?.origin);

@@ -404,6 +404,31 @@ describe('a call an A2A caller’s task waits on', () => {
     expect(model.requests).toHaveLength(asked);
   });
 
+  test('reads as expired in Reviews from its deadline, the same before and after the Bureau records it', async () => {
+    const { runtime, start } = await createHome();
+    const host = await start();
+    const key = await issueKey(host);
+    const { reviewId } = await askOverA2A(host, key.secret);
+    const read = async (id = reviewId, caller?: Caller) => {
+      const answered = await rpc(host, '/bureau/jsonrpc', 'bureau.reviews.get', { id }, caller);
+      return answered.result ?? answered.error?.data?.httpStatus;
+    };
+    const waiting = await read();
+    expect(waiting.status).toBe('pending');
+
+    runtime.moveTo(24 * HOUR + 1_000);
+    const before = await read();
+    expect(await read(reviewId, key.secret)).toBe(404);
+    await host.bureau.maintain();
+    const after = await read();
+
+    for (const review of [before, after]) {
+      expect(review.status).toBe('expired');
+      expect(review.approval.action.expiresAt).toBe(waiting.approval.action.expiresAt);
+    }
+    expect(before.resolution.decidedAt).toBe(Date.parse(waiting.approval.action.expiresAt));
+  });
+
   test('gives its agent the note of a denial once the caller writes again', async () => {
     const { start } = await createHome();
     const host = await start();
