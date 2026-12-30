@@ -98,7 +98,7 @@ interface Served {
   /** Lets the held run begin: the stream says it started and finishes. */
   readonly start: () => void;
   /** Fails the held run before it began: the host refuses it, or with `'network'` does not answer at all. */
-  readonly fail: (kind?: 'refused' | 'network') => void;
+  readonly fail: (kind?: 'refused' | 'network' | 'busy') => void;
   /** Lets the next run begin again, after a failure. */
   readonly recover: () => void;
   readonly runs: () => number;
@@ -147,7 +147,7 @@ function serve(
       if (failing === 'refused') return new Response('down', { status: 503 });
       if (failing === 'busy')
         return new Response(
-          frame({ type: 'RUN_ERROR', code: 'THREAD_BUSY', message: 'The thread is busy.' }),
+          `data: ${JSON.stringify({ type: 'RUN_ERROR', code: 'THREAD_BUSY', message: 'The thread is busy.' })}\n\n`,
           { headers: { 'content-type': 'text/event-stream' } },
         );
       return new Response(
