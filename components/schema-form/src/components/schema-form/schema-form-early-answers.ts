@@ -200,7 +200,6 @@ export function readEarlyAnswers(form: Element | null): EarlyAnswers {
   );
   const text = focused?.value;
   const unfinished = focused?.validity.badInput ? focused : undefined;
-  const unannounced = unfinished && !changed(unfinished) ? unfinished : undefined;
   return {
     // Unfinished, it is drawn empty for as long as it stays so: drawing anything clears it.
     typing: (id) => {
@@ -210,8 +209,6 @@ export function readEarlyAnswers(form: Element | null): EarlyAnswers {
     enter: () => {
       focused = undefined;
       enter();
-      // The form hears that the field holds something unfinished, and will not send without it.
-      if (unannounced) announce(unannounced, 'input');
     },
     settle: () => {
       restoreCursor();

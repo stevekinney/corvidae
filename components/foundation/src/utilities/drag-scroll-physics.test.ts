@@ -147,6 +147,8 @@ describe('reachableSnapPositions', () => {
   test.each([
     ['one slide in view', [0, 300, 600, 900], 300, 300, [0, 300, 600]],
     ['two in view', [0, 150, 300, 450, 600], 300, 300, [0, 150, 300, 450, 600]],
+    ['two in view with a gap', [0, 320, 640, 960], 0, 620, [0, 320, 640]],
+    ['one in view with a gap', [0, 620, 1240], 0, 600, [0, 620]],
     ['a slide wider than the view', [0, 500, 1000, 1500], 500, 300, [0, 500, 1000]],
     ['right to left', [-600, -300, 0], 0, 300, [-300, 0]],
     ['no snap positions', [], 0, 300, []],

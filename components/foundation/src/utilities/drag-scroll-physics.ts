@@ -43,8 +43,9 @@ export function project(current: number, velocity: number, friction: number): nu
 }
 
 /**
- * Where a released drag may come to rest: a snap position within one view of the one it began at,
- * or next to it. One slide, or one view with several in view.
+ * Where a released drag may come to rest: at most one view of slides from the one it began at, which
+ * is one slide with one in view. The count comes from the spacing, so a gap between slides does not
+ * make two in view one short.
  */
 export function reachableSnapPositions(
   snapPositions: readonly number[],
@@ -55,11 +56,9 @@ export function reachableSnapPositions(
   if (from === null) return [];
   const ordered = [...snapPositions].sort((first, second) => first - second);
   const start = ordered.indexOf(from);
-  return ordered.filter(
-    // A pixel over, since a slide and its view are measured in rounded pixels.
-    (position, index) =>
-      Math.abs(index - start) <= 1 || Math.abs(position - from) <= snapportSize + 1,
-  );
+  const spacing = Math.abs((ordered[start + 1] ?? ordered[start - 1] ?? from) - from);
+  const reach = spacing === 0 ? 1 : Math.max(1, Math.round(snapportSize / spacing));
+  return ordered.slice(Math.max(0, start - reach), start + reach + 1);
 }
 
 /**

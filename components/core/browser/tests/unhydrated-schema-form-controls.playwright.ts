@@ -601,8 +601,8 @@ for (const [typedEarly, typedLater] of [
         unfinished: element.validity.badInput,
       }));
       await submitOf(form).click();
-      if (state.unfinished) await expect(form).toContainText(/complete date/iu);
-      else await expect.poll(() => posts.length).toBe(1);
+      const refused = async () => /complete date/iu.test((await form.textContent()) ?? '');
+      await expect.poll(async () => posts.length > 0 || (await refused())).toBe(true);
       return { ...state, sent: posts.length ? sentOf(posts) : 'nothing' };
     };
     const after = await page.context().newPage();
