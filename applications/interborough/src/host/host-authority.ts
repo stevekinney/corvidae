@@ -7,6 +7,7 @@ import {
 } from '@lostgradient/backchannel';
 import {
   ANONYMOUS_LOCAL_OWNER,
+  approvalChangesOf,
   authorizeWorkspaceClass,
   BUREAU_SCOPES,
   withWorkspaceMembership,
@@ -183,7 +184,7 @@ export async function createHostAuthority(
     },
     async mutation(request, input) {
       const parsed = parseHostMutationInput(input);
-      const resolveIdentity = async () => {
+      const resolveCaller = async () => {
         const context = await authenticate(request);
         if (
           context instanceof Response ||
@@ -191,11 +192,19 @@ export async function createHostAuthority(
           !authorizeWorkspaceClass('administrator-shared', context.principal).allowed
         )
           return undefined;
-        return context.principal.workspace;
+        return context.principal;
       };
-      const identity = await resolveIdentity();
-      if (identity === undefined) throw new HostMutationError('forbidden');
-      return createHostMutationContext(identity, parsed, resolveIdentity);
+      const caller = await resolveCaller();
+      if (caller?.workspace === undefined) throw new HostMutationError('forbidden');
+      return createHostMutationContext(
+        caller.workspace,
+        parsed,
+        async () => {
+          const current = await resolveCaller();
+          return current?.workspace;
+        },
+        approvalChangesOf(caller),
+      );
     },
     release: (request, classification, response) =>
       guardWorkspaceResponse(

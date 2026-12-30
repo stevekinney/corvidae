@@ -31,6 +31,7 @@ import type {
   BureauAgentCatalog,
 } from '../agent-catalog';
 import type { AgentFileDefinitionInput } from '../agent-file';
+import type { ApprovalChanges } from '../approval-loosening';
 import type { RunCreationReceipt, RunCreationReceiptLocation } from '../command-ledger';
 import type {
   DurableEventHistoryPageOptions,
@@ -117,6 +118,11 @@ export interface StartTaskOptions {
 export interface TryAgentOptions {
   /** The principal that owns the context: who may follow up on it and delete it. */
   readonly principal?: string;
+  /**
+   * Which changes to approvals the definition may make: `stricter` refuses one looser than its
+   * tools' defaults with an `ApprovalLooseningError`. Omitted, any.
+   */
+  readonly approvalChanges?: ApprovalChanges | undefined;
   /** How the first task is started, as {@link StartTaskOptions.startedBy}. */
   readonly startedBy?: RunStarter | undefined;
   /** The request context of the first task, as {@link StartTaskOptions.requestContext}. */
