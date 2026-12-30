@@ -1,7 +1,9 @@
 /**
  * Builds an MCP App's page into one self-contained HTML document (COR-910): the script and the
  * styles are inline, so the document needs no origin to load from and runs under the deny-all
- * content security policy a host gives a `ui://` resource. The digest names the exact bytes.
+ * content security policy a host gives a `ui://` resource. The digest names the exact bytes. The
+ * document is made by Velveteen's `buildInlinePage` (COR-3658); this module supplies what is the
+ * host's own, where `svelte` and Cinder come from and the compiler.
  *
  * The build compiles Svelte the way the application build does (`sveltePlugin` with `injectCss`,
  * the same compiler options), so a panel can be a Svelte component that renders Cinder through
@@ -17,6 +19,7 @@
  * (COR-2217).
  */
 import { createIncrementalHash, sha256HexSync } from '@lostgradient/cryptography';
+import { buildInlinePage } from '@lostgradient/velveteen/build/inline-page';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -40,21 +43,6 @@ export const HOST_PANEL_PACKAGES: readonly string[] = ['svelte', '@lostgradient/
 
 /** The export conditions a panel build resolves, in the order a package's `exports` is read. */
 const PANEL_CONDITIONS: readonly string[] = ['svelte', 'browser', 'import', 'module', 'default'];
-
-/** Escape what would end the inline script early. */
-function inlineScript(code: string): string {
-  return code.replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--');
-}
-
-/** Escape what would end the inline styles early. */
-function inlineStyle(css: string): string {
-  return css.replaceAll('</style', '<\\/style');
-}
-
-/** Escape text placed in an element, so a title cannot open a tag. */
-function escapeText(text: string): string {
-  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
-}
 
 /** Compute the contract's digest of `html`. */
 export function digestOf(html: string): string {
@@ -465,43 +453,13 @@ export type PanelPageBuilder = (request: PanelBuildRequest) => Promise<BuiltPane
 export async function buildPanelPage(
   options: PanelBuildRequest,
 ): Promise<BuiltPanel & { readonly inputs: readonly string[] }> {
-  const result = await Bun.build({
-    entrypoints: [fileURLToPath(options.entry)],
-    target: 'browser',
-    format: 'esm',
-    minify: true,
-    metafile: true,
-    conditions: ['browser', 'svelte'],
-    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
-    plugins: [
-      hostPanelPackages(options.dependencies ?? HOST_DEPENDENCIES),
-      await sveltePanelPlugin(options.dependencies ?? HOST_DEPENDENCIES),
-    ],
+  const dependencies = options.dependencies ?? HOST_DEPENDENCIES;
+  return await buildInlinePage({
+    entry: fileURLToPath(options.entry),
+    title: options.title,
+    styles: options.styles,
+    plugins: [hostPanelPackages(dependencies), await sveltePanelPlugin(dependencies)],
   });
-  if (!result.success) {
-    throw new AggregateError(result.logs, `The ${options.title} page did not build`);
-  }
-  const scripts = result.outputs.filter((output) => output.kind === 'entry-point');
-  const stylesheets = result.outputs.filter((output) => output.path.endsWith('.css'));
-  const others = result.outputs.filter(
-    (output) => !scripts.includes(output) && !stylesheets.includes(output),
-  );
-  if (scripts.length !== 1 || others.length > 0) {
-    // One document cannot carry a chunk, a file or an image beside its script.
-    throw new AggregateError(
-      result.logs,
-      `The ${options.title} page did not build into one script: it produced ${result.outputs
-        .map((output) => `${output.kind} ${output.path}`)
-        .join(', ')}`,
-    );
-  }
-  const script = await scripts[0]!.text();
-  const builtStyles = await Promise.all(stylesheets.map((output) => output.text()));
-  const styles = [...builtStyles, options.styles].filter((css) => css !== '').join('\n');
-  const html = `<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeText(options.title)}</title><style>${inlineStyle(styles)}</style><div id="root"></div><script type="module">${inlineScript(script)}</script>`;
-  // The metafile names inputs relative to the working directory the build ran in.
-  const inputs = Object.keys(result.metafile?.inputs ?? {}).map((path) => resolvePath(path));
-  return { html, contentDigest: digestOf(html), inputs };
 }
 
 /**
@@ -516,9 +474,7 @@ export function panelBuildCodeDigest(): string {
   const parts: readonly unknown[] = [
     PANEL_CONDITIONS,
     HOST_PANEL_PACKAGES,
-    inlineScript,
-    inlineStyle,
-    escapeText,
+    buildInlinePage,
     digestOf,
     exportTarget,
     exportEntry,

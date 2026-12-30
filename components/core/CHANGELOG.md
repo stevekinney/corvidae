@@ -2,6 +2,8 @@
 
 ## 0.45.0
 
+- A linked `GridList.Item` accepts `current`, which marks the one card being viewed: it puts `aria-current` on the card's link and draws an accent outline, with no checkbox. A card that is also selected has a thicker outline.
+- A highlighted `GridList.Item` keeps its accent bar in forced colors, where the bar disappeared.
 - A `SchemaForm` with `action` or `method` sends the validated value on the first submit. A click, or Enter in Chromium and WebKit, sent nothing, and the next submit sent an empty value. A submit listener on the form no longer sees the unvalidated submit.
 - On a page with no script, every `Carousel` slide can be scrolled to, with the row's scrollbar showing until mount, and a slide scrolled to before hydration stays current.
 - Breaking: a `SegmentedControl` tab `Segment` is a link to the panel its `controls` names, no longer a `button`, so it opens the panel with no script. Hide the other panels with `hidden="until-found"` and select one on `beforematch`, as the README shows.
