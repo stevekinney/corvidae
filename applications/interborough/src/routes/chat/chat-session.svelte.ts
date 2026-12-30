@@ -576,6 +576,9 @@ export class ChatSessionState {
         // it, once, and not as a row of the resume, which the mount never reads.
         await this.#repeatOwedResume();
         if (this.#holdsAsAnswer(message)) return;
+        // Waited for only when there is something to read, so that a send with nothing unsettled
+        // reaches the controller as soon as it did.
+        if (this.#hasUnsettledFollowUp()) await this.#readWhatBecameOfFollowUps();
         if (options.closed?.() === true) throw new Error(CHAT_COPY.gone.title);
         const turn = adapter.sendMessage(messageWithAttachments(message, attachments), attachments);
         this.#activeTurn = turn.catch(() => undefined);
@@ -639,6 +642,31 @@ export class ChatSessionState {
     // transcript before admitting the new turn so an old action-required row cannot keep the
     // controller's ordinary pending-approval gate closed.
     if (!(await this.refresh())) throw new Error(CHAT_COPY.answersNotApplied);
+  }
+
+  /** Whether a follow-up still reads as unsent or not sent, with no run being read. */
+  #hasUnsettledFollowUp(): boolean {
+    if (this.streaming) return false;
+    return this.conversation.ids.some((id) => {
+      const metadata = this.conversation.messages[id]?.metadata;
+      return (
+        metadata?.[FOLLOW_UP_METADATA_KEY] === true && metadata['_deliveryStatus'] !== undefined
+      );
+    });
+  }
+
+  /**
+   * A follow-up still marked unsent may have been taken by a run the page stopped reading. The new
+   * turn's end would send it again, so the thread is asked first. A thread that cannot be read
+   * changes nothing here, and the new message is sent as it would have been.
+   */
+  async #readWhatBecameOfFollowUps(): Promise<void> {
+    const historyToken = this.controller.captureHistoryToken();
+    const historyGeneration = this.#historyGeneration;
+    const history = await this.#wiring
+      .history(this.sessionId, this.#abort.signal)
+      .catch(() => undefined);
+    if (history !== undefined) this.#restoreHistory(history, historyToken, historyGeneration);
   }
 
   /**
@@ -1337,6 +1365,11 @@ export class ChatSessionState {
     streamingSnapshot: boolean,
     runOver = false,
   ): void {
+    // A rejoin from a cursor answers with the page's own rows: nothing here is the Bureau's word.
+    if (restored === this.conversation) {
+      this.restore(restored);
+      return;
+    }
     // The thread holds an input only once a step has taken it, so a follow-up a read of the thread
     // shows was taken, though the page may have missed the event that said so: it is not sent
     // again. A snapshot on a live stream is not such a read; its own events say what was taken.

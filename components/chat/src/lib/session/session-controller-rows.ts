@@ -1,6 +1,24 @@
-import { isFollowUpMessage, isStreamingMessage } from '../components/chat/builders.ts';
+import {
+  isFollowUpMessage,
+  isStreamingMessage,
+  removeMessage,
+} from '../components/chat/builders.ts';
 import type { ConversationHistory } from '../components/chat/conversation-model.ts';
 import { getOwn } from '../utilities/get-own.ts';
+
+/**
+ * The history without the follow-ups that are still being sent or were not sent.
+ * Those are this page's rows, not yet the host's, so nothing that stands for what
+ * the host holds, such as a run's terminal history, may start from them.
+ */
+export function withoutUnconfirmedFollowUps(history: ConversationHistory): ConversationHistory {
+  return history.ids.reduce((current, id) => {
+    const message = getOwn(current.messages, id);
+    return isFollowUpMessage(message) && message?.metadata['_deliveryStatus'] !== undefined
+      ? removeMessage(current, id)
+      : current;
+  }, history);
+}
 
 /**
  * Renames one row in place, keeping its position.

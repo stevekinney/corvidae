@@ -29,6 +29,7 @@ import {
 } from './ag-ui-transport-reasoning.ts';
 import { adoptSnapshot, failRun, finishRun, startRun } from './ag-ui-transport-run.ts';
 import { createMapperState, protocolError, type MapperState } from './ag-ui-transport-state.ts';
+import { withoutUnconfirmedFollowUps } from './session-controller-rows.ts';
 import type { ChatSessionRequest, ChatSessionTransport } from './session-controller-support.ts';
 import type { ChatStreamEvent } from './stream-event-codec.ts';
 
@@ -105,7 +106,7 @@ const unsupportedTypes: ReadonlySet<EventType> = new Set(AG_UI_UNSUPPORTED_EVENT
  *
  * The client's rows are authoritative. `options.conversation` is the history
  * the run was asked from, and the terminal frame's conversation is that
- * history, grown by every `MESSAGES_SNAPSHOT` and then by the messages the run
+ * history, without the follow-ups still being sent or not sent, grown by every `MESSAGES_SNAPSHOT` and then by the messages the run
  * produced, merged by message id: a snapshot or a streamed message can add
  * rows the client lacks and can never delete or rewrite one it has. Messages
  * land in the order they started, however they end. Message ids are the
@@ -144,7 +145,7 @@ export async function* mapAGUIEventsToChatStream(
     onEventAccepted?: (event: AGUIEvent) => void;
   },
 ): AsyncGenerator<ChatStreamEvent> {
-  const state = createMapperState(options.conversation);
+  const state = createMapperState(withoutUnconfirmedFollowUps(options.conversation));
   let index = 0;
   for await (const raw of events) {
     const eventIndex = index++;

@@ -1,9 +1,11 @@
 /**
  * Messages sent during a run, in random orders of send, receipt (or its loss), delivery, dropped
- * stream, rejoin (by snapshot or by replay), run end and run error (COR-3678). The session and its
- * controller are real; the Bureau is a model of the thread, so the page is judged against what the
- * thread holds and never against what the controller believes. A failure names its seed and the
- * steps it took.
+ * stream, rejoin, run end and run error (COR-3678). A rejoin takes either shape the Bureau sends:
+ * the events after the page's cursor with no snapshot, or, for a cursor it no longer holds, the
+ * thread as a snapshot. The session and its controller are real; the Bureau is a model of the
+ * thread, so the page is judged against what the thread holds and never against what the
+ * controller believes. A failure names its seed and the steps it took, which can be replayed by
+ * name.
  */
 import { awakeTurns, waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, test } from 'bun:test';
@@ -20,13 +22,17 @@ afterEach(() => {
   restore = undefined;
 });
 
+const REFUSAL = 'A start must add a user message as its last message';
+
 type Row = Record<string, unknown> & { id: string; role: string };
 type Receipt = { text: string; answer: (ok: boolean) => void };
 
 const metadata = { '@lostgradient/bureau': { runId: 'run', sessionId: THREAD } };
 const headers = { 'content-type': 'text/event-stream' };
-const frame = (event: unknown) => `data: ${JSON.stringify(event)}\n\n`;
-const sse = (...events: unknown[]) => new Response(events.map(frame).join(''), { headers });
+const frame = (event: unknown, id?: number) =>
+  `${id === undefined ? '' : `id: ${id}\n`}data: ${JSON.stringify(event)}\n\n`;
+const sse = (...events: unknown[]) =>
+  new Response(events.map((event) => frame(event)).join(''), { headers });
 const started = { type: 'RUN_STARTED', threadId: THREAD, runId: 'run', metadata };
 const finished = {
   type: 'RUN_FINISHED',
@@ -45,11 +51,13 @@ class Bureau {
   step = 0;
   call: string | undefined;
   stream: ReadableStreamDefaultController<Uint8Array> | undefined;
-  /** What the run announced while the page was not reading, which a resumed stream replays. */
-  missed: unknown[] = [];
-  /** The rows the thread held when the page stopped reading. */
-  heldAtDrop = 0;
+  /** Every event the run has announced, each under its position as its cursor. */
+  log: unknown[] = [];
+  /** Whether the next rejoin finds the page's cursor no longer held. */
+  expired = false;
   receipts: Receipt[] = [];
+  /** Starts refused for adding nothing. */
+  refused = 0;
 
   open(): Response {
     let opened: ReadableStreamDefaultController<Uint8Array> | undefined;
@@ -60,18 +68,18 @@ class Bureau {
       },
       // A page that stops reading loses the stream as it would to a drop.
       cancel: () => {
-        if (this.stream !== opened) return;
-        this.stream = undefined;
-        this.missed = [];
-        this.heldAtDrop = this.rows.length;
+        if (this.stream === opened) this.stream = undefined;
       },
     });
     return new Response(body, { headers });
   }
 
+  send(event: unknown, id?: number) {
+    this.stream?.enqueue(new TextEncoder().encode(frame(event, id)));
+  }
+
   write(...events: unknown[]) {
-    if (this.stream === undefined) this.missed.push(...events);
-    else for (const event of events) this.stream.enqueue(new TextEncoder().encode(frame(event)));
+    for (const event of events) this.send(event, this.log.push(event) - 1);
   }
 
   snapshot(rows = this.rows) {
@@ -81,15 +89,19 @@ class Bureau {
   drop() {
     this.stream?.error(new TypeError('drop'));
     this.stream = undefined;
-    this.missed = [];
-    this.heldAtDrop = this.rows.length;
   }
 
-  rejoin(by: 'snapshot' | 'replay'): Response {
-    const missed = this.missed.splice(0);
-    const held = by === 'replay' ? this.rows.slice(0, this.heldAtDrop) : this.rows;
+  rejoin(cursor: string | null): Response {
     const response = this.open();
-    this.write(started, this.snapshot(held), running, ...(by === 'replay' ? missed : []));
+    this.send(started);
+    if (cursor === null || this.expired) {
+      this.expired = false;
+      this.send(this.snapshot(), this.log.length - 1);
+      this.send(running);
+    } else {
+      this.send(running);
+      for (let id = Number(cursor) + 1; id < this.log.length; id += 1) this.send(this.log[id], id);
+    }
     return response;
   }
 
@@ -165,10 +177,18 @@ class Bureau {
   start(messages: Row[]): Response {
     const held = new Set(this.rows.map((row) => row.id));
     const added = messages.filter((row) => !held.has(row.id));
+    // What the Bureau refuses: a start that adds no message of the person's, last.
+    if (added.at(-1)?.role !== 'user') {
+      this.refused += 1;
+      return sse({ type: 'RUN_ERROR', code: 'INVALID_INPUT', message: REFUSAL });
+    }
     this.rows.push(...added);
     const runId = `run-${this.rows.length}`;
-    if (this.rows.length > added.length) return sse({ ...started, runId }, { ...finished, runId });
+    const own = { runId, metadata: { '@lostgradient/bureau': { runId, sessionId: THREAD } } };
+    if (this.rows.length > added.length)
+      return sse({ ...started, ...own }, { ...finished, ...own });
     this.going = true;
+    this.log = [];
     return this.open();
   }
 }
@@ -193,11 +213,11 @@ function random(seed: number) {
   };
 }
 
-async function play(seed: number) {
+/** Plays the orders `seed` draws, or the steps of `script`, each written `name ~turns`. */
+async function play(seed: number, script?: readonly string[]) {
   const next = random(seed);
   const bureau = new Bureau();
   const steps: string[] = [];
-  const by = () => (next(2) === 0 ? 'snapshot' : 'replay');
   restore = installFetchImplementation(async (_input, init) => {
     const body = typeof init?.body === 'string' ? init.body : '';
     let admitted = true;
@@ -227,7 +247,7 @@ async function play(seed: number) {
         return bureau.start((JSON.parse(body) as { messages: Row[] }).messages);
       }
       if (!bureau.going) return sse({ type: 'RUN_ERROR', code: 'RUN_NOT_FOUND', message: 'None' });
-      return bureau.rejoin(by());
+      return bureau.rejoin(new Headers(init?.headers).get('Last-Event-ID'));
     },
   });
   session = page;
@@ -256,12 +276,14 @@ async function play(seed: number) {
     before = now;
   };
 
-  void page.controller.adapter
-    .sendMessage({ role: 'user', content: 'Start' }, [])
-    .catch(() => undefined);
+  void page.adapter.sendMessage({ role: 'user', content: 'Start' }, []).catch(() => undefined);
   await waitUntil(() => bureau.stream !== undefined, { message: 'the run starts' });
-  bureau.write(started, bureau.snapshot(), running);
-  await interleave(next(6));
+  // The opening snapshot is this stream’s alone: a rejoin from a cursor does not repeat it.
+  bureau.write(started);
+  bureau.send(bureau.snapshot(), 0);
+  bureau.send(running);
+  bureau.write({ type: 'STEP_STARTED', stepName: 'step-0' });
+  await interleave(script === undefined ? next(6) : 3);
 
   const sent: string[] = [];
   const answer = (receipt: Receipt, how: 'accepted' | 'lost' | 'offline') => {
@@ -277,10 +299,10 @@ async function play(seed: number) {
     receipt.answer(accepted && how === 'accepted');
   };
 
-  for (let count = 0; count < 24; count += 1) {
+  for (let count = 0; count < (script?.length ?? 24); count += 1) {
     const choices: [string, () => unknown][] = [];
     if (
-      sent.length < 3 &&
+      sent.filter((text) => text !== 'msg-9').length < 3 &&
       page.streaming &&
       !page.attaching &&
       page.adapter.sendRunInput !== undefined
@@ -288,11 +310,23 @@ async function play(seed: number) {
       choices.push([
         'send',
         () => {
-          const text = `msg-${sent.length}`;
+          const text = `msg-${sent.filter((sentText) => sentText !== 'msg-9').length}`;
           sent.push(text);
           void page.adapter.sendRunInput!(THREAD, { role: 'user', content: text }, []).catch(
             () => undefined,
           );
+        },
+      ]);
+    // A new message after a run the page lost or saw fail has ended, before it has rejoined.
+    if (!sent.includes('msg-9') && !bureau.going && !page.streaming && !page.attaching)
+      choices.push([
+        'next',
+        () => {
+          sent.push('msg-9');
+          // The composer's own send.
+          void page.adapter
+            .sendMessage({ role: 'user', content: 'msg-9' }, [])
+            .catch(() => undefined);
         },
       ]);
     for (const receipt of bureau.receipts)
@@ -302,16 +336,33 @@ async function play(seed: number) {
       if (bureau.call === undefined) choices.push(['call', () => bureau.callTool()]);
       choices.push(['step', () => bureau.nextStep()], ['step', () => bureau.nextStep()]);
       if (bureau.stream !== undefined) choices.push(['drop', () => bureau.drop()]);
-      if (count > 6) choices.push(['finished', () => bureau.end('finished')]);
-      if (count > 6) choices.push(['error', () => bureau.end('error')]);
+      // A drawn order keeps its run for a while, so that something happens during it.
+      if (count > 6 || script !== undefined) {
+        choices.push(['finished', () => bureau.end('finished')]);
+        choices.push(['error', () => bureau.end('error')]);
+      }
     }
-    if (bureau.stream === undefined && !page.attaching)
-      choices.push(['rejoin', () => page.reconnect()]);
+    if (bureau.stream === undefined && !page.attaching) {
+      choices.push(['rejoin by replay', () => page.reconnect()]);
+      choices.push([
+        'rejoin by snapshot',
+        () => {
+          bureau.expired = true;
+          return page.reconnect();
+        },
+      ]);
+    }
     if (choices.length === 0) break;
-    const [name, act] = choices[next(choices.length)]!;
-    steps.push(name);
-    void act();
-    await interleave(next(6));
+    const written = script?.[count]!.split(' ~');
+    const chosen =
+      written === undefined
+        ? choices[next(choices.length)]!
+        : choices.find(([name]) => name === written[0]);
+    if (chosen === undefined) throw new Error(`Step ${count} cannot happen: ${script![count]}`);
+    const turns = written === undefined ? next(6) : Number(written[1]);
+    steps.push(`${chosen[0]} ~${turns}`);
+    void chosen[1]();
+    await interleave(turns);
     watch();
   }
 
@@ -343,6 +394,8 @@ async function play(seed: number) {
       }),
     order: onPage.map((message) => textOf(message.content)).filter((t) => inThread.includes(t)),
     threadOrder: inThread,
+    refusalShown: page.failure === REFUSAL,
+    refused: bureau.refused,
     // A message crosses a reply at most once. Two messages may cross twice, each moving once: one
     // moves past the other when it is taken, and the other past it when it is. A message the
     // thread never took goes to the end once its run is over, so it is not held to this.
@@ -359,26 +412,93 @@ async function play(seed: number) {
   };
 }
 
+/** What a played order left wrong on the page, judged against the thread. */
+function wrongIn(result: Awaited<ReturnType<typeof play>>) {
+  const lost = result.sent.filter(
+    (message) =>
+      message.onPage !== 1 ||
+      message.inThread > 1 ||
+      message.status !== (message.inThread === 1 ? undefined : 'failed'),
+  );
+  const misplaced =
+    result.order.join() !== result.threadOrder.filter((text) => result.order.includes(text)).join();
+  return lost.length > 0 ||
+    misplaced ||
+    result.refused > 0 ||
+    result.refusalShown ||
+    result.flipped.length > 0
+    ? { lost, misplaced, ...result }
+    : undefined;
+}
+
+function reset() {
+  session?.dispose();
+  session = undefined;
+  restore?.();
+  restore = undefined;
+}
+
+/** Orders that have each broken one rule, so that they run whatever the seeds draw. */
+const FOUND: [string, string][] = [
+  [
+    'not taken, the run fails while the stream is down, then a new message',
+    'send ~3, accepted msg-0 ~3, drop ~3, error ~3, next ~3',
+  ],
+  [
+    'taken, the run fails while the stream is down, then a new message',
+    'send ~3, accepted msg-0 ~3, drop ~3, step ~3, error ~3, next ~3',
+  ],
+  [
+    'not taken, rejoined from the cursor after the run ended',
+    'send ~3, accepted msg-0 ~3, drop ~3, finished ~3, rejoin by replay ~3',
+  ],
+  [
+    'taken, rejoined from the cursor while the run goes on',
+    'send ~3, accepted msg-0 ~3, drop ~3, step ~3, rejoin by replay ~3',
+  ],
+  [
+    'not taken, rejoined from the cursor, then the run fails',
+    'send ~3, accepted msg-0 ~3, drop ~3, rejoin by replay ~3, error ~3',
+  ],
+  // The rest were found by drawing, and keep the number they were drawn from.
+  [
+    'seed 3501',
+    'send ~1, lost msg-0 ~5, send ~1, step ~1, step ~2, call ~5, drop ~1, accepted msg-1 ~0, error ~5, next ~4, rejoin by replay ~1, rejoin by snapshot ~3, rejoin by replay ~0',
+  ],
+  [
+    'seed 2528',
+    'drop ~4, call ~4, rejoin by snapshot ~5, step ~0, send ~4, accepted msg-0 ~5, call ~4, error ~2, next ~5, rejoin by snapshot ~5, rejoin by snapshot ~5, rejoin by replay ~1, rejoin by replay ~4, rejoin by replay ~0',
+  ],
+  [
+    'seed 501',
+    'send ~5, drop ~5, rejoin by replay ~3, call ~4, accepted msg-0 ~1, drop ~0, rejoin by snapshot ~1, error ~2, next ~0, rejoin by snapshot ~2, rejoin by replay ~0',
+  ],
+  [
+    'seed 222',
+    'step ~5, send ~2, call ~0, step ~2, drop ~5, rejoin by replay ~3, accepted msg-0 ~1, finished ~4, rejoin by snapshot ~1, rejoin by snapshot ~1, rejoin by snapshot ~5, next ~4, rejoin by snapshot ~0',
+  ],
+  [
+    'seed 2050',
+    'step ~4, call ~0, step ~3, send ~4, lost msg-0 ~1, drop ~1, step ~5, error ~5, next ~2, rejoin by snapshot ~3, rejoin by snapshot ~1, rejoin by replay ~0',
+  ],
+  [
+    'seed 3701',
+    'call ~1, send ~5, step ~4, step ~0, lost msg-0 ~4, drop ~3, step ~3, finished ~3, next ~2, rejoin by replay ~5, rejoin by snapshot ~5, rejoin by snapshot ~3, rejoin by replay ~3, rejoin by snapshot ~1, rejoin by snapshot ~0',
+  ],
+];
+
 describe('messages sent during a run, in random orders with faults', () => {
+  test.each(FOUND)('end right: %s', async (_name, script) => {
+    const result = await play(1, script.split(', '));
+    expect(wrongIn(result)).toBeUndefined();
+  });
+
   test('are never lost or drawn twice, say whether they were sent, and keep the thread’s order', async () => {
     const failures: unknown[] = [];
     for (let seed = 1; seed <= 500 && failures.length < 3; seed += 1) {
-      const result = await play(seed);
-      session?.dispose();
-      session = undefined;
-      restore?.();
-      restore = undefined;
-      const lost = result.sent.filter(
-        (message) =>
-          message.onPage !== 1 ||
-          message.inThread > 1 ||
-          message.status !== (message.inThread === 1 ? undefined : 'failed'),
-      );
-      const misplaced =
-        result.order.join() !==
-        result.threadOrder.filter((text) => result.order.includes(text)).join();
-      if (lost.length > 0 || misplaced || result.flipped.length > 0)
-        failures.push({ seed, lost, misplaced: misplaced ? result : undefined, ...result });
+      const wrong = wrongIn(await play(seed));
+      reset();
+      if (wrong !== undefined) failures.push({ seed, ...wrong });
     }
     expect(failures).toEqual([]);
   });
