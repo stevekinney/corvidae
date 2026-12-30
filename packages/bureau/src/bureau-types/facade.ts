@@ -53,7 +53,7 @@ import type { BureauAudit } from './audit';
 import type { BureauContexts } from './contexts';
 import type { ServerFrame } from './frames';
 import type { ExpiredRecordRemoval, RetentionWindowOption } from './options';
-import type { BureauReviews, ReviewPolicy } from './reviews';
+import type { BureauReviews, PendingReview, ReviewPolicy, ReviewResolutionFields } from './reviews';
 import type { BureauSchedules } from './schedules';
 import type { BureauAgents, BureauTasks } from './tasks';
 

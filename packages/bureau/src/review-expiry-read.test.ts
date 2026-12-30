@@ -107,16 +107,24 @@ async function openWaiting(options: { asks?: number; execute?: () => Promise<voi
     const entries = (await bureau.internals.auditTrail?.query({ runId: taskId })) ?? [];
     return entries.filter((entry) => entry.type.startsWith('review.')).map(({ type }) => type);
   };
+  const get = (key = 'alice-key', id = review.id) =>
+    rpc(handler, 'bureau.reviews.get', { id }, key);
+  /** What its owner reads of it. */
+  const shown = async () => {
+    const { result } = await get();
+    return result;
+  };
   return {
     bureau,
     callA2A,
     deadline,
     expiries,
-    get: (key = 'alice-key', id = review.id) => rpc(handler, 'bureau.reviews.get', { id }, key),
+    get,
     handler,
     recorded,
     review,
     runtime,
+    shown,
     taskId,
   };
 }
@@ -138,12 +146,13 @@ async function openingOf(response: Response): Promise<Shown> {
 
 describe('an approval nobody decided in time', () => {
   it('reads as expired from its deadline, and nothing is written until maintenance runs', async () => {
-    const { bureau, deadline, expiries, get, recorded, review, runtime } = await openWaiting();
+    const { bureau, deadline, expiries, get, recorded, review, runtime, shown } =
+      await openWaiting();
     const before = await recorded();
 
     await runtime.advance(deadline - runtime.clock.now() - 1);
     expect(bureau.reviews.list()).toHaveLength(1);
-    expect((await get()).result).toMatchObject({ status: 'pending' });
+    expect(await shown()).toMatchObject({ status: 'pending' });
 
     await runtime.advance(1);
     expect(bureau.reviews.list()).toEqual([]);
@@ -175,7 +184,7 @@ describe('an approval nobody decided in time', () => {
   it('is not read as expired while a decision on it is in flight', async () => {
     const running = Promise.withResolvers<void>();
     const finish = Promise.withResolvers<void>();
-    const { bureau, deadline, get, review, runtime } = await openWaiting({
+    const { bureau, deadline, get, review, runtime, shown } = await openWaiting({
       execute: async () => {
         running.resolve();
         await finish.promise;
@@ -193,14 +202,14 @@ describe('an approval nobody decided in time', () => {
     expect(meanwhile.result?.['status']).not.toBe('expired');
     finish.resolve();
     await deciding;
-    expect((await get()).result).toMatchObject({
+    expect(await shown()).toMatchObject({
       status: 'approved',
       resolution: { decidedBy: OWNER.alice },
     });
   });
 
   it('is refused both decisions once it reads as expired', async () => {
-    const { deadline, get, handler, review, runtime } = await openWaiting();
+    const { deadline, handler, review, runtime, shown } = await openWaiting();
     await runtime.advance(deadline - runtime.clock.now());
     for (const decision of ['approve', 'deny']) {
       const refused = await rpc(
@@ -211,11 +220,11 @@ describe('an approval nobody decided in time', () => {
       );
       expect(refused.error?.data?.httpStatus).toBe(404);
     }
-    expect((await get()).result).toMatchObject({ status: 'expired' });
+    expect(await shown()).toMatchObject({ status: 'expired' });
   });
 
   it('is not found by another person, as one that never existed is', async () => {
-    const { deadline, get, review, runtime } = await openWaiting();
+    const { deadline, get, review, runtime, shown } = await openWaiting();
     await runtime.advance(deadline - runtime.clock.now());
     const missing = review.id.replace('charge-1', 'charge-9');
 
@@ -224,13 +233,14 @@ describe('an approval nobody decided in time', () => {
 
     expect(refused.error?.data?.httpStatus).toBe(404);
     expect(JSON.stringify(refused).replaceAll(review.id, missing)).toBe(JSON.stringify(unknown));
-    expect((await get()).result).toMatchObject({ status: 'expired' });
+    expect(await shown()).toMatchObject({ status: 'expired' });
   });
 
   it('is not among the open calls of its task, on a stream or a read, while another one waits', async () => {
-    const { callA2A, deadline, get, runtime, taskId } = await openWaiting({ asks: 2 });
+    const { callA2A, deadline, runtime, shown, taskId } = await openWaiting({ asks: 2 });
     const openCalls = async () => {
-      const read = (await (await callA2A('GetTask', { id: taskId })).json()) as { result: Shown };
+      const answered = await callA2A('GetTask', { id: taskId });
+      const read = (await answered.json()) as { result: Shown };
       const streamed = await openingOf(await callA2A('SubscribeToTask', { id: taskId }));
       return [read.result, streamed].map(({ status }) => [
         status.state,
@@ -244,7 +254,7 @@ describe('an approval nobody decided in time', () => {
 
     await runtime.advance(deadline - runtime.clock.now());
 
-    expect((await get()).result).toMatchObject({ status: 'expired' });
+    expect(await shown()).toMatchObject({ status: 'expired' });
     expect(await openCalls()).toEqual(Array.from({ length: 2 }, () => waiting(['charge-2'])));
   });
 });

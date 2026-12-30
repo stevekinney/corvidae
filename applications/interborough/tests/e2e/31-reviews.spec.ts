@@ -17,6 +17,7 @@ import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
 import { REVIEW_REMEMBER_MARKER, REVIEW_REMEMBER_TOOL } from './access-provider.ts';
 import { createAgentFile, removeAgent } from './agent-support.ts';
 import { decisionPrimary } from './approval-primary.ts';
+import { captureClock } from './capture-clock.ts';
 import {
   conversation,
   deleteChats,
@@ -1859,6 +1860,9 @@ for (const [settled, settle] of [
 }
 
 test.describe('an open approval whose time runs out', () => {
+  // A capture holds the page's clock still, so no deadline passes on it.
+  test.skip(captureClock() !== undefined, 'the page has to live through a real deadline');
+
   /** An approval that waits for 20 real seconds, open in Reviews beside one that goes on waiting. */
   async function openExpiring(page: Page, request: APIRequestContext, chats: string[]) {
     const kept = newThreadId('reviews-kept');
@@ -1888,11 +1892,6 @@ test.describe('an open approval whose time runs out', () => {
       );
       expect(await statusOf(request, review.id)).toBe('expired');
       await expect(rowOf(page, other)).toBeVisible();
-      await captureForDesignReview(page, {
-        route: '/reviews',
-        state: 'expired-while-open',
-        source: '31-reviews.spec.ts',
-      });
     } finally {
       await deleteChats(chats);
     }
@@ -1911,11 +1910,6 @@ test.describe('an open approval whose time runs out', () => {
       await goOffline(context, pageErrors);
       await bureauCall(request, 'bureau.reviews.resolve', { id: review.id, decision: 'deny' });
       await expect(gone).toContainText('It was answered or canceled, or it expired');
-      await captureForDesignReview(page, {
-        route: '/reviews',
-        state: 'answered-while-offline',
-        source: '31-reviews.spec.ts',
-      });
       await context.setOffline(false);
       await expect(rowOf(page, review)).toHaveCount(0);
       await expect(rowOf(page, other)).toBeVisible();
