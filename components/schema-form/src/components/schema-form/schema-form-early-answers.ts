@@ -199,12 +199,16 @@ export function readEarlyAnswers(form: Element | null): EarlyAnswers {
       (changed(control) || control.validity.badInput),
   );
   const text = focused?.value;
-  const unfinished = focused?.validity.badInput ? focused : undefined;
-  const takenOut = unfinished && changed(unfinished) ? unfinished : undefined;
+  // Every date left half typed, with focus or without: it has no value, and drawing one clears it.
+  const unfinished = left.filter(
+    (control): control is HTMLInputElement =>
+      control instanceof HTMLInputElement && control.value === '' && control.validity.badInput,
+  );
+  const takenOut = unfinished.filter(changed);
   return {
     // Unfinished, it is drawn empty for as long as it stays so: drawing anything clears it.
     typing: (id) => {
-      if (unfinished?.id === id && unfinished.validity.badInput) return '';
+      if (unfinished.some((control) => control.id === id && control.validity.badInput)) return '';
       return focused?.id === id ? text : undefined;
     },
     enter: () => {
@@ -212,7 +216,7 @@ export function readEarlyAnswers(form: Element | null): EarlyAnswers {
       enter();
       // A served date with a segment taken out: the form hears it is unfinished, as it would have,
       // and does not send the date it was served. An empty date stays unsaid, as typing leaves it.
-      if (takenOut) announce(takenOut, 'input');
+      for (const control of takenOut) announce(control, 'input');
     },
     settle: () => {
       restoreCursor();

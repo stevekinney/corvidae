@@ -121,6 +121,23 @@ export const EMPTY_CASES: readonly ControlCase[] = [
   },
 ];
 
+/** Served dates outside a plain field: in a setting row and in a list. */
+export const DATE_CASES: readonly ControlCase[] = [
+  {
+    id: 'date-row',
+    kind: 'string',
+    property: { type: 'string', format: 'date' },
+    value: '2026-01-02',
+    variant: 'setting-rows',
+  },
+  {
+    id: 'date-list',
+    kind: 'array',
+    property: { type: 'array', items: { type: 'string', format: 'date' } },
+    value: ['2026-01-02'],
+  },
+];
+
 export type ControlCaseId = (typeof CONTROL_CASES)[number]['id'];
 
 export function formSchema(entry: ControlCase): Record<string, unknown> {

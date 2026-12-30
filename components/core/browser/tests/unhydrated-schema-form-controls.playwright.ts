@@ -655,6 +655,56 @@ for (const [part, steps, typed] of [
   });
 }
 
+// The same with the field left before the script: a date missing a part is not dropped without a word.
+for (const id of ['date', 'date-row', 'date-list'] as const) {
+  for (const [part, steps, typed] of [
+    ['month', 0, '07'],
+    ['day', 1, '09'],
+    ['year', 2, '2027'],
+  ] as const) {
+    test(`${id}: left with the ${part} taken out, it says the date is unfinished`, async ({
+      page,
+    }) => {
+      const run = async (tab: Page, early: boolean) => {
+        const { posts, form, release } = await open(tab, id);
+        const date = form.locator('input[type="date"]').first();
+        if (!early) {
+          release();
+          await ready(tab, form);
+        }
+        const toPart = async () => {
+          await date.focus();
+          for (let step = 0; step < steps; step += 1) await tab.keyboard.press('ArrowRight');
+        };
+        await toPart();
+        await tab.keyboard.press('Backspace');
+        await date.blur();
+        if (early) {
+          release();
+          await ready(tab, form);
+        }
+        await submitOf(form).press('Enter');
+        await expect(form).toContainText(/complete date/u);
+        expect(posts).toEqual([]);
+        // The other two parts are still there: the missing one typed back makes a date.
+        await date.blur();
+        await toPart();
+        await tab.keyboard.type(typed);
+        const value = await date.inputValue();
+        await submitOf(form).press('Enter');
+        await expect.poll(() => posts.length).toBe(1);
+        return { value, sent: sentOf(posts) };
+      };
+      // Playwright's WebKit takes no part out of a date, so there is nothing to lose.
+      test.skip(test.info().project.name === 'webkit', 'WebKit types nothing into a date field');
+      const after = await page.context().newPage();
+      const reference = await run(after, false);
+      await after.close();
+      expect(await run(page, true)).toEqual(reference);
+    });
+  }
+}
+
 // A whole date typed into a blank field before the script reaches whoever holds the value.
 for (const [name, field, shows] of [
   ['bound', '#bound-date', (date: string) => date],

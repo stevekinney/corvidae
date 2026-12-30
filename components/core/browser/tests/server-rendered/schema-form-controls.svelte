@@ -7,6 +7,7 @@
 
   import {
     CONTROL_CASES,
+    DATE_CASES,
     EMPTY_CASES,
     formSchema,
     formValue,
@@ -45,7 +46,7 @@
 />
 <output data-testid="hosted">{drafted}</output>
 
-{#each [...CONTROL_CASES, ...EMPTY_CASES] as entry (entry.id)}
+{#each [...CONTROL_CASES, ...EMPTY_CASES, ...DATE_CASES] as entry (entry.id)}
   <SchemaForm
     id={entry.id}
     schema={formSchema(entry)}
