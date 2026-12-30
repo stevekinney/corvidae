@@ -148,6 +148,11 @@ export const WORKFLOW_COPY = {
         title: 'Schedule record',
         description: 'Records what the scheduler did each time a schedule came due.',
       },
+      model: {
+        title: 'Model step on a Worker',
+        description:
+          'Sends one step of an agent to its paired Worker and keeps the answer, so the step is paid for once.',
+      },
     },
     /** There is nothing to list because none have been registered: said as the environment, not as a promise. */
     empty: {
@@ -276,6 +281,7 @@ export const WORKFLOW_COPY = {
         goalRun: 'goals',
         durableHeartbeatTick: 'a timer',
         scheduleTick: 'schedules',
+        model: 'agents set up to use a paired Worker',
       },
       startedByPrefix: (who: string): string => `Started by ${who}`,
     },

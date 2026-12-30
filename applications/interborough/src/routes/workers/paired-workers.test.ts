@@ -77,7 +77,8 @@ describe('AC1: the section', () => {
   test('no Workers: one way to pair one', async () => {
     const page = await open();
     const said = page.text(page.section);
-    expect(said).toContain(
+    expectWhole(
+      page.section,
       "Programs you paired on Interborough's computer. One gets work only from an agent that is set up to use it.",
     );
     expect(said).not.toContain('connect a worker above');
@@ -278,7 +279,8 @@ describe('whether a paired Worker is connected', () => {
       enrolled({ presence: { ...presence, connections: [...presence.connections] } }),
     ]);
     expect(said(page, FIRST)).toEqual({ words, tone });
-    expect(page.text(page.section)).toContain(
+    expectWhole(
+      page.section,
       "Programs you paired on Interborough's computer. One gets work only from an agent that is set up to use it.",
     );
   });
@@ -531,7 +533,7 @@ describe('a paired Worker that is running', () => {
       ['removed, since the host restarted', enrolled({ state: 'revoked' }), []],
     ] as const)('%s', async (_name, record, sessions) => {
       const page = await alone([record], [...sessions], '?tab=deployments');
-      expect(page.text(emptyState(page))).toContain('No other workers connected');
+      expectWhole(emptyState(page), 'No other workers connected');
       expect(page.view.queryByTestId('workers-summary')).toBeNull();
       for (const name of ['Resume', 'Drain'])
         expect(within(card()!).getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(
@@ -1710,8 +1712,10 @@ describe('AC13: the Weft workers', () => {
     const page = new Page(clock, WorkersRoute);
     await settle();
     const empty = emptyState(page);
-    expect(page.text(empty)).toStartWith(
-      'No other workers connected Work runs inside Interborough, unless an agent is set up to use a paired Worker.',
+    expectWhole(empty, 'No other workers connected');
+    expectWhole(
+      empty,
+      'Work runs inside Interborough, unless an agent is set up to use a paired Worker.',
     );
     expect(page.text(document.body)).not.toContain('No workers connected');
     expect(page.text(empty)).not.toContain('You can also pair one');
@@ -1719,7 +1723,8 @@ describe('AC13: the Weft workers', () => {
       expect.stringContaining('How to connect a worker'),
     ]);
     expect(empty.querySelector('[data-list-empty]')).toBeNull();
-    expect(page.text(page.section)).toContain(
+    expectWhole(
+      page.section,
       "Programs you paired on Interborough's computer. One gets work only from an agent that is set up to use it.",
     );
   });
@@ -1727,6 +1732,10 @@ describe('AC13: the Weft workers', () => {
 
 const noFleet = { workers: [], deployments: [], queues: [] };
 const emptyState = (page: Page): HTMLElement => page.view.getByTestId('workers-state');
+/** One element within `root` says exactly `words`, and nothing beside them. */
+function expectWhole(root: HTMLElement, words: string): void {
+  expect(within(root).getAllByText(words)).toHaveLength(1);
+}
 const noSection = (page: Page): boolean =>
   page.view.queryByRole('region', { name: 'Paired Workers' }) === null;
 
@@ -1747,7 +1756,8 @@ describe('a page with no Workers at all', () => {
     expect(noSection(page)).toBe(true);
     const empty = emptyState(page);
     expect(empty.dataset['state']).toBe('empty');
-    expect(page.text(empty)).toContain(
+    expectWhole(
+      empty,
       "Work runs inside Interborough. Connect a worker to run it elsewhere. You can also pair one on Interborough's computer, for an agent that is set up to use it.",
     );
     expect(secondaryButtons(page, empty)).toEqual([

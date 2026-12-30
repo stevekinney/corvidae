@@ -114,9 +114,11 @@ const again = (world: Ticking): Promise<unknown> =>
     return world;
   });
 
-/** The words of the last message a Worker was sent. */
+/** The last question a Worker was sent. What the agent remembers may follow it. */
 const lastWords = (call: Call): string =>
-  (call.task as { input: { messages: { content: string }[] } }).input.messages.at(-1)!.content;
+  (
+    call.task as { input: { messages: { role: string; content: string }[] } }
+  ).input.messages.findLast(({ role }) => role === 'user')!.content;
 
 /** Answers another run's step, after which the Worker would have been given any older task too. */
 async function answersAnother(world: Ticking, own: Peer, calls: readonly Call[]): Promise<void> {
@@ -195,26 +197,25 @@ describe('a restart takes the request that was sent', () => {
   test('after a second message arrived as the first answer completed', async () => {
     const world = await opened();
     const own = await pairedAt(world);
-    const { calls, worker } = await connected(world, own, async (call) =>
-      completed(`Answer to: ${lastWords(call)}`),
-    );
-    // The answer is stored, and the run has not taken it yet.
-    const taken = barrier();
-    cleanups.push(taken.release);
-    world.around(async (context, step) => {
-      const answered = await step(context);
-      await taken.pause();
-      return answered;
+    const answer = barrier();
+    cleanups.push(answer.release);
+    const { calls, worker } = await connected(world, own, async (call) => {
+      if (lastWords(call) === 'The second question?') await answer.pause();
+      return completed(`Answer to: ${lastWords(call)}`);
     });
-    const run = await world.ask('The first question?');
-    await taken.entered;
-    world.around(undefined);
-    const { contextId } = (await world.host().bureau.tasks.get(run))!;
-    await world.ask('The second question?', { contextId });
+    const first = await world.ask('The first question?');
+    expect(await world.ending(first)).toMatchObject({ content: 'Answer to: The first question?' });
+    const { contextId } = (await world.host().bureau.tasks.get(first))!;
+    const second = await world.ask('The second question?', { contextId });
+    await answer.entered;
     await again(world);
     await back(worker);
-    expect(await world.ending(run)).toMatchObject({ content: 'Answer to: The first question?' });
-    expect(calls.filter((call) => lastWords(call) === 'The first question?')).toHaveLength(1);
+    answer.release();
+    expect(await world.ending(second)).toEqual({
+      status: 'completed',
+      content: 'Answer to: The second question?',
+    });
+    expect(calls).toHaveLength(2);
   });
 
   test('whatever its memory and its agent’s settings say then', async () => {

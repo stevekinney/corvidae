@@ -432,7 +432,7 @@ describe('a step asked for again', () => {
     expect(calls).toHaveLength(1);
   });
 
-  test('is attached to, or refused with other content, before and after a restart', async () => {
+  test('is attached to, and refused with other content only until a restart', async () => {
     const world = await modelWorld();
     cleanups.push(world.close);
     const own = await pairedAt(world);
@@ -452,24 +452,27 @@ describe('a step asked for again', () => {
       billing: 'api-key',
       model: 'test-model',
     } as const;
-    async function again() {
+    async function again(withOtherContent: string) {
       const { signal: _signal, ...context } = asked!;
       const same = await world.steps().generateOn(choice)(context);
       expect(same.content).toBe('Four.');
       for (const changed of [{ model: 'other' }, { connection: 'other' }, { billing: 'plan' }])
-        // The rejection is the whole outcome.
         expect(
           await Promise.resolve(
             world.steps().generateOn({ ...choice, ...changed } as never)(context),
-          ).catch((error: Error) => error.message),
-        ).toBe(CHANGED);
+          ).then(
+            ({ content }) => content,
+            (error: Error) => error.message,
+          ),
+        ).toBe(withOtherContent);
     }
-    await again();
+    await again(CHANGED);
     worker[Symbol.dispose]();
     await world.restart();
     // The Worker isn't there, and a repeat needs neither it nor its pairing.
     await world.revoke(own.installationId, 'local');
-    await again();
+    // The request that was sent is the step's request, whatever this host makes of it now.
+    await again('Four.');
     expect(calls).toHaveLength(1);
   });
 });
