@@ -1,9 +1,9 @@
 {
   "issue": "COR-3678",
   "branch": "steve/cor-3678-chat-order",
-  "checkedAt": "5c110649bc4d46e10439cbf6bd70b06f0d14950c",
+  "checkedAt": "e92e840cedc6f5e5493be7cf102d1e5d267c3c29",
   "briefVersion": "07eddc38b898",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "The random test checks after every step that each message sent is on the page, and in the thread once, on its way, or marked not sent, with no exception but a removed one, across 8,000 orders per replay shape. Named orders for a send during a rejoin (never, early, late, error, removed) and for Stop before and during a start; session-controller-follow-up-held.test.ts."
+      "evidence": "The random test checks after every step that each message sent is on the page, and in the thread once, on its way, or marked not sent, with no exception but a removed one, across 8,000 orders per replay shape. Named orders for a send during a rejoin (never, early, late, error, removed) and for Stop before and during a start; session-controller-follow-up-held.test.ts.. Round 8: Retry reads the thread first; the random test retries any unsent row and compares the page with the thread, and failed on 5c110649bc for both named cases."
     },
     {
       "id": "AC5",
