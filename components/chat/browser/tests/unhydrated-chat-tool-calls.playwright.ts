@@ -51,6 +51,15 @@ async function expectDrawn(region: Locator, drawn: boolean, message = ''): Promi
   await expect.poll(visible, { message }).toBe(drawn);
 }
 
+/**
+ * A click, after the transcript has scrolled to its target. WebKit drops a press sent in the same
+ * step as the scroll Playwright makes for it inside a scroller.
+ */
+async function press(trigger: Locator): Promise<void> {
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.click();
+}
+
 /** Tab from the top of the page until the focus is on the trigger. */
 async function tabTo(page: Page, trigger: Locator): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -224,13 +233,13 @@ for (const javaScriptEnabled of [false, true]) {
     ] as const) {
       test(`opens and closes the ${name} by pointer, Enter and Space`, async ({ page }) => {
         const run = fold(page, 'run');
-        if (name !== 'run') await run.trigger.click();
+        if (name !== 'run') await press(run.trigger);
         const { trigger, region } = fold(page, name);
         await expectDrawn(region, false);
-        await trigger.click();
+        await press(trigger);
         await expectDrawn(region, true);
         await expect(region).toContainText(shows);
-        await trigger.click();
+        await press(trigger);
         await expectDrawn(region, false);
         for (const key of ['Enter', 'Space']) {
           await tabTo(page, trigger);
@@ -244,7 +253,7 @@ for (const javaScriptEnabled of [false, true]) {
 
     test('tabs through an open run in the order it is drawn', async ({ page }) => {
       const run = fold(page, 'run');
-      await run.trigger.click();
+      await press(run.trigger);
       await tabTo(page, run.trigger);
       const order: string[] = [];
       for (let presses = 0; presses < 3; presses += 1) {
@@ -283,8 +292,8 @@ test.describe('through hydration', () => {
         const failedToggle = failed.locator('.chat-tool-call-toggle');
         const failedList = failed.locator('.chat-tool-call-list');
         await expectDrawn(failedList, true);
-        await failedToggle.click();
-        for (const name of ['run', 'call', 'list'] as const) await fold(page, name).trigger.click();
+        await press(failedToggle);
+        for (const name of ['run', 'call', 'list'] as const) await press(fold(page, name).trigger);
         await page.mouse.move(0, 0);
         const before = await places(page);
         await server.hydrate();
@@ -329,9 +338,9 @@ test.describe('through hydration', () => {
       await server.hydrate();
       for (const name of ['run', 'call', 'list'] as const) {
         const { trigger, region } = fold(page, name);
-        await trigger.click();
+        await press(trigger);
         await expectDrawn(region, true);
-        await trigger.click();
+        await press(trigger);
         await expectDrawn(region, false);
         await trigger.focus();
         await page.keyboard.press('Enter');
@@ -341,7 +350,7 @@ test.describe('through hydration', () => {
         await page.keyboard.press('Space');
         await expectDrawn(region, false);
         expect(await focused(trigger)).toBe(true);
-        await trigger.click();
+        await press(trigger);
       }
       // The run's presses alone are reported: open, close, open, close, open.
       expect(await reports(page)).toEqual([true, false, true, false, true]);
@@ -358,7 +367,7 @@ test.describe('through hydration', () => {
       try {
         const { page } = server;
         if (hydratedFirst) await server.hydrate();
-        for (const name of ['run', 'call', 'list'] as const) await fold(page, name).trigger.click();
+        for (const name of ['run', 'call', 'list'] as const) await press(fold(page, name).trigger);
         await page.mouse.move(0, 0);
         if (!hydratedFirst) {
           const opened = await places(page);
@@ -390,7 +399,7 @@ test.describe('through hydration', () => {
         // A call a person opened does not fold into the same call arriving after it.
         await change(page, 'add', 'note-1', 'success', 'send_note');
         const note = page.locator('[data-cinder-tool-call-id="note-1"]');
-        await note.locator('.chat-tool-call-row').click();
+        await press(note.locator('.chat-tool-call-row'));
         await expectDrawn(note.locator('.chat-tool-call-details'), true);
         const read = await place(note.locator('.chat-tool-call-row'));
         await change(page, 'add', 'note-2', 'success', 'send_note');
@@ -436,10 +445,11 @@ test.describe('through hydration', () => {
         if (hydrated) await server.hydrate();
         for (const name of ['run', 'call', 'list'] as const) {
           const { trigger } = fold(page, name);
+          await trigger.scrollIntoViewIfNeeded();
           await trigger.dblclick();
           expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('');
           // Open it again for the folds inside.
-          if (name === 'run') await trigger.click();
+          if (name === 'run') await press(trigger);
         }
       } finally {
         await server.context.close();
