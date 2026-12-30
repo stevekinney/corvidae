@@ -90,7 +90,7 @@
       tool={{ name: codex.cwd ?? 'the working folder', risk: 'medium' }}
       toolPrefix={codex.action === 'command'
         ? 'It wants to run a command in'
-        : `It wants to change ${codex.fileCount === undefined ? 'files' : codex.fileCount === 1 ? '1 file' : `${codex.fileCount} files`} in`}
+        : `It wants to change ${codex.fileCount === undefined ? 'files' : codex.fileCount === 1 ? '1 file' : `${codex.fileCount} files`}${codex.insideFolder === true ? ' in' : '. It works in'}`}
       operation={codex.action === 'command'
         ? {
             kind: 'command',

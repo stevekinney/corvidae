@@ -14,7 +14,7 @@
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import { router } from '~/src/lib/router.svelte.ts';
   import CodexFileChangePreview from '~/src/routes/reviews/codex-file-change-preview.svelte';
-  import { reviewTitle } from '~/src/routes/reviews/review-items.ts';
+  import { fileChangeWords, reviewTitle } from '~/src/routes/reviews/review-items.ts';
 
   interface Props {
     review: BureauHumanWait;
@@ -32,20 +32,14 @@
   const rememberScope = $derived(child?.rememberScope);
   const command = $derived(child?.command);
   const changes = $derived(child?.changes);
-  const changeTarget = $derived(
-    child?.fileCount === 1
-      ? changes?.[0]?.path
-      : child?.fileCount !== undefined
-        ? `${child.fileCount} files`
-        : undefined,
-  );
+  const words = $derived(child?.action === 'file-change' ? fileChangeWords(child) : undefined);
   const question = $derived(
-    child?.action === 'file-change' && (child.fileCount ?? 0) > 1
-      ? `Change ${changeTarget}?`
+    words !== undefined && (child?.fileCount ?? 0) > 1
+      ? `Change ${words.target}?`
       : reviewTitle(review),
   );
   const facts = $derived.by((): DescriptionListItem[] => {
-    if (child?.action === 'file-change' && changeTarget !== undefined && changes?.length) {
+    if (words !== undefined && child?.fileCount !== undefined && changes?.length) {
       const { added, removed } = changes.reduce(
         (total, file) => {
           const counts = countPatchChanges(file.diff);
@@ -56,19 +50,21 @@
       return [
         {
           id: 'file',
-          term: 'File',
-          definition: child.fileCount === 1 ? { type: 'code', value: changeTarget } : changeTarget,
+          term: child.fileCount === 1 ? 'File' : 'Files',
+          definition: child.fileCount === 1 ? { type: 'code', value: words.target } : words.target,
         },
-        ...(child.fileCount === 1 && changes[0]?.movePath !== undefined
-          ? [
+        ...(words.movePath === undefined
+          ? []
+          : [
               {
                 id: 'move',
                 term: 'Moves to',
-                definition: { type: 'code' as const, value: changes[0].movePath },
+                definition: { type: 'code' as const, value: words.movePath },
               },
-            ]
-          : []),
-        { id: 'change', term: 'Change', definition: `${added} added, ${removed} removed` },
+            ]),
+        ...(added + removed === 0
+          ? []
+          : [{ id: 'change', term: 'Change', definition: `${added} added, ${removed} removed` }]),
       ];
     }
     return [
@@ -117,8 +113,8 @@
     <div class="codex-review-step__row">
       <CircleAlert size={14} aria-hidden="true" />
       <span>
-        {#if child?.action === 'file-change'}
-          Asked to change <code>{changeTarget ?? 'files'}</code>
+        {#if words !== undefined}
+          Asked to {words.verb} <code>{words.target}</code>
         {:else}
           Asked to run <code>{command ?? 'a command'}</code>
         {/if}
@@ -233,6 +229,8 @@
   }
   .codex-review-body {
     display: grid;
+    /* The column is as wide as the card, never as wide as a path or a line of a patch. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--cinder-space-2);
     min-inline-size: 0;
   }

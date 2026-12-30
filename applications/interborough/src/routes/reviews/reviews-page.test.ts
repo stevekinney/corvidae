@@ -144,6 +144,27 @@ describe('the reviews page', () => {
     await findByText(/\$42\.00.*order order-1001.*Refund pending/);
     expect(container.textContent).not.toContain('Refunded');
   });
+  for (const [insideFolder, words] of [
+    [true, 'It wants to change 2 files in /work'],
+    [undefined, 'It wants to change 2 files. It works in /work'],
+  ] as const) {
+    test(`says of Codex's files: ${words}`, async () => {
+      const changes = ['a.md', 'b.md'].map((path) => ({ path, diff: '@@ -1 +1 @@\n-a\n+b' }));
+      const child = {
+        childRunId: 'worker',
+        protocol: 'codex',
+        action: 'file-change',
+        cwd: '/work',
+        fileCount: 2,
+        changes,
+        insideFolder,
+      } as const;
+      const { container } = open({ reviews: [humanWaitFixture({ child })] });
+      await waitFor(() => expect(rows(container).length).toBe(1));
+      await openRow(container, 0);
+      await waitFor(() => expect(container.textContent?.replaceAll(/\s+/g, ' ')).toContain(words));
+    });
+  }
   test('says Refunded only when the provider reports a successful refund', async () => {
     const review = toolApprovalFixture({
       effect: {
