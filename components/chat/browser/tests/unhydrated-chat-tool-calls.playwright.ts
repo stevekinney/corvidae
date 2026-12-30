@@ -636,9 +636,13 @@ test.describe('through hydration', () => {
             Math.round(element.scrollHeight - element.clientHeight - element.scrollTop),
           );
         const top = () => timeline.evaluate((element) => element.scrollTop);
+        // Firefox drops a wheel sent before the new page has drawn, so it is sent until it takes.
         await timeline.hover();
-        await page.mouse.wheel(0, 100_000);
-        await expect.poll(distanceFromEnd).toBeLessThanOrEqual(1);
+        await expect(async () => {
+          await page.mouse.wheel(0, 100_000);
+          await nextFrames(page);
+          expect(await distanceFromEnd()).toBeLessThanOrEqual(1);
+        }).toPass();
         if (short > 0) {
           await page.mouse.wheel(0, -short);
           await expect.poll(distanceFromEnd).toBeGreaterThanOrEqual(short - 1);
