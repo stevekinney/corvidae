@@ -111,6 +111,28 @@ describe('NotificationBell', () => {
     );
   });
 
+  test('says after the agent that a remote agent asks through it', async () => {
+    const store = memoryStore();
+    store.setActivity([
+      entry({
+        detail: 'Waiting for your approval from Tool runner for a remote agent',
+        agent: 'Tool runner',
+        agentSuffix: ' for a remote agent',
+      }),
+    ]);
+    const { getByRole } = render(NotificationBell, { props: { store } });
+
+    await fireEvent.click(getByRole('button', { name: 'Notifications: 1 unread' }));
+
+    const detail = document.body.querySelector('.weft-notification-panel__item-detail');
+    expect(detail?.textContent).toBe(
+      'Waiting for your approval from Tool runner for a remote agent',
+    );
+    expect(detail?.querySelector('.weft-notification-panel__item-agent')?.textContent).toBe(
+      'Tool runner',
+    );
+  });
+
   test('is titled with the unread count, and has no alerts link', async () => {
     const store = memoryStore();
     store.setActivity([entry()]);

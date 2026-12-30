@@ -119,6 +119,7 @@ describe('the source line', () => {
     ['with a name', { name: 'Nightly planner' }, 'for remote agent “Nightly planner”'],
     ['with no name', {}, 'for a remote agent'],
     ['with a long name', { name: LONG }, `for remote agent “${LONG}”`],
+    ['with a name in Arabic', { name: 'مخطط الليل' }, 'for remote agent “مخطط الليل”'],
     [
       'with markup in its name',
       { name: '<b>Admin</b><img src=x>' },
@@ -142,13 +143,20 @@ describe('the source line', () => {
         `Asked by Researcher ${said} `,
       );
       expect(source.querySelectorAll('b, img')).toHaveLength(0);
+      // The name is isolated from the direction of the words around it, in the pane and its row.
+      const name = 'name' in caller ? [caller.name] : [];
+      const isolated = (element: Element | undefined): Array<string | null> =>
+        [...(element?.querySelectorAll('bdi') ?? [])].map((shown) => shown.textContent);
+      expect(isolated(source)).toEqual(name);
+      expect(isolated(rows(container)[0])).toEqual(name);
       expect(source.textContent).toContain('4 min');
       await waitFor(() => expect(stub?.callsTo('bureau.contexts.get')).toHaveLength(1));
       const links = [...container.querySelectorAll('[data-review] a')].map((link) =>
         link.getAttribute('href'),
       );
       expect(links).toEqual(['/agents/researcher']);
-      expect(rows(container)[0]?.textContent).toContain('Asked by a remote agent');
+      // A row says the whole name, so reviews of different callers are told apart by ear as well.
+      expect(rows(container)[0]?.textContent).toContain(`F${said.slice(1)}`);
     });
   }
 
@@ -185,11 +193,11 @@ describe('who else is behind an approval', () => {
     outside: 'with text from an API key',
   } as const;
   const ofACall = {
-    caller: { name: 'Nightly planner' },
-    row: 'Asked by a remote agent',
+    caller: { name: 'Nightly planner', task: true },
+    row: 'For remote agent “Nightly planner”',
     label: 'Tool approval for a remote agent',
-    form: 'Saved with your decision.',
-    done: 'Saved with your decision.',
+    form: 'Saved with your decision. The agent continues either way and isn’t given your note.',
+    done: 'The agent wasn’t given this note.',
     outside: 'for remote agent “Nightly planner”',
   } as const;
   const cases = {

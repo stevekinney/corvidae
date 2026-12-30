@@ -18,6 +18,7 @@ import {
   type BureauWorldStub,
 } from '~/src/lib/bureau-world.test-support.ts';
 import { until } from '~/src/lib/fake-timers.test-support.ts';
+import { clockTime } from '~/src/lib/format/clock.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import { NO_LONGER_WAITING_LINGER_MILLISECONDS } from './review-items.ts';
@@ -331,7 +332,36 @@ describe('an approval a remote agent asks for', () => {
     );
   });
 
-  test('says the note is saved with the denial, which its agent isn’t given', async () => {
+  for (const [decision, word] of [
+    ['deny', 'denied'],
+    ['reject', 'denied'],
+    ['approve', 'approved'],
+  ] as const) {
+    test(`says it is a new request when its task had the same call ${word} (${decision})`, async () => {
+      const caller = {
+        task: true,
+        earlierDecision: { decision, decidedAt: NOW - 16 * MINUTE },
+      } as const;
+      const { container } = await openReview(approval(HOUR, { caller }));
+      const time = clockTime(NOW - 16 * MINUTE);
+      expect(textOf(paneOf(container))).toContain(
+        `This is a new request. The same call was ${word} today at ${time}.`.replaceAll(
+          /\s+/g,
+          ' ',
+        ),
+      );
+      expect(textOf(rowOf(container))).toContain('New request');
+      expect(textOf(rowOf(container))).not.toContain('Tool approval');
+    });
+  }
+
+  test('says nothing of a new request when its task asks for the first time', async () => {
+    const { container } = await openReview(approval(HOUR, { caller: { task: true } }));
+    expect(textOf(container)).not.toContain('new request');
+    expect(textOf(rowOf(container))).toContain('Tool approval');
+  });
+
+  test('says the note is saved with a denial, on a run of no task', async () => {
     const { container } = await openReview(
       approval(HOUR, {
         caller: {},

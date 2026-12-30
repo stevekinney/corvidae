@@ -23,7 +23,8 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import { workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
-  import { outsideAskerOf } from './review-items.ts';
+  import RemoteAgentName from './remote-agent-name.svelte';
+  import { callerNameOf, outsideAskerOf } from './review-items.ts';
 
   interface ReviewSourceProps {
     readonly review: ListedReview;
@@ -38,12 +39,8 @@
   const router = reviewsNavigation();
   const displayName = useAgentDisplayName();
   const asker = $derived(outsideAskerOf(review));
-  const behind = $derived.by(() => {
-    if (asker === undefined) return undefined;
-    if (asker === 'chat') return REVIEWS_COPY.outside.chat.source;
-    const name = review.kind === 'engine-review' ? undefined : review.caller?.name;
-    return REVIEWS_COPY.outside.remoteAgent.source(name);
-  });
+  const behind = $derived(asker === undefined ? undefined : REVIEWS_COPY.outside[asker].source);
+  const callerName = $derived(callerNameOf(review));
   const sessionId = $derived(review.kind === 'engine-review' ? undefined : review.sessionId);
 
   const chat = createQuery(
@@ -78,7 +75,12 @@
   });
 </script>
 
-{#snippet outside()}{#if behind !== undefined}<span class="ib-review-source__outside">{behind}</span
+{#snippet outside()}{#if behind !== undefined}<span class="ib-review-source__outside"
+      >{#if callerName === undefined}{behind}{:else}<RemoteAgentName
+          name={callerName}
+          around={REVIEWS_COPY.outside.remoteAgent.namedSource}
+          reachable
+        />{/if}</span
     >{/if}{/snippet}
 
 {#snippet inPlace()}{REVIEWS_COPY.source.in}

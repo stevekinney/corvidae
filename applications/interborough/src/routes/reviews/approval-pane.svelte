@@ -30,6 +30,7 @@
   import { getAgentCatalog } from '~/src/lib/agent-definitions.ts';
   import { approvalRisk, tierOfTool } from '~/src/lib/approval-risk.ts';
   import type { BureauToolApproval } from '~/src/lib/bureau-reviews.ts';
+  import { sentenceTime } from '~/src/lib/format/clock.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
   import { approvalQuestion, argumentEntries, declaredSummary } from '~/src/lib/tool-text.ts';
@@ -145,6 +146,12 @@
         : undefined,
   );
   const asker = $derived(outsideAskerOf(review));
+  const noteWords = $derived(
+    review.caller?.task === true
+      ? REVIEWS_COPY.taskNote
+      : { field: REVIEWS_COPY.remoteAgentNote, denied: REVIEWS_COPY.remoteAgentNote },
+  );
+  const earlier = $derived(waiting ? review.caller?.earlierDecision : undefined);
   const resolution = $derived(review.resolution);
   const appearance = $derived({
     headingLevel: 2 as const,
@@ -161,12 +168,11 @@
     ...(action?.consequence === undefined ? {} : { consequence: action.consequence }),
     ...(action?.expiresAt === undefined ? {} : { expiresAt: action.expiresAt }),
     ...(asker === undefined ? {} : { eyebrow: REVIEWS_COPY.outside[asker].toolApproval }),
-    // Its agent goes on with the decision and isn't given the note, which it could repeat to the
-    // caller. A chat's agent reads it, so the card's own words for the note hold there.
+    // A chat's agent reads the note, so the card's own words for it hold there.
     ...(asker === 'remoteAgent'
       ? {
-          noteDescription: REVIEWS_COPY.remoteAgentNote,
-          ...(state === 'denied' ? { decisionNoteCaption: REVIEWS_COPY.remoteAgentNote } : {}),
+          noteDescription: noteWords.field,
+          ...(state === 'denied' ? { decisionNoteCaption: noteWords.denied } : {}),
         }
       : {}),
     ...(actions.canRemember ? { rememberScope: CHAT_COPY.approval.rememberScope } : {}),
@@ -202,6 +208,14 @@
   {/snippet}
   {#snippet source()}
     <ReviewSource {review} {waiting} {now} />
+    {#if earlier !== undefined}
+      <p data-testid="review-asked-again">
+        {REVIEWS_COPY.askedAgain(
+          earlier.decision === 'approve' ? 'approved' : 'denied',
+          sentenceTime(earlier.decidedAt, now),
+        )}
+      </p>
+    {/if}
     {#if review.effect?.kind === 'refund'}
       <p>
         {new Intl.NumberFormat('en-US', {

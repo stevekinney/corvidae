@@ -145,6 +145,10 @@ describe('buildNotificationEntries', () => {
       { href: '/chats/session-refund', sessionId: 'session-refund' },
       { href: '/reviews?review=bureau%3Aapproval%3Arun-1%3Acall-1', sessionId: undefined },
     ]);
+    expect(entries.map(({ detail }) => detail)).toEqual([
+      'Waiting for your answer from Request human input',
+      'Waiting for your approval from Tool runner for a remote agent',
+    ]);
     expect(entries[1]?.chat).toBeUndefined();
   });
 

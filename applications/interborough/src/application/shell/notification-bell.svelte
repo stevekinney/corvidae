@@ -95,9 +95,10 @@
     return !item.read && item.tier !== 'info';
   }
 
-  /** An item's second line without the agent it ends with, which is drawn as a name of its own. */
+  /** An item's second line up to its agent, which is drawn as a name of its own. */
   function detailBefore(item: NotificationItem, agent: string): string {
-    return item.detail.slice(0, item.detail.length - agent.length);
+    const after = item.agentSuffix?.length ?? 0;
+    return item.detail.slice(0, item.detail.length - after - agent.length);
   }
 
   function markReadAndClose(item: NotificationItem): void {
@@ -184,7 +185,8 @@
               >{#if item.agent === undefined}{item.detail}{:else}{detailBefore(
                   item,
                   item.agent,
-                )}<span class="weft-notification-panel__item-agent">{item.agent}</span>{/if}</span
+                )}<span class="weft-notification-panel__item-agent">{item.agent}</span
+                >{item.agentSuffix ?? ''}{/if}</span
             >
           </span>
           <span class="weft-notification-panel__item-time">

@@ -278,8 +278,8 @@
   white-space: nowrap;
 }
 
-/* "Asked by a remote agent" and "Includes text from an API key" are read whole at every width, so
-   their rows wrap between their facts. */
+/* "For a remote agent" and "Includes text from an API key" are read whole at every width, so their
+   rows wrap between their facts. A caller's name takes the ellipsis (`remote-agent-name.svelte`). */
 .ib-review-row__kind--outside .ib-review-row__from {
   --ib-later-fact-display: inline-block;
   white-space: normal;

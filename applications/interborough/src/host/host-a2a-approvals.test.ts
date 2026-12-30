@@ -37,6 +37,7 @@ const issuers: { stop(): unknown }[] = [];
 afterEach(async () => {
   model.requests = [];
   model.answers = Promise.resolve();
+  model.asksNext = [];
   for (const host of hosts) await host.close();
   hosts.clear();
   for (const issuer of issuers.splice(0)) await issuer.stop();
@@ -59,8 +60,15 @@ function movableRuntime() {
   };
 }
 
-/** Every request the model was sent, and what it waits for before it answers one. */
-const model = { requests: [] as string[], answers: Promise.resolve() as Promise<unknown> };
+/**
+ * Every request the model was sent, what it waits for before it answers one, and what it asks to
+ * charge after a tool's result, each once, before it says that it is done.
+ */
+const model = {
+  requests: [] as string[],
+  answers: Promise.resolve() as Promise<unknown>,
+  asksNext: [] as number[],
+};
 
 /** A model that asks for `charge-card` when a person spoke last, and says it is done after a tool. */
 const modelClient = {
@@ -70,7 +78,11 @@ const modelClient = {
       await model.answers;
       const blocks: unknown = body.messages.at(-1)?.content;
       const last: unknown = Array.isArray(blocks) ? blocks.at(-1) : undefined;
-      const afterTool = (last as { type?: string } | undefined)?.type === 'tool_result';
+      const next =
+        (last as { type?: string } | undefined)?.type === 'tool_result'
+          ? model.asksNext.shift()
+          : 4242;
+      const afterTool = next === undefined;
       return {
         id: 'message-1',
         type: 'message',
@@ -83,7 +95,7 @@ const modelClient = {
                 type: 'tool_use',
                 id: `toolu_${crypto.randomUUID()}`,
                 name: 'charge-card',
-                input: { cents: 4242 },
+                input: { cents: next },
               },
             ],
         stop_reason: afterTool ? 'end_turn' : 'tool_use',
@@ -375,7 +387,7 @@ describe('a call an A2A caller’s task waits on', () => {
       status: 'pending',
     });
     expect(listed.result.reviews.map((review: Json) => [review.id, review.caller])).toEqual(
-      expect.arrayContaining([[asked.reviewId, {}]]),
+      expect.arrayContaining([[asked.reviewId, { task: true }]]),
     );
     expect(await decide(second, asked.reviewId)).toBe('approve');
     await waitUntil(async () => (await stateOf(second, asked.taskId)) === 'completed', {
@@ -476,6 +488,51 @@ describe('a call an A2A caller’s task waits on', () => {
     expect(review.result.resolution.reason).toBe('Not this card');
   });
 
+  test('is a new request when its task had the same call decided, and says how', async () => {
+    model.asksNext = [4242, 1, 4242];
+    const { charges, start } = await createHome();
+    const host = await start();
+    const key = await issueKey(host);
+    const { taskId, reviewId } = await askOverA2A(host, key.secret, 'payer', 'Nightly planner');
+    const waiting = async (): Promise<Json> => {
+      await firstPending(host);
+      const listed = await call(host, undefined, 'bureau.reviews.list', { status: 'pending' });
+      const [review] = listed.reviews;
+      const read = await call(host, undefined, 'bureau.reviews.get', { id: review.id });
+      expect(read.caller).toEqual(review.caller);
+      return review;
+    };
+    const of = { name: 'Nightly planner', task: true };
+    const first = await waiting();
+    expect([first.id, first.caller]).toEqual([reviewId, of]);
+    await deny(host, reviewId, 'Not this card');
+
+    const second = await waiting();
+    expect(second.id).not.toBe(reviewId);
+    expect(second.caller).toEqual({
+      ...of,
+      earlierDecision: { decision: 'deny', decidedAt: expect.any(Number) },
+    });
+    await decide(host, second.id);
+    // Another amount is another call.
+    const third = await waiting();
+    expect(third.caller).toEqual(of);
+    await decide(host, third.id);
+    // The latest decision on the call is the one it says.
+    const fourth = await waiting();
+    expect(fourth.caller.earlierDecision.decision).toBe('approve');
+    await deny(host, fourth.id, 'Enough');
+    await endedTask(host, key.secret, taskId);
+
+    expect(charges).toEqual([4242, 1]);
+    const { reviews } = await call(host, undefined, 'bureau.reviews.list', { status: 'resolved' });
+    expect(reviews.map(({ caller }: Json) => caller)).toEqual([of, of, of, of]);
+    // The caller's next task asks the same, and is another task.
+    const next = await askOverA2A(host, key.secret, 'payer', 'Nightly planner');
+    const asked = await waiting();
+    expect([asked.id, asked.caller]).toEqual([next.reviewId, of]);
+  });
+
   /** What `host` notified of each approval and question: whose it is, its title and its body. */
   const notified = async (host: Host): Promise<Json[]> => {
     const told: Json[] = [];
@@ -515,7 +572,7 @@ describe('a call an A2A caller’s task waits on', () => {
       const key = await issueKey(host);
       const { taskId } = await askOverA2A(host, key.secret, 'payer', name);
       askForChild(host, taskId);
-      const each = [ANONYMOUS_LOCAL_OWNER, 'payer needs your approval', body];
+      const each = [ANONYMOUS_LOCAL_OWNER, 'Payer needs your approval', body];
       let told: unknown[] = [];
       await waitUntil(
         async () => {
