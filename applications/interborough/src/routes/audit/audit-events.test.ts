@@ -461,8 +461,8 @@ describe('who did it, on a host with several people (COR-3681)', () => {
       ]);
       expect(
         narrowEvents(events, 'person:team:sam-b', '')
-          .map((event) => [event.record.sequence, event.title])
-          .toSorted(),
+          .map((event) => [event.record.sequence ?? 0, event.title] as const)
+          .toSorted(([left], [right]) => left - right),
       ).toEqual([
         [1, 'Sam Lee (2) removed the Anthropic key'],
         [3, 'Sam Lee (2) removed the Anthropic key'],

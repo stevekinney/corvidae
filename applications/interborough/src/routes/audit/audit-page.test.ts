@@ -1406,11 +1406,8 @@ describe('who did it, on a host with several people (COR-3681)', () => {
     expect(view.container.textContent).not.toMatch(/team:/);
 
     await fireEvent.click(view.getByLabelText(AUDIT_COPY.actorLabel));
-    expect(
-      (await within(document.body).findAllByRole('option')).map((option) =>
-        option.textContent?.trim(),
-      ),
-    ).toEqual([
+    const options = await within(document.body).findAllByRole('option');
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
       'Anyone',
       'You',
       'Sam Lee (1)',

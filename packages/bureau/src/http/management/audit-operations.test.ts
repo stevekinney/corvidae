@@ -824,11 +824,14 @@ describe('who acted, on a host with several people (COR-3681)', () => {
     await changedBy('team:ada');
     await changedBy('team:grace');
 
-    expect((await read('ada')).who).toEqual({
+    const asAda = await read('ada');
+    const asGrace = await read('grace');
+
+    expect(asAda.who).toEqual({
       'team:ada': { kind: 'self' },
       'team:grace': { kind: 'person', name: 'Grace Hopper' },
     });
-    expect((await read('grace')).who).toEqual({
+    expect(asGrace.who).toEqual({
       'team:ada': { kind: 'person', name: 'Ada Lovelace' },
       'team:grace': { kind: 'self' },
     });
@@ -863,13 +866,16 @@ describe('who acted, on a host with several people (COR-3681)', () => {
     const { changedBy, read } = await openShared();
     for (const actor of ['api-key:ci', 'api-key:a2a', 'team:ada']) await changedBy(actor);
 
-    expect((await read('grace')).who).toEqual({
+    const asGrace = await read('grace');
+    // Ada reading with her own key is Ada.
+    const asAdaKey = await read('ada-key');
+
+    expect(asGrace.who).toEqual({
       'api-key:ci': { kind: 'service', name: 'Release bot' },
       'api-key:a2a': { kind: 'service' },
       'team:ada': { kind: 'person', name: 'Ada Lovelace' },
     });
-    // Ada reading with her own key is Ada.
-    expect((await read('ada-key')).who['team:ada']).toEqual({ kind: 'self' });
+    expect(asAdaKey.who['team:ada']).toEqual({ kind: 'self' });
   });
 
   it('gives a member, a service and an A2A key their own records and no other person’s name', async () => {
@@ -892,6 +898,7 @@ describe('who acted, on a host with several people (COR-3681)', () => {
           runId: `schedule:${schedule!.id}`,
           type: 'schedule.note',
           principal: actor,
+          detail: null,
         });
       }
     }
@@ -950,6 +957,7 @@ describe('who acted, on a host with several people (COR-3681)', () => {
         runId: 'provider:anthropic',
         type: 'provider.disconnected',
         principal: actor,
+        detail: null,
       });
     }
     lookups.splice(0);
