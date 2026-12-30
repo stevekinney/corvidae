@@ -1659,7 +1659,10 @@ export function buildBureauHandlerHost(
     audit: {
       keepsTrail: () => bureau.internals.auditTrail !== undefined,
       query: bureau.audit.query,
-      agentOfRun: async (runId) => (await bureau.tasks.get(runId))?.agentName,
+      agentOfRun: async (runId) => {
+        const task = await bureau.tasks.get(runId);
+        return task?.agentName ?? undefined;
+      },
       ...(workspace === undefined
         ? {}
         : { lookUpOwner: (owner: string) => lookUpWorkspaceOwner(workspace, owner) }),

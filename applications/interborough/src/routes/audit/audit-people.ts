@@ -6,7 +6,7 @@
 import { AUDIT_EVENT_COPY } from '~/src/application/copy/audit.ts';
 
 /** One named person or service, as the address says them. */
-export type PersonFilter = `person:${string}`;
+type PersonFilter = `person:${string}`;
 
 /** What keeps a token's owner across a reload of this tab. */
 export type AuditPeopleStorage = Pick<Storage, 'getItem' | 'setItem'>;

@@ -125,7 +125,7 @@ const asAnswered = (page: { records: readonly View[] }) =>
         record.principal?.startsWith('system:') ? { ...record, actedBy: { kind: 'host' } } : record,
       ),
     }),
-  ) as unknown;
+  ) as Record<string, unknown>;
 
 describe('the operation', () => {
   it('is served, registered, and listed in OpenRPC', async () => {
