@@ -70,13 +70,15 @@ test.describe('Card padding', () => {
       expect(dimensions.visible).toBeGreaterThanOrEqual(dimensions.content);
     }
   });
-  test('cards in a grid fill the same row height', async ({ page }) => {
-    const cards = page.locator('#example-mount-grid-cards .cinder-card');
-    await expect(cards).toHaveCount(2);
-    const heights = await cards.evaluateAll((elements) =>
-      elements.map((element) => element.getBoundingClientRect().height),
-    );
-    expect(heights[0]).toBeCloseTo(heights[1]!, 0);
+  test('direct and wrapped grid cards fill the same row height', async ({ page }) => {
+    for (const id of ['grid-cards', 'wrapped-grid-cards']) {
+      const cards = page.locator(`#example-mount-${id} .cinder-card`);
+      await expect(cards).toHaveCount(2);
+      const heights = await cards.evaluateAll((elements) =>
+        elements.map((element) => element.getBoundingClientRect().height),
+      );
+      expect(heights[0], id).toBeCloseTo(heights[1]!, 0);
+    }
   });
   test('ApprovalCard draws its heading as the first row of its body, on the card fill', async ({
     page,

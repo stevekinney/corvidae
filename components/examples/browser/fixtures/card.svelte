@@ -31,6 +31,10 @@
     <Card>Short card</Card>
     <Card><div class="tall-content">Tall card</div></Card>
   </section>
+  <section id="example-mount-wrapped-grid-cards" class="grid-cards wrapped-grid-cards">
+    <div><Card>Short card</Card></div>
+    <div><Card><div class="tall-content">Tall card</div></Card></div>
+  </section>
 </div>
 
 <style>
@@ -48,6 +52,10 @@
   .grid-cards {
     display: grid;
     grid-template-columns: 1fr 1fr;
+  }
+
+  .wrapped-grid-cards > div {
+    display: grid;
   }
 
   .tall-content {

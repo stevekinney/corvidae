@@ -16,6 +16,8 @@ Surface container for grouping related content and actions into a distinct visua
 </Card>
 ```
 
+Cards size to their content and stretch when they are direct children of a grid or a stretched flex row. If a grid card is wrapped in a list item or another element, make that wrapper a grid or flex container too so the card fills the row.
+
 ## Danger Zones
 
 Use `tone="danger"` when a settings section or action group has destructive, irreversible, or broad-scope consequences. The tone paints the Card container and generated title icon, and the border too when `edge="border"` so applications do not need to hand-roll danger-zone borders or backgrounds. Put the concrete state or action in the body and use `ConfirmDialog` for irreversible or workspace-wide changes.
