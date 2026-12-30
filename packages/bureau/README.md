@@ -913,6 +913,8 @@ const alices = await bureau.audit.query({}, { owner: 'api-key:alice' });
 console.log(first.records.length, next?.records.length, alices.records.length);
 ```
 
+On a workspace with members, the handler's JSON answer (never `jsonl`, and never `bureau.audit.query` in process) also carries `actedBy` beside each record that names an actor: `kind` is `self` (the reader), `person`, `service`, `former` (the directory no longer has that owner) or `unknown` (a failed lookup, or an owner the directory answers nothing usable for), with the directory's `name` when it has one. Only a reader with `workspace:manage` is told more than `self` or `unknown`. The local owner of a host with one person gets no `actedBy`.
+
 The raw, unredacted trail is `bureau.internals.auditTrail`:
 
 ```typescript
