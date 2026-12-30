@@ -1117,7 +1117,8 @@ describe('a chat’s permission mode (COR-3682)', () => {
       if (receipt !== null) expect(['accepted', 'replayed']).toContain(receipt.outcome);
       expect((await modeOf(made, result?.contextId as string)) ?? null).toBe(mode);
       // The command is settled: each of them is answered the same.
-      expect((await fork(begins)).result).toEqual(result);
+      const again = await fork(begins);
+      expect(again.result).toEqual(result);
     },
   );
 });
