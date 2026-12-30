@@ -51,7 +51,8 @@ const ran = await outcomeOf(async () => {
     };
 
     const definition = onWorker(first.installationId, { model: `worker/openai/${MODEL}` });
-    expect((await world.create('local', 'personal', definition)).error).toBeUndefined();
+    const created = await world.create('local', 'personal', definition);
+    expect(created.error).toBeUndefined();
     const file = await world.bytes('personal');
 
     let throughMessageId = '';
@@ -68,7 +69,8 @@ const ran = await outcomeOf(async () => {
     // One saved and one tried agent wait for the Worker while the host stops and starts.
     await running.kill();
     await first.becomes('offline');
-    const { taskId } = (await world.try('local', definition)).result;
+    const tried = await world.try('local', definition);
+    const { taskId } = tried.result;
     const saved = await world
       .host()
       .bureau.tasks.start('personal', 'Hello?', { principal: world.owner });
@@ -106,7 +108,7 @@ const ran = await outcomeOf(async () => {
     });
 
     // The file is as it was saved, and the other Worker was never asked.
-    expect(await world.bytes('personal')).toBe(file!);
+    expect(await world.bytes('personal')).toBe(file);
     expect(asked.map(({ authorization }) => authorization)).not.toContain(`Bearer ${SECOND_KEY}`);
     return { all: asked.length, host: world.hostAsked.length };
   } finally {

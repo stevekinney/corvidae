@@ -522,9 +522,8 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
    * It is asked for often, so a row that can't be read is left for {@link list} to report.
    */
   async function active(): Promise<ActivePairing[]> {
-    const pairings = (await readAll(pairingPrefix, pairingRow, { report: false })).filter(
-      ({ row }) => row.record.state === 'active',
-    );
+    const rows = await readAll(pairingPrefix, pairingRow, { report: false });
+    const pairings = rows.filter(({ row }) => row.record.state === 'active');
     if (pairings.length === 0) return [];
     const presenceOf = await presence.read({ report: false });
     return pairings.map(({ row }) => ({

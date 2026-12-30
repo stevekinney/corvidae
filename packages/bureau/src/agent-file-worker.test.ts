@@ -11,7 +11,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { definePlugin } from '@lostgradient/interborough-plugin';
-import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import type { AgentFileDefinition } from './agent-file';
@@ -105,7 +104,8 @@ const fileOf = (served: Served, id = 'helper') =>
 const get = (served: Served, id = 'helper', handler: Handler = served.owner) =>
   accepted(callAs(handler, 'bureau.agents.definitions.get', { id }));
 const workerOf = async (served: Served, id = 'helper') => {
-  const { model, worker } = (await get(served, id))['definition'] as AgentFileDefinition;
+  const answered = await get(served, id);
+  const { model, worker } = answered['definition'] as AgentFileDefinition;
   return { model, worker };
 };
 const CHOICE = { model: 'worker/openai/gpt-5', worker: WORKER };
@@ -137,14 +137,18 @@ async function put(served: Served, content: string, id = 'helper') {
   await served.put(`${id}.md`, content);
   await served.bureau.agents.refresh();
 }
-const contents = async (served: Served) =>
-  Object.fromEntries(
-    await Promise.all(
-      (await readdir(served.directory)).map(
-        async (name) => [name, await readFile(join(served.directory, name), 'utf8')] as const,
-      ),
-    ),
-  );
+async function contents(served: Served) {
+  const names = await readdir(served.directory);
+  const read = async (name: string) =>
+    [name, await readFile(join(served.directory, name), 'utf8')] as const;
+  return Object.fromEntries(await Promise.all(names.map(read)));
+}
+/** Runs the agent once, and answers what it said. */
+async function run(served: Served): Promise<string> {
+  const task = await served.bureau.tasks.start('helper', 'go', {});
+  const { content } = await task.result();
+  return content;
+}
 
 /** A plugin's own agents, read from a directory of their own. */
 async function openWithPlugin(workers: FakeWorkers, files: Readonly<Record<string, string>>) {
@@ -199,8 +203,7 @@ describe('what the file says about its Worker', () => {
 
     await accepted(restore(served, 1));
     expect(await workerOf(served)).toEqual(CHOICE);
-    const task = await served.bureau.tasks.start('helper', 'go', {});
-    expect((await task.result()).content).toBe('from the Worker');
+    expect(await run(served)).toBe('from the Worker');
     expect(workers.asked).toEqual([
       { installationId: INSTALLATION, connection: 'openai', billing: 'api-key', model: 'gpt-5' },
     ]);
@@ -217,7 +220,7 @@ describe('what the file says about its Worker', () => {
     const workers = fakeWorkers();
     const served = await open(workers);
     await accepted(create(served, 'helper', definition({ model: 'worker/router/openai/gpt-5' })));
-    await (await served.bureau.tasks.start('helper', 'go', {})).result();
+    await run(served);
     expect(workers.asked).toMatchObject([{ connection: 'router', model: 'openai/gpt-5' }]);
   });
 
@@ -246,12 +249,9 @@ describe('what the file says about its Worker', () => {
       },
     });
     await put(served, text());
-    await (await served.bureau.tasks.start('helper', 'go', {})).result();
+    await run(served);
     const tried = await accepted(tryAgent(served, definition()));
-    await waitUntil(
-      async () => (await served.bureau.tasks.get(String(tried['taskId'])))?.status === 'completed',
-      { message: 'the tried agent answered' },
-    );
+    await served.bureau.tasks.wait(String(tried['taskId']));
     expect(offered).toEqual([[], []]);
     const models = await accepted(
       callAs(served.local, 'bureau.agents.models', { agentName: 'helper' }),
@@ -482,7 +482,7 @@ const stranger = (served: Served) =>
   });
 /** The same call over an API key that may write agents. */
 const keyed = (served: Served): Handler =>
-  Object.assign((request: Request) => served.keyed(request), {}) as Handler;
+  Object.assign((request: Request) => served.keyed(request), {});
 
 describe('a Worker that can’t be used', () => {
   it.each([
@@ -594,8 +594,7 @@ describe('a Worker that can’t be used', () => {
     const before = await contents(served);
     const other = stranger(served);
     const byKey = keyed(served);
-    const asKey = (method: string, input: object) =>
-      rpc(byKey, method, input, 'agents-writer-key') as Promise<Answer>;
+    const asKey = (method: string, input: object) => rpc(byKey, method, input, 'agents-writer-key');
     const naming = (installation: string) => definition({ worker: { ...WORKER, installation } });
     for (const standing of [undefined, 'worker-choice-not-offered'] as const) {
       workers.set(INSTALLATION, standing);

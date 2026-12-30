@@ -139,18 +139,16 @@ export function createHostWorkerAgents(options: HostWorkerAgentsOptions) {
     workerFileAgents,
     refresh,
     /** For `BureauHandlerOptions.hiddenModels`. */
-    async hiddenModels(principal: Principal): Promise<HidesModel | undefined> {
+    hiddenModels: async (principal: Principal): Promise<HidesModel | undefined> => {
       const [rest] = await Promise.all([options.hiddenModels(principal), refresh()]);
       return withheldFrom(ownerOfPrincipal(principal), rest);
     },
-    /** The same for whoever a run belongs to. It waits for no agent file, which may wait for it. */
-    async hiddenModelsOfOwner(owner: string): Promise<HidesModel | undefined> {
-      const [rest] = await Promise.all([
-        options.hiddenModelsOfOwner(owner),
-        read().catch(() => undefined),
-      ]);
-      return withheldFrom(owner, rest);
-    },
+    /**
+     * The same for whoever a run belongs to, by the last reading: every start asks this, and the
+     * run's step reads the pairing itself before anything is sent.
+     */
+    hiddenModelsOfOwner: async (owner: string): Promise<HidesModel | undefined> =>
+      withheldFrom(owner, await options.hiddenModelsOfOwner(owner)),
     operations: [
       defineOperation({
         name: 'interborough.workers.choices',

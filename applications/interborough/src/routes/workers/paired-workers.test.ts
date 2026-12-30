@@ -79,7 +79,7 @@ describe('AC1: the section', () => {
     const said = page.text(page.section);
     expectWhole(
       page.section,
-      "Programs you paired on Interborough's computer. One gets work only from an agent that is set up to use it.",
+      "Programs you paired on Interborough's computer. One gets work only from an agent whose file names it.",
     );
     expect(said).not.toContain('connect a worker above');
     expect(said).toContain('No Worker paired');
@@ -281,7 +281,7 @@ describe('whether a paired Worker is connected', () => {
     expect(said(page, FIRST)).toEqual({ words, tone });
     expectWhole(
       page.section,
-      "Programs you paired on Interborough's computer. One gets work only from an agent that is set up to use it.",
+      "Programs you paired on Interborough's computer. One gets work only from an agent whose file names it.",
     );
   });
 
@@ -1713,10 +1713,8 @@ describe('AC13: the Weft workers', () => {
     await settle();
     const empty = emptyState(page);
     expectWhole(empty, 'No other workers connected');
-    expectWhole(
-      empty,
-      'Work runs inside Interborough, unless an agent is set up to use a paired Worker.',
-    );
+    // The section below says when a paired Worker gets work, and only that section (COR-3670).
+    expectWhole(empty, 'Work runs inside Interborough or on a paired Worker.');
     expect(page.text(document.body)).not.toContain('No workers connected');
     expect(page.text(empty)).not.toContain('You can also pair one');
     expect(secondaryButtons(page, empty)).toEqual([
@@ -1725,7 +1723,7 @@ describe('AC13: the Weft workers', () => {
     expect(empty.querySelector('[data-list-empty]')).toBeNull();
     expectWhole(
       page.section,
-      "Programs you paired on Interborough's computer. One gets work only from an agent that is set up to use it.",
+      "Programs you paired on Interborough's computer. One gets work only from an agent whose file names it.",
     );
   });
 });
@@ -1758,7 +1756,7 @@ describe('a page with no Workers at all', () => {
     expect(empty.dataset['state']).toBe('empty');
     expectWhole(
       empty,
-      "Work runs inside Interborough. Connect a worker to run it elsewhere. You can also pair one on Interborough's computer, for an agent that is set up to use it.",
+      "Work runs inside Interborough. Connect a worker to run it elsewhere. You can also pair one on Interborough's computer and name it in an agent's file.",
     );
     expect(secondaryButtons(page, empty)).toEqual([
       expect.stringContaining('How to connect a worker'),

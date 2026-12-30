@@ -236,8 +236,10 @@ export async function agentWorld({ solo = false }: { readonly solo?: boolean } =
   }
 
   const fileOf = (id: string) => join(world.home, 'agents', `${id}.md`);
-  const read = async (id: string) =>
-    (await call(me, 'bureau.agents.definitions.get', { id })).result;
+  const read = async (id: string) => {
+    const { result } = await call(me, 'bureau.agents.definitions.get', { id });
+    return result;
+  };
 
   return Object.assign(world, {
     /** Who pairs the Workers unless a test says otherwise, and whom a run of theirs belongs to. */

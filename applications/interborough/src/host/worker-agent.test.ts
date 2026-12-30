@@ -80,6 +80,10 @@ async function stateOf(own: Peer) {
 
 const start = (agent: string) =>
   world.host().bureau.tasks.start(agent, 'Hello?', { principal: world.owner });
+const statusOf = async (taskId: string) => {
+  const task = await world.host().bureau.tasks.get(taskId);
+  return task?.status;
+};
 /** Whether a direct start is refused before any run exists. */
 const startIsRefused = (agent: string) =>
   start(agent).then(
@@ -106,10 +110,10 @@ describe('the standing of an agent (AC4)', () => {
     expect(await world.standing(agent)).toBe('ready');
     const waiting = await start(agent);
     await quietFor(200);
-    expect((await world.host().bureau.tasks.get(waiting.id))?.status).toBe('working');
+    expect(await statusOf(waiting.id)).toBe('working');
 
     let worker = await connect(own);
-    expect((await waiting.result()).content).toBe('Four.');
+    expect(await waiting.result()).toMatchObject({ content: 'Four.' });
     expect(worker.calls).toHaveLength(1);
     expect(await world.standing(agent)).toBe('ready');
     world.drain(own);
@@ -169,9 +173,8 @@ describe('the standing of an agent (AC4)', () => {
       agent,
       fileOnWorker(own.installationId).replace('\n---\nAnswer', '\neffort: high\n---\nAnswer'),
     );
-    expect((await world.read(agent)).problem).toMatchObject({
-      code: 'invalid-frontmatter',
-      issues: [{ path: 'effort' }],
+    expect(await world.read(agent)).toMatchObject({
+      problem: { code: 'invalid-frontmatter', issues: [{ path: 'effort' }] },
     });
     expect(await startIsRefused(agent)).toBe(true);
   });
@@ -334,8 +337,8 @@ describe('a write that chooses a Worker (AC5)', () => {
       // An unsaved agent has no recorded author, so on a host with members its run is not known to
       // be only the caller's, and COR-3669 gives it to no Worker.
       if (which === 'offered')
-        expect((await world.host().bureau.tasks.wait(taskId))?.result).toMatchObject({
-          errorMessage: NOT_PAIRED,
+        expect(await world.host().bureau.tasks.wait(taskId)).toMatchObject({
+          result: { errorMessage: NOT_PAIRED },
         });
       else await world.call('admin', 'bureau.tasks.cancel', { taskId });
       expect(world.hostAsked).toEqual([]);
@@ -393,7 +396,7 @@ describe('an agent whose Worker can’t take it, beside one that could (AC7)', (
       if (which === 'offline') {
         const task = await start(agent);
         await quietFor(500);
-        expect((await world.host().bureau.tasks.get(task.id))?.status).toBe('working');
+        expect(await statusOf(task.id)).toBe('working');
         await accepted(world.call('admin', 'bureau.tasks.cancel', { taskId: task.id }));
       } else {
         expect(await world.standing(agent)).toBe(
@@ -525,7 +528,7 @@ describe('an agent on somebody else’s Worker (AC8)', () => {
         const theirs = await asked(actor, 'filed', installationId);
         const none = await asked(actor, 'control', NOWHERE);
         for (const way of Object.keys(none))
-          expect(theirs[way], `${state}, ${actor}, ${way}`).toBe(none[way]!);
+          expect(theirs[way], `${state}, ${actor}, ${way}`).toBe(none[way]);
         expect(JSON.stringify(theirs)).not.toContain('Studio desktop');
         if (actor !== 'other-admin') continue;
         for (const way of ['create', 'repoint', 'try', 'duplicate'])
@@ -533,7 +536,7 @@ describe('an agent on somebody else’s Worker (AC8)', () => {
         for (const way of ['chat', 'the old chat', 'the fork', 'delegation'])
           expect(theirs[way], way).toContain('THREAD_NOT_FOUND');
       }
-      expect(await world.bytes('plain')).toBe(plain!);
+      expect(await world.bytes('plain')).toBe(plain);
     };
     await compare('never connected');
     let worker = await connect(own);
@@ -583,7 +586,8 @@ describe('interborough.workers.choices (AC9)', () => {
     await connect(workers.connected, { billing: 'plan' });
     await connect(workers.draining);
     world.drain(workers.draining);
-    await (await connect(workers.offline)).leave();
+    const leaving = await connect(workers.offline);
+    await leaving.leave();
     await world.revoke(workers.removed.installationId);
     const { code, scopeId } = await world.code('other-admin', label('unfinished'));
     await peer(world, scopeId).start(code);
@@ -620,8 +624,8 @@ describe('interborough.workers.choices (AC9)', () => {
   test('refuses whoever may not edit agents, and offers an API key none', async () => {
     await connect(await pair());
     for (const actor of ['bob', 'key:robot', 'key:a-stranger'])
-      expect((await choices(actor)).error?.data?.['httpStatus'], actor).toBe(403);
+      expect(await choices(actor), actor).toMatchObject({ error: { data: { httpStatus: 403 } } });
     expect(await accepted(choices('key:admin'))).toEqual({ workers: [] });
-    expect((await choices('admin')).result.workers).not.toEqual([]);
+    expect(await accepted(choices('admin'))).not.toEqual({ workers: [] });
   });
 });

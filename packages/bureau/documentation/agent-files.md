@@ -61,7 +61,8 @@ The frontmatter keys are:
 
 - `name`: a display label, optional, defaulting to the identifier. It need not be unique.
 - `description`: what the agent does, optional.
-- `model`: required, written `<provider>/<model-or-alias>`, split on the first `/`. It must name a non-retired row in the deployment's model catalog (`bureau.models.catalog()`). A bare model name is not accepted, because it would be ambiguous across providers.
+- `model`: required, written `<provider>/<model-or-alias>`, split on the first `/`. It must name a non-retired row in the deployment's model catalog (`bureau.models.catalog()`). A bare model name is not accepted, because it would be ambiguous across providers. The provider `worker` is not in the catalog: see [A paired Worker](#a-paired-worker).
+- `worker`: the paired Worker a `worker/` model runs on, `{ installation, billing }`. See [A paired Worker](#a-paired-worker).
 - `models`: optional, the models a session of this agent may be switched to through `bureau.contexts.steer`, each written `<provider>/<model-or-alias>` like `model`. A file agent is selectable: `model` is its default, `models` narrows the choice, and without it the deployment's model catalog is allowed. `bureau.agents.models` reports the list filtered to the rows the catalog holds, so an entry the catalog lacks is left out rather than making the file invalid. The list is checked when the file is parsed, never against the catalog: every entry is `<provider>/<name>`, non-empty and unique, the list is not empty, and it includes the default `model`, compared as the literal string the file wrote (an alias of the default does not count). A violation is `invalid-frontmatter`, with `problem.issues[].path` set to `models.<index>` for an entry and to `models` for the list. Changing the list changes the file, so the `definitionRevision` rises. An `update` that omits `models` removes it, as it does `tools`, whether through `BureauAgentCatalog.update` or `bureau.agents.definitions.update`; a client that read the list sends it back to keep it. A run's snapshot keeps the list its run started with.
 - `effort`: optional, the reasoning effort a chat of the agent starts at (COR-1961): `low`, `medium`, `high`, `xhigh` or `max`. Absent, no effort is sent and the provider's own default applies, which is how a file agent ran before the key existed. Anything else is `invalid-frontmatter` with the path `effort`. See [Effort](#effort).
 - `tools`: a list of unique names from the deployment's tool catalog (the `tools` option of the agent source). Defaults to none.
@@ -140,7 +141,8 @@ A key that was renamed is refused at its own path, never ignored, so a file cann
 - `invalid-frontmatter`: a schema failure; `problem.issues` lists every one.
 - `unknown-model`: not written `<provider>/<model>`, absent from the model catalog, or the host's `models.generate` could not set it up.
 - `unknown-tool`: names a tool the tool catalog lacks and no plugin contributes; the message lists each.
-- `needs-setup` (COR-2236): names a tool of a plugin that is disabled (`plugin:tool`). A write accepts it, so a copy of a disabled plugin's agent keeps its tools, and the file is listed `invalid` with this problem until the plugin is enabled and Bureau restarts.
+- `worker-not-paired`, `worker-choice-not-offered`, `worker-setting-not-supported`: a write or a try only, and never the state of a listed file. What each means is in [A paired Worker](#a-paired-worker).
+- `needs-setup` (COR-2236, COR-3670): names a Worker that is not paired or does not offer what the file asks for (see [A paired Worker](#a-paired-worker)), or names a tool of a plugin that is disabled (`plugin:tool`). A write accepts it, so a copy of a disabled plugin's agent keeps its tools, and the file is listed `invalid` with this problem until the plugin is enabled and Bureau restarts.
 - `unknown-approval-tool`: `approvals` names a tool that `tools` does not list; the message and `problem.issues[].path` (`approvals.<tool>`) name each. The definition is still readable, so an editor can fix it.
 - `missing-reference`: a document `references` names does not exist, cannot be read, or is not valid UTF-8; `problem.issues[].path` is `references.<index>` and the message names the path.
 - `reference-too-large`: a document is over 64 KiB, or the documents together are over 256 KiB.
@@ -202,6 +204,34 @@ A **write** cannot name a model the policy forbids. `create`, `update`, a versio
 A **scan** never asks the policy, so a file saved before the policy tightened stays listed `ready` and can be opened and edited.
 
 A **run** asks it at every step, for the model the step uses: the file's `model`, or the one the session was switched to. A forbidden model fails the step with a `ModelPolicyDeniedError` (`code` `model-policy-denied`, plus `provider`, `model`, `layer` and `policyRevision`) before any provider is called, and it never falls back to another model. The run ends in error with the message on `tasks.get`. A step switched to an allowed model runs though the file's default is forbidden. The policy is read at each step, so a change applies from the next one: a provider call already in flight finishes, a recovered run fails at its next step, and loosening the policy lets the next run through. A steer to a model every catalog row of which is forbidden is refused `policy-denied` when it is admitted, and `bureau.agents.models` marks such a row `denied: true` in the list it returns (read from the policy at the call, COR-1996), so a client can show it disabled; the mark is advice, and the refusal stays the authority. A plugin code agent is held to it at a step through the catalog rows its generate reports (`withBackendDescriptors`): a step fails with a `ModelPolicyDeniedError`, before any provider is called, when the policy forbids every row the step can use, which is the one row of a fixed agent (a generate that reports exactly one), whatever model the session carries as a steer, because a fixed agent's provider ignores a steer, or, for any other agent, the rows a steered model names (the generate's own, else the model catalog's). The same guard holds every path that starts such an agent: a task or session run, a child run, a workflow step, a goal attempt, a schedule fire, and a durable run reattached after a restart. A generate that reports no row (an opaque agent) and a routed agent the policy forbids only in part cannot be judged, because Bureau does not know which row the router will pick, so their steps run (see the README). The ModelPolicyDeniedError is a `NonRecoverablePolicyError` from Operative, so a run hook's `onError` returning `skip` or `retry` and the run's `retry` option cannot hide it: the run ends with the policy error, not with `MAXIMUM_STEPS`.
+
+## A paired Worker
+
+An agent can run on a Worker, a program that a person paired with this deployment and that calls the model with its own connection (COR-3670). Two keys say so, and neither means anything without the other:
+
+```yaml
+---
+model: worker/openai/gpt-5
+worker:
+  installation: 742839c3-c8cf-4b11-b747-0c8f85e8751f
+  billing: api-key
+---
+```
+
+`model` is written `worker/<connection>/<model>`: the id of a connection on that Worker, then the model, which is everything after the second `/`. `worker.installation` is the id the Worker was paired under, never its name, because two Workers can share a name. `worker.billing` is who pays, `api-key` or `plan`. A `worker/` model without `worker`, `worker` beside another model, another payer and another key inside `worker` are each `invalid-frontmatter` at that key. No plugin can contribute a provider named `worker`.
+
+The agent runs on that Worker, connection, model and payer, and nowhere else. Nothing moves it to another Worker that has the same name and model, to another payer, or to a key of the deployment. The host says which Workers there are (`createBureau({ workerFileAgents })`), and with no such option every Worker reads as not paired:
+
+- Paired, and it offers the model on that connection with that payer: the agent is `ready`.
+- Paired, but away, draining or never connected: the agent is `ready`, and a run waits for the Worker.
+- Connected, and it does not offer that connection, model or payer: `needs-setup`, "This Worker doesn't offer that model on that connection."
+- Not paired, whether its access was removed, its setup never finished or it never existed: `needs-setup`, "This Worker isn't paired."
+
+Only the person who paired a Worker can use it. To everyone else an agent on it is the same as an agent that names a Worker nobody paired. That includes every caller that is not a signed-in person, such as an API key.
+
+A Worker answers with text and nothing else for now. A file that also has an entry in `tools`, `skills` or `children`, an `effort`, `models`, `codex`, an enabled `compaction` or a `limits.cost` is `invalid-frontmatter` at that key, and it never starts without the setting. Such an agent is offered no tool, the ones every other agent has included.
+
+A write that sets or changes `model` or `worker` is refused with `worker-not-paired` when the caller did not pair the Worker, and with `worker-choice-not-offered` when the Worker is connected and does not offer the choice. A write that adds one of the settings above is refused with `worker-setting-not-supported`. A write that leaves `model` and `worker` as they are is not checked against the Worker, so an agent whose Worker is gone can still be edited. An `update` has to send `worker` for as long as `model` names one: it is not a key that an update may leave out. A file edited by hand is judged where it is listed, and Bureau never changes it.
 
 ## Effort
 
@@ -353,7 +383,7 @@ Bureau keeps 50 versions per agent. The batch that writes the 51st also deletes 
 
 A write goes to a temporary dotfile in the same directory and is renamed into place, so nothing reads half a file. Writes are serialized in this process. `create` throws `AgentFileConflictError` (`agent-file-exists`) when the file exists. `update` and `delete` throw it (`agent-file-changed`, with `currentHash`) when the bytes no longer hash to `expectedHash`, and `AgentFileError` (`agent-file-not-found`) when the file is gone.
 
-`update` keeps the body byte for byte when the supplied instructions equal it, and a frontmatter whose meaning does not change keeps its original text. When the frontmatter does change, Bureau replaces the lines of the keys it knows (`name`, `description`, `model`, `models`, `effort`, `tools`, `card`, `skills`, `a2a`, `limits`, `retry`, `guardrails`, `interceptors`, `approvals`, `from`) and keeps every other line, comments included, byte for byte, so an unknown key keeps its value and its YAML type for other tools: a quoted `created: '2024-01-01'` stays a string and an unquoted date stays a date. Bureau reads the rewritten frontmatter back and requires it to hold exactly the keys and values asked for. If it does not (a quoted key, say, which a line edit does not recognise), the whole frontmatter is re-emitted with `js-yaml`, which keeps values and types but drops comments and layout. An update that changes nothing writes nothing. An update or delete of a symbolic-linked agent file replaces the link with a regular file and leaves its target alone.
+`update` keeps the body byte for byte when the supplied instructions equal it, and a frontmatter whose meaning does not change keeps its original text. When the frontmatter does change, Bureau replaces the lines of the keys it knows (`name`, `description`, `model`, `worker`, `models`, `effort`, `tools`, `card`, `skills`, `a2a`, `limits`, `retry`, `guardrails`, `interceptors`, `approvals`, `from`) and keeps every other line, comments included, byte for byte, so an unknown key keeps its value and its YAML type for other tools: a quoted `created: '2024-01-01'` stays a string and an unquoted date stays a date. Bureau reads the rewritten frontmatter back and requires it to hold exactly the keys and values asked for. If it does not (a quoted key, say, which a line edit does not recognise), the whole frontmatter is re-emitted with `js-yaml`, which keeps values and types but drops comments and layout. An update that changes nothing writes nothing. An update or delete of a symbolic-linked agent file replaces the link with a regular file and leaves its target alone.
 
 There is no cross-process file lock. A different process writing the same file in the instant between a write's last check and its `rename` is not detected, because `rename` replaces whatever is there and, for `create`, cannot refuse an existing target. The window is the time between two system calls.
 
