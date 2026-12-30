@@ -27,6 +27,10 @@
   import FilePen from '@lucide/svelte/icons/file-pen';
   import ShieldAlert from '@lucide/svelte/icons/shield-alert';
 
+  import {
+    nativeDisclosure,
+    servedDisclosureAttributes,
+  } from '@lostgradient/foundation/_internal/native-disclosure.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import {
     formatRelativeTime,
@@ -142,8 +146,11 @@
   const rowQuestion = $derived(question ?? `Run ${tool.name}?`);
   const cardDirection = $derived(/[\u0590-\u08ff]/u.test(rowQuestion) ? 'rtl' : 'ltr');
   const titleId = $derived(`${rootId}-title`);
-  const saidId = $derived(`${rootId}-said`);
   let saidOpen = $state(false);
+  const saidDisclosure = nativeDisclosure({
+    open: () => saidOpen,
+    onBrowserToggle: (next) => (saidOpen = next),
+  });
 
   // Coerce + clamp like Card: schema-driven callers can pass out-of-range or
   // non-numeric levels, and `h${level}` must never emit invalid markup.
@@ -364,10 +371,16 @@
   // The title above already names the tool, so the closed line just says "Arguments"; the
   // inspector it opens keeps the tool's name, which also names its copy button.
   const cardArgumentsWord = $derived(inputLabel ?? 'Arguments');
-  const argumentsId = $derived(`${rootId}-arguments`);
-  const detailsId = $derived(`${rootId}-details`);
   let argumentsOpen = $state(false);
   let detailsOpen = $state(false);
+  const argumentsDisclosure = nativeDisclosure({
+    open: () => argumentsOpen,
+    onBrowserToggle: (next) => (argumentsOpen = next),
+  });
+  const detailsDisclosure = nativeDisclosure({
+    open: () => detailsOpen,
+    onBrowserToggle: (next) => (detailsOpen = next),
+  });
 
   // Arguments that only repeat what the facts already show in the open (the command, the target,
   // the tool) get no input rows of their own.
@@ -793,28 +806,29 @@
       {/if}
       {#if said !== undefined && said !== ''}
         <div class="cinder-approval-card__said">
-          <button
-            type="button"
-            class="cinder-approval-card__said-toggle"
-            aria-expanded={saidOpen}
-            aria-controls={saidId}
-            onclick={() => (saidOpen = !saidOpen)}
+          <!-- The text is inside the trigger: closed it is cut to a line, open it wraps in full. -->
+          <details
+            class="cinder-approval-card__disclosure"
+            {...servedDisclosureAttributes(saidOpen)}
+            {@attach saidDisclosure}
           >
-            <ChevronRight
-              class="cinder-approval-card__said-chevron"
-              size={12}
-              strokeWidth={2}
-              aria-hidden="true"
-              data-cinder-open={saidOpen || undefined}
-            />
-            <span class="cinder-approval-card__said-label">{source ?? 'It'} said</span>
-            <span
-              id={saidId}
-              class="cinder-approval-card__said-text"
-              dir="auto"
-              data-cinder-open={saidOpen || undefined}>{said}</span
+            <summary
+              class="cinder-approval-card__said-toggle"
+              onclickcapture={(event) => {
+                event.preventDefault();
+                saidOpen = !saidOpen;
+              }}
             >
-          </button>
+              <ChevronRight
+                class="cinder-approval-card__said-chevron"
+                size={12}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span class="cinder-approval-card__said-label">{source ?? 'It'} said</span>
+              <span class="cinder-approval-card__said-text" dir="auto">{said}</span>
+            </summary>
+          </details>
         </div>
       {/if}
       {#if context !== undefined}
@@ -986,65 +1000,69 @@
           <div class="cinder-approval-card__disclosures">
             {#if hasCardArguments}
               <div class="cinder-approval-card__input">
-                <button
-                  type="button"
-                  class="cinder-approval-card__input-toggle"
-                  aria-expanded={argumentsOpen}
-                  aria-controls={argumentsId}
-                  onclick={() => (argumentsOpen = !argumentsOpen)}
+                <details
+                  class="cinder-approval-card__disclosure"
+                  {...servedDisclosureAttributes(argumentsOpen)}
+                  {@attach argumentsDisclosure}
                 >
-                  <ChevronRight
-                    class="cinder-approval-card__input-chevron"
-                    size={12}
-                    strokeWidth={2}
-                    aria-hidden="true"
-                    data-cinder-open={argumentsOpen || undefined}
-                  />
-                  <span class="cinder-approval-card__input-word">{cardArgumentsWord}</span>
-                  <span class="cinder-approval-card__input-pairs">
-                    {#each rowInputPairs as pair, index (pair.key)}
-                      {#if index > 0}{' '}{/if}<span class="cinder-approval-card__pair-label"
-                        >{pair.label}</span
-                      >{' '}<span
-                        class="cinder-approval-card__pair-value"
-                        data-cinder-muted={pair.muted || undefined}>{pair.text}</span
-                      >
-                    {/each}
-                  </span>
-                </button>
-                <!-- Kept mounted while closed, so a bound Fields and JSON choice holds. -->
-                <div
-                  id={argumentsId}
-                  class="cinder-approval-card__row-input"
-                  hidden={!argumentsOpen}
-                >
-                  {@render argumentsPreviewSection()}
-                </div>
+                  <summary
+                    class="cinder-approval-card__input-toggle"
+                    onclickcapture={(event) => {
+                      event.preventDefault();
+                      argumentsOpen = !argumentsOpen;
+                    }}
+                  >
+                    <ChevronRight
+                      class="cinder-approval-card__input-chevron"
+                      size={12}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                    <span class="cinder-approval-card__input-word">{cardArgumentsWord}</span>
+                    <span class="cinder-approval-card__input-pairs">
+                      {#each rowInputPairs as pair, index (pair.key)}
+                        {#if index > 0}{' '}{/if}<span class="cinder-approval-card__pair-label"
+                          >{pair.label}</span
+                        >{' '}<span
+                          class="cinder-approval-card__pair-value"
+                          data-cinder-muted={pair.muted || undefined}>{pair.text}</span
+                        >
+                      {/each}
+                    </span>
+                  </summary>
+                  <!-- Kept mounted while closed, so a bound Fields and JSON choice holds. -->
+                  <div class="cinder-approval-card__row-input">
+                    {@render argumentsPreviewSection()}
+                  </div>
+                </details>
               </div>
             {/if}
             {#if hasDetails}
               <div class="cinder-approval-card__input">
-                <button
-                  type="button"
-                  class="cinder-approval-card__input-toggle"
-                  aria-expanded={detailsOpen}
-                  aria-controls={detailsId}
-                  onclick={() => (detailsOpen = !detailsOpen)}
+                <details
+                  class="cinder-approval-card__disclosure"
+                  {...servedDisclosureAttributes(detailsOpen)}
+                  {@attach detailsDisclosure}
                 >
-                  <ChevronRight
-                    class="cinder-approval-card__input-chevron"
-                    size={12}
-                    strokeWidth={2}
-                    aria-hidden="true"
-                    data-cinder-open={detailsOpen || undefined}
-                  />
-                  <span class="cinder-approval-card__input-word">Details</span>
-                </button>
-                <div id={detailsId} class="cinder-approval-card__row-input" hidden={!detailsOpen}>
-                  {#if detailsOpen}
+                  <summary
+                    class="cinder-approval-card__input-toggle"
+                    onclickcapture={(event) => {
+                      event.preventDefault();
+                      detailsOpen = !detailsOpen;
+                    }}
+                  >
+                    <ChevronRight
+                      class="cinder-approval-card__input-chevron"
+                      size={12}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                    <span class="cinder-approval-card__input-word">Details</span>
+                  </summary>
+                  <div class="cinder-approval-card__row-input">
                     {@render cardDetails()}
-                  {/if}
-                </div>
+                  </div>
+                </details>
               </div>
             {/if}
           </div>

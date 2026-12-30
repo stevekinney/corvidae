@@ -67,7 +67,10 @@ export function oidc(options: {
 }
 
 const githubBrand = Symbol('github');
+/** The issuer accounts are reported with. Applications store it, so it never changes. */
 const githubIssuer = 'https://github.com';
+/** The issuer GitHub's authorization server metadata publishes and its callback sends as `iss`. */
+const githubAuthorizationIssuer = 'https://github.com/login/oauth';
 const githubUserUrl = 'https://api.github.com/user';
 const githubUserAgent = 'lostgradient-credentials';
 
@@ -105,7 +108,7 @@ const isGithub = (provider: BrowserSignInOptions['provider']): provider is Githu
 function githubConfiguration(registration: GithubProvider[typeof githubBrand]) {
   const configuration = new client.Configuration(
     {
-      issuer: githubIssuer,
+      issuer: githubAuthorizationIssuer,
       authorization_endpoint: 'https://github.com/login/oauth/authorize',
       token_endpoint: 'https://github.com/login/oauth/access_token',
     },

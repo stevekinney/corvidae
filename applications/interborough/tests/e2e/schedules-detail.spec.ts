@@ -610,8 +610,9 @@ for (const width of WIDTHS) {
     await expect(band).toContainText('Missed 4 times since Oct 30');
     // The band finishes its sentence at every width.
     await expect(band.getByText('while Interborough was off')).toBeVisible();
-    const toggle = band.locator('button[aria-expanded]').first();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const toggle = band.locator('summary');
+    const disclosure = band.locator('details');
+    await expect(disclosure).toHaveJSProperty('open', false);
     await expect(list.locator('> li[data-cinder-kind="separator"]')).toHaveText(
       'Daylight saving time ended Nov 1',
     );
@@ -681,9 +682,9 @@ for (const width of WIDTHS) {
     // Open, the band lists when each was missed, in the viewer's zone, and nothing else; the break
     // moves inside it, between the misses either side of the change, and the Done run follows.
     await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(disclosure).toHaveJSProperty('open', true);
     await expect(band.getByText('Hide')).toBeVisible();
-    await expect(band.getByRole('button')).toHaveCount(1);
+    await expect(band.locator('summary, button')).toHaveCount(1);
     const misses = band.locator('li[data-cinder-plain]');
     await expect(misses).toHaveCount(4);
     await expect(misses.nth(0)).toContainText('Mon Nov 2, 3:00\u00a0AM');
@@ -1210,10 +1211,8 @@ for (const width of [375, 1280]) {
     ]);
 
     // The missed runs offer no second button for what the header's is waiting to do.
-    await runsList(page)
-      .getByRole('button', { name: /Show each/ })
-      .click();
-    await expect(runsList(page).getByRole('button', { name: /Hide/ })).toBeVisible();
+    await runsList(page).locator('summary', { hasText: 'Show each' }).click();
+    await expect(runsList(page).getByText('Hide', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'A run is going' })).toHaveCount(1);
     // The Runs list links to the run that is going, so the card does not name it again.
     await expect(page.getByTestId('schedule-details')).not.toContainText('Running now');

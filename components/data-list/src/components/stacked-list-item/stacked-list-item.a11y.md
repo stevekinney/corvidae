@@ -94,9 +94,9 @@ A row with `error` says the message as plain text on line two; the warning glyph
 
 ## Group row
 
-A group row (`details`) is a non-link row with a real `<button>` that carries `aria-expanded` and `aria-controls`; the region is `hidden` while collapsed. Its name is the visible "Show" or "Hide", so pass `expandLabel` and `collapseLabel` that name what they open when several appear on a page.
+A group row (`details`) is a non-link row whose trigger is the `<summary>` of a native `<details>`, so the browser reports open or closed itself and the trigger opens with no script. It is not a button: it carries no `aria-expanded` or `aria-controls`, and the details have no region ID. In a `row` with a time, the whole time cell is the trigger, so its name is the time followed by "Show" or "Hide"; pass `expandLabel` and `collapseLabel` that name what they open when several appear on a page. Both words are in the HTML and only the one on screen is named. The details sit after line two, outside the `<details>`, which is the order they are read and tabbed in; hydrated, they are `hidden` while closed.
 
-With `groupLayout="band"` the whole band is one `<button>` whose name is its content: the title, the muted text and the visible "Show each" or "Hide", so the label comes first in the name (WCAG 2.5.3). The status dot sits outside the band; give its `StatusDot` a `label`, because the band carries no word for it. The chevron is decorative and hidden. The amber tint is never the only signal: the title says what was missed.
+With `groupLayout="band"` the whole band is one `<summary>` whose name is its content: the title, the muted text and the visible "Show each" or "Hide", so the label comes first in the name (WCAG 2.5.3). The status dot sits outside the band; give its `StatusDot` a `label`, because the band carries no word for it. The chevron is decorative and hidden. The amber tint is never the only signal: the title says what was missed.
 
 ## Selected row
 

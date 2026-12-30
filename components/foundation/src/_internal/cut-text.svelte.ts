@@ -1,7 +1,8 @@
 import type { Attachment } from 'svelte/attachments';
 
 /** A focusable element a cut value can hold, such as the link a table cell wraps its text in. */
-const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]';
+const FOCUSABLE_SELECTOR =
+  'details > summary:first-of-type, a[href], button:not([disabled]), input:not([disabled]), [tabindex]';
 
 type Axis = 'inline' | 'block' | 'both';
 

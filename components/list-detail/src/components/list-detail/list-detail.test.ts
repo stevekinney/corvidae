@@ -511,6 +511,20 @@ describe('ListDetail', () => {
     expect(document.activeElement).toBe(primaryOf(container, 'beta'));
   });
 
+  test('Back returns focus to the summary of a row that is a native disclosure', async () => {
+    const { container, getByRole } = render(ListDetailFixture, {
+      props: { selectionLocation: memoryLocation('beta'), disclosureRows: true },
+    });
+    await measure(container, 400);
+
+    await fireEvent.click(getByRole('button', { name: 'Back' }));
+    await tick();
+    await tick();
+
+    expect(document.activeElement?.localName).toBe('summary');
+    expect(document.activeElement?.textContent).toBe('Beta chat');
+  });
+
   test('a selection restored from the URL opens straight to the detail when narrow', async () => {
     const { container, getByRole } = render(ListDetailFixture, {
       props: { selectionLocation: memoryLocation('alpha') },

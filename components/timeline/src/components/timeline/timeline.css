@@ -544,6 +544,17 @@
     display: none;
   }
 
+  /* Without the dot the band line has one column: the row's grid would otherwise keep the dot's,
+     and the tint would take it and stop after its words. */
+  .cinder-timeline[data-cinder-variant='list']:not(
+      :has(> .cinder-timeline-item[data-cinder-kind='event']:not([data-cinder-plain]))
+    )
+    > .cinder-timeline-item
+    > .cinder-timeline-item__band
+    .cinder-stacked-list-item__band-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   /* Start the run date at the same inset as a marked event. Keep the status beside the date
      and put the trailing content on that first grid row, even when the run has a detail line. */
   .cinder-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
