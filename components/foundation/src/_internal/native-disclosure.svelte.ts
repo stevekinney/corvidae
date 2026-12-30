@@ -34,6 +34,19 @@ export function hydratedHiddenAttribute(open: boolean): true | undefined {
   return BROWSER && !open ? true : undefined;
 }
 
+/**
+ * For content a closed disclosure leaves unmounted in the browser. The server draws all of it, so a
+ * page with no script has something to open, and hydration keeps what the server drew. Call it while
+ * the component initializes, with the element ids of that content: the server HTML is still in the
+ * document then, and no client-only render has put its own ids there yet.
+ */
+export function mountedDisclosureContent(
+  ids: readonly string[],
+): (id: string, open: boolean) => boolean {
+  const served = new Set(BROWSER ? ids.filter((id) => document.getElementById(id) !== null) : []);
+  return (id, open) => !BROWSER || open || served.has(id);
+}
+
 export type NativeDisclosureOptions = {
   /** Whether the component's state says the disclosure is open. */
   open: () => boolean;

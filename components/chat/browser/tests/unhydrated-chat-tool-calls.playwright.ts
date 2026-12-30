@@ -156,7 +156,7 @@ async function change(page: Page, ...step: [keyof Calls, ...string[]]): Promise<
   await page.evaluate(([method, ...args]) => {
     const calls = (window as unknown as { toolCalls: Record<string, (...a: string[]) => void> })
       .toolCalls;
-    calls[method!]!(...args);
+    calls[method]!(...args);
   }, step);
   await nextFrames(page);
 }
@@ -261,7 +261,8 @@ test.describe('through hydration', () => {
         }
         await expectDrawn(failedList, false);
         expect(await places(page)).toEqual(before);
-        expect((await reports(page)).toSorted()).toEqual([false, true]);
+        const reported = await reports(page);
+        expect(reported.toSorted((a, b) => Number(a) - Number(b))).toEqual([false, true]);
         expect(await focused(fold(page, 'list').trigger)).toBe(true);
       } finally {
         await server.context.close();

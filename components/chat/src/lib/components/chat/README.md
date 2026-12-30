@@ -570,6 +570,10 @@ The class is intentionally opt-in so consumers can use their own button componen
 
 A paired `tool-result` message does not render a second visible row and does not invoke the snippets separately. Chat folds that result into the corresponding tool-call row's `toolCallPair` and resolves `cinder:artifact` metadata from the folded result into `artifact`. Metadata on the visible message takes precedence. Ordinary rows and unpaired tool-result rows resolve their own artifact metadata, so consumers do not need an external message lookup or a hand-rolled type guard. Artifact identity always comes from the source message id, so duplicate titles and duplicate content remain independent.
 
+## Runs of tool calls
+
+A run of tool calls, each call's details and a repeated call's list are `<details>`, so a page that never hydrates opens them. A call the host opens in a panel of its own (`toolCallHost` with `inspect`) is a button, because its panel needs a script. To find these in a test, use `.chat-tool-call-toggle` and `.chat-tool-call-row` (both `<summary>` elements, not buttons) and `details[open]` for what is open; neither carries `aria-expanded`.
+
 ## Code highlighting
 
 Chat highlights every code block in a transcript: Markdown fences, tool payloads and approval commands. Pass `codeHighlighter` to choose the highlighter. Build one with Cinder's `shikiHighlighter` over the grammars and themes your application renders, so its bundle carries only those:

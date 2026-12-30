@@ -4306,7 +4306,7 @@
       + :global(.chat-message-wrapper[data-role='assistant']:not([data-section='outcome']))
     )
     > :global(.chat-tool-call-timeline):has(
-      :global(.chat-tool-call-toggle[aria-expanded='false'])
+      :global(details:not([open]) > .chat-tool-call-toggle)
     ):has(+ .chat-approval-group-rows:empty:last-child)
     :global(.chat-tool-call-toggle) {
     margin-block-end: calc(round(down, (1lh - 1cap) / 2, 1px) * -1);
@@ -4316,7 +4316,7 @@
       + :global(.chat-message-wrapper[data-role='assistant']:not([data-section='outcome']))
     )
     > :global(.chat-tool-call-timeline):has(
-      :global(.chat-tool-call-toggle[aria-expanded='false'])
+      :global(details:not([open]) > .chat-tool-call-toggle)
     ):has(+ .chat-approval-group-rows:empty:last-child) {
     font-size: var(--_cinder-chat-text-xs, var(--cinder-text-xs));
     margin-block-end: calc(

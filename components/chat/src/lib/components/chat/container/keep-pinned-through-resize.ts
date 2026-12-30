@@ -245,7 +245,8 @@ export function keepPinnedThroughResize(
   // its output clear of the new edge until the reader scrolls or the page takes over.
   const revealOutput = (): void => {
     const control = opened;
-    if (!control?.matches('.chat-tool-call-row[aria-expanded="true"][aria-controls]')) return;
+    if (!control?.matches('.chat-tool-call-row[aria-controls]')) return;
+    if (control.closest('details')?.open !== true) return;
     const id = control.getAttribute('aria-controls');
     const details = id === null ? null : transcript.ownerDocument.getElementById(id);
     const code = details?.querySelector('.cinder-code-block__pre code');

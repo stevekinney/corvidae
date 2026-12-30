@@ -39,7 +39,7 @@
 
   type Outcome = 'pending' | 'success' | 'error';
 
-  function call(id: string, name: string, outcome: Outcome) {
+  function exchange(id: string, name: string, outcome: Outcome) {
     const asked = {
       role: 'tool-call' as const,
       content: '',
@@ -72,22 +72,22 @@
     );
     const firstRun = appendMessages(
       appendUserMessage(before, 'Check the order.'),
-      ...call('lookup', 'lookup_order', 'success'),
-      ...call('inspect', 'open_record', 'success'),
-      ...call('read-1', 'read_file', 'success'),
-      ...call('read-2', 'read_file', 'success'),
-      ...call('read-3', 'read_file', 'success'),
+      ...exchange('lookup', 'lookup_order', 'success'),
+      ...exchange('inspect', 'open_record', 'success'),
+      ...exchange('read-1', 'read_file', 'success'),
+      ...exchange('read-2', 'read_file', 'success'),
+      ...exchange('read-3', 'read_file', 'success'),
       ...Array.from({ length: arrived }, (_, index) =>
-        call(`early-${index}`, `check_${index}`, 'success'),
+        exchange(`early-${index}`, `check_${index}`, 'success'),
       ).flat(),
-      ...added.flatMap(({ id, name, outcome }) => call(id, name, outcome)),
+      ...added.flatMap(({ id, name, outcome }) => exchange(id, name, outcome)),
     );
     const secondRun = appendMessages(
       appendUserMessage(
         appendMessages(firstRun, { role: 'assistant', content: paragraph }),
         'Ship it again.',
       ),
-      ...call('ship', 'ship_order', 'error'),
+      ...exchange('ship', 'ship_order', 'error'),
     );
     return appendMessages(
       secondRun,
