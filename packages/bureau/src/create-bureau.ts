@@ -6348,7 +6348,8 @@ async function constructBureau<const D extends AgentDefinitions>(
         // COR-1710: the fire's grant, recorded once with it; a rebuilt fire reads it back.
         // COR-3669: empty when the agent takes none of these tools.
         tools:
-          runToolsField(agentCatalog.find(fire.agentName)).runTools === false
+          runToolsField(agentCatalog.find(fire.agentName, { includeDisabled: true })).runTools ===
+          false
             ? NO_RUN_TOOLS
             : toolGrantNow(),
       });

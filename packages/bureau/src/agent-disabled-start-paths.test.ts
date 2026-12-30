@@ -59,7 +59,7 @@ const LISTED: Readonly<Record<string, { readonly count: number; readonly why: st
   },
   'create-bureau.ts': {
     count: 3,
-    why: 'the facade find() the HTTP handlers (A2A, schedules, memory) use; the resolver, which asks admitsRunOnDisabledAgent; and whether a scheduled agent takes the run tools (COR-3669), which reads and starts nothing',
+    why: 'the facade find() the HTTP handlers (A2A, schedules, memory) use; the resolver, which asks admitsRunOnDisabledAgent; and whether a scheduled agent, a disabled one included, takes the run tools (COR-3669), which only the recorded grant reads and which starts nothing',
   },
   'runtime-composition.ts': {
     count: 2,
