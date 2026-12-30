@@ -89,6 +89,11 @@ export const reviewsOutputSchemas = {
             required: ['callId', 'toolName', 'arguments', 'action'],
             type: 'object',
           },
+          caller: {
+            additionalProperties: false,
+            properties: { chat: { const: true, type: 'boolean' } },
+            type: 'object',
+          },
           effect: {
             additionalProperties: false,
             properties: {
@@ -121,6 +126,7 @@ export const reviewsOutputSchemas = {
               answerDigest: { type: 'string' },
               decidedAt: { type: 'number' },
               decidedBy: { type: 'string' },
+              decidedByName: { type: 'string' },
               decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
               decisionSurface: { enum: ['chat', 'reviews'], type: 'string' },
               reason: { type: 'string' },
@@ -168,6 +174,11 @@ export const reviewsOutputSchemas = {
         properties: {
           ageMilliseconds: { type: 'number' },
           agentName: { type: 'string' },
+          caller: {
+            additionalProperties: false,
+            properties: { chat: { const: true, type: 'boolean' } },
+            type: 'object',
+          },
           child: {
             additionalProperties: false,
             properties: {
@@ -225,6 +236,7 @@ export const reviewsOutputSchemas = {
               answerDigest: { type: 'string' },
               decidedAt: { type: 'number' },
               decidedBy: { type: 'string' },
+              decidedByName: { type: 'string' },
               decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
               decisionSurface: { enum: ['chat', 'reviews'], type: 'string' },
               reason: { type: 'string' },
@@ -373,6 +385,11 @@ export const reviewsOutputSchemas = {
                   required: ['callId', 'toolName', 'arguments', 'action'],
                   type: 'object',
                 },
+                caller: {
+                  additionalProperties: false,
+                  properties: { chat: { const: true, type: 'boolean' } },
+                  type: 'object',
+                },
                 effect: {
                   additionalProperties: false,
                   properties: {
@@ -405,6 +422,7 @@ export const reviewsOutputSchemas = {
                     answerDigest: { type: 'string' },
                     decidedAt: { type: 'number' },
                     decidedBy: { type: 'string' },
+                    decidedByName: { type: 'string' },
                     decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
                     decisionSurface: { enum: ['chat', 'reviews'], type: 'string' },
                     reason: { type: 'string' },
@@ -452,6 +470,11 @@ export const reviewsOutputSchemas = {
               properties: {
                 ageMilliseconds: { type: 'number' },
                 agentName: { type: 'string' },
+                caller: {
+                  additionalProperties: false,
+                  properties: { chat: { const: true, type: 'boolean' } },
+                  type: 'object',
+                },
                 child: {
                   additionalProperties: false,
                   properties: {
@@ -509,6 +532,7 @@ export const reviewsOutputSchemas = {
                     answerDigest: { type: 'string' },
                     decidedAt: { type: 'number' },
                     decidedBy: { type: 'string' },
+                    decidedByName: { type: 'string' },
                     decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
                     decisionSurface: { enum: ['chat', 'reviews'], type: 'string' },
                     reason: { type: 'string' },
@@ -567,6 +591,7 @@ export const reviewsOutputSchemas = {
                 ageMilliseconds: { type: 'number' },
                 allowPartial: { type: 'boolean' },
                 artifact: {},
+                caller: { additionalProperties: false, properties: {}, type: 'object' },
                 id: { type: 'string' },
                 kind: { const: 'engine-review', type: 'string' },
                 message: { type: 'string' },
@@ -576,6 +601,7 @@ export const reviewsOutputSchemas = {
                   properties: {
                     decidedAt: { type: 'number' },
                     decidedBy: { type: 'string' },
+                    decidedByName: { type: 'string' },
                     decision: { enum: ['approved', 'rejected', 'needs-changes'], type: 'string' },
                     reason: { type: 'string' },
                   },
@@ -740,6 +766,11 @@ export const reviewsOutputSchemas = {
                   required: ['callId', 'toolName', 'arguments', 'action'],
                   type: 'object',
                 },
+                caller: {
+                  additionalProperties: false,
+                  properties: { chat: { const: true, type: 'boolean' } },
+                  type: 'object',
+                },
                 effect: {
                   additionalProperties: false,
                   properties: {
@@ -772,6 +803,7 @@ export const reviewsOutputSchemas = {
                     answerDigest: { type: 'string' },
                     decidedAt: { type: 'number' },
                     decidedBy: { type: 'string' },
+                    decidedByName: { type: 'string' },
                     decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
                     decisionSurface: { enum: ['chat', 'reviews'], type: 'string' },
                     reason: { type: 'string' },
@@ -818,6 +850,11 @@ export const reviewsOutputSchemas = {
               properties: {
                 ageMilliseconds: { type: 'number' },
                 agentName: { type: 'string' },
+                caller: {
+                  additionalProperties: false,
+                  properties: { chat: { const: true, type: 'boolean' } },
+                  type: 'object',
+                },
                 child: {
                   additionalProperties: false,
                   properties: {
@@ -875,6 +912,7 @@ export const reviewsOutputSchemas = {
                     answerDigest: { type: 'string' },
                     decidedAt: { type: 'number' },
                     decidedBy: { type: 'string' },
+                    decidedByName: { type: 'string' },
                     decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
                     decisionSurface: { enum: ['chat', 'reviews'], type: 'string' },
                     reason: { type: 'string' },
@@ -933,6 +971,7 @@ export const reviewsOutputSchemas = {
                 ageMilliseconds: { type: 'number' },
                 allowPartial: { type: 'boolean' },
                 artifact: {},
+                caller: { additionalProperties: false, properties: {}, type: 'object' },
                 id: { type: 'string' },
                 kind: { const: 'engine-review', type: 'string' },
                 message: { type: 'string' },
@@ -942,6 +981,7 @@ export const reviewsOutputSchemas = {
                   properties: {
                     decidedAt: { type: 'number' },
                     decidedBy: { type: 'string' },
+                    decidedByName: { type: 'string' },
                     decision: { enum: ['approved', 'rejected', 'needs-changes'], type: 'string' },
                     reason: { type: 'string' },
                   },

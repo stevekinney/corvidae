@@ -1660,6 +1660,26 @@
     overflow-wrap: anywhere;
   }
 
+  /* How long is left follows the host's line about who asked, and drops under it when it is full. */
+  .cinder-approval-card__detail-context {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--cinder-space-3);
+  }
+
+  .cinder-approval-card__detail-context > .cinder-approval-card__context {
+    min-inline-size: 0;
+  }
+
+  .cinder-approval-card__detail-time-left {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--cinder-leading-normal);
+    white-space: nowrap;
+  }
+
   .cinder-approval-card__detail-tool .cinder-approval-card__tool-identifier {
     white-space: normal;
     overflow-wrap: anywhere;

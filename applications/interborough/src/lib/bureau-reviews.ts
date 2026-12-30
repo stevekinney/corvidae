@@ -8,6 +8,7 @@ import { HttpClientError } from '@lostgradient/weft/client';
 
 import type { CATALOG_OPERATION_BEHAVIORS, CatalogOperations } from '@lostgradient/bureau-sdk';
 import { bureauClient, type BureauOutput, type WithUndefined } from './bureau-api.ts';
+import { classifyFault } from './faults.ts';
 
 type ReviewConflictReason =
   (typeof CATALOG_OPERATION_BEHAVIORS)['bureau.reviews.resolve']['behavior']['conflictReasons'][number];
@@ -157,6 +158,18 @@ export async function getBureauReview(
   return reviewWithSource(await client['bureau.reviews.get']({ id }, options));
 }
 
+/**
+ * When an expired approval ran out, in epoch milliseconds: its own deadline, which reads the same
+ * before and after the Bureau records the expiry. Never later than that record or `now`, since a
+ * deadline can be of another clock.
+ */
+export function expiredAt(review: BureauToolApproval, now: number): number {
+  const { action } = review.approval;
+  const deadline = action.type === 'approval' ? Date.parse(action.expiresAt ?? '') : Number.NaN;
+  const recordedAt = review.resolution?.decidedAt ?? now;
+  return Math.min(Number.isNaN(deadline) ? recordedAt : deadline, recordedAt, now);
+}
+
 /** One decision a person can give a review: approve it, deny it, or reject it. */
 export type ReviewDecision = 'approve' | 'deny' | 'reject';
 
@@ -197,6 +210,11 @@ export function isReviewNoLongerWaiting(error: unknown): boolean {
   if (!(error instanceof HttpClientError)) return false;
   const reason: unknown = error.data?.['reason'];
   return reason === REVIEW_ALREADY_RESOLVED;
+}
+
+/** Whether the Bureau did not return the review: see {@link isReviewNoLongerWaiting} for what that may mean. */
+export function isReviewNotFound(error: unknown): boolean {
+  return classifyFault(error)?.kind === 'not-found';
 }
 
 /**

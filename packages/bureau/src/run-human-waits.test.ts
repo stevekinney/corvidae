@@ -41,6 +41,7 @@ function build(
     checkpointSteps: async () => steps,
     now: () => clock.now,
     recordDecision: async () => undefined,
+    recordWords: () => Promise.resolve(),
     checkDelivery: () => undefined,
     prepareDelivery: async (_review, payload) => ({ payload, audit: [] }),
     createError: (message, code) => Object.assign(new Error(message), { code }),

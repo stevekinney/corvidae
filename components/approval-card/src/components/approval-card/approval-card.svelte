@@ -63,6 +63,7 @@
     describeDecisionTime,
     describeExpiry,
     describeInputRows,
+    describeTimeLeft,
     inputRepeatsShownFacts,
     isApprovalActionable,
     needsSecondPress,
@@ -110,9 +111,11 @@
     rememberScope,
     reason = $bindable(''),
     noteInitiallyOpen = false,
+    noteDescription,
     decidedBy,
     decidedAt,
     decisionNote,
+    decisionNoteCaption: hostNoteCaption,
     draftNote = $bindable(),
     disabledReason,
     unavailableReason,
@@ -247,9 +250,10 @@
   const decisionNoteCaption = $derived(
     decisionNote === undefined
       ? undefined
-      : effectiveState === 'denied'
-        ? 'Sent to the agent as the reason.'
-        : 'Saved with your decision.',
+      : (hostNoteCaption ??
+          (effectiveState === 'denied'
+            ? 'Sent to the agent as the reason.'
+            : 'Saved with your decision.')),
   );
   const isDecidedState = $derived(
     effectiveState === 'approved' ||
@@ -318,6 +322,11 @@
     }
     return describeCountdown(expirationTimestamp, currentTime);
   });
+  const detailTimeLeft = $derived(
+    expirationText === undefined || expirationTimestamp === undefined || currentTime === undefined
+      ? undefined
+      : describeTimeLeft(expirationTimestamp, currentTime),
+  );
   // The same deadline as a narrow card writes it, so it shares a line with "Can’t be undone".
   const expirationTextShort = $derived(
     expirationText === undefined || expirationTimestamp === undefined || currentTime === undefined
@@ -792,12 +801,14 @@
           {decisionNote}
           {decisionNoteCaption}
         />
-      {:else if source !== undefined || requestedText !== undefined || !isActionable || !hasResolutionCallback}
+      {:else if source !== undefined || requestedText !== undefined || !isActionable || !hasResolutionCallback || (context === undefined && detailTimeLeft !== undefined)}
         <p class="cinder-approval-card__detail-ask">
           {#if source !== undefined}<span
               >{sourcePrefix ?? 'Asked by'}{' '}{@render askedFrom()}</span
             >{/if}{#if requestedText !== undefined}{#if source !== undefined}{' '}{/if}<time
               datetime={requestedIso}>{requestedText}</time
+            >{/if}{#if context === undefined && detailTimeLeft !== undefined}{' '}<span
+              class="cinder-approval-card__detail-time-left">{detailTimeLeft}</span
             >{/if}{#if effectiveState !== 'pending' || !isActionable || !hasResolutionCallback}
             {' '}
             <StatusDot status={STATE_DOT_STATUS[effectiveState]} label={stateText} size="sm" />
@@ -832,7 +843,13 @@
         </div>
       {/if}
       {#if context !== undefined}
-        <div class="cinder-approval-card__context">{@render context()}</div>
+        <div class="cinder-approval-card__detail-context">
+          <div class="cinder-approval-card__context">{@render context()}</div>
+          {#if detailTimeLeft !== undefined}
+            {' '}
+            <span class="cinder-approval-card__detail-time-left">{detailTimeLeft}</span>
+          {/if}
+        </div>
       {/if}
       {#if !detailDone}
         <p class="cinder-approval-card__detail-tool">
@@ -879,6 +896,7 @@
           {rememberScope}
           bind:reason
           {noteInitiallyOpen}
+          {noteDescription}
           noteLabel="Note (optional)"
           {disabledReason}
           {resolving}

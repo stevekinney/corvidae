@@ -1,3 +1,4 @@
+import type { RunStarter } from '../run-starter';
 import type { WorkflowScheduleBlocker } from '../workflow-runtime';
 import type { Subscription } from '@lostgradient/lifecycle';
 import type {
@@ -42,6 +43,11 @@ export interface CreateScheduleOptions {
   readonly createdByRun?: string | undefined;
   /** Who asks, for the `schedule.created` entry of the audit trail. */
   readonly actor?: ScheduleActor | undefined;
+  /**
+   * How the schedule is made, when a person does not make it ({@link RunStarter}). The schedule
+   * keeps it, and each of its runs carries it. Omitted, it is that of `createdByRun`.
+   */
+  readonly startedBy?: RunStarter | undefined;
 }
 /**
  * The durable schedules of a Bureau: registering, reading, and changing recurring schedules, and
@@ -93,7 +99,7 @@ export interface BureauSchedules {
    */
   createWorkflow(
     definition: DurableWorkflowScheduleDefinition,
-    options?: Pick<CreateScheduleOptions, 'actor'>,
+    options?: Pick<CreateScheduleOptions, 'actor' | 'startedBy'>,
   ): Promise<ScheduleSummary | undefined>;
 
   /**
@@ -200,11 +206,15 @@ export interface BureauSchedules {
    * `nextFireAt` and `revision` do not change. A paused schedule can be run. Resolves `undefined` when
    * no durable engine is composed. A schedule that does not exist, and a workflow file's schedule,
    * reject with `NOT_FOUND`; a cancelled one rejects. `pressed.actor` is who asks, recorded with
-   * the run as someone who shaped it: without one, who did is not known.
+   * the run as someone who shaped it: without one, who did is not known. `pressed.startedBy` is how
+   * the run begins when a person does not ask for it; omitted, it is the schedule's own.
    */
   runNow(
     scheduleId: string,
-    pressed?: { readonly actor?: ScheduleActor | undefined },
+    pressed?: {
+      readonly actor?: ScheduleActor | undefined;
+      readonly startedBy?: RunStarter | undefined;
+    },
   ): Promise<ScheduleTriggerResult | undefined>;
 
   /**
@@ -305,6 +315,13 @@ export interface ScheduleRevisionGuard {
    * actor's principal and panel on its entry.
    */
   readonly actor?: ScheduleActor | undefined;
+  /**
+   * How the change is made, when a person does not make it ({@link RunStarter}). An update, a resume
+   * and an unskip decide what later runs, or when, so the schedule keeps it, whoever changes the
+   * schedule afterward, and each of its later runs carries it. Keeping it is a write of its own for
+   * a resume and an unskip, which advances the `revision` once more. No other call records it.
+   */
+  readonly startedBy?: RunStarter | undefined;
 }
 /**
  * What {@link BureauSchedules.update} changes. Omitted `description`, `overlap`, `agentName`,

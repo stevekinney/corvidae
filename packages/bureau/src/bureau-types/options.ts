@@ -65,6 +65,7 @@ import type {
   PluginStatus,
 } from '../plugins/plugin-types';
 import type { RecoverableStartedApproval, ReviewPolicy } from './reviews';
+import type { ApprovalAuthority } from '../approval-authority';
 
 // ── Host events ──────────────────────────────────────────────────────
 
@@ -475,6 +476,19 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
   chatSemanticEventExporter?: SemanticEventExporter | undefined;
   /** Trusted policy for domain-specific review authorization and public effects. */
   reviewPolicy?: ReviewPolicy;
+  /**
+   * Who answers a run's approvals, and how long each one waits. Asked at each read and each
+   * decision with the run's owner, id, agent and how it began. `undefined` leaves the run's owner to
+   * answer for the usual time, an {@link ApprovalAnswerers} names who may, and `'closed'` cancels
+   * the task when an answer is tried. A rejection refuses.
+   *
+   * With it, an API key answers no approval, A2A takes no decision, and an A2A caller sees a task
+   * that waits only on approvals as working. In a run an API key began, the `allow-all` mode asks as
+   * `on-changes` does and no remembered approval counts. A `reviewPolicy` that matches still
+   * applies. `createBureau` refuses it together with {@link BureauOptions.execution}, whose engine
+   * settles its own approvals. Omitted, a run's owner answers its approvals.
+   */
+  approvalAuthority?: ApprovalAuthority | undefined;
   /** Supplies the peer-call journal before durable boot recovery begins. */
   peerCallsReady?: (journal: PeerCallJournal) => void;
   /**

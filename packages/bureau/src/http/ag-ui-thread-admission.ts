@@ -18,6 +18,7 @@ import type { AgentSession } from '@lostgradient/operative';
 import { BureauError } from '../bureau-errors.ts';
 import { isDurableRunUnsettled } from '../durable-run-waits.ts';
 import type { Bureau } from '../bureau-types/facade.ts';
+import type { RunStarter, SaysHowRunsBegin } from '../run-starter.ts';
 import {
   type AgUiLease,
   type AgUiLeases,
@@ -154,9 +155,15 @@ export async function startIdleTurn(
   bureau: ThreadAdmissionBureau &
     Pick<Bureau, 'runtimeServices'> & {
       readonly contexts: Pick<Bureau['contexts'], 'get'>;
-      readonly tasks: Pick<Bureau['tasks'], 'start' | 'workflow'>;
+      readonly tasks: SaysHowRunsBegin<Pick<Bureau['tasks'], 'start' | 'workflow'>, 'start'>;
     },
-  options: { readonly threadId: string; readonly input: string; readonly principal: string },
+  options: {
+    readonly threadId: string;
+    readonly input: string;
+    readonly principal: string;
+    /** How the turn is started, when a person does not start it ({@link RunStarter}). */
+    readonly startedBy: RunStarter | undefined;
+  },
 ): Promise<{ readonly id: string }> {
   const busy = (): BureauError =>
     new BureauError(`Chat "${options.threadId}" has a run in progress.`, 'CONFLICT');
@@ -180,6 +187,7 @@ export async function startIdleTurn(
       bureau.tasks.start(agentName, options.input, {
         contextId: options.threadId,
         principal: options.principal,
+        startedBy: options.startedBy,
       }),
     );
     if (!admitted.admitted) throw busy();

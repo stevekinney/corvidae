@@ -76,6 +76,7 @@ import {
 } from '@lostgradient/storage';
 import { type DefinitionEditor, editorOfActor } from './definition-editor';
 import type { DiagnosticSink } from './bureau-types/options';
+import { createRunKeyWordsStore, type RunKeyWordsStore } from './run-key-words';
 
 const RUN_CONTRIBUTORS_KEY_PREFIX = 'bureau-run-contributors:v1:';
 
@@ -411,6 +412,8 @@ function adding(
 /** The contributor records of one Bureau. Every write is conditional on what it read. */
 export interface RunContributorStore {
   readonly chats: ChatContributorStore;
+  /** Which runs took words from an API key. A run's record goes when its contributor record does. */
+  readonly keyWords: Pick<RunKeyWordsStore, 'record' | 'recorded'>;
   /**
    * What run `runId`'s record holds now, read without waiting for a write under way: each writer
    * passes its own addition on once it has made it.
@@ -521,6 +524,7 @@ export function createRunContributorStore(
   diagnose: DiagnosticSink,
 ): RunContributorStore {
   const store = kv ?? textValueStore(new MemoryStorage());
+  const keyWords = createRunKeyWordsStore(store);
   const keyOf = (runId: string): string =>
     `${RUN_CONTRIBUTORS_KEY_PREFIX}${encodeURIComponent(runId)}`;
   // No run's key is this: `encodeURIComponent` leaves no `:`.
@@ -869,6 +873,7 @@ export function createRunContributorStore(
 
   return {
     chats,
+    keyWords,
     async recordedContribution(runId) {
       const answer = await stored(runId);
       return answer.known ? answer.people : undefined;
@@ -1015,6 +1020,7 @@ export function createRunContributorStore(
       for (const [runId, text] of await removable(keys, input)) {
         const key = keyOf(runId);
         await store.conditionalBatch([{ key, expectedValue: text }], [{ type: 'delete', key }]);
+        await keyWords.forget(runId);
         absentSince.delete(runId);
       }
     },
@@ -1028,6 +1034,11 @@ export function createRunContributorStore(
             : { state: 'removed', generation: current.generation };
         }),
       );
+      try {
+        await keyWords.forget(runId);
+      } catch (error) {
+        report('Could not remove the record that a run took words from a key.', error);
+      }
     },
     async editorContribution(editors, selfRunId) {
       if (editors === undefined) return undefined;

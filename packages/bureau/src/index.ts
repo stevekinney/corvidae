@@ -813,6 +813,8 @@ export type {
   AuditQueryPage,
   AuditQueryRecord,
 } from './bureau-types/audit';
+export type { ApprovalAnswerers, ApprovalAuthority, ApprovalRun } from './approval-authority';
+export type { RunStarter } from './run-starter';
 export type {
   BureauReviews,
   PendingHumanWaitReview,
@@ -1000,6 +1002,7 @@ export {
   createBureauHandler,
   A2A_AGENT_NAME_PATTERN,
 } from './http/create-bureau-handler';
+export { type A2ASharingSource, isWithdrawnFromA2A } from './http/a2a-opt-in';
 export { createBureauCatalogSnapshot } from './http/bureau-catalog-snapshot';
 export { BUREAU_SCOPES, type BureauScope } from './http/bureau-scopes';
 export {

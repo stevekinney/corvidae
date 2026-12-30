@@ -11,6 +11,8 @@ import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { A2A_COPY } from '~/src/application/copy/a2a.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import { createAgentFile, removeAgent } from './agent-support.ts';
 import { captureClock } from './capture-clock.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_PORT, E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -216,6 +218,62 @@ test.describe('Settings › A2A', () => {
         await restore.click();
         await expect(settingRow(page, 'a2a.agents')).toContainText('Saved just now');
       }
+    }
+  });
+
+  test('an agent that runs on Codex: its switch is off and says why', async ({
+    page,
+    checkA11y,
+  }) => {
+    // The sample world has no Codex, so its Assistant is read as an agent that runs on it.
+    await page.route('**/jsonrpc', async (route) => {
+      const call = route.request().postDataJSON() as { method?: string } | null;
+      if (call?.method !== 'bureau.agents.definitions.list') return route.fallback();
+      const response = await route.fetch();
+      const answer = (await response.json()) as {
+        result: { agents: Array<Record<string, unknown>> };
+      };
+      for (const agent of answer.result.agents) {
+        if (agent['id'] === 'assistant') agent['runtime'] = 'codex';
+      }
+      return route.fulfill({ response, json: answer });
+    });
+    await open(page);
+
+    const agents = settingRow(page, 'a2a.agents');
+    const codex = agents.locator('[data-agent="assistant"]');
+    await expect(codex.getByRole('switch')).toBeDisabled();
+    await expect(codex.getByRole('switch')).not.toBeChecked();
+    await expect(codex).toContainText("Codex agents can't answer remote calls.");
+    await expect(agents.getByRole('switch', { name: 'Tool runner', exact: true })).toBeEnabled();
+    await checkA11y('settings a2a with a Codex agent');
+    await captureAtEveryWidth(page, 'codex-agent');
+  });
+
+  test('the page of an agent that runs on Codex has no A2A switch', async ({ page, request }) => {
+    const id = 'e2e-a2a-codex';
+    await createAgentFile(request, id);
+    try {
+      const a2a = page.getByRole('switch', { name: AGENT_EDITOR_COPY.a2aLabel });
+      await page.goto(`/agents/${id}/edit`);
+      await expect(a2a).toBeVisible();
+
+      // The host has no Codex, so the same agent is read as one that runs on it.
+      await page.route('**/jsonrpc', async (route) => {
+        const call = route.request().postDataJSON() as { method?: string } | null;
+        if (call?.method !== 'bureau.agents.definitions.get') return route.fallback();
+        const response = await route.fetch();
+        const answer = (await response.json()) as {
+          result: { definition: Record<string, unknown> };
+        };
+        answer.result.definition['codex'] = { workingDirectory: '/work' };
+        return route.fulfill({ response, json: answer });
+      });
+      await page.reload();
+      await expect(page.getByText('Codex brings its own tools')).toBeVisible();
+      await expect(a2a).toHaveCount(0);
+    } finally {
+      await removeAgent(request, id);
     }
   });
 

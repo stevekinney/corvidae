@@ -113,6 +113,7 @@ import {
 import { CHILD_RUN_SETTLED_EVENT_NAME, type AgUiErrorCode } from './ag-ui-vocabulary.ts';
 import { type AgUiA2uiDeclaration, a2uiDeclarationOf } from './ag-ui-surface-source.ts';
 import { ownerOfPrincipal, type OwnerAccessPredicate } from './owner-predicate.ts';
+import { type SaysHowRunsBegin, starterOf } from '../run-starter.ts';
 import { mayReadPlanBilling, type PlanReaderHost } from './served-task-usage.ts';
 import { createAgUiLiveFeedRegistry } from './ag-ui-live-feed.ts';
 
@@ -181,12 +182,15 @@ export type AgUiBureau = Pick<Bureau, 'addEventListener' | 'removeEventListener'
   Pick<Bureau, 'assets'> &
   // The clock a message a person sends is stamped on (COR-2009); the process's own when absent.
   Partial<Pick<Bureau, 'runtimeServices'>> & {
-    readonly tasks: Pick<
-      BureauTasks,
-      'cancel' | 'detail' | 'get' | 'receipt' | 'start' | 'workflow'
+    readonly tasks: SaysHowRunsBegin<
+      Pick<BureauTasks, 'cancel' | 'detail' | 'get' | 'receipt' | 'start' | 'workflow'>,
+      'start'
     >;
   } & { readonly reviews: Pick<BureauReviews, 'get' | 'resolve'> } & {
-    readonly internals: Pick<BureauInternals, 'hasDurableEngine' | 'kv'>;
+    readonly internals: Pick<
+      BureauInternals,
+      'approvals' | 'hasDurableEngine' | 'kv' | 'reviewPolicy' | 'runStarter' | 'taskRegistry'
+    >;
   };
 
 /**
@@ -917,6 +921,7 @@ export function createAgUiMount(
               {
                 contextId: input.threadId,
                 principal: owner,
+                startedBy: starterOf(principal),
                 commandId: input.runId,
                 origin: { kind: 'chat' },
               },

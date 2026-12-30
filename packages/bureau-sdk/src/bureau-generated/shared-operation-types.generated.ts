@@ -217,7 +217,7 @@ export type SharedAdmissionSequenceAdmitte_e74023ec = {
     | 'canceled'
     | 'failed';
 };
-export type SharedAgeMillisecondsAgentName_3e6ceabe = {
+export type SharedAgeMillisecondsAgentName_3244363e = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
   readonly approval: {
@@ -252,6 +252,7 @@ export type SharedAgeMillisecondsAgentName_3e6ceabe = {
     readonly reason?: string;
     readonly toolName: string;
   };
+  readonly caller?: { readonly chat?: true };
   readonly effect?: {
     readonly cents: number;
     readonly currency: 'USD';
@@ -269,7 +270,7 @@ export type SharedAgeMillisecondsAgentName_3e6ceabe = {
   readonly id: string;
   readonly kind: 'tool-approval';
   readonly requestedAt: number;
-  readonly resolution?: SharedAnswerDigestDecidedAtDec_655ece59;
+  readonly resolution?: SharedAnswerDigestDecidedAtDec_5125760e;
   readonly resolvedAt?: number;
   readonly resolvedBy?: string;
   readonly round: number;
@@ -286,9 +287,10 @@ export type SharedAgeMillisecondsAgentName_3e6ceabe = {
     | 'canceled'
     | 'superseded';
 };
-export type SharedAgeMillisecondsAgentName_42ea9a76 = {
+export type SharedAgeMillisecondsAgentName_5cbdb584 = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
+  readonly caller?: { readonly chat?: true };
   readonly child?: {
     readonly action: 'command' | 'file-change';
     readonly changes?: ReadonlyArray<{ readonly diff: string; readonly path: string }>;
@@ -306,7 +308,7 @@ export type SharedAgeMillisecondsAgentName_42ea9a76 = {
   readonly kind: 'human-wait';
   readonly prompt?: string;
   readonly requestedAt: number;
-  readonly resolution?: SharedAnswerDigestDecidedAtDec_655ece59;
+  readonly resolution?: SharedAnswerDigestDecidedAtDec_5125760e;
   readonly resolvedAt?: number;
   readonly resolvedBy?: string;
   readonly runId: string;
@@ -433,10 +435,11 @@ export type SharedAgentNameKindParentConte_3eb629fc = {
   readonly toolCallId?: string;
 };
 type SharedAgentVersion_4e552886 = { readonly agent: string; readonly version: string };
-type SharedAnswerDigestDecidedAtDec_655ece59 = {
+type SharedAnswerDigestDecidedAtDec_5125760e = {
   readonly answerDigest?: string;
   readonly decidedAt: number;
   readonly decidedBy: string;
+  readonly decidedByName?: string;
   readonly decision?: 'approve' | 'deny' | 'reject';
   readonly decisionSurface?: 'chat' | 'reviews';
   readonly reason?: string;

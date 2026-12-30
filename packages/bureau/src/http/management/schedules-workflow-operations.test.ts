@@ -318,8 +318,8 @@ describe('what a fire starts', () => {
     expect(run?.input).toEqual({ n: 1 });
     expect(run?.result).toEqual({ n: 1 });
     expect(Object.hasOwn(run?.input as object, 'principal')).toBe(false);
-    // The owner reads back from the schedule's metadata.
-    expect(await metadataOf(engine, id)).toEqual({ owner: STARTER_OWNER });
+    // The owner, and that a key made it, read back from the schedule's metadata.
+    expect(await metadataOf(engine, id)).toEqual({ owner: STARTER_OWNER, startedBy: 'api-key' });
   });
 
   it('starts a workflow file with the trigger envelope, carrying workflowInput as its input', async () => {
@@ -335,6 +335,7 @@ describe('what a fire starts', () => {
     expect(Object.hasOwn(run?.input as object, 'principal')).toBe(false);
     expect(await metadataOf(served.bureau.durableEngine()!, id)).toEqual({
       owner: STARTER_OWNER,
+      startedBy: 'api-key',
     });
   });
 

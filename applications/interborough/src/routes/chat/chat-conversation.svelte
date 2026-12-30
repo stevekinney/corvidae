@@ -171,6 +171,7 @@
     reasonSaysAlways,
   } from '~/src/lib/tool-text.ts';
   import {
+    expiredAt,
     getBureauReview,
     listBureauReviews,
     resolveBureauReview,
@@ -2651,10 +2652,8 @@
           } else if (review.status === 'expired' && review.round >= terminalRound) {
             // A terminal review is authoritative even when the original action deadline was
             // serialized in a different clock domain or remains future-dated in the transcript.
-            // Use the terminal decision time as the durable expiry marker for the local clock.
             const now = session.clock.now();
-            const decidedAt = review.resolution?.decidedAt ?? now;
-            const expiresAt = new Date(Math.min(decidedAt, now)).toISOString();
+            const expiresAt = new Date(expiredAt(review, now)).toISOString();
             // The terminal review can arrive after the approval clock's last tick. Advance the
             // rail's projection clock with the same observation used to clamp the marker, so the
             // canonical rail and card settle in the same render.

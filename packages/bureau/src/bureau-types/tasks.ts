@@ -1,3 +1,4 @@
+import type { Principal } from '@lostgradient/backchannel';
 import type { Subscription } from '@lostgradient/lifecycle';
 import type {
   DurableEventEnvelope,
@@ -12,6 +13,7 @@ import type {
 } from '@lostgradient/operative';
 import type { TaskCancelOutcome, TaskListPage, TaskListQuery, TaskView } from '../task-registry';
 import type { StartTaskOrigin } from '../task-origin';
+import type { RunStarter } from '../run-starter';
 import type {
   ListFilter,
   ListOptions,
@@ -80,6 +82,11 @@ export interface StartTaskOptions {
    */
   readonly principal?: string;
   /**
+   * How the task is started, when a person does not start it ({@link RunStarter}). A host takes it
+   * from the caller's verified credential. The task keeps it, and so does every run it starts.
+   */
+  readonly startedBy?: RunStarter | undefined;
+  /**
    * The caller's idempotency key for this start. A retry with the same principal, agent, and key
    * and the same `agentName`, `input`, `contextId`, and `requestContext` returns the original task;
    * the same key with any of those changed is refused with `BureauLedgerConflictError`. Needs
@@ -110,6 +117,8 @@ export interface StartTaskOptions {
 export interface TryAgentOptions {
   /** The principal that owns the context: who may follow up on it and delete it. */
   readonly principal?: string;
+  /** How the first task is started, as {@link StartTaskOptions.startedBy}. */
+  readonly startedBy?: RunStarter | undefined;
   /** The request context of the first task, as {@link StartTaskOptions.requestContext}. */
   readonly requestContext?: ToolRequestContext;
   /** Aborts the first task when it fires. */
@@ -295,11 +304,21 @@ export interface TaskRespondRequest {
    */
   readonly principal: string;
   /**
+   * The verified principal behind `principal`, which `BureauOptions.approvalAuthority` decides an
+   * approval from. A host takes it from the caller's credential, never from a request payload.
+   */
+  readonly reviewer?: Principal | undefined;
+  /**
    * Answer as an operator: another owner's human-input waits may be answered, and an approval of
    * a task `principal` does not own is answered as a missing task. Omitted, only the task's owner
    * may answer. `createBureauHandler` sets it for a caller holding `bureau.tasks:write`.
    */
   readonly operator?: boolean | undefined;
+  /**
+   * Answer questions only: an approval, the task owner's own included, is not among the waits this
+   * command can address. A transport whose callers decide no approval sets it.
+   */
+  readonly questionsOnly?: boolean | undefined;
 }
 /** What {@link BureauTasks.respond} answered, and the receipt an exact retry returns. */
 export interface TaskRespondResult {
