@@ -49,6 +49,11 @@ export type ContinuedTasks = {
   isRunOf(taskId: string, runId: string): boolean;
   /** Whether the task is owed a run that has not started, so no message can reach one. */
   isBetweenRuns(taskId: string): Promise<boolean>;
+  /**
+   * Whether the task ended as no run of it did: canceled, or with a next run that could not start.
+   * No durable event says that end, so whoever follows the history reads it from the task.
+   */
+  endsWithoutEvent(taskId: string): Promise<boolean>;
 };
 
 /** Whether a durable event says its run finished as it should, rather than failed or stopped. */
@@ -63,6 +68,14 @@ function saysCompleted(event: DurableEventEnvelope): boolean {
   return (
     settledTaskState('completed', typeof reason === 'string' ? reason : undefined) === 'completed'
   );
+}
+
+/** Whether a durable event says its run was canceled. */
+function saysCanceled(event: DurableEventEnvelope): boolean {
+  if (event.kind === 'run.aborted') return true;
+  if (event.kind !== TASK_RESYNCED_EVENT_KIND) return false;
+  const payload = event.payload as { readonly settled?: { readonly status?: unknown } } | null;
+  return payload?.settled?.status === 'canceled';
 }
 
 /** A resynchronizing event of a run that is not the task's end: what it says of waits still holds. */
@@ -133,7 +146,7 @@ export function withContinuedTasks<B extends ContinuedBureau>(
   }
 
   /** The task as its caller sees it, given its first run's own view. */
-  async function shown(own: TaskView, record: TaskRecord): Promise<TaskView> {
+  async function shown(own: TaskView, record: TaskRecord): Promise<TaskView | undefined> {
     // Only a run that finished can have been continued, whatever still waits in its view.
     if (record.settled?.status !== 'completed') return own;
     const { standing, last } = await readChain(own.id, own.contextId);
@@ -165,7 +178,11 @@ export function withContinuedTasks<B extends ContinuedBureau>(
         statusMessage: CONTINUATION_FAILED_MESSAGE,
       };
     }
-    if (last === undefined) return { ...base, ...working };
+    if (last === undefined) {
+      // A run being started has no record yet. One that started and has none was deleted, and what
+      // the task came to went with it.
+      return continuation?.state === 'started' ? undefined : { ...base, ...working };
+    }
     if (continuation?.state === 'starting' && last.status === 'canceled') {
       return { ...base, ...working };
     }
@@ -186,7 +203,7 @@ export function withContinuedTasks<B extends ContinuedBureau>(
     const own = await runs.record(taskId);
     if (own?.a2aTask !== taskId || own.settled === undefined) return own;
     const view = await get(taskId);
-    if (view === undefined) return own;
+    if (view === undefined) return undefined;
     const { settled: _settled, cleanupAcknowledgement: _cleanup, ...open } = own;
     if (!isTerminal(view.status)) return open;
     const standing = await continuations!.standingOf(own.contextId, taskId);
@@ -305,7 +322,7 @@ export function withContinuedTasks<B extends ContinuedBureau>(
         viewAs: async (view, record) => {
           if (continuesATask(record)) return undefined;
           const seen = record.a2aTask === undefined ? view : await shown(view, record);
-          return viewAs === undefined ? seen : viewAs(seen, record);
+          return viewAs === undefined || seen === undefined ? seen : viewAs(seen, record);
         },
       });
     },
@@ -340,14 +357,17 @@ export function withContinuedTasks<B extends ContinuedBureau>(
     const kept: DurableEventEnvelope[] = [];
     for (const event of events) {
       if (event.kind === 'run.removed' && runId !== taskId) continue;
-      if (!bearsSettlement(event) || !saysCompleted(event)) {
+      const canceled = saysCanceled(event);
+      if (!bearsSettlement(event) || (!canceled && !saysCompleted(event))) {
         kept.push(event);
         continue;
       }
-      // A run that finished ends its task only when nothing follows it.
+      // A run that finished ends its task only when nothing follows it, and one that was canceled
+      // while it was being started never began, so the task is still owed its run.
       const standing = await continuations!.standingOf(contextId, taskId);
+      const goesFurther = canceled ? standing.continuation?.state === 'starting' : goesOn(standing);
       const amended =
-        standing.lastRunId !== runId || goesOn(standing) ? withoutSettlement(event) : event;
+        standing.lastRunId !== runId || goesFurther ? withoutSettlement(event) : event;
       if (amended !== undefined) kept.push(amended);
     }
     return kept;
@@ -536,6 +556,12 @@ export function withContinuedTasks<B extends ContinuedBureau>(
       if (record === undefined) return false;
       const { continuation } = await continuations.standingOf(record.contextId, taskId);
       return continuation?.state === 'owed' || continuation?.state === 'starting';
+    },
+    async endsWithoutEvent(taskId) {
+      const record = await firstRunOf(taskId);
+      if (record === undefined) return false;
+      const { continuation } = await continuations.standingOf(record.contextId, taskId);
+      return continuation?.state === 'canceled' || continuation?.state === 'failed';
     },
   };
 

@@ -33,6 +33,7 @@ import { detachBestEffortPromise } from '../bureau-construction-support';
 import { isPlainAuthorityRecord } from '../session-authority';
 import { isTerminalApprovalBindingError } from '../recovered-run-classification';
 import { ownEntry } from '../own-entry';
+import type { TaskRecord } from '../task-registry';
 import { resolveCancelDurableRun, resolveWaitForDurableRun } from '../durable-run-waits';
 import { transferDeletionRelease } from '../deletion-release';
 
@@ -40,6 +41,10 @@ import { transferDeletionRelease } from '../deletion-release';
 export interface RunOperationsPeers {
   /** Records that the A2A task of a run whose approvals close goes no further. */
   readonly endA2ATaskOf: (runId: string) => Promise<void>;
+  /** Lets go of what is kept for an A2A task with the run it began with. */
+  readonly releaseTaskContinuation: (
+    removed: Pick<TaskRecord, 'taskId' | 'contextId' | 'a2aTask'>,
+  ) => Promise<void>;
   /** Retries a run deletion persistence write. */
   readonly retryRunDeletionPersistenceWrite: (
     operation: 'pending-approvals' | 'resolved-reviews',
@@ -538,6 +543,7 @@ export function createRunOperations<D extends AgentDefinitions>(
     releaseRunScope(id);
     humanWaitParkBaseline.delete(id);
     store.removeRun(id);
+    const removedTask = await core.tasks.record(id).catch(() => undefined);
     // A task record that cannot be removed is diagnosed, like every step after the run has left
     // the store: a throw here would skip the pruning below and make a second delete answer
     // `Run not found`.
@@ -549,6 +555,7 @@ export function createRunOperations<D extends AgentDefinitions>(
         cause: error,
       });
     });
+    if (removedTask !== undefined) await peers.releaseTaskContinuation(removedTask);
     // COR-3422: the record of who shaped the run goes with it.
     await core.runContributors.forget(id);
     await restoreRunOwnershipAfterEvent(id, sessionId, ownerPrincipal, ownerIncarnation);

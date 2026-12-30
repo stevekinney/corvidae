@@ -313,8 +313,8 @@ export interface TaskRecord {
   readonly startedBy?: RunStarter | undefined;
   /**
    * The A2A task the run belongs to: its own id for the run a message started, and that run's id
-   * for a run that continues the task after an approval. Absent for every other run and in a record
-   * written before it was kept.
+   * for a run that continues the task after an approval. A record without it is of a run that is an
+   * A2A task of its own or none at all: no other run continues it.
    */
   readonly a2aTask?: string | undefined;
   readonly createdAt: string;

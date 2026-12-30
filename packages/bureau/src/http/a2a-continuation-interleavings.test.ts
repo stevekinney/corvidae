@@ -1,0 +1,483 @@
+/**
+ * What becomes of an A2A task when something else happens at the moment its approval is settled or
+ * its next run starts: another answer, a stopped host, a refused start, a message sent again. Each
+ * test holds that moment open, so the order it is about is the order it runs in.
+ */
+import type { GenerateFunction } from '@lostgradient/operative';
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
+import { afterEach, describe, expect, it } from 'bun:test';
+
+import {
+  approvalOf,
+  charge,
+  chargesThenReports,
+  chargesTimes,
+  cleanUp,
+  cleanups,
+  COMPLETED,
+  DAY,
+  EXPIRED,
+  expire,
+  FAILED,
+  gate,
+  heldTask,
+  HOUR,
+  INPUT_REQUIRED,
+  type Json,
+  message,
+  nextHost,
+  nextRunOf,
+  openServed,
+  question,
+  readTask,
+  runsOf,
+  type Seen,
+  settle,
+  stateOf,
+  stoppingStore,
+  TASK_CONTINUATIONS_METADATA_KEY,
+  taskIn,
+  textOf,
+  WORKING,
+} from '../testing/expired-reviews.test-support.ts';
+
+afterEach(cleanUp);
+
+const INTERRUPTED =
+  'The approval was answered, but the host stopped before the outcome was saved. The call may have run.';
+
+/** What the session keeps of the task's continuation. */
+async function keptOf(
+  served: Parameters<typeof runsOf>[0],
+  contextId: string,
+  id: string,
+): Promise<Json> {
+  const session = await served.bureau.internals.sessionStore!.load(contextId);
+  return (session?.metadata[TASK_CONTINUATIONS_METADATA_KEY] as Json)?.[id];
+}
+
+/** Lets a flow-control window pass when the test says so. */
+function window() {
+  let key = 'first';
+  return {
+    flowControl: { rateLimit: { limit: 1, windowMilliseconds: HOUR, key: () => key } },
+    pass() {
+      key = 'next';
+    },
+  };
+}
+
+describe('a start that something overtakes', () => {
+  it('goes on again when the next approval is settled before the start has reported back', async () => {
+    const store = stoppingStore();
+    const served = await openServed({ storage: store.storage, generate: chargesTimes(2) });
+    const { id, contextId, review } = await heldTask(served);
+    const held = store.hold((written) => written.includes('"state":"started"'));
+    await settle(served, review, 'approved');
+    await held.reached;
+    const second = await approvalOf(served.bureau, await nextRunOf(served, contextId, id));
+    await settle(served, second.id, 'approved');
+    await waitUntil(async () => (await keptOf(served, contextId, id)).state === 'owed', {
+      message: 'the second intent',
+    });
+    held.open();
+
+    expect(textOf(await taskIn(served, id, COMPLETED))).toBe('Asked 2 times.');
+    expect(await runsOf(served, contextId)).toHaveLength(3);
+  });
+
+  for (const durableHistory of [true, false]) {
+    it(`goes on once a refused start is let through, ${durableHistory ? 'over a store that lasts' : 'in memory'}`, async () => {
+      const limit = window();
+      const served = await openServed({
+        durableHistory,
+        generate: chargesThenReports(),
+        bureauOptions: { flowControl: limit.flowControl },
+      });
+      const { id, contextId, review } = await heldTask(served);
+      await settle(served, review, 'approved');
+      await served.bureau.maintain();
+      expect(await stateOf(served, id)).toBe(WORKING);
+      expect(await runsOf(served, contextId)).toEqual([id]);
+
+      limit.pass();
+      await served.bureau.maintain();
+      expect(textOf(await taskIn(served, id, COMPLETED))).toBe('It ended as success.');
+      expect(await runsOf(served, contextId)).toHaveLength(2);
+    });
+  }
+
+  it('goes on once a run of another context ends, when only so many may go at once', async () => {
+    const other = gate();
+    const reports = chargesThenReports();
+    const served = await openServed({
+      durableHistory: false,
+      bureauOptions: { flowControl: { concurrency: { limit: 1 } } },
+      generate: async (context) => {
+        const last = context.conversation.getMessages().at(-1);
+        if (JSON.stringify(last?.content).includes('Meanwhile')) {
+          await other.opened;
+          return { content: 'Also done.', toolCalls: [] };
+        }
+        return reports(context);
+      },
+    });
+    const { id, review } = await heldTask(served);
+    const busy = await served.start('Meanwhile');
+    await settle(served, review, 'approved');
+    await quietFor(100);
+    expect(await stateOf(served, id)).toBe(WORKING);
+
+    other.open();
+    await taskIn(served, busy.id, COMPLETED);
+    await taskIn(served, id, COMPLETED);
+  });
+});
+
+describe('an answer that is sent again', () => {
+  it('answers the question it was sent for, not one the task asks later', async () => {
+    const store = stoppingStore();
+    let calls = 0;
+    const generate: GenerateFunction = async () => {
+      calls += 1;
+      if (calls === 1) return { content: '', toolCalls: [question('first')] };
+      if (calls === 2) return { content: 'Asking.', toolCalls: [charge] };
+      if (calls === 3) return { content: '', toolCalls: [question('second')] };
+      return { content: 'All done.', toolCalls: [] };
+    };
+    const served = await openServed({ storage: store.storage, generate });
+    const { id, contextId } = await served.start();
+    await taskIn(served, id, INPUT_REQUIRED);
+    const answer = message('The blue one', { taskId: id });
+    // The answer lands, and what the send writes after it does not.
+    store.refuse(
+      (written) => written.includes('bureau-a2a-task:') && written.includes('The blue one'),
+    );
+    const lost: Json = await served.rpc('SendMessage', { message: answer });
+    expect(lost.error).toBeDefined();
+    const review = await approvalOf(served.bureau, id);
+    await settle(served, review.id, 'approved');
+    await taskIn(served, id, INPUT_REQUIRED);
+    const [open] = served.bureau.reviews.list();
+    expect(open).toMatchObject({ signalName: 'second' });
+
+    const again: Json = await served.rpc('SendMessage', {
+      message: answer,
+      configuration: { returnImmediately: true },
+    });
+    expect(again.error).toBeUndefined();
+    await quietFor(100);
+    expect(await stateOf(served, id)).toBe(INPUT_REQUIRED);
+    expect(served.bureau.reviews.list()).toHaveLength(1);
+    expect(calls).toBe(3);
+
+    await served.rpc('SendMessage', { message: message('The red one', { taskId: id }) });
+    await taskIn(served, id, COMPLETED);
+    expect(await runsOf(served, contextId)).toHaveLength(2);
+  });
+});
+
+/** The host that stops keeps its lease only as long as it renews it, which it does when told to. */
+const manual = { maintenance: 'manual' } as const;
+
+describe('a host that stops while another is open', () => {
+  for (const opened of ['before', 'after'] as const) {
+    it(`during the approved call, with the other open ${opened} the question, ends the wait at its deadline`, async () => {
+      const store = stoppingStore();
+      const seen: Seen = [];
+      const other = () => nextHost(store.shared, { generate: chargesTimes(0, seen) }, 0);
+      const early = opened === 'before' ? await other() : undefined;
+      const first = await openServed({
+        storage: store.storage,
+        generate: chargesTimes(1),
+        beforeCharge: async () => store.leave(),
+      });
+      const { id, contextId, review } = await heldTask(first);
+      const open = early ?? (await other());
+      await settle(first, review, 'approved').catch(() => undefined);
+      expect(first.world.charges).toEqual([4242]);
+
+      open.world.runtime.moveTo(HOUR);
+      await open.bureau.maintain();
+      await quietFor(100);
+      expect(await stateOf(open, id)).toBe(WORKING);
+
+      await expire(open);
+      await taskIn(open, id, COMPLETED);
+      expect(seen).toHaveLength(1);
+      expect(JSON.stringify(seen)).toContain(INTERRUPTED);
+      expect(await runsOf(open, contextId)).toHaveLength(2);
+      expect(open.world.charges).toEqual([]);
+    });
+  }
+
+  it('leaves the call to a host that is still running it past the deadline', async () => {
+    const store = stoppingStore();
+    const call = gate();
+    let running = false;
+    const seen: Seen = [];
+    const first = await openServed({
+      storage: store.storage,
+      generate: chargesTimes(1, seen),
+      bureauOptions: manual,
+      beforeCharge: async () => {
+        running = true;
+        await call.opened;
+      },
+    });
+    cleanups.push(() => call.open());
+    const { id, contextId, review } = await heldTask(first);
+    const other = await nextHost(
+      store.shared,
+      { generate: chargesTimes(0, seen), bureauOptions: manual },
+      0,
+    );
+    const deciding = settle(first, review, 'approved');
+    await waitUntil(() => running, { message: 'the call to run' });
+    first.world.runtime.moveTo(DAY + 60_000);
+    await first.bureau.maintain();
+    await expire(other);
+    await quietFor(100);
+    expect(await stateOf(other, id)).toBe(WORKING);
+    expect(await keptOf(other, contextId, id)).toBeUndefined();
+
+    call.open();
+    await deciding;
+    await taskIn(first, id, COMPLETED);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.outcome).toBe('success');
+    expect(await runsOf(first, contextId)).toHaveLength(2);
+  });
+
+  it('with a task it owes a run leaves the run to the other', async () => {
+    const store = stoppingStore();
+    const other = await nextHost(store.shared, { generate: chargesThenReports() }, 0);
+    const limit = window();
+    const first = await openServed({
+      storage: store.storage,
+      generate: chargesThenReports(),
+      bureauOptions: { flowControl: limit.flowControl },
+    });
+    const { id, contextId, review } = await heldTask(first);
+    await settle(first, review, 'approved');
+    await waitUntil(async () => (await keptOf(first, contextId, id))?.state === 'owed', {
+      message: 'the intent',
+    });
+    store.leave();
+    other.world.runtime.moveTo(60_000);
+    await other.bureau.maintain();
+
+    expect(textOf(await taskIn(other, id, COMPLETED))).toBe('It ended as success.');
+    expect(await runsOf(other, contextId)).toHaveLength(2);
+  });
+});
+
+describe('a decision whose outcome was not saved', () => {
+  it('is told to the agent as one that may have run', async () => {
+    const store = stoppingStore();
+    const first = await openServed({
+      storage: store.storage,
+      generate: chargesThenReports(),
+      beforeCharge: async () => store.leave(),
+    });
+    const { id, review } = await heldTask(first);
+    await settle(first, review, 'approved').catch(() => undefined);
+    expect(first.world.charges).toEqual([4242]);
+
+    const seen: Seen = [];
+    const next = await nextHost(store.shared, { generate: chargesThenReports(seen) }, HOUR);
+    await expire(next);
+    await taskIn(next, id, COMPLETED);
+    expect(JSON.stringify(seen)).toContain(INTERRUPTED);
+    expect(JSON.stringify(seen)).not.toContain(EXPIRED);
+    expect(next.world.charges).toEqual([]);
+  });
+
+  it('ends at the deadline on the host that could not save it', async () => {
+    const store = stoppingStore();
+    const seen: Seen = [];
+    let failing = true;
+    const served = await openServed({
+      storage: store.storage,
+      generate: chargesThenReports(seen),
+      beforeCharge: async () => refuseOutcomes(),
+    });
+    const refuseOutcomes = () =>
+      store.refuse((written) => {
+        const settles = written.includes('"resolvedReviewIds":["approval:');
+        if (settles && failing) queueMicrotask(refuseOutcomes);
+        return settles && failing;
+      });
+    const { id, contextId, review } = await heldTask(served);
+    await expect(settle(served, review, 'approved')).rejects.toThrow();
+    failing = false;
+    expect(await stateOf(served, id)).toBe(WORKING);
+
+    await expire(served);
+    await taskIn(served, id, COMPLETED);
+    expect(JSON.stringify(seen)).toContain(INTERRUPTED);
+    expect(served.world.charges).toEqual([4242]);
+    expect(await runsOf(served, contextId)).toHaveLength(2);
+  });
+});
+
+describe('a decision made in the chat by the task’s own owner', () => {
+  for (const order of ['first', 'second'] as const) {
+    it(`continues the one task when the chat asks ${order}`, async () => {
+      const store = stoppingStore();
+      const seen: Seen = [];
+      const served = await openServed({
+        storage: store.storage,
+        authority: undefined,
+        generate: chargesThenReports(seen),
+      });
+      const { id, contextId, review } = await heldTask(served);
+      // The Bureau's own start waits at the write that takes the intent.
+      const held =
+        order === 'first'
+          ? store.hold((written) => /"state":"owed"[^}]*"process"/.test(written))
+          : undefined;
+      const answered = served.resumeInChat(contextId, review);
+      if (held !== undefined) {
+        await held.reached;
+        await quietFor(200);
+        held.open();
+      }
+      expect(await answered).toContain('RUN_FINISHED');
+
+      expect(textOf(await taskIn(served, id, COMPLETED))).toBe('It ended as success.');
+      await served.bureau.maintain();
+      const listed: Json = await served.rpc('ListTasks', { contextId });
+      expect(listed.result.tasks.map((task: Json) => task.id)).toEqual([id]);
+      expect(await runsOf(served, contextId)).toHaveLength(2);
+      expect(seen).toHaveLength(1);
+    });
+  }
+});
+
+describe('what a session keeps of its tasks', () => {
+  it('goes when the task’s runs are removed', async () => {
+    const served = await openServed({
+      bureauOptions: { retention: { tasks: { olderThan: DAY } } },
+      generate: chargesThenReports(),
+    });
+    const { id, contextId, review } = await heldTask(served);
+    await settle(served, review, 'approved');
+    await taskIn(served, id, COMPLETED);
+    expect(await keptOf(served, contextId, id)).toBeDefined();
+    served.world.runtime.moveTo(3 * DAY);
+    await served.bureau.maintain();
+    await served.bureau.maintain();
+    expect(await runsOf(served, contextId)).toEqual([]);
+    await waitUntil(async () => (await keptOf(served, contextId, id)) === undefined, {
+      message: 'the entry to go',
+    });
+  });
+
+  it('is not an intent for ever when the run it follows has failed', async () => {
+    const served = await openServed({
+      bureauOptions: { retention: { tasks: { olderThan: DAY } } },
+      generate: async () => {
+        throw new Error('The model is gone.');
+      },
+    });
+    const { id, contextId } = await served.start();
+    await taskIn(served, id, FAILED);
+    // An approval that was settled while the run was still on its way to failing.
+    await served.bureau.internals.sessionStore!.update(contextId, (session) => ({
+      ...session!,
+      metadata: {
+        ...session!.metadata,
+        [TASK_CONTINUATIONS_METADATA_KEY]: { [id]: { runs: [], state: 'owed' } },
+      },
+    }));
+    await served.bureau.maintain();
+    await waitUntil(async () => (await keptOf(served, contextId, id)).state === 'started', {
+      message: 'the intent to close',
+    });
+    expect(await stateOf(served, id)).toBe(FAILED);
+    served.world.runtime.moveTo(3 * DAY);
+    await served.bureau.maintain();
+    await served.bureau.maintain();
+    expect(await runsOf(served, contextId)).toEqual([]);
+  });
+
+  it('reads as no task once the record of the run that went on last is removed', async () => {
+    const served = await openServed({ generate: chargesThenReports() });
+    const { id, contextId, review } = await heldTask(served);
+    await settle(served, review, 'approved');
+    await taskIn(served, id, COMPLETED);
+    const { taskRegistry } = served.bureau.internals;
+    await taskRegistry.remove(await nextRunOf(served, contextId, id));
+
+    const read: Json = await served.rpc('GetTask', { id });
+    expect(read.error.code).toBe(-32001);
+    const listed: Json = await served.rpc('ListTasks', { contextId });
+    expect(listed.result.tasks).toEqual([]);
+  });
+
+  it('puts a reply right that was recorded while the task was still owed its run', async () => {
+    const answer = gate();
+    const reports = chargesThenReports();
+    const served = await openServed({
+      generate: async (context) => {
+        if (context.conversation.getMessages().at(-1)?.toolResult !== undefined)
+          await answer.opened;
+        return reports(context);
+      },
+    });
+    const { id, contextId, review } = await heldTask(served);
+    // What a host that knows no continuation leaves when it reads the task between its runs.
+    const { kv } = served.bureau.internals;
+    const key = `bureau-a2a-task:v1:${encodeURIComponent(id)}`;
+    const record = JSON.parse((await kv!.get(key))!);
+    const stale = {
+      messageId: `${id}:reply`,
+      taskId: id,
+      contextId,
+      role: 'ROLE_AGENT',
+      parts: [{ text: 'Asking first.' }],
+    };
+    await kv!.set(
+      key,
+      JSON.stringify({ ...record, replyRecorded: true, history: [...record.history, stale] }),
+    );
+    await settle(served, review, 'approved');
+    await nextRunOf(served, contextId, id);
+    expect(JSON.stringify(await readTask(served, id))).not.toContain('Asking first.');
+    answer.open();
+
+    const task = await taskIn(served, id, COMPLETED);
+    expect(textOf(task)).toBe('It ended as success.');
+    expect(JSON.stringify(task)).not.toContain('Asking first.');
+    expect(JSON.stringify(task.history)).toContain('It ended as success.');
+  });
+
+  it('gives the agent an outcome whose row the conversation has lost', async () => {
+    const shown: string[] = [];
+    let calls = 0;
+    const served = await openServed({
+      generate: async ({ conversation }) => {
+        calls += 1;
+        if (calls === 1) return { content: 'Asking first.', toolCalls: [charge] };
+        shown.push(JSON.stringify(conversation.getMessages().at(-1)?.content));
+        return { content: 'Gone on.', toolCalls: [] };
+      },
+    });
+    const { id, contextId, review } = await heldTask(served);
+    await served.bureau.internals.sessionStore!.update(contextId, (session) => {
+      const { conversationHistory: history } = session!;
+      const ids = history.ids.filter((row) => {
+        const { toolCall, toolResult } = history.messages[row]!;
+        return toolCall === undefined && toolResult === undefined;
+      });
+      const messages = Object.fromEntries(ids.map((row) => [row, history.messages[row]!]));
+      return { ...session!, conversationHistory: { ...history, ids, messages } };
+    });
+    await settle(served, review, 'approved');
+
+    expect(textOf(await taskIn(served, id, COMPLETED))).toBe('Gone on.');
+    expect(shown).toHaveLength(1);
+    expect(shown[0]).toContain('4242');
+  });
+});

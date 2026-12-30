@@ -30,7 +30,7 @@ import {
   stopWhen,
   type Toolbox,
 } from '@lostgradient/operative';
-import { MemoryStorage, type Storage } from '@lostgradient/storage';
+import { type BatchOperation, MemoryStorage, type Storage } from '@lostgradient/storage';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { MCP_LEGACY_PROTOCOL_VERSION } from '@lostgradient/weft';
 import { createTool, createToolbox } from 'armorer';
@@ -474,6 +474,8 @@ export interface Served {
   rpc(method: string, params: Json, headers?: Record<string, string>): Promise<Json>;
   /** Sends a message and answers with its task at once. */
   start(text?: string, headers?: Record<string, string>): Promise<Json>;
+  /** Answers an approval in its chat, as the key, and reads the whole stream that follows. */
+  resumeInChat(contextId: string, review: string): Promise<string>;
   /** Every `result` a stream sends, collected as they come. */
   follow(method: string, params: Json, headers?: Record<string, string>): Promise<Json[]>;
   /** Closes this Bureau and serves another over the same store, as a host that restarts does. */
@@ -518,6 +520,24 @@ export function serveOverA2A(
         headers,
       );
       return sent.result.task;
+    },
+    resumeInChat: async (contextId, review) => {
+      const response = await post(
+        'key',
+        `/ag-ui/agents/${world.agentName}/run`,
+        {
+          threadId: contextId,
+          runId: `resume-${review}`,
+          messages: [],
+          tools: [],
+          context: [],
+          state: {},
+          forwardedProps: {},
+          resume: [{ interruptId: review, status: 'resolved', payload: { decision: 'approve' } }],
+        },
+        { accept: 'text/event-stream' },
+      );
+      return response.text();
     },
     follow: async (method, params, headers) => {
       const response = await request(method, params, headers);
@@ -616,4 +636,256 @@ export async function heldTask(
   const task = await served.start();
   const review = await approvalOf(served.bureau, task.id);
   return { id: task.id, contextId: task.contextId, review: review.id };
+}
+
+/** What the agent was shown of its latest tool call, each time it was asked to go on. */
+export type Seen = Array<{ readonly outcome: string | undefined; readonly content: unknown }>;
+
+/** Asks to charge, then says what came of it. Each later turn keeps what the agent was shown. */
+export function chargesThenReports(seen: Seen = []): GenerateFunction {
+  let calls = 0;
+  return async ({ conversation }) => {
+    const result = conversation.getMessages().at(-1)?.toolResult;
+    if (result === undefined) {
+      calls += 1;
+      return { content: 'Asking first.', toolCalls: [{ ...charge, id: `charge-${calls}` }] };
+    }
+    seen.push({ outcome: result.outcome, content: result.content });
+    return { content: `It ended as ${result.outcome}.`, toolCalls: [] };
+  };
+}
+
+/** Asks to charge `times` times, one turn after another, then says how many it asked for. */
+export function chargesTimes(times: number, seen: Seen = []): GenerateFunction {
+  let calls = 0;
+  return async ({ conversation }) => {
+    const result = conversation.getMessages().at(-1)?.toolResult;
+    if (result !== undefined) seen.push({ outcome: result.outcome, content: result.content });
+    calls += 1;
+    return calls <= times
+      ? { content: 'Asking.', toolCalls: [{ ...charge, id: `charge-${calls}` }] }
+      : { content: `Asked ${times} times.`, toolCalls: [] };
+  };
+}
+
+/** A promise a test settles, settled after the test in any case so nothing waits on it. */
+export function gate(): { readonly opened: Promise<void>; open(): void } {
+  let open: () => void = () => undefined;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  cleanups.push(() => open());
+  return { opened, open: () => open() };
+}
+
+/** {@link chargesThenReports}, whose turn after the approval waits for `opened`. */
+export function heldAfterApproval(opened: Promise<void>, seen: Seen = []): GenerateFunction {
+  const generate = chargesThenReports(seen);
+  return async (context) => {
+    if (context.conversation.getMessages().at(-1)?.toolResult !== undefined) await opened;
+    return generate(context);
+  };
+}
+
+/** Where a session keeps the continuations of its tasks. */
+export const TASK_CONTINUATIONS_METADATA_KEY = 'taskContinuations';
+
+/** When a tool approval runs out, as its signed binding says. */
+export const deadlineOf = (review: Json): number => review.approval.approvalBinding.expiresAt;
+
+export const textOf = (task: Json): string => task.status.message?.parts?.[0]?.text;
+
+/** The state the caller reads of its task. */
+export async function stateOf(served: Pick<Served, 'rpc'>, id: string): Promise<string> {
+  const task = await readTask(served, id);
+  return task.status.state;
+}
+
+/** Every run of the context, the ones that continue a task included. */
+export async function runsOf(served: Pick<Served, 'bureau'>, contextId: string): Promise<string[]> {
+  const { sessionStore, taskRegistry } = served.bureau.internals;
+  const session = await sessionStore!.load(contextId);
+  return [...(await taskRegistry.taskIdsOfContext(contextId, session!.incarnation))];
+}
+
+/** The run that continues the task `id`, once it is there. */
+export async function nextRunOf(served: Served, contextId: string, id: string): Promise<string> {
+  let next: string | undefined;
+  await waitUntil(
+    async () => {
+      const runIds = await runsOf(served, contextId);
+      next = runIds.find((run) => run !== id);
+      return next !== undefined;
+    },
+    { message: 'the agent to go on' },
+  );
+  return next!;
+}
+
+/** Lets the approvals of `served` run out, and the pass that expires them run. */
+export async function expire(served: Pick<Served, 'bureau' | 'world'>): Promise<void> {
+  served.world.runtime.moveTo(DAY + 60_000);
+  await served.bureau.maintain();
+}
+
+export type Settled = 'approved' | 'denied' | 'expired';
+export const SETTLED: readonly Settled[] = ['approved', 'denied', 'expired'];
+
+export function settle(
+  served: Pick<Served, 'bureau' | 'world'>,
+  review: string,
+  settled: Settled,
+): Promise<unknown> {
+  if (settled === 'expired') return expire(served);
+  return decide(
+    served.bureau,
+    review,
+    person,
+    settled === 'approved' ? {} : { decision: 'deny', reason: 'Private: over the budget' },
+  );
+}
+
+export const EXPIRED = 'The approval expired before anyone answered it.';
+
+/** What one write changes, as text. */
+export function writtenBy(operations: readonly BatchOperation[]): string {
+  const decoder = new TextDecoder();
+  return operations
+    .map((operation) =>
+      operation.type === 'put' ? `${operation.key} ${decoder.decode(operation.value)}` : '',
+    )
+    .join('\n');
+}
+
+/** The writes that compare nothing, which a stopped host's never reach the store. */
+const PLAIN_WRITES: ReadonlySet<string | symbol> = new Set([
+  'put',
+  'delete',
+  'batch',
+  'deletePrefix',
+  'deleteRange',
+]);
+
+/**
+ * A store one host writes through, so a test decides when that host stops and what it was doing.
+ * Another host opens `shared`, the same store as it goes on, or what `stop` kept of it.
+ */
+export function stoppingStore() {
+  const open = () => {
+    const fixture = createSqliteStorageFixture({ runtime: createDefaultRuntimeServices() });
+    cleanups.push(() => fixture.dispose());
+    return fixture.storage;
+  };
+  const target = open();
+  let side: 'before' | 'after' | undefined;
+  let gone = false;
+  let refused: ((written: string) => boolean) | undefined;
+  let held: { matches(written: string): boolean; reach(): void; opened: Promise<void> } | undefined;
+  let kept: Storage | undefined;
+
+  async function stop(): Promise<Storage> {
+    if (kept !== undefined) return kept;
+    const copy = open();
+    const entries: BatchOperation[] = [];
+    for await (const [key, value] of target.scan('')) entries.push({ type: 'put', key, value });
+    for (let from = 0; from < entries.length; from += 100) {
+      await copy.batch(entries.slice(from, from + 100));
+    }
+    kept = copy;
+    return copy;
+  }
+
+  /** Whether these operations are the write that says a task is owed its run. */
+  const savesIntent = (operations: readonly BatchOperation[]): boolean => {
+    const written = writtenBy(operations);
+    return written.includes(TASK_CONTINUATIONS_METADATA_KEY) && written.includes('"owed"');
+  };
+  const watched = async <T>(operations: BatchOperation[], write: () => Promise<T>): Promise<T> => {
+    if (refused?.(writtenBy(operations)) === true) {
+      refused = undefined;
+      throw new Error('The store refused this write.');
+    }
+    if (held?.matches(writtenBy(operations)) === true) {
+      const { reach, opened } = held;
+      held = undefined;
+      reach();
+      await opened;
+    }
+    const chosen = kept === undefined && side !== undefined && savesIntent(operations);
+    if (chosen && side === 'before') await stop();
+    const answer = await write();
+    if (chosen && side === 'after') await stop();
+    return answer;
+  };
+  const storage = new Proxy(target, {
+    get(base, property) {
+      if (gone && property === 'conditionalBatch') {
+        return async () => {
+          throw new Error('This host has stopped.');
+        };
+      }
+      if (gone && PLAIN_WRITES.has(property)) return async () => undefined;
+      if (property === 'batch') {
+        return (operations: BatchOperation[]) => watched(operations, () => base.batch(operations));
+      }
+      if (property === 'conditionalBatch') {
+        return (...values: Parameters<NonNullable<Storage['conditionalBatch']>>) =>
+          watched(values[1], () => base.conditionalBatch!(...values));
+      }
+      const member = Reflect.get(base, property) as unknown;
+      return typeof member === 'function' ? (member.bind(base) as unknown) : member;
+    },
+  });
+  return {
+    storage,
+    stop,
+    shared: target,
+    /** The host is gone from here on: nothing it does reaches the store any more. */
+    leave() {
+      gone = true;
+    },
+    /** Refuses the next write that `matches`. */
+    refuse(matches: (written: string) => boolean) {
+      refused = matches;
+    },
+    /** Holds the next write that `matches` until the test opens it. */
+    hold(matches: (written: string) => boolean): {
+      readonly reached: Promise<void>;
+      open(): void;
+    } {
+      const reached = gate();
+      const { opened, open: release } = gate();
+      held = { matches, reach: reached.open, opened };
+      return { reached: reached.opened, open: release };
+    },
+    /** Stops the host on this side of the write that keeps an intent. */
+    stopAt(chosen: 'before' | 'after') {
+      side = chosen;
+    },
+    /** What the stopped host left. */
+    async left(): Promise<Storage> {
+      await waitUntil(() => kept !== undefined, { message: 'the host to stop' });
+      return kept!;
+    },
+  };
+}
+
+/** Another host over what a stopped one left, once its lease has run out. */
+export async function nextWorld(
+  storage: Storage,
+  options: Partial<ApprovalWorldOptions>,
+  ahead = 60_000,
+): Promise<ApprovalWorld> {
+  const world = await createApprovalWorld({ authority: dayForKeyRuns, ...options, storage });
+  cleanups.push(() => world.dispose());
+  world.runtime.moveTo(ahead);
+  return world;
+}
+
+/** {@link nextWorld}, served to the key. */
+export async function nextHost(
+  ...values: Parameters<typeof nextWorld>
+): Promise<Omit<Served, 'reopen'>> {
+  const world = await nextWorld(...values);
+  return serveOverA2A(world, await world.open());
 }

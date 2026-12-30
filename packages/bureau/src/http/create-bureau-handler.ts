@@ -1398,14 +1398,8 @@ function createA2AMount(
     records,
     ledger,
     push,
-    // The question is the run's that acts for the task.
-    respond: async (principal, input) =>
-      respondToTask(
-        host,
-        principal,
-        { ...input, taskId: (await bureau.continuedTasks?.runOf(input.taskId)) ?? input.taskId },
-        bureau.heldTasks !== undefined,
-      ),
+    respond: (principal, input) =>
+      respondToTask(host, principal, input, bureau.heldTasks !== undefined),
     ...(options.maxRequestBodyBytes === undefined
       ? {}
       : { maxRequestBodyBytes: options.maxRequestBodyBytes }),

@@ -31,6 +31,7 @@ import type {
 } from '@lostgradient/operative';
 import { UNSTARTED_RUN_REFERENCE_GRACE_MILLISECONDS } from '../agent-file-runtime';
 import { RunRemovedEvent } from '../events';
+import type { TaskRecord } from '../task-registry';
 import type { WorkflowState } from '@lostgradient/weft';
 import { serializeUnknownError } from '../serialization';
 import { settledActionTimestamp } from '../run-settlement';
@@ -39,6 +40,10 @@ import { settledActionTimestamp } from '../run-settlement';
 export interface MaintenancePeers {
   /** Releases the peer calls a run holds. */
   readonly releasePeerCalls: (runId: string) => void;
+  /** Lets go of what is kept for an A2A task with the run it began with. */
+  readonly releaseTaskContinuation: (
+    removed: Pick<TaskRecord, 'taskId' | 'contextId' | 'a2aTask'>,
+  ) => Promise<void>;
   /** Whether an A2A task waits for the run that continues it to start. */
   readonly isA2ATaskOwed: (contextId: string, taskId: string) => Promise<boolean>;
   /** Releases the claim of a scheduled fire. */
@@ -531,6 +536,7 @@ export function createMaintenance<D extends AgentDefinitions>(
         peers.releasePeerCalls(record.taskId);
         // COR-3422: and the record of who shaped it.
         await core.runContributors.forget(record.taskId);
+        await peers.releaseTaskContinuation(record);
         if (record.kind === 'schedule-fire') {
           await peers.releaseScheduledFire(record.taskId, 'removed', {
             sessionId: record.contextId,

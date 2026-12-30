@@ -22,6 +22,7 @@ import type {
 import {
   type ApprovedCallAudit,
   approvalGrantsOf,
+  isJsonObject,
   readApprovalResolutionStarted,
 } from '../approval-state-records';
 import type { BureauChildChat } from '../child-topology-store';
@@ -61,7 +62,11 @@ import { findRunAgentName, serializeUnknownError } from '../serialization';
 import { isTryAgentName } from '../agent-try';
 import { reviewCanceledDedupeKey } from '../review-closing-events';
 import { validateReviewAnswer } from '../review-answer';
-import { validateApprovalBinding, verifyToolboxPendingApproval } from 'armorer';
+import {
+  type PendingToolApproval,
+  validateApprovalBinding,
+  verifyToolboxPendingApproval,
+} from 'armorer';
 import { recoveredRequestContextFromMetadata } from '../session-request-context';
 import type { SessionAgentRun } from '../runtime-composition-types';
 import { AGENT_SCHEDULE_WORKFLOW_TYPE } from '../workflow-schedule';
@@ -69,12 +74,17 @@ import { CHILD_APPROVAL_ID_PREFIX } from '../child-approvals';
 import { startedByField, type RunStarter } from '../run-starter';
 import { isChatOrigin } from '../task-origin';
 
+/** How many stored sessions one page of the sweep reads. */
+const STORED_SESSIONS_PAGE = 100;
+
 /** The callables review records reads from elsewhere in `constructBureau`. */
 export interface ReviewRecordsPeers {
   /** The A2A task a run belongs to, or `undefined` for every other run. */
   readonly a2aTaskOf: (runId: string) => Promise<string | undefined>;
   /** Tells the Bureau that an A2A task may be owed the run that continues it. */
   readonly continueTask: (contextId: string, taskId: string) => void;
+  /** Looks at the A2A tasks a stored session says are owed a run, whoever left them so. */
+  readonly takeUpOwedTasks: (session: Pick<AgentSession, 'id' | 'metadata'>) => void;
   /** Records the expiry of an A2A task's approval in its session, with the intent to go on. */
   readonly persistTaskApprovalExpiry: (
     review: Extract<PendingReview, { kind: 'tool-approval' }>,
@@ -1356,7 +1366,11 @@ export function createReviewRecords<D extends AgentDefinitions>(
     review: Extract<PendingReview, { kind: 'tool-approval' }>,
   ): Promise<boolean> {
     // Claimed before the first await, so a decision that arrives meanwhile is refused as one that
-    // came too late.
+    // came too late. One this process decided and could not save is claimed already, and stays so.
+    const decidedHere = resolvedReviewIds.has(review.id);
+    const release = (): void => {
+      if (!decidedHere) resolvedReviewIds.delete(review.id);
+    };
     resolvedReviewIds.add(review.id);
     let taskId: string | undefined;
     try {
@@ -1364,13 +1378,14 @@ export function createReviewRecords<D extends AgentDefinitions>(
       if (taskId !== undefined) {
         const became = await peers.persistTaskApprovalExpiry(review, taskId);
         if (became === 'deciding') {
-          resolvedReviewIds.delete(review.id);
+          release();
           return false;
         }
+        reviewResolutionCleanupPending.delete(review.id);
         if (became === 'settled') return false;
       }
     } catch (error) {
-      resolvedReviewIds.delete(review.id);
+      release();
       diagnose({
         level: 'error',
         scope: 'session-persistence',
@@ -1385,6 +1400,52 @@ export function createReviewRecords<D extends AgentDefinitions>(
       if (taskId !== undefined) peers.continueTask(review.sessionId, taskId);
     }
     return true;
+  }
+
+  /**
+   * Looks through the stored sessions for A2A tasks this process holds nothing of: a task owed a run
+   * is taken up, and an approval that ran out is settled, whichever process it waited in. An approval
+   * under decision anywhere is left to whoever decides it.
+   */
+  async function sweepStoredTasks(now: number, expiryNow: number): Promise<number> {
+    const { sessionStore } = runtime;
+    if (sessionStore === undefined) return 0;
+    let sweptCount = 0;
+    for (let offset = 0; ; offset += STORED_SESSIONS_PAGE) {
+      const page = await sessionStore.list({ limit: STORED_SESSIONS_PAGE, offset });
+      for (const session of page) {
+        peers.takeUpOwedTasks(session);
+        const waiting = session.metadata['pendingApprovalOverrides'];
+        if (!isJsonObject(waiting)) continue;
+        for (const [id, held] of Object.entries(waiting)) {
+          const approval = held as unknown as PendingToolApproval;
+          const expiresAt = approval.approvalBinding?.expiresAt;
+          if (expiresAt === undefined || expiresAt > expiryNow) continue;
+          // Decided here: settled in its own time, unless what it came to could not be saved.
+          const settling = resolvedReviewIds.has(id) && !reviewResolutionCleanupPending.has(id);
+          if (settling || resolvingReviewIds.has(id) || invalidApprovalReviewIds.has(id)) continue;
+          const runId = reviewRunId(id);
+          if (runId === undefined || (await peers.a2aTaskOf(runId)) === undefined) continue;
+          const requestedAt = approvalRequestedAt.get(id) ?? core.savedAsks.askedAt(session);
+          const rounds = session.metadata['pendingApprovalRounds'];
+          const round = isJsonObject(rounds) ? rounds[id] : undefined;
+          const expired = await expireReview({
+            kind: 'tool-approval',
+            id,
+            runId,
+            sessionId: session.id,
+            agentName: session.agentName,
+            approval,
+            requestedAt,
+            ageMilliseconds: now - requestedAt,
+            status: 'expired',
+            round: typeof round === 'number' ? round : 0,
+          });
+          if (expired) sweptCount += 1;
+        }
+      }
+      if (page.length < STORED_SESSIONS_PAGE) return sweptCount;
+    }
   }
 
   /**
@@ -1490,6 +1551,8 @@ export function createReviewRecords<D extends AgentDefinitions>(
         peers.releaseTerminalRunReviewState(runId);
       }
     }
+
+    sweptCount += await sweepStoredTasks(effectiveNow, expiryNow);
 
     // Whatever this sweep released, the timer is only needed while an approval is still held.
     peers.stopLazyExpirySweepWhenNoneHeld();

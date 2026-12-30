@@ -6,7 +6,11 @@
  * review announcements, review records, review resolution, run creation, run operations and
  * session restore call into it.
  */
-import { APPROVAL_EXPIRED_OUTCOME, settleCall } from '../a2a-continuation';
+import {
+  APPROVAL_EXPIRED_OUTCOME,
+  APPROVAL_INTERRUPTED_OUTCOME,
+  settleCall,
+} from '../a2a-continuation';
 import type { AgentDefinitions } from '../agent-catalog';
 import type {
   ApprovalPeerRecovery,
@@ -52,6 +56,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     runtime,
     diagnose,
     resolvedReviewIds,
+    resolvingReviewIds,
     interruptedApprovals,
     pendingApprovalRounds,
     scheduledFireApprovalRuns,
@@ -141,6 +146,9 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
       const started = readApprovalResolutionStarted(
         session.metadata['approvalResolutionStartedIds'],
       );
+      const { processId } = core.processLease;
+      // Who is deciding, so another process can tell a decision under way from one left behind.
+      const decider = processId === undefined ? {} : { process: processId };
       return {
         ...session,
         metadata: {
@@ -148,14 +156,21 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
           approvalResolutionStartedIds: writeApprovalResolutionStarted(
             started.some((record) => record.id === reviewId)
               ? started.map((record) =>
-                  record.id === reviewId && peerRecovery !== undefined
-                    ? { ...record, peerRecovery }
+                  record.id === reviewId
+                    ? {
+                        ...record,
+                        ...decider,
+                        ...(peerRecovery === undefined ? {} : { peerRecovery }),
+                      }
                     : record,
                 )
               : [
+                  // Another call of the chat may be under decision too, and keeps its own record.
+                  ...started,
                   {
                     id: reviewId,
                     startedAt: runtimeServices.clock.now(),
+                    ...decider,
                     ...(peerRecovery === undefined ? {} : { peerRecovery }),
                     ...(reviewedRecovery === undefined ? {} : { reviewedRecovery }),
                   },
@@ -774,10 +789,25 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
   }
 
   /**
+   * Whether the decision a started record stands for is still being made. This process knows its own;
+   * another one's is while that process lives. A record that names no process is settled as this one
+   * found it: under way, unless this process restored it as interrupted.
+   */
+  async function isDecisionUnderWay(reviewId: string, decider: string | undefined) {
+    const { processLease } = core;
+    if (processLease.processId === undefined || decider === processLease.processId) {
+      return resolvingReviewIds.has(reviewId);
+    }
+    if (decider !== undefined) return processLease.isLive(decider);
+    return !interruptedApprovals.has(reviewId);
+  }
+
+  /**
    * Records the expiry of an A2A task's approval in its session: the approval is settled, the
    * agent's call has its outcome, and the task is owed the run that goes on. One write, so a host
-   * that stops finds all of it or none. Answers what became of the approval instead: `settled`
-   * elsewhere, or `deciding`, when a decision is under way in another process and has the last word.
+   * that stops finds all of it or none. A decision that was made and whose outcome nobody saved ends
+   * here too, and the agent is told that the call may have run. Answers what became of the approval
+   * instead: `settled` elsewhere, or `deciding`, when a decision is under way and has the last word.
    */
   async function persistTaskApprovalExpiry(
     review: Extract<PendingReview, { kind: 'tool-approval' }>,
@@ -786,18 +816,18 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     const { id: reviewId, runId, sessionId, approval } = review;
     const { callId, toolName } = approval;
     let became: 'expired' | 'settled' | 'deciding' = 'settled';
-    const outcome = {
+    const outcomeSaying = (content: string) => ({
       result: {
         callId,
         toolCallId: callId,
         toolName,
         outcome: 'error',
-        content: APPROVAL_EXPIRED_OUTCOME,
-        result: APPROVAL_EXPIRED_OUTCOME,
+        content,
+        result: content,
       },
       metadata: {},
-    };
-    await runtime.sessionStore?.update(sessionId, (session) => {
+    });
+    await runtime.sessionStore?.update(sessionId, async (session) => {
       became = 'settled';
       if (session === undefined) return undefined;
       const { metadata } = session;
@@ -805,14 +835,16 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
         ? metadata['resolvedReviewIds']
         : [];
       if (resolved.includes(reviewId)) return undefined;
-      const deciding = readApprovalResolutionStarted(metadata['approvalResolutionStartedIds']).some(
+      const decision = readApprovalResolutionStarted(metadata['approvalResolutionStartedIds']).find(
         (record) => record.id === reviewId,
       );
-      // An approval this process restored as interrupted has no decision under way.
-      if (deciding && !interruptedApprovals.has(reviewId)) {
+      if (decision !== undefined && (await isDecisionUnderWay(reviewId, decision.process))) {
         became = 'deciding';
         return undefined;
       }
+      const outcome = outcomeSaying(
+        decision === undefined ? APPROVAL_EXPIRED_OUTCOME : APPROVAL_INTERRUPTED_OUTCOME,
+      );
       became = 'expired';
       const waiting = metadata['pendingApprovalOverrides'];
       const rounds = metadata['pendingApprovalRounds'];

@@ -420,7 +420,7 @@ export interface BureauInternals {
   /** The runs that continue an A2A task after its approvals, which the A2A mount shows as one task. */
   readonly taskContinuations: Pick<
     TaskContinuations,
-    'cancel' | 'closeApprovals' | 'currentRunOf' | 'onChanged' | 'standingOf'
+    'cancel' | 'closeApprovals' | 'currentRunOf' | 'onChanged' | 'runAfter' | 'standingOf'
   >;
 
   /** The names A2A callers gave themselves, for whoever is asked to approve a call of theirs. */

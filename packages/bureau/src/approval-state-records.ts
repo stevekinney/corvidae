@@ -77,6 +77,8 @@ export function stringValues(values: readonly JSONValue[]): string[] {
 interface ApprovalResolutionStartedRecord {
   id: string;
   startedAt: number | undefined;
+  /** The process that is deciding. A record without it doesn't say whether anyone still is. */
+  process?: string;
   peerRecovery?: ApprovalPeerRecovery;
   reviewedRecovery?: ReviewedApprovalRecovery;
 }
@@ -95,6 +97,7 @@ export function readApprovalResolutionStarted(
       records.push({
         id: entry['id'],
         startedAt: typeof startedAt === 'number' ? startedAt : undefined,
+        ...(typeof entry['process'] === 'string' ? { process: entry['process'] } : {}),
         ...(isJsonObject(entry['reviewedRecovery']) &&
         isJsonObject(entry['reviewedRecovery']['request']) &&
         entry['reviewedRecovery']['request']['reviewId'] === entry['id'] &&
@@ -145,28 +148,17 @@ export function readApprovalResolutionStarted(
 export function writeApprovalResolutionStarted(
   records: readonly ApprovalResolutionStartedRecord[],
 ): JSONValue[] {
-  return records.map((record) =>
-    record.startedAt === undefined
-      ? {
-          id: record.id,
-          ...(record.reviewedRecovery === undefined
-            ? {}
-            : { reviewedRecovery: record.reviewedRecovery as unknown as JSONValue }),
-          ...(record.peerRecovery === undefined
-            ? {}
-            : { peerRecovery: record.peerRecovery as unknown as JSONValue }),
-        }
-      : {
-          id: record.id,
-          startedAt: record.startedAt,
-          ...(record.reviewedRecovery === undefined
-            ? {}
-            : { reviewedRecovery: record.reviewedRecovery as unknown as JSONValue }),
-          ...(record.peerRecovery === undefined
-            ? {}
-            : { peerRecovery: record.peerRecovery as unknown as JSONValue }),
-        },
-  );
+  return records.map((record) => ({
+    id: record.id,
+    ...(record.startedAt === undefined ? {} : { startedAt: record.startedAt }),
+    ...(record.process === undefined ? {} : { process: record.process }),
+    ...(record.reviewedRecovery === undefined
+      ? {}
+      : { reviewedRecovery: record.reviewedRecovery as unknown as JSONValue }),
+    ...(record.peerRecovery === undefined
+      ? {}
+      : { peerRecovery: record.peerRecovery as unknown as JSONValue }),
+  }));
 }
 
 export function omitStartedRecord(value: JSONValue | undefined, omittedId: string): JSONValue[] {

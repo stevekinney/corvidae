@@ -16,13 +16,17 @@ import {
 } from '@lostgradient/operative';
 import { type ConversationHistory, getOwn, resolveToolResult } from 'conversationalist';
 
-import { isJsonObject } from './approval-state-records';
+import { isJsonObject, omitKey } from './approval-state-records';
 
 /** The session metadata key the continuations of its A2A tasks are kept under, by task id. */
 const TASK_CONTINUATIONS_METADATA_KEY = 'taskContinuations';
 
 /** What the agent reads as the outcome of a call whose approval nobody answered in time. */
 export const APPROVAL_EXPIRED_OUTCOME = 'The approval expired before anyone answered it.';
+
+/** What the agent reads when an approval was answered and what came of the call was never saved. */
+export const APPROVAL_INTERRUPTED_OUTCOME =
+  'The approval was answered, but the host stopped before the outcome was saved. The call may have run.';
 
 /** What the caller reads when the run that continues its task cannot start. */
 export const CONTINUATION_FAILED_MESSAGE = 'The agent could not continue this task.';
@@ -31,6 +35,8 @@ const STATES = ['owed', 'starting', 'started', 'failed', 'canceled'] as const;
 
 /** An outcome that waits for the run to store the row it belongs in. */
 interface UnplacedOutcome {
+  /** The run that asked for the call. A record without it is of the task's last run. */
+  readonly runId?: string | undefined;
   /** The settled result, as `resolveToolResult` takes it. */
   readonly result: JSONValue;
   /** The metadata the row gains. */
@@ -61,8 +67,12 @@ function outcomesOf(value: JSONValue | undefined): Record<string, UnplacedOutcom
   const outcomes: Array<[string, UnplacedOutcome]> = [];
   for (const [callId, entry] of Object.entries(value)) {
     if (!isJsonObject(entry) || !isJsonObject(entry['metadata'])) continue;
-    if (entry['result'] === undefined) continue;
-    outcomes.push([callId, { result: entry['result'], metadata: entry['metadata'] }]);
+    const { result, metadata, runId } = entry;
+    if (result === undefined) continue;
+    outcomes.push([
+      callId,
+      { ...(typeof runId === 'string' ? { runId } : {}), result, metadata: metadata as Metadata },
+    ]);
   }
   return Object.fromEntries(outcomes);
 }
@@ -131,6 +141,18 @@ export function continuationMetadata(
   };
 }
 
+/** The session with nothing held for `taskId`, or `undefined` when it holds nothing. */
+export function withoutContinuation(
+  session: AgentSession,
+  taskId: string,
+): AgentSession | undefined {
+  const { [TASK_CONTINUATIONS_METADATA_KEY]: held, ...metadata } = session.metadata;
+  if (!isJsonObject(held) || !Object.hasOwn(held, taskId)) return undefined;
+  const others = omitKey(held, taskId);
+  if (Object.keys(others).length === 0) return { ...session, metadata };
+  return { ...session, metadata: { ...metadata, [TASK_CONTINUATIONS_METADATA_KEY]: others } };
+}
+
 /** The session with `continuation` held for `taskId`. */
 export function withContinuation(
   session: AgentSession,
@@ -193,6 +215,20 @@ export function oweTask(session: AgentSession, taskId: string, runId: string): A
   return withContinuation(session, taskId, { ...current, state: 'owed' });
 }
 
+/**
+ * The session with the task owed nothing after `runId`, its last run, which ended it by failing or
+ * by being canceled. `undefined` when the task is not owed a run, or has gone on.
+ */
+export function closeOwedTask(
+  session: AgentSession,
+  taskId: string,
+  runId: string,
+): AgentSession | undefined {
+  const current = continuationsOf(session.metadata).get(taskId);
+  if (current?.state !== 'owed' || lastRunOf(taskId, current) !== runId) return undefined;
+  return withContinuation(session, taskId, { runs: current.runs, state: 'started' });
+}
+
 /** The session with the task recorded as one its agent cannot continue. */
 export function failTask(session: AgentSession, taskId: string, runId: string): AgentSession {
   const current = openContinuationOf(session, taskId, runId);
@@ -222,18 +258,67 @@ export function settleCall(session: AgentSession, settled: SettledCall): AgentSe
   }
   const current = openContinuationOf(session, taskId, runId);
   if (current === undefined) return session;
-  const outcomes = { ...current.outcomes, [callId]: outcome };
+  const outcomes = { ...current.outcomes, [callId]: { ...outcome, runId } };
   return oweTask(withContinuation(session, taskId, { ...current, outcomes }), taskId, runId);
 }
 
-/** The session with every outcome that waited for its row put in it, or left out if none came. */
+/**
+ * The session with every outcome that waited for its row put in it. One whose row never came stays
+ * on the continuation until the next run has started, which reads it from {@link unplacedOutcomesOf}.
+ */
 export function placeWaitingOutcomes(session: AgentSession, taskId: string): AgentSession {
   const current = continuationsOf(session.metadata).get(taskId);
   if (current?.outcomes === undefined) return session;
-  const { outcomes, ...kept } = current;
   let history = session.conversationHistory;
-  for (const [callId, outcome] of Object.entries(outcomes)) {
-    history = placeOutcome(history, callId, outcome) ?? history;
+  const waiting: Array<[string, UnplacedOutcome]> = [];
+  for (const [callId, outcome] of outcomesOfLastRun(taskId, current)) {
+    const placed = placeOutcome(history, callId, outcome);
+    if (placed === undefined) waiting.push([callId, outcome]);
+    else history = placed;
   }
-  return withContinuation({ ...session, conversationHistory: history }, taskId, kept);
+  return withContinuation(
+    { ...session, conversationHistory: history },
+    taskId,
+    withOutcomes(current, waiting),
+  );
+}
+
+/** The outcomes of the task's last run that wait for their rows. An earlier run's were told. */
+function outcomesOfLastRun(
+  taskId: string,
+  continuation: TaskContinuation,
+): Array<[string, UnplacedOutcome]> {
+  const lastRunId = lastRunOf(taskId, continuation);
+  return Object.entries(continuation.outcomes ?? {}).filter(
+    ([, { runId = lastRunId }]) => runId === lastRunId,
+  );
+}
+
+function withOutcomes(
+  { outcomes: _outcomes, ...kept }: TaskContinuation,
+  outcomes: ReadonlyArray<[string, UnplacedOutcome]>,
+): TaskContinuation {
+  return outcomes.length === 0 ? kept : { ...kept, outcomes: Object.fromEntries(outcomes) };
+}
+
+/** What came of the calls whose rows the conversation does not hold, as the agent reads it. */
+export function unplacedOutcomesOf(session: AgentSession, taskId: string): readonly string[] {
+  const current = continuationsOf(session.metadata).get(taskId);
+  if (current === undefined) return [];
+  return outcomesOfLastRun(taskId, current).map(([, { result }]) => {
+    const content = isJsonObject(result) ? result['content'] : result;
+    return typeof content === 'string' ? content : JSON.stringify(content ?? result);
+  });
+}
+
+/** The continuation once its last run has started: nobody is starting it, and it was told all. */
+export function startedContinuation(
+  taskId: string,
+  { process: _process, ...continuation }: TaskContinuation,
+): TaskContinuation {
+  // An outcome that names no run is of the run that asked, which this one continues.
+  const named = Object.entries(continuation.outcomes ?? {}).filter(
+    ([, { runId }]) => runId === lastRunOf(taskId, continuation),
+  );
+  return { ...withOutcomes(continuation, named), state: 'started' };
 }

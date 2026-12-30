@@ -2469,6 +2469,15 @@ async function constructBureau<const D extends AgentDefinitions>(
     get continueTask() {
       return taskContinuations.continueTask;
     },
+    get takeUpOwedTasks() {
+      return taskContinuations.takeUp;
+    },
+    get owesTaskRuns() {
+      return taskContinuations.owesRuns;
+    },
+    get releaseTaskContinuation() {
+      return taskContinuations.release;
+    },
     get isA2ATaskOwed() {
       return async (contextId: string, taskId: string) => {
         const { continuation } = await taskContinuations.standingOf(contextId, taskId);
@@ -2516,6 +2525,8 @@ async function constructBureau<const D extends AgentDefinitions>(
       // process on this storage may have changed who can, and nothing tells this one.
       return async (now?: number) => {
         const expired = await sweepExpiredReviews(now);
+        // Whatever put the start of a task's next run off may have passed since.
+        taskContinuations.lookAgain();
         await approvals?.closeUnanswerable();
         return expired;
       };
@@ -4160,7 +4171,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         details: runOutcomeDetails,
         dispatch: (event) => emitter.dispatch(event),
       });
-      taskContinuations.runSettled(record);
+      taskContinuations.lookAgain();
     },
     onCleanupAcknowledged: (taskId, cleanup) => {
       emitter.dispatch(new TaskCleanupAcknowledgedEvent(taskId, cleanup));

@@ -16,6 +16,7 @@ import type { AgentSession } from '@lostgradient/operative';
 import { getOwn } from 'conversationalist';
 
 import {
+  closeOwedTask,
   continuationMetadata,
   continuationsOf,
   failTask,
@@ -23,8 +24,11 @@ import {
   lastRunOf,
   oweTask,
   placeWaitingOutcomes,
+  startedContinuation,
   type TaskContinuation,
+  unplacedOutcomesOf,
   withContinuation,
+  withoutContinuation,
 } from '../a2a-continuation';
 import type { AgentDefinitions } from '../agent-catalog';
 import { detachBestEffortPromise } from '../bureau-construction-support';
@@ -49,6 +53,8 @@ export interface TaskContinuationPeers {
   readonly abortTask: (runId: string, reason?: string) => void;
   /** Closes the approvals a run waits on and cancels it. Answers whether any waited. */
   readonly closeRunApprovals: (runId: string) => Promise<boolean>;
+  /** Keeps the pass that sweeps expired reviews coming while a task waits for its run. */
+  readonly ensureLazyExpirySweep: () => void;
   /** Resolves once the session holds the run's end. */
   readonly whenRunRecorded: (runId: string) => Promise<void>;
   /** The run's durable workflow; `null` when the engine holds none. */
@@ -71,10 +77,16 @@ export interface TaskStanding {
 export interface TaskContinuations {
   /** Looks at a task whose approvals may be settled. Returns at once. */
   readonly continueTask: (contextId: string, taskId: string) => void;
-  /** Looks again at the tasks a run that ended was holding up. */
-  runSettled(record: Pick<TaskRecord, 'contextId'>): void;
-  /** Looks again at every task known to be owed a run. */
+  /**
+   * Looks again at every task known to be owed a run. Called when any run ends, since the run may
+   * have been the one of the context that was in the way or have held the last place a limit gives;
+   * when the process's lease is renewed; and by every pass that sweeps expired reviews.
+   */
   lookAgain(): void;
+  /** Whether a task is known here that is owed a run. */
+  owesRuns(): boolean;
+  /** Notes the tasks of a stored session that are owed a run, for the next {@link lookAgain}. */
+  takeUp(session: Pick<AgentSession, 'id' | 'metadata'>): void;
   /** Takes up what a stopped process left on `session`. Called once per session, at boot. */
   restore(session: Pick<AgentSession, 'id' | 'metadata'>): void;
   /** Where `taskId` stands. */
@@ -94,8 +106,20 @@ export interface TaskContinuations {
   readonly endTaskOf: (runId: string) => Promise<void>;
   /** Whether the A2A task `runId` belongs to is recorded as canceled. */
   isCanceled(runId: string): Promise<boolean>;
+  /**
+   * Lets go of what is kept for an A2A task when the run `removed` was the one it began with, which
+   * is what the task is known by.
+   */
+  readonly release: (
+    removed: Pick<TaskRecord, 'taskId' | 'contextId' | 'a2aTask'>,
+  ) => Promise<void>;
   /** Closes the approvals `runId` waits on, and answers whether any waited. */
   closeApprovals(runId: string): Promise<boolean>;
+  /**
+   * Continues the task now and answers the run that went on from `runId`, or `undefined` when none
+   * has yet. A chat that decided the task's approval follows this run and starts none of its own.
+   */
+  runAfter(contextId: string, taskId: string, runId: string): Promise<string | undefined>;
   /** The run that continues the task, once this process has started one or read of it. */
   currentRunOf(taskId: string): string | undefined;
   /** Calls `listener` when a task's continuation changes. Returns its unsubscribe. */
@@ -132,10 +156,13 @@ function endsInAnAnswerableRow(session: AgentSession, runId: string): boolean {
   return last?.toolResult !== undefined && last.toolResult.outcome !== 'action_required';
 }
 
-/** What the agent reads when other turns of the context came after the call it asked about. */
-function reminderOf(record: TaskRecord): string {
+/**
+ * What the agent reads when other turns of the context came after the call it asked about, or when
+ * the conversation holds no row for what came of it: then `outcomes` says it here.
+ */
+function reminderOf(record: TaskRecord, outcomes: readonly string[]): string {
   const request = record.history.find((message) => message.role === 'user')?.text ?? '';
-  const settled = 'A tool call you made earlier has its result.';
+  const settled = ['A tool call you made earlier has its result.', ...outcomes].join('\n\n');
   return request === ''
     ? `${settled} Go on with the request it was for.`
     : `${settled} Go on with the request it was for:\n\n${request}`;
@@ -147,8 +174,11 @@ export function createTaskContinuations<D extends AgentDefinitions>(
   peers: TaskContinuationPeers,
 ): TaskContinuations {
   const { runtime, runtimeServices, diagnose } = core;
-  /** The contexts that hold, or may hold, a task owed a run, with those tasks. */
-  const owed = new Map<string, Set<string>>();
+  /**
+   * The contexts that hold, or may hold, a task owed a run, with those tasks and how often each was
+   * noted. A look that is done takes off only the note it began with, so one that came since stays.
+   */
+  const owed = new Map<string, Map<string, number>>();
   /** The work in hand per context: one look at a time. */
   const working = new Map<string, Promise<void>>();
   const listeners = new Map<string, Set<() => void>>();
@@ -176,7 +206,7 @@ export function createTaskContinuations<D extends AgentDefinitions>(
   /** Changes a task's continuation by compare-and-swap. `undefined` from `change` changes nothing. */
   async function amend(
     contextId: string,
-    change: (session: AgentSession) => AgentSession | undefined,
+    change: (session: AgentSession) => AgentSession | undefined | Promise<AgentSession | undefined>,
   ): Promise<AgentSession | undefined> {
     return runtime.sessionStore?.update(contextId, (current) =>
       current === undefined ? undefined : change(current),
@@ -218,7 +248,7 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       if (latest === undefined || lastRunOf(taskId, latest) !== runId) return undefined;
       if (latest.state !== 'starting' && latest.state !== 'started') return undefined;
       return launched
-        ? withContinuation(current, taskId, { ...withoutProcess(latest), state: 'started' })
+        ? withContinuation(current, taskId, startedContinuation(taskId, latest))
         : withoutRun(current, taskId, latest, runId);
     });
     announce(taskId);
@@ -285,8 +315,12 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     const last = await core.tasks.record(lastRunId);
     if (last === undefined) return false;
     if (last.settled === undefined) return true;
-    // A run that failed or was canceled after its call was settled ends the task as it is.
-    if (last.settled.status !== 'completed') return false;
+    // A run that failed or was canceled after its call was settled ends the task as it is, so
+    // nothing is owed, and the task's runs are kept no longer than any other's.
+    if (last.settled.status !== 'completed') {
+      await amend(contextId, (current) => closeOwedTask(current, taskId, lastRunId));
+      return false;
+    }
     // Its rows are in the session once its end is; a run whose end is another's to save has none here.
     await peers.whenRunRecorded(lastRunId).catch(() => undefined);
     if (await anotherRunIsActive(session, lastRunId)) return true;
@@ -372,16 +406,17 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       if (latest?.state === 'starting' && lastRunOf(taskId, latest) === runId) return;
       throw new ContinuationNotYetError('The task changed while its next run was starting.');
     };
+    const unplaced = unplacedOutcomesOf(session, taskId);
     const internal: InternalTaskStart = {
       a2aTask: () => taskId,
-      ...(endsInAnAnswerableRow(session, last.taskId)
+      ...(unplaced.length === 0 && endsInAnAnswerableRow(session, last.taskId)
         ? {}
         : {
             appendMessagesForRun: (runId: string) => [
               {
                 id: `${runId}:continuation`,
                 role: 'user' as const,
-                content: reminderOf(first),
+                content: reminderOf(first, unplaced),
                 position: 0,
                 createdAt: runtimeServices.clock.nowISO(),
                 metadata: {},
@@ -440,14 +475,11 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       canceled = latest.state === 'canceled';
       if (latest.state === 'owed' && !latest.runs.includes(runId)) {
         // The command had started this run already: a start whose own save this one replays.
-        return withContinuation(current, taskId, {
-          ...withoutProcess(latest),
-          runs: [...latest.runs, runId],
-          state: 'started',
-        });
+        const runs = [...latest.runs, runId];
+        return withContinuation(current, taskId, startedContinuation(taskId, { ...latest, runs }));
       }
       if (latest.state !== 'starting' || lastRunOf(taskId, latest) !== runId) return undefined;
-      return withContinuation(current, taskId, { ...withoutProcess(latest), state: 'started' });
+      return withContinuation(current, taskId, startedContinuation(taskId, latest));
     });
     if (canceled) peers.abortTask(runId, 'The task was canceled');
     announce(taskId);
@@ -458,10 +490,10 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     const previous = working.get(contextId);
     const lookNow = async (): Promise<void> => {
       await previous;
-      for (const taskId of Array.from(owed.get(contextId) ?? [])) {
+      for (const [taskId, noted] of Array.from(owed.get(contextId) ?? [])) {
         try {
           if (await advance(contextId, taskId)) continue;
-          forget(contextId, taskId);
+          if (owed.get(contextId)?.get(taskId) === noted) forget(contextId, taskId);
           // A task reads differently once it is known whether a run of it started.
           announce(taskId);
         } catch (error) {
@@ -469,6 +501,8 @@ export function createTaskContinuations<D extends AgentDefinitions>(
           report(taskId, error);
         }
       }
+      // What put a start off may pass without a word: the next pass looks again.
+      if (owed.has(contextId)) peers.ensureLazyExpirySweep();
     };
     const current = lookNow();
     working.set(contextId, current);
@@ -480,8 +514,8 @@ export function createTaskContinuations<D extends AgentDefinitions>(
   }
 
   function note(contextId: string, taskId: string): void {
-    const tasks = owed.get(contextId) ?? new Set();
-    tasks.add(taskId);
+    const tasks = owed.get(contextId) ?? new Map<string, number>();
+    tasks.set(taskId, (tasks.get(taskId) ?? 0) + 1);
     owed.set(contextId, tasks);
   }
 
@@ -491,11 +525,22 @@ export function createTaskContinuations<D extends AgentDefinitions>(
   ): Promise<{ readonly lastRunId: string; readonly canceled: boolean }> {
     let lastRunId = taskId;
     let canceled = false;
-    await amend(contextId, (current) => {
+    await amend(contextId, async (current) => {
       const latest = continuationsOf(current.metadata).get(taskId);
       lastRunId = lastRunOf(taskId, latest);
-      canceled = latest !== undefined || holdsApprovalOf(current.metadata, lastRunId);
+      const held = holdsApprovalOf(current.metadata, lastRunId);
+      canceled = latest !== undefined || held;
       if (!canceled || latest?.state === 'canceled') return undefined;
+      if (!held && latest?.state !== 'owed') {
+        // A run that ended with nothing to follow has ended the task: that end stands. One that was
+        // canceled while it was being started never began, and ends nothing.
+        const settled = (await core.tasks.record(lastRunId))?.settled;
+        const neverBegan = latest?.state === 'starting' && settled?.status === 'canceled';
+        if (settled !== undefined && !neverBegan) {
+          canceled = false;
+          return undefined;
+        }
+      }
       return withContinuation(current, taskId, { runs: latest?.runs ?? [], state: 'canceled' });
     });
     forget(contextId, taskId);
@@ -509,11 +554,14 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       announce(taskId);
       look(contextId);
     },
-    runSettled({ contextId }) {
-      if (owed.has(contextId)) look(contextId);
-    },
     lookAgain() {
       for (const contextId of owed.keys()) look(contextId);
+    },
+    owesRuns: () => owed.size > 0,
+    takeUp(session) {
+      for (const [taskId, { state }] of continuationsOf(session.metadata)) {
+        if (state === 'owed' || state === 'starting') note(session.id, taskId);
+      }
     },
     restore(session) {
       for (const [taskId, continuation] of continuationsOf(session.metadata)) {
@@ -558,7 +606,32 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       if (session === undefined) return false;
       return continuationsOf(session.metadata).get(record.a2aTask)?.state === 'canceled';
     },
+    async release({ taskId, contextId, a2aTask }) {
+      if (a2aTask !== taskId) return;
+      forget(contextId, taskId);
+      currentRuns.delete(taskId);
+      try {
+        await amend(contextId, (current) => withoutContinuation(current, taskId));
+      } catch (error) {
+        diagnose({
+          level: 'error',
+          scope: 'a2a-continuation',
+          message: `[bureau] Could not let go of what was kept for removed A2A task "${taskId}": ${serializeUnknownError(error)}`,
+          cause: error,
+        });
+      }
+    },
     closeApprovals: (runId) => peers.closeRunApprovals(runId),
+    async runAfter(contextId, taskId, runId) {
+      note(contextId, taskId);
+      look(contextId);
+      for (let looking; (looking = working.get(contextId)) !== undefined;) await looking;
+      const session = await runtime.sessionStore?.load(contextId);
+      const continuation =
+        session === undefined ? undefined : continuationsOf(session.metadata).get(taskId);
+      const runs = [taskId, ...(continuation?.runs ?? [])];
+      return runs[runs.indexOf(runId) + 1];
+    },
     currentRunOf: (taskId) => currentRuns.get(taskId),
     onChanged(taskId, listener) {
       const held = listeners.get(taskId) ?? new Set();

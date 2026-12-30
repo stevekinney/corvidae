@@ -4,142 +4,56 @@
  */
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import { type GenerateFunction, stopWhen } from '@lostgradient/operative';
-import type { BatchOperation, Storage } from '@lostgradient/storage';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
-import { createSqliteStorageFixture } from '../test/storage-fixtures.ts';
 import {
-  type ApprovalWorld,
-  type ApprovalWorldOptions,
   approvalOf,
   askForChild,
   askingToolbox,
-  chargeTool,
-  createApprovalWorld,
-  DAY,
-  dayForKeyRuns,
-  decide,
-  person,
   CANCELED,
   charge,
+  chargesThenReports,
+  chargeTool,
   cleanUp,
   cleanups,
   COMPLETED,
+  DAY,
+  dayForKeyRuns,
+  deadlineOf,
+  decide,
   expectNoCall,
+  expire,
+  EXPIRED,
   FAILED,
+  gate,
+  heldAfterApproval,
   heldTask,
   INPUT_REQUIRED,
   type Json,
   message,
+  nextHost,
+  nextRunOf,
+  nextWorld,
   openServed,
+  person,
   question,
   readTask,
-  type Served,
-  serveOverA2A,
+  runsOf,
+  type Seen,
+  settle,
+  SETTLED,
+  stateOf,
   statesOf,
+  stoppingStore,
+  TASK_CONTINUATIONS_METADATA_KEY,
   taskIn,
+  textOf,
   WORKING,
 } from '../testing/expired-reviews.test-support.ts';
 import { call as callPush, openPushBureau, webhook } from './a2a-push.test-support.ts';
 
 afterEach(cleanUp);
-
-/** What the agent was shown of its latest tool call, each time it was asked to go on. */
-type Seen = Array<{ readonly outcome: string | undefined; readonly content: unknown }>;
-
-/** Asks to charge, then says what came of it. Each later turn keeps what the agent was shown. */
-function chargesThenReports(seen: Seen = []): GenerateFunction {
-  let calls = 0;
-  return async ({ conversation }) => {
-    const result = conversation.getMessages().at(-1)?.toolResult;
-    if (result === undefined) {
-      calls += 1;
-      return { content: 'Asking first.', toolCalls: [{ ...charge, id: `charge-${calls}` }] };
-    }
-    seen.push({ outcome: result.outcome, content: result.content });
-    return { content: `It ended as ${result.outcome}.`, toolCalls: [] };
-  };
-}
-
-/** A promise a test settles, settled after the test in any case so nothing waits on it. */
-function gate(): { readonly opened: Promise<void>; open(): void } {
-  let open: () => void = () => undefined;
-  const opened = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-  cleanups.push(() => open());
-  return { opened, open: () => open() };
-}
-
-/** {@link chargesThenReports}, whose turn after the approval waits for `opened`. */
-function heldAfterApproval(opened: Promise<void>, seen: Seen = []): GenerateFunction {
-  const generate = chargesThenReports(seen);
-  return async (context) => {
-    if (context.conversation.getMessages().at(-1)?.toolResult !== undefined) await opened;
-    return generate(context);
-  };
-}
-
-/** Where a session keeps the continuations of its tasks. */
-const TASK_CONTINUATIONS_METADATA_KEY = 'taskContinuations';
-
-/** When a tool approval runs out, as its signed binding says. */
-const deadlineOf = (review: Json): number => review.approval.approvalBinding.expiresAt;
-
-const textOf = (task: Json): string => task.status.message?.parts?.[0]?.text;
-
-/** The state the caller reads of its task. */
-async function stateOf(served: Pick<Served, 'rpc'>, id: string): Promise<string> {
-  const task = await readTask(served, id);
-  return task.status.state;
-}
-
-/** Every run of the context, the ones that continue a task included. */
-async function runsOf(served: Pick<Served, 'bureau'>, contextId: string): Promise<string[]> {
-  const { sessionStore, taskRegistry } = served.bureau.internals;
-  const session = await sessionStore!.load(contextId);
-  return [...(await taskRegistry.taskIdsOfContext(contextId, session!.incarnation))];
-}
-
-/** The run that continues the task `id`, once it is there. */
-async function nextRunOf(served: Served, contextId: string, id: string): Promise<string> {
-  let next: string | undefined;
-  await waitUntil(
-    async () => {
-      const runIds = await runsOf(served, contextId);
-      next = runIds.find((run) => run !== id);
-      return next !== undefined;
-    },
-    { message: 'the agent to go on' },
-  );
-  return next!;
-}
-
-/** Lets the approvals of `served` run out, and the pass that expires them run. */
-async function expire(served: Pick<Served, 'bureau' | 'world'>): Promise<void> {
-  served.world.runtime.moveTo(DAY + 60_000);
-  await served.bureau.maintain();
-}
-
-type Settled = 'approved' | 'denied' | 'expired';
-const SETTLED: readonly Settled[] = ['approved', 'denied', 'expired'];
-
-function settle(
-  served: Pick<Served, 'bureau' | 'world'>,
-  review: string,
-  settled: Settled,
-): Promise<unknown> {
-  if (settled === 'expired') return expire(served);
-  return decide(
-    served.bureau,
-    review,
-    person,
-    settled === 'approved' ? {} : { decision: 'deny', reason: 'Private: over the budget' },
-  );
-}
-
-const EXPIRED = 'The approval expired before anyone answered it.';
 
 describe('a task whose approval is settled', () => {
   for (const settled of SETTLED) {
@@ -402,90 +316,6 @@ describe('one task over two runs', () => {
     expect(charges).toEqual([4242]);
   });
 });
-
-/** A store whose contents are kept as they stand when a host stops, for another host to open. */
-function stoppingStore() {
-  const open = () => {
-    const fixture = createSqliteStorageFixture({ runtime: createDefaultRuntimeServices() });
-    cleanups.push(() => fixture.dispose());
-    return fixture.storage;
-  };
-  const target = open();
-  const decoder = new TextDecoder();
-  let side: 'before' | 'after' | undefined;
-  let kept: Storage | undefined;
-
-  async function stop(): Promise<Storage> {
-    if (kept !== undefined) return kept;
-    const copy = open();
-    const entries: BatchOperation[] = [];
-    for await (const [key, value] of target.scan('')) entries.push({ type: 'put', key, value });
-    for (let from = 0; from < entries.length; from += 100) {
-      await copy.batch(entries.slice(from, from + 100));
-    }
-    kept = copy;
-    return copy;
-  }
-
-  /** Whether these operations are the write that says a task is owed its run. */
-  const savesIntent = (operations: readonly BatchOperation[]): boolean =>
-    operations.some((operation) => {
-      if (operation.type !== 'put') return false;
-      const text = decoder.decode(operation.value);
-      return text.includes(TASK_CONTINUATIONS_METADATA_KEY) && text.includes('"owed"');
-    });
-  const watched = async <T>(operations: BatchOperation[], write: () => Promise<T>): Promise<T> => {
-    const chosen = kept === undefined && side !== undefined && savesIntent(operations);
-    if (chosen && side === 'before') await stop();
-    const answer = await write();
-    if (chosen && side === 'after') await stop();
-    return answer;
-  };
-  const storage = new Proxy(target, {
-    get(base, property) {
-      if (property === 'batch') {
-        return (operations: BatchOperation[]) => watched(operations, () => base.batch(operations));
-      }
-      if (property === 'conditionalBatch') {
-        return (...values: Parameters<NonNullable<Storage['conditionalBatch']>>) =>
-          watched(values[1], () => base.conditionalBatch!(...values));
-      }
-      const member = Reflect.get(base, property) as unknown;
-      return typeof member === 'function' ? (member.bind(base) as unknown) : member;
-    },
-  });
-  return {
-    storage,
-    stop,
-    /** Stops the host on this side of the write that keeps an intent. */
-    stopAt(chosen: 'before' | 'after') {
-      side = chosen;
-    },
-    /** What the stopped host left. */
-    async left(): Promise<Storage> {
-      await waitUntil(() => kept !== undefined, { message: 'the host to stop' });
-      return kept!;
-    },
-  };
-}
-
-/** Another host over what a stopped one left, once its lease has run out. */
-async function nextWorld(
-  storage: Storage,
-  options: Partial<ApprovalWorldOptions>,
-  ahead = 60_000,
-): Promise<ApprovalWorld> {
-  const world = await createApprovalWorld({ authority: dayForKeyRuns, ...options, storage });
-  cleanups.push(() => world.dispose());
-  world.runtime.moveTo(ahead);
-  return world;
-}
-
-/** {@link nextWorld}, served to the key. */
-async function nextHost(...values: Parameters<typeof nextWorld>): Promise<Omit<Served, 'reopen'>> {
-  const world = await nextWorld(...values);
-  return serveOverA2A(world, await world.open());
-}
 
 describe('a host that stops', () => {
   for (const settled of SETTLED) {

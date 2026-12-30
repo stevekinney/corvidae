@@ -232,9 +232,11 @@ export type A2ASendClaim = {
    */
   readonly inbound?: InboundProjection | undefined;
   /**
-   * For an A2UI surface action: the answer it was admitted as, derived once before the claim. A
-   * retry of a claim left pending replays it instead of reading the action against the task's
-   * live state, which the answer has already moved past.
+   * For an answer: what it was admitted as, with the run whose question it answers as its task,
+   * derived once before the claim. A retry of a claim left pending replays it instead of reading
+   * the message against the task's live state, which the answer has already moved past: a task
+   * whose agent went on may be asking another question by then. A claim without it is of a task's
+   * first run.
    */
   readonly answer?: TasksRespondInput | undefined;
 };
@@ -969,6 +971,7 @@ export function createBureauA2ARequestHandler(
     context: ServerCallContext | undefined,
     cursor: string,
     held = false,
+    endedAs?: string,
   ): Promise<TaskPushNotificationConfig> {
     const { delivery, checkpoints, projector, ready } = requirePush();
     // Recovery settles every pending checkpoint it finds, so an install starts after it: a
@@ -983,6 +986,7 @@ export function createBureauA2ARequestHandler(
           context: context as ServerCallContext,
           caller: callerOf(context),
           cursor,
+          endedAs,
         },
       );
     return held ? install() : projector.fence(taskId, install);
@@ -1903,6 +1907,12 @@ export function createBureauA2ARequestHandler(
         `This agent answers only in ${answers.join(', ')}, which acceptedOutputModes excludes.`,
       );
     }
+    // Which run an answer is for is read before the question it answers, so an answer never names a
+    // run that asked later than the one it was checked against.
+    const answeredRun =
+      continuing && pending === undefined
+        ? await bureau.continuedTasks?.runOf(message.taskId)
+        : undefined;
     const continued = !continuing
       ? undefined
       : pending === undefined
@@ -1924,7 +1934,7 @@ export function createBureauA2ARequestHandler(
         : await answerOwedOf(pending?.answer, expiredBeforeAdmission, () =>
             surfaceAnswerOf({ bureau, message, view: continued, activated }),
           );
-    const command: ContinuationCommand | undefined =
+    const parsed: ContinuationCommand | undefined =
       answerOwed !== undefined
         ? { path: 'answer', input: answerOwed }
         : continued === undefined || path === undefined || expiredBeforeAdmission
@@ -1936,6 +1946,10 @@ export function createBureauA2ARequestHandler(
               await formsOf(bureau, continued),
               inputModes,
             );
+    const command: ContinuationCommand | undefined =
+      parsed?.path === 'answer' && answeredRun !== undefined
+        ? { path: 'answer', input: { ...parsed.input, taskId: answeredRun } }
+        : parsed;
     // The message's parts, read and authorized before anything is admitted. An answer to a wait
     // reads no file, so only a new task and input to a working task plan any.
     const inboundContextOfCaller = inboundContext(user.principal, owner);
@@ -2003,7 +2017,7 @@ export function createBureauA2ARequestHandler(
         ...(owed === undefined ? {} : owed),
         ...(mine.length === 0 ? {} : { assets: mine }),
         ...(projection === undefined ? {} : { inbound: projection }),
-        ...(answerOwed === undefined ? {} : { answer: answerOwed }),
+        ...(command?.path === 'answer' ? { answer: command.input } : {}),
       });
     } catch (error) {
       if (error instanceof BureauLedgerConflictError) {
@@ -2105,7 +2119,10 @@ export function createBureauA2ARequestHandler(
           owner,
           user.principal,
           request.deadline,
-          command as ContinuationCommand,
+          // Another attempt's claim, when it won, says what this message answers.
+          claimed.entry.claim.answer === undefined
+            ? (command as ContinuationCommand)
+            : { path: 'answer', input: claimed.entry.claim.answer },
           markEffected,
           inbound,
         );
@@ -2427,6 +2444,12 @@ export function createBureauA2ARequestHandler(
       // Under the task's fence, with the cursor read before the configuration exists so an event
       // that lands meanwhile reaches it.
       return projector.fence(view.id, async () => {
+        // Read ahead of the cursor, as an end no event says has no cursor to be after.
+        const { status } = await ownTask(params.taskId, ownerOf(context));
+        const endedAs =
+          isTerminal(status) && (await bureau.continuedTasks?.endsWithoutEvent(view.id)) === true
+            ? status
+            : undefined;
         const cursor = (await projector.tailOf(view.id)) ?? '-1';
         // An opted-out agent's tombstone keeps its tasks readable and their webhooks flowing, but
         // starts no new delivery for a task that has ended (COR-1669). The task is read again
@@ -2454,7 +2477,7 @@ export function createBureauA2ARequestHandler(
             );
           }
         }
-        return installPush(view.id, params, context, cursor, true);
+        return installPush(view.id, params, context, cursor, true, endedAs);
       });
     },
 
