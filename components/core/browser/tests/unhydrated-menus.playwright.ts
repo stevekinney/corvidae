@@ -34,7 +34,7 @@ const MENUS = [
   { id: 'share', name: 'Share', stops: ['Copy address', 'Exports', 'Invite people'] },
 ] as const;
 
-const SCENARIOS = ['menus', 'corners', 'long', 'widths', 'legacy'] as const;
+const SCENARIOS = ['menus', 'corners', 'long', 'widths', 'legacy', 'wrapped', 'icons'] as const;
 type Scenario = (typeof SCENARIOS)[number];
 /** The names of the `corners` and `long` menus: top, middle, bottom by left, middle, right. */
 const POSITIONS = ['tl', 'tm', 'tr', 'ml', 'mm', 'mr', 'bl', 'bm', 'br'] as const;
@@ -629,6 +629,62 @@ test.describe('where a served menu opens', () => {
   }
 });
 
+/** Whether the menu hangs under its button, as a menu that is not docked does. */
+async function expectBesideButton(page: Page, id: string, name: string): Promise<void> {
+  const button = await box(trigger(page, name));
+  const panel = await box(menu(page, id));
+  expect(panel.width).toBeLessThan(page.viewportSize()!.width);
+  expect(Math.abs(panel.y - (button.y + button.height))).toBeLessThan(8);
+}
+
+test.describe('at the sheet width itself, and inside a wrapper', () => {
+  test('at exactly 640px a served menu opens at its button, as with the script', async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 640, height: 800 });
+    const served = await openForHydration(page);
+    await trigger(page, 'Actions').click();
+    await expect(menu(page, 'actions')).toBeVisible();
+    await expectBesideButton(page, 'actions', 'Actions');
+    await served.hydrate();
+    await expectBesideButton(page, 'actions', 'Actions');
+    await expect(menu(page, 'actions')).not.toHaveAttribute('data-cinder-sheet');
+  });
+
+  test('a menu inside a wrapper docks before the script, and its button fills', async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 390, height: 800 });
+    const served = await openForHydration(page, { scenario: 'wrapped' });
+    const button = trigger(page, 'Wrapped');
+    const closed = await background(button);
+    await button.click();
+    await expect(menu(page, 'wrapped')).toBeVisible();
+    await settle(page);
+    const panel = await box(menu(page, 'wrapped'));
+    expect([panel.x, panel.width, panel.y + panel.height].map(Math.round)).toEqual([0, 390, 800]);
+    await page.mouse.move(1, 1);
+    await expect.poll(() => background(button)).not.toBe(closed);
+    await served.hydrate();
+    expect(await box(menu(page, 'wrapped'))).toEqual(panel);
+    expect(served.warnings).toEqual([]);
+  });
+
+  for (const size of [14, 16, 20]) {
+    for (const width of [390, DESKTOP_WIDTH]) {
+      test(`text stays put beside a ${size}px icon at ${width}px`, async ({ page }) => {
+        await resizeAndSettle(page, { width, height: 800 });
+        const served = await openForHydration(page, { scenario: 'icons' });
+        await trigger(page, `${size}px`).click();
+        await expect(menu(page, `size-${size}`)).toBeVisible();
+        const before = await insides(page, `size-${size}`);
+        await served.hydrate();
+        expect(await insides(page, `size-${size}`)).toEqual(before);
+      });
+    }
+  }
+});
+
 test.describe('the takeover of an open menu', () => {
   for (const width of [PHONE_WIDTH, 390, DESKTOP_WIDTH]) {
     for (const direction of ['ltr', 'rtl'] as const) {
@@ -740,7 +796,21 @@ test.describe('a legacy menu served open', () => {
     });
   }
 
-  for (const width of [390, DESKTOP_WIDTH]) {
+  for (const width of [320, 375]) {
+    test.describe(`on a phone without a script at ${width}px`, () => {
+      // Set for the context, since a page without scripts cannot wait for a resize to settle.
+      test.use({ javaScriptEnabled: false, viewport: { width, height: 700 } });
+
+      test('stays at its button and leaves the footer to be pressed', async ({ page }) => {
+        await open(page, { scenario: 'legacy' });
+        await expect(panel(page)).toBeVisible();
+        await page.getByRole('link', { name: 'Contact' }).click();
+        await expect(page).toHaveURL(/#footer$/);
+      });
+    });
+  }
+
+  for (const width of [375, DESKTOP_WIDTH]) {
     test(`keeps its element and focus through hydration at ${width}px`, async ({ page }) => {
       await resizeAndSettle(page, { width, height: 800 });
       const served = await openForHydration(page, { scenario: 'legacy' });
@@ -749,7 +819,12 @@ test.describe('a legacy menu served open', () => {
       await served.hydrate();
       await expect(link(page)).toBeFocused();
       await expect(panel(page)).toHaveAttribute('data-served', '');
-      expect(await box(panel(page))).toEqual(before);
+      // A phone's menu docks when the script arrives; a wide one stays where it was.
+      if (width < 640) {
+        await expect(panel(page)).toHaveAttribute('data-cinder-sheet', 'docked');
+      } else {
+        expect(await box(panel(page))).toEqual(before);
+      }
       await page.keyboard.press('Escape');
       await expect(panel(page)).toBeHidden();
       // From then on the popover takes it, as for any other.
@@ -786,7 +861,7 @@ const APPEARANCES = [
 
 test.describe('design review captures, unhydrated menus', () => {
   for (const { label, theme, direction, forcedColors } of APPEARANCES) {
-    for (const width of [PHONE_WIDTH, 390, DESKTOP_WIDTH]) {
+    for (const width of [PHONE_WIDTH, 375, 390, 640, DESKTOP_WIDTH]) {
       test(`${label} at ${width}px`, async ({ page }, testInfo) => {
         await resizeAndSettle(page, { width, height: 640 });
         await page.emulateMedia({ forcedColors });
@@ -800,6 +875,15 @@ test.describe('design review captures, unhydrated menus', () => {
         await capture(page, testInfo, `${label}-${width}-after`);
       });
     }
+  }
+
+  for (const width of [375, 640]) {
+    test(`legacy menu served open at ${width}px`, async ({ page }, testInfo) => {
+      await resizeAndSettle(page, { width, height: 640 });
+      await open(page, { scenario: 'legacy' });
+      await expect(page.locator('.cinder-dropdown__menu')).toBeVisible();
+      await capture(page, testInfo, `legacy-${width}`);
+    });
   }
 
   for (const scenario of ['corners', 'long'] as const) {

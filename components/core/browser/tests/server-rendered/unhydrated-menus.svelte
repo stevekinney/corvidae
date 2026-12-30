@@ -7,7 +7,9 @@
     are measured. The room above and below lets a menu open either way.
   - `corners` and `long`: a trigger in each corner, edge and the middle, with 7 or 30 items.
   - `widths`: a `sheetBelow` of its own, and none.
-  - `legacy`: the `trigger` snippet form, served open.
+  - `legacy`: the `trigger` snippet form, served open, over a footer fixed to the bottom.
+  - `wrapped`: a `Dropdown.Menu` inside an element of the page's own.
+  - `icons`: a reason and a group's label beside icons of 14, 16 and 20 pixels.
 -->
 <script lang="ts">
   import {
@@ -19,8 +21,9 @@
     DropdownTrigger,
   } from '@lostgradient/cinder';
 
-  let { scenario = 'menus' }: { scenario?: 'menus' | 'corners' | 'long' | 'widths' | 'legacy' } =
-    $props();
+  type Scenario = 'menus' | 'corners' | 'long' | 'widths' | 'legacy' | 'wrapped' | 'icons';
+
+  let { scenario = 'menus' }: { scenario?: Scenario } = $props();
 
   const BLOCK = { t: 'top: 0', m: 'top: calc(50% - 1.25rem)', b: 'bottom: 0' } as const;
   const INLINE = {
@@ -108,7 +111,44 @@
       </DropdownMenu>
     </Dropdown>
   </div>
+{:else if scenario === 'wrapped'}
+  <div style="margin-block-start: 6rem">
+    <Dropdown id="wrapped">
+      <DropdownTrigger>Wrapped</DropdownTrigger>
+      <div>
+        <DropdownMenu>
+          <DropdownItem>First</DropdownItem>
+          <DropdownItem>Second</DropdownItem>
+        </DropdownMenu>
+      </div>
+    </Dropdown>
+  </div>
+{:else if scenario === 'icons'}
+  <div style="display: flex; justify-content: space-between; margin-block-start: 6rem">
+    {#each [14, 16, 20] as size (size)}
+      {#snippet sized()}
+        <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="6" fill="currentColor" />
+        </svg>
+      {/snippet}
+      <Dropdown id={`size-${size}`}>
+        <DropdownTrigger>{size}px</DropdownTrigger>
+        <DropdownMenu>
+          <DropdownItem disabled disabledReason="Only an owner can archive a project.">
+            {@render sized()}Archive
+          </DropdownItem>
+          <DropdownGroup label="Sort by">
+            <DropdownLabel>Sort by</DropdownLabel>
+            <DropdownItem itemRole="menuitemradio" checked>{@render sized()}Name</DropdownItem>
+          </DropdownGroup>
+        </DropdownMenu>
+      </Dropdown>
+    {/each}
+  </div>
 {:else}
+  <footer style="position: fixed; inset-block-end: 0; inset-inline: 0; padding: 0.75rem">
+    <a href="#footer">Contact</a>
+  </footer>
   <div style="margin-block-start: 6rem">
     <Dropdown id="legacy" open>
       {#snippet trigger()}<button type="button">Legacy</button>{/snippet}

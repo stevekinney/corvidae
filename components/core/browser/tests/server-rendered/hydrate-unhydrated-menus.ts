@@ -10,7 +10,9 @@ import Menus from './unhydrated-menus.svelte';
 declare global {
   interface Window {
     /** `scenario` is the one the server rendered; see the fixture. */
-    hydrateMenus?: (scenario?: 'menus' | 'corners' | 'long' | 'widths' | 'legacy') => void;
+    hydrateMenus?: (
+      scenario?: 'menus' | 'corners' | 'long' | 'widths' | 'legacy' | 'wrapped' | 'icons',
+    ) => void;
   }
 }
 
