@@ -203,7 +203,11 @@ async function readFromRun(page: Page): Promise<void> {
   const { distance, box } = await offset();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, distance);
-  await expect.poll(async () => Math.abs((await offset()).distance)).toBeLessThanOrEqual(1);
+  const remaining = async () => {
+    const after = await offset();
+    return Math.abs(after.distance);
+  };
+  await expect.poll(remaining).toBeLessThanOrEqual(1);
   await nextFrames(page);
 }
 
