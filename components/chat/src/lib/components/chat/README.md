@@ -572,7 +572,9 @@ A paired `tool-result` message does not render a second visible row and does not
 
 ## Runs of tool calls
 
-A run of tool calls, each call's details and a repeated call's list are `<details>`, so a page that never hydrates opens them. A call the host opens in a panel of its own (`toolCallHost` with `inspect`) is a button, because its panel needs a script. To find these in a test, use `.chat-tool-call-toggle` and `.chat-tool-call-row` (both `<summary>` elements, not buttons) and `details[open]` for what is open; neither carries `aria-expanded`.
+A run of tool calls, each call's details and a repeated call's list are `<details>`, so a page that never hydrates opens them. To find these in a test, use `.chat-tool-call-toggle` for a run's trigger and `.chat-tool-call-row` for a call's row, and `details[open]` for what is open; no `<summary>` carries `aria-expanded`, and a run's trigger has no `aria-controls`.
+
+A row is not always the same element. A call's row, and a repeated call's, is a `<summary>`. A call the host opens in a panel of its own (`toolCallHost` with `inspect`) is a `<button>`, because its panel needs a script. A denied call that had an approval is a `<div>`, which opens nothing.
 
 ## Code highlighting
 
