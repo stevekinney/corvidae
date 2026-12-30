@@ -5,12 +5,18 @@
  */
 import { modelWorkflowId } from '@lostgradient/bureau';
 import type { GenerateContext } from '@lostgradient/operative';
-import { waitUntil } from '@lostgradient/testing/wait-until';
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { KEYS, type RemoteWorker } from '@lostgradient/weft';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 
-import { barrier, SharedStorage, type Peer } from './worker-enrollment.test-support.ts';
-import { withTicks } from './worker-hosts.test-support.ts';
+import {
+  barrier,
+  newKey,
+  pluck,
+  SharedStorage,
+  type Peer,
+} from './worker-enrollment.test-support.ts';
+import { PAST_A_LEASE, withTicks } from './worker-hosts.test-support.ts';
 import {
   completed,
   modelWorker,
@@ -24,6 +30,9 @@ import { pairedPeer } from './worker-presence.test-support.ts';
 
 const CHANGED =
   'This step was already sent with different content. The earlier request may have been charged. Run the agent again.';
+
+const LOST =
+  'The provider may have answered this, but the answer was lost. Trying again may be charged again.';
 
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => {
@@ -170,6 +179,16 @@ async function holding(world: ModelWorld, words: string): Promise<string[]> {
       keys.push(key);
   return keys;
 }
+
+/** Waits until nothing in the storage holds `words`. */
+const gone = (world: ModelWorld, words: string) =>
+  waitUntil(
+    async () => {
+      const keys = await holding(world, words);
+      return keys.length === 0;
+    },
+    { message: `"${words}" to be gone` },
+  );
 
 describe('a restart takes the request that was sent', () => {
   test('after another chat of the same agent finished during the call', async () => {
@@ -346,6 +365,239 @@ describe('a run that is over costs nothing more', () => {
   });
 });
 
+describe('each check before a step is sent', () => {
+  test('a host that is stopping starts nothing, and its next start answers once', async () => {
+    const world = await opened();
+    const own = await pairedAt(world);
+    const read = world.seams.hold('read', 'presence:');
+    cleanups.push(read.release);
+    const run = await world.ask();
+    await read.entered;
+    world.steps().stop();
+    read.release();
+    const { calls, worker } = await connected(world, own);
+    // The step is told that something changed, and it had time to look.
+    world.steps().changed();
+    await quietFor(100);
+    expect(await stepOf(world, run)).toBeNull();
+    await again(world);
+    await back(worker);
+    expect(await world.ending(run)).toEqual({ status: 'completed', content: 'Four.' });
+    expect(calls).toHaveLength(1);
+  });
+
+  test('a run canceled at A while its step waits at B starts nothing', async () => {
+    const { a, b } = await pair(new SharedStorage());
+    const own = await pairedAt(a, b);
+    const read = b.seams.hold('read', 'presence:');
+    cleanups.push(read.release);
+    const run = await b.ask();
+    await read.entered;
+    read.release();
+    await a.host().bureau.tasks.cancel(run);
+    const { calls } = await connected(a, own);
+    b.tick(10_000);
+    await quietFor(100);
+    expect(await stepOf(b, run)).toBeNull();
+    await answersAnother(a, own, calls);
+    expect(calls).toHaveLength(1);
+  });
+
+  test('a run canceled at A ends its queued step at B, with no Worker anywhere', async () => {
+    const { a, b } = await pair(new SharedStorage());
+    const own = await pairedAt(a, b);
+    const claim = a.seams.hold('guarded', 'pairing:');
+    cleanups.push(claim.release);
+    const { worker } = await connected(a, own);
+    const run = await b.ask();
+    await taskIn(b, run, 'queued');
+    worker[Symbol.dispose]();
+    await a.host().bureau.tasks.cancel(run);
+    await waitUntil(
+      async () => {
+        b.tick(10_000);
+        const step = await stepOf(b, run);
+        return step?.status === 'cancelled';
+      },
+      { message: 'B to end the step' },
+    );
+    expect(await tasksOf(b, run)).toMatchObject([{ state: 'terminal' }]);
+  });
+
+  test('a Worker paired again during the last check is not sent the step', async () => {
+    const world = await opened();
+    const own = await pairedAt(world);
+    const { calls } = await connected(world, own);
+    // The step has read the old pairing and what the Worker offers. Only its last check is left to
+    // see the new one.
+    const presence = world.seams.hold('read', 'presence:');
+    cleanups.push(presence.release);
+    const run = await world.ask();
+    await presence.entered;
+    expect(await pluck(own.rotate(newKey()), 'json')).toEqual({ ok: true });
+    presence.release();
+    expect(await world.ending(run)).toMatchObject({
+      error: 'This Worker was paired again. Run the agent again.',
+    });
+    expect(await stepOf(world, run)).toBeNull();
+    expect(calls).toEqual([]);
+  });
+
+  test('a step that can’t be read once, right after its start, is read again', async () => {
+    const world = await opened();
+    const own = await pairedAt(world);
+    const { engine } = world.host();
+    const read = engine.get.bind(engine);
+    let started = false;
+    let failures = 0;
+    const get = spyOn(engine, 'get').mockImplementation(async (id: string) => {
+      const state = await read(id);
+      if (!id.startsWith('model:') || state === null || failures > 0) return state;
+      started = true;
+      failures += 1;
+      throw new Error('The planted read failure.');
+    });
+    cleanups.push(() => get.mockRestore());
+    const { calls } = await connected(world, own);
+    const run = await world.ask();
+    await waitUntil(() => started);
+    world.tick(10_000);
+    expect(await world.ending(run)).toEqual({ status: 'completed', content: 'Four.' });
+    expect(calls).toHaveLength(1);
+  });
+
+  test('a cap on the output is named as dropped, and never sent', async () => {
+    const world = await opened();
+    const own = await pairedAt(world);
+    const { calls } = await connected(world, own);
+    const answers: unknown[] = [];
+    let cap: number | undefined = 64;
+    world.around(async (context, step) => {
+      const answer = await step({ ...context, maximumTokens: cap });
+      answers.push(answer.droppedParameters);
+      return answer;
+    });
+    await world.ending(await world.ask('With a cap?'));
+    cap = undefined;
+    await world.ending(await world.ask('Without one?'));
+    expect(answers).toEqual([['maximumTokens'], undefined]);
+    expect(JSON.stringify(calls.map(({ task }) => task))).not.toContain('64');
+  });
+});
+
+describe('a store that refuses a value for its size', () => {
+  /** Refuses every value over `limit` bytes, as a store with a limit does. */
+  class Limited extends SharedStorage {
+    limit = Number.POSITIVE_INFINITY;
+    refused = 0;
+
+    override async conditionalBatch(
+      ...parameters: Parameters<SharedStorage['conditionalBatch']>
+    ): Promise<boolean> {
+      if (parameters[1].some((each) => each.type === 'put' && each.value.length > this.limit)) {
+        this.refused += 1;
+        throw new Error('The planted value is too large.');
+      }
+      return super.conditionalBatch(...parameters);
+    }
+  }
+
+  test('a question it refuses is never sent, and the step fails', async () => {
+    const storage = new Limited();
+    const world = await opened({ storage });
+    const own = await pairedAt(world);
+    const { calls } = await connected(world, own);
+    const last = world.seams.hold('read', 'presence:');
+    cleanups.push(last.release);
+    const run = await world.ask('A long question. '.repeat(2000));
+    await last.entered;
+    storage.limit = 30_000;
+    last.release();
+    await waitUntil(() => storage.refused > 0);
+    storage.limit = Number.POSITIVE_INFINITY;
+    expect(await world.ending(run)).toMatchObject({ error: expect.any(String) });
+    expect(await stepOf(world, run)).toBeNull();
+    expect(calls).toEqual([]);
+  });
+
+  // As the shipped Worker does, which `worker-model-step.integration.test.ts` shows: offered an
+  // operation it has a record of, it calls nobody, and says only that the call may have been sent.
+  test('an answer it refuses is lost, and is never asked for again', async () => {
+    const storage = new Limited();
+    const world = await opened({ storage });
+    const own = await pairedAt(world);
+    let requests = 0;
+    const { calls } = await connected(world, own, async () => {
+      if (calls.length > 1) return { status: 'ambiguous', dispatched: true };
+      requests += 1;
+      storage.limit = 30_000;
+      return completed('A long answer. '.repeat(4000));
+    });
+    const run = await world.ask();
+    // The task is offered again once its lease has run out.
+    const now = Date.now;
+    const later = spyOn(Date, 'now').mockImplementation(
+      () => now() + storage.refused * PAST_A_LEASE,
+    );
+    cleanups.push(() => later.mockRestore());
+    await waitUntil(
+      async () => {
+        world.tick(60_000);
+        const step = await stepOf(world, run);
+        return step?.status === 'completed';
+      },
+      { message: 'the step to end' },
+    );
+    expect(storage.refused).toBeGreaterThan(0);
+    expect(await world.ending(run)).toEqual({ status: 'completed', error: LOST });
+    expect(world.codes).toEqual(['ambiguous']);
+    expect([requests, new Set(calls.map(({ operationId }) => operationId)).size]).toEqual([1, 1]);
+  });
+});
+
+describe('a task whose time is over keeps nothing of its steps', () => {
+  const PAST_RETENTION = 31 * 24 * 60 * 60 * 1000;
+
+  test('after a restart', async () => {
+    const world = await opened();
+    const own = await pairedAt(world);
+    await connected(world, own);
+    const run = await world.ask();
+    await world.ending(run);
+    await again(world);
+    expect(await stepOf(world, run)).toMatchObject({ status: 'completed' });
+    world.clock.advance(PAST_RETENTION);
+    await world.host().bureau.maintain();
+    expect(await stepOf(world, run)).toBeNull();
+    expect(await tasksOf(world, run)).toEqual([]);
+  });
+
+  test('for a child run', async () => {
+    const world = await opened();
+    const own = await pairedAt(world);
+    await connected(world, own);
+    const parent = await world.ask();
+    const dispatched = await world.host().bureau.children.dispatch({
+      parentRunId: parent,
+      agentName: 'personal',
+      input: 'And for the child?',
+    });
+    if (dispatched.outcome !== 'started') throw new Error('The child did not start.');
+    const { childRunId } = dispatched.child;
+    await waitUntil(
+      async () => {
+        const step = await stepOf(world, childRunId);
+        return step?.status === 'completed';
+      },
+      { message: 'the child to be answered' },
+    );
+    await world.ending(childRunId);
+    world.clock.advance(PAST_RETENTION);
+    await world.host().bureau.maintain();
+    for (const run of [parent, childRunId]) expect(await stepOf(world, run)).toBeNull();
+  });
+});
+
 describe('nothing of a step stays once its chat is deleted', () => {
   const QUESTION = 'planted-question-of-the-chat';
   // The audit log keeps the title of a deleted chat, which is how its first message begins.
@@ -368,9 +620,7 @@ describe('nothing of a step stays once its chat is deleted', () => {
     });
     start.release();
     await deleted;
-    await waitUntil(async () => (await holding(world, QUESTION)).length === 0, {
-      message: 'the question to be gone',
-    });
+    await gone(world, QUESTION);
     await answersAnother(world, own, calls);
     expect(calls).toHaveLength(1);
     expect(await holding(world, QUESTION)).toEqual([]);
@@ -395,9 +645,7 @@ describe('nothing of a step stays once its chat is deleted', () => {
     await a.host().bureau.contexts.delete(contextId);
     check.release();
     await answersAnother(a, own, calls);
-    await waitUntil(async () => (await holding(a, QUESTION)).length === 0, {
-      message: 'the question to be gone',
-    });
+    await gone(a, QUESTION);
     expect(calls).toHaveLength(1);
     expect(await tasksOf(a, run)).toEqual([]);
   });

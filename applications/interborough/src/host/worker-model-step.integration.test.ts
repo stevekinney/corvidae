@@ -6,11 +6,12 @@
 import { modelWorkflowId } from '@lostgradient/bureau';
 import { outcomeOf, rethrow } from '@lostgradient/testing/module-scope-scenario';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 
 import { openComputers } from './worker-computer.test-support.ts';
-import { barrier, SECRET_MARKER } from './worker-enrollment.test-support.ts';
-import { modelWorld, tasksOf } from './worker-model-step.test-support.ts';
+import { barrier, SECRET_MARKER, SharedStorage } from './worker-enrollment.test-support.ts';
+import { PAST_A_LEASE, withTicks } from './worker-hosts.test-support.ts';
+import { modelWorld, tasksOf, type ModelWorld } from './worker-model-step.test-support.ts';
 
 const ANSWER = 'The answer of the Worker.';
 const LOST =
@@ -20,9 +21,11 @@ const FIRST_KEY = 'sk-planted-key-of-the-first-worker';
 const SECOND_KEY = 'sk-planted-key-of-the-second-worker';
 
 /** A host whose own OpenAI key is set, and two connected Workers. Steps go to the first. */
-async function open() {
+async function open<Opened extends ModelWorld = ModelWorld>(
+  worldOf: (options: Parameters<typeof modelWorld>[0]) => Promise<Opened> = modelWorld as never,
+) {
   const computers = await openComputers();
-  const world = await modelWorld({ environment: { OPENAI_API_KEY: HOST_KEY } });
+  const world = await worldOf({ environment: { OPENAI_API_KEY: HOST_KEY } });
   const dispose = async () => {
     await computers[Symbol.asyncDispose]();
     await world.close();
@@ -154,6 +157,50 @@ const bothRestarted = await outcomeOf(async () => {
   expect(asked).toHaveLength(1);
 });
 
+/** Refuses to store the provider's answer, as a store does for a value over its limit. */
+class RefusesTheAnswer extends SharedStorage {
+  refused = 0;
+
+  override async conditionalBatch(
+    ...parameters: Parameters<SharedStorage['conditionalBatch']>
+  ): Promise<boolean> {
+    const words = (value: Uint8Array) => new TextDecoder().decode(value);
+    if (parameters[1].some((each) => each.type === 'put' && words(each.value).includes(ANSWER))) {
+      this.refused += 1;
+      throw new Error('The planted value is too large.');
+    }
+    return super.conditionalBatch(...parameters);
+  }
+}
+
+const refusedByTheStore = await outcomeOf(async () => {
+  const storage = new RefusesTheAnswer();
+  await using opened = await open((options) =>
+    withTicks(() => modelWorld({ ...options, storage })),
+  );
+  const { world, first, asked } = opened;
+  await first.run();
+  const run = await world.ask();
+  await waitUntil(() => storage.refused > 0);
+  const now = Date.now;
+  const later = spyOn(Date, 'now').mockImplementation(() => now() + PAST_A_LEASE);
+  try {
+    await waitUntil(
+      async () => {
+        world.tick(60_000);
+        const task = await world.host().bureau.tasks.get(run);
+        return task?.status === 'completed' || task?.status === 'failed';
+      },
+      { message: 'the step to end' },
+    );
+  } finally {
+    later.mockRestore();
+  }
+  expect(await world.ending(run)).toEqual({ status: 'completed', error: LOST });
+  expect(world.codes.at(-1)).toBe('ambiguous');
+  expect(asked).toHaveLength(1);
+});
+
 describe('a model step on the shipped Worker', () => {
   test('waits for its Worker, is answered by it alone after one request, and shows no secret', () => {
     rethrow(answered);
@@ -166,5 +213,8 @@ describe('a model step on the shipped Worker', () => {
   });
   test('the host and the Worker both restart during the call, which is not made again', () => {
     rethrow(bothRestarted);
+  });
+  test('the store refuses the answer for its size, and the call is not made again', () => {
+    rethrow(refusedByTheStore);
   });
 });

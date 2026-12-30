@@ -8,14 +8,17 @@ import { createAgent, type GenerateContext, type GenerateFunction } from '@lostg
 import { MemoryStorage } from '@lostgradient/storage';
 import { decode } from '@lostgradient/weft';
 import { createToolbox } from 'armorer';
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 
 import type { AgentDefinitions } from './agent-catalog';
+import * as agentTryModule from './agent-try';
 import type { Bureau } from './bureau-types/facade';
 import { catalogRunRecoveryKey } from './catalog-run-recovery-record';
 import { createBureau } from './create-bureau';
 import { waitForCondition } from './test';
 import { createSqliteStorageFixture } from './test/storage-fixtures';
+import { startFileBureau } from './testing/agent-file-bureau.test-support';
+import { KNOWN_MODEL } from './testing/agent-file-fixtures.test-support';
 
 const RUN_TOOLS = ['requestHumanInput', 'scheduleWakeup', 'decide'];
 const NOTHING_GRANTED = { humanInput: false, wakeup: false, decide: false } as const;
@@ -102,6 +105,38 @@ it('a child run is offered none, and the claim it recovers from says so', async 
   const claim = await storage.get(catalogRunRecoveryKey(dispatched.child.childRunId));
   if (claim === null) throw new Error('expected the claim of the child run');
   expect(decode(claim)).toMatchObject({ tools: NOTHING_GRANTED });
+});
+
+it('a tried agent is offered none, where another tried one is offered requestHumanInput', async () => {
+  // No definition of a tried agent can say `runTools`, so it is put on the agent that is held.
+  const createTryAgents = agentTryModule.createTryAgents;
+  let without = false;
+  const held = spyOn(agentTryModule, 'createTryAgents').mockImplementation(() => {
+    const tried = createTryAgents();
+    return {
+      ...tried,
+      hold: (entry) => {
+        if (without) Object.defineProperty(entry.agent, 'runTools', { value: false });
+        tried.hold(entry);
+      },
+    };
+  });
+  const harness = await startFileBureau();
+  cleanups.push(() => harness.dispose());
+  held.mockRestore();
+  const definition = { name: 'Sketch', model: KNOWN_MODEL, instructions: 'You are a sketch.\n' };
+  const offeredTo = async (): Promise<string[]> => {
+    const asked = harness.observed.length;
+    const tried = await harness.bureau.agents.try(definition, 'Go.');
+    await waitForCondition(() => harness.observed.length > asked, 'the tried agent to be asked');
+    const record = await harness.bureau.internals.taskRegistry.record(tried.taskId);
+    if (without) expect(record?.tools).toEqual(NOTHING_GRANTED);
+    return runToolsOf([...harness.observed[asked]!.tools]);
+  };
+
+  expect(await offeredTo()).toEqual(['requestHumanInput']);
+  without = true;
+  expect(await offeredTo()).toEqual([]);
 });
 
 describe.each(['task', 'fire'] as const)('a %s', (kind) => {

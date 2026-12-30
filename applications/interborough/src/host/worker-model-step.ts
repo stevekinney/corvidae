@@ -505,7 +505,8 @@ export function createWorkerModelSteps() {
   /** Holds the rule for a workflow this host runs, at each change, until the workflow is over. */
   async function follow(workflowId: string): Promise<void> {
     const host = await ready.promise;
-    while (!stopping) {
+    for (;;) {
+      if (stopping) return;
       const change = turn.promise;
       // What can't be read or ended now is looked at again.
       const goesOn = await wanted(host, workflowId).catch(() => []);
