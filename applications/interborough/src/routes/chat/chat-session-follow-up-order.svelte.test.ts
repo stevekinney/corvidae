@@ -183,15 +183,22 @@ describe('Retry on a message a busy thread refused while the page was rejoining'
     const opener = row(session.conversation.ids[0]!, 'user', 'Start');
     run.drop();
     await turn;
+    // While the run is to be read again, the broken stream is no failure to tell.
+    expect(session.failure).toBeUndefined();
     const sent = session.adapter
       .sendMessage({ role: 'user', content: 'Next' }, [])
       .catch(() => undefined);
-    const messages = [opener, row('r1', 'assistant', 'First.')];
-    thread.push(...messages);
-    again.write(started, snapshot(...messages), running, finished);
-    again.close();
     await sent;
-    await shows('Start', 'First.', 'Next');
+    // The refused send says nothing of the stream: the run is still to be read again.
+    expect(session.runDropped).toBe(true);
+    // The run is still going when the page reads it again: its reply is drawn after the row.
+    thread.push(opener);
+    again.write(started, snapshot(opener), running);
+    await shows('Start', 'Next');
+    thread.push(row('r1', 'assistant', 'First.'));
+    again.write(...reply('r1', 'First.'), finished);
+    again.close();
+    await shows('Start', 'Next', 'First.');
     await waitUntil(() => !session.streaming && !session.runDropped, {
       message: 'the run is over',
     });

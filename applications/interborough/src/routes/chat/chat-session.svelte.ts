@@ -468,8 +468,10 @@ export class ChatSessionState {
         this.#setRetryFailures(0);
         this.disconnected = false;
       },
-      onTerminal: () => {
+      onTerminal: (refused) => {
         this.#attachedRun = false;
+        // A send turned away says nothing of a run whose stream broke.
+        if (refused) return;
         this.runDropped = false;
         this.#dropped = false;
       },

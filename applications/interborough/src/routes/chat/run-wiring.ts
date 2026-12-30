@@ -216,7 +216,7 @@ export type ChatRunWiringOptions = {
    */
   readonly onWaitingApprovals?: (toolCallIds: ReadonlySet<string>) => void;
   readonly onFrame?: () => void;
-  readonly onTerminal?: () => void;
+  readonly onTerminal?: (refused: boolean) => void;
   /**
    * Told what a run's `RUN_FINISHED` reported it used, with the run's Bureau identifier (the one
    * `bureau.tasks.inspect` takes). Not told for a run whose event carries no count.
@@ -1405,7 +1405,8 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
           isRecord(event) &&
           (event['type'] === 'RUN_FINISHED' || event['type'] === 'RUN_ERROR')
         ) {
-          options.onTerminal?.();
+          // A request turned away at the door ends no run.
+          options.onTerminal?.(refusalOf(event, false) !== undefined);
           // An interrupted run is parked, not over: its next input resumes the same native run and
           // Stop must still address that run while the transcript waits on an approval.
           if (unendedRunId === nativeRunId && (interruptsOf(event)?.length ?? 0) === 0) {
