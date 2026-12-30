@@ -206,6 +206,11 @@
     color: var(--cinder-text-muted);
   }
 
+  /* The suffix follows the muted identifier, so its color is what tells the two apart. */
+  .cinder-tool-picker__suffix {
+    color: var(--cinder-text-default);
+  }
+
   .cinder-tool-picker__meta {
     inline-size: 5.5rem;
   }
