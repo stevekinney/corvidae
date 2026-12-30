@@ -48,6 +48,12 @@ const CASES: readonly (readonly [name: string, source: string, expected: string]
   ['a break in a block of code', '```\n<br />\n```', '```\n<br />\n```'],
   // Loading has always dropped a `<br />` inside a line; that is not this option's to change.
   ['a break inside a line', 'a<br />b', 'ab'],
+  // Written with `***` the third list took its neighbor's marker, and the two became one.
+  [
+    'neighboring lists where one begins with a rule',
+    '- a\n\n* b\n\n- ___\n\n  d',
+    '* a\n\n- b\n\n* ___\n\n  d',
+  ],
   ['an empty table cell', '| a | b |\n| - | - |\n|   | x |', '| a | b |\n| - | - |\n|   | x |'],
 ];
 

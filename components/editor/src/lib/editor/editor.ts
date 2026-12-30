@@ -130,6 +130,19 @@ const PHRASING_TYPES = new Set([
 ]);
 
 /**
+ * Whether any list item under `node` begins with a rule. No item the editor holds does, so this is
+ * only an item whose empty first paragraph was left out (`empty-blocks.ts`).
+ */
+function startsAnItemWithARule(node: {
+  type: string;
+  children?: readonly { type: string }[];
+}): boolean {
+  const children = (node.children ?? []) as readonly Parameters<typeof startsAnItemWithARule>[0][];
+  if (node.type === 'listItem' && children[0]?.type === 'thematicBreak') return true;
+  return children.some(startsAnItemWithARule);
+}
+
+/**
  * Write the document as `mdast-util-to-markdown`'s own root handler does, then drop every escape
  * the document parses the same without (`minimal-escapes.ts`). Every serialization goes through the
  * root, so `getMarkdown()`, the change callback and a copy all leave typed text as it was typed.
@@ -144,6 +157,9 @@ function installMinimalEscapes(
     const handlers: NonNullable<typeof options.handlers> = {
       ...options.handlers,
       root: (node, _parent, state, info) => {
+        // A list whose item starts with `***` is given the other marker, whatever its neighbor
+        // took, and the two lists become one. `___` asks for no such change.
+        if (startsAnItemWithARule(node)) state.options.rule = '_';
         const children: readonly { type: string }[] = node.children;
         const phrasing = children.some((child) => PHRASING_TYPES.has(child.type));
         const markdown = phrasing
