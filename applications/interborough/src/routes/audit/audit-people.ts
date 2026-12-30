@@ -66,14 +66,18 @@ function storedNumbers(value: unknown): [string, number][] {
   });
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 function storedPeople(stored: string | null): StoredPerson[] {
   if (stored === null) return [];
   try {
     const read: unknown = JSON.parse(stored);
     if (!Array.isArray(read)) return [];
     return read.flatMap((entry: unknown): StoredPerson[] => {
-      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return [];
-      const { owner, token, name, numbers } = entry as Record<string, unknown>;
+      if (!isRecord(entry)) return [];
+      const { owner, token, name, numbers } = entry;
       if (typeof owner !== 'string' || typeof token !== 'string') return [];
       return [
         {
