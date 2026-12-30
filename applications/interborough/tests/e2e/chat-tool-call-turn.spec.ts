@@ -155,9 +155,9 @@ const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Views' });
 const chatList = (page: Page) => page.getByRole('region', { name: 'Chats' });
 const openChat = (page: Page) => page.getByRole('region', { name: 'Open chat' });
 const rail = (page: Page) => page.locator('.chat-tool-call-timeline');
-/** The run's header or a call's row that says `words`: each is a `summary`, not a button. */
+/** The call's row that says `words`: a `summary`, not a button. The run's header can say them too. */
 const toolStep = (scope: Locator, words: RegExp): Locator =>
-  scope.locator('summary').filter({ hasText: words, visible: true });
+  scope.locator('summary.chat-tool-call-row').filter({ hasText: words, visible: true });
 const railRows = (page: Page): Locator => rail(page).locator('.chat-tool-call-row');
 const rowOf = (page: Page, tool: string): Locator => railRows(page).filter({ hasText: tool });
 const chatRow = (page: Page, title: string): Locator =>
