@@ -220,7 +220,7 @@ export function keepPinnedThroughResize(
   // A press before the script started was never heard: the server's markup tells of it, and it
   // leaves the transcript the person's, as a press heard here does.
   const early = takeEarlyToggle(transcript);
-  let held = early !== null;
+  let readingEarly = early !== null;
   if (early !== null) {
     following = false;
     opened = early.querySelector(':scope > summary');
@@ -234,7 +234,7 @@ export function keepPinnedThroughResize(
       if (typeof key !== 'string' || !SCROLL_KEYS.has(key)) return;
     }
     input = true;
-    held = false;
+    readingEarly = false;
     opened = null;
     cancelAnimationFrame(revealFrame);
   };
@@ -370,10 +370,10 @@ export function keepPinnedThroughResize(
       input = false;
       touched = false;
       toEnd = false;
-      held = false;
+      readingEarly = false;
       opened = null;
     },
-    holdsReader: () => held,
+    holdsReader: () => readingEarly,
     stop: () => {
       cancelAnimationFrame(revealFrame);
       layout.disconnect();
