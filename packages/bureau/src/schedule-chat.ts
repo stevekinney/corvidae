@@ -149,7 +149,7 @@ export async function removeEndedChatHolds(engine: Pick<Engine, 'storage'>): Pro
 /** Whether `record` is that of the pause a schedule in `state` is in. */
 function isHeldAt(state: StoredScheduleState | undefined, record: Uint8Array | null): boolean {
   return (
-    state?.status === 'paused' &&
+    state?.['status'] === 'paused' &&
     typeof state.revision === 'number' &&
     storageValuesEqual(record, heldAt(state.revision))
   );

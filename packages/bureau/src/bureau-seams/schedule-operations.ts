@@ -242,7 +242,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
    * person's pause ends the hold and leaves the revision, and the update then carries nothing.
    */
   function updateEngineSchedule(
-    engine: Engine,
+    engine: Pick<Engine, 'storage' | 'updateSchedule'>,
     scheduleId: string,
     spec: ScheduleSpec,
     options: ScheduleUpdateOptions,
