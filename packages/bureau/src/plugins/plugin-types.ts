@@ -448,7 +448,7 @@ export interface PluginContribution {
  */
 export interface PluginContributionReferences {
   /**
-   * The ready agents whose definition names it: a tool in a file's or a code agent's `tools`, a
+   * The agents whose definition names it, ready or not: a tool in a file's or a code agent's `tools`, a
    * guardrail in a file's `guardrails`, an interceptor in a file's `interceptors`. No other kind is named
    * by an agent, so it counts none.
    */

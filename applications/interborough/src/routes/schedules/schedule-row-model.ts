@@ -23,6 +23,7 @@ import {
 import type { ScheduleSummary } from '@lostgradient/weft';
 
 import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { agentNeedsProvider } from '~/src/application/first-run.ts';
 import { agentLabel } from '~/src/lib/agent-label.ts';
 import type { ScheduleAttention } from '~/src/lib/bureau-attention.ts';
 import type { AgentSummary } from '~/src/lib/bureau-client.ts';
@@ -180,7 +181,7 @@ function workflowNameOf(type: string, file: WorkflowFileListing | undefined): st
 function needsModel(agentId: string, context: ScheduleRowContext): boolean {
   if (context.modelAgents !== undefined) return context.modelAgents.has(agentId);
   const agent = context.agents?.find((candidate) => candidate.name === agentId);
-  return agent !== undefined && agent.media !== null;
+  return agent !== undefined && agentNeedsProvider(agent);
 }
 
 function missedOf(

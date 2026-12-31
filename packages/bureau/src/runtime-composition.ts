@@ -927,7 +927,7 @@ async function buildRuntimeComposition(
     if (resolution.status === 'missing-agent') {
       return {
         status: 'unavailable',
-        reason: `run ${runId}: catalog agent "${record.agentName}" is no longer in the catalog`,
+        reason: `run ${runId}: ${resolution.refusal ?? `catalog agent "${record.agentName}" is no longer in the catalog`}`,
       };
     }
     if (resolution.status === 'definition-drifted') {

@@ -17,12 +17,16 @@ import { authorizeWorkspaceOperation } from '../workspace-authorization.ts';
  * @module deployment-operations
  */
 
-import { defineOperation, type Principal } from '@lostgradient/backchannel';
+import { defineOperation, type OperationFault, type Principal } from '@lostgradient/backchannel';
 import { z } from 'zod';
 
 import type { AgentMediaCapabilities } from '../../agent-catalog.ts';
 import { agentExamplesSchema } from '../../agent-examples.ts';
-import { unaryTransports as transports, unknownKeyPolicy } from './management-schemas.ts';
+import {
+  resourceNotFound,
+  unaryTransports as transports,
+  unknownKeyPolicy,
+} from './management-schemas.ts';
 
 /** One operation the handler serves. */
 export type OperationDescriptor = {
@@ -46,6 +50,11 @@ export type ListedAgent = {
   readonly a2a: boolean;
   /** What the agent's model takes in the way of media, or `null` when it names no model descriptor. */
   readonly media: AgentMediaCapabilities | null;
+  /**
+   * COR-3670 — set for an agent that runs on a paired Worker, whose connection it uses: it needs no
+   * model provider of this deployment. Absent for every other agent.
+   */
+  readonly worker?: true;
   /**
    * The names of the tools the agent has, in the order it lists them: a code-defined agent's
    * `toolNames` (Operative's `createAgent` states them), a file agent's `tools` frontmatter. Absent
@@ -111,8 +120,24 @@ export type BureauAgentVisibilityHost = {
   readonly agentVisibility: {
     /** {@link mayNameAgent} over the deployment's listed agents. */
     readonly mayName: (principal: Principal, agentName: string) => boolean;
+    /** COR-3670 — why a caller who may name the agent can't start it, when its Worker is why. */
+    readonly refusalOf?: (principal: Principal, agentName: string) => Promise<string | undefined>;
   };
 };
+
+/** The `NotFound` of an agent that can't be started, saying why when its Worker is the reason. */
+export async function agentNotFound(
+  host: BureauAgentVisibilityHost,
+  principal: Principal,
+  agentName: string,
+): Promise<OperationFault> {
+  const { mayName, refusalOf } = host.agentVisibility;
+  const refusal = mayName(principal, agentName)
+    ? await refusalOf?.(principal, agentName)
+    : undefined;
+  const fault = resourceNotFound('agent', agentName);
+  return refusal === undefined ? fault : { ...fault, message: refusal };
+}
 
 /**
  * Every operation's schema version today. An operation's wire contract changing
@@ -228,6 +253,7 @@ const agentsListOutput = z.object({
           ),
         })
         .nullable(),
+      worker: z.literal(true).optional(),
       tools: z.array(z.string()).optional(),
       examples: agentExamplesSchema.optional(),
       visibility: z.literal('hidden').optional(),
@@ -245,7 +271,7 @@ export const agentsListOperation = defineOperation<
   mcpExposable: true,
   summary: 'List the agents the caller may see',
   description:
-    'Returns the agents the deployment has, in definition order: its `name` (the catalog key every other operation calls `agentName`), `displayName`, `description`, `definitionRevision`, `kind` (`code` for a code-defined agent, `file` for a persisted one), `a2a` (whether the agent opts into A2A: the `a2a.agents` setting says so where it names the agent; otherwise the handler’s `a2aAgents` allowlist names a code-defined agent, or a persisted agent’s file says `a2a: true`), and `media` (what the agent’s model takes in the way of media, as `modalities`, `mimeFamilies` and per-part `mediaLimits`, or `null` when the agent names no model descriptor; for a routed agent, what every route takes), and `tools` (the names of the tools the agent has, which a code-defined agent states and a persisted agent names in its file; omitted when the agent does not say, which differs from `[]`), and `examples` (prompts that show what a person might ask the agent, which a code-defined agent states and a persisted agent lists in its file; omitted when the agent has none). A caller holding `bureau.agents:read` sees every agent that is ready, code-defined or persisted (`bureau.agents.definitions.*`); any other authenticated caller, such as an A2A credential, sees only the ready agents that opt into A2A. An invalid agent file is not listed. An agent a plugin declares with `visibility: hidden` is listed with `visibility: "hidden"`, and a client that offers agents for a chat leaves it out; workflows, children and a direct start run it by name.',
+    'Returns the agents the deployment has, in definition order: its `name` (the catalog key every other operation calls `agentName`), `displayName`, `description`, `definitionRevision`, `kind` (`code` for a code-defined agent, `file` for a persisted one), `a2a` (whether the agent opts into A2A: the `a2a.agents` setting says so where it names the agent; otherwise the handler’s `a2aAgents` allowlist names a code-defined agent, or a persisted agent’s file says `a2a: true`), and `media` (what the agent’s model takes in the way of media, as `modalities`, `mimeFamilies` and per-part `mediaLimits`, or `null` when the agent names no model descriptor; for a routed agent, what every route takes), and `worker` (`true` for an agent that runs on a paired Worker, whose connection it uses, so it needs no model provider of this deployment; omitted for every other agent), and `tools` (the names of the tools the agent has, which a code-defined agent states and a persisted agent names in its file; omitted when the agent does not say, which differs from `[]`), and `examples` (prompts that show what a person might ask the agent, which a code-defined agent states and a persisted agent lists in its file; omitted when the agent has none). A caller holding `bureau.agents:read` sees every agent that is ready, code-defined or persisted (`bureau.agents.definitions.*`); any other authenticated caller, such as an A2A credential, sees only the ready agents that opt into A2A. An invalid agent file is not listed. An agent a plugin declares with `visibility: hidden` is listed with `visibility: "hidden"`, and a client that offers agents for a chat leaves it out; workflows, children and a direct start run it by name.',
   destructive: false,
   tags: ['Deployment'],
   inputSchema: agentsListInput,
@@ -264,6 +290,7 @@ export const agentsListOperation = defineOperation<
       kind: agent.kind,
       a2a: agent.a2a,
       media: agent.media,
+      ...(agent.worker === undefined ? {} : { worker: agent.worker }),
       ...(agent.tools === undefined ? {} : { tools: [...agent.tools] }),
       ...(agent.examples === undefined ? {} : { examples: [...agent.examples] }),
       ...(agent.visibility === undefined ? {} : { visibility: agent.visibility }),

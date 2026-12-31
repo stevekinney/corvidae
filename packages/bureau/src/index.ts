@@ -1,4 +1,6 @@
 export type { WorkspaceOperationClass } from './http/operation-map.ts';
+export { mayEditAgents } from './http/agent-access.ts';
+export { ownerOfPrincipal } from './http/owner-predicate.ts';
 export { authorizeWorkspaceClass } from './http/workspace-authorization.ts';
 export { withWorkspaceMembership } from './http/workspace-principal.ts';
 export type {
@@ -697,6 +699,7 @@ export type {
   RuntimeComposition,
 } from './runtime-composition-types';
 export { createRuntimeComposition } from './runtime-composition';
+export { ModelSetupError } from './models/model-setup-error';
 export { resolveProviderGenerate, resolveProviderDecide } from './provider-resolution';
 export {
   createMemoryPersistHook,

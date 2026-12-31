@@ -37,7 +37,7 @@ import { TRY_AGENT_NAME_START, tryToolProblem } from '../agent-try';
 import { NO_RUN_TOOLS } from '../run-request-context';
 import type { SessionAgentRun } from '../runtime-composition-types';
 import type { TaskToolGrant } from '../task-registry';
-import { startedByField } from '../run-starter';
+import { recordedStarter, startedByField } from '../run-starter';
 import type { WorkflowState } from '@lostgradient/weft';
 import { createTaskHandle, seedsConversation } from '../tasks/create-tasks';
 import { isPlainAuthorityRecord } from '../session-authority';
@@ -159,9 +159,15 @@ export function createTaskStart<D extends AgentDefinitions>(
 
   /**
    * The refusal of a run of `agentName`, which no catalog agent resolves. A disabled plugin's agent
-   * is listed `unavailable` (COR-2009), so the refusal says why it cannot run.
+   * is listed `unavailable` (COR-2009), so the refusal says why it cannot run, as it does for an
+   * agent whose Worker `owner` can't use (COR-3670).
    */
-  function missingAgentError(agentName: string): BureauError {
+  async function missingAgentError(
+    agentName: string,
+    owner: string | undefined,
+  ): Promise<BureauError> {
+    const refusal = await core.workerRefusalOf(owner, agentName);
+    if (refusal !== undefined) return new BureauError(refusal, 'NOT_FOUND');
     const unavailable = core.agentCatalog
       .list()
       .find((listing) => listing.id === agentName)?.unavailable;
@@ -283,14 +289,17 @@ export function createTaskStart<D extends AgentDefinitions>(
     const { files } = core.fileAgents;
     // Taken before the await: the caller owns the definition.
     const tried = structuredClone(definition);
+    const { hides } = tryOptions;
     const agent = files.ephemeral(
       agentName,
       tried,
       tryOptions.approvalChanges === 'stricter'
         ? { saved: await core.options.savedToolApprovals?.() }
         : undefined,
+      hides,
     );
-    core.tryAgents.hold({ name: agentName, agent, definition: tried, owner, contextId });
+    const byPerson = recordedStarter(tryOptions.startedBy, owner) === undefined;
+    core.tryAgents.hold({ name: agentName, agent, definition: tried, owner, byPerson, contextId });
     try {
       const handle = await startTask(agentName, input, {
         contextId,

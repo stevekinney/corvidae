@@ -63,12 +63,14 @@ export const WORKER_COPY = {
     empty: {
       title: 'No workers connected',
       description:
-        "Work runs inside Interborough. Connect a worker to run it elsewhere. You can also pair one on Interborough's computer, for an agent that is set up to use it.",
-      /** While "Paired Workers" is below, where a Worker may well read "Connected" (COR-3273). */
+        "Work runs inside Interborough. Connect a worker to run it elsewhere. You can also pair one on Interborough's computer and name it in an agent's file.",
+      /**
+       * While "Paired Workers" is below, where a Worker may well read "Connected" (COR-3273). That
+       * section says when a paired Worker gets work, so this doesn't (COR-3670).
+       */
       abovePaired: {
         title: 'No other workers connected',
-        description:
-          'Work runs inside Interborough, unless an agent is set up to use a paired Worker.',
+        description: 'Work runs inside Interborough or on a paired Worker.',
       },
       howToConnect: 'How to connect a worker',
       /** The guide that says how: Weft's remote workers guide, in the public repository. */
@@ -222,7 +224,7 @@ export const START_COMMAND = `${WORKER_COMMAND} run --provider openai --model ${
 export const PAIRED_WORKER_COPY = {
   title: 'Paired Workers',
   description:
-    "Programs you paired on Interborough's computer. One gets work only from an agent that is set up to use it.",
+    "Programs you paired on Interborough's computer. One gets work only from an agent whose file names it.",
   /** Under the heading of a deployment that is one Worker's own, by whether it is still paired. */
   deployment: {
     paired: 'Paired Worker. See it in Paired Workers, above.',

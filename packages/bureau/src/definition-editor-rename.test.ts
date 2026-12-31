@@ -261,6 +261,7 @@ describe('renaming a saved agent', () => {
       expectedHash: detail.definitionHash!,
       actor: BOB,
       ...(edit === undefined ? {} : { definition: { ...detail.definition!, instructions: edit } }),
+      expectedReferences: detail.referenceDocuments,
     });
     expect(await editorOf()).toEqual(person(BOB));
   });

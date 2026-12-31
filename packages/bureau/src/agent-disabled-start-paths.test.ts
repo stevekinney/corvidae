@@ -58,8 +58,8 @@ const LISTED: Readonly<Record<string, { readonly count: number; readonly why: st
     why: 'a child run and a goal attempt are planned through findToStart(), which reads the gate from the store, so the find() of the start in the same turn sees a disable another Bureau wrote; a workflow step is checked by findToStart() in child-runs.ts first; a durable catalog run re-reads its overrides',
   },
   'create-bureau.ts': {
-    count: 4,
-    why: 'the facade find() the HTTP handlers (A2A, schedules, memory) use; the resolver, which asks admitsRunOnDisabledAgent; the display name a notification says, which starts nothing; and whether a scheduled agent, a disabled one included, takes the run tools (COR-3669), which only the recorded grant reads and which starts nothing',
+    count: 5,
+    why: 'the facade find() the HTTP handlers (A2A, schedules, memory) use; the resolver, which asks admitsRunOnDisabledAgent; who last edited an agent whose Worker may refuse the run (COR-3670), which starts nothing; the display name a notification says, which starts nothing; and whether a scheduled agent, a disabled one included, takes the run tools (COR-3669), which only the recorded grant reads and which starts nothing',
   },
   'runtime-composition.ts': {
     count: 2,

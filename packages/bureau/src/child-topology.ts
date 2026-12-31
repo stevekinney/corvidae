@@ -389,6 +389,9 @@ export interface ChildTopologyDependencies {
     | { readonly durable: boolean; readonly agentVersion: string }
     | undefined
     | Promise<{ readonly durable: boolean; readonly agentVersion: string } | undefined>;
+  /** COR-3670 — why `planChild` answered `undefined`, when the agent's Worker is the reason. */
+  readonly refusalOf?:
+    ((agentName: string, parentRunId: string) => Promise<string | undefined>) | undefined;
   readonly startChild: (start: ChildTopologyStart) => AgentRun<unknown, boolean>;
   readonly getEngine: () => ChildTopologyEngine | undefined;
   readonly cancelDurable: (workflowId: string) => Promise<CancelDurableRunOutcome>;
@@ -1418,7 +1421,9 @@ export function createChildTopology(dependencies: ChildTopologyDependencies): Ch
       return {
         outcome: 'rejected',
         code: 'unknown-agent',
-        reason: `Unknown agent "${request.agentName}"`,
+        reason:
+          (await dependencies.refusalOf?.(request.agentName, request.parentRunId)) ??
+          `Unknown agent "${request.agentName}"`,
       };
     }
     const parent = await dependencies.resolveParent(request.parentRunId);

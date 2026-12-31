@@ -303,6 +303,7 @@ export function createHostWorkerEnrollment(options: HostWorkerEnrollmentOptions)
     now: options.now,
     standing,
     presence,
+    onClaimed: options.onChange,
     // Strict, so a record the trail would drop (a shutdown) is refused and said rather than lost.
     audit: async ({ type, actor, subject, installationId, generation, reason }) => {
       const trail = options.auditTrail();
@@ -340,5 +341,6 @@ export function createHostWorkerEnrollment(options: HostWorkerEnrollmentOptions)
     access: createWorkerAccess(options.storage),
     connect: workerConnection(enrollment, presence),
     pairingOf: enrollment.pairingOf,
+    active: enrollment.active,
   };
 }

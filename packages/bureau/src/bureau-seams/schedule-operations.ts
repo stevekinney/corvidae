@@ -319,7 +319,10 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       core.agentCatalog.find(definition.agentName) === undefined ||
       (await core.isAgentWithheld?.(definition.principal, definition.agentName)) === true
     ) {
-      throw new UnknownScheduleAgentError(definition.agentName);
+      throw new UnknownScheduleAgentError(
+        definition.agentName,
+        await core.workerRefusalOf(definition.principal, definition.agentName),
+      );
     }
     // A schedule a run makes began as that run did.
     const startedBy =
@@ -1505,7 +1508,10 @@ export function createScheduleOperations<D extends AgentDefinitions>(
           update.agentName,
         )) === true)
     ) {
-      throw new UnknownScheduleAgentError(update.agentName);
+      throw new UnknownScheduleAgentError(
+        update.agentName,
+        await core.workerRefusalOf(storedInput?.principal ?? storedWorkflowOwner, update.agentName),
+      );
     }
     if (update.input !== undefined && update.input.trim() === '') {
       throw new BureauError('"input" must be a non-empty string', 'BAD_REQUEST');
