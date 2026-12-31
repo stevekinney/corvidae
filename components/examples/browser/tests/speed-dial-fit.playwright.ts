@@ -211,6 +211,9 @@ async function missedByFocus(page: Page, count: number): Promise<string[]> {
   return missed;
 }
 
+// Every case loads its own page, so the matrix is shared between the workers.
+test.describe.configure({ mode: 'parallel' });
+
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
