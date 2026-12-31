@@ -87,6 +87,10 @@ describe('a message', () => {
       .catch(() => undefined);
 
     expect(session.failure).toBe('The thread is busy.');
+    // A transcript says it on the row; a page with no row tells the reason itself.
+    expect(session.failureSaidByRow).toBe(true);
+    const row = Object.values(session.conversation.messages).find((m) => m.content === 'Hi');
+    expect(row?.metadata['_deliveryStatus']).toBe('failed');
   });
 
   test('keeps a live child settlement after the session applies the stream snapshot', async () => {

@@ -1,7 +1,13 @@
 import type { Message as AGUIMessage } from '@ag-ui/core';
 import { describe, expect, test } from 'bun:test';
 import { toAGUIMessages } from 'conversationalist';
-import { createConversationHistory } from '../components/chat/builders.ts';
+import {
+  appendMessages,
+  createConversationHistory,
+  markMessageDeliveryFailed,
+  markMessageDeliveryPending,
+  markMessageFollowUp,
+} from '../components/chat/builders.ts';
 import type { ConversationHistory } from '../components/chat/conversation-model.ts';
 import { AGUIChatTransportError } from './ag-ui-transport-error.ts';
 import { createAGUIChatTransport } from './ag-ui-transport.ts';
@@ -52,6 +58,29 @@ function contents(conversation: ConversationHistory): unknown[] {
 }
 
 describe('driving a chat session from an AG-UI stream', () => {
+  test('a run’s terminal history leaves out the follow-ups not yet the host’s', async () => {
+    let asked = createConversationHistory({ id: 'ag-ui-session' });
+    for (const content of ['Start', 'Sending', 'Failed', 'Taken'])
+      asked = appendMessages(asked, { role: 'user', content });
+    const [, sending, failed, taken] = asked.ids as [string, string, string, string];
+    for (const id of [sending, failed, taken]) asked = markMessageFollowUp(asked, id);
+    asked = markMessageDeliveryFailed(markMessageDeliveryPending(asked, sending), failed);
+    let terminal: ConversationHistory | undefined;
+    const stream = await createAGUIChatTransport(() =>
+      asyncEvents([
+        { type: 'RUN_STARTED', threadId: 'ag-ui-session', runId: 'run' },
+        { type: 'RUN_FINISHED', threadId: 'ag-ui-session', runId: 'run' },
+      ]),
+    )({ conversation: asked } as ChatSessionRequest);
+    for await (const frame of stream as AsyncIterable<{
+      type: string;
+      conversation?: ConversationHistory;
+    }>) {
+      if (frame.type === 'run.completed') terminal = frame.conversation;
+    }
+    expect(contents(terminal!)).toEqual(['Start', 'Taken']);
+  });
+
   test('completes a transcript from a hand-written AG-UI 1.0 run', async () => {
     const results: unknown[] = [];
     const session = createSession(() => weatherRun, {
