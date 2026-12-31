@@ -161,6 +161,7 @@
     notSent,
     composerCompact = false,
     liveFollowUps = false,
+    sendNowUnavailable = false,
     onRemoveQueued,
     noteAction,
     bottomThreshold = DEFAULT_SCROLL_CONFIGURATION.bottomThreshold,
@@ -2348,10 +2349,15 @@
 
   // Follow-ups typed while a run works wait in the Up next drawer, on this page, until the run
   // finishes; only Send now instead hands them to the run as live input (owner decision, COR-2289).
+  // A follow-up already waiting keeps the ones typed after it behind it, even once the host can
+  // take live input again.
+  function sendsLive(): boolean {
+    return liveFollowUps && followUps.items.length === 0;
+  }
   const followUps = useChatFollowUpQueue({
-    isEnabled: () => followUpsEnabled && !composerCompact && !liveFollowUps,
+    isEnabled: () => followUpsEnabled && !composerCompact && !sendsLive(),
     isRunActive: () => composerSending || approvalWaiting,
-    isSendNowAvailable: () => composerStatus?.kind !== 'offline',
+    isSendNowAvailable: () => !sendNowUnavailable && composerStatus?.kind !== 'offline',
     getRunOutcome: () => {
       const anchor = toolEndedTurnAnchor(messages);
       const latestAssistant = messages.findLast((message) => message.role === 'assistant');
@@ -2406,6 +2412,43 @@
   function editQueuedFollowUp(followUpId: string): void {
     const followUp = followUps.take(followUpId);
     if (followUp !== undefined) returnToComposer([followUp]);
+  }
+
+  // Messages the person removed as not sent that turned out to have been sent. The row says so.
+  let foundSentIds = $state(new Set<string>());
+
+  /**
+   * Remove on a message of the transcript. On one that reads "Not sent", once the removal settles,
+   * the person is told what became of it: the row is gone and focus moves to the next message not
+   * sent, or else to the composer; or the message had been sent, and its row says so.
+   */
+  async function removeFromTranscript(messageId: string): Promise<void> {
+    const unsent = messages
+      .filter((message) => message.metadata['_deliveryStatus'] === 'failed')
+      .map((message) => message.id);
+    const position = unsent.indexOf(messageId);
+    await commandActions.handleRemoveQueued(messageId);
+    await tick();
+    const kept = messages.find((message) => message.id === messageId);
+    // A row that comes back after its removal was sent after all, and says so.
+    if (kept === undefined) foundSentIds = new Set(foundSentIds).add(messageId);
+    if (position === -1) return;
+    if (kept === undefined) {
+      announcements.announce('Message removed');
+      const next = unsent[position + 1];
+      const icon =
+        next === undefined
+          ? undefined
+          : viewport
+              ?.querySelector(`article[data-message-id="${CSS.escape(next)}"]`)
+              ?.closest('.chat-message-wrapper')
+              ?.querySelector<HTMLElement>('.chat-message-not-sent-icon');
+      if (icon) icon.focus();
+      else inputRef?.focus();
+    } else if (kept.metadata['_deliveryStatus'] !== 'failed') {
+      announcements.announce('This message was already sent');
+      foundSentIds = new Set(foundSentIds).add(messageId);
+    }
   }
 
   function removeQueuedFollowUp(followUpId: string): void {
@@ -3062,9 +3105,11 @@
               : 'whole'}
           {notSent}
           onRemoveQueued={commandActions.canRemoveQueued &&
-          !commandActions.removingMessageIds.has(message.id)
-            ? commandActions.handleRemoveQueued
+          (message.metadata['_deliveryStatus'] === 'failed' ||
+            !commandActions.removingMessageIds.has(message.id))
+            ? removeFromTranscript
             : undefined}
+          foundSent={foundSentIds.has(message.id)}
           {noteAction}
           onEdit={allowEditing && canEdit ? handleEdit : undefined}
           onQuote={allowQuote ? handleQuote : undefined}
@@ -3537,7 +3582,7 @@
           id={inputId}
           bind:this={inputRef}
           bind:value={composerDraft}
-          queueNote={approvalWaiting && !liveFollowUps ? chatLabels.approvalQueueNote : undefined}
+          queueNote={approvalWaiting && !sendsLive() ? chatLabels.approvalQueueNote : undefined}
           onsubmit={handleComposerSubmit}
           placeholder={composerAnswerPlaceholder ?? composerPlaceholder}
           answering={questions.composerTarget !== undefined || composerAnswering}
@@ -3553,8 +3598,8 @@
           starting={composerStarting ?? composerWaitsForHistory}
           clearOnSubmit={clearComposerOnSubmit}
           allowFollowUp={followUpsEnabled && !composerCompact}
-          {liveFollowUps}
-          queueing={!liveFollowUps && (approvalWaiting || followUps.holding)}
+          liveFollowUps={sendsLive()}
+          queueing={!sendsLive() && (approvalWaiting || followUps.holding)}
           compact={composerCompact}
           actions={composerActions}
           toolbar={composerToolbar}

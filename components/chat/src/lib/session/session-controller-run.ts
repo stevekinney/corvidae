@@ -4,7 +4,6 @@ import {
   finalizeStreamingMessage,
 } from 'conversationalist';
 import type { ChatPushHandlers } from '../components/chat/adapter/chat-adapter.ts';
-import { markMessageDeliveryFailed } from '../components/chat/builders.ts';
 import type { ConversationHistory } from '../components/chat/conversation-model.ts';
 import type { ChatAttachment } from '../components/chat/input/chat-attachment.ts';
 import { consumeSessionEvents } from './session-controller-events.ts';
@@ -44,6 +43,8 @@ type SessionRunnerDependencies = {
    * delivered.
    */
   onTerminalHistory?: (terminal: ConversationHistory) => void;
+  /** `conversation` once the turn of `userMessageId` failed: its row says what became of it. */
+  failTurn: (conversation: ConversationHistory, userMessageId: string) => ConversationHistory;
 };
 
 export type TurnState = {
@@ -90,6 +91,7 @@ export function createSessionRunner({
   notifyStreaming,
   reportError,
   onTerminalHistory,
+  failTurn,
 }: SessionRunnerDependencies): {
   executeRun: (userMessageId: string, attachments?: ChatAttachment[]) => Promise<void>;
   stopActiveRun: () => Promise<void>;
@@ -144,11 +146,12 @@ export function createSessionRunner({
           executionOwner,
           request,
           onTerminalHistory,
+          failTurn,
         });
         if (!shouldContinue) return;
       }
       const error = new Error(`Reached the tool-call continuation limit (${maxTurns}).`);
-      update(markMessageDeliveryFailed(options.getConversation(), userMessageId));
+      update(failTurn(options.getConversation(), userMessageId));
       reportError(error);
       throw error;
     } finally {
@@ -200,6 +203,7 @@ type TurnDependencies = Pick<
   executionOwner: ChatExecutionOwner;
   request: SessionRunRequest;
   onTerminalHistory: SessionRunnerDependencies['onTerminalHistory'];
+  failTurn: SessionRunnerDependencies['failTurn'];
 };
 
 async function executeTurn({
@@ -220,6 +224,7 @@ async function executeTurn({
   executionOwner,
   request,
   onTerminalHistory,
+  failTurn,
 }: TurnDependencies): Promise<boolean> {
   // Two things abort the transport from inside this loop rather than
   // from the user: a protocol failure at its throw site (see
@@ -361,12 +366,12 @@ async function executeTurn({
     // retry affordance for a turn nobody is looking at any more.
     if (!isCurrent()) return false;
     update(
-      restoreFollowUps(
-        markMessageDeliveryFailed(
+      failTurn(
+        restoreFollowUps(
           cancelStreamingMessage(turnState.committed, turnState.currentAssistantMessageId),
-          userMessageId,
+          options.getConversation(),
         ),
-        options.getConversation(),
+        userMessageId,
       ),
     );
     reportError(error);

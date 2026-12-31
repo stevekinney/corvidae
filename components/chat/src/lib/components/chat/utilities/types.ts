@@ -526,6 +526,11 @@ export type StepInfo = { title: string; content: string; status: StepStatus };
 export type ChatNotSent = {
   /** The popover's text, such as "Not sent. Your message is kept." */
   summary?: string | undefined;
+  /**
+   * The popover's text for one message, where the host has something of its own to say of it, in
+   * place of `summary`. A change while the popover is open is announced.
+   */
+  summaryFor?: ((messageId: string) => string | undefined) | undefined;
   /** Said beside the Retry button, such as "Retries when you're back online." */
   retryNote?: string | undefined;
   /**
