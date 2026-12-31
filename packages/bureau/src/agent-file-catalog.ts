@@ -264,7 +264,8 @@ export interface AgentFileDetail extends AgentListing {
   /**
    * COR-2020 — the size of each reference document the agent read, in the order its `references`
    * lists them, so an editor can show "Refund policy.md 4 KB". Absent for a code agent, a file with
-   * no references, and a file whose documents could not all be read.
+   * no references, and a file whose documents could not all be read. A file that waits for setup
+   * has them.
    */
   readonly referenceSizes?: readonly AgentReferenceSize[] | undefined;
   /**
