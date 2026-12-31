@@ -7,6 +7,7 @@ import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { cleanup, render } = await import('@testing-library/svelte');
+const { tick } = await import('svelte');
 const { default: Carousel } = await import('./carousel.svelte');
 
 function installMatchMediaMock(matches: boolean) {
@@ -72,16 +73,8 @@ describe('mouse drag-to-scroll', () => {
     dispatchMousePointer(window, 'pointerup', { clientX: 20 });
   });
 
-  test('a drag from rest moves the row and makes the slide it lands on current', async () => {
-    const changes: number[] = [];
-    const { container } = render(Carousel, {
-      slides,
-      onActiveIndexChange: (index: number) => changes.push(index),
-    });
-    const viewport = requiredInstance(
-      container.querySelector('.cinder-carousel__viewport'),
-      HTMLElement,
-    );
+  /** Gives the row the layout of slides 300 wide, one in view. */
+  function layOut(viewport: HTMLElement): void {
     const define = (element: Element, values: Record<string, unknown>) => {
       for (const [name, value] of Object.entries(values)) {
         Object.defineProperty(element, name, { configurable: true, value });
@@ -98,7 +91,59 @@ describe('mouse drag-to-scroll', () => {
         getBoundingClientRect: () => ({ left: index * 300 - viewport.scrollLeft, width: 300 }),
       });
     });
-    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+  test('the slide a drag lands on is the current one from the release on', async () => {
+    const changes: number[] = [];
+    const { container, getByRole } = render(Carousel, {
+      slides: slides.map((slide) => ({ ...slide, href: `#${slide.id}` })),
+      onActiveIndexChange: (index: number) => changes.push(index),
+    });
+    const viewport = requiredInstance(
+      container.querySelector('.cinder-carousel__viewport'),
+      HTMLElement,
+    );
+    layOut(viewport);
+    const second = requiredInstance(viewport.children[1], HTMLElement);
+    requiredInstance(viewport.querySelector('a'), HTMLElement).focus();
+
+    dispatchMousePointer(viewport, 'pointerdown', { clientX: 0 });
+    dispatchMousePointer(viewport, 'pointermove', { clientX: -100 });
+    await frame();
+    expect([changes, second.inert]).toEqual([[], true]);
+    dispatchMousePointer(window, 'pointerup', { clientX: -100 });
+    await tick();
+
+    expect(viewport.scrollLeft).toBeLessThan(290);
+    expect([changes, second.inert]).toEqual([[1], false]);
+    expect(viewport.hasAttribute('data-cinder-gliding')).toBe(true);
+    expect(getByRole('button', { name: 'Previous' }).hasAttribute('disabled')).toBe(false);
+    expect(getByRole('button', { name: 'Go to Slide two' }).getAttribute('aria-current')).toBe(
+      'true',
+    );
+    // The slide that is left takes no focus with it.
+    expect(document.activeElement).toBe(viewport);
+
+    while (viewport.hasAttribute('data-cinder-dragging')) await frame();
+    await tick();
+    expect(viewport.scrollLeft).toBe(300);
+    expect(viewport.hasAttribute('data-cinder-gliding')).toBe(false);
+    expect(changes).toEqual([1]);
+  });
+
+  test('a drag from rest moves the row and makes the slide it lands on current', async () => {
+    const changes: number[] = [];
+    const { container } = render(Carousel, {
+      slides,
+      onActiveIndexChange: (index: number) => changes.push(index),
+    });
+    const viewport = requiredInstance(
+      container.querySelector('.cinder-carousel__viewport'),
+      HTMLElement,
+    );
+    layOut(viewport);
 
     dispatchMousePointer(viewport, 'pointerdown', { clientX: 0 });
     dispatchMousePointer(viewport, 'pointermove', { clientX: -100 });

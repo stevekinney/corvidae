@@ -19,6 +19,11 @@ export type UseDragScrollOptions = {
    * scrolling to, so a press that never becomes a drag goes on there, or `null` when it was not.
    */
   onPress?: () => number | null;
+  /**
+   * Called as the scroller is let go and sets off for one of its places, with that place. A press or
+   * `stop` may still end the way there.
+   */
+  onLand?: (place: number) => void;
   /** Called in the frame that moves the scroller, before it is painted. */
   onMove?: () => void;
   /** Called once the virtual scroll position settles after a released drag. */

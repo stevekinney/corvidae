@@ -339,6 +339,47 @@ describe('useDragScroll', () => {
     cleanup?.();
   });
 
+  // A drag counts from the press, however small the steps it arrives in.
+  test.each([
+    [1, 9, 300],
+    [1, 10, 600],
+    [1, 11, 600],
+    [1, 18, 600],
+    [2, 18, 600],
+    [3, 15, 600],
+    [5, 15, 600],
+  ])('in steps of %i pixels, a drag of %i lands on %i', (step, distance, landing) => {
+    for (const direction of [-1, 1]) {
+      const node = createNode();
+      node.scrollLeft = 300;
+      const onLand = jest.fn();
+      const cleanup = useDragScroll({ getSnapPositions: () => [0, 300, 600, 900], onLand })(node);
+      node.dispatchEvent(pointerEvent('pointerdown', { clientX: 0 }));
+      for (let moved = step; moved <= distance; moved += step) {
+        node.dispatchEvent(pointerEvent('pointermove', { clientX: moved * direction }));
+      }
+      node.dispatchEvent(pointerEvent('pointerup', { clientX: distance * direction }));
+      const place = 300 - (landing - 300) * direction;
+      // Told at the release, before the row sets off. A press that was no drag sets nothing off.
+      expect(onLand.mock.calls).toEqual(landing === 300 ? [] : [[place]]);
+      flushUntilSettled();
+      expect(node.scrollLeft).toBe(place);
+      cleanup?.();
+    }
+  });
+
+  test('without places a drag still begins where it was recognized', () => {
+    const node = createNode();
+    const cleanup = useDragScroll()(node);
+    node.dispatchEvent(pointerEvent('pointerdown', { clientX: 0 }));
+    for (const clientX of [-5, -10, -15]) {
+      node.dispatchEvent(pointerEvent('pointermove', { clientX }));
+    }
+    for (let frame = 0; frame < 60; frame += 1) flushOneFrame();
+    expect(node.scrollLeft).toBeCloseTo(5, 0);
+    cleanup?.();
+  });
+
   test('a caller that starts its own scroll ends a held drag, and the release clicks nothing', () => {
     const node = createNode();
     node.style.scrollSnapType = 'x mandatory';

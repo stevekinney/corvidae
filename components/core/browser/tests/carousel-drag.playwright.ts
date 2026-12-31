@@ -46,7 +46,8 @@ test.beforeAll(async () => {
   }
 });
 
-async function open(page: Page): Promise<void> {
+/** Opens the server page, and answers with a `hydrate` that adds the script to it. */
+async function openServed(page: Page): Promise<() => Promise<void>> {
   const styles: string[] = [];
   for (const output of clientOutputs) {
     await page.route(new URL(`/${basename(output.path)}`, FIXTURE_ORIGIN).href, (route) =>
@@ -56,8 +57,15 @@ async function open(page: Page): Promise<void> {
   }
   await openServerRenderedPage(page, rendered, { path: PATH });
   for (const url of styles) await page.addStyleTag({ url });
-  await page.addScriptTag({ url: '/hydrate-carousel-drag.js', type: 'module' });
-  await expect(page.locator('body[data-hydrated]')).toBeVisible();
+  return async () => {
+    await page.addScriptTag({ url: '/hydrate-carousel-drag.js', type: 'module' });
+    await expect(page.locator('body[data-hydrated]')).toBeVisible();
+  };
+}
+
+async function open(page: Page): Promise<void> {
+  const hydrate = await openServed(page);
+  await hydrate();
 }
 
 const rowOf = (page: Page, name: string) =>
@@ -177,6 +185,8 @@ type Drag = {
   name: string;
   /** Where the pointer goes, as shares of the row's width or pixels, toward later slides. */
   path: (width: number) => number[];
+  /** How many moves each part of the path arrives in: 10 unless given. */
+  steps?: number;
 };
 
 const DRAGS: Drag[] = [
@@ -205,7 +215,9 @@ async function faultsOf(page: Page, row: Locator, align: string, drag: Drag): Pr
   const finish = await record(row);
   await page.mouse.move(from, y);
   await page.mouse.down();
-  for (const by of path) await page.mouse.move(from + by * toward, y, { steps: 10 });
+  for (const by of path) {
+    await page.mouse.move(from + by * toward, y, { steps: drag.steps ?? 10 });
+  }
   await page.mouse.up();
   await rest(row);
   const { frames, released } = await finish();
@@ -254,10 +266,11 @@ for (const width of [390, 1280]) {
 
     for (const direction of ['ltr', 'rtl'] as const) {
       for (const align of ['start', 'center'] as const) {
-        for (const inView of [1, 2, 3]) {
+        // A row of single slides is the same at every width. Where a drag from the middle lands is
+        // arithmetic: `landingPlace` in `drag-scroll-physics.test.ts`.
+        for (const inView of width === 390 ? [1, 2, 3] : [2, 3]) {
           for (const [place, dot] of [
             ['first', 1],
-            ['middle', 4],
             ['last', 7],
           ] as const) {
             test(`${direction}, ${align}, ${inView} in view, from the ${place} slide`, async ({
@@ -293,6 +306,43 @@ for (const width of [390, 1280]) {
       for (const drag of DRAGS) faults.push(...(await faultsOf(page, row, 'start', drag)));
       expect(faults).toEqual([]);
     });
+  });
+}
+
+for (const direction of ['ltr', 'rtl'] as const) {
+  test(`a drag that arrives pixel by pixel counts from the press, ${direction}`, async ({
+    page,
+  }) => {
+    await open(page);
+    const row = rowOf(page, `${direction}-start-1`);
+    const faults: string[] = [];
+    for (const distance of [10, 11, 18, -10, -11, -18]) {
+      const drag = {
+        name: `${distance} by ones`,
+        path: () => [distance],
+        steps: Math.abs(distance),
+      };
+      faults.push(...(await faultsOf(page, row, 'start', drag)));
+    }
+    expect(faults).toEqual([]);
+  });
+}
+
+for (const width of [320, 390, 768, 1280]) {
+  test(`at ${width} no row changes its height as the script takes over`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const hydrate = await openServed(page);
+    // Less the native scrollbar, which a row has until then.
+    const heights = () =>
+      page
+        .locator('.cinder-carousel__viewport')
+        .evaluateAll((rows) =>
+          rows.map((row) => `${row.getAttribute('aria-label')}: ${row.clientHeight}`),
+        );
+    const served = await heights();
+    await hydrate();
+    await expect(page.locator('.cinder-carousel__slide[data-cinder-collapsed]')).not.toHaveCount(0);
+    expect(await heights()).toEqual(served);
   });
 }
 
@@ -500,8 +550,84 @@ test.describe('a press while the row moves by itself', () => {
     await expect(currentDot(page, NAME)).toHaveAccessibleName('Go to Slide 1');
   });
 
+  test('of a real finger at rest that pans and stops still', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium can be sent a finger that moves');
+    await open(page);
+    const row = rowOf(page, NAME);
+    await row.scrollIntoViewIfNeeded();
+    const box = (await row.boundingBox())!;
+    const finger = await page.context().newCDPSession(page);
+    const y = box.y + 60;
+    let x = box.x + box.width * 0.7;
+    const touch = (type: 'touchStart' | 'touchMove') =>
+      finger.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y }] });
+    await touch('touchStart');
+    for (let step = 0; step < 6; step += 1) {
+      x -= 10;
+      await touch('touchMove');
+      await page.waitForTimeout(20);
+    }
+    // Nothing moves the row while the finger rests on it.
+    expect(await positionOf(row)).toBeGreaterThan(10);
+    expect(await movement(row)).toBeLessThanOrEqual(1);
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await rest(row);
+    const slide = (await positionOf(row)) > 1 ? 2 : 1;
+    expect(Math.abs((await positionOf(row)) - (await placeOf(row, slide)))).toBeLessThanOrEqual(1);
+    await expect(currentDot(page, NAME)).toHaveAccessibleName(`Go to Slide ${slide}`);
+  });
+
+  for (const frames of [0, 1, 2, 3]) {
+    test(`of the opposite arrow key ${frames} frames after the first`, async ({ page }) => {
+      await open(page);
+      const row = rowOf(page, NAME);
+      await row.scrollIntoViewIfNeeded();
+      await row.evaluate(async (element, wait) => {
+        const press = (key: string) =>
+          element.dispatchEvent(
+            new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+          );
+        press('ArrowRight');
+        for (let frame = 0; frame < wait; frame += 1) await new Promise(requestAnimationFrame);
+        press('ArrowLeft');
+      }, frames);
+      await rest(row);
+      expect(await positionOf(row)).toBeLessThanOrEqual(1);
+      await expect(currentDot(page, NAME)).toHaveAccessibleName('Go to Slide 1');
+    });
+  }
+
+  test('of a button in the slide that a drag is gliding to', async ({ page }) => {
+    await open(page);
+    const scope = page.getByTestId(NAME);
+    const row = rowOf(page, NAME);
+    await row.scrollIntoViewIfNeeded();
+    const box = (await row.boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.9, box.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.2, box.y + 12, { steps: 5 });
+    await page.mouse.up();
+    // All read in the glide, as after Next.
+    expect(
+      await row.evaluate((element) => ({
+        gliding: element.hasAttribute('data-cinder-gliding'),
+        cursor: getComputedStyle(element).cursor,
+        inert: [...element.children].slice(0, 3).map((slide) => (slide as HTMLElement).inert),
+      })),
+    ).toEqual({ gliding: true, cursor: 'grab', inert: [true, false, true] });
+    await expect(scope.getByRole('button', { name: 'Previous', exact: true })).toBeEnabled();
+    await expect(currentDot(page, NAME)).toHaveAccessibleName('Go to Slide 2');
+    // Pressed where it is now: Playwright's own click would wait until the row is still.
+    const button = (await scope.getByRole('button', { name: 'Pick Slide 2' }).boundingBox())!;
+    await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
+    await expect(page.getByTestId('clicked')).toHaveText('button Slide 2');
+    await rest(row);
+    expect(Math.abs((await positionOf(row)) - (await placeOf(row, 2)))).toBeLessThanOrEqual(1);
+  });
+
+  // The slide the drag lands on is current from the release, so Next goes on from it.
   for (const [button, slide] of [
-    ['Next', 2],
+    ['Next', 3],
     ['Go to Slide 5', 5],
   ] as const) {
     test(`of ${button} during the glide after a drag`, async ({ page }) => {

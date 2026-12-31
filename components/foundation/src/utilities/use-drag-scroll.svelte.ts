@@ -65,6 +65,7 @@ export function useDragScroll(
     snapMode = 'mandatory',
     axis = 'x',
     onPress,
+    onLand,
     onMove,
     onSettle,
     getSnapPositions,
@@ -229,7 +230,9 @@ export function useDragScroll(
       }
       // Read from the positions: WebKit may report no `movementX` at all.
       const movement = clientPosition - lastClientPosition;
-      lastClientPosition = clientPosition;
+      // Where there are places, the way to the threshold counts too: a drag ends by its distance from
+      // the press, and the row stays under the pointer.
+      if (dragged || !getSnapPositions) lastClientPosition = clientPosition;
       if (!dragged) return;
       // Dragging the pointer forward reveals content behind it — the scroll
       // position decreases as the finger/cursor moves in the positive direction.
@@ -259,6 +262,7 @@ export function useDragScroll(
       virtualScroll = within(virtualScroll);
       landing = place;
       velocity = dragSnap(place - target, DRAG_FRICTION);
+      onLand?.(place);
     }
 
     /** Ends a press that never became a drag. */

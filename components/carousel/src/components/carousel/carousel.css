@@ -41,6 +41,44 @@
     overflow-y: auto;
   }
 
+  /* Several slides asked for do not all fit a narrow row, where each stays 16rem wide. The nth is
+     out of view up to n - 1 slides and their gaps, 16.75rem each with the gap a row has by itself,
+     and then has no say in the height either. */
+  @container (inline-size <= 33.5rem) {
+    .cinder-carousel__slide[data-cinder-served-place='3'] {
+      contain: size;
+      overflow-y: auto;
+    }
+  }
+
+  @container (inline-size <= 50.25rem) {
+    .cinder-carousel__slide[data-cinder-served-place='4'] {
+      contain: size;
+      overflow-y: auto;
+    }
+  }
+
+  @container (inline-size <= 67rem) {
+    .cinder-carousel__slide[data-cinder-served-place='5'] {
+      contain: size;
+      overflow-y: auto;
+    }
+  }
+
+  @container (inline-size <= 83.75rem) {
+    .cinder-carousel__slide[data-cinder-served-place='6'] {
+      contain: size;
+      overflow-y: auto;
+    }
+  }
+
+  @container (inline-size <= 100.5rem) {
+    .cinder-carousel__slide[data-cinder-served-place='7'] {
+      contain: size;
+      overflow-y: auto;
+    }
+  }
+
   /* A slide that scrolls can take the focus. Its ring sits inside its edge, which the row clips
      to. */
   .cinder-carousel__slide:focus-visible {
@@ -62,7 +100,8 @@
       cursor: grab;
     }
 
-    .cinder-carousel__viewport[data-cinder-dragging] {
+    /* Not through the glide after a drag, when nothing is held. */
+    .cinder-carousel__viewport[data-cinder-dragging]:not([data-cinder-gliding]) {
       cursor: grabbing;
     }
   }
@@ -74,7 +113,7 @@
     }
 
     :root:is([data-cinder-reduced-motion='false'], [data-reduced-motion='off'])
-      .cinder-carousel__viewport[data-cinder-dragging] {
+      .cinder-carousel__viewport[data-cinder-dragging]:not([data-cinder-gliding]) {
       cursor: grabbing;
     }
   }

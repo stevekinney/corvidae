@@ -2,7 +2,7 @@
   Every layout a `Carousel` is dragged in, for `carousel-drag.playwright.ts` (COR-3701): both
   directions, both alignments, one to three slides in view. The slides differ in height, so a row
   that took its height from a slide out of view, or cut one in view, would show it. `five` starts at
-  its last slide, which CSS `order` then draws first.
+  its last slide, which CSS `order` then draws first. The rows after it are for the mount alone.
 -->
 <script lang="ts">
   import { Carousel } from '@lostgradient/cinder';
@@ -20,6 +20,18 @@
       ([1, 2, 3] as const).map((inView) => ({ direction, align, inView })),
     ),
   );
+
+  // One slide far taller than the rest, which narrow rows leave out of the first view.
+  const withTall = (tallest: number) =>
+    seven.map((item, index) => ({ ...item, height: index === tallest ? 20 : 9 }));
+  const mounting = [
+    { name: 'third of three', slides: withTall(2), inView: 3, first: 0 },
+    { name: 'third of 2.5', slides: withTall(2), inView: 2.5, first: 0 },
+    { name: 'third of four', slides: withTall(2), inView: 4, first: 0 },
+    { name: 'fourth of four', slides: withTall(3), inView: 4, first: 0 },
+    { name: 'first beside the last', slides: withTall(0), inView: 2, first: 6 },
+    { name: 'second beside the last', slides: withTall(1), inView: 3, first: 6 },
+  ];
 
   let clicked = $state<string[]>([]);
 </script>
@@ -58,6 +70,14 @@
     {#snippet slide(item, { active })}{@render content(item, 'five', active)}{/snippet}
   </Carousel>
 </div>
+
+{#each mounting as { name, slides, inView, first } (name)}
+  <div data-testid={name}>
+    <Carousel {slides} label={name} slidesPerView={inView} activeIndex={first}>
+      {#snippet slide(item, { active })}{@render content(item, name, active)}{/snippet}
+    </Carousel>
+  </div>
+{/each}
 
 <!-- Room below, so the last row can be scrolled clear of the window's edge. -->
 <div style="height: 40rem"></div>
