@@ -18,6 +18,7 @@ import {
 } from '@lostgradient/operative/provider-kit';
 import { anthropicPartsFromBlocks } from './anthropic-blocks.ts';
 import { resolveAnthropicEffort, resolveAnthropicModel } from './anthropic-catalog.ts';
+import { resolveAnthropicResponseFormat } from './anthropic-response-format.ts';
 import { createAnthropicSdkClient, isAnthropicClient } from './anthropic-sdk.ts';
 import {
   anthropicDescriptorsFor,
@@ -103,6 +104,7 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): Gene
       resolvedModel,
       options.thinking,
     );
+    const format = await resolveAnthropicResponseFormat(context.responseFormat);
     const client = await getClient();
     const conversationForRequest = cacheAwareAssembly
       ? cacheAwareAssembly(context)
@@ -118,6 +120,7 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): Gene
       maxTokens: effectiveMaximumTokens,
       system,
       effort: stepEffort,
+      format,
       thinking: options.thinking,
       metadata: options.requestMetadata,
       tools,

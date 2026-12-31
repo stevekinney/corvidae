@@ -26,6 +26,7 @@ import {
 } from '@lostgradient/operative/provider-kit';
 import { ANTHROPIC_CONTROL_EVENT_TYPES, anthropicOpeningState } from './anthropic-blocks.ts';
 import { resolveAnthropicEffort, resolveAnthropicModel } from './anthropic-catalog.ts';
+import { resolveAnthropicResponseFormat } from './anthropic-response-format.ts';
 import { createAnthropicSdkClient, isAnthropicStreamingClient } from './anthropic-sdk.ts';
 import {
   anthropicDescriptorsFor,
@@ -107,6 +108,7 @@ export function createAnthropicProviderStream(
       resolvedModel,
       options.thinking,
     );
+    const format = await resolveAnthropicResponseFormat(context.responseFormat);
     const client = await getClient();
     const { streaming } = context;
     const conversationForRequest = cacheAwareAssembly
@@ -124,6 +126,7 @@ export function createAnthropicProviderStream(
       system,
       stream: true,
       effort: stepEffort,
+      format,
       thinking: options.thinking,
       metadata: options.requestMetadata,
       tools,
