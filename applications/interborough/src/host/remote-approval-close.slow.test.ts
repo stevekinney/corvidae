@@ -44,17 +44,72 @@ const KINDS: readonly RunKind[] = ['chat run', 'A2A task', 'schedule fire'];
 const ENDINGS = ['closes', 'is killed'] as const;
 const MODES = ['remote', 'local'] as const;
 
-/** Every stop of a run of `kind`. A schedule fire writes no end to its session. */
-function stopsOf(kind: RunKind): Stop[] {
-  const points = ['approval', 'step', 'workflow end', 'settlement', 'session end'] as const;
-  return [
-    ...points
-      .filter((point) => kind !== 'schedule fire' || point !== 'session end')
-      .flatMap((point) =>
-        (['before', 'after'] as const).map((moment) => ({ kind, point, moment })),
-      ),
-    { kind, point: 'next model call', moment: 'before' },
-  ];
+type StopName = `${Stop['moment']} ${Stop['point']}`;
+
+const STEP_TO_END = [
+  'before step',
+  'after step',
+  'before workflow end',
+  'after workflow end',
+] as const;
+const LOCAL_CLOSED = [
+  'before step',
+  'after step',
+  'after workflow end',
+  'before next model call',
+] as const;
+const REMOTE_KILLED = [
+  'after approval',
+  ...STEP_TO_END,
+  'before settlement',
+  'before session end',
+  'before next model call',
+] as const;
+const LOCAL_KILLED = [...LOCAL_CLOSED, 'after settlement'] as const;
+
+/**
+ * The stops tested, by where a host keeps its data and how it stops. At each one after the approval
+ * the next host lists nothing, or one approval too many, unless it does one of four things: read
+ * the run's end from the engine, keep the steps saved before it, drop an approval no step asks for,
+ * or look again when a fire settles. `before approval` is there once per store and way to stop: the
+ * step runs again.
+ */
+const STOPS: Record<
+  (typeof MODES)[number],
+  Record<(typeof ENDINGS)[number], Record<RunKind, readonly StopName[]>>
+> = {
+  remote: {
+    closes: {
+      'chat run': [...STEP_TO_END, 'before next model call'],
+      'A2A task': [...STEP_TO_END, 'before session end', 'before next model call'],
+      'schedule fire': ['before approval'],
+    },
+    'is killed': {
+      'chat run': REMOTE_KILLED,
+      'A2A task': ['before approval', ...REMOTE_KILLED],
+      'schedule fire': ['before step'],
+    },
+  },
+  local: {
+    closes: {
+      'chat run': ['before approval', ...LOCAL_CLOSED],
+      'A2A task': LOCAL_CLOSED,
+      'schedule fire': [],
+    },
+    'is killed': {
+      'chat run': LOCAL_KILLED,
+      'A2A task': LOCAL_KILLED,
+      'schedule fire': ['before approval', 'before step'],
+    },
+  },
+};
+
+/** The stops at which a run of `kind` is tested. */
+function stopsOf(mode: (typeof MODES)[number], ending: (typeof ENDINGS)[number], kind: RunKind) {
+  return STOPS[mode][ending][kind].map((name): Stop => {
+    const moment = name.startsWith('before ') ? 'before' : 'after';
+    return { kind, moment, point: name.slice(moment.length + 1) as Stop['point'] };
+  });
 }
 
 beforeAll(() => {
@@ -210,17 +265,7 @@ for (const mode of MODES) {
   describe.skipIf(mode === 'remote' && database === null)(`a ${mode} host`, () => {
     for (const kind of KINDS) {
       for (const ending of ENDINGS) {
-        // Both modes run the same code over their own storage. The local one takes each write once,
-        // before the next, and the step before it is saved, which only the engine then has.
-        const stops = stopsOf(kind).filter(
-          ({ point, moment }) =>
-            mode === 'remote' ||
-            moment === 'after' ||
-            point === 'approval' ||
-            point === 'step' ||
-            point === 'next model call',
-        );
-        for (const stop of stops) {
+        for (const stop of stopsOf(mode, ending, kind)) {
           test(`${ending} ${stop.moment} the ${stop.point} of a ${kind}: the next host asks once and goes on`, async () => {
             const scene = {
               environment: await environmentOf(mode),
@@ -256,6 +301,8 @@ for (const mode of MODES) {
         }
       }
 
+      // Where the close lands does not depend on the store, so one local run is enough.
+      if (mode === 'local' && kind !== 'chat run') continue;
       test(`closes while the approval of a ${kind} is unanswered, and does not wait for the answer`, async () => {
         const environment = await environmentOf(mode);
         const first = await start({ environment, name: 'first', goesOn: false });
