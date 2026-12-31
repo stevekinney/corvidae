@@ -22,7 +22,7 @@
   "unhydratedExemptions": [
     {
       "rule": "content-in-html",
-      "reason": "Draws its panel only once hydrated, so what a caller passes is not in the server HTML and its trigger does nothing without a script."
+      "reason": "Only without a trigger snippet, or with lazy, is the panel drawn once hydrated: what it holds is then not in the server HTML, and nothing opens it without a script."
     }
   ]
 }

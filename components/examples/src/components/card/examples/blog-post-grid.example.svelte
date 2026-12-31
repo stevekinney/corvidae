@@ -52,7 +52,7 @@
         style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--cinder-space-4);"
       >
         {#each posts as post (post.title)}
-          <li>
+          <li style="display: grid;">
             <Card>
               <article>
                 <!-- Placeholder cover panel — a real app renders the post's cover

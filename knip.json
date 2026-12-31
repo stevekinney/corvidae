@@ -882,7 +882,8 @@
         "src/connect-entry.test-support.ts",
         "src/run-entry.test-support.ts",
         "src/main.ts!",
-        "scripts/package-candidate.ts!"
+        "scripts/package-candidate.ts!",
+        "scripts/verify-installed.ts!"
       ],
       "project": [
         "src/**/*.ts!",

@@ -39,8 +39,6 @@ import {
   type CredentialReader,
   type ExecutionEnvironment,
   type ModelConnection,
-  type ModelConnectionHandle,
-  type ProviderAdmission,
   type ProviderCapability,
   type ProviderFailureCode,
   type ProviderRestriction,
@@ -48,9 +46,13 @@ import {
 } from '@lostgradient/model-connections';
 
 import { keepsLocalCredential } from './local-credential.ts';
-
-/** Who started the call, as the host's own run record says: never a request field. */
-export type HostWorkload = 'direct' | 'harness' | 'delegated' | 'scheduled';
+import type {
+  HostClaims,
+  HostEligibility,
+  HostWorkload,
+  Passing,
+  SafeExplanation,
+} from './port.ts';
 
 /**
  * The environment the host confirms for the ChatGPT plan: `user-installation` only where the home
@@ -120,16 +122,6 @@ const WORKLOAD_KINDS: Readonly<Record<HostWorkload, WorkloadKind>> = Object.free
   delegated: 'unattended',
   scheduled: 'unattended',
 });
-
-/** The class of cause a person or a browser may be told. It names no account, credential or message. */
-export type SafeExplanation =
-  | 'deployment'
-  | 'selection'
-  | 'permission'
-  | 'workload'
-  | 'billing'
-  | 'unsupported'
-  | 'unavailable';
 
 /** What the host stores for one scope and installation. The persisted format, version 1. */
 type EligibilityState = {
@@ -326,78 +318,6 @@ type HostEligibilityOptions = {
   readonly rejections?: { readonly scope: string; readonly judged?: boolean };
 };
 
-/** What a caller says about itself. Admission denies a claim the host does not confirm. */
-type HostClaims = {
-  readonly environment?: ExecutionEnvironment;
-  readonly workload?: WorkloadKind;
-  readonly mode?: ModelConnection['auth'];
-  readonly billing?: ModelConnection['billing'];
-};
-
-type HostDecision =
-  | { readonly eligible: true; readonly record: AdmissionRecord }
-  | {
-      readonly eligible: false;
-      readonly explanation: SafeExplanation;
-      readonly reason: AdmissionReason | 'deployment';
-      readonly record?: AdmissionRecord;
-    };
-
-/** A call refused before it ran. */
-type HostRefusal = {
-  readonly ok: false;
-  readonly explanation: SafeExplanation;
-  readonly reason: AdmissionReason | 'deployment';
-  /** The error the credential reader threw, when a denial was `credential-unavailable`. */
-  readonly credentialError?: unknown;
-};
-
-/** The adapter. See the module comment. */
-export type HostEligibility = {
-  /** Whether the host can offer a person the sign-in of `connectionId` here (no selection yet). */
-  canConnect(connectionId: string): Promise<boolean>;
-  /** The decision for status and catalog: the same judgement as {@link bind}'s, reading no credential. */
-  decide(connectionId: string, workload: HostWorkload, claims?: HostClaims): Promise<HostDecision>;
-  /** Judge, read the credential and hand back its handle. Records nothing on a later failure. */
-  admit(
-    connectionId: string,
-    workload: HostWorkload,
-    claims?: HostClaims,
-  ): Promise<{ readonly ok: true; readonly handle: ModelConnectionHandle } | HostRefusal>;
-  /**
-   * The admission one call of the connection is dispatched through, with the descriptor and the
-   * request it is judged under. It is for one call: the descriptor is the one the host holds now,
-   * and every admission of it reads the host's state again. A provider entry that admits each of
-   * its own requests (`operative-openai/connection`) takes these three.
-   */
-  bind(
-    connectionId: string,
-    workload: HostWorkload,
-    /**
-     * Whether the member this call runs for may use the connection (COR-3235). Read with the
-     * host's authority before any credential and again after the last await before each send.
-     * Absent where the home has one person.
-     */
-    permit?: () => Promise<boolean>,
-  ): Promise<
-    | {
-        readonly ok: true;
-        /** Whether a request was refused because the member may not use the connection. */
-        readonly notPermitted: () => boolean;
-        readonly admission: ProviderAdmission;
-        readonly connection: ModelConnection;
-        readonly request: AdmissionRequest;
-        /** What the credential read threw during this call, for the caller's typed handling. */
-        readonly credentialError: () => unknown;
-        /** Why a request of this call was refused, unsent, for a cause that passes. */
-        readonly passing: () => Passing | undefined;
-      }
-    | HostRefusal
-  >;
-  /** Records the person's explicit selection of the connection as it is now, numbered by the host. */
-  select(connectionId: string): Promise<BillingSelection>;
-};
-
 const STATE_WRITE_ATTEMPTS = 5;
 
 /** What one call's admissions saw, in this process only: never part of a record. */
@@ -411,9 +331,6 @@ type CallState = {
   /** Whether the member of this call was refused: the connection's selection is not theirs to spend. */
   notPermitted: boolean;
 };
-
-/** A passing cause: something could not be read, or the credential changed under the call. */
-type Passing = 'unread' | 'changed';
 
 const newCall = (): CallState => ({
   error: undefined,
