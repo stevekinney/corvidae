@@ -133,9 +133,11 @@ async function verifyPublished(versions: ReadonlyMap<string, string>): Promise<s
     await mkdir(consumer);
     await Bun.write(join(consumer, 'package.json'), '{"private":true,"type":"module"}');
     const packages = [...versions].map(([name, version]) => `${name}@${version}`);
-    // A cache of its own sees a version published a moment ago, and no user settings sign it in.
+    // A cache of its own sees a version published a moment ago, and no user settings sign it in. A
+    // registry set for the scope would win over the general one, so both are named.
     const settings = [
       '--registry=https://registry.npmjs.org/',
+      '--@lostgradient:registry=https://registry.npmjs.org/',
       `--cache=${join(root, 'cache')}`,
       `--userconfig=${join(root, 'npmrc')}`,
     ];
