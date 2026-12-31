@@ -14,6 +14,7 @@
     href,
     target,
     rel,
+    current = false,
     class: className,
     selectable = false,
     selected = $bindable(false),
@@ -55,6 +56,10 @@
   const selectId = `${generatedId}-select`;
   const gridList = getGridListContext();
   const isSelected = $derived(selectable && selected);
+  // Only a linked card can be current: `aria-current` belongs on the link.
+  const currentValue = $derived(
+    href === undefined || !title || !current ? undefined : current === true ? 'true' : current,
+  );
 
   // Tell the list while this item is selected, so it can show every checkbox.
   $effect(() => {
@@ -88,6 +93,7 @@
   class={classNames('cinder-grid-list__item', className)}
   title={subtitleTooltip}
   data-cinder-selected={isSelected ? '' : undefined}
+  data-cinder-current={currentValue === undefined ? undefined : ''}
   data-cinder-highlighted={highlighted ? '' : undefined}
   data-cinder-media-bleed={mediaBleed ? '' : undefined}
 >
@@ -111,7 +117,13 @@
   {#if title}
     <div class="cinder-grid-list__title" id={selectable ? titleId : undefined}>
       {#if href !== undefined}
-        <a class="cinder-grid-list__link" {href} {target} rel={composedRel}>
+        <a
+          class="cinder-grid-list__link"
+          {href}
+          {target}
+          rel={composedRel}
+          aria-current={currentValue}
+        >
           {@render title()}
         </a>
       {:else}
