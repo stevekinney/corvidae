@@ -51,12 +51,12 @@ const connect = [
 ] as const;
 
 /** Runs a command on a terminal of its own. */
-function onTerminal(command: string[], environment: Record<string, string> = {}) {
+function onTerminal(command: string[], cwd = directory) {
   let screen = '';
   let drained = Promise.withResolvers<void>();
   const child = spawnWithHangGuard(command, {
-    cwd: directory,
-    env: { PATH: '/usr/bin:/bin', HOME: directory, ...environment },
+    cwd,
+    env: { PATH: '/usr/bin:/bin', HOME: directory },
     terminal: {
       cols: 200,
       rows: 50,
@@ -105,10 +105,14 @@ const build = await outcomeOf(async () => {
 test('the program compiles', () => rethrow(build));
 
 /** How a run ends: its exit code or the signal it died of, and the secret the host was sent. */
-type Ending = { readonly exit: number | string; readonly secret?: string; readonly says?: string };
+type Ending = {
+  readonly exit: number | NodeJS.Signals;
+  readonly secret?: string;
+  readonly says?: string;
+};
 
 const typed = (text: string) => (run: OnTerminal) => run.type(text);
-const sent = (signal: NodeJS.Signals) => (run: OnTerminal) => void run.child.kill(signal);
+const sent = (signal: NodeJS.Signals) => (run: OnTerminal) => run.child.kill(signal);
 
 const endings: [string, (run: OnTerminal) => Promise<void> | void, Ending][] = [
   ['text outside ASCII', typed('pä߀🔑x\r'), { exit: 0, secret: 'pä߀🔑x' }],
@@ -141,10 +145,11 @@ for (const [name, act, ending] of endings) {
     await run.child.exited;
     expect(run.child.signalCode ?? run.child.exitCode, run.screen()).toBe(ending.exit);
     expect(run.terminal.localFlags).toBe(localFlags);
-    if (ending.says !== undefined) await run.shows(ending.says);
+    const { says } = ending;
+    if (says !== undefined)
+      await waitUntil(() => run.screen().includes(says), { message: 'what the command says' });
     run.terminal.close();
     expect(received).toEqual(ending.secret === undefined ? [] : [ending.secret]);
-    if (ending.says !== undefined) expect(run.screen()).toContain(ending.says);
     for (const part of ['half', 'abc', 'pä', 'kkk']) expect(run.screen()).not.toContain(part);
   });
   test(`${name} at the prompt`, () => rethrow(ended));
@@ -160,14 +165,15 @@ for (const way of ['an answer', 'Ctrl-C', 'an abort'])
     ['a paste of two lines', `${MARKER} one\recho ${MARKER} two\r`],
   ] as const) {
     const left = await outcomeOf(async () => {
-      const typedPath = join(directory, `typed-${way}-${name}`);
+      const cwd = mkdtempSync(join(directory, 'held-'));
+      writeFileSync(join(cwd, 'leave-by'), way);
       const run = onTerminal(
         ['/bin/sh', '-c', shell, 'sh', process.execPath, '--preload', hold, source, ...connect],
-        { LEAVE_BY: way, TYPED_PATH: typedPath },
+        cwd,
       );
       await run.shows('Type now.');
       await run.type(text);
-      writeFileSync(typedPath, '');
+      writeFileSync(join(cwd, 'typed'), '');
       await run.child.exited;
       await waitUntil(() => run.screen().endsWith('>\r\n'), { message: 'the next reader' });
       run.terminal.close();

@@ -3,11 +3,12 @@
  * says its typing is done, and leaves the prompt before the loop goes on, so nothing typed meanwhile
  * can have been read.
  *
- * `LEAVE_BY` names the way out, and `TYPED_PATH` the file the test creates once it has typed.
+ * The test names the way out in the file `leave-by` in the working directory, and creates the file
+ * `typed` there once it has typed.
  */
-import { existsSync, writeSync } from 'node:fs';
+import { existsSync, readFileSync, writeSync } from 'node:fs';
 
-const { LEAVE_BY, TYPED_PATH } = process.env as { LEAVE_BY: string; TYPED_PATH: string };
+const way = readFileSync('leave-by', 'utf8');
 
 const ways: Readonly<Record<string, () => void>> = {
   'an answer': () => void process.stdin.emit('data', Buffer.from('answer\r')),
@@ -16,13 +17,13 @@ const ways: Readonly<Record<string, () => void>> = {
 };
 
 const write = process.stderr.write.bind(process.stderr);
-process.stderr.write = ((text: string) => {
+process.stderr.write = (text: string | Uint8Array) => {
   const written = write(text);
   if (text === 'Secret: ')
     queueMicrotask(() => {
       writeSync(2, 'Type now.');
-      while (!existsSync(TYPED_PATH)) Bun.sleepSync(1);
-      ways[LEAVE_BY]!();
+      while (!existsSync('typed')) Bun.sleepSync(1);
+      ways[way]!();
     });
   return written;
-}) as typeof process.stderr.write;
+};
