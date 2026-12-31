@@ -36,6 +36,8 @@
     toolbarVisible = $bindable(true),
     toolbarButtons,
     toolbarLabel = 'Formatting toolbar',
+    toolbarButtonLabels,
+    onBeforeKeyDown,
     suppressRemoteImages = false,
     class: customClassName,
     onValueChange,
@@ -97,6 +99,7 @@
   setMarkdownFieldEditorOptions({
     toolbarButtons: () => shownButtons,
     toolbarLabel: () => toolbarLabel,
+    toolbarButtonLabels: () => toolbarButtonLabels,
     suppressRemoteImages: () => suppressRemoteImages,
   });
 
@@ -114,8 +117,9 @@
   setDocumentEditListener(() => {
     if (!editor) return;
     edited = true;
-    // A surface with nothing in it submits an empty string, as a cleared textarea does.
-    submitAs(editor.getMarkdown().replace(/^\n+$/, ''));
+    // No empty block is written, so a surface with nothing in it submits an empty string, as a
+    // cleared textarea does.
+    submitAs(editor.getMarkdown());
   });
 
   function acceptFromEditor(next: string): void {
@@ -255,6 +259,7 @@
       readonly={!editable}
       toolbarEnabled={toolbarVisible && editable && hasToolbar}
       onReady={() => (ready = true)}
+      onBeforeKeyDown={(event: KeyboardEvent) => onBeforeKeyDown?.(event)}
       placeholder={placeholder ?? ''}
       {...optionalProps}
       class="cinder-_input-frame cinder-markdown-field__frame"

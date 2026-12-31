@@ -54,7 +54,9 @@ Add `@lostgradient/editor` as a dependency. The Editor package owns the Milkdown
 | `toolbarLabel` | `string` | no | — | The toolbar's accessible name. Defaults to `"Formatting toolbar"`. |
 | `toolbarVisible` | `boolean` | no | — | Whether the formatting toolbar shows. Bindable. Defaults to `true`. |
 | `value` | `string` | no | — | Bound Markdown source. Rich-text edits write Markdown here, and setting it renders it formatted. |
+| `onBeforeKeyDown` | `(opaque)` | no | — | Offered every key in the surface first. Return `true` to take the key: the editor then ignores it and prevents its default action. Propagation is not stopped. Not expressible in JSON Schema; see the component types for the signature. |
 | `onValueChange` | `(opaque)` | no | — | Called with the Markdown after each rich-text edit settles. Not expressible in JSON Schema; see the component types for the signature. |
+| `toolbarButtonLabels` | `(opaque)` | no | — | Names that replace the buttons' own, for each one's accessible name and tooltip. A name for `block-type` replaces the words "Block type", and the current value still follows. A button given no name keeps its own. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 
@@ -77,6 +79,46 @@ On a page that is never hydrated there is no editing surface, because the editor
 A `required` field that is empty blocks its form: `checkValidity()` returns `false`, a submit does not go through, a message appears under the editor and focus moves to the editing surface. Empty means the submitted value is the empty string, which is what an untouched `''` or a surface with nothing in it gives; as with a `textarea`, a `value` of whitespace only is not empty. A `disabled` or `readonly` field does not block, and `novalidate` and `formnovalidate` skip the check. A reset clears the message.
 
 Inside a `FormField` the field reads its label, description, error, `required` and `disabled` state from the surrounding field, the same way `Textarea` does. Clicking the label focuses the surface.
+
+### Empty lines
+
+An edited value writes no empty paragraph, never as a `<br />` line, and starts and ends with no newline: two paragraphs with an empty line between them read `one\n\ntwo`. A list item or quote with nothing in it is left out. A list item with no words of its own but a list under it keeps its bare marker, and the nested list stays under it (`* * nested`). This changes only what is written: the empty lines stay in the surface, with the caret and undo as before. A `<br />` typed as characters, or inside a block of code, is kept. A stored `<br />` on a line of its own loads as an empty line, so the next edit leaves it out.
+
+## Keys
+
+One Escape in the surface closes a `Modal` or another dialog around the field. While a link panel, the "More formatting" panel or the "Block type" menu is open, that press closes only it. A visible tooltip, such as a toolbar button's, takes the first Escape itself, so what is behind it closes on the next. A `Modal` with `dismissOnEscape={false}` stays open.
+
+`onBeforeKeyDown` is offered every key in the surface first. Return `true` to take the key, and the editor ignores it and prevents its default action. A form submits from the field with Control or Command and Enter, and clears it once sent, like this:
+
+```svelte
+<script lang="ts">
+  import { MarkdownField } from '@lostgradient/editor';
+
+  let form: HTMLFormElement;
+  let sent = $state<string[]>([]);
+
+  function send(event: SubmitEvent) {
+    event.preventDefault();
+    sent.push(String(new FormData(form).get('capture')));
+    form.reset();
+  }
+</script>
+
+<form bind:this={form} onsubmit={send}>
+  <MarkdownField
+    id="capture"
+    name="capture"
+    label="Capture"
+    onBeforeKeyDown={(event) => {
+      if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return false;
+      form.requestSubmit();
+      return true;
+    }}
+  />
+</form>
+```
+
+Clear the field with `form.reset()`, which returns it to the value it mounted with, not by setting `value` to `''`. Right after an edit with no pause, or with only empty blocks on the page (`- ` typed, a few blank lines), `value` already is `''`, so setting it changes nothing.
 
 ## Size and frame
 
@@ -106,6 +148,18 @@ The toolbar offers bold, italic, link and list commands, with keyboard shortcuts
 The names are `undo`, `redo`, `block-type`, `bold`, `italic`, `code`, `strikethrough`, `link`, `bullet-list`, `ordered-list` and `blockquote`. A list you give stays in view: in a narrow field it wraps onto a second line instead of moving buttons behind "More formatting". An empty list draws no toolbar and no "Hide formatting" toggle. A repeated name shows once, and a name no button has is skipped with a development warning.
 
 The list limits what is drawn, not what can be typed. Keyboard shortcuts such as Command or Control with B, Markdown typed or pasted into the surface, and undo and redo keep working when their buttons are left out.
+
+### Naming the buttons
+
+`toolbarButtonLabels` replaces the names of the buttons it lists, by the names above, both as their accessible names and in their tooltips, in the toolbar and in the "More formatting" panel. A name for `block-type` replaces the words "Block type", and the current value still follows. The link panel keeps its own heading, and a button given no name keeps its own.
+
+```svelte
+<MarkdownField
+  id="capture"
+  label="Capture"
+  toolbarButtonLabels={{ 'bullet-list': 'Bulleted list', 'block-type': 'Style' }}
+/>
+```
 
 ## Remote images
 
