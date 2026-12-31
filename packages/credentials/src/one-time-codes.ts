@@ -133,6 +133,22 @@ export const putRecoveryCode = (
     now,
   );
 
+/** Deletes a person's recovery code if it is still this one, and leaves any that replaced it. */
+export async function deleteRecoveryCode(
+  database: SqlDatabase,
+  personId: string,
+  hash: string,
+): Promise<void> {
+  await runBatch(database, [
+    statement(
+      database.dialect,
+      'DELETE FROM credentials_recovery_codes WHERE person_id = ? AND code_hash = ?',
+      personId,
+      hash,
+    ),
+  ]);
+}
+
 /** When a person's recovery code was made and used, in epoch milliseconds. */
 export async function readRecoveryCode(
   database: SqlDatabase,
