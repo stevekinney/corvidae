@@ -8,6 +8,7 @@
  * one's rules: one run goes on from a failed run, its command answers that run again, and another
  * command is refused.
  */
+import { resolveMessageNotes } from '@lostgradient/chat';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, test } from 'bun:test';
 
@@ -22,7 +23,7 @@ const QUESTION = { id: 'u1', role: 'user', content: 'Please refund 4471' };
 const PARTIAL = { id: 'run-1:step:0', role: 'assistant', content: 'Order 4471 is' };
 
 type Row = { readonly id: string; readonly role: string; readonly content: string };
-type Run = { readonly id: string; status: 'failed' | 'running' | 'completed' };
+type Run = { readonly id: string; status: 'failed' | 'canceled' | 'running' | 'completed' };
 
 const sse = (events: readonly unknown[]) =>
   new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''), {
@@ -344,6 +345,103 @@ describe('Retry in a second tab', () => {
     expect(await shown(session)).toEqual([ASKED, ANSWERED]);
     expect(session.failure).toBeUndefined();
     expect(state.sent).toEqual([]);
+  });
+});
+
+describe('the line of a run that stopped, once newer messages are sent', () => {
+  /** Every line that says why a run stopped, on any turn. */
+  const lines = (session: ChatSessionState): string[] =>
+    session.conversation.ids.flatMap((id) =>
+      (resolveMessageNotes(session.conversation.messages[id]!) ?? []).flatMap((note) =>
+        note.kind === 'stopped' ? note.id : [],
+      ),
+    );
+  const sendTwice = async (session: ChatSessionState, check: () => void) => {
+    for (const text of ['And 4472', 'And 4473']) {
+      await session.send(text);
+      await shown(session);
+      check();
+      expect(await session.refresh()).toBe(true);
+      check();
+    }
+  };
+
+  test.each([
+    ['the retry answered', [QUESTION], ['answers'], 1],
+    ['the retry answered after part of a reply', [QUESTION, PARTIAL], ['answers'], 1],
+    ['the retry was still going when it was joined', [QUESTION], ['goes'], 1],
+    ['the second retry answered', [QUESTION], ['fails', 'answers'], 2],
+  ] as const)('stays off when %s, and after a reopen', async (_label, rows, retries, presses) => {
+    const { open } = bureau(rows, ...retries, 'answers', 'answers');
+    const session = await open();
+    for (let press = 0; press < presses; press += 1) {
+      await session.retryTurn();
+      await shown(session);
+    }
+    expect(lines(session)).toEqual([]);
+
+    await sendTwice(session, () => expect(lines(session)).toEqual([]));
+
+    expect(lines(await open())).toEqual([]);
+  });
+
+  test('stays off when another tab’s retry answered, which only the rows say', async () => {
+    const { open } = bureau([QUESTION], 'answers', 'answers', 'answers');
+    const session = await open();
+    const other = await open();
+    expect(lines(session)).toEqual(['stopped:run-1']);
+    await other.retryTurn();
+    await other.send('Meanwhile');
+    await shown(other);
+
+    // This tab first reads the chat when the answered turn is no longer its last.
+    expect(await session.refresh()).toBe(true);
+    expect(lines(session)).toEqual([]);
+    await session.send('And 4472');
+    await shown(session);
+    expect(lines(session)).toEqual([]);
+  });
+
+  test('stays off when another tab’s retry failed too, which only the newer line says', async () => {
+    const { open } = bureau([QUESTION], 'fails', 'answers', 'answers');
+    const session = await open();
+    await (await open()).retryTurn();
+    expect(await session.refresh()).toBe(true);
+    expect(lines(session)).toEqual(['stopped:run-2']);
+
+    await sendTwice(session, () => expect(lines(session)).toEqual(['stopped:run-2']));
+  });
+
+  test('stays for a run the person stopped', async () => {
+    const { state, open } = bureau([QUESTION, PARTIAL], 'answers', 'answers');
+    state.runs[0]!.status = 'canceled';
+    const session = await open();
+    expect(lines(session)).toEqual(['stopped:run-1']);
+
+    await sendTwice(session, () => expect(lines(session)).toEqual(['stopped:run-1']));
+  });
+
+  test('stays for a run the person stopped and then continued', async () => {
+    const { state, open } = bureau([QUESTION, PARTIAL], 'answers', 'answers', 'answers');
+    state.runs[0]!.status = 'canceled';
+    const session = await open();
+    await session.resumeTurn('run-1');
+    await shown(session);
+    expect(lines(session)).toEqual(['stopped:run-1']);
+
+    await sendTwice(session, () => expect(lines(session)).toEqual(['stopped:run-1']));
+  });
+
+  test('shows the last run’s only after a reopen, which reads no earlier run’s', async () => {
+    const { state, open } = bureau([QUESTION, PARTIAL], 'answers');
+    state.runs[0]!.status = 'canceled';
+    const session = await open();
+    expect(lines(await open())).toEqual(['stopped:run-1']);
+
+    await session.send('And 4472');
+    await shown(session);
+    expect(lines(session)).toEqual(['stopped:run-1']);
+    expect(lines(await open())).toEqual([]);
   });
 });
 

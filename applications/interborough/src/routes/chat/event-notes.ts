@@ -682,7 +682,9 @@ export type HeldStopLine = { readonly rowId: string; readonly note: MessageNoteI
 
 /**
  * `held` with the lines `conversation` holds of why a run stopped, each by its identity, at the
- * row it is on now.
+ * row it is on now. A failed run's line that `conversation` has the row of and does not show was
+ * taken off by {@link withHeldStopLines}, because a later run went on from that failure. It is held
+ * no more, so it stays off whatever is read or sent next (COR-3702).
  */
 export function holdStopLines(
   held: ReadonlyMap<string, HeldStopLine>,
@@ -695,6 +697,10 @@ export function holdStopLines(
     for (const note of notesOf(row)) {
       if (note.kind === 'stopped') next.set(note.id, { rowId, note });
     }
+  }
+  for (const [id, { rowId, note }] of held) {
+    if (!isFailedLine(note) || conversation.messages[rowId] === undefined) continue;
+    if (rowHolding(conversation, id) === undefined) next.delete(id);
   }
   return next;
 }
@@ -709,9 +715,9 @@ export function holdStopLines(
  * nothing to put back.
  *
  * A failure that a Retry went on from in the same turn no longer says how the turn ended, so its
- * line goes (COR-3702). `answered` names the runs the page knows were gone on from; a later run's
- * line in the turn, or its rows after the line, say it for the rest. The line of a run a person
- * stopped stays as it is.
+ * line goes, in the last turn and in every earlier one (COR-3702). `answered` names the runs the
+ * page knows were gone on from; a later run's line in the turn, or its rows after the line, say it
+ * for the rest. The line of a run a person stopped stays as it is.
  */
 export function withHeldStopLines(
   held: ReadonlyMap<string, HeldStopLine>,
@@ -719,29 +725,48 @@ export function withHeldStopLines(
   answered: ReadonlySet<string> = new Set(),
 ): ConversationHistory {
   let current = next;
-  const turn = new Set(lastTurnIds(next));
-  const said = [...turn].some((id) =>
-    notesOf(next.messages[id]!).some((note) => note.kind === 'stopped'),
+  const turns = turnsOf(next);
+  /** The rows of the turns `next` itself gives a line of why a run stopped. */
+  const said = new Set(
+    turns
+      .filter((turn) =>
+        turn.some((id) => notesOf(next.messages[id]!).some((note) => note.kind === 'stopped')),
+      )
+      .flat(),
   );
   for (const [id, { rowId, note }] of held) {
     const row = current.messages[rowId];
     if (row === undefined || rowHolding(current, id) !== undefined) continue;
-    if (said && isFailedLine(note) && turn.has(rowId)) continue;
+    if (isFailedLine(note) && said.has(rowId)) continue;
     current = withNotes(current, rowId, [...notesOf(row), note]);
   }
-  return withoutAnsweredStopLines(current, answered);
+  return turns.reduce(
+    (conversation, turn) => withoutAnsweredStopLines(conversation, turn, answered),
+    current,
+  );
+}
+
+/** The rows shown, turn by turn. Rows before the first message a person opened a turn with are one. */
+function turnsOf(conversation: ConversationHistory): string[][] {
+  const turns: string[][] = [];
+  for (const id of shownIds(conversation)) {
+    const turn = turns.at(-1);
+    if (turn === undefined || opensTurn(conversation.messages[id])) turns.push([id]);
+    else turn.push(id);
+  }
+  return turns;
 }
 
 /** Whether `note` is the line that says a run failed, not that a person stopped it. */
 const isFailedLine = (note: MessageNoteInfo) => note.kind === 'stopped' && note.failed === true;
 
-/** `conversation` without the lines in its last turn of failed runs that a later run went on from. */
+/** `conversation` without the lines in `turn` of failed runs that a later run went on from. */
 function withoutAnsweredStopLines(
   conversation: ConversationHistory,
+  turn: readonly string[],
   answered: ReadonlySet<string>,
 ): ConversationHistory {
   let current = conversation;
-  const turn = lastTurnIds(conversation);
   for (const [index, rowId] of turn.entries()) {
     const row = conversation.messages[rowId];
     if (row === undefined) continue;
