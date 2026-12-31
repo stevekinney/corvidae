@@ -2629,6 +2629,7 @@
 ["files","packages/bureau/src/http/management/dry-run.test-support.ts","packages/bureau/src/http/management/dry-run.test-support.ts"]
 ["files","packages/bureau/src/http/management/management-fixtures.test-support.ts","packages/bureau/src/http/management/management-fixtures.test-support.ts"]
 ["files","packages/bureau/src/http/management/workflows-fixtures.test-support.ts","packages/bureau/src/http/management/workflows-fixtures.test-support.ts"]
+["files","packages/bureau/src/http/stopped-run-history.test-support.ts","packages/bureau/src/http/stopped-run-history.test-support.ts"]
 ["files","packages/bureau/src/http/strip-mode-walker.test-support.ts","packages/bureau/src/http/strip-mode-walker.test-support.ts"]
 ["files","packages/bureau/src/http/wire-golden.test-support.ts","packages/bureau/src/http/wire-golden.test-support.ts"]
 ["files","packages/bureau/src/http/workspace-conformance-ledger.test-support.ts","packages/bureau/src/http/workspace-conformance-ledger.test-support.ts"]
