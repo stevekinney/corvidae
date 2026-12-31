@@ -13,7 +13,9 @@ import { readSkillsConfiguration } from './skills-configuration.ts';
 
 /** What the folders are read from. */
 export interface LoadedFoldersOptions {
+  /** The home, which says where each content folder and the configuration are. */
   readonly bungalow: Pick<Bungalow, 'content' | 'readConfiguration' | 'configurationLocation'>;
+  /** The kinds of place content can be in. A folder that isn't on this machine isn't listed. */
   readonly contentKinds: ContentKinds;
   /** The names of the content folders, such as `agents`. */
   readonly contentNames: readonly string[];

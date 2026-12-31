@@ -49,6 +49,11 @@ async function makeFolders({ root, home }: Home) {
   }
   await symlink(outside.linked, join(home, 'plugins', 'linked'));
   await symlink(join(outside.awaited, 'notes.txt'), join(home, 'plugins', 'awaited'));
+  // A plugin link that passes through a second link, which lies in a folder that isn't the host's.
+  await mkdir(join(root, 'passed-through'));
+  await mkdir(join(root, 'end'));
+  await symlink('../end', join(root, 'passed-through', 'current'));
+  await symlink(join(root, 'passed-through', 'current'), join(home, 'plugins', 'passing'));
   const file = join(home, 'configuration.json');
   const configuration = JSON.parse(await readFile(file, 'utf8').catch(() => '{}')) as object;
   const skills = { sources: [{ id: 'team', kind: 'user', path: outside.skills }], trusted: [] };
@@ -159,6 +164,15 @@ const recorded = await withEmptyHome(async () => {
       };
     }
 
+    const passedThrough = definitionIn(join(home.root, 'passed-through'), 'commands-only');
+    await bureau.agents.create('passed', passedThrough);
+    const onTheWay = {
+      change: await askedTwice(home, 'passed', 'approve-file', false),
+      command: await askedTwice(home, 'passed', 'approve-command', false),
+      said: questions['passed-approve-command'],
+      startedByKey: await refusalOf(bureau.tasks.start('passed', 'hello', byKey)),
+    };
+
     // Anywhere else, the agent of the set-up works in the folder `work` beside the home.
     const work = join(home.root, 'work');
     await bureau.agents.create('free', definitionIn(work, 'commands-only'));
@@ -201,6 +215,7 @@ const recorded = await withEmptyHome(async () => {
     return {
       folders,
       own,
+      onTheWay,
       elsewhere,
       keyAsked,
       delegated,
@@ -223,6 +238,15 @@ test.each(Object.entries(recorded.folders))(
     });
   },
 );
+
+test('a folder with a link that a plugin link passes through: each command is asked about', () => {
+  expect(recorded.onTheWay).toEqual({
+    change: [false, false],
+    command: [true, true],
+    said: Array.from({ length: 2 }, () => ({ ownFolder: true, offered: false })),
+    startedByKey: expect.stringContaining('passed-through'),
+  });
+});
 
 test('in any other folder a person is asked as often as the agent says, and a key may use it', () => {
   expect(recorded.elsewhere).toEqual({

@@ -173,6 +173,8 @@ export function createWorkflowFileStarters(options: {
             const next = marked({
               startedBy: nearerToAKey(other?.startedBy, startedBy) ?? startedBy,
               at: Math.min(other?.at ?? at, at),
+              // The file of the other write may still be on its way, though this one's is there.
+              writing: other?.writing,
             });
             if (await replace(key, latest, next)) return;
           }

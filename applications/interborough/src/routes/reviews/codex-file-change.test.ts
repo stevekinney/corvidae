@@ -17,7 +17,7 @@ const other = { path: '/work/other.md', diff: '@@ -1 +1 @@\n-a\n+b' };
 
 const review = (
   changes: { path: string; movePath?: string; diff: string; kind?: 'add' | 'delete' }[],
-  place: { insideFolder?: true; hostFolder?: true; grantRoot?: string } = {},
+  place: { insideFolder?: true; hostFolder?: true | 'unknown'; grantRoot?: string } = {},
 ) =>
   humanWaitFixture({
     child: {
@@ -67,7 +67,7 @@ test('a chat says when files may be outside the folder, and which folder Codex a
 });
 
 const command = (more: {
-  hostFolder?: true;
+  hostFolder?: true | 'unknown';
   rememberScope?: { kind: 'command'; program: string };
 }) =>
   humanWaitFixture({
@@ -83,7 +83,7 @@ const command = (more: {
 
 test('a chat offers the exact command for the rest of it, or says why it asks every time', () => {
   const props = { agent: 'Codex', decide: async () => {} };
-  const why = 'This can change Interborough’s own files, so it asks every time.';
+  const why = 'so you’re asked every time.';
   const offered = render(CodexChatApproval, {
     ...props,
     review: command({ rememberScope: { kind: 'command', program: 'sh' } }),
@@ -93,11 +93,16 @@ test('a chat offers the exact command for the rest of it, or says why it asks ev
   ).toBeTruthy();
   expect(textOf(offered.container)).not.toContain(why);
   cleanup();
-  for (const asked of [command({ hostFolder: true }), review([other], { hostFolder: true })]) {
-    const { container, queryByRole } = render(CodexChatApproval, { ...props, review: asked });
-    expect(queryByRole('checkbox')).toBeNull();
-    expect(textOf(container)).toContain(why);
-    cleanup();
+  for (const [hostFolder, says] of [
+    [true, 'This can change Interborough’s own files, '],
+    ['unknown', 'Interborough can’t tell whether this changes its own files, '],
+  ] as const) {
+    for (const asked of [command({ hostFolder }), review([other], { hostFolder })]) {
+      const { container, queryByRole } = render(CodexChatApproval, { ...props, review: asked });
+      expect(queryByRole('checkbox')).toBeNull();
+      expect(textOf(container)).toContain(`${says}${why}`);
+      cleanup();
+    }
   }
 });
 

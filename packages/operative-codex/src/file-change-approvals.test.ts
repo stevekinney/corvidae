@@ -670,10 +670,8 @@ describe("the host's own folders", () => {
       expect(await run(change)).toMatchObject(unasked);
       readable = false;
       const { question } = await run(change);
-      expect(question).toMatchObject({ action: 'command' });
+      expect(question).toMatchObject({ action: 'command', hostFolder: 'unknown' });
       expect(question?.rememberScope).toBeUndefined();
-      // Nobody knows whose folder it is, so the question doesn't say.
-      expect(question?.hostFolder).toBeUndefined();
     });
   });
 
@@ -683,7 +681,53 @@ describe("the host's own folders", () => {
         throw new Error('The list cannot be read.');
       }),
     });
-    expect(await change(files('new.md'))).toMatchObject(askedAbout);
+    const { question } = await change(files('new.md'));
+    expect(question).toMatchObject({ insideFolder: true, hostFolder: 'unknown' });
+    expect(question?.rememberScope).toBeUndefined();
+  });
+
+  describe('a folder with a link on the way to one', () => {
+    const layouts: [name: string, make: (own: string, directory: string) => Promise<string>][] = [
+      [
+        'that a link in one passes through',
+        async (own, directory) => {
+          await symlink(join(directory, 'current'), join(own, 'mine'));
+          return own;
+        },
+      ],
+      ['that is one itself', async (_own, directory) => join(directory, 'current')],
+    ];
+    test.each(layouts)('%s: a command is never remembered', async (name, make) => {
+      const base = join(root, name.replaceAll(' ', '-'));
+      const directory = join(base, 'project');
+      for (const path of ['project', 'home', 'store']) {
+        await mkdir(join(base, path), { recursive: true });
+      }
+      await symlink('../store', join(directory, 'current'));
+      const listed = await make(join(base, 'home'), directory);
+      const change = host({ directory, ownFolders: createOwnFolders(async () => [listed]) });
+      for (const _again of [1, 2]) {
+        const { question } = await change(undefined, {
+          command: { command: 'sh build.sh', cwd: directory },
+          remember: true,
+        });
+        expect(question).toMatchObject({ action: 'command', hostFolder: true });
+        expect(question?.rememberScope).toBeUndefined();
+      }
+      expect(await change(files('notes.md'))).toMatchObject(unasked);
+    });
+
+    test('a change of the link is asked about, though it leads elsewhere in the folder', async () => {
+      const base = join(root, 'replaces-a-link');
+      const directory = join(base, 'project');
+      await mkdir(join(directory, 'store'), { recursive: true });
+      await writeFile(join(directory, 'store', 'mode.txt'), '');
+      await symlink('store/mode.txt', join(directory, 'current'));
+      const ownFolders = createOwnFolders(async () => [`${directory}/current/../later`]);
+      const change = host({ directory, ownFolders });
+      expect((await change(files('current'))).question).toMatchObject({ hostFolder: true });
+      expect(await change(files('notes.md'))).toMatchObject(unasked);
+    });
   });
 });
 

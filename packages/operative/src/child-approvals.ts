@@ -51,9 +51,9 @@ export interface ChildApprovalRequest {
   readonly insideFolder?: true | undefined;
   /**
    * Whether the host asks about this each time because it changes a folder the host keeps its own
-   * files in, or is a command that can. Left out when that isn't known.
+   * files in, or is a command that can. `unknown` when it asks because nobody can tell.
    */
-  readonly hostFolder?: true | undefined;
+  readonly hostFolder?: true | 'unknown' | undefined;
   /** A folder the child also asks to write to from now on, when it asks for one. */
   readonly grantRoot?: string | undefined;
   /** Why the child asks, in its own words, when it says. */

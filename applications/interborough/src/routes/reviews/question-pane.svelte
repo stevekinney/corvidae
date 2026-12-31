@@ -114,7 +114,6 @@
     >
       {#snippet context()}
         <ReviewSource {review} {waiting} {now} />
-        {#if codex.hostFolder === true}<p>{REVIEWS_COPY.hostFolder}</p>{/if}
         {#if codex.reason !== undefined}
           <details>
             <summary>Why Codex wants to do this</summary>
@@ -123,6 +122,9 @@
         {/if}
       {/snippet}
       {#snippet detailPreview()}
+        {#if codex.hostFolder !== undefined}
+          <p class="ib-review-detail__host-folder">{REVIEWS_COPY.hostFolder(codex.hostFolder)}</p>
+        {/if}
         {#if codex.action !== 'command'}
           <CodexFileChangePreview
             changes={codex.changes}

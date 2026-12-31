@@ -542,6 +542,20 @@ describe('who reaches a child approval: the parent run owner rule', () => {
     };
   }
 
+  it('serves that nobody can tell whether a command changes a folder of the host’s own', async () => {
+    const parent = await bureauWithParentRun();
+    const { promise } = ask(parent, approvalRequest(parent, { hostFolder: 'unknown' }));
+    await waitUntil(() => childReviews(parent).length === 1, { message: 'the review to list' });
+    const handler = createBureauHandler(parent.bureau, { authentication });
+    const id = reviewIdOf(parent);
+
+    const { result } = await call(OWNER_KEY, handler, 'bureau.reviews.get', { id });
+    expect(result).toMatchObject({ child: { hostFolder: 'unknown' } });
+
+    await parent.bureau.reviews.resolve({ id, decision: 'deny', principal: OWNER });
+    await promise;
+  });
+
   it('serves what happens to each file, and where', async () => {
     const parent = await bureauWithParentRun();
     const changes = [

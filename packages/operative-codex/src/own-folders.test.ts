@@ -184,6 +184,76 @@ describe('overlaps', () => {
     expect(await own(home).overlaps(directory())).toBe(overlaps);
   });
 
+  describe('a folder with a link on the way to one', () => {
+    /** Folders by name under a root of their own, with a folder of the host's own named `own`. */
+    async function layout(name: string, folders: readonly string[]) {
+      const base = join(root, `way-${name}`);
+      for (const folder of ['own', 'store', 'beside', ...folders]) {
+        await mkdir(join(base, folder), { recursive: true });
+      }
+      const at = (path: string) => join(base, path);
+      return { at, link: (from: string, to: string) => symlink(to, at(from)) };
+    }
+
+    test.each([
+      ['absolute', (at: (path: string) => string) => at('store')],
+      ['relative', () => '../store'],
+      ['missing', () => '../store/later'],
+    ])('that an own link passes through, %s', async (name, target) => {
+      const { at, link } = await layout(name, ['project/deep']);
+      await link('own/mine', at('project/current'));
+      await link('project/current', target(at));
+      const folders = own(at('own'));
+      expect(await folders.overlaps(at('project'))).toBe(true);
+      expect(await folders.overlaps(at('store'))).toBe(true);
+      expect(await folders.overlaps(at('project/deep'))).toBe(false);
+      expect(await folders.overlaps(at('beside'))).toBe(false);
+      // The link itself is held, and the files beside it are not.
+      expect(await folders.holds(at('project/current'))).toBe(true);
+      expect(await folders.holds(at('project/notes.md'))).toBe(false);
+    });
+
+    test('that a listed folder is, or lies behind', async () => {
+      const { at, link } = await layout('listed', ['person/project', 'store/agents']);
+      await link('person/.home', at('store'));
+      for (const listed of ['person/.home', 'person/.home/agents']) {
+        expect(await own(at(listed)).overlaps(at('person'))).toBe(true);
+        expect(await own(at(listed)).overlaps(at('person/project'))).toBe(false);
+      }
+      // A change can replace the link, though it leads to a folder around the listed one.
+      expect(await own(at('person/.home/agents')).holds(at('person/.home'))).toBe(true);
+    });
+
+    test('at each step of a chain of three', async () => {
+      const { at, link } = await layout('chain', ['first', 'second', 'third']);
+      await link('own/mine', '../first/link');
+      await link('first/link', '../second/link');
+      await link('second/link', at('third/link'));
+      await link('third/link', '../store');
+      const folders = own(at('own'));
+      for (const step of ['first', 'second', 'third', 'store']) {
+        expect(await folders.overlaps(at(step))).toBe(true);
+      }
+      expect(await folders.overlaps(at('beside'))).toBe(false);
+    });
+
+    test('that stands before the end of a target', async () => {
+      const { at, link } = await layout('middle', ['project', 'store/inner']);
+      await link('own/mine', at('project/current/inner'));
+      await link('project/current', '../store');
+      expect(await own(at('own')).overlaps(at('project'))).toBe(true);
+      expect(await own(at('own')).holds(at('project/current'))).toBe(true);
+      expect(await own(at('own')).holds(at('store/other.md'))).toBe(false);
+    });
+
+    test('or with a folder that a target enters and leaves', async () => {
+      const { at, link } = await layout('leaves', ['project/sub']);
+      await link('own/mine', '../project/sub/../../store');
+      expect(await own(at('own')).overlaps(at('project'))).toBe(true);
+      expect(await own(at('own')).overlaps(at('beside'))).toBe(false);
+    });
+  });
+
   test('either folder that .. after a link can mean', async () => {
     await mkdir(join(root, 'project', 'inner'), { recursive: true });
     const link = join(root, 'inner-link');

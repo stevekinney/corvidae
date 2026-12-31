@@ -256,7 +256,7 @@ function approvalsFor(
             remembered === undefined || program === undefined
               ? undefined
               : { kind: 'command', program },
-          hostFolder: inOwn === true ? true : undefined,
+          hostFolder: inOwn === undefined ? 'unknown' : inOwn || undefined,
           command: request.command ?? undefined,
           cwd: request.cwd ?? undefined,
           reason: request.reason ?? undefined,
@@ -287,7 +287,7 @@ function approvalsFor(
           changes: shown?.changes,
           fileCount: shown?.fileCount,
           insideFolder: scope === 'unknown' ? undefined : true,
-          hostFolder: scope === 'own' ? true : undefined,
+          hostFolder: scope === 'own' ? true : scope === 'maybe-own' ? 'unknown' : undefined,
           grantRoot: request.grantRoot ?? undefined,
           reason: request.reason ?? undefined,
           prompt: 'Codex asks to change files',

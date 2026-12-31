@@ -163,8 +163,8 @@
           bind:checked={remember}
           disabled={busy}
         />
-      {:else if child?.hostFolder === true}
-        <p class="codex-review-host-folder">{REVIEWS_COPY.hostFolder}</p>
+      {:else if child?.hostFolder !== undefined}
+        <p class="codex-review-host-folder">{REVIEWS_COPY.hostFolder(child.hostFolder)}</p>
       {/if}
       {#if noteOpen}
         <Textarea

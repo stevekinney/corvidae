@@ -34,20 +34,23 @@ async function realPathOf(path: string): Promise<string | undefined> {
 /**
  * What is known about where a change lands: `free` when every file is inside the agent's folder and
  * the change needs no question for that, `inside` when every file is inside it and one of them is
- * asked about, `own` when one of those is in a folder of the host's own, `unknown` for any other
- * change.
+ * asked about, `own` when one of those is in a folder of the host's own, `maybe-own` when nobody can
+ * tell whether one is, `unknown` for any other change.
  */
-export type FileChangeScope = 'free' | 'inside' | 'own' | 'unknown';
+export type FileChangeScope = 'free' | 'inside' | 'maybe-own' | 'own' | 'unknown';
+
+/** The scopes of a change inside the folder. Of several files, the one furthest along counts. */
+const INSIDE: readonly FileChangeScope[] = ['free', 'inside', 'maybe-own', 'own'];
 
 /**
  * Where the absolute `path` ends, seen from `root`, a real path. It follows the path part by part,
  * so the parts below the folder are known however the path spells the folder itself. Throws when the
- * path cannot be followed, or `isOwn` cannot tell whether it lands in a folder of the host's own.
+ * path cannot be followed. `isOwn` answers `undefined` when it cannot tell.
  */
 async function scopeOfPath(
   root: string,
   path: string,
-  isOwn: (path: string) => Promise<boolean>,
+  isOwn: (path: string) => Promise<boolean | undefined>,
 ): Promise<FileChangeScope> {
   let real = '/';
   let missing = false;
@@ -68,7 +71,9 @@ async function scopeOfPath(
   }
   const prefix = root === '/' ? root : `${root}/`;
   if (!real.startsWith(prefix)) return 'unknown';
-  if (await isOwn(real)) return 'own';
+  // The path as it is spelled, because it can name a link that a folder of the host's own is behind.
+  const own = await isOwn(path);
+  if (own !== false) return own === true ? 'own' : 'maybe-own';
   if ([...(below ?? []), ...real.slice(prefix.length).split('/')].some(isProtected)) {
     return 'inside';
   }
@@ -88,7 +93,13 @@ export async function fileChangeScope(
   change: ApprovalContext['fileChange'],
   ownFolders?: Pick<OwnFolders, 'holds'>,
 ): Promise<FileChangeScope> {
-  const isOwn = async (path: string) => (await ownFolders?.holds(path)) === true;
+  const isOwn = async (path: string) => {
+    try {
+      return ownFolders === undefined ? false : await ownFolders.holds(path);
+    } catch {
+      return undefined;
+    }
+  };
   if (
     change === undefined ||
     !change.complete ||
@@ -110,7 +121,7 @@ export async function fileChangeScope(
         for (const spelling of new Set([absolute, resolve(absolute)])) {
           const found = await scopeOfPath(root, spelling, isOwn);
           if (found === 'unknown') return found;
-          if (found === 'own' || (found === 'inside' && scope === 'free')) scope = found;
+          if (INSIDE.indexOf(found) > INSIDE.indexOf(scope)) scope = found;
         }
       }
     }
