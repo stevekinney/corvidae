@@ -1,7 +1,7 @@
 {
   "issue": "COR-3731",
   "branch": "steve/cor-3731-approved-task-recovery",
-  "checkedAt": "1f7bcf2be41726be5cafe8eebed99b6c5e7af06a",
+  "checkedAt": "44b51d5b6d86ebef24dd2db509d32a99d0ca0bdd",
   "briefVersion": "9b804e4fde31",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "On PostgreSQL on a Sprite, six runs at a time, before the push: stopped-run-history 54 of 54 with its last correction, a2a-continuation-recovery 90 of 90. The repeats at the pushed head are in the pull request's description. No timeout, retry count or limit changed."
+      "evidence": "On PostgreSQL on a Sprite, six runs at a time, before the push: stopped-run-history 54 of 54 with its last correction, a2a-continuation-recovery 120 of 120 with its last correction. The repeats at the pushed head are in the pull request's description. No timeout, retry count or limit changed."
     }
   ]
 }
