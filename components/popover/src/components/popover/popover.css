@@ -370,6 +370,7 @@
      has a backing, which would cover the ring of the first option. */
   .cinder-popover.cinder-anchored-fits-space[popover] > .cinder-popover__sheet-title {
     position: static;
+    z-index: auto;
     background: none;
   }
 
