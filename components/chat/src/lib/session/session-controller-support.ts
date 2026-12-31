@@ -376,6 +376,8 @@ export type ChatSessionController = {
    * that reads the thread names such a message in `markTaken` when the thread has it after all.
    */
   isRemoved: (messageId: string) => boolean;
+  /** Whether a request still carries this message, so it reads as sent with no word it is. */
+  isCarried: (messageId: string) => boolean;
   /**
    * `conversation` with each row's delivery status saying what the session knows of the message.
    * A host that writes the conversation itself passes it through here.

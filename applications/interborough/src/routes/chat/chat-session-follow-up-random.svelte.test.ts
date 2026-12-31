@@ -1208,6 +1208,16 @@ describe('messages sent during a run, in random orders with faults', () => {
     expect(wrongIn(result)).toBeUndefined();
   });
 
+  // Seed 79836, cut down: the rejoined stream answered a Retry, and no request was made.
+  test('send a Retry whose start was out when the run was rejoined', async () => {
+    const script =
+      'send ~3, lost msg-0 ~5, drop ~3, retry msg-0 ~0, rejoin by replay ~0, lose starts ~4, retry msg-0 ~5';
+    const result = await play(1, script.split(', '));
+    expect(wrongIn(result)).toBeUndefined();
+    // The stream the start did not take went unread, so the run is joined again after that turn.
+    expect(result.joinsAtRest).toBe(2);
+  });
+
   test('leave a row Retry could not check, and say so', async () => {
     const script = [
       'error ~5',

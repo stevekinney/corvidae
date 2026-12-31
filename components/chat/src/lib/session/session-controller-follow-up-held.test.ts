@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { appendAssistantMessage } from '../components/chat/builders.ts';
 import {
   createHarness,
+  deferred,
   deliveryStatus,
   eventsOf,
   isFollowUp,
@@ -200,6 +201,38 @@ describe('a removal that is still being asked', () => {
 
     expect(await removal).toContain('This follow-up is being sent');
     expect(harness.rowNamed(WORDS)).toBeDefined();
+  });
+});
+
+describe('a turn whose request was never answered', () => {
+  test('leaves a waiting message as not sent, and sends nothing unasked', async () => {
+    const release = deferred();
+    const harness = createHarness({
+      retractRunInput: async () => 'retracted',
+      turns: [
+        (request) => {
+          harness.controller.markCarried([request.conversation.ids.at(-1)!]);
+          return (async function* (): AsyncGenerator<never> {
+            await release.promise;
+            throw new TypeError('offline');
+          })();
+        },
+      ],
+    });
+    const turn = harness.startRun().catch(() => undefined);
+    await settle();
+    await harness.controller.adapter.sendRunInput!(
+      harness.conversation().id,
+      { role: 'user', content: WORDS },
+      [],
+    );
+
+    release.resolve();
+    await turn;
+    await settle();
+
+    expect(deliveryStatus(harness.conversation(), WORDS)).toBe('failed');
+    expect(harness.turns).toHaveLength(1);
   });
 });
 

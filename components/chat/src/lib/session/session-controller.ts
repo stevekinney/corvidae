@@ -603,6 +603,7 @@ export function createChatSessionController(
       if (!lifecycle.disposed) followUps.abandon(messageIds);
     },
     isRemoved: delivery.removed,
+    isCarried: delivery.carries,
     settleDelivery: delivery.settleAll,
     holdMessage,
     sendHeld,

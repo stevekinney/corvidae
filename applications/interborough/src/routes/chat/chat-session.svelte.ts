@@ -442,6 +442,8 @@ export class ChatSessionState {
   readonly #removing = new Set<string>();
   /** Whether a Remove went ahead on a thread that could not be read, so it may hold the message. */
   #removedUnread = false;
+  /** Whether a stream of the run was let go of unread. */
+  #streamUnread = false;
   /** A stale history read waits for the session to become idle, then gets one replacement read. */
   #historyRepairPending = false;
   #historyRepairQueued = false;
@@ -497,6 +499,8 @@ export class ChatSessionState {
         this.#recordUnread = true;
       },
       beingRemoved: (messageId) => this.#removing.has(messageId),
+      isCarried: (messageId) => this.controller.isCarried(messageId),
+      onStreamUnread: () => (this.#streamUnread = true),
       onStartCarries: (messageIds) => {
         for (const id of messageIds) this.uncheckedRetries.delete(id);
         this.controller.markCarried(messageIds);
@@ -636,6 +640,7 @@ export class ChatSessionState {
             this.#readAgainAfterRefusal();
             // After the controller has said what the turn's end made of each follow-up.
             queueMicrotask(() => this.#readForUnsentFollowUps());
+            queueMicrotask(() => this.#readForWhatIsOwed());
             if (this.#historyRepairPending) this.#requestHistoryRepair();
           }
         },
@@ -924,6 +929,14 @@ export class ChatSessionState {
     }
     this.controller.markFollowUpsStored([messageId], ids);
     await this.#readForItsAnswer();
+  }
+
+  /**
+   * After a turn: the thread is read again where a removed message may be in it, or where a run
+   * may be going that nothing reads. A read that fails leaves it owed to the next turn's end.
+   */
+  #readForWhatIsOwed(): void {
+    if (this.#removedUnread || this.#streamUnread) void this.refresh().catch(() => undefined);
   }
 
   /** A message the thread turned out to hold: its answer, or the run writing one, may be missing. */
@@ -1750,6 +1763,7 @@ export class ChatSessionState {
     if (!streamingSnapshot) {
       this.uncheckedRetries.clear();
       this.#removedUnread = false;
+      this.#streamUnread = false;
     }
     // Follow-ups the thread lacks once no run is going, which nothing will take.
     const abandoned: string[] = [];

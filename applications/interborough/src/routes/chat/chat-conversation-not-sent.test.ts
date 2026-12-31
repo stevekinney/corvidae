@@ -614,6 +614,47 @@ describe('a message the person removes', () => {
     },
   );
 
+  test('comes back at the end of the next turn, with no rejoin', async () => {
+    let attempts = 0;
+    let taken = '';
+    let unreadable = false;
+    const answer = { id: 'a9', role: 'assistant', content: 'Order 4476 has shipped.' };
+    serve(TURNS, {}, () => {
+      attempts += 1;
+      if (attempts === 1) return lost();
+      return new Response([started, finished].map(frame).join(''), {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    });
+    const real = globalThis.fetch;
+    globalThis.fetch = Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (!url.endsWith('/messages')) return real(input, init);
+        if (unreadable) throw new TypeError('Failed to fetch');
+        const stored = taken === '' ? [] : [{ id: taken, role: 'user', content: WORDS }, answer];
+        return Response.json({ threadId: 'session-1', messages: [...TURNS, ...stored] });
+      },
+      { preconnect: real.preconnect },
+    );
+    const view = mount();
+    await view.findByText('Second answer');
+    await sendAlso(view, WORDS);
+    await openNotSent(view);
+    // The thread took it and answered; only the answer to the request was lost.
+    taken = idOf(WORDS)!;
+    unreadable = true;
+    await fireEvent.click(view.getByRole('button', { name: 'Remove' }));
+    await waitUntil(() => rows() === 0, { message: 'the row is gone' });
+
+    unreadable = false;
+    await sendAlso(view, OTHER);
+
+    await view.findByText(answer.content);
+    expect(idOf(WORDS)).toBe(taken);
+    expect(rows()).toBe(1);
+  });
+
   test('comes back in its place when the thread turns out to hold it', async () => {
     const { thread } = flakyThread();
     const view = mount();
@@ -719,6 +760,25 @@ describe('why a row was not sent again', () => {
     if (!opened()) await fireEvent.click(icon());
     await waitUntil(opened, { message: 'its popover is open' });
     expect(summaries()).not.toContain(CHAT_COPY.notSent.unchecked);
+  });
+
+  test('is not said while Retry asks again', async () => {
+    const { thread } = flakyThread();
+    const view = mount();
+    await view.findByText('Second answer');
+    await sendAlso(view, WORDS);
+    await openNotSent(view);
+    thread.mode = 'unreadable';
+    await fireEvent.click(view.getByRole('button', { name: 'Retry' }));
+    await waitUntil(() => summaries().includes(CHAT_COPY.notSent.unchecked), {
+      message: 'the row says why',
+    });
+
+    thread.mode = 'late';
+    await fireEvent.click(view.getByRole('button', { name: 'Retry' }));
+    await waitUntil(() => thread.reads.length === 1, { message: 'Retry asks the thread again' });
+
+    expect(summaries()).toEqual([CHAT_COPY.notSent.online]);
   });
 
   test('is dropped once another start has carried the row', async () => {

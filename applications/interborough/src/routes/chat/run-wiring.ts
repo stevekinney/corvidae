@@ -243,6 +243,10 @@ export type ChatRunWiringOptions = {
   readonly onRunStarted?: () => void;
   /** A read of the thread could not read its last run's record, so how that run ended is unknown. */
   readonly onRunRecordUnread?: () => void;
+  /** Whether a request still carries this message, so nothing says yet that it was sent. */
+  readonly isCarried?: (messageId: string) => boolean;
+  /** A stream an attach opened is let go of unread, so the run it follows is not being read. */
+  readonly onStreamUnread?: () => void;
   /** Whether the person has pressed Remove on this message and it is still being asked. */
   readonly beingRemoved?: (messageId: string) => boolean;
   /** A start is about to carry these messages: its own, and any not sent before. */
@@ -1819,7 +1823,10 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     const written = last?.role === 'user' && !last.hidden && !attachedOver.has(last.id);
     const attachedStream = written ? undefined : attached;
     // What was read and is not taken here is not on the page, so the next attach reads the snapshot.
-    if (attached !== undefined && attachedStream === undefined) lastAttachCursor = undefined;
+    if (attached !== undefined && attachedStream === undefined) {
+      lastAttachCursor = undefined;
+      options.onStreamUnread?.();
+    }
     attached = undefined;
     // Only a start has a fetch of its own for a Stop to wait on; an attach reads a stream the page
     // opened earlier, whose run already has a name, so a Stop lets go of it at once.
@@ -1904,7 +1911,8 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
           const metadata = options.conversation().messages[id]?.metadata;
           return (
             metadata?.[FOLLOW_UP_METADATA_KEY] === true ||
-            metadata?.['_deliveryStatus'] !== undefined
+            metadata?.['_deliveryStatus'] !== undefined ||
+            options.isCarried?.(id) === true
           );
         }),
       );
