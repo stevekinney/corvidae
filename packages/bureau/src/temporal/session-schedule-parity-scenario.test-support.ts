@@ -687,7 +687,7 @@ async function unstartable() {
           assert(typeof runId === 'string');
           const task = await bureau.tasks.get(runId);
           assert.equal(task?.status, 'failed');
-          assert.equal(task.kind, 'agent');
+          assert.equal(task.kind, 'schedule-fire');
           const said = JSON.stringify([task.failure, task.statusMessage]);
           assert(said.includes(reason), said);
         }
