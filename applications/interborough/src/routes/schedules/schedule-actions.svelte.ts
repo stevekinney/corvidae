@@ -19,12 +19,14 @@ import { faultTreatment } from '~/src/lib/faults.ts';
 import { isApplyFailure } from '~/src/lib/workflow-files.ts';
 import {
   cancelTarget,
+  continueInNewChat,
   pauseTarget,
   resumeTarget,
   runNowTarget,
   skipNextTarget,
   StaleScheduleError,
   unskipTarget,
+  type ContinuingTarget,
   type ScheduleTarget,
 } from './schedule-writes.ts';
 
@@ -77,6 +79,15 @@ export function createScheduleActions(
   const pause = writer(pauseTarget, SCHEDULE_COPY.pauseFailed);
   const resume = writer(resumeTarget, SCHEDULE_COPY.resumeFailed);
   const cancel = writer(cancelTarget, SCHEDULE_COPY.cancelFailed);
+  const newChat = createMutation(() => ({
+    mutationFn: (target: ContinuingTarget) => continueInNewChat(target),
+    onMutate: () => {
+      notice = null;
+    },
+    onSuccess: reload,
+    onError: (error: unknown, target: ContinuingTarget) =>
+      answer(error, target, SCHEDULE_COPY.newChatFailed),
+  }));
   /**
    * A skip, or its undoing, names the run the person saw, which the server compares inside its own
    * write.
@@ -113,6 +124,7 @@ export function createScheduleActions(
     pause,
     resume,
     cancel,
+    newChat,
     skip,
     unskip,
     runNow,
@@ -127,6 +139,7 @@ export function createScheduleActions(
         pause.isPending ||
         resume.isPending ||
         cancel.isPending ||
+        newChat.isPending ||
         skip.isPending ||
         unskip.isPending ||
         runNow.isPending

@@ -237,6 +237,8 @@ export {
   WorkflowFileError,
 } from './workflow-file';
 export type { WorkflowListing, WorkflowFileWriteResult } from './workflow-file-catalog';
+export type { ScheduleBlocker, ScheduleChatBlocker, ScheduleChatCause } from './schedule-chat';
+export { ScheduleChatUnavailableError } from './schedule-chat';
 export type { WorkflowRevision } from './workflow-snapshot-store';
 export type {
   WorkflowHistoryEntry,
@@ -460,6 +462,7 @@ export {
   BureauError,
   ContextArchivedError,
   ContextBusyError,
+  ContextDeletedError,
   ContextNotArchivableError,
   PinnedToolUnavailableError,
   ReviewAnswerInvalidError,

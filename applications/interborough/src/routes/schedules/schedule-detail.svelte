@@ -502,7 +502,14 @@
       </div>
     {/if}
     {#if row.allBlockers.length > 0}
-      <ScheduleBlockers blockers={row.allBlockers} {problems} id="ib-schedule-blockers" />
+      <ScheduleBlockers
+        blockers={row.allBlockers}
+        {problems}
+        id="ib-schedule-blockers"
+        onNewChat={() => actions.newChat.mutate(target)}
+        newChatDisabled={!writable}
+        newChatTitle={writeGate.title}
+      />
     {/if}
 
     <div class="ib-schedule__layout">
@@ -520,7 +527,9 @@
           {row}
           filePaused={file?.paused === true}
           {now}
-          canSkip={allowed.skip && !writeGate.disabled}
+          canSkip={allowed.skip &&
+            !writeGate.disabled &&
+            !row.blockers.some((blocker) => blocker.kind === 'chat')}
           busy={actions.busy}
           onSkip={(occurrence) => actions.skip.mutate({ target, occurrence })}
           onUnskip={(occurrence) => actions.unskip.mutate({ target, occurrence })}

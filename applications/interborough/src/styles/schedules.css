@@ -232,9 +232,12 @@
   word-break: normal;
 }
 
+.ib-schedule__blocker-title {
+  font-weight: var(--cinder-font-semibold);
+}
+
 .ib-schedule__blocker-title[data-tone='danger'] {
   color: var(--cinder-status-danger-text);
-  font-weight: var(--cinder-font-semibold);
 }
 
 /* A kind, an agent or a workflow, and the link to it, wrap instead of widening the page. */

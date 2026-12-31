@@ -59,6 +59,7 @@ const SCHEDULE_FIELD_DECIDES = {
 const AUTHORITY_INPUT_KEYS: ReadonlySet<string> = new Set([
   'workspaceAuthority',
   'authorityHold',
+  'chatHold',
   'startedBy',
 ]);
 

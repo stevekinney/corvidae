@@ -83,7 +83,7 @@ import { AssetNotFoundError } from '../assets/errors.ts';
 import { isTryAgentName } from '../agent-try.ts';
 import { BureauLedgerConflictError } from '../command-ledger.ts';
 import { readContextTombstone } from '../context-tombstone.ts';
-import { ContextArchivedError } from '../bureau-errors.ts';
+import { ContextArchivedError, ContextDeletedError } from '../bureau-errors.ts';
 import { bureauRefusalKind } from './bureau-fault-policy.ts';
 import { isDurableRunUnsettled } from '../durable-run-waits.ts';
 import type { Bureau, BureauInternals } from '../bureau-types/facade.ts';
@@ -1120,6 +1120,10 @@ function refusalFor(error: unknown, threadId: string): [AgUiErrorCode, string] {
   // An archive that committed after the check under the lease, refused by the start's own write.
   if (error instanceof ContextArchivedError) {
     return ['THREAD_ARCHIVED', `Thread "${threadId}" is archived`];
+  }
+  // A delete that committed after the check under the lease (COR-3729).
+  if (error instanceof ContextDeletedError) {
+    return ['THREAD_DELETED', `Thread "${threadId}" was deleted`];
   }
   const refusal = bureauRefusalKind(error);
   if (refusal?.kind === 'not-found') {

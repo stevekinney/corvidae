@@ -46,7 +46,13 @@ import { owedRunsOf } from '../a2a-continuation';
 import { continuedRunOf } from '../disabled-agent-admission';
 import { BUREAU_AGENT_NAME, detachBestEffortPromise } from '../bureau-construction-support';
 import type { BureauCore, ChatRunSpend } from './core';
-import { BureauError, ContextArchivedError, toBadRequest } from '../bureau-errors';
+import {
+  BureauError,
+  ContextArchivedError,
+  ContextDeletedError,
+  toBadRequest,
+} from '../bureau-errors';
+import { deletedContextRefusal, readContextTombstone } from '../context-tombstone';
 import { reservedStartCapability } from '../reserved-review-recovery.ts';
 import type { BureauSteeringGate } from '../steering';
 import {
@@ -92,6 +98,7 @@ import {
   SessionAgentConflictError,
   SessionOwnerConflictError,
   isSessionAuthorityAuthorized,
+  resolveSessionOwner,
 } from '../session-authority';
 import {
   type SessionTaskFields,
@@ -374,6 +381,40 @@ function notifySessionSaved(
   if (session !== undefined) request.onSessionSaved?.(runId, session);
 }
 
+/**
+ * A start found this process deleting its session, at a point where it can't wait to read whose the
+ * session was. `createRunFromRequest` answers with what the caller may be told (COR-3729).
+ */
+class SessionBeingDeletedError extends BureauError {
+  constructor(sessionId: string) {
+    super(`Session "${sessionId}" not found`, 'NOT_FOUND');
+  }
+}
+
+/** What a start whose session save failed with `error` is refused with; any other error is itself. */
+function saveConflictRefusal(
+  error: unknown,
+  sessionId: string,
+  requestedAgentName: string | undefined,
+): unknown {
+  // COR-718: a save that lost the race to create the session is refused as a session that is not
+  // there, exactly as the preflight check refuses one.
+  if (error instanceof SessionOwnerConflictError)
+    return new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
+  if (!(error instanceof SessionAgentConflictError)) return error;
+  // COR-1577: a save that lost the race to bind the session to an agent is refused as the preflight
+  // check refuses a run naming another agent, before the run executes. A run that named no agent
+  // started on the default one before it saw the session, so it must not be told it named `bureau`.
+  return new BureauError(
+    requestedAgentName === undefined
+      ? `Session "${sessionId}" was bound to agent "${error.boundAgentName}" by ` +
+          `another run while this run, which named no agent, was starting on the ` +
+          `default agent "${error.requestedAgentName}". Retry to continue the session.`
+      : error.message,
+    'BAD_REQUEST',
+  );
+}
+
 /** Builds the run creation functions of one Bureau. Synchronous, and registers nothing. */
 export function createRunCreation<D extends AgentDefinitions>(
   core: BureauCore<D>,
@@ -419,17 +460,51 @@ export function createRunCreation<D extends AgentDefinitions>(
     if (request.runCreationRequestId !== undefined) requireRunCreationLedger();
   };
 
-  const rejectDeletingSession = (sessionId: string): void => {
-    if (inFlightSessionDeletions.has(sessionId)) {
-      throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
+  /**
+   * COR-3729 — how a start in `sessionId` by `owner` is refused when the session is deleted, or is
+   * being deleted in this process: its owner of record is told so, and anyone else that there is no
+   * such session. `undefined` when nothing deleted it.
+   */
+  const deletionRefusal = async (
+    sessionId: string,
+    owner: string,
+  ): Promise<BureauError | undefined> => {
+    const tombstone =
+      runtime.kv === undefined ? undefined : await readContextTombstone(runtime.kv, sessionId);
+    if (tombstone !== undefined) return deletedContextRefusal(sessionId, owner, tombstone);
+    if (!inFlightSessionDeletions.has(sessionId)) return undefined;
+    // The deletion waits for the session's lease before it records itself.
+    const session = await runtime.sessionStore?.load(sessionId);
+    return session !== undefined && resolveSessionOwner(session.metadata) === owner
+      ? new ContextDeletedError(sessionId)
+      : new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
+  };
+
+  const rejectDeletingSession = async (sessionId: string, owner: string): Promise<void> => {
+    const refusal = await deletionRefusal(sessionId, owner);
+    if (refusal !== undefined) throw refusal;
+  };
+
+  /** What a start that failed with `error` is refused with, for a caller that is `owner`. */
+  const startRefusal = async (
+    error: unknown,
+    sessionId: string,
+    owner: string,
+    requestedAgentName: string | undefined,
+  ): Promise<unknown> => {
+    if (!(error instanceof SessionBeingDeletedError))
+      return saveConflictRefusal(error, sessionId, requestedAgentName);
+    try {
+      return (await deletionRefusal(sessionId, owner)) ?? error;
+    } catch {
+      // Whose the session was can't be read, so the start is told no more than that it is not there.
+      return error;
     }
   };
 
   const assertRunCreationStillOpen = (sessionId: string): void => {
     core.assertRunAdmissionOpen('run');
-    if (inFlightSessionDeletions.has(sessionId)) {
-      throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
-    }
+    if (inFlightSessionDeletions.has(sessionId)) throw new SessionBeingDeletedError(sessionId);
   };
 
   /**
@@ -934,7 +1009,7 @@ export function createRunCreation<D extends AgentDefinitions>(
       runtimeServices.identifiers.next('session');
     // COR-1481 — a context being deleted takes no new task: it reads as one that does
     // not exist, until the deletion has committed and the id may name a new incarnation.
-    rejectDeletingSession(sessionId);
+    if (inFlightSessionDeletions.has(sessionId)) await rejectDeletingSession(sessionId, owner);
     const runId = request.reservation?.runId ?? runtimeServices.identifiers.next('run');
     // The text that stands for the request where only text fits: flow control,
     // and the session's `lastUserMessage`.
@@ -1061,6 +1136,10 @@ export function createRunCreation<D extends AgentDefinitions>(
     // another owner's archived context reads as one that does not exist. The save below decides it
     // again inside its atomic update, against an archive that commits meanwhile.
     await refuseArchivedContext(session, sessionId, ledgerClaim);
+    // COR-3729 — a deleted context's ID takes no task either, decided in the same place for the
+    // same reasons. The save below decides it again: the session store creates nothing under it.
+    if (request.sessionId !== undefined || request.reservation !== undefined)
+      await refuseDeletedContext(sessionId, owner, ledgerClaim);
     // COR-3134 — one turn at a time on an external agent's context. Taken here, with no await
     // between the check and the take, and before anything of the context is written: a start that
     // loses throws having started no runner turn. An exact retry of a command was answered above.
@@ -1372,6 +1451,7 @@ export function createRunCreation<D extends AgentDefinitions>(
         // only if deleted concurrently. A durable run must not start on a
         // gate the steering log does not feed, nor steer, log into, or later
         // save over a session it was never started in.
+        await rejectDeletingSession(sessionId, owner);
         throw new BureauError(
           `Session "${sessionId}" was deleted while run "${runId}" was starting.`,
           'CONFLICT',
@@ -2111,25 +2191,7 @@ export function createRunCreation<D extends AgentDefinitions>(
       // retry starts afresh. That includes a run registered here whose
       // durable start then failed: the engine holds no record of it to
       // recover, so there is nothing for a retry to observe.
-      // COR-718: a save that lost the race to create the session is refused as a
-      // session that is not there, exactly as the preflight check refuses one.
-      // COR-1577: a save that lost the race to bind the session to an agent is refused as the
-      // preflight check refuses a run naming another agent, before the run executes.
-      const rejection =
-        error instanceof SessionOwnerConflictError
-          ? new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND')
-          : error instanceof SessionAgentConflictError
-            ? new BureauError(
-                // A run that named no agent started on the default one before it saw the
-                // session, so it must not be told it named `bureau`.
-                request.agentName === undefined
-                  ? `Session "${sessionId}" was bound to agent "${error.boundAgentName}" by ` +
-                      `another run while this run, which named no agent, was starting on the ` +
-                      `default agent "${error.requestedAgentName}". Retry to continue the session.`
-                  : error.message,
-                'BAD_REQUEST',
-              )
-            : error;
+      const rejection = await startRefusal(error, sessionId, owner, request.agentName);
       await releaseRunCreationClaim(ledgerClaim, rejection);
       throw rejection;
     }
@@ -2160,6 +2222,23 @@ export function createRunCreation<D extends AgentDefinitions>(
     const refusal = new ContextArchivedError(sessionId);
     await releaseRunCreationClaim(ledgerClaim, refusal);
     throw refusal;
+  }
+
+  /**
+   * COR-3729 — refuses a task under the ID of a deleted context, releasing the run-creation claim.
+   * A record of the deletion that can't be read from the store refuses it too.
+   */
+  async function refuseDeletedContext(
+    sessionId: string,
+    owner: string,
+    ledgerClaim: Parameters<typeof releaseRunCreationClaim>[0],
+  ): Promise<void> {
+    try {
+      await rejectDeletingSession(sessionId, owner);
+    } catch (refusal) {
+      await releaseRunCreationClaim(ledgerClaim, refusal);
+      throw refusal;
+    }
   }
 
   /**

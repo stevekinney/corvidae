@@ -48,6 +48,7 @@ import { defineOperation, type OperationFault, type Principal } from '@lostgradi
 import { z } from 'zod';
 
 import {
+  ContextDeletedError,
   ScheduleLocatorUnavailableError,
   UnknownScheduleAgentError,
   UnknownScheduleWorkflowError,
@@ -58,7 +59,12 @@ import { AGENT_SCHEDULE_WORKFLOW_TYPE } from '../../workflow-schedule.ts';
 import { scheduleInputPreview } from '../../schedule-input-preview.ts';
 import type { BureauSchedules, ScheduleActor } from '../../bureau-types/schedules.ts';
 import { WorkflowInputInvalidError } from '../../workflow-schema.ts';
-import type { BureauWorkflows, WorkflowScheduleBlocker } from '../../workflow-runtime.ts';
+import {
+  SCHEDULE_CHAT_CAUSES,
+  type ScheduleBlocker,
+  ScheduleChatUnavailableError,
+} from '../../schedule-chat.ts';
+import type { BureauWorkflows } from '../../workflow-runtime.ts';
 import type { BureauScope } from '../bureau-scopes.ts';
 import { hostPanelUriOfCall } from '../host-panel-operations.ts';
 import { type BureauOwnershipHost, ownerOfPrincipal } from '../owner-predicate.ts';
@@ -167,15 +173,24 @@ const scheduleViewSchema = z.object({
    * schedule whose file stopped parsing is kept from the file's last good version and starts nothing
    * until the file parses again. `status` then reads as the schedule holds it (`active` when it was
    * active), and `nextFireAt` is the fire it won't start.
+   *
+   * COR-3729 — an agent schedule whose fires can't go on in the chat they continue is held the same
+   * way: the chat was deleted (`chat-deleted`), is archived (`chat-archived`), belongs to another
+   * agent (`chat-of-another-agent`), or isn't there for the schedule's owner (`chat-not-found`,
+   * which another owner's chat is too). `bureau.schedules.update` with `continueChat: true` has it
+   * go on in a new chat. The chat's own id is never served.
    */
   blocker: z
-    .object({
-      kind: z.literal('workflow-cannot-load'),
-      /** The workflow whose file can't load. */
-      workflow: z.string(),
-      /** What is wrong with the file. */
-      message: z.string(),
-    })
+    .discriminatedUnion('kind', [
+      z.object({
+        kind: z.literal('workflow-cannot-load'),
+        /** The workflow whose file can't load. */
+        workflow: z.string(),
+        /** What is wrong with the file. */
+        message: z.string(),
+      }),
+      z.object({ kind: z.enum(SCHEDULE_CHAT_CAUSES) }),
+    ])
     .nullable(),
 });
 
@@ -198,13 +213,18 @@ function viewOf(
   agentName: string | undefined,
   inputPreview: string | undefined,
   continuesChat: boolean | undefined,
-  blocker: WorkflowScheduleBlocker | undefined,
+  foundBlocker: ScheduleBlocker | undefined,
   principal: Principal,
 ): z.infer<typeof scheduleViewSchema> {
   const redactPrivateProjection =
     principal.method !== 'unauthenticated' &&
     principal.workspace !== undefined &&
     ownerOfPrincipal(principal) !== owner;
+  // What became of the owner's chat is as private as whether the schedule continues one.
+  const blocker =
+    redactPrivateProjection && foundBlocker?.kind !== 'workflow-cannot-load'
+      ? undefined
+      : foundBlocker;
   return {
     id: summary.id,
     owner,
@@ -233,7 +253,9 @@ function viewOf(
     blocker:
       blocker === undefined
         ? null
-        : { kind: blocker.kind, workflow: blocker.workflow, message: blocker.message },
+        : blocker.kind === 'workflow-cannot-load'
+          ? { kind: blocker.kind, workflow: blocker.workflow, message: blocker.message }
+          : { kind: blocker.kind },
   };
 }
 
@@ -304,6 +326,15 @@ function faultOf(error: unknown, scheduleId: string): never {
       code: 'Conflict',
       message: error.message,
       data: { reason: 'occurrence-not-next' },
+    } satisfies OperationFault;
+  }
+  // COR-3729: a run or a resume of a schedule that can't go on in its chat, and a chat its owner
+  // deleted given to a schedule. The reason names which, as a schedule's `blocker` does.
+  if (error instanceof ScheduleChatUnavailableError || error instanceof ContextDeletedError) {
+    throw {
+      code: 'Conflict',
+      message: error.message,
+      data: { reason: error.reason },
     } satisfies OperationFault;
   }
   if (error instanceof UnknownScheduleAgentError) throw resourceNotFound('agent', error.agentName);

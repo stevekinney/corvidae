@@ -103,6 +103,14 @@ export const SCHEDULE_COPY = {
   pauseFailed: 'The schedule was not paused',
   resumeFailed: 'The schedule was not resumed',
   cancelFailed: 'The schedule was not cancelled',
+  newChatFailed: 'The schedule was not moved to a new chat',
+  /** Why a schedule can't go on in its chat, by the cause the Bureau names. */
+  chatCauses: {
+    'chat-deleted': 'Its chat was deleted',
+    'chat-archived': 'Its chat is archived',
+    'chat-of-another-agent': 'Its chat belongs to another agent',
+    'chat-not-found': 'Its chat can’t be found',
+  },
   skipFailed: 'The run was not skipped',
   unskipFailed: 'The skip was not undone',
   runNowFailed: 'The schedule was not run',
@@ -204,6 +212,7 @@ export const SCHEDULE_COPY = {
         cannotLoad: (workflow: string): string => `${workflow} can’t load`,
         deleted: (workflow: string): string => `${workflow} was deleted`,
         openWorkflow: 'Open workflow',
+        newChat: 'Continue in a new chat',
         provider: 'No model provider is connected.',
         connectProvider: 'Connect a provider',
         providersPath: '/settings/models',

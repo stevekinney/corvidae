@@ -51,6 +51,7 @@ import {
   type SkillCatalogRevision,
   type SkillEventMap,
 } from './skills';
+import { contextCreationFence } from './context-tombstone';
 import { fenceStorage } from './storage-fence';
 import type { CompositionCore } from './composition-seams/core';
 import {
@@ -582,6 +583,7 @@ async function buildRuntimeComposition(
         runtime: runtimeServices,
         displayClock: options.displayClock,
         beforeCleanup: dependencies.beforeSessionCleanup,
+        creationFence: contextCreationFence,
       })
     : undefined;
   // COR-1920: secret answers need somewhere durable to keep their ciphertext and a key to seal it

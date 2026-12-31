@@ -88,6 +88,11 @@ export interface ScheduledAgentRunInput {
   workspaceAuthority?: RunWorkspaceAuthority | undefined;
   /** Revocation, reassignment, or an interrupted resume stays paused until explicit resume. */
   authorityHold?: 'revoked' | 'reassigned' | 'resuming';
+  /**
+   * Set while the Bureau holds the schedule because its fires can't go on in `sessionId` (COR-3729).
+   * The schedule is paused for it, and goes on once the hold ends. Absent on any other schedule.
+   */
+  chatHold?: true | undefined;
 }
 
 /**

@@ -86,7 +86,7 @@ import {
   canonicalJson,
   digestCommandPayload,
 } from '../command-ledger.ts';
-import { ContextArchivedError } from '../bureau-errors.ts';
+import { ContextArchivedError, ContextDeletedError } from '../bureau-errors.ts';
 import { bureauRefusalKind } from './bureau-fault-policy.ts';
 import { TaskListingTokenError } from '../task-list-snapshots.ts';
 import { isTopLevelTaskOrigin } from '../task-origin.ts';
@@ -401,6 +401,16 @@ function taskNotFound(taskId: string): TaskNotFoundError {
 function contextArchived(error: ContextArchivedError): UnsupportedOperationError {
   return new UnsupportedOperationError(
     `Context '${error.contextId}' is archived (context-archived): unarchive it to continue.`,
+  );
+}
+
+/**
+ * COR-3729 — a message to a context its caller deleted, whose ID stays taken. The message names the
+ * stable reason `context-deleted`; another caller's deleted context is a task that is missing.
+ */
+function contextDeleted(error: ContextDeletedError): UnsupportedOperationError {
+  return new UnsupportedOperationError(
+    `Context '${error.contextId}' was deleted (context-deleted): send the message without it to start a new one.`,
   );
 }
 
@@ -1287,6 +1297,7 @@ export function createBureauA2ARequestHandler(
           `messageId '${message.messageId}' was already used with a different payload.`,
         );
       }
+      if (error instanceof ContextDeletedError) throw contextDeleted(error);
       const refusal = bureauRefusalKind(error);
       if (refusal?.kind === 'not-found') throw new TaskNotFoundError(refusal.message);
       if (error instanceof ContextArchivedError) throw contextArchived(error);

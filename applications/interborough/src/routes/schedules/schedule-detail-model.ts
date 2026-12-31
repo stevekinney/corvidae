@@ -110,6 +110,8 @@ function blockerReason(blocker: RowBlocker): string {
       return SCHEDULE_COPY.detail.runNowOff.cannotLoad(blocker.label);
     case 'deleted':
       return SCHEDULE_COPY.detail.runNowOff.deleted(blocker.workflowType);
+    case 'chat':
+      return `${SCHEDULE_COPY.chatCauses[blocker.cause]}.`;
     case 'provider':
       return SCHEDULE_COPY.detail.runNowOff.provider;
   }

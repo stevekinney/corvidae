@@ -24,7 +24,7 @@ import type { OwnedResource } from '../bureau-types/facade';
 import type { PendingReview, ReviewResolutionFields } from '../bureau-types/reviews';
 import type { RunAttribution } from '../serialization';
 import { type ScheduledAgentRunInput, isScheduledAgentRunInput } from '@lostgradient/operative';
-import type { WorkflowScheduleBlocker } from '../workflow-runtime';
+import { isHeldForChat, readScheduleChat, type ScheduleBlocker } from '../schedule-chat';
 import { startOfRun } from '../workflow-run-start';
 import { ownerOrLocal } from '../owner-of-record';
 import type { ApprovalRun } from '../approval-authority';
@@ -329,17 +329,25 @@ export function createRunOwnership<D extends AgentDefinitions>(
    * {@link scheduleInputPreview}); an input of media alone has none, and its schedule has no
    * preview.
    */
-  /** COR-2009 — why a workflow file's schedule won't start: its file stopped parsing. */
-  async function getScheduleBlocker(
-    scheduleId: string,
-  ): Promise<WorkflowScheduleBlocker | undefined> {
-    return core.workflowRuntime?.scheduleBlocker(scheduleId);
-  }
-
   async function getScheduleInputPreview(scheduleId: string): Promise<string | undefined> {
     const stored = await readScheduledAgentInput(scheduleId);
     if (stored === undefined) return undefined;
     return scheduleInputPreview(stored.input);
+  }
+
+  /**
+   * Why a schedule won't start: its workflow's file stopped parsing (COR-2009), or its fires can't
+   * go on in their chat (COR-3729).
+   */
+  async function getScheduleBlocker(scheduleId: string): Promise<ScheduleBlocker | undefined> {
+    const workflowBlocker = await core.workflowRuntime?.scheduleBlocker(scheduleId);
+    if (workflowBlocker !== undefined) return workflowBlocker;
+    const reading = await readScheduleChat(runtime, scheduleId);
+    if (reading?.cause === undefined) return undefined;
+    return {
+      kind: reading.cause,
+      status: isHeldForChat(reading.input) ? 'active' : reading.status,
+    };
   }
 
   /** Whether every fire of an agent schedule continues one session; only the boolean leaves here. */

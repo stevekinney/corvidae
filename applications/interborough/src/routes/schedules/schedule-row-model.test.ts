@@ -118,6 +118,32 @@ function dailySummary() {
   return { summary, attention, overlay: overlay({ agents: new Map([['daily', 'assistant']]) }) };
 }
 
+describe('a schedule that can’t go on in its chat (COR-3729)', () => {
+  test.each([
+    ['chat-deleted', 'Its chat was deleted'],
+    ['chat-archived', 'Its chat is archived'],
+    ['chat-of-another-agent', 'Its chat belongs to another agent'],
+    ['chat-not-found', 'Its chat can’t be found'],
+  ] as const)('%s is its one reason, ahead of the runs it missed', (cause, text) => {
+    const { summary, attention, overlay: bureau } = dailySummary();
+    const row = scheduleRowOf(
+      { ...summary, status: 'paused' },
+      context({
+        attention,
+        overlay: {
+          ...bureau,
+          statuses: new Map([['daily', 'active']]),
+          blockers: new Map([['daily', { kind: cause }]]),
+        },
+      }),
+    );
+    expect(row.blockers).toEqual([{ kind: 'chat', cause }]);
+    expect(row.reasons).toEqual([{ text, tone: 'warning' }]);
+    // The list and the page both say Needs attention of an active schedule with a blocker.
+    expect(row.statusKey).toBe('active');
+  });
+});
+
 describe('a schedule that runs an agent', () => {
   test('says Missed runs with a count of 4 in line one, what it runs and when in line two, and no provider blocker for a scripted agent', () => {
     const { summary, attention, overlay: bureau } = dailySummary();
@@ -308,7 +334,12 @@ describe('a schedule that is a workflow file’s trigger', () => {
           ...bureau,
           files: new Map([['release-notes', broken]]),
           statuses: new Map([[summary.id, 'active']]),
-          blockers: new Map([[summary.id, { workflow: 'release-notes', message: 'bad' }]]),
+          blockers: new Map([
+            [
+              summary.id,
+              { kind: 'workflow-cannot-load', workflow: 'release-notes', message: 'bad' },
+            ],
+          ]),
         },
         definitionNames: new Set(),
         workflowAgents: new Map([['release-notes', ['tool-runner']]]),

@@ -1286,6 +1286,85 @@ for (const width of WIDTHS) {
   });
 }
 
+/** What the page says of each reason a schedule can't go on in its chat (COR-3729). */
+const CHAT_CAUSES = [
+  ['chat-deleted', 'Its chat was deleted'],
+  ['chat-archived', 'Its chat is archived'],
+  ['chat-of-another-agent', 'Its chat belongs to another agent'],
+  ['chat-not-found', 'Its chat can’t be found'],
+] as const;
+
+/** Serves Daily summary as a schedule the Bureau holds for its chat; the world itself is unchanged. */
+async function holdDailySummary(page: Page, kind: string): Promise<void> {
+  await page.route('**/jsonrpc', async (route: Route) => {
+    const body = route.request().postDataJSON() as { method?: string };
+    if (body.method !== 'bureau.schedules.list') {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    const json = (await response.json()) as {
+      result: { schedules: { description: string | null }[] };
+    };
+    const schedules = json.result.schedules.map((schedule) =>
+      schedule.description === 'Daily summary'
+        ? { ...schedule, status: 'active', blocker: { kind } }
+        : schedule,
+    );
+    await route.fulfill({ response, json: { ...json, result: { ...json.result, schedules } } });
+  });
+}
+
+for (const width of assertedWidths([1280, 390] as const, { phone: true })) {
+  for (const [kind, says] of CHAT_CAUSES) {
+    test(`Daily summary says that ${says.toLowerCase()} and offers a new chat, at ${width} pixels`, async ({
+      page,
+      checkA11y,
+    }) => {
+      await resizeAndSettle(page, { width, height: 1000 });
+      await holdDailySummary(page, kind);
+      await page.goto('/schedules');
+      const row = page.getByRole('listitem').filter({ hasText: 'Daily summary' });
+      await expect(row).toContainText('Needs attention');
+      await expect(row).toContainText(says);
+      await captureForDesignReview(page, {
+        route: '/schedules',
+        state: kind,
+        source: SOURCE,
+      });
+
+      await openSchedule(page, 'Daily summary');
+      const main = page.locator('main');
+      const reasons = main.getByTestId('schedule-blockers').getByRole('listitem');
+      await expect(reasons).toHaveCount(1);
+      await expect(reasons).toContainText(says);
+      const action = reasons.getByRole('button', { name: 'Continue in a new chat' });
+      await expect(action).toBeEnabled();
+      await expect(main.getByRole('switch')).toHaveCount(0);
+      await expect(main.getByRole('button', { name: 'Run now' })).toHaveAccessibleDescription(
+        `${says}.`,
+      );
+
+      // The action keeps to the card: under the sentence on a phone, beside it on a desktop.
+      const { card, text, button } = await readBoxes(page, {
+        card: reasons,
+        text: reasons.getByText(says),
+        button: action,
+      });
+      expect(button.x + button.width).toBeLessThanOrEqual(card.x + card.width + 0.5);
+      if (width < 640) expect(button.y).toBeGreaterThanOrEqual(text.y + text.height);
+      else expect(button.x).toBeGreaterThanOrEqual(text.x + text.width);
+
+      await captureForDesignReview(page, {
+        route: '/schedules/:schedule',
+        state: kind,
+        source: SOURCE,
+      });
+      await checkA11y(`schedule detail, ${kind} at ${width}px`);
+    });
+  }
+}
+
 test('Daily summary shown stale: the header and the runs are as they were, and Skip is inert (73p)', async ({
   page,
   pageErrors,

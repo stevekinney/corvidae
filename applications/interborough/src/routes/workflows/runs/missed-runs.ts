@@ -9,6 +9,7 @@
  * missed fires at all, and `bureau.schedules.missed` lists each one's occurrences. A caller who may
  * not read schedules sees no missed row; the runs list never fails for it.
  */
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
 import { TASK_COPY } from '~/src/application/copy/tasks.ts';
 import {
   listAgentScheduleMissed,
@@ -96,7 +97,8 @@ export type RunSchedules = {
   readonly cadences?: ReadonlyMap<string, string>;
   /**
    * What holds each held schedule from starting, by its identifier: the workflow whose file cannot
-   * load, as a due run's row says it ("Order refund can’t load", row 10h).
+   * load, as a due run's row says it ("Order refund can’t load", row 10h), or what is wrong with its
+   * chat ("Its chat was deleted").
    */
   readonly blockers?: ReadonlyMap<string, string>;
 };
@@ -120,7 +122,9 @@ export async function readRunSchedules(
     if (schedule.blocker !== null) {
       blockers.set(
         schedule.id,
-        TASK_COPY.list.holds.cannotLoad(workflowTypeName(schedule.blocker.workflow)),
+        schedule.blocker.kind === 'workflow-cannot-load'
+          ? TASK_COPY.list.holds.cannotLoad(workflowTypeName(schedule.blocker.workflow))
+          : SCHEDULE_COPY.chatCauses[schedule.blocker.kind],
       );
     }
   }
