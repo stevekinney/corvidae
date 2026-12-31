@@ -25,7 +25,8 @@ export type AnchoredOverlayOptions = {
   size?: () => boolean;
   sizeMaxBlockSize?: () => string;
   widthMode?: () => AnchoredOverlayWidthMode;
-  strategy?: () => 'fixed' | 'absolute';
+  /** `undefined` leaves the choice to the helper: `absolute` inside a dialog, else `fixed`. */
+  strategy?: () => 'fixed' | 'absolute' | undefined;
   /** Constrain collision calculations to the nearest owning overlay. */
   boundary?: () => Element | null | undefined;
   /**

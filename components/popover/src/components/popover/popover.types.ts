@@ -22,6 +22,11 @@ export type PopoverPlacement =
 export type PopoverRole = 'dialog' | 'group' | 'listbox';
 export type PopoverFocusManagement = 'panel' | 'preserve';
 export type PopoverWidthMode = 'content' | 'match-anchor' | 'menu' | 'none';
+/** What the `trigger` snippet is given, to spread on the button that opens the popover. */
+export type PopoverTriggerAttributes = {
+  /** Names the served panel, so the button opens it before any script. Gone once mounted. */
+  popovertarget?: string | undefined;
+};
 export type PopoverProps = {
   /** Optional panel id. Defaults to a generated `cinder-popover-*` id. */
   id?: string;
@@ -55,8 +60,17 @@ export type PopoverProps = {
   triggerRef?: HTMLElement | null;
   /** Panel content. Required. */
   children: Snippet;
-  /** Optional trigger snippet rendered inside a wrapper. */
-  trigger?: Snippet;
+  /**
+   * Optional trigger snippet rendered inside a wrapper. Without `lazy`, the panel is in the server
+   * HTML and the button that spreads the snippet's argument opens it with no script.
+   */
+  trigger?: Snippet<[PopoverTriggerAttributes]>;
+  /**
+   * Draws the panel only while it is open: nothing in the server HTML, portaled once mounted, and a
+   * `Drawer` below `sheetBelow`. Without a `trigger` a popover always works this way. Default
+   * `false`.
+   */
+  lazy?: boolean;
   /** ARIA role for the panel. Default `'dialog'`. */
   role?: PopoverRole;
   /** Focus behavior for each open session. Default `'panel'`. */
@@ -86,7 +100,7 @@ export type PopoverProps = {
    * `'640px'`.
    */
   sheetBelow?: string | false;
-  /** Extra class merged onto the portaled scope wrapper. */
+  /** Extra class merged onto the portaled scope wrapper, which a served panel does not have. */
   portalScopeClass?: string;
   /** Extra class merged onto `.cinder-popover`. */
   class?: string;

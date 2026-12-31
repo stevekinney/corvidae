@@ -491,6 +491,7 @@
 
   {#if overflowGroupIds.length > 0}
     <Popover
+      lazy
       bind:open={formattingPopoverOpen}
       label="More formatting"
       placement="bottom-start"

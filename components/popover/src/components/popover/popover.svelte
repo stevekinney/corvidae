@@ -4,6 +4,7 @@
     PopoverPlacement,
     PopoverProps,
     PopoverRole,
+    PopoverTriggerAttributes,
     PopoverWidthMode,
   } from './popover.types.ts';
 </script>
@@ -61,6 +62,7 @@
     class: className,
     onOpenChange,
     onExitComplete,
+    lazy = false,
   }: PopoverProps = $props();
 
   function setOpen(nextOpen: boolean): void {
@@ -108,6 +110,18 @@
 
   const generatedPanelId = $props.id();
   const panelId = $derived(panelIdProp ?? generatedPanelId);
+
+  // A popover with a button of its own serves its panel: it is in the server HTML as a native
+  // popover the button opens with no script, and that element stays where it is for good
+  // (COR-3698). Without the popover API the script draws it as it does a `lazy` one.
+  let popoverSupported = $state(true);
+  const served = $derived(Boolean(trigger) && !lazy && popoverSupported);
+  // True until this script takes the served panel over: at once when it is closed, and when it
+  // closes if a person opened it first. Until then the browser shows and dismisses it and the
+  // stylesheet places it.
+  let browserPlaced = $state(true);
+  const stylesheetPlaced = $derived(served && browserPlaced);
+  const anchorName = `--cinder-popover-${generatedPanelId}`;
 
   function resolveTriggerAnchor(): HTMLElement | null {
     return triggerRef && triggerRef.isConnected
@@ -204,7 +218,7 @@
   });
   const resolvedAnchorElement = $derived(anchorElement ?? lastAnchorElement);
 
-  // mounted gates the panel render so SSR emits empty markup regardless of
+  // mounted gates the panel a popover does not serve, so SSR emits empty markup regardless of
   // open. See _internal/OVERLAY-POLICY.md ("SSR rule").
   let mounted = $state(false);
   let capturedFocus: HTMLElement | null = null;
@@ -346,9 +360,56 @@
     if (!anchor) return;
     sheetForm = untrack(() => {
       if (!narrowViewport.current || anchorIsInModalDialog(anchor)) return 'anchored';
-      return focusManagement === 'panel' ? 'drawer' : 'docked';
+      // A served panel is never drawn a second time, so it docks itself and no Drawer replaces it.
+      return focusManagement === 'panel' && !served ? 'drawer' : 'docked';
     });
     sheetFormChosen = true;
+  });
+  // A panel the stylesheet still places is docked by the stylesheet too.
+  const dockedByScript = $derived(sheetForm === 'docked' && !stylesheetPlaced);
+
+  // A browser without popovers reads `:popover-open` as an invalid selector.
+  function isShowing(panel: HTMLElement): boolean {
+    return panel.matches(':popover-open');
+  }
+
+  // Takes over the served panel. One a person opened before this script stays as it is, reported
+  // open, until it closes: changing its mode would close it.
+  $effect(() => {
+    untrack(() => {
+      popoverSupported = 'showPopover' in HTMLElement.prototype;
+    });
+  });
+  $effect(() => {
+    if (!stylesheetPlaced) return;
+    const panel = untrack(() => panelElement);
+    if (!panel || !isShowing(panel)) {
+      browserPlaced = false;
+      return;
+    }
+    untrack(() => setOpen(true));
+    // `toggle` is queued, so the one for the opening may still be on its way.
+    const release = (): void => {
+      if (isShowing(panel)) return;
+      setOpen(false);
+      browserPlaced = false;
+    };
+    panel.addEventListener('toggle', release);
+    return () => panel.removeEventListener('toggle', release);
+  });
+
+  // From here the script alone shows and hides a served panel, and it hides it only once the exit
+  // transition is over.
+  $effect(() => {
+    const panel = panelElement;
+    if (!served || !panel) return;
+    if (browserPlaced) {
+      if (!open && !exitState.renderPanel && isShowing(panel)) panel.hidePopover();
+      return;
+    }
+    const wanted = exitState.renderPanel && Boolean(resolvedAnchorElement);
+    if (wanted && !isShowing(panel)) panel.showPopover();
+    else if (!wanted && isShowing(panel)) panel.hidePopover();
   });
 
   const anchoredOverlay = createAnchoredOverlay({
@@ -384,8 +445,13 @@
     // `isClosing` ever flips) and only changes value at genuine session
     // boundaries, so it alone is both sufficient and stable — no direct
     // `open` read, no spurious effect invalidation on ordinary closes.
-    open: () => exitState.renderPanel,
+    open: () => exitState.renderPanel && !stylesheetPlaced,
     anchor: () => resolvedAnchorElement,
+    // A served panel opens in the top layer, inside a dialog too, where only `fixed` holds; and it
+    // cannot run off the screen, where nothing could scroll to it.
+    strategy: () => (served ? 'fixed' : undefined),
+    size: () => served && !arrowVisible,
+    sizeMaxBlockSize: () => '28rem',
     panel: () => panelElement,
     arrow: () => arrowElement,
     placement: () => placement as Placement,
@@ -480,7 +546,8 @@
     // prop while open (even via a parent re-render) does not tear down and re-run
     // this effect — matching the resolvedAnchorAtOpen snapshot below.
     openSessionFocusManagement = untrack(() => focusManagement);
-    if (openSessionFocusManagement === 'panel') {
+    // A person who opened the panel before this script is wherever they are in it already.
+    if (openSessionFocusManagement === 'panel' && !untrack(() => stylesheetPlaced)) {
       capturedFocus = captureFocus();
       pendingInitialFocus = true;
     } else {
@@ -602,18 +669,102 @@
   });
 </script>
 
+{#snippet sheetControls()}
+  {#if role !== 'listbox' && closeButtonVisible}
+    <!-- A docked sheet has left its trigger and has no scrim to press, so it draws its own way out.
+       A listbox surface may hold only options, so it keeps Escape and the outside press. -->
+    <button
+      type="button"
+      class="cinder-popover__sheet-close"
+      aria-label="Close"
+      popovertarget={served && !mounted ? panelId : undefined}
+      popovertargetaction={served && !mounted ? 'hide' : undefined}
+      onclick={() => setOpen(false)}
+    >
+      <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path
+          d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z"
+        />
+      </svg>
+    </button>
+  {/if}
+  {#if label && titleVisible}
+    <!-- The panel already carries `label` as its accessible name; the visible title repeats it. -->
+    <div class="cinder-popover__sheet-title" aria-hidden="true">{label}</div>
+  {/if}
+{/snippet}
+
+{#snippet arrow()}
+  {#if arrowVisible}
+    <span
+      bind:this={arrowElement}
+      class="cinder-popover__arrow"
+      aria-hidden="true"
+      style={anchoredOverlay.arrowStyle}
+    ></span>
+  {/if}
+{/snippet}
+
 {#if trigger}
   <!-- A span, not a div: a browser moves a div out of a paragraph, where a citation sits. -->
   <span
     bind:this={triggerWrapper}
     class="cinder-popover__trigger"
+    style={stylesheetPlaced ? `--_cinder-popover-anchor: ${anchorName}` : undefined}
+    data-cinder-served={served ? '' : undefined}
     data-cinder-portal-owner={open ? `${panelId}-scope` : undefined}
   >
-    {@render trigger()}
+    {@render trigger({ popovertarget: served && !mounted ? panelId : undefined })}
   </span>
 {/if}
 
-{#if sheetForm === 'drawer'}
+{#if served}
+  <!-- One element from the server's HTML to the end: never moved, replaced or portaled. -->
+  <div
+    bind:this={panelElement}
+    {@attach dismissOnOutsideMousedown}
+    id={panelId}
+    popover={browserPlaced ? 'auto' : 'manual'}
+    {role}
+    aria-label={resolvedAriaLabel}
+    aria-labelledby={ariaLabelledby}
+    aria-hidden={exitState.isClosing ||
+    (!stylesheetPlaced &&
+      exitState.renderPanel &&
+      !dockedByScript &&
+      !anchoredOverlay.positionReady)
+      ? 'true'
+      : undefined}
+    inert={exitState.isClosing ? true : undefined}
+    class={classNames('cinder-_floating-surface', 'cinder-popover', className)}
+    data-cinder-portal-owner={`${panelId}-scope`}
+    data-cinder-placement={anchoredOverlay.resolvedPlacement}
+    data-cinder-width={widthMode}
+    data-cinder-arrow={arrowVisible ? '' : undefined}
+    data-cinder-served={stylesheetPlaced ? '' : undefined}
+    data-cinder-served-sheet={stylesheetPlaced && sheetBreakpoint === PHONE_VIEWPORT_BREAKPOINT
+      ? ''
+      : undefined}
+    data-cinder-position-ready={stylesheetPlaced || !exitState.renderPanel
+      ? undefined
+      : anchoredOverlay.positionReady}
+    data-cinder-closing={exitState.isClosing ? '' : undefined}
+    data-cinder-has-position={!stylesheetPlaced && resolvedPositionStyle ? '' : undefined}
+    data-cinder-sheet={dockedByScript ? 'docked' : undefined}
+    style={stylesheetPlaced
+      ? `position-anchor: ${anchorName}; --_cinder-popover-offset: ${offset}px;`
+      : dockedByScript
+        ? undefined
+        : resolvedPositionStyle || undefined}
+    tabindex="-1"
+  >
+    {#if stylesheetPlaced || dockedByScript}
+      {@render sheetControls()}
+    {/if}
+    {@render children()}
+    {@render arrow()}
+  </div>
+{:else if sheetForm === 'drawer'}
   <Drawer
     bind:open={() => open, setOpen}
     placement="bottom"
@@ -672,35 +823,11 @@
       style={sheetForm === 'docked' ? undefined : resolvedPositionStyle}
       tabindex="-1"
     >
-      {#if sheetForm === 'docked' && role !== 'listbox' && closeButtonVisible}
-        <!-- A docked sheet has left its trigger and has no scrim to press, so it draws its own way out.
-           A listbox surface may hold only options, so it keeps Escape and the outside press. -->
-        <button
-          type="button"
-          class="cinder-popover__sheet-close"
-          aria-label="Close"
-          onclick={() => setOpen(false)}
-        >
-          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-            <path
-              d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z"
-            />
-          </svg>
-        </button>
-      {/if}
-      {#if sheetForm === 'docked' && label && titleVisible}
-        <!-- The panel already carries `label` as its accessible name; the visible title repeats it. -->
-        <div class="cinder-popover__sheet-title" aria-hidden="true">{label}</div>
+      {#if sheetForm === 'docked'}
+        {@render sheetControls()}
       {/if}
       {@render children()}
-      {#if arrowVisible}
-        <span
-          bind:this={arrowElement}
-          class="cinder-popover__arrow"
-          aria-hidden="true"
-          style={anchoredOverlay.arrowStyle}
-        ></span>
-      {/if}
+      {@render arrow()}
     </div>
   </div>
 {/if}
