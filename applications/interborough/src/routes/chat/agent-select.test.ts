@@ -35,6 +35,20 @@ describe('the agent picker', () => {
     expect(text('Nightly archiver')).toContain('no description');
   });
 
+  test('says which agents wait for a provider, and one on a paired Worker is none of them', async () => {
+    const agents = [
+      { ...AGENT, name: 'runner', displayName: 'Runner', media: {} },
+      { ...AGENT, name: 'reader', displayName: 'Reader', media: {}, worker: true },
+      { ...AGENT, name: 'script', displayName: 'Script', media: null },
+    ] as unknown as AgentSummary[];
+    const { container } = render(AgentSelect, {
+      props: { agents, value: 'reader', providerConnected: false, onChange: () => {} },
+    } as never);
+    const rows = await openListbox(container, 'weft-chat-agent');
+    const noted = rows.filter((row) => row.querySelector('.cinder-select__option-note') !== null);
+    expect(noted.map((row) => row.textContent?.includes('Runner'))).toEqual([true]);
+  });
+
   test('leaves out an agent a plugin hides from Chat, unless the chat is already with it (COR-2233)', async () => {
     const agents = [
       { ...AGENT, name: 'tool-runner', displayName: 'Tool runner', description: 'Looks.' },

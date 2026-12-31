@@ -21,6 +21,7 @@
  * prompt that means "keep the current one", and Start again with the goal's name as the first line.
  */
 import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+import { agentNeedsProvider } from '~/src/application/first-run.ts';
 import type { AgentSummary } from '~/src/lib/bureau-client.ts';
 import type { Goal, GoalChange, GoalInput, GoalValidatorChoice } from '~/src/lib/bureau-goals.ts';
 import type { GoalValidator } from '~/src/lib/bureau-validators.ts';
@@ -116,7 +117,7 @@ export function goalNameOf(prompt: string): string {
   );
 }
 
-type AgentChoice = Pick<AgentSummary, 'name' | 'media'>;
+type AgentChoice = Pick<AgentSummary, 'name' | 'media' | 'worker'>;
 
 /**
  * The agent that needs no provider, which a goal starts with: Assistant when the catalog lists it,
@@ -145,7 +146,7 @@ export function needsProvider(
   providerConnected: boolean | undefined,
 ): boolean {
   const chosen = agents?.find((agent) => agent.name === agentName);
-  return chosen !== undefined && chosen.media !== null && providerConnected === false;
+  return chosen !== undefined && agentNeedsProvider(chosen) && providerConnected === false;
 }
 
 /** What the form was opened from, kept so Edit sends only what changed. */

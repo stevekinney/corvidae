@@ -1670,7 +1670,7 @@
       }
     },
     {
-      "description": "Returns the agents the deployment has, in definition order: its `name` (the catalog key every other operation calls `agentName`), `displayName`, `description`, `definitionRevision`, `kind` (`code` for a code-defined agent, `file` for a persisted one), `a2a` (whether the agent opts into A2A: the `a2a.agents` setting says so where it names the agent; otherwise the handler’s `a2aAgents` allowlist names a code-defined agent, or a persisted agent’s file says `a2a: true`), and `media` (what the agent’s model takes in the way of media, as `modalities`, `mimeFamilies` and per-part `mediaLimits`, or `null` when the agent names no model descriptor; for a routed agent, what every route takes), and `tools` (the names of the tools the agent has, which a code-defined agent states and a persisted agent names in its file; omitted when the agent does not say, which differs from `[]`), and `examples` (prompts that show what a person might ask the agent, which a code-defined agent states and a persisted agent lists in its file; omitted when the agent has none). A caller holding `bureau.agents:read` sees every agent that is ready, code-defined or persisted (`bureau.agents.definitions.*`); any other authenticated caller, such as an A2A credential, sees only the ready agents that opt into A2A. An invalid agent file is not listed. An agent a plugin declares with `visibility: hidden` is listed with `visibility: \"hidden\"`, and a client that offers agents for a chat leaves it out; workflows, children and a direct start run it by name.",
+      "description": "Returns the agents the deployment has, in definition order: its `name` (the catalog key every other operation calls `agentName`), `displayName`, `description`, `definitionRevision`, `kind` (`code` for a code-defined agent, `file` for a persisted one), `a2a` (whether the agent opts into A2A: the `a2a.agents` setting says so where it names the agent; otherwise the handler’s `a2aAgents` allowlist names a code-defined agent, or a persisted agent’s file says `a2a: true`), and `media` (what the agent’s model takes in the way of media, as `modalities`, `mimeFamilies` and per-part `mediaLimits`, or `null` when the agent names no model descriptor; for a routed agent, what every route takes), and `worker` (`true` for an agent that runs on a paired Worker, whose connection it uses, so it needs no model provider of this deployment; omitted for every other agent), and `tools` (the names of the tools the agent has, which a code-defined agent states and a persisted agent names in its file; omitted when the agent does not say, which differs from `[]`), and `examples` (prompts that show what a person might ask the agent, which a code-defined agent states and a persisted agent lists in its file; omitted when the agent has none). A caller holding `bureau.agents:read` sees every agent that is ready, code-defined or persisted (`bureau.agents.definitions.*`); any other authenticated caller, such as an A2A credential, sees only the ready agents that opt into A2A. An invalid agent file is not listed. An agent a plugin declares with `visibility: hidden` is listed with `visibility: \"hidden\"`, and a client that offers agents for a chat leaves it out; workflows, children and a direct start run it by name.",
       "errors": [
         {
           "$ref": "#/components/errors/Unauthorized"
@@ -1809,6 +1809,10 @@
                   "visibility": {
                     "const": "hidden",
                     "type": "string"
+                  },
+                  "worker": {
+                    "const": true,
+                    "type": "boolean"
                   }
                 },
                 "required": [

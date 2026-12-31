@@ -351,6 +351,25 @@ describe('a blocked composer', () => {
     expect(row(container)).toBeNull();
   });
 
+  test.each([
+    ['an open chat', false],
+    ['a new chat', true],
+  ])(
+    'leaves %s alone whose agent runs on a paired Worker, which needs no provider here',
+    async (_what, isNew) => {
+      const agent = { ...RUNNER, worker: true };
+      serve({}, { hasKey: false, connected: false, agent });
+      const { container } = mount('tool-runner', isNew);
+
+      await waitFor(() => expect(composer(container)).not.toBeNull());
+      // The provider answer is read in a later turn, and would have replaced the composer by now.
+      await quietFor(100);
+      expect(composer(container)).not.toBeNull();
+      expect(row(container)).toBeNull();
+      expect(container.querySelector('[data-chat-availability="unconfigured"]')).toBeNull();
+    },
+  );
+
   test('is not drawn once a provider holds a key', async () => {
     serve({}, { hasKey: true, connected: true });
     const { container } = mount();

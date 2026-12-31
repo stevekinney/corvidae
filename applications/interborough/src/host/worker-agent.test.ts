@@ -37,8 +37,8 @@ let made = 0;
 const fresh = (name: string) => `${name}-${++made}`;
 
 /** The host with one person, and the one with members. Each `describe` says which it uses. */
-const worlds: { solo?: AgentWorld; shared?: AgentWorld } = {};
-const uses = (which: keyof typeof worlds) =>
+const worlds: { solo?: AgentWorld; shared?: AgentWorld; bare?: AgentWorld } = {};
+const uses = (which: 'solo' | 'shared') =>
   beforeAll(() => {
     world = worlds[which]!;
   });
@@ -54,6 +54,7 @@ afterEach(async () => {
 afterAll(async () => {
   await worlds.solo?.dispose();
   await worlds.shared?.dispose();
+  await worlds.bare?.dispose();
 });
 
 const pair = (actor = world.me, label = 'Studio desktop') => pairedPeer(world, actor, label);
@@ -1020,5 +1021,33 @@ describe('a file on a host with one person', () => {
     }
     expect(worker.calls).toHaveLength(3);
     expect(world.hostAsked).toEqual([]);
+  });
+});
+
+describe('a host with no model provider at all', () => {
+  beforeAll(async () => {
+    world = worlds.bare = await agentWorld({ solo: true, providers: false });
+  });
+
+  test('chats with an agent on a paired Worker, and lists it as one that needs no provider', async () => {
+    const own = await pair();
+    const worker = await connect(own);
+    const agent = fresh('agent');
+    await world.put(agent, fileOnWorker(own.installationId));
+    const answered = await fetch(new URL('/host/providers', world.host().url));
+    const { providers } = (await answered.json()) as { providers: { connected: boolean }[] };
+    expect(providers.filter(({ connected }) => connected)).toEqual([]);
+
+    const listed = async () => {
+      const { agents } = await accepted(world.call(world.me, 'bureau.agents.list'));
+      return agents.find(({ name }: { name: string }) => name === agent);
+    };
+    expect(await listed()).toMatchObject({ worker: true });
+    expect(await world.chat(world.me, agent, fresh('chat'))).toContain('Four.');
+    expect(worker.calls).toHaveLength(1);
+
+    // One that isn't ready is in no list a chat is offered from.
+    await world.put(agent, fileOnWorker(NOWHERE));
+    expect(await listed()).toBeUndefined();
   });
 });

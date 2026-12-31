@@ -317,7 +317,7 @@
     activity={activityOf(row)}
     countsKnown={chats.isSuccess}
     editSlot={matchedAvailable.some((agent) => agent.editable)}
-    chatBlocked={noProvider && row.usesModel}
+    chatBlocked={noProvider && row.needsProvider}
   />
 {/snippet}
 

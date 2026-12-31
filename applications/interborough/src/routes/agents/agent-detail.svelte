@@ -337,7 +337,8 @@
   );
 
   // Whether any provider is connected, the rule the first-run checklist states. An agent that runs
-  // on a model cannot answer without one; one that names no model, such as a script, can.
+  // on a model cannot answer without one; one that names no model, such as a script, or that runs on
+  // a paired Worker can.
   const providers = createQuery(
     () => ({
       queryKey: queryKeys.hostProviders(),
@@ -351,7 +352,7 @@
       listed !== undefined &&
       providers.data !== undefined &&
       chatReadiness({
-        agents: [{ media: listed.media }],
+        agents: [{ media: listed.media, worker: listed.worker }],
         providers: providers.data.providers,
       }) === 'needs-provider',
   );

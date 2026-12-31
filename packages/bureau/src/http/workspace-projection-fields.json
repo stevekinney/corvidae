@@ -407,7 +407,8 @@
     "$.agents[].media|anyOf[0].modalities.*.output",
     "$.agents[].name",
     "$.agents[].tools",
-    "$.agents[].visibility"
+    "$.agents[].visibility",
+    "$.agents[].worker"
   ],
   "output:bureau.agents.models": [
     "$.default",

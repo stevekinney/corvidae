@@ -13,7 +13,7 @@ import {
   type BureauOptions,
 } from '@lostgradient/bureau';
 import { agentFileDirectory } from '@lostgradient/bureau/sources';
-import { createAgent as createCodeAgent } from '@lostgradient/operative';
+import { createAgent as createCodeAgent, withBackendDescriptors } from '@lostgradient/operative';
 import { anthropicRows } from '@lostgradient/operative-anthropic';
 import { MemoryStorage } from '@lostgradient/storage';
 import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
@@ -31,6 +31,7 @@ import {
   AGENT_SETUP_COPY,
   AGENTS_COPY,
 } from '~/src/application/copy/agents.ts';
+import { chatReadiness } from '~/src/application/first-run.ts';
 import { probeFor } from '~/src/application/view-probes.ts';
 import {
   createAgent,
@@ -41,6 +42,7 @@ import {
   type AgentDetail,
 } from '~/src/lib/agent-definitions.ts';
 import type { BureauOutput } from '~/src/lib/bureau-api.ts';
+import { listAgents } from '~/src/lib/bureau-client.ts';
 import { stubHostPaths, urlOf } from '~/src/lib/bureau-stub.test-support.ts';
 import { chooseOption, optionLabels } from '~/src/lib/listbox.test-support.ts';
 import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
@@ -53,6 +55,7 @@ import { chooseModel } from '~/src/routes/agent-editor/agent-editor-model-suppor
 import AgentEditorPage from '~/src/routes/agent-editor/agent-editor-page.svelte';
 import { AgentEditorState } from '~/src/routes/agent-editor/agent-editor-state.svelte.ts';
 import EditorPage from '~/src/routes/agent-editor/agent-editor-test-harness.test-harness.svelte';
+import { loadModelAgents } from '~/src/routes/schedules/schedule-row-context.ts';
 import { AgentAccessState } from './agent-access-state.svelte.ts';
 import AgentPage from './agent-detail.svelte';
 import AgentList from './agent-list.svelte';
@@ -157,7 +160,12 @@ beforeEach(async () => {
     durable: true,
     models: {
       catalog: anthropicRows(),
-      generate: () => async () => ({ content: 'From this host.', toolCalls: [] }),
+      // It says which model it calls, as every provider's does.
+      generate: () =>
+        withBackendDescriptors(
+          async () => ({ content: 'From this host.', toolCalls: [] }),
+          [anthropicRows()[0]!],
+        ),
     },
     workerFileAgents: workers,
     codexFileAgent: () => ({
@@ -610,6 +618,7 @@ describe('the documents of an agent on a Worker, on a host with several people',
     await waitFor(async () =>
       expect(await saved()).toMatchObject({ state: 'ready', description: null }),
     );
+    await view.findByText('Saved. Helper can run now.');
   });
 
   test('a change on the Access tab is refused until the new text was shown', async () => {
@@ -1032,5 +1041,69 @@ describe('a definition with every field', () => {
     await updateAgent('helper', read.hash!, await writers[page]!(read));
     const after = await saved();
     expect(after.definition, kind).toEqual(before.definition);
+  });
+});
+
+describe('a chat on a host where no provider is connected', () => {
+  const plain = () => put('plain', `---\nname: Plain\nmodel: ${ORDINARY}\n---\nWork.\n`);
+  const openPage = (id: string) => {
+    landAt(`/agents/${id}`);
+    return render(ToastPage, {
+      props: { page: AgentPage, client: createQueryClient() },
+    } as never);
+  };
+
+  test('is offered on the page of an agent on a paired Worker', async () => {
+    await byHand();
+    const view = openPage('helper');
+    const chats = await view.findAllByRole('link', { name: 'New chat' });
+    expect(chats[0]?.getAttribute('aria-disabled')).toBeNull();
+    await waitFor(() => expect(router.pathname).toBe('/agents/helper'));
+    expect(view.queryByTestId('agent-provider-reason') === null).toBe(true);
+  });
+
+  test('is held on the page of one that waits, for its Worker and not for a provider', async () => {
+    standing = 'worker-not-paired';
+    await byHand();
+    const view = openPage('helper');
+    const setup = await view.findByTestId('agent-setup');
+    expect(setup.textContent).toContain(AGENT_SETUP_COPY.pair);
+    expect(view.queryByRole('link', { name: 'New chat' }) === null).toBe(true);
+    expect(view.queryByTestId('agent-provider-reason') === null).toBe(true);
+  });
+
+  test('is held on the page of an agent on none of them, for the provider', async () => {
+    await plain();
+    const view = openPage('plain');
+    await view.findByTestId('agent-provider-reason');
+    expect(view.queryByRole('link', { name: 'New chat' }) === null).toBe(true);
+  });
+
+  test('is offered in the list for the one on a Worker alone', async () => {
+    await byHand();
+    await plain();
+    landAt('/agents');
+    const view = render(QueryPage, {
+      props: { page: AgentList, client: createQueryClient() },
+    } as never);
+    await view.findByText('Plain');
+    const held = () =>
+      [...view.container.querySelectorAll('[id$="-new-chat-reason"]')].map(({ id }) => id);
+    await waitFor(() => expect(held()).toEqual(['plain-new-chat-reason']));
+  });
+
+  test('works by the rule every place that starts one reads, and so does a schedule', async () => {
+    await plain();
+    // Of the agents in files: the one in code is a script, which needs nothing.
+    const readiness = async () => {
+      const listed = await listAgents();
+      const agents = listed.filter(({ kind }) => kind === 'file');
+      return chatReadiness({ providers: [{ connected: false }], agents });
+    };
+    expect(await readiness()).toBe('needs-provider');
+    await byHand();
+    expect(await readiness()).toBe('ready');
+    const waiting = await loadModelAgents(['helper', 'plain']);
+    expect([...waiting]).toEqual(['plain']);
   });
 });

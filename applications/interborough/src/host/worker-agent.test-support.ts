@@ -148,7 +148,14 @@ export type Answered = {
  * The host, its provider, and a plugin named `shipper` whose agents a test writes. A `solo` host has
  * one person, who is asked for no sign-in and named `local`.
  */
-export async function agentWorld({ solo = false }: { readonly solo?: boolean } = {}) {
+export async function agentWorld({
+  solo = false,
+  providers = true,
+}: {
+  readonly solo?: boolean;
+  /** `false` for a host with no model provider, so with no key and nothing it could ask itself. */
+  readonly providers?: boolean;
+} = {}) {
   const me = solo ? 'local' : 'admin';
   const provider = startProvider();
   const content = await mkdtemp(join(tmpdir(), 'interborough-worker-agent-'));
@@ -188,8 +195,10 @@ export async function agentWorld({ solo = false }: { readonly solo?: boolean } =
         name: 'interborough',
         environment: { INTERBOROUGH_HOME: home },
       });
-      await bungalow.deploymentSecrets.write('openai-api-key', HOST_KEY);
-      await bungalow.deploymentSecrets.write('script-api-key', 'made-up');
+      if (providers) {
+        await bungalow.deploymentSecrets.write('openai-api-key', HOST_KEY);
+        await bungalow.deploymentSecrets.write('script-api-key', 'made-up');
+      }
       bungalow.close();
       await mkdir(join(home, 'agents'), { recursive: true });
       await mkdir(join(home, 'validators'), { recursive: true });
@@ -198,10 +207,8 @@ export async function agentWorld({ solo = false }: { readonly solo?: boolean } =
         JSON.stringify({ kind: 'match', description: 'ok', phrases: ['Four.'] }),
       );
       const baseURL = `http://127.0.0.1:${provider.server.port}/v1`;
-      await writeFile(
-        join(home, 'configuration.json'),
-        JSON.stringify({ plugins: { openai: { configuration: { baseURL } } } }),
-      );
+      const plugins = providers ? { openai: { configuration: { baseURL } } } : {};
+      await writeFile(join(home, 'configuration.json'), JSON.stringify({ plugins }));
     },
     host: {
       ...(solo ? {} : { sharedBrowserSignIn: people.options }),
@@ -210,9 +217,13 @@ export async function agentWorld({ solo = false }: { readonly solo?: boolean } =
         return new Response('ok');
       }) as unknown as typeof fetch,
       plugins: [
-        { descriptor: openai, source: 'package', location: '@lostgradient/plugin-openai' },
         { descriptor: shipper, source: 'package', location: '@fixture/shipper' },
-        { descriptor: script, source: 'package', location: '@fixture/script' },
+        ...(providers
+          ? ([
+              { descriptor: openai, source: 'package', location: '@lostgradient/plugin-openai' },
+              { descriptor: script, source: 'package', location: '@fixture/script' },
+            ] as const)
+          : []),
       ],
     },
   });

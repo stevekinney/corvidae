@@ -1216,6 +1216,9 @@ function listedAgentsOf(
         definitionRevision: readGenerationProfile(agent as never).revision,
         a2a: isOptedIntoA2A(overrides, listing, a2aAgents),
         media: mediaCapabilitiesOf(readGenerationProfile(agent as never).descriptors),
+        ...(readFileAgentBinding(agent)?.definition.worker === undefined
+          ? {}
+          : { worker: true as const }),
         ...toolsOf(readFileAgentBinding(agent)?.definition.tools),
         ...examplesOf(readFileAgentBinding(agent)?.definition.examples),
       },
