@@ -18,6 +18,10 @@ The panel is as tall as its rows up to about half the viewport, then the list sc
 <Citation sources={[{ label: 'Component metadata guide', url: '/docs/components' }]} />
 ```
 
+## Without a script
+
+The popover, and the sheet, open only once the page has hydrated: the panel holds a `<section>` and a list, which a browser would move out of the paragraph the marker sits in, so it is not in the server HTML, and the marker does nothing until then. A reader without a script cannot reach the sources through a `Citation`, so where they must, list them on the page as well, as ordinary links.
+
 ## Props
 
 <!-- generated:props:start -->

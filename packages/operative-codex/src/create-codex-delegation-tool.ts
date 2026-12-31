@@ -21,7 +21,7 @@ import {
   type ChildEventEmitter,
   type RunResult,
 } from '@lostgradient/operative';
-import { type PeerCallJournal, type PeerCallJournalKey } from '@lostgradient/operative/a2a';
+import type { PeerCallJournal, PeerCallJournalKey } from '@lostgradient/operative/a2a';
 import { createTool, type ToolContext } from 'armorer';
 import { Conversation } from 'conversationalist';
 import { z } from 'zod';

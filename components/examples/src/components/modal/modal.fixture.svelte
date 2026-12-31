@@ -53,6 +53,7 @@
       {#snippet footer()}
         {#if anchoredOverlay}
           <Popover
+            lazy
             bind:open={overlayOpen}
             triggerRef={overlayTriggerRef}
             placement="bottom"
@@ -95,6 +96,7 @@
       {#snippet footer()}
         {#if anchoredOverlay}
           <Popover
+            lazy
             bind:open={overlayOpen}
             triggerRef={overlayTriggerRef}
             placement="bottom"

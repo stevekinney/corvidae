@@ -41,6 +41,18 @@ export default packageSuiteConfiguration({
       use: { ...devices['Desktop Safari'] },
     },
     {
+      name: 'firefox-popover',
+      testMatch: '**/unhydrated-popover.playwright.ts',
+      grepInvert: /@chromium/u,
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit-popover',
+      testMatch: '**/unhydrated-popover.playwright.ts',
+      grepInvert: /@chromium/u,
+      use: { ...devices['Desktop Safari'] },
+    },
+    {
       name: 'firefox-speed-dial',
       testMatch: '**/unhydrated-speed-dial.playwright.ts',
       grepInvert: /design review captures/u,
@@ -50,6 +62,16 @@ export default packageSuiteConfiguration({
       name: 'webkit-speed-dial',
       testMatch: '**/unhydrated-speed-dial.playwright.ts',
       grepInvert: /design review captures/u,
+      use: { ...devices['Desktop Safari'] },
+    },
+    {
+      name: 'firefox-sign-in',
+      testMatch: '**/sign-in-typed-before-hydration.playwright.ts',
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit-sign-in',
+      testMatch: '**/sign-in-typed-before-hydration.playwright.ts',
       use: { ...devices['Desktop Safari'] },
     },
   ],

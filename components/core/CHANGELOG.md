@@ -2,6 +2,8 @@
 
 ## 0.45.0
 
+- Breaking: a `Popover` with a `trigger` snippet and without the new `lazy` prop keeps its panel in the server HTML, in a closed native popover, and no longer portals it: the panel stays where it is written, renders its content while closed, cannot sit in a paragraph, and docks to the bottom edge on a phone instead of opening a `Drawer`. `portalScopeClass` does not apply to it. Spread the snippet's new argument on the button (`{#snippet trigger(attributes)}`) and it opens on a page that is never hydrated. Pass `lazy` for the behavior of 0.44. `Citation` does, so its sources cannot be opened without a script.
+- A `CommandMenu` with a `left` or `right` placement is slid onto the screen before its height is capped, so near the top or bottom it keeps the height there is room for.
 - Breaking: `@lostgradient/markdown` replaces the `keepRawHtmlText` render option with `rawHtml`. `keepRawHtmlText: true` is now `rawHtml: 'words'`, and `rawHtml: 'drop'`, the default, is what leaving it out did. The new `rawHtml: 'source'` shows raw HTML as escaped text exactly as typed, comments, `<script>` and `<style>` included, and raw HTML doesn't set `hadUnsafeContent` under it. A piece that stands on its own is in a `<p class="cinder-raw-html">`, which `white-space: pre-wrap` keeps in lines. No HTML is rendered under any value.
 - `@lostgradient/editor`: one Escape in a `MarkdownField`, `MarkdownEditor` or Chat's composer now reaches a `Modal` or other dialog around it and closes it, when no completion list, menu or panel takes the press. `MarkdownEditor`'s link panel takes it also while the caret is back in the surface.
 - A `MarkdownField`'s edited value writes no `<br />` for an empty paragraph or an empty list item, leaves out empty quotes, and starts and ends with no newline. `MarkdownEditor`'s own value is unchanged.
@@ -36,6 +38,9 @@
 - A blank date `Input` is served with no `value` attribute, so a date half typed before hydration keeps its segments, in a `SchemaForm` and outside one. After Back a `SchemaForm` sends a duration whose unit was changed.
 - A `TagInput` that has focus as it hydrates keeps what was typed as a draft, where it made a tag of a half-typed word.
 - Focus shows on a `SegmentedControl`'s chosen disabled option and, in forced colors, on an unchosen one.
+- A `SignInForm` that mounts with an error puts focus on the field the error belongs to, the recovery code included, or on its alert when no field takes the error, at the code step too. A served form, with an error or without, takes focus as it hydrates only when nothing else on the page has it, the code step's field included. A form the running page adds always takes it, and an error given to a mounted form moves no focus. The alert has `tabindex="-1"`, in server HTML too.
+- A `SignInForm` given an error name outside its types draws no message, and one given such a purpose uses the words for signing in.
+- The READMEs of `SignInForm`, `PasskeyList` and `SessionList` name what the server checks: who an `id` belongs to, what a code was sent for, and which site and browser started a request.
 - `ApprovalCard`'s `noteDescription` sets the words under the note field in every layout. A host's `approval` facts in `Chat` accept it, and `decisionNoteCaption`.
 - With `labelsVisible`, a `KeyFacts` label and value read as one run of text, so a fact too long for its row continues from the row's edge instead of splitting into two columns. A fact with an icon is unchanged.
 - A `KeyFact` takes `monospace`, which sets its value in the code face.

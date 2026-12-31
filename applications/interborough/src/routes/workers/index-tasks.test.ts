@@ -335,6 +335,9 @@ describe('the open worker’s tasks', () => {
 
     view.unmount();
     await waitUntil(() => deleted.length === 2, { message: 'both clears to be sent on leaving' });
+    // Each clear outlives the page, so leaving again before its answer does not cut it off.
+    const clears = scripted.calls.filter((call) => call.init?.method === 'DELETE');
+    expect(clears.map((call) => call.init?.keepalive)).toEqual([true, true]);
   });
 
   test('Undo puts the tasks back and nothing is ever deleted', async () => {

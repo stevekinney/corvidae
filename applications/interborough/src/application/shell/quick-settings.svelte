@@ -49,6 +49,7 @@
 </script>
 
 <Popover
+  lazy
   bind:open
   placement="bottom-end"
   label={QUICK_SETTINGS_COPY.trigger}

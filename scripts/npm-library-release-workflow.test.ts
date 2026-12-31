@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
 
+import { releaseEntries } from './agent-library-release-entries.ts';
 import type { Runner } from './chef/process-runner.ts';
 import {
   prepareReleaseCheck,
@@ -136,6 +137,61 @@ test('releases Backchannel, its Svelte bindings, its MCP mount and the MCP issue
     ),
   ]) {
     for (const name of packages) expect(step?.run, name).toContain(name);
+  }
+});
+
+/** The names a step's `case "$PACKAGE"` branches on. */
+function caseNames(script: string | undefined): Set<string> {
+  const patterns = [...(script ?? '').matchAll(/^\s*([a-z][a-z0-9|-]*)\)/gm)];
+  return new Set(patterns.flatMap(([, names]) => names?.split('|') ?? []));
+}
+
+test('every package a release can name is checked, packed and tested by its own branch', () => {
+  const options = trigger.workflow_dispatch.inputs['package']?.options ?? [];
+  const step = (jobName: 'package' | 'test-package', script: string) =>
+    jobs[jobName].steps.find((candidate) => candidate.run?.includes(script))?.run;
+  const inputs = caseNames(jobs.package.steps.find(({ id }) => id === 'inputs')?.run);
+  const packed = caseNames(step('package', 'pack-agent-library-release'));
+  const tested = caseNames(step('test-package', 'verify-agent-library-release'));
+
+  // A `case` with no branch for a package does nothing and succeeds.
+  expect(options.filter((name) => !inputs.has(name) || !packed.has(name))).toEqual([]);
+  const libraries = Object.keys(releaseEntries);
+  expect(libraries.filter((name) => !options.includes(name) || !tested.has(name))).toEqual([]);
+});
+
+test('a package with nothing to import has its own check after publishing', async () => {
+  const smoke = jobs.verify.steps.find((step) => step.run?.includes('registry-smoke-specifier'));
+  const options = trigger.workflow_dispatch.inputs['package']?.options ?? [];
+  const commands: string[] = [];
+  for await (const path of new Bun.Glob('applications/*/package.json').scan(
+    new URL('..', import.meta.url).pathname,
+  )) {
+    const manifest = z
+      .object({ name: z.string(), exports: z.unknown().optional() })
+      .parse(await Bun.file(new URL(`../${path}`, import.meta.url)).json());
+    const released = options.includes(manifest.name.replace('@lostgradient/', ''));
+    if (released && manifest.exports === undefined) commands.push(manifest.name);
+  }
+  expect(commands).not.toBeEmpty();
+  for (const name of commands) expect(smoke?.run).toContain(`"$NPM_NAME" == '${name}'`);
+});
+
+test('every dependency version the packer reads is an input the workflow passes to it', async () => {
+  const source = await Bun.file(new URL('pack-agent-library-release.ts', import.meta.url)).text();
+  const flags = [...source.matchAll(/^ {4}'([a-z0-9-]+-version)': \{ type/gm)].map(
+    ([, flag]) => flag ?? '',
+  );
+  const command = jobs.package.steps
+    .find((candidate) => candidate.run?.includes('pack-agent-library-release'))
+    ?.run?.split('\n')
+    .find((line) => line.includes('pack-agent-library-release'));
+  expect(flags.length).toBeGreaterThan(0);
+  for (const flag of flags) {
+    const variable = flag.toUpperCase().replaceAll('-', '_');
+    expect(command).toContain(`--${flag} "$${variable}"`);
+    expect(jobs.package.env?.[variable]).toBe(`\${{ inputs.${flag} }}`);
+    expect(Object.hasOwn(trigger.workflow_dispatch.inputs, flag), flag).toBe(true);
   }
 });
 

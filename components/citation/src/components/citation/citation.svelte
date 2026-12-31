@@ -197,6 +197,7 @@
       >
         {@render sourceList()}
       </section>{/if}{:else}<Popover
+      lazy
       bind:open
       {label}
       triggerRef={markerElement}

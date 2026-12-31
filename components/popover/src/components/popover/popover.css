@@ -208,6 +208,374 @@
     display: contents;
   }
 
+  /* The served panel (COR-3698)
+   * ----------------------------------------
+   *
+   * A popover with a button of its own has its panel in the server HTML as a native popover, which
+   * stays where it is in the page and opens in the top layer. `:where` leaves the docked sheet's
+   * insets, which are stronger, alone. */
+  .cinder-popover:where([popover]) {
+    inset: auto;
+    margin: 0;
+  }
+
+  /* The list's flex column above would otherwise show a closed one. So would a caller's own
+     `display`, in no layer, which only `!important` outranks. */
+  .cinder-popover[popover]:not(:popover-open) {
+    display: none !important;
+  }
+
+  /* A browser with no popovers ignores the attribute, so the panel is hidden until a script draws
+     it the old way. A rule of its own: there the selector above is dropped whole. */
+  @supports not selector(:popover-open) {
+    .cinder-popover[popover] {
+      display: none !important;
+    }
+  }
+
+  /* A panel taller than its room scrolls. An arrow hangs outside the box, so a panel that draws one
+     cannot clip. */
+  .cinder-popover[popover]:not([data-cinder-arrow]) {
+    overflow-y: auto;
+    /* Firefox does not scroll to a Tabbed-to control that is mostly in view. */
+    scroll-padding-block: var(--cinder-space-6);
+  }
+
+  /* A WebKit press on a glyph inside the trigger leaves Tab starting from the glyph, which skips the
+     open panel. The press goes to the button instead; a child that needs it can ask for it back. */
+  :where(.cinder-popover__trigger[data-cinder-served] button > *) {
+    pointer-events: none;
+  }
+
+  /* With no script nothing sets `aria-expanded`, so the open panel itself tints its button, as the
+     rule above does: the one that spread the snippet's argument, however it is wrapped. Not that
+     of a closed popover inside the same trigger; an open one tints its own. A rule of its own,
+     since a browser without `:popover-open` drops a whole selector list that names it. */
+  .cinder-popover__trigger[data-cinder-served]:has(
+      + .cinder-popover:popover-open:not([data-cinder-closing])
+    )
+    [data-cinder-popover-opener]:not(
+      :where(
+        .cinder-popover__trigger:has(+ .cinder-popover:popover-open)
+          .cinder-popover__trigger:not(:has(+ .cinder-popover:popover-open))
+          *
+      )
+    ) {
+    background-image: linear-gradient(
+      color-mix(in oklch, currentColor, transparent 88%),
+      color-mix(in oklch, currentColor, transparent 88%)
+    );
+  }
+
+  /* A capped panel fades where more is below, since a scrollbar may be hidden. The fade's own
+     `position: relative` would take the panel out of the top layer's placing. */
+  .cinder-popover.cinder-_scroll-fade {
+    --_cinder-scroll-fade-color: var(--cinder-surface-raised);
+    --_cinder-scroll-fade-end-padding: var(--cinder-space-3);
+    position: fixed;
+  }
+
+  .cinder-popover[popover].cinder-_scroll-fade {
+    scroll-padding-block-end: calc(var(--cinder-space-6) + var(--cinder-space-3));
+  }
+
+  /* A long sheet keeps its title and Close button in view: a served panel scrolls as a whole. The
+     Close button takes no height in the flow and is drawn back into the sheet's corner. */
+  .cinder-popover[popover] > .cinder-popover__sheet-close {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 11;
+    margin-inline: auto calc(var(--cinder-space-1) - var(--cinder-space-3));
+    margin-block-end: calc(-1 * var(--_cinder-popover-close-size));
+    translate: 0 calc(var(--cinder-space-1) - var(--cinder-space-3));
+  }
+
+  :where(.cinder-popover[popover]) > .cinder-popover__sheet-close {
+    background: var(--cinder-surface-raised);
+  }
+
+  /* With no title the panel pads its start by the button's height. */
+  .cinder-popover[popover]:not(:has(> .cinder-popover__sheet-title))
+    > .cinder-popover__sheet-close {
+    translate: 0 calc(-1 * var(--_cinder-popover-close-size));
+  }
+
+  .cinder-popover[popover] > .cinder-popover__sheet-title {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 10;
+    background: var(--cinder-surface-raised);
+  }
+
+  /* What scrolls past the panel's padding goes under this too. A box, not a shadow, which forced
+     colors removes. */
+  .cinder-popover[popover] > .cinder-popover__sheet-title::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--cinder-space-3)) 0 100%;
+    background: var(--cinder-surface-raised);
+  }
+
+  /* A title that would take more than half its sheet scrolls with the content. */
+  .cinder-popover[popover][data-cinder-title-scrolls] > .cinder-popover__sheet-title {
+    position: relative;
+  }
+
+  /* Room above a focused control for the title: what the script measured, and before it enough for
+     two lines of title. */
+  .cinder-popover[popover][data-cinder-sheet='docked'] {
+    scroll-padding-block-start: var(
+      --_cinder-popover-title-cover,
+      calc(
+        var(--cinder-space-3) + 2 * var(--cinder-leading-snug) * var(--cinder-text-sm) +
+          var(--cinder-space-2)
+      )
+    );
+  }
+
+  .cinder-popover[popover][data-cinder-sheet='docked'] > .cinder-popover__sheet-close {
+    display: flex;
+  }
+
+  /* The docked sheet's title and Close button are in the server's HTML, and only a docked sheet
+     shows them. */
+  .cinder-popover[data-cinder-served]
+    > :is(.cinder-popover__sheet-close, .cinder-popover__sheet-title) {
+    display: none;
+  }
+
+  /* Until a script takes a served panel over, nothing measures its trigger, so the stylesheet places
+     it. The trigger's wrapper draws no box, so the button inside it is the anchor. */
+  /* Where the engine has `position-anchor: none` (Chrome 144, Firefox 147, Safari 27), the button
+     that opens a popover is its anchor, however it is wrapped, and keeps any `anchor-name` of the
+     caller's. */
+  @supports (position-anchor: none) {
+    .cinder-popover[popover][data-cinder-served] {
+      position-anchor: auto;
+    }
+  }
+
+  /* An older one may not make the opening button the anchor, so the first button in the trigger is
+     named, over an `anchor-name` of the caller's own, while the stylesheet places the panel. */
+  @supports not (position-anchor: none) {
+    .cinder-popover[popover][data-cinder-served] {
+      position-anchor: var(--_cinder-popover-anchor);
+    }
+
+    /* First in tree order: nothing before it, or before a box around it, is or holds a button. */
+    .cinder-popover__trigger[data-cinder-anchor]
+      :is(button, input):not(
+        .cinder-popover__trigger :is(button, input, :has(button, input)) ~ *,
+        .cinder-popover__trigger :is(button, input, :has(button, input)) ~ * *
+      ) {
+      anchor-name: var(--_cinder-popover-anchor) !important;
+    }
+  }
+
+  .cinder-popover[popover][data-cinder-served] {
+    /* No script draws the arrow's offset. */
+    overflow-y: auto;
+    /* One side of the trigger always holds this much, wherever the trigger is. */
+    max-block-size: min(28rem, calc(50vh - 2rem));
+  }
+
+  .cinder-popover[popover][data-cinder-served] > .cinder-popover__arrow {
+    display: none;
+  }
+
+  @supports (anchor-name: --x) and (position-anchor: --x) and (position-area: top) {
+    .cinder-popover[popover][data-cinder-served] {
+      /* The side asked for, then the others, and at last centred on the trigger and slid back onto
+         the screen. Position areas stand in the list because Bun's CSS parser refuses
+         `@position-try`. */
+      position-try-fallbacks:
+        flip-block,
+        flip-inline,
+        flip-block flip-inline,
+        bottom span-all,
+        top span-all;
+    }
+
+    .cinder-popover[popover][data-cinder-served]:is(
+        [data-cinder-placement^='top'],
+        [data-cinder-placement^='bottom']
+      ) {
+      margin-block: var(--_cinder-popover-offset);
+    }
+
+    .cinder-popover[popover][data-cinder-served]:is(
+        [data-cinder-placement^='left'],
+        [data-cinder-placement^='right']
+      ) {
+      margin-inline: var(--_cinder-popover-offset);
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='top'] {
+      position-area: top;
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='bottom'] {
+      position-area: bottom;
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='left'] {
+      position-area: left;
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='right'] {
+      position-area: right;
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='left-start'] {
+      position-area: left span-bottom;
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='left-end'] {
+      position-area: left span-top;
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='right-start'] {
+      position-area: right span-bottom;
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='right-end'] {
+      position-area: right span-top;
+    }
+
+    /* `start` and `end` follow the panel's direction, as the script's placements do. */
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='top-start'] {
+      position-area: top span-right;
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='top-end'] {
+      position-area: top span-left;
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='bottom-start'] {
+      position-area: bottom span-right;
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='bottom-end'] {
+      position-area: bottom span-left;
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='top-start']:where(
+        :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ) {
+      position-area: top span-left;
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='top-end']:where(
+        :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ) {
+      position-area: top span-right;
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='bottom-start']:where(
+        :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ) {
+      position-area: bottom span-left;
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-placement='bottom-end']:where(
+        :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ) {
+      position-area: bottom span-right;
+    }
+
+    .cinder-popover[popover][data-cinder-served][data-cinder-width='match-anchor'] {
+      inline-size: anchor-size(width);
+      min-inline-size: anchor-size(width);
+    }
+  }
+
+  .cinder-popover[popover][data-cinder-served][data-cinder-width='menu'] {
+    min-inline-size: min(12rem, calc(100vw - var(--cinder-space-4)));
+    max-inline-size: min(24rem, calc(100vw - var(--cinder-space-4)));
+  }
+
+  /* With popovers and no anchor positioning, the panel sits where the browser puts a popover, in
+     the middle of the screen. */
+  @supports not ((anchor-name: --x) and (position-anchor: --x) and (position-area: top)) {
+    .cinder-popover[popover][data-cinder-served] {
+      inset: 0;
+      margin: auto;
+      block-size: fit-content;
+    }
+  }
+
+  /* A phone's sheet, docked before any script at the default `sheetBelow`, which is the only width
+     the stylesheet knows. It draws what the script's docked sheet does. */
+  @media (width < 640px) {
+    /* A phone has little room beside a trigger, and a panel that fell back below it would keep its
+       side margin and touch it. So a side placement goes below or above, clear of the screen's
+       edges. */
+    @supports (anchor-name: --x) and (position-anchor: --x) and (position-area: top) {
+      .cinder-popover[popover][data-cinder-served]:is(
+          [data-cinder-placement^='left'],
+          [data-cinder-placement^='right']
+        ) {
+        position-area: bottom;
+        position-try-fallbacks:
+          flip-block,
+          bottom span-all,
+          top span-all;
+        margin: var(--_cinder-popover-offset) var(--cinder-space-2);
+      }
+    }
+
+    .cinder-popover.cinder-popover[popover][data-cinder-served-sheet] {
+      --_cinder-popover-close-size: 2.25rem;
+      position: fixed;
+      position-area: none;
+      position-try-fallbacks: none;
+      inset: auto 0 0;
+      inline-size: 100%;
+      min-inline-size: 0;
+      max-inline-size: none;
+      margin: 0;
+      max-block-size: max(min(16rem, 100dvh), 90dvh);
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding-block-end: max(var(--cinder-space-3), env(safe-area-inset-bottom));
+      border-width: var(--cinder-border-width) 0 0;
+      border-block-start-color: var(--cinder-border-strong);
+      border-radius: var(--cinder-radius-lg) var(--cinder-radius-lg) 0 0;
+      box-shadow: 0 -0.5rem 1.5rem -0.25rem color-mix(in oklch, black, transparent 80%);
+    }
+
+    .cinder-popover[popover][data-cinder-served-sheet] {
+      scroll-padding-block-start: var(
+        --_cinder-popover-title-cover,
+        calc(
+          var(--cinder-space-3) + 2 * var(--cinder-leading-snug) * var(--cinder-text-sm) +
+            var(--cinder-space-2)
+        )
+      );
+    }
+
+    .cinder-popover[data-cinder-served-sheet] > .cinder-popover__sheet-close {
+      display: flex;
+    }
+
+    .cinder-popover[data-cinder-served-sheet] > .cinder-popover__sheet-title {
+      display: flex;
+      align-items: center;
+      min-block-size: var(--cinder-space-8);
+      padding-inline-end: calc(var(--_cinder-popover-close-size) + var(--cinder-space-1));
+    }
+
+    .cinder-popover[data-cinder-served-sheet]:not(:has(> .cinder-popover__sheet-title)) {
+      padding-block-start: calc(var(--_cinder-popover-close-size) + var(--cinder-space-1));
+    }
+
+    @media (forced-colors: active) {
+      .cinder-popover.cinder-popover[popover][data-cinder-served-sheet] {
+        box-shadow: none;
+      }
+    }
+  }
+
   .cinder-popover__arrow {
     position: absolute;
     pointer-events: none;

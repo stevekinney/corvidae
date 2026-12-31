@@ -10,7 +10,10 @@ import { verifyInstalledBureauSdk } from '../packages/bureau-sdk/scripts/verify-
 import { verifyInstalledCredentials } from '../packages/credentials/scripts/verify-installed.ts';
 import { verifyInstalledModelConnections } from '../packages/model-connections/scripts/verify-installed.ts';
 import { verifyInstalledAnthropic } from '../packages/operative-anthropic/scripts/verify-installed.ts';
+import { verifyInstalledCodex } from '../packages/operative-codex/scripts/verify-installed.ts';
+import { verifyInstalledGemini } from '../packages/operative-gemini/scripts/verify-installed.ts';
 import { verifyInstalledOperative } from '../packages/operative/scripts/verify-installed.ts';
+import { verifyInstalledWorkerHost } from '../packages/worker-host/scripts/verify-installed.ts';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import { withWorker } from '../testing/workerd/src/index.ts';
 import {
@@ -56,6 +59,8 @@ const library = z
     'model-connections',
     'operative',
     'operative-anthropic',
+    'operative-codex',
+    'operative-gemini',
     'operative-openai',
     'operative-openrouter',
     'storage',
@@ -64,6 +69,7 @@ const library = z
     'storage-postgres',
     'velveteen',
     'web-push',
+    'worker-host',
     'workerd-testing',
   ])
   .parse(positionals[0]);
@@ -637,6 +643,8 @@ try {
   if (
     library === 'operative' ||
     library === 'operative-anthropic' ||
+    library === 'operative-codex' ||
+    library === 'operative-gemini' ||
     library === 'operative-openai' ||
     library === 'operative-openrouter'
   ) {
@@ -1543,6 +1551,13 @@ try {
     await reportRemovedEntryPoints(consumer, packageName, installed.exports);
   } else if (library === 'operative-anthropic') {
     await verifyInstalledAnthropic(consumer);
+  } else if (library === 'operative-gemini') {
+    await verifyInstalledGemini(consumer);
+  } else if (library === 'operative-codex') {
+    await assertSingleInstalledCopy(consumer, '@lostgradient/codex-app-server');
+    await verifyInstalledCodex(consumer);
+  } else if (library === 'worker-host') {
+    await verifyInstalledWorkerHost(consumer);
   } else if (library === 'operative') {
     await verifyInstalledOperative(consumer, specifiers);
   } else if (library === 'chatgpt-sign-in') {
@@ -2053,9 +2068,12 @@ try {
     library === 'conversationalist' ||
     library === 'operative' ||
     library === 'operative-anthropic' ||
+    library === 'operative-codex' ||
+    library === 'operative-gemini' ||
     library === 'operative-openai' ||
     library === 'operative-openrouter' ||
     library === 'web-push' ||
+    library === 'worker-host' ||
     library === 'billing'
   ) {
     await typeCheckEntryPoints(consumer, packageName);
