@@ -95,7 +95,7 @@ describe('a schedule’s fire into an archived context', () => {
       });
       // A fire that comes due all the same is refused before it asks the model.
       const due = await bureau.durableEngine()!.triggerSchedule(schedule!.id);
-      const refused = await terminalOf(bureau, 'workflowId' in due ? due.workflowId! : '');
+      const refused = await terminalOf(bureau, 'workflowId' in due ? due.workflowId : '');
       expect(refused.status).not.toBe('completed');
       expect(JSON.stringify(refused)).toContain('context-archived');
       expect(generations).toBe(1);

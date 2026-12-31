@@ -318,7 +318,10 @@ export function describeDeletedChatsOn(name: string, openStore: () => Storage): 
         await host.bureau.contexts.archive(CHAT);
         await host.heldRevisionOf(id);
         const engine = host.bureau.durableEngine()!;
-        const holds = async () => (await keysOf(storage)).filter((key) => key.startsWith(HOLD));
+        const holds = async () => {
+          const keys = await keysOf(storage);
+          return keys.filter((key) => key.startsWith(HOLD));
+        };
         return { ...host, id, engine, storage, holds };
       }
 
