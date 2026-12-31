@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3690",
+  "branch": "steve/cor-3690-hook-starter",
+  "checkedAt": "96a39ce0002ffd330410ee2b5ab27764519486ca",
+  "briefVersion": "8eeada412bbc",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/run-starter.test.ts, \"belongs to the key who wrote ..., also after a restart\": a hook on the end of a person's run, a hook on a schedule's missed runs, a file's own schedule, a file's plugin trigger"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/run-starter.test.ts, \"belongs to the ... when ... by the ... sets off a file a key wrote\" (a start, a signal, a schedule's run now), \"belongs to the ... who retries a person's run of a file a key wrote\", \"belongs to the ... who sends the delivery of a hook a key wrote again\""
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/run-starter.test.ts, the tables HOOK_WRITES (11 rows) and FILE_WRITES (13 rows): \"belongs to ... after ..., for a person's hook\" and \"..., for a person's file\""
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/run-starter.test.ts, \"belongs to ... for a hook the ... wrote and a run ... began\": six rows of writer and event run"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/hooks/hooks-chain.test.ts, \"is as when the delivery was queued, for a person's hook that a key edits before the next try\" and \"... for a key's hook that a person edits before the next try\""
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/run-starter.test.ts, \"when who wrote it\": cannot be saved with a hook, cannot be read from a hook, cannot be saved with a file the key or the administrator saves, cannot be read for a file's plugin trigger and its schedule, cannot be saved with a run of a file's schedule"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/run-starter.test.ts, \"is told by no answer about a hook or a file\": the property paths of the hook, delivery, workflow and revision reads and of the file's text, compared between a person's and a key's"
+    }
+  ]
+}
