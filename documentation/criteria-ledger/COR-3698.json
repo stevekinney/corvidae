@@ -1,39 +1,39 @@
 {
   "issue": "COR-3698",
   "branch": "steve/cor-3698-popover-served",
-  "checkedAt": "23bb4f29e63bf6466cff101e68ff9d2a64cd494a",
+  "checkedAt": "a09ffd325a",
   "briefVersion": "d489ad7aad95",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "unhydrated-popover.playwright.ts, 243 passed in Chromium, Firefox and WebKit at c6dfee7ad3; its JavaScript-off cases fail with the Popover sources of 2f5895898e."
+      "evidence": "unhydrated-popover.playwright.ts, 146 passed in Chromium, Firefox and WebKit at da8c640541; its JavaScript-off cases fail with the Popover sources of 2f5895898e."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "Same spec, 'each panel opens where it belongs' at 320 and 1280, ltr and rtl, the docked Close and last-link cases, passed at c6dfee7ad3."
+      "evidence": "Same spec, 'each panel opens where it belongs' at 320 and 1280, ltr and rtl, the docked Close and last-link cases, passed at da8c640541."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "Same spec, hydration cases 'moves nothing on a closed page' and 'keeps an open ... where and as it was' at 320 and 1280, passed at c6dfee7ad3."
+      "evidence": "Same spec, hydration cases 'moves nothing on a closed page' and 'keeps an open ... where and as it was' at 320 and 1280, passed at da8c640541."
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "Same spec's after-mount, Modal, two-popover, closeOnEscape and outsideClickIgnoreRefs cases, passed at c6dfee7ad3."
+      "evidence": "Same spec's after-mount, Modal, two-popover, closeOnEscape, outsideClickIgnoreRefs and review-findings cases, passed at da8c640541."
     },
     {
       "id": "AC5",
-      "status": "needs-decision",
-      "evidence": "lazy and trigger-less cases pass and popover.test.ts has no edited test; lazy added to four browser fixtures that assert the portal, Drawer or absent panel; overlay-exit-transition and overlay-reduced-motion-exit now assert hidden, not removed."
+      "status": "met-on-branch",
+      "evidence": "lazy and trigger-less cases pass; lazy added to four browser fixtures that assert the portal, Drawer or absent panel; the two specs on popover/basic assert hidden (accepted by the coordinator, review correction 1)."
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "Spec cases without showPopover and without CSS anchoring passed at c6dfee7ad3; popover.test.ts 'hides the panel where :popover-open is not supported'."
+      "evidence": "Spec cases without showPopover and without CSS anchoring passed at da8c640541; popover.test.ts 'hides the panel where :popover-open is not supported'."
     },
     {
       "id": "AC7",
