@@ -157,6 +157,25 @@ describe('mouse drag-to-scroll', () => {
     expect(changes).toEqual([]);
   });
 
+  test('a move taken back before it shows leaves the row to the page', async () => {
+    const { container, rerender } = render(Carousel, { slides, activeIndex: 0 });
+    const viewport = requiredInstance(
+      container.querySelector('.cinder-carousel__viewport'),
+      HTMLElement,
+    );
+    layOut(viewport);
+    const asked = jest.fn();
+    viewport.scrollTo = asked;
+
+    await rerender({ slides, activeIndex: 1 });
+    await rerender({ slides, activeIndex: 0 });
+    // The scroll that calls the move off is heard like a person's, and its end may come much later.
+    viewport.dispatchEvent(new window.Event('scroll'));
+    await rerender({ slides, activeIndex: 2 });
+
+    expect(asked).toHaveBeenLastCalledWith(expect.objectContaining({ left: 600 }));
+  });
+
   test('a slide out of view has no say in the height during a drag or its glide', async () => {
     const { container } = render(Carousel, { slides, activeIndex: 1 });
     const viewport = requiredInstance(
