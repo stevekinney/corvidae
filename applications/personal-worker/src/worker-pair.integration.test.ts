@@ -490,7 +490,8 @@ const terminal = await outcomeOf(async () => {
 
 type Terminal = {
   readonly screen: () => string;
-  readonly write: (text: string) => void;
+  /** Types `text`, and settles once the terminal has it: a write alone only queues it. */
+  readonly write: (text: string) => Promise<void>;
   /** Waits for `prompt`, or for the command to end, which then fails on the screen it left. */
   readonly shows: (prompt: string) => Promise<void>;
   /** Signals the command itself, not the shell around it. */
@@ -507,6 +508,7 @@ async function driveTerminal(
   drive: (terminal: Terminal) => Promise<void>,
 ): Promise<string> {
   let screen = '';
+  let typed = Promise.withResolvers<void>();
   const child = spawnWithHangGuard(
     [
       '/bin/sh',
@@ -530,12 +532,17 @@ async function driveTerminal(
         data: (_terminal, data) => {
           screen += Buffer.from(data).toString();
         },
+        drain: () => typed.resolve(),
       },
     },
   );
   await drive({
     screen: () => screen,
-    write: (text) => child.terminal!.write(text),
+    write(text) {
+      typed = Promise.withResolvers<void>();
+      child.terminal!.write(text);
+      return typed.promise;
+    },
     async shows(prompt) {
       await waitUntil(() => screen.includes(prompt) || child.exitCode !== null, {
         message: prompt,
@@ -563,12 +570,12 @@ const typedAhead = await outcomeOf(async () => {
         source === 'prompt'
           ? await driveTerminal(world, [], async (terminal) => {
               await terminal.shows('Pairing code: ');
-              terminal.write(`${code}\r`);
+              await terminal.write(`${code}\r`);
               await held.entered;
-              terminal.write(`yes\r${code}\r`);
+              await terminal.write(`yes\r${code}\r`);
               held.release();
               await terminal.shows('Type yes to pair: ');
-              terminal.write('no\r');
+              await terminal.write('no\r');
             })
           : await onDescriptor(world, file, held);
       expect(screen).toContain('exit=3');
@@ -589,6 +596,7 @@ async function onDescriptor(
   held: ReturnType<World['controller']['hold']>,
 ): Promise<string> {
   let screen = '';
+  const typedAhead = Promise.withResolvers<void>();
   const child = spawnWithHangGuard(
     [
       '/bin/sh',
@@ -613,11 +621,14 @@ async function onDescriptor(
         data: (_terminal, data) => {
           screen += Buffer.from(data).toString();
         },
+        drain: () => typedAhead.resolve(),
       },
     },
   );
   await held.entered;
   child.terminal!.write('yes\r');
+  // `write` only queues the text. Released before the terminal has it, the question could come first.
+  await typedAhead.promise;
   held.release();
   await waitUntil(() => screen.includes('Type yes to pair: ') || child.exitCode !== null, {
     message: 'the confirmation',
@@ -643,9 +654,9 @@ const signalled = await outcomeOf(async () => {
     const held = world.controller.hold('start');
     const between = await driveTerminal(world, [], async (terminal) => {
       await terminal.shows('Pairing code: ');
-      terminal.write(`${world.controller.issue('pair')}\r`);
+      await terminal.write(`${world.controller.issue('pair')}\r`);
       await held.entered;
-      terminal.write('\u0003');
+      await terminal.write('\u0003');
     });
     held.release();
     expect(between).toContain('exit=130');
