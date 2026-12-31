@@ -780,6 +780,15 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
         await page.keyboard.press('Escape');
         await expect(panel(page, label)).toBeHidden();
       }
+      // Once mounted the outer panel stays open when the nested one opens: each tints its own.
+      if (state === 'served') return;
+      for (const name of ['Account', 'Nested']) await trigger(page, name).click();
+      await expect(panel(page, 'Grouped')).toBeVisible();
+      await expect(panel(page, 'Nested')).toBeVisible();
+      await page.mouse.move(0, 0);
+      await settle(page);
+      for (const name of ['Account', 'Nested']) expect(await tint(name), name).not.toBe('none');
+      expect(await tint('Options')).toBe('none');
     });
   }
 
