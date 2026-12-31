@@ -1,9 +1,9 @@
 {
   "issue": "COR-3701",
   "branch": "steve/cor-3701-carousel-drag",
-  "checkedAt": "d5340f15a1d2431124d1ecdedf722317c11ce9b0",
+  "checkedAt": "77fc330337da925049fba1bc5a0cdebc1105d6aa",
   "briefVersion": "6cbfdbe31807",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
@@ -18,12 +18,12 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/carousel-drag.playwright.ts, \"a press while the row moves by itself\": mouse, mouse drag, touch, pen, a finger the browser takes, a real finger that pans (Chromium only), Home, Next, a page button, the opposite arrow key, a button in the slide a drag is gliding to, and mouse, touch and pen during that glide"
+      "evidence": "components/core/browser/tests/carousel-drag.playwright.ts, \"a press while the row moves by itself\": mouse, mouse drag, touch, pen, a finger the browser takes, a real finger that pans (Chromium only), Home, Next, a page button, the opposite arrow key, a button in the slide a drag is gliding to, and mouse, touch and pen during that glide; \"a slide the page chooses\", during a drag, during a held press and taken back; carousel-mouse-drag-to-scroll.test.ts, \"a move taken back before it shows leaves the row to the page\""
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/carousel-drag.playwright.ts, the table reads what is drawn and the row's height on every frame, and \"no row changes its height as the script takes over\" in four windows and at four row widths beside the limits"
+      "evidence": "components/core/browser/tests/carousel-drag.playwright.ts, the table reads what is drawn and the row's height on every frame, and \"no row changes its height as the script takes over\" in four windows and at seven row widths at the limits; with a custom gap a row near a limit still changes its height once as the script arrives, which waits for a decision"
     },
     {
       "id": "AC5",
