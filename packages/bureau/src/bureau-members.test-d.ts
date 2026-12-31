@@ -126,6 +126,7 @@ export type InternalsMembers = AssertNever<
     | 'auditTrail'
     | 'abortingTasks'
     | 'whenTaskRecorded'
+    | 'saveEndedRunRows'
     | 'taskRegistry'
     | 'workflowRevisionSteps'
     | 'diagnostics',
