@@ -405,7 +405,8 @@ describe('the line of a run that stopped, once newer messages are sent', () => {
   test('stays off when another tab’s retry failed too, which only the newer line says', async () => {
     const { open } = bureau([QUESTION], 'fails', 'answers', 'answers');
     const session = await open();
-    await (await open()).retryTurn();
+    const other = await open();
+    await other.retryTurn();
     expect(await session.refresh()).toBe(true);
     expect(lines(session)).toEqual(['stopped:run-2']);
 
