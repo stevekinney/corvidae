@@ -150,7 +150,7 @@ export function fitSpeedDial(options: {
 }): { direction: SpeedDialDirection; style: string } {
   const { panel, trigger, layer, requested, held, offset } = options;
   const spent = offset + EDGE;
-  const { direction, floor, room } = measureUncapped(panel, () => {
+  const { direction, cap } = measureUncapped(panel, () => {
     // Read with the list out of the layer's own box. In it, a long list gives a dialog scrollbars,
     // which move the trigger, so the room would depend on the side chosen from it.
     const around = trigger.getBoundingClientRect();
@@ -179,9 +179,8 @@ export function fitSpeedDial(options: {
     if (held !== null && isRow(held) && room[held] >= floorOn(held)) {
       if (shown(side) < 2 * shown(held)) side = held;
     }
-    return { direction: side, floor: floorOn(side), room };
+    // Never less than one action, where neither side holds that much.
+    return { direction: side, cap: Math.max(room[side], floorOn(side)) };
   });
-  // Never less than one action, where neither side holds that much.
-  const cap = Math.max(room[direction], floor);
   return { direction, style: `${isRow(direction) ? ROOM_INLINE : ROOM_BLOCK}: ${cap}px;` };
 }
