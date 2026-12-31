@@ -5,6 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  agentNeedsProvider,
   CHAT_READINESS_PATHS,
   chatReadiness,
   FIRST_RUN_ASSISTANT_KEY,
@@ -72,6 +73,14 @@ describe('whether a chat can work', () => {
     expect(chatReadiness({ providers: [], agents: [{ ...scripted, visibility: 'hidden' }] })).toBe(
       'needs-provider',
     );
+  });
+
+  test('is ready with an agent on a paired Worker, which needs no provider here', () => {
+    const onWorker = { ...modelAgent, worker: true as const };
+    expect(chatReadiness({ providers: [], agents: [onWorker] })).toBe('ready');
+    expect(chatReadiness({ providers: unconnected, agents: [modelAgent, onWorker] })).toBe('ready');
+    expect([agentNeedsProvider(onWorker), agentNeedsProvider(modelAgent)]).toEqual([false, true]);
+    expect(agentNeedsProvider(scripted)).toBe(false);
   });
 
   test('reads its provider step by the checklist’s own rule', () => {

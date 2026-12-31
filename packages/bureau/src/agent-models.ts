@@ -24,6 +24,13 @@ import type { Principal } from '@lostgradient/backchannel';
 import { type BackendDescriptor, readGenerationProfile } from '@lostgradient/operative';
 
 import type { AgentFileProblem } from './agent-file';
+import {
+  type AgentFileWorker,
+  WORKER_PROVIDER,
+  workerChoiceOf,
+  workerDescriptorOf,
+  workerRowOf,
+} from './agent-file-worker';
 import { usdPricingOfRow } from './file-agent-cost-budget';
 import { isOfferedCatalogRow } from './models/create-models';
 import { type BureauModelPolicyOptions, modelPolicyDenialOf } from './model-policy';
@@ -116,9 +123,15 @@ function distinct(choices: readonly AgentModelChoice[]): AgentModelChoice[] {
 
 /**
  * Whether a catalog row is withheld from the caller being answered. The host decides, per caller
- * (`BureauHandlerOptions.hiddenModels`); a withheld row is answered as a row the catalog lacks.
+ * (`BureauHandlerOptions.hiddenModels`); a withheld row is answered as a row the catalog lacks. The
+ * row of an agent on a paired Worker says which Worker (COR-3670), and a withheld one is answered as
+ * a Worker nobody paired.
  */
-export type HiddenModel = (row: { readonly provider: string; readonly model: string }) => boolean;
+export type HiddenModel = (row: {
+  readonly provider: string;
+  readonly model: string;
+  readonly worker?: AgentFileWorker | undefined;
+}) => boolean;
 
 /**
  * The rows a caller's own write is judged against: the catalog without what `hides` withholds, so a
@@ -154,9 +167,11 @@ function withheldChoice(row: { readonly provider: string; readonly model: string
 function ownModel(
   agent: object,
   descriptors: readonly BackendDescriptor[],
-): { readonly provider: string; readonly model: string } | null {
+): Parameters<HiddenModel>[0] | null {
   const binding = readFileAgentBinding(agent);
   if (binding === undefined) return describeAgentModels(agent, descriptors).default;
+  const choice = workerChoiceOf(binding.definition);
+  if (choice !== undefined) return workerRowOf(choice);
   const [provider = '', ...model] = binding.definition.model.split('/');
   return { provider, model: model.join('/') };
 }
@@ -214,6 +229,14 @@ export function describeAgentModels(
   includeUnavailable = false,
 ): AgentModels {
   const binding = readFileAgentBinding(agent);
+  const worker = binding === undefined ? undefined : workerChoiceOf(binding.definition);
+  if (worker !== undefined) {
+    const only = {
+      ...choiceOf(workerDescriptorOf(worker), policy),
+      displayName: worker.model,
+    };
+    return { kind: 'fixed', selectable: false, models: [only], default: only };
+  }
   if (binding !== undefined) {
     const resolved = resolveModelDescriptor(binding.definition.model, descriptors);
     return {
@@ -266,7 +289,8 @@ export function describeAgentModels(
 /**
  * Whether `models` holds the override: the model name, and the provider as well when the override
  * names one. An override that names no provider matches a model under any provider, which is how a
- * record written before the provider field existed has always matched.
+ * record written before the provider field existed has always matched. An agent on a Worker has one
+ * model, which no override can name (COR-3670): a catalog row may carry the same name.
  */
 export function allowsModelOverride(
   models: readonly AgentModelChoice[],
@@ -275,6 +299,7 @@ export function allowsModelOverride(
   return models.some(
     (choice) =>
       choice.unavailable !== true &&
+      choice.provider !== WORKER_PROVIDER &&
       choice.model === override.model &&
       (override.provider === undefined || choice.provider === override.provider),
   );

@@ -1,7 +1,8 @@
 /**
  * COR-3264: pairing a personal Worker from the Workers page and removing its access, with the
  * shipped `corvidae-worker` command against the real host, and every state of the section and its
- * dialogs at three widths, whose answers `paired-workers-support.ts` stands in for.
+ * dialogs at three widths, whose answers `paired-workers-support.ts` stands in for. COR-3670: a chat
+ * with an agent that runs on such a Worker, on a host with no provider of its own.
  *
  * A pairing code is a one-time secret, so nothing here records one: traces, video and screenshots
  * are off, `takePairing` takes the code off the page as it reads it, and no locator or expectation
@@ -18,6 +19,13 @@ import { fileURLToPath } from 'node:url';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { inheritedEnvironment } from '~/scripts/environment-configuration.ts';
+import {
+  agentDirectory,
+  readAgent,
+  removeAgent,
+  writeAgentFileAtomically,
+} from './agent-support.ts';
+import { deleteChats } from './chat-support.ts';
 import { E2E_FLEET_WORKER_ID, E2E_PLUGIN_PAGES_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import {
@@ -73,14 +81,11 @@ async function installWorker() {
    * the shipped one but for the provider, which is a stand-in on loopback.
    */
   async function start() {
-    const provider = createServer((_request, response) => {
+    const provider = createServer((request, response) => {
+      const target = String(request.headers['x-target'] ?? request.url);
+      request.resume();
       response.setHeader('content-type', 'application/json');
-      response.end(
-        JSON.stringify({
-          object: 'list',
-          data: [{ id: 'key-model', object: 'model', created: 1, owned_by: 'test' }],
-        }),
-      );
+      response.end(JSON.stringify(target.endsWith('/responses') ? answer : models));
     });
     await new Promise<void>((resolve) => provider.listen(0, '127.0.0.1', resolve));
     const { port } = provider.address() as AddressInfo;
@@ -117,6 +122,38 @@ async function installWorker() {
     remove: () => rm(directory, { recursive: true, force: true }),
   };
 }
+
+const models = {
+  object: 'list',
+  data: [{ id: 'key-model', object: 'model', created: 1, owned_by: 'test' }],
+};
+const ANSWER = 'Read on the paired computer.';
+/** What the stand-in provider answers a model call with. */
+const answer = {
+  id: 'resp_test',
+  object: 'response',
+  created_at: 1,
+  model: 'key-model',
+  status: 'completed',
+  error: null,
+  incomplete_details: null,
+  output: [
+    {
+      type: 'message',
+      id: 'msg_test',
+      role: 'assistant',
+      status: 'completed',
+      content: [{ type: 'output_text', text: ANSWER, annotations: [] }],
+    },
+  ],
+  usage: {
+    input_tokens: 11,
+    input_tokens_details: { cached_tokens: 0 },
+    output_tokens: 7,
+    output_tokens_details: { reasoning_tokens: 0 },
+    total_tokens: 18,
+  },
+};
 
 const dialog = (page: Page) => page.getByRole('dialog');
 
@@ -463,6 +500,78 @@ test.describe('personal worker enrollment, with no other Worker', () => {
       await expect(row).toContainText('Offline');
       await expect(deployment.getByRole('button', { name: 'Resume' })).toBeEnabled();
     } finally {
+      await running?.stop();
+      await worker.remove();
+    }
+  });
+
+  // COR-3670: the Worker's connection answers, so the chat needs no provider of the host's.
+  test('a person chats with an agent on a paired Worker, on a host where no provider is connected', async ({
+    page,
+    request,
+  }) => {
+    const id = 'on-a-paired-worker';
+    let chat: string | undefined;
+    const read = await request.get('/host/providers');
+    const { providers } = (await read.json()) as { providers: { connected: boolean }[] };
+    expect(providers.filter(({ connected }) => connected)).toEqual([]);
+    const worker = await installWorker();
+    let running: Awaited<ReturnType<typeof worker.start>> | undefined;
+    try {
+      await page.goto('/health/workers');
+      const paired = await worker.pair(await showCode(page, 'Reading desk'));
+      expect(paired.exit).toBe(0);
+      const installation = /Installation:\s*(\S+)/.exec(paired.output)?.[1] ?? '';
+      await expect(dialog(page).getByText('Worker paired')).toBeVisible();
+      await dialog(page).getByRole('button', { name: 'Done' }).click();
+      const row = pairedSection(page).locator(`[data-worker="${installation}"]`);
+      running = await worker.start();
+      await page.reload();
+      await expect(row).toContainText('Connected');
+      await writeAgentFileAtomically(
+        join(await agentDirectory(request), `${id}.md`),
+        [
+          '---',
+          'name: Contract reader',
+          'model: worker/openai/key-model',
+          'worker:',
+          `  installation: ${installation}`,
+          '  billing: api-key',
+          '---',
+          'List the terms.',
+          '',
+        ].join('\n'),
+      );
+      const stateOf = () =>
+        readAgent(request, id).then(
+          ({ state }) => state,
+          () => undefined,
+        );
+      await expect.poll(stateOf).toBe('ready');
+
+      await page.goto('/agents');
+      await expect(page.getByRole('link', { name: 'New chat with Contract reader' })).toBeVisible();
+      await page.goto(`/agents/${id}`);
+      await expect(page.getByTestId('agent-provider-reason')).toHaveCount(0);
+      await page.getByTestId('agent-header').getByRole('link', { name: 'New chat' }).click();
+      await expect(page).toHaveURL(new RegExp(`/chats/new\\?agent=${id}$`));
+      await expect(page.locator('[data-chat-availability="unconfigured"]')).toHaveCount(0);
+      const composer = page.getByRole('textbox');
+      const conversation = page.getByRole('region', { name: 'Chat conversation' });
+      await composer.fill('What are the terms?');
+      await composer.press('Enter');
+      await expect(page).toHaveURL(/\/chats\/(?!new(?:$|\?))[^/?]+$/);
+      chat = decodeURIComponent(new URL(page.url()).pathname.split('/').at(-1)!);
+      await expect(conversation).toContainText(ANSWER);
+
+      // The chat it opened still takes a message, after a reload too.
+      await page.reload();
+      await expect(conversation).toContainText(ANSWER);
+      await expect(page.locator('[data-chat-composer-status="blocked"]')).toHaveCount(0);
+      await expect(composer).toBeEditable();
+    } finally {
+      if (chat !== undefined) await deleteChats([chat], E2E_PLUGIN_PAGES_URL);
+      await removeAgent(request, id);
       await running?.stop();
       await worker.remove();
     }

@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3670",
+  "branch": "steve/cor-3670-agent-file-worker",
+  "checkedAt": "69d4d67bbd583d26689e890c4681579b738fc75f",
+  "briefVersion": "fdb389ede989",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/agent-file-worker.test.ts: parse, save, get, versions, restore, a run's snapshot and rename in one test, duplicate in another. Fails against the parent commit's source. definitions.get answers each reference document with its digest, and a save sends them back."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "agent-file-worker.test.ts: one case for each shape, in a file and on the wire with nothing started, and a plugin whose provider is named worker is refused. Fails against the parent commit's source."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "agent-file-worker.test.ts: one case for each forbidden setting, in a file and in a write, which is refused with worker-setting-not-supported and leaves the file as it was. Fails against the parent commit's source."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "worker-agent.test.ts, 'the standing of an agent (AC4)', 'a file on a host with members that whoever paired the Worker didn't save' and 'a file on a host with one person'. On a shared host a file written by hand, a plugin's, one saved by somebody else and one edited after a save read needs-setup with their own sentence; eleven ways to start it say the same sentence with 0 requests, and a save by the Worker's owner makes it run. A2A answers a plain 404. On a one-person host they run. A start is refused before a run is stored when the run would hold somebody else's words or the Worker's owner is no administrator. An agent whose helper waits says which helper and why. An agent whose helper runs on a Worker needs its own file saved by that Worker's owner, says so with each helper by name, and is ready after an unchanged save: agent-file-worker.test.ts, 'is asked for by an agent above it whose own file somebody else changed'. A ready agent on a paired Worker can be chatted with on a host with no provider at all: worker-agent.test.ts 'a host with no model provider at all', worker-agent-pages.test.ts 'a chat on a host where no provider is connected' and health-workers-pairing.spec.ts. A run that a hook starts runs for the Worker's owner, by a person or by their key, and not for another administrator: worker-agent.test.ts 'and one that a hook starts'."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "worker-agent.test.ts, 'a write that chooses a Worker (AC5)': every row for create, update, duplicate, a restore and try, with the reason code, and a refused write leaves the file byte-identical. A tried agent is by whoever tries it: it runs on their own Worker and is refused before anything starts on another's or for an API key. A save records its author for the file and the documents they read: agent-file-worker.test.ts, 'is saved over the documents its author read, and refused over any other', and the same through the editor, the Settings and Access tabs and a restore in worker-agent-pages.test.ts. Copying an agent on a Worker needs no provider on the host, and copying an ordinary one does: worker-agent-pages.test.ts, 'a copy where no provider is connected and none of its models can be called'. A save names its author only for documents they were shown: agent-file-worker.test.ts, 24 cases over where the agent runs and how it is written, and the restore dialog, Settings and the editor in worker-agent-pages.test.ts."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "worker-agent.integration.test.ts, the shipped Worker as a process: 1 request each for a chat, a try, a run that waited through a host restart, a try after it, a new chat, the resumed chat, a fork and a delegation; 8 in all with the first Worker's key, 0 with the second's, 0 with the host's, and no tool in any request. Passed on a Sprite at c9b5f609f4 and fails against the parent commit's source."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "worker-agent.test.ts, 'an agent whose Worker can't take it, beside one that could (AC7)': removed, offline and only the other payer each make 0 requests at the second Worker and 0 at the host, and a control shows that the host's key does answer an agent on it."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "worker-agent.test.ts, 'an agent on somebody else's Worker (AC8)': two administrators and a member; every answer compared whole with the one for an installation that doesn't exist, in each state of the Worker, and an API key of whoever paired it is answered the same. withheld-agents.test.ts lists every operation that names agents and fails for one that isn't listed; every read is compared whole in each state of the Worker."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "worker-agent.test.ts, 'interborough.workers.choices (AC9)': one Worker in each state, the answer compared whole, and a member and keys that may not edit agents refused. workspace-conformance.slow.test.ts names the operation."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "pre-upgrade-home.integration.test.ts, 'leaves every agent file as it was, and each agent asks the connection it asked before': byte-identical files after two starts, 1 request at the plan or at the key as before. It passes against the parent commit's source too, as a guard on what may not change must."
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "A probe run on the parent commit 6888f54b79 before any change: a worker/ file is invalid there (unknown-model), a chat and a direct start make 0 requests on Interborough's key, and the file is unchanged. The table is in the pull request."
+    }
+  ]
+}
