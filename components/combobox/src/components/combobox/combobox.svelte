@@ -15,7 +15,12 @@
 </script>
 
 <script lang="ts" generics="T extends string = string, AllowCustom extends boolean = false">
-  import type { ComboboxFooterContext, ComboboxOption, ComboboxProps } from './combobox.types.ts';
+  import type {
+    ComboboxFooterContext,
+    ComboboxLoadError,
+    ComboboxOption,
+    ComboboxProps,
+  } from './combobox.types.ts';
   import { tick, untrack } from 'svelte';
 
   import {
@@ -31,6 +36,7 @@
     readServedChoice,
     revealChosenOption,
     servedRadioHasFocus,
+    settleClosedList,
     whenPanelReady,
   } from '@lostgradient/foundation/_internal/served-list.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
@@ -740,6 +746,7 @@
         // Focus moves back to the trigger first so the browser carries on from there.
         open = false;
         triggerElement?.focus();
+        settleClosedList(contentElement);
       }
       return;
     }
@@ -857,6 +864,7 @@
     } else if (!event.shiftKey && index === stops.length - 1) {
       open = false;
       (isPicker ? triggerElement : inputElement)?.focus();
+      if (isPicker) settleClosedList(contentElement);
     }
   }
 
@@ -1055,6 +1063,19 @@
   </ul>
 {/snippet}
 
+{#snippet retryButton(failure: ComboboxLoadError)}
+  {#if onRetry}
+    <Button
+      variant="secondary"
+      size="sm"
+      class="cinder-combobox__retry"
+      label={failure.retryLabel ?? 'Try again'}
+      onclick={() => onRetry()}
+      {...{ [UNHYDRATED_ATTRIBUTE]: mounted ? undefined : '' }}
+    />
+  {/if}
+{/snippet}
+
 {#snippet panelBody()}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
@@ -1101,14 +1122,7 @@
             <span class="cinder-combobox__load-error-description">{loadError.description}</span>
           {/if}
         </div>
-        {#if onRetry}
-          <Button
-            variant="secondary"
-            size="sm"
-            label={loadError.retryLabel ?? 'Try again'}
-            onclick={() => onRetry()}
-          />
-        {/if}
+        {@render retryButton(loadError)}
       </div>
     {/if}
     {@render optionList()}
@@ -1257,14 +1271,7 @@
   {#if loadError && loadErrorInlineVisible}
     <div id={loadErrorStatusId} class="cinder-combobox__load-error-inline" role="status">
       <span class="cinder-combobox__load-error-inline-text">{loadError.title}</span>
-      {#if onRetry}
-        <Button
-          variant="secondary"
-          size="sm"
-          label={loadError.retryLabel ?? 'Try again'}
-          onclick={() => onRetry()}
-        />
-      {/if}
+      {@render retryButton(loadError)}
     </div>
   {/if}
 

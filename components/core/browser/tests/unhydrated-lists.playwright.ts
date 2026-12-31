@@ -345,7 +345,7 @@ test.describe('unhydrated, JavaScript off', () => {
   test(`combobox-failed: "Try again" waits for the script ${CHROMIUM}`, async ({ page }) => {
     await open(page);
     const retry = page.getByRole('button', { name: 'Try again' });
-    await expect(page.getByText('Not loaded').first()).toBeVisible();
+    await expect(page.locator('.cinder-combobox__load-error-inline')).toBeVisible();
     await expect(retry).toHaveCount(0);
     await trigger(page, 'combobox-failed').click();
     await expect(panel(page, 'combobox-failed')).toContainText('Not loaded');

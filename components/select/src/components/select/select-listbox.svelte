@@ -20,6 +20,7 @@
     readServedChoice,
     revealChosenOption,
     servedRadioHasFocus,
+    settleClosedList,
   } from '@lostgradient/foundation/_internal/served-list.ts';
   import { UNHYDRATED_ATTRIBUTE } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
@@ -405,6 +406,7 @@
         return;
       }
       closeList();
+      settleClosedList(contentElement);
       return;
     }
     if (key === 'Enter' || key === ' ') {
@@ -455,6 +457,7 @@
     } else if (!event.shiftKey && index === stops.length - 1) {
       closeList();
       triggerElement?.focus();
+      settleClosedList(contentElement);
     }
   }
 

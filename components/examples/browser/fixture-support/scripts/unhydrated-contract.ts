@@ -707,17 +707,19 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
     reported.set(key, [...(reported.get(key) ?? []), value]);
   }
   const everTrue = (keys: number[]) => keys.some((key) => reported.get(key)?.some(Boolean));
-  const isOperable = (control: Element) => {
-    if (control.closest('[inert], [hidden], [disabled], template') !== null) return false;
+  const isDrawn = (control: Element) => {
+    if (control.closest('[inert], [hidden], template') !== null) return false;
     const type = control.getAttribute('type')?.toLowerCase() ?? '';
     if (control.localName === 'button') return type === '' || type === 'submit';
     return !['hidden', 'button', 'reset', 'image'].includes(type);
   };
+  const isOperable = (control: Element) =>
+    isDrawn(control) && control.closest('[disabled]') === null;
   const controls = [...scope.querySelectorAll('input, select, textarea, button')];
   for (const { component, nameKey, disabledKeys, lockedKeys, loadingKeys } of input.fields) {
     if (everTrue(disabledKeys)) continue;
     const locked = everTrue(lockedKeys);
-    // Its control has to be there, disabled: a loading field that draws none is still reported.
+    // Its control has to be drawn, disabled: a loading field that draws none is still reported.
     const loading = everTrue(loadingKeys);
     for (const name of new Set(reported.get(nameKey) ?? [])) {
       if (typeof name !== 'string' || name === '') continue;
@@ -726,7 +728,9 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
         const own = control.getAttribute('name') ?? '';
         return (
           (own === name || own.startsWith(`${name}.`)) &&
-          (locked || (loading && control.matches(':disabled')) || isOperable(control))
+          (locked ||
+            (loading && isDrawn(control) && control.matches(':disabled')) ||
+            isOperable(control))
         );
       });
       if (!submits) {

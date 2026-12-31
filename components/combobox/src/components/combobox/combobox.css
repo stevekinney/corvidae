@@ -415,6 +415,11 @@
     color: var(--cinder-text-muted);
   }
 
+  /* Trying again needs the script. Hidden rather than absent, so nothing moves at mount. */
+  .cinder-combobox__retry[data-cinder-unhydrated] {
+    visibility: hidden;
+  }
+
   /* Content under the options that stays put while they scroll: "No match? Create one". */
   /* The line under a list the cap shortened: how many are shown, and how to see the rest. */
   .cinder-combobox__cap-note {

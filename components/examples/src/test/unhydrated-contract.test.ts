@@ -166,6 +166,9 @@ describe('the server rules', () => {
     expect(rules(disabled, true)).toEqual([]);
     expect(rules(disabled, false)).toEqual(['field-submits']);
     expect(rules('<button type="button" disabled></button>', true)).toEqual(['field-submits']);
+    const hidden = '<input type="hidden" name="seats" disabled>';
+    expect(rules(hidden, true)).toEqual(['field-submits']);
+    expect(rules(`<div hidden>${disabled}</div>`, true)).toEqual(['field-submits']);
   });
 
   test("fail a component's own form that neither posts nor has an action", () => {

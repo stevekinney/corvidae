@@ -678,10 +678,11 @@
    * so it outranks the compact height without a cross-component custom property. The footer's
    * buttons are not: a phone button is drawn at its painted height and reaches 44px through the
    * Button's own hit area (`data-cinder-hit-target`), so two of them never take a quarter of the
-   * screen. */
+   * screen. Nor is the search in a Combobox's list, which has a height of its own wherever the list
+   * is drawn. */
   .cinder-modal[data-cinder-sheet='docked']
     :is(.cinder-modal__body, .cinder-confirm-dialog__footer)
-    .cinder-input.cinder-input {
+    .cinder-input.cinder-input:not(.cinder-combobox__search *) {
     min-height: var(--cinder-touch-target-min);
   }
 

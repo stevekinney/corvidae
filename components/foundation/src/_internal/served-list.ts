@@ -4,6 +4,8 @@
  * (`.cinder-_option-none`) stands for a value no listed option has. The radios submit until mount.
  */
 
+import { flushSync } from 'svelte';
+
 import { unhydratedElement } from './unhydrated-element.ts';
 
 const READY = 'data-cinder-position-ready';
@@ -29,6 +31,16 @@ export function servedRadioHasFocus(content: Element | null): boolean {
     content?.contains(focused ?? null) === true &&
     focused?.matches('.cinder-_option-radio, .cinder-_option-none') === true
   );
+}
+
+/**
+ * Takes a list that has just closed out of the way of the Tab that closed it. The panel comes right
+ * after its trigger, and Firefox looks for the next stop in the layout it last worked out, so it
+ * would still find the panel's Close button or scroller there and lose the focus with them.
+ */
+export function settleClosedList(content: Element | null): void {
+  flushSync();
+  content?.getBoundingClientRect();
 }
 
 /**
