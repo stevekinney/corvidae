@@ -561,14 +561,9 @@ export function describeLostLaunch(
         { message: 'the first host to leave the run to the other one' },
       );
       expect(await stateOf(task.first, task.id)).toBe(WORKING);
-      const canceling = task.first.rpc('CancelTask', { id: task.id });
-      await waitUntil(
-        async () => (await task.first.bureau.durableEngine()!.get(task.id))?.status === 'cancelled',
-        { message: 'the run to be canceled' },
-      );
+      await task.first.bureau.tasks.cancel(task.id);
       turn.open();
-      expect((await canceling).result.status.state).toBe(CANCELED);
-      await maintain([other, task.first]);
+      await endOf(task.first, task.id, [other, task.first]);
       for (const host of [task.first, other]) expect(await stateOf(host, task.id)).toBe(CANCELED);
       expect(task.calls()).toBe(1);
     });
