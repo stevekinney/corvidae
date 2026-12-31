@@ -1,44 +1,44 @@
 {
   "issue": "COR-3717",
   "branch": "steve/cor-3717-served-select-lists",
-  "checkedAt": "f442bb4b3778020d86ada6632988094157de160b",
+  "checkedAt": "f247cdd728c80ac9d47e6522cb54e8fcc34cb81a",
   "briefVersion": "9d7bb7a5470d",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
-      "status": "needs-decision",
-      "evidence": "tmp/chef/probes/radio-probe.log: Tab skips the list in Firefox and WebKit when the checked radio is inert."
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/unhydrated-lists.playwright.ts: \"opens, chooses and submits by pointer\" and \"by keyboard\" in three engines. Failed on the base."
     },
     {
       "id": "AC2",
-      "status": "needs-decision",
-      "evidence": "Same log. With a checked radio that is not inert, a press on the trigger's words and then Tab reaches the list in WebKit 26.6."
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/unhydrated-lists.playwright.ts: the same cases, \"a press on its words / chevron / edge, then Tab, reaches the options\" and \"draws the focus and the choice in the list\". Failed on the base."
     },
     {
       "id": "AC3",
-      "status": "not-met",
-      "evidence": "Not started; waits on the decision."
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/unhydrated-lists.playwright.ts: \"keeps the option chosen before the script\" (failed on the base), \"untouched, submits the same once mounted\"; select and combobox hydration.integration.test.ts."
     },
     {
       "id": "AC4",
-      "status": "not-met",
-      "evidence": "Not started; differences of a prototype measured in tmp/chef/COR-3717.matrix.md."
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/unhydrated-lists.playwright.ts: \"a served list looks as one drawn outside the page\" on desktop and phone, \"a reset goes back to what the server gave\"; the browser suites of both components."
     },
     {
       "id": "AC5",
-      "status": "not-met",
-      "evidence": "Not started."
+      "status": "met-on-branch",
+      "evidence": "components/combobox/src/components/combobox/README.md, 'Native forms'."
     },
     {
       "id": "AC6",
-      "status": "not-met",
-      "evidence": "Not started."
+      "status": "met-on-branch",
+      "evidence": "Both field-submits exemptions are gone from select.meta.json and combobox.meta.json. The judge now accepts a loading field whose named control is disabled."
     },
     {
       "id": "AC7",
-      "status": "not-met",
-      "evidence": "Not measured."
+      "status": "met-on-branch",
+      "evidence": "20 lists of 50 options: Select 26,366 to 522,918 bytes, Combobox 25,615 to 603,678 bytes. In the pull request."
     }
   ]
 }
