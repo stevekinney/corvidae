@@ -65,6 +65,48 @@ const packs = [
     ],
   },
   {
+    library: 'operative-gemini',
+    tarball: `lostgradient-operative-gemini-${version}.tgz`,
+    flags: [
+      '--operative-version',
+      version,
+      '--armorer-version',
+      version,
+      '--conversationalist-version',
+      version,
+    ],
+  },
+  {
+    library: 'operative-codex',
+    tarball: `lostgradient-operative-codex-${version}.tgz`,
+    flags: [
+      '--operative-version',
+      version,
+      '--armorer-version',
+      version,
+      '--conversationalist-version',
+      version,
+      '--codex-app-server-version',
+      version,
+      '--model-connections-version',
+      version,
+    ],
+  },
+  {
+    library: 'worker-host',
+    tarball: `lostgradient-worker-host-${version}.tgz`,
+    flags: [
+      '--backchannel-version',
+      version,
+      '--model-connections-version',
+      version,
+      '--storage-version',
+      version,
+      '--weft-version',
+      '0.32.0',
+    ],
+  },
+  {
     library: 'model-connections',
     tarball: `lostgradient-model-connections-${version}.tgz`,
     flags: [],
@@ -131,6 +173,21 @@ for (const { library, pack, manifest, declarations } of results) {
     // An exact dependency on one of our packages installs a second copy beside any other version.
     for (const [name, range] of Object.entries(parsed['dependencies'] ?? {})) {
       if (isInternalPackage(name)) expect(range, `dependencies.${name}`).toStartWith('>=');
+    }
+    if (library === 'operative-gemini') {
+      // Its connection replaces a method of one exact SDK release.
+      expect(parsed['dependencies']?.['@google/genai']).toMatch(/^\d/);
+    }
+    if (library === 'worker-host') {
+      expect(parsed).toHaveProperty(
+        ['peerDependenciesMeta', '@lostgradient/weft', 'optional'],
+        true,
+      );
+      // The host's eligibility port is carried as types, without the packages that implement it.
+      expect(parsed['dependencies']).not.toContainAnyKeys([
+        '@lostgradient/host-eligibility',
+        '@lostgradient/chatgpt-sign-in',
+      ]);
     }
     if (library === 'workerd-testing') {
       expect(declarations?.exitCode, declarations?.stderr).toBe(0);

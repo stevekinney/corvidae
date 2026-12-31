@@ -9,9 +9,9 @@
     display: flex;
     flex-direction: column;
     inline-size: 100%;
-    /* A card fills the cell it sits in: in a grid or a stretched flex row, cards of one row share
-       a height and the footer sits at the bottom. In a block parent the percentage is auto. */
-    block-size: 100%;
+    /* Grid and row flex items stretch by default. Keep a column flex item at least as tall as its
+       contents so a constrained parent cannot shrink the card and hide its controls. */
+    min-block-size: min-content;
     /* The surface radius (12px by default), so a comfortable-density page rounds its cards to
        16px (COR-2310). */
     border-radius: var(--cinder-radius-surface);

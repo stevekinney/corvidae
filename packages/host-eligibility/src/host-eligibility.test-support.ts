@@ -3,12 +3,8 @@
  * admission's `dispatch`, which `operative-openai/connection` runs the request through. It answers
  * with the value, or with the refusal's reason and class of cause.
  */
-import {
-  explain,
-  type HostEligibility,
-  type HostWorkload,
-  type SafeExplanation,
-} from './host-eligibility.ts';
+import { explain } from './host-eligibility.ts';
+import type { HostEligibility, HostWorkload, SafeExplanation } from './port.ts';
 
 /** What one bound call ended in. */
 export type BoundCall<Value> =

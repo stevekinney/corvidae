@@ -86,7 +86,7 @@ async function expectClosingObserved(page: Page, sentinel: string): Promise<void
  *   instead.
  */
 
-test('Popover renders data-cinder-closing during its exit transition, then unmounts', async ({
+test('Popover renders data-cinder-closing during its exit transition, then hides', async ({
   page,
 }) => {
   await openFixture(page, 'popover', { snapshot: false });
@@ -104,7 +104,9 @@ test('Popover renders data-cinder-closing during its exit transition, then unmou
   await trigger.click();
 
   await expectClosingObserved(page, 'data-test-popover-closing-observed');
-  await expect(panel).toHaveCount(0);
+  // A served panel stays in the page once closed (COR-3698); it leaves the screen instead.
+  await expect(panel).toBeHidden();
+  await expect(panel).not.toHaveAttribute('data-cinder-closing');
 });
 
 test('Tooltip renders data-cinder-closing during its exit transition, then hides', async ({

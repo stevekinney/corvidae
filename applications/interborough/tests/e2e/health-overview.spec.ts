@@ -99,15 +99,16 @@ test.describe('the sample world', () => {
     await details.focus();
     await page.keyboard.press('Enter');
     await expect(details).toHaveAttribute('aria-expanded', 'true');
+    // Focus lands on the location's Copy button. Wait for its tooltip before taking the capture so
+    // the two revisions are photographed in the same state.
+    const copyTooltip = page.getByRole('tooltip', { name: 'Copy location' });
+    await expect(copyTooltip).toBeVisible();
     await captureForDesignReview(page, {
       route: '/health',
       state: 'storage details expanded',
       source: SOURCE,
     });
-    // Focus lands on the location's Copy button, whose tooltip is the top layer once it shows, so
-    // Escape closes that first and the panel next.
-    const copyTooltip = page.getByRole('tooltip', { name: 'Copy location' });
-    await expect(copyTooltip).toBeVisible();
+    // Escape closes the tooltip first and the panel next.
     await page.keyboard.press('Escape');
     await expect(copyTooltip).toBeHidden();
     await page.keyboard.press('Escape');

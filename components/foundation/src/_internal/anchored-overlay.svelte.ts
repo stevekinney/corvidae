@@ -25,7 +25,8 @@ export type AnchoredOverlayOptions = {
   size?: () => boolean;
   sizeMaxBlockSize?: () => string;
   widthMode?: () => AnchoredOverlayWidthMode;
-  strategy?: () => 'fixed' | 'absolute';
+  /** `undefined` leaves the choice to the helper: `absolute` inside a dialog, else `fixed`. */
+  strategy?: () => 'fixed' | 'absolute' | undefined;
   /** Constrain collision calculations to the nearest owning overlay. */
   boundary?: () => Element | null | undefined;
   /**
@@ -425,9 +426,12 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
             }),
           );
         }
-        if (sizeEnabled) {
-          middleware.push(
-            sizeMiddleware({
+        // Beside its trigger a panel is first slid onto the screen and then capped. The other way
+        // round the cap is the room around the trigger's middle, which near an edge is a sliver. A
+        // list is capped to what is there and never slid, so it keeps its order.
+        const slidesFirst = /^(left|right)/.test(activePlacement) && !fitsAvailableSpace;
+        const sizing = sizeEnabled
+          ? sizeMiddleware({
               ...getAnchoredOverlayCollisionOptions(boundary, shiftPadding),
               apply({ availableHeight }) {
                 if (!isAnchoredOverlayWriteCurrent(currentGeneration, generation, cancelled))
@@ -466,9 +470,9 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
                   );
                 });
               },
-            }),
-          );
-        }
+            })
+          : undefined;
+        if (sizing && !slidesFirst) middleware.push(sizing);
         // A dialog cannot be scrolled to a calendar that fits neither above nor below its field,
         // so that one covers the field and stays whole. The limiter keeps it touching the field,
         // so it leaves the screen with it when the dialog scrolls.
@@ -484,6 +488,7 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         };
         // Read late where it turns on the room `size` found just before.
         middleware.push(shift(coversWhenCramped ? shiftOptions : shiftOptions()));
+        if (sizing && slidesFirst) middleware.push(sizing);
         if (arrowVisible && arrow) {
           middleware.push(arrowMiddleware({ element: arrow, padding: arrowPadding }));
         }

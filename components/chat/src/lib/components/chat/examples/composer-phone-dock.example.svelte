@@ -50,7 +50,7 @@
       </Select>
     {/snippet}
     {#snippet composerControls()}
-      <Popover bind:open placement="top-start" label="Settings: Model, Effort and Permissions">
+      <Popover lazy bind:open placement="top-start" label="Settings: Model, Effort and Permissions">
         {#snippet trigger()}
           <Button
             type="button"
