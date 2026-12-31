@@ -1,14 +1,14 @@
 {
   "issue": "COR-3729",
   "branch": "steve/cor-3729-deleted-chat",
-  "checkedAt": "9d59d090fae4cb824a377c53da42bb9b80620694",
+  "checkedAt": "1296e4f68ef2228efcb244b058dabff30602a15e",
   "briefVersion": "fc748fc27f56",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "deleted-chat-stores.test-support.ts, 13 tests on SQLite and 13 on PostgreSQL: a person, A2A and a schedule, the owner's answer and anyone else's, a delete that commits between the check and the save, and an ID that was never used, which stays free. The condition itself: session-creation-fence.test.ts. On Temporal: temporal/driver.test.ts and temporal/session-contexts.integration.test.ts."
+      "evidence": "deleted-chat-stores.test-support.ts, 21 tests on each of SQLite and PostgreSQL: a person, A2A and a schedule, the owner's answer and anyone else's, a delete that commits between the check and the save, and an ID that was never used, which stays free. The condition itself: session-creation-fence.test.ts. On Temporal: temporal/driver.test.ts and temporal/session-contexts.integration.test.ts."
     },
     {
       "id": "AC2",
