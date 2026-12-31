@@ -1,19 +1,19 @@
 {
   "issue": "COR-3699",
   "branch": "steve/markdown-raw-html-and-field",
-  "checkedAt": "a664a479c2bfd7c8bae739abe39047769f46c9ba",
+  "checkedAt": "a869b980964b5d7f97c686d8845bdce5cf8e0c3f",
   "briefVersion": "99bf9fe76075",
   "status": "READY",
   "criteria": [
     {
       "id": "AC-1",
       "status": "met-on-branch",
-      "evidence": "raw-html.test.ts, rawHtml: 'source'; red on 119d10cc64"
+      "evidence": "raw-html.test.ts, rawHtml: 'source'; red on 119d10cc64. A block's paragraph now has the class cinder-raw-html"
     },
     {
       "id": "AC-2",
       "status": "met-on-branch",
-      "evidence": "raw-html.test.ts words and drop cases; git grep keepRawHtmlText is empty of callers"
+      "evidence": "raw-html.test.ts words and drop cases; git grep keepRawHtmlText finds no caller"
     },
     {
       "id": "AC-3",
@@ -33,7 +33,7 @@
     {
       "id": "AC-6",
       "status": "met-on-branch",
-      "evidence": "raw-html.test.ts sync, async and math paths; README; components/core/CHANGELOG.md"
+      "evidence": "raw-html.test.ts sync, async and math paths; README and README.public; components/core/CHANGELOG.md under 0.45.0"
     },
     {
       "id": "AC-7",
