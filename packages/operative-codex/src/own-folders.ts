@@ -1,10 +1,10 @@
-import { readdir, readlink, stat } from 'node:fs/promises';
+import { readdir, readlink, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join, parse, resolve, sep } from 'node:path';
 
 /**
  * The folders a host keeps its own files in, such as its home and the folders it loads plugins and
- * skills from. Both answers follow links and compare files by identity, so neither another spelling
- * of a name nor another path to a folder changes one. A link on the way to one of the folders counts
+ * skills from. Both answers follow links and compare the folders the system opens by identity, so
+ * neither another spelling of a name nor another path to a folder changes one. A link on the way to one of the folders counts
  * by its own place too, because whoever can replace it decides which folder that is. Both reject
  * when a folder cannot be read, and nobody then knows.
  */
@@ -38,10 +38,10 @@ interface Route {
   readonly turns: readonly Place[];
 }
 
-/** Whether nothing is there: a missing name, or a name below a file. */
+/** Whether nothing is there: a missing name, a link that loops, or a name below a file. */
 function isMissing(error: unknown): boolean {
   const code: unknown = error instanceof Error ? Reflect.get(error, 'code') : undefined;
-  return code === 'ENOENT' || code === 'ENOTDIR';
+  return code === 'ENOENT' || code === 'ELOOP' || code === 'ENOTDIR';
 }
 
 /**
@@ -54,6 +54,9 @@ function folded(name: string): string {
 
 /** How many links in a row are followed before they count as leading nowhere, as a disk does it. */
 const MAXIMUM_LINKS = 40;
+
+/** Where macOS mounts the volume that holds `/Users`, `/private` and the rest a person can write. */
+const DATA_VOLUME = '/System/Volumes/Data';
 
 const SEPARATOR = sep === '/' ? /\/+/ : /[\\/]+/;
 
@@ -69,6 +72,7 @@ function namesOf(path: string): string[] {
 function createDisk() {
   const identities = new Map<string, Promise<string>>();
   const targets = new Map<string, Promise<string | false | undefined>>();
+  const opened = new Map<string, Promise<string | undefined>>();
 
   function once<Value>(
     known: Map<string, Promise<Value>>,
@@ -98,14 +102,33 @@ function createDisk() {
       }
     });
 
+  /** The path the system opens for `path`, or `undefined` when it opens nothing. */
+  const openedAs = (path: string) =>
+    once(opened, path, async () => {
+      try {
+        return await realpath(path);
+      } catch (error) {
+        if (isMissing(error)) return undefined;
+        throw error;
+      }
+    });
+
   /** The place of the names `missing` below `existing`, a path without a link in it. */
   async function placeOf(existing: string, missing: readonly string[]): Promise<Place> {
     const nearest = { identity: await identityOf(existing), missing };
     const above = new Map([[nearest.identity, missing]]);
-    let below = missing;
-    for (let at = existing; at !== dirname(at); at = dirname(at)) {
-      below = [folded(basename(at)), ...below];
-      above.set(await identityOf(dirname(at)), below);
+    async function climb(from: string) {
+      let below = missing;
+      for (let at = from; at !== dirname(at); at = dirname(at)) {
+        below = [folded(basename(at)), ...below];
+        above.set(await identityOf(dirname(at)), below);
+      }
+    }
+    await climb(existing);
+    // macOS shows the folders of its data volume below `/`, and the volume itself holds them too.
+    if (process.platform === 'darwin') {
+      const onVolume = `${DATA_VOLUME}${existing}`;
+      if ((await openedAs(onVolume)) === existing) await climb(onVolume);
     }
     return { above, nearest };
   }
@@ -114,6 +137,7 @@ function createDisk() {
   return async function follow(path: string): Promise<Route> {
     let at = parse(path).root;
     let names = namesOf(path);
+    /** The names after `at` that nothing is there for, as they are spelled. */
     let missing: string[] = [];
     let links = 0;
     let entry: Place | undefined;
@@ -132,7 +156,13 @@ function createDisk() {
         continue;
       }
       if (target === undefined || links === MAXIMUM_LINKS) {
-        missing = [...missing, folded(name)];
+        missing = [...missing, name];
+        // The system opens some paths whose first names lead nowhere, as macOS does `/.vol/<n>/<n>`.
+        const real = missing.length > 1 ? await openedAs(join(at, ...missing)) : undefined;
+        if (real !== undefined) {
+          at = real;
+          missing = [];
+        }
         continue;
       }
       links += 1;
@@ -144,7 +174,8 @@ function createDisk() {
       if (root !== '') at = root;
       names = [...namesOf(target), ...names];
     }
-    const end = await placeOf(at, missing);
+    // Without a link on the way, a path can still name another one, as macOS's `/dev/fd/<n>` does.
+    const end = await placeOf((await openedAs(at)) ?? at, missing.map(folded));
     return { end, entry: entry ?? end, turns };
   };
 }
@@ -163,8 +194,7 @@ async function withLinked(folder: string): Promise<string[]> {
   try {
     entries = await readdir(folder, { withFileTypes: true });
   } catch (error) {
-    const loops = error instanceof Error && Reflect.get(error, 'code') === 'ELOOP';
-    if (loops || isMissing(error)) return [folder];
+    if (isMissing(error)) return [folder];
     throw error;
   }
   const links = entries.filter((entry) => entry.isSymbolicLink());
@@ -187,7 +217,11 @@ export function createOwnFolders(folders: () => Promise<readonly string[]>): Own
       const follow = createDisk();
       const [{ end, entry }, own] = await Promise.all([follow(path), routes(follow)]);
       return own.some(
-        (folder) => isWithin(end, folder.end) || folder.turns.some((turn) => isWithin(turn, entry)),
+        (folder) =>
+          isWithin(end, folder.end) ||
+          // A link in one is a file of the host's, wherever it leads.
+          isWithin(entry, folder.end) ||
+          folder.turns.some((turn) => isWithin(turn, entry)),
       );
     },
     async overlaps(directory) {

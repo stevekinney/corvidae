@@ -12,7 +12,7 @@ import {
 import type { ChildApprovalRequest, ExternalTurnInput, JSONValue } from '@lostgradient/operative';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
-import { link, mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { link, mkdir, mkdtemp, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 
@@ -685,6 +685,43 @@ describe("the host's own folders", () => {
     expect(question).toMatchObject({ insideFolder: true, hostFolder: 'unknown' });
     expect(question?.rememberScope).toBeUndefined();
   });
+
+  test('a change of several files counts as the one nearest to the host, in any order', async () => {
+    const directory = join(root, 'several-files');
+    const { change } = await besideOwn('several-files/home', directory);
+    const paths = ['notes.md', 'home/agents/new.md', '.git/config'];
+    for (const first of paths) {
+      const { question } = await change(files(first, ...paths.filter((path) => path !== first)));
+      expect(question).toMatchObject({ insideFolder: true, hostFolder: true });
+    }
+  });
+
+  test('a link deeper in one is asked about, though it leads into the agent’s folder', async () => {
+    const directory = join(root, 'linked-from-deep');
+    await mkdir(directory);
+    await writeFile(join(directory, 'index.ts'), '');
+    const { own, change } = await besideOwn('deep-home', directory);
+    const deeper = join(own, 'agents', 'index.ts');
+    await symlink(join(directory, 'index.ts'), deeper);
+    const { question } = await change(files(deeper));
+    expect(question).toMatchObject({ hostFolder: true });
+    expect(await change(files('index.ts'))).toMatchObject(unasked);
+  });
+
+  // Another system has no second spelling of this kind, so there is nothing to compare there.
+  test.skipIf(process.platform !== 'darwin')(
+    'a command in one, spelled as only macOS opens it, is asked about each time',
+    async () => {
+      const { own, change } = await besideOwn('spelled-home', folder);
+      const { dev, ino } = await stat(join(own, 'agents'), { bigint: true });
+      const cwd = `/.vol/${dev}/${ino}`;
+      for (const again of [{ directory: cwd }, {}]) {
+        const { question } = await change(undefined, { command: { cwd }, again, remember: true });
+        expect(question).toMatchObject({ action: 'command', hostFolder: true });
+        expect(question?.rememberScope).toBeUndefined();
+      }
+    },
+  );
 
   test('a link in one that cannot be followed: each change and command says that nobody can tell', async () => {
     const directory = join(root, 'beside-unfollowed');

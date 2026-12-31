@@ -373,7 +373,7 @@ A person's Codex agent may work in any folder. Some folders are Interborough's o
 - Only a person can save, try or start an agent whose working folder is, contains or lies inside one of them. An API key, an A2A caller and a connected app can't, and the answer names the folder. An agent file that already names such a folder is left as it is.
 - In every other folder, Codex asks as often as the agent's file says, and any caller may use it. A schedule, a goal, a hook or a workflow runs no Codex agent, in any folder.
 
-Two things don't count: what a link further down than directly inside one of these folders leads to, and a home that is renamed while the host runs without a link in its old place.
+A folder counts as the one the system opens, whatever its spelling. Three things don't count: what a link further down than directly inside one of these folders leads to, though Codex asks about a change of the link itself; the home, a skill directory or a `--plugin` folder that is renamed while the host runs without a link in its old place; and a folder that contains one of them only through a mount, such as a bind mount on Linux.
 
 In any other folder, a person can allow a command for the rest of the chat. The answer covers that exact command, in that folder, with the reason Codex gave for it. Interborough remembers it until the chat ends or Interborough restarts, and a run an API key started asks again. A command allowed with the reason that it runs outside the sandbox can write anywhere, from any folder. The `codex:delegate` tool works in its own folder, `codex/workspace` in the home, and asks about each change.
 

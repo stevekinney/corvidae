@@ -9,7 +9,7 @@
 import { ANONYMOUS_LOCAL_OWNER } from '@lostgradient/bureau';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { expect, test } from 'bun:test';
-import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
@@ -21,6 +21,9 @@ import {
 
 const MODES = ['commands-only', 'commands-and-file-changes'] as const;
 type Mode = (typeof MODES)[number];
+const onMacOS = process.platform === 'darwin';
+/** The home, a folder in it, and the folder that a link in `plugins` leads to. */
+const SPELLED = ['home', 'agents', 'linked'] as const;
 type Home = Awaited<ReturnType<typeof createCodexHome>>;
 
 const definitionIn = (workingDirectory: string, approvals: Mode) => ({
@@ -173,6 +176,25 @@ const recorded = await withEmptyHome(async () => {
       startedByKey: await refusalOf(bureau.tasks.start('passed', 'hello', byKey)),
     };
 
+    // The same folders by their numbers, a spelling that only macOS opens.
+    const spelled: Record<string, unknown> = {};
+    for (const name of onMacOS ? SPELLED : []) {
+      const { dev, ino } = await stat(folders[name]!, { bigint: true });
+      const definition = definitionIn(`/.vol/${dev}/${ino}`, 'commands-only');
+      const id = `spelled-${name}`;
+      const byAKey = bureau.agents.create(`${id}-by-key`, definition, {
+        approvalChanges: 'stricter',
+      });
+      const savedByKey = await refusalOf(byAKey);
+      await bureau.agents.create(id, definition);
+      spelled[name] = {
+        savedByKey,
+        startedByKey: await refusalOf(bureau.tasks.start(id, 'hello', byKey)),
+        command: await askedTwice(home, id, 'approve-command', false),
+        said: questions[`${id}-approve-command`],
+      };
+    }
+
     // Anywhere else, the agent of the set-up works in the folder `work` beside the home.
     const work = join(home.root, 'work');
     await bureau.agents.create('free', definitionIn(work, 'commands-only'));
@@ -216,6 +238,7 @@ const recorded = await withEmptyHome(async () => {
       folders,
       own,
       onTheWay,
+      spelled,
       elsewhere,
       keyAsked,
       delegated,
@@ -247,6 +270,20 @@ test('a folder with a link that a plugin link passes through: each command is as
     startedByKey: expect.stringContaining('passed-through'),
   });
 });
+
+// Another system has no second spelling of this kind, so there is nothing to compare there.
+test.skipIf(!onMacOS).each([...SPELLED])(
+  '%s, spelled as only macOS opens it, is the same folder to a key and to a command',
+  (name) => {
+    const refused = expect.stringContaining('the host keeps its own files there');
+    expect(recorded.spelled[name]).toEqual({
+      savedByKey: refused,
+      startedByKey: refused,
+      command: [true, true],
+      said: Array.from({ length: 2 }, () => ({ ownFolder: true, offered: false })),
+    });
+  },
+);
 
 test('in any other folder a person is asked as often as the agent says, and a key may use it', () => {
   expect(recorded.elsewhere).toEqual({

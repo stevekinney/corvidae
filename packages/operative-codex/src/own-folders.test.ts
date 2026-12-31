@@ -1,7 +1,17 @@
 /** Which paths are in a folder of the host's own, with real folders and links. */
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  open as openFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -170,6 +180,64 @@ describe('holds', () => {
   });
 });
 
+test('a link deeper in one is held, and what it leads to is not', async () => {
+  const deep = join(home, 'deep', 'inner');
+  await mkdir(deep, { recursive: true });
+  const project = join(root, 'project');
+  await writeFile(join(project, 'index.ts'), '');
+  // The link in the folder leads to a second one, so the place of the first has to count.
+  await symlink('index.ts', join(project, 'hop.ts'));
+  await symlink(join(project, 'hop.ts'), join(deep, 'index.ts'));
+  expect(await own(home).holds(join(deep, 'index.ts'))).toBe(true);
+  expect(await own(home).holds(join(project, 'hop.ts'))).toBe(false);
+  expect(await own(home).holds(join(project, 'index.ts'))).toBe(false);
+});
+
+// Another system opens none of these spellings, so there is nothing to compare there.
+describe.skipIf(process.platform !== 'darwin')('a folder in a spelling only macOS opens', () => {
+  const spellings: [name: string, spell: (path: string) => Promise<string>][] = [
+    [
+      'by its number',
+      async (path) => {
+        const { dev, ino } = await stat(path, { bigint: true });
+        return `/.vol/${dev}/${ino}`;
+      },
+    ],
+    ['on the data volume', async (path) => `/System/Volumes/Data${path}`],
+  ];
+  test.each(spellings)('%s', async (_name, spell) => {
+    const beside = await spell(join(root, 'project'));
+    for (const folder of [home, join(home, 'agents'), join(root, 'linked-plugin')]) {
+      const spelled = await spell(folder);
+      expect(await own(home).overlaps(spelled)).toBe(true);
+      expect(await own(home).holds(`${spelled}/later/new.md`)).toBe(true);
+      expect(await own(spelled).overlaps(folder)).toBe(true);
+      expect(await own(spelled).holds(join(folder, 'new.md'))).toBe(true);
+      expect(await own(spelled).overlaps(beside)).toBe(false);
+    }
+    expect(await own(home).overlaps(await spell(root))).toBe(true);
+    expect(await own(home).overlaps(beside)).toBe(false);
+    expect(await own(home).holds(`${beside}/new.md`)).toBe(false);
+  });
+
+  test('by an open file', async () => {
+    const open = await openFile(join(home, 'agents'));
+    try {
+      expect(await own(home).overlaps(`/dev/fd/${open.fd}`)).toBe(true);
+      expect(await own(join(root, 'project')).overlaps(`/dev/fd/${open.fd}`)).toBe(false);
+    } finally {
+      await open.close();
+    }
+  });
+
+  test('around one, as the whole data volume', async () => {
+    for (const around of ['/System/Volumes/Data', '/System/Volumes']) {
+      expect(await own(home).overlaps(around)).toBe(true);
+    }
+    expect(await own(home).overlaps('/System/Library')).toBe(false);
+  });
+});
+
 describe('overlaps', () => {
   const cases: [name: string, directory: () => string, overlaps: boolean][] = [
     ['the folder itself', () => home, true],
@@ -247,6 +315,14 @@ describe('overlaps', () => {
         expect(await own(at('own')).holds(at(spelling))).toBe(true);
       }
       expect(await own(at('own')).holds(at('store/other.md'))).toBe(false);
+    });
+
+    test('or behind a missing folder that a target leaves, so nobody can tell', async () => {
+      const { at, link } = await layout('leaves-nothing', ['project']);
+      await link('own/mine', '../project/nothing/../dist');
+      expect(await rejectionOf(own(at('own')).overlaps(at('beside')))).toBeInstanceOf(Error);
+      const path = `${at('beside')}/nothing/../notes.md`;
+      expect(await rejectionOf(own(at('store')).holds(path))).toBeInstanceOf(Error);
     });
 
     test('that cannot be followed, so nobody can tell', async () => {
