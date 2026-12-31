@@ -174,6 +174,27 @@ describe('a retry and a message sent at once', () => {
   });
 });
 
+describe('a retry the moment the stream says the run failed', () => {
+  it('waits for the end to be saved, and is answered', async () => {
+    await withHarness({ script: [fails, say('Answered.')] }, async (harness) => {
+      await readAgUiStream(await send(harness, 'hello'));
+      // The list the page reads says the run failed before anything about its end is stored.
+      const { tasks } = await harness.bureau.internals.taskRegistry.enumerate({
+        contextId: THREAD,
+        limit: 1,
+        offset: 0,
+      });
+      expect(tasks[0]?.status).toBe('failed');
+
+      const { runId } = await retry(harness, tasks[0]!.id);
+
+      expect(await endOf(harness, 'completed')).toBe(runId);
+      expect(harness.generate.callCount).toBe(2);
+      expect(await said(harness)).toEqual(['hello']);
+    });
+  });
+});
+
 describe('a retry of a run that recalled memories', () => {
   it('answers the message the recall was for, which stays in the thread once', async () => {
     const memory = createGovernedMemory({

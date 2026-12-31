@@ -172,15 +172,16 @@ export function createSessionResume<D extends AgentDefinitions>(
   }
 
   /**
-   * Resolves once this process has saved the end of `runId`, in its task and then in the chat, when
-   * that is under way (COR-3702). A person is told of a failure before either save lands, and a
-   * retry pressed then is not told that the turn is still going. A run that has not ended is not
-   * waited for.
+   * Resolves once this process has saved the end of `runId`, in the chat and in its task, when the
+   * run has ended here (COR-3702). A person is told of a failure before either save lands, or has
+   * begun, and a retry pressed then is not told that the turn is still going. A run that has not
+   * ended is not waited for.
    */
   async function endSaved(runId: string): Promise<void> {
+    const status = (await core.tasks.get(runId))?.status;
+    if (status !== 'failed' && status !== 'canceled') return;
+    await peers.whenRunRecorded(runId).catch(() => undefined);
     await core.tasks.settlementWritten(runId);
-    const record = await core.tasks.record(runId);
-    if (record?.settled !== undefined) await peers.whenRunRecorded(runId).catch(() => undefined);
   }
 
   /**
