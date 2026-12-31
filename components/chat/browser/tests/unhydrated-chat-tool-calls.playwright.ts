@@ -694,13 +694,18 @@ test.describe('through hydration', () => {
         await server.hydrate();
         let pressedAt: number;
         if (from === 'where it was pressed') {
-          // A run of one call near the end: opening it hides little more than the Jump control is
-          // ever offered for without the press.
-          const run = page.locator('.chat-tool-call-timeline').last();
+          // The one call of the failed run near the end, drawn open: its details hide less than
+          // the distance Jump to latest is offered at without the press.
+          const item = page.locator('.chat-tool-call-timeline').last();
           await nextFrames(page);
           pressedAt = await top();
-          await press(run.locator('.chat-tool-call-toggle'));
-          await expectDrawn(run.locator('.chat-tool-call-list'), true);
+          await press(item.locator('.chat-tool-call-row'));
+          await expectDrawn(item.locator('.chat-tool-call-details'), true);
+          await nextFrames(page);
+          await nextFrames(page);
+          console.log(
+            `HID ${await top()} ${pressedAt} ${await timeline.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop)}`,
+          );
         } else {
           await press(fold(page, 'run').trigger);
           const { trigger, region } = fold(page, 'call');
