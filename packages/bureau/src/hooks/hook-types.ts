@@ -462,9 +462,9 @@ export interface HookDeliveryRecord extends HookDelivery {
    */
   readonly startedBy?: RunStarter | undefined;
   /**
-   * How the run the event is about began, kept only while `startedBy` is the hook's writer's and not
-   * that run's: a person who sends the delivery again takes the writer's place. No view of a
-   * delivery carries it.
+   * How the run the event is about began, for a `start-workflow` delivery, with nothing in it for a
+   * person's. It stays as it was queued: `startedBy` is told by it and by whoever last sent the
+   * delivery again. No view of a delivery carries it.
    */
   readonly eventStarter?: { readonly startedBy?: RunStarter | undefined } | undefined;
   /**

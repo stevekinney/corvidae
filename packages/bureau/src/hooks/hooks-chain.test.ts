@@ -336,32 +336,40 @@ describe('how the workflow a hook starts begins', () => {
     expect(run.starts.map((start) => start.startedBy)).toEqual([expected]);
   });
 
-  it('is a key’s when a key began the run its event is about and a person sends it again', async () => {
-    const run = setup(NO_HOOK, {
-      failingStarts: 3,
-      runStarter: () => Promise.resolve(KEY),
-    });
-    const hook = await run.hooks.create({ ...LOOKUP, startedBy: KEY });
-    await run.fire('run.settled', { runId: 'r1' });
-    const [failed] = await run.hooks.deliveries(hook.id);
-    await run.hooks.retryDelivery(hook.id, failed!.id, {});
+  // Each sends the delivery after the one before failed, and the last one's goes through.
+  const A2A = 'a2a';
+  it.each([
+    [KEY, A2A, [KEY], KEY],
+    [KEY, A2A, [PERSON], A2A],
+    [KEY, A2A, [KEY, PERSON], A2A],
+    [KEY, A2A, [KEY, PERSON, KEY], KEY],
+    [KEY, A2A, [KEY, PERSON, KEY, PERSON], A2A],
+    [KEY, A2A, [PERSON, KEY, PERSON], A2A],
+    [PERSON, A2A, [KEY, PERSON], A2A],
+    [KEY, PERSON, [KEY, PERSON], PERSON],
+    [PERSON, PERSON, [KEY, PERSON], PERSON],
+    [KEY, KEY, [PERSON], KEY],
+    [PERSON, KEY, [PERSON, PERSON], KEY],
+  ] as const)(
+    'is told by the event’s run and the last to send it: hook %p, run %p, sent by %p, begun by %p',
+    async (...given) => {
+      const [writer, begins, senders, expected] = given;
+      const run = setup(NO_HOOK, {
+        // The three tries of the delivery itself, and every sender's but the last.
+        failingStarts: 3 + senders.length - 1,
+        runStarter: () => Promise.resolve(begins),
+      });
+      const hook = await run.hooks.create({ ...LOOKUP, startedBy: writer });
+      await run.fire('run.settled', { runId: 'r1' });
+      const [failed] = await run.hooks.deliveries(hook.id);
+      expect(failed).not.toHaveProperty('eventStarter');
+      for (const sender of senders) {
+        await run.hooks.retryDelivery(hook.id, failed!.id, { startedBy: sender });
+      }
 
-    expect(run.starts.map((start) => start.startedBy)).toEqual([KEY]);
-  });
-
-  it('is an A2A caller’s again when a person sends a key’s hook’s delivery for their run', async () => {
-    const run = setup(NO_HOOK, {
-      failingStarts: 3,
-      runStarter: () => Promise.resolve('a2a' as const),
-    });
-    const hook = await run.hooks.create({ ...LOOKUP, startedBy: KEY });
-    await run.fire('run.settled', { runId: 'r1' });
-    const [failed] = await run.hooks.deliveries(hook.id);
-    expect(failed).not.toHaveProperty('eventStarter');
-    await run.hooks.retryDelivery(hook.id, failed!.id, {});
-
-    expect(run.starts.map((start) => start.startedBy)).toEqual(['a2a']);
-  });
+      expect(run.starts.map((start) => start.startedBy)).toEqual([expected]);
+    },
+  );
 
   it('reads a delivery stored without it, and none stored with a value it does not know', async () => {
     const run = setup(NO_HOOK);

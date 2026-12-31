@@ -350,17 +350,19 @@ interface SentAgain {
 
 /**
  * What a delivery keeps of who begins its workflow once it is sent again by hand. Whoever does it
- * takes the place of the hook's writer, and what the event's own run says still holds for a person.
+ * takes the place of the hook's writer, and of anyone who sent it before. What the event's own run
+ * says holds however often it is sent; a delivery that does not say it apart has it in `startedBy`.
  */
 function sentAgain(
   record: HookDeliveryRecord,
   { startedBy }: SentAgain,
-): Partial<Pick<HookDeliveryRecord, 'startedBy' | 'eventStarter' | 'sentAgain'>> {
-  if (startedBy !== undefined) return { startedBy, eventStarter: undefined, sentAgain: true };
-  const { eventStarter } = record;
-  return eventStarter === undefined
-    ? { sentAgain: true }
-    : { startedBy: eventStarter.startedBy, eventStarter: undefined, sentAgain: true };
+): Pick<HookDeliveryRecord, 'startedBy' | 'eventStarter' | 'sentAgain'> {
+  const eventStarter = record.eventStarter ?? startedByField(record.startedBy);
+  return {
+    startedBy: nearerToAKey(startedBy, eventStarter.startedBy),
+    eventStarter,
+    sentAgain: true,
+  };
 }
 
 /** The first {@link HOOK_RESPONSE_EXCERPT_BYTES} bytes of a response body, and whether there were more. */
@@ -1180,8 +1182,10 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
         ...unleased,
         ...(definitionEditor === undefined ? {} : { definitionEditor }),
         ...startedByField(startedBy),
-        // Kept apart, for a person who sends the delivery again: see `sentAgain`.
-        ...(startedBy === starters?.event ? {} : { eventStarter: startedByField(starters?.event) }),
+        // Kept apart, for whoever sends the delivery again: see `sentAgain`.
+        ...(action.type === 'start-workflow'
+          ? { eventStarter: startedByField(starters?.event) }
+          : {}),
         leaseUntil: now + leaseFor(unleased),
       });
       return id;
