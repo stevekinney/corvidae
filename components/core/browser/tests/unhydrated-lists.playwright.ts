@@ -229,6 +229,14 @@ test.describe('unhydrated, JavaScript off', () => {
         row(page, id, number).evaluate((node) => getComputedStyle(node, '::after').content);
       expect(await tick(1)).toBe('""');
       expect(await tick(3)).toBe('none');
+      // The pointer is still on the row it chose, or on the next one: a hover hides a row's divider,
+      // which is drawn the same way, and must not take the tick with it.
+      await row(page, id, 3).click();
+      const drawn = () =>
+        row(page, id, 3).evaluate((node) => getComputedStyle(node, '::after').visibility);
+      expect(await drawn(), 'with the pointer on the chosen row').toBe('visible');
+      await row(page, id, 4).hover();
+      expect(await drawn(), 'with the pointer on the next row').toBe('visible');
     });
 
     test(`${component}: a reader is told of each option once ${CHROMIUM}`, async ({ page }) => {

@@ -54,7 +54,7 @@
   {#if each.component === 'select'}
     <Select
       id={each.id}
-      {name}
+      {...name === undefined ? {} : { name }}
       presentation="listbox"
       label="Choice"
       options={optionsOf(each.count)}
@@ -65,13 +65,13 @@
           report('value', next);
         }
       }
-      placeholder={each.placeholder}
-      readonly={each.readonly}
-      disabled={each.disabled}
-      form={each.outside ? `${each.id}-form` : undefined}
+      placeholder={each.placeholder ?? ''}
+      readonly={each.readonly ?? false}
+      disabled={each.disabled ?? false}
+      {...each.outside ? { form: `${each.id}-form` } : {}}
       onValueChange={(next) => report('change', next)}
       onValueChangeRequest={(next) => answered(each.answer, next)}
-      footer={each.footer ? footer : undefined}
+      {...each.footer ? { footer } : {}}
     />
   {:else}
     <Combobox
