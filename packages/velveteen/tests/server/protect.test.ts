@@ -74,7 +74,7 @@ const files: Record<string, string> = {
   // headers have gone out.
   "proxy/+page.svelte": page("Proxy"),
   "proxy/+page.server.ts": `export const load = async ({ fetch, setHeaders, url }) => {
-  setHeaders({ [url.searchParams.get("header") ?? "cache-control"]: "public, max-age=3600" });
+  setHeaders({ [url.searchParams.get("header") ?? "cache-control"]: url.searchParams.get("value") ?? "public, max-age=3600" });
   const read = async () => (await fetch(url.searchParams.has("public") ? "/base/cached" : "/base/api")).text();
   if (url.searchParams.has("late")) return { later: globalThis.protectLate.then(read) };
   return { value: await read() };
@@ -839,6 +839,49 @@ describe("a private response's cache header", () => {
   );
 });
 
+/** Each is read by some shared cache ahead of `cache-control`. */
+const sharedCacheHeaders = [
+  "cdn-cache-control",
+  "cloudflare-cdn-cache-control",
+  "netlify-cdn-cache-control",
+  "vercel-cdn-cache-control",
+  "example-cache-control",
+  "surrogate-control",
+  "edge-control",
+  "x-accel-expires",
+];
+
+describe.each(sharedCacheHeaders)("a shared cache's own %s", (header) => {
+  const answer = async (listed: string[], signed: boolean) => {
+    const application = await create(listed, {
+      handle: sequence(
+        ({ event, resolve: next }) => {
+          event.setHeaders({ [header]: "600" });
+          return next(event);
+        },
+        protect({ public: listed, allow: signedIn, signIn: "/sign-in" }),
+      ),
+    });
+    return application.fetch(
+      request(get(`${base}/open`, signed ? { headers: user } : {})),
+    );
+  };
+  test.each([
+    ["private", true, 200],
+    ["refused", false, 303],
+  ] as const)("is not on a %s answer", async (_name, signed, status) => {
+    const response = await answer([], signed);
+    expect(response.status).toBe(status);
+    expect(response.headers.get("cache-control")).toMatch(/private|no-store/);
+    expect(response.headers.has(header)).toBe(false);
+  });
+  test("stays on a public answer", async () => {
+    const response = await answer(["/open"], false);
+    expect(response.status).toBe(200);
+    expect(response.headers.get(header)).toBe("600");
+  });
+});
+
 describe("a listed page that reads a private route", () => {
   test.each([
     ["signed in", true],
@@ -860,12 +903,7 @@ describe("a listed page that reads a private route", () => {
     );
   });
   // A CDN reads its own headers over `cache-control`, which a document declares private.
-  test.each([
-    "cache-control",
-    "cdn-cache-control",
-    "cloudflare-cdn-cache-control",
-    "surrogate-control",
-  ])(
+  test.each(["cache-control", ...sharedCacheHeaders])(
     "reads nothing private once a shared cache was told by %s to keep it",
     async (header) => {
       const late = Promise.withResolvers<void>();
@@ -881,6 +919,18 @@ describe("a listed page that reads a private route", () => {
       expect(probe.protectRuns).not.toContain("endpoint:api");
     },
   );
+  test("reads it when nginx was told to keep nothing", async () => {
+    Object.assign(globalThis, { protectLate: Promise.resolve() });
+    const application = await listing(["/proxy"]);
+    const response = await application.fetch(
+      request(
+        get(`${base}/proxy?late&header=x-accel-expires&value=0`, {
+          headers: user,
+        }),
+      ),
+    );
+    expect(await response.text()).toContain("endpoint api");
+  });
 });
 
 test("every protect handler applies to an earlier event resolved later", async () => {

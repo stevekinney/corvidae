@@ -159,7 +159,7 @@ Everything else calls `allow`, which passes a caller only by answering `true`; a
 - A remote form runs on its page's address, so both the form and the page must pass.
 - A public command's `refresh` skips a private query for a caller `allow` refuses.
 - A mount is private, whatever `public` lists, unless it declares [`checksOwnCallers`](#mounts). That includes a `signIn` page that a mount serves.
-- A refusal is `private, no-store`, and so is a private response that does not already say `private` or `no-store`, so a shared cache never keeps one.
+- A refusal is `private, no-store`, and so is a private response that does not already say `private` or `no-store`, so a shared cache never keeps one. Neither carries a header that one cache reads over `Cache-Control`: any whose name ends in `-Cache-Control`, such as `Netlify-CDN-Cache-Control`, and `Surrogate-Control`, `Edge-Control` and `X-Accel-Expires`. A public answer keeps them.
 - A listed page or endpoint that reads a private route with `event.fetch` is answered `private, no-store` too, whatever it declared. A read that starts after a response declaring a shared-cacheable `cache-control`, or a CDN's own cache header, has gone out, as a streamed load or background work can, is refused.
 
 `event.platform` is the `platform` option as it was given. Without one it is `undefined`, although its type is `VelveteenPlatform`, so give it wherever you declare members.

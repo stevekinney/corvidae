@@ -204,17 +204,29 @@ const keptFromSharedCaches = (value: string) => {
     .some((directive) => /^\s*(private|no-store)\s*$/i.test(directive));
 };
 
-/** A CDN reads these over `cache-control`. */
-const cdnCacheHeaders = [
-  "cdn-cache-control",
-  "cloudflare-cdn-cache-control",
+/** What Fastly, Akamai and nginx read over `cache-control`, under names of their own. */
+const surrogateHeaders = [
   "surrogate-control",
+  "edge-control",
+  "x-accel-expires",
 ];
+
+/**
+ * The headers of this response that a shared cache reads over `cache-control`. RFC 9213 names one
+ * for each cache by the suffix, such as `Netlify-CDN-Cache-Control`.
+ */
+const targetedCacheHeaders = (headers: Headers) =>
+  [...headers.keys()].filter(
+    (name) =>
+      name.endsWith("-cache-control") || surrogateHeaders.includes(name),
+  );
 
 /** Whether any header tells a shared cache something that does not keep the response out of it. */
 const offeredToSharedCaches = (headers: Headers) =>
-  ["cache-control", ...cdnCacheHeaders].some((name) => {
+  ["cache-control", ...targetedCacheHeaders(headers)].some((name) => {
     const declared = headers.get(name);
+    // nginx takes a number of seconds, and zero keeps the response out.
+    if (name === "x-accel-expires" && declared?.trim() === "0") return false;
     return declared !== null && !keptFromSharedCaches(declared);
   });
 
@@ -227,7 +239,8 @@ const keepPrivate = (response: Response, exposure: Exposure | undefined) => {
   const declared = response.headers.get("cache-control") ?? "";
   if (exposure === "refused" || !keptFromSharedCaches(declared))
     response.headers.set("cache-control", "private, no-store");
-  for (const name of cdnCacheHeaders) response.headers.delete(name);
+  for (const name of targetedCacheHeaders(response.headers))
+    response.headers.delete(name);
   return response;
 };
 
