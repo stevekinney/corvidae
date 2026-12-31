@@ -5,7 +5,8 @@
  *
  * - `occurrences`: a cadence occurrence that succeeds, one that fails, a run started now and one
  *   skipped beside it, and a late miss, with their events, ticks and audit entries;
- * - `unstartable`: an occurrence into an archived context fails as Weft's does;
+ * - `unstartable`: a run now into an archived or a deleted context is refused as Weft refuses it,
+ *   and an occurrence that comes due makes no context;
  * - `wedge`: an occurrence whose agent definition is invalid fails, and the schedule answers;
  * - `origin`: each occurrence's task names its schedule, fire and actor, as Weft's does;
  * - `lateness`: a pause that reaches the controller with its due occurrence comes after it.
@@ -521,69 +522,102 @@ async function occurrencesOnTemporal() {
   }
 }
 
-/** An archived context's schedule, started now: its transcript on `bureau`. */
+/** A schedule into a context it can't go on in: why, and what an occurrence of it fails with. */
+interface UnstartableSchedule {
+  readonly id: string;
+  readonly cause: string;
+  readonly reason: string;
+}
+
+/**
+ * A schedule into an archived context and one into a deleted context, each started now and then
+ * come due: what `bureau` refuses, and the contexts and model calls there are afterwards.
+ * `comeDue` brings an occurrence of each due and checks what the engine shows of it.
+ */
 async function unstartableOn(
   bureau: Bureau,
+  agent: string,
   during: (work: () => Promise<unknown>) => Promise<unknown>,
+  comeDue: (schedules: readonly UnstartableSchedule[], heard: readonly Heard[]) => Promise<void>,
 ) {
   const heard = listen(bureau);
   let transcript: unknown;
   await during(async () => {
-    const startedContext = await bureau.execution.start({
-      agentName: 'reporter',
-      input: 'Remember this.',
-      principal,
-      commandId: 'archived-context',
-    });
-    assert(startedContext.status === 'admitted');
-    const contextId = startedContext.reference.session.id;
-    await waitUntil(
-      async () => {
-        const task = await bureau.tasks.get(startedContext.reference.run.id);
-        return task?.status === 'completed';
-      },
-      {
-        message: 'the context to settle',
-      },
-    );
-    const created = await bureau.schedules.create({
-      agentName: 'reporter',
-      input: 'Go on.',
-      spec: '1h',
-      sessionId: contextId,
-      principal,
-    });
-    assert(created !== undefined);
-    await waitUntil(
-      async () => {
-        try {
-          return (await bureau.contexts.archive(contextId)) !== undefined;
-        } catch (error) {
-          if ((error as Error).name === 'ContextBusyError') return false;
-          throw error;
-        }
-      },
-      { message: 'the context to be archived' },
-    );
-    const started = await bureau.schedules.runNow(created.id);
-    assert(started?.outcome === 'started', JSON.stringify(started));
-    await waitUntil(
-      () =>
-        heard.some(
-          (event) => event.type === 'schedule.failed' || event.type === 'schedule.completed',
-        ),
-      { message: 'the occurrence to end' },
-    );
-    const task = await bureau.tasks.get(started.workflowId);
-    const failed = heard.find((event) => event.type === 'schedule.failed');
+    const schedules: UnstartableSchedule[] = [];
+    const contextIds: string[] = [];
+    for (const [cause, reason] of [
+      ['chat-archived', 'context-archived'],
+      ['chat-deleted', 'which was not found'],
+    ] as const) {
+      const startedContext = await bureau.execution.start({
+        agentName: 'reporter',
+        input: 'Remember this.',
+        principal,
+        commandId: cause,
+      });
+      assert(startedContext.status === 'admitted');
+      const contextId = startedContext.reference.session.id;
+      await waitUntil(
+        async () => {
+          const task = await bureau.tasks.get(startedContext.reference.run.id);
+          return task?.status === 'completed';
+        },
+        { message: 'the context to settle' },
+      );
+      const created = await bureau.schedules.create({
+        agentName: 'reporter',
+        input: 'Go on.',
+        spec: '1h',
+        sessionId: contextId,
+        principal,
+      });
+      assert(created !== undefined);
+      await waitUntil(
+        async () => {
+          if (cause === 'chat-deleted') {
+            const report = await bureau.contexts.delete(contextId);
+            return report.deleted;
+          }
+          try {
+            return (await bureau.contexts.archive(contextId)) !== undefined;
+          } catch (error) {
+            if ((error as Error).name === 'ContextBusyError') return false;
+            throw error;
+          }
+        },
+        { message: `the context to be ${cause}` },
+      );
+      contextIds.push(contextId);
+      schedules.push({ id: created.id, cause, reason });
+    }
+    const calls = asked[agent];
+
+    const refusals = [];
+    for (const { id, cause } of schedules) {
+      let refusal: { name?: string; code?: string; reason?: string; message?: string } | undefined;
+      try {
+        await bureau.schedules.runNow(id);
+      } catch (error) {
+        refusal = error as Error;
+      }
+      assert.equal(refusal?.reason, cause);
+      const { name, code, reason, message } = refusal;
+      refusals.push({ name, code, reason, message });
+    }
+    assert.deepEqual(heard, [], 'a refused Run now is no occurrence');
+
+    await comeDue(schedules, heard);
+    const [archived, deleted] = [
+      await bureau.contexts.get(contextIds[0]!),
+      await bureau.contexts.get(contextIds[1]!),
+    ];
+    const listed = await bureau.contexts.list({ archived: 'include' });
     transcript = {
-      events: heard.map(({ type }) => type),
-      endedRunIsTheStartedOne: failed?.fields['runId'] === started.workflowId,
-      task: {
-        status: task?.status,
-        kind: task?.kind,
-        archived: JSON.stringify([task?.failure, task?.statusMessage]).includes('context-archived'),
-      },
+      refusals,
+      archivedMessages: archived?.conversationHistory.ids.length,
+      deleted: deleted === undefined,
+      madeAnotherContext: listed.some(({ id }) => !contextIds.includes(id)),
+      modelCallsSince: (asked[agent] ?? 0) - (calls ?? 0),
     };
   });
   return transcript;
@@ -602,7 +636,28 @@ async function unstartable() {
   const weft = await weftBureau();
   let onWeft: unknown;
   try {
-    onWeft = await unstartableOn(weft, (work) => work());
+    onWeft = await unstartableOn(
+      weft,
+      'weft:reporter',
+      (work) => work(),
+      async (schedules, heard) => {
+        // Weft holds each schedule and says why, so an occurrence that comes due starts nothing.
+        for (const { id, cause } of schedules) {
+          await waitUntil(
+            async () => {
+              const [schedule, blocker] = [
+                await weft.schedules.get(id),
+                await weft.schedules.blocker(id),
+              ];
+              return schedule?.status === 'paused' && blocker?.kind === cause;
+            },
+            { message: `the schedule to be held for ${cause}` },
+          );
+        }
+        await weft.maintain(Date.now() + 3 * HOUR);
+        assert.deepEqual(heard, []);
+      },
+    );
   } finally {
     await weft.dispose();
   }
@@ -610,7 +665,35 @@ async function unstartable() {
   let onTemporal: unknown;
   try {
     const running = await worker();
-    onTemporal = await unstartableOn(bureau, (work) => running.runUntil(work));
+    onTemporal = await unstartableOn(
+      bureau,
+      'temporal:reporter',
+      (work) => running.runUntil(work),
+      async (schedules, heard) => {
+        // Nothing holds a schedule on Temporal: it shows no blocker, and its occurrence fails. A
+        // second's cadence brings one due, since this server's time passes for real.
+        for (const { id, reason } of schedules) {
+          await bureau.schedules.update(id, { spec: '1s' });
+          const failed = () =>
+            heard.find(
+              ({ type, fields }) => type === 'schedule.failed' && fields['scheduleId'] === id,
+            );
+          await waitUntil(() => failed() !== undefined, { message: 'the occurrence to fail' });
+          const schedule = await bureau.schedules.get(id);
+          assert.equal(schedule?.status, 'active');
+          assert.equal(await bureau.schedules.blocker(id), undefined);
+          await bureau.schedules.pause(id);
+          const runId = failed()?.fields['runId'];
+          assert(typeof runId === 'string');
+          const task = await bureau.tasks.get(runId);
+          assert.equal(task?.status, 'failed');
+          assert.equal(task.kind, 'agent');
+          const said = JSON.stringify([task.failure, task.statusMessage]);
+          assert(said.includes(reason), said);
+        }
+        assert(heard.every(({ type }) => type !== 'schedule.completed'));
+      },
+    );
   } finally {
     await bureau.dispose();
   }
