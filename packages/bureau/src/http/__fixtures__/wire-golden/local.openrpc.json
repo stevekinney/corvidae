@@ -31755,25 +31755,47 @@
                   "blocker": {
                     "anyOf": [
                       {
-                        "additionalProperties": false,
-                        "properties": {
-                          "kind": {
-                            "const": "workflow-cannot-load",
-                            "type": "string"
+                        "oneOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "kind": {
+                                "const": "workflow-cannot-load",
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "workflow": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "workflow",
+                              "message"
+                            ],
+                            "type": "object"
                           },
-                          "message": {
-                            "type": "string"
-                          },
-                          "workflow": {
-                            "type": "string"
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "kind": {
+                                "enum": [
+                                  "chat-deleted",
+                                  "chat-archived",
+                                  "chat-of-another-agent",
+                                  "chat-not-found"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "type": "object"
                           }
-                        },
-                        "required": [
-                          "kind",
-                          "workflow",
-                          "message"
-                        ],
-                        "type": "object"
+                        ]
                       },
                       {
                         "type": "null"
@@ -32052,25 +32074,47 @@
             "blocker": {
               "anyOf": [
                 {
-                  "additionalProperties": false,
-                  "properties": {
-                    "kind": {
-                      "const": "workflow-cannot-load",
-                      "type": "string"
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "workflow-cannot-load",
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "workflow": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "workflow",
+                        "message"
+                      ],
+                      "type": "object"
                     },
-                    "message": {
-                      "type": "string"
-                    },
-                    "workflow": {
-                      "type": "string"
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "chat-deleted",
+                            "chat-archived",
+                            "chat-of-another-agent",
+                            "chat-not-found"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "type": "object"
                     }
-                  },
-                  "required": [
-                    "kind",
-                    "workflow",
-                    "message"
-                  ],
-                  "type": "object"
+                  ]
                 },
                 {
                   "type": "null"
@@ -32751,25 +32795,47 @@
             "blocker": {
               "anyOf": [
                 {
-                  "additionalProperties": false,
-                  "properties": {
-                    "kind": {
-                      "const": "workflow-cannot-load",
-                      "type": "string"
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "workflow-cannot-load",
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "workflow": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "workflow",
+                        "message"
+                      ],
+                      "type": "object"
                     },
-                    "message": {
-                      "type": "string"
-                    },
-                    "workflow": {
-                      "type": "string"
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "chat-deleted",
+                            "chat-archived",
+                            "chat-of-another-agent",
+                            "chat-not-found"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "type": "object"
                     }
-                  },
-                  "required": [
-                    "kind",
-                    "workflow",
-                    "message"
-                  ],
-                  "type": "object"
+                  ]
                 },
                 {
                   "type": "null"

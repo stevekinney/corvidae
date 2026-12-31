@@ -51,6 +51,8 @@
     previewTimeZone?: string | undefined;
     /** Shows interval offsets from creation in the new schedule form. */
     relativeIntervalPreview?: boolean | undefined;
+    /** Why no run is coming whatever the cadence is, which Next runs says in place of times. */
+    noRunsReason?: string | undefined;
   }
 
   let {
@@ -67,9 +69,11 @@
     fireZone = false,
     previewTimeZone,
     relativeIntervalPreview = false,
+    noRunsReason,
   }: Props = $props();
 
   function nextFires(next: ScheduleValue, count: number): ScheduleFire[] {
+    if (noRunsReason !== undefined) return [{ id: 'no-runs', label: noRunsReason }];
     if (relativeIntervalPreview && 'every' in next) {
       return Array.from({ length: count }, (_, index) => {
         const amount = intervalAmount(next.every.count * (index + 1), next.every.unit);

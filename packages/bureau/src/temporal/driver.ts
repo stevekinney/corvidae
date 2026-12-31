@@ -25,7 +25,12 @@ import type { JSONValue, ToolRequestContext } from 'armorer';
 import { Conversation, isConversationHistory, type ConversationHistory } from 'conversationalist';
 import { z } from 'zod';
 
-import { BureauError, ContextArchivedError, toBadRequest } from '../bureau-errors';
+import {
+  BureauError,
+  ContextArchivedError,
+  ContextDeletedError,
+  toBadRequest,
+} from '../bureau-errors';
 import type { PendingReview, ReviewPolicy } from '../bureau-types/reviews';
 import { isApprovalDecisionSurface } from '../approval-decision-metadata';
 import { canonicalJson } from '../canonical-json';
@@ -845,6 +850,9 @@ export function createTemporalBureauExecution({
     ): Promise<Awaited<ReturnType<AgentExecutionDriver['start']>> | undefined> {
       const { workflowId } = slot;
       const context = await contexts.resolve(contextId);
+      if (context === undefined && (await contexts.deletedOwner(contextId)) === principal) {
+        throw new ContextDeletedError(contextId);
+      }
       if (context === undefined || context.principal !== principal) return missing;
       // The command's Run at a later Workflow ID, once retention removed a refusal before it, so
       // the slot reads free again: a retry answers with that Run rather than start another.
@@ -989,6 +997,8 @@ export function createTemporalBureauExecution({
         // A schedule's occurrence names its schedule, and is a session of its own (COR-3185).
         ...recurringFields(fire),
       };
+      // The ID of a deleted session stays taken (COR-3729): its command makes no second one.
+      await contexts.assertNotDeleted(workflowId);
       const existing = await describe(workflows.getHandle(workflowId));
       if (existing !== undefined) return admittedOrRefused(existing, identity);
       const registered = await resolveAgent(agentName);
@@ -1017,7 +1027,11 @@ export function createTemporalBureauExecution({
         ...(authority === undefined ? {} : { requestContext: authority }),
       };
       signal?.throwIfAborted();
-      return startWorkflow(workflowId, start, identity);
+      const outcome = await startWorkflow(workflowId, start, identity);
+      const rootRunId =
+        outcome.status === 'admitted' ? outcome.reference.run.id.split('@')[1] : undefined;
+      if (rootRunId !== undefined) await contexts.withdrawIfDeleted(workflowId, rootRunId);
+      return outcome;
     }
 
     /**
@@ -1105,6 +1119,8 @@ export function createTemporalBureauExecution({
         if (error instanceof ServiceError || isGrpcServiceError(error)) throw error;
         if (error instanceof ContextArchivedError) {
           reason = `${fireName} names session "${sessionId}", which is archived (context-archived)`;
+        } else if (error instanceof ContextDeletedError) {
+          reason = `${fireName} names session "${sessionId}", which was not found`;
         } else if (error instanceof BureauError) {
           reason = `${fireName} could not start: ${error.message}`;
         } else {
@@ -1181,8 +1197,13 @@ export function createTemporalBureauExecution({
           const context = await contexts.resolve(contextId);
           return context === undefined
             ? undefined
-            : { principal: context.principal, agentName: context.agentName };
+            : {
+                principal: context.principal,
+                agentName: context.agentName,
+                archived: contexts.archivedAtOf(context) !== null,
+              };
         },
+        deletedContextOwner: contexts.deletedOwner,
         pollIntervalMilliseconds: schedulerPollIntervalMilliseconds,
         chatSessionOf: (principal, chatCommandId) => newSessionId(principal, chatCommandId),
         readTimeoutMilliseconds: reviewListTimeoutMilliseconds,

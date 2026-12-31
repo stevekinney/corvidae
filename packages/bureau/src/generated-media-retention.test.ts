@@ -27,6 +27,7 @@ import { createMemoryAssetStorageFixture } from './test/asset-storage-fixtures';
 import { alice, base64Of, pngBytes } from './testing/asset-fixtures.test-support';
 import { startTaskFrom } from './test/task-start-request.ts';
 import { MemoryStorage } from '@lostgradient/storage';
+import { deleteUnrecorded } from './testing/unrecorded-deletion.test-support';
 import { createVendorCatalog } from './testing/vendor-catalog.test-support';
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -395,8 +396,9 @@ describe('a session recreated under the id of a deleted one', () => {
       holderId: 'external-holder',
       until: '2999-01-01T00:00:00.000Z',
     });
-    // The old incarnation is deleted, and a new session takes the id with the same row id and asset.
-    await opened.bureau.contexts.delete('same-id');
+    // The old incarnation is deleted, and a new session takes the id with the same row id and asset,
+    // as a store without a record of the deletion allows.
+    await deleteUnrecorded(opened.bureau, 'same-id');
     await paint(opened, 'same-id', { appendMessages: rows });
     await opened.bureau.assets!.release(admission.assetId, alice, 'external-holder');
 

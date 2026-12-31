@@ -467,6 +467,21 @@ describe('on a phone', () => {
     });
   }
 
+  test('a schedule held for its chat says why, and that no run is coming', async () => {
+    phoneViewport();
+    const { container } = open(
+      '/schedules',
+      sampleWorld({ scheduleBlockers: { daily: { chat: 'chat-deleted', status: 'active' } } }),
+    );
+    await waitFor(() => {
+      const held = container.querySelector<HTMLElement>('[data-schedule="daily"]');
+      const facts = [...(held?.querySelectorAll('.ib-schedule-fact') ?? [])].map((fact) =>
+        fact.textContent?.trim(),
+      );
+      expect(facts.slice(0, 2)).toEqual(['Its chat was deleted', 'No next run']);
+    });
+  });
+
   test('the status moves to line two, the next run stays at the right of line one, and a third line says why and when', async () => {
     phoneViewport();
     const { container } = open();

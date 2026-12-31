@@ -33,6 +33,18 @@ function sameSite(value: string): ServerCookie["sameSite"] {
 }
 
 type RequestCookie = { name: string; value: string };
+type ReceivedCookie = { name: string; pair: string };
+
+/** Drops the spaces and tabs around text. Every other character belongs to the cookie. */
+function trimCookie(text: string) {
+  const isSpace = (index: number) =>
+    text[index] === " " || text[index] === "\t";
+  let start = 0;
+  let end = text.length;
+  while (start < end && isSpace(start)) start += 1;
+  while (end > start && isSpace(end - 1)) end -= 1;
+  return text.slice(start, end);
+}
 
 const invalidCookieNameCharacters = new Set([
   "(",
@@ -96,9 +108,20 @@ function validateCookieOptions(name: string, options: CookieOptions) {
 /** Request cookies preserve duplicate names and their header order from the native runtime. */
 class RequestCookies implements Iterable<[string, string]> {
   #cookies: RequestCookie[];
+  /**
+   * Every cookie of the header as the request holds it, in its order. A cookie without a name has
+   * an empty one here, and application code does not see it. Mutations leave this list as it is.
+   */
+  readonly received: readonly ReceivedCookie[];
 
-  constructor(cookies: RequestCookie[]) {
-    this.#cookies = cookies;
+  constructor(received: ReceivedCookie[]) {
+    this.received = received;
+    this.#cookies = received
+      .filter(({ name }) => name)
+      .map(({ name, pair }) => ({
+        name,
+        value: decodeCookieValue(trimCookie(pair.slice(pair.indexOf("=") + 1))),
+      }));
   }
 
   get(name: string) {
@@ -122,18 +145,16 @@ class RequestCookies implements Iterable<[string, string]> {
 
 /** Parses the request Cookie header into the values visible to application code. */
 export function parseRequestCookies(header: string) {
-  const cookies: RequestCookie[] = [];
-  for (const part of header.split(";")) {
-    const separator = part.indexOf("=");
-    if (separator < 1) continue;
-    const name = part.slice(0, separator).trim();
-    if (!name) continue;
-    cookies.push({
-      name,
-      value: decodeCookieValue(part.slice(separator + 1).trim()),
-    });
-  }
-  return new RequestCookies(cookies);
+  return new RequestCookies(
+    header
+      .split(";")
+      .map(trimCookie)
+      .filter(Boolean)
+      .map((pair) => ({
+        name: trimCookie(pair.slice(0, Math.max(0, pair.indexOf("=")))),
+        pair,
+      })),
+  );
 }
 
 /** Parses one Set-Cookie header without requiring a runtime-specific cookie implementation. */
@@ -142,11 +163,11 @@ export function parseSetCookie(header: string): ServerCookie | undefined {
   if (!pair) return undefined;
   const separator = pair.indexOf("=");
   if (separator < 1) return undefined;
-  const name = pair.slice(0, separator).trim();
+  const name = trimCookie(pair.slice(0, separator));
   if (!name) return undefined;
   const cookie: ServerCookie = {
     name,
-    value: pair.slice(separator + 1).trim(),
+    value: trimCookie(pair.slice(separator + 1)),
     sameSite: "lax",
   };
 

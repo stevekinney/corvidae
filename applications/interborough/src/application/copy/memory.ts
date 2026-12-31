@@ -274,8 +274,13 @@ export const MEMORY_COPY = {
       description: (agent: string): string =>
         `${agent} reads this in every chat. You can correct or forget it later.`,
       label: (agent: string): string => `What should ${agent} remember?`,
-      hint: 'Saved as From you.',
-      kind: { label: 'Kind', fact: 'Fact', howTo: 'How-to' },
+      kind: {
+        label: 'Kind',
+        fact: 'Fact',
+        factDescription: (agent: string): string => `Something ${agent} should know.`,
+        howTo: 'How-to',
+        howToDescription: 'Steps or a rule to follow.',
+      },
       /** At the field when Add memory is pressed with nothing written: nothing is saved. */
       empty: (agent: string): string => `Write what ${agent} should remember.`,
       submit: 'Add memory',
@@ -376,9 +381,13 @@ export const MEMORY_COPY = {
       action: 'Share',
       dialog: {
         title: 'Share this memory',
-        description: (excerpt: string): string =>
-          `Another owner you name can read “${excerpt}”, and nothing else of it: they cannot list, search, correct, forget or share it again.`,
+        /** The memory the dialog is about, on its own line above what the dialog does to it. */
+        quote: (excerpt: string): string => `“${excerpt}”`,
+        description:
+          'Another owner you name can read this memory. They cannot list, search, correct, forget or share it again.',
         label: 'Owner to share with',
+        /** At the field when either button is pressed with no owner written: nothing changes. */
+        empty: 'Enter an owner.',
         submit: 'Share memory',
         revoke: 'Stop sharing',
         cancel: 'Cancel',
@@ -429,9 +438,13 @@ export const MEMORY_COPY = {
       action: 'Quarantine',
       dialog: {
         title: 'Quarantine this memory?',
-        description: (excerpt: string): string =>
-          `“${excerpt}” and anything derived from it is taken out of use: it is no longer listed, searched, read or recalled. It stays stored, and you can forget it. Release brings this memory back, not ones derived from it, if it passes the checks a new memory passes.`,
-        reasonLabel: 'Why is it quarantined?',
+        /** The memory the dialog is about, on its own line above what the dialog does to it. */
+        quote: (excerpt: string): string => `“${excerpt}”`,
+        description:
+          'This memory and anything derived from it go out of use. You can release this memory later, but not what was derived from it.',
+        reasonLabel: 'Why quarantine it?',
+        /** At the field when Quarantine memory is pressed with no reason written: nothing changes. */
+        empty: 'Give a reason.',
         confirm: 'Quarantine memory',
         cancel: 'Cancel',
       },

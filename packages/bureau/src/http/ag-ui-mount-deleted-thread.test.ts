@@ -76,7 +76,7 @@ function expectRefusal(frames: Awaited<ReturnType<typeof aliceStarts>>, code: st
 }
 
 describe('a start on a deleted chat', () => {
-  it('is refused with THREAD_DELETED and stores nothing, where it used to recreate the chat with every row', async () => {
+  it('is refused with THREAD_DELETED and stores nothing', async () => {
     await withHarness(
       { script: [say('First.'), say('Second.')], authentication },
       async (harness) => {

@@ -401,13 +401,15 @@ export type SharedAgentNameAttemptsBounds_368afcde = {
   readonly validator: SharedNameVersion_ad3a242e;
   readonly validatorConfiguration: unknown;
 };
-export type SharedAgentNameBlockerContinue_57723630 = {
+export type SharedAgentNameBlockerContinue_4d6de20d = {
   readonly agentName: string | null;
-  readonly blocker: {
-    readonly kind: 'workflow-cannot-load';
-    readonly message: string;
-    readonly workflow: string;
-  } | null;
+  readonly blocker:
+    | { readonly kind: 'workflow-cannot-load'; readonly message: string; readonly workflow: string }
+    | {
+        readonly kind:
+          'chat-deleted' | 'chat-archived' | 'chat-of-another-agent' | 'chat-not-found';
+      }
+    | null;
   readonly continuesChat: boolean;
   readonly createdAt: string;
   readonly cronExpression: string | null;

@@ -2,8 +2,10 @@
  * How the Schedules list narrows its rows, with no DOM in it. The address owns the filters so a
  * filtered list can be shared: `status` is a segment (`active` or `paused`; no value is All),
  * `missed` is the Missed runs chip, and `agent` and `workflow` are the add-facet chips. The
- * segments partition the list (All = Active + Paused), and "Missed runs" is a facet over Active, not
- * a fourth segment, because a schedule that missed runs is both Active and missed. The counts on the
+ * segments partition the list (All = Active + Paused), and "Missed runs" is a facet, not a fourth
+ * segment, because a schedule that missed runs is Active or Paused too. It goes by the runs a
+ * schedule missed and not by its status word, which says something else of a schedule that can't
+ * start. The counts on the
  * segments and the chip are those of the rows the agent and workflow chips leave, so they say what
  * choosing each would show.
  */
@@ -57,7 +59,7 @@ export function countRows(rows: readonly ScheduleRow[]): ScheduleCounts {
     all: rows.length,
     active: rows.filter((row) => row.status === 'active').length,
     paused: rows.filter((row) => row.status === 'paused').length,
-    missed: rows.filter((row) => row.missedCount > 0 && row.statusKey === 'missed').length,
+    missed: rows.filter((row) => row.missedCount > 0).length,
   };
 }
 
@@ -69,7 +71,7 @@ export function narrowByView(
   return rows.filter(
     (row) =>
       (filters.status === 'all' || row.status === filters.status) &&
-      (!filters.missed || row.statusKey === 'missed'),
+      (!filters.missed || row.missedCount > 0),
   );
 }
 

@@ -51,6 +51,8 @@
   let { agentId, agentName, onAdded, onUndone, readOnly = false }: Props = $props();
 
   const words = MEMORY_COPY.add;
+  /** The footer's submit button names the form in the body by this. */
+  const formId = $props.id();
   const queryClient = useQueryClient();
 
   /** Whether a toast has somewhere to be shown: the shell mounts the host, a view on its own may not. */
@@ -188,8 +190,9 @@
 </script>
 
 <Modal bind:open title={words.dialog.title}>
-  <form class="ib-memory-add__form" onsubmit={submit}>
-    <p class="ib-memory-add__body">{words.dialog.description(agentName)}</p>
+  <!-- `novalidate`: the form says what is missing at the field itself, so the browser's own bubble never stops a submit. -->
+  <form id={formId} class="ib-memory-add__form" novalidate onsubmit={submit}>
+    <p>{words.dialog.description(agentName)}</p>
     {#if heldId !== undefined}
       <Alert variant="warning" data-add-held>
         <p class="ib-memory-add__title">{words.held.title}</p>
@@ -212,17 +215,24 @@
     <Textarea
       id="ib-memory-add"
       label={words.dialog.label(agentName)}
-      description={words.dialog.hint}
+      autofocus
+      required
       error={missing ? words.dialog.empty(agentName) : ''}
       rows={6}
       bind:value={draft}
     />
     <RadioGroup name="ib-memory-kind" label={words.dialog.kind.label} bind:value={kindChoice}>
-      <RadioGroup.Option id="ib-memory-kind-fact" value="fact" label={words.dialog.kind.fact} />
+      <RadioGroup.Option
+        id="ib-memory-kind-fact"
+        value="fact"
+        label={words.dialog.kind.fact}
+        description={words.dialog.kind.factDescription(agentName)}
+      />
       <RadioGroup.Option
         id="ib-memory-kind-how-to"
         value="how-to"
         label={words.dialog.kind.howTo}
+        description={words.dialog.kind.howToDescription}
       />
     </RadioGroup>
     {#if refusal !== undefined && failure !== undefined}
@@ -233,27 +243,20 @@
         {/if}
       </Alert>
     {/if}
-    <div class="ib-memory-add__actions">
-      <Button variant="secondary" onclick={() => (open = false)}>{words.dialog.cancel}</Button>
-      <Button type="submit" variant="primary" mutating disabled={remember.isPending}
-        >{failure === undefined ? words.dialog.submit : words.dialog.retry}</Button
-      >
-    </div>
   </form>
+  {#snippet footer()}
+    <Button variant="secondary" onclick={() => (open = false)}>{words.dialog.cancel}</Button>
+    <Button type="submit" form={formId} variant="primary" mutating disabled={remember.isPending}
+      >{failure === undefined ? words.dialog.submit : words.dialog.retry}</Button
+    >
+  {/snippet}
 </Modal>
 
 <style>
   .ib-memory-add__form {
     display: flex;
     flex-direction: column;
-    gap: var(--cinder-space-3);
-  }
-
-  .ib-memory-add__actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--cinder-space-2);
+    gap: var(--cinder-space-4);
   }
 
   .ib-memory-add__title {

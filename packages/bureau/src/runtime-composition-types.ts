@@ -336,6 +336,11 @@ export type RuntimeCompositionDependencies = {
   /** Queue a durable pause without blocking the scheduler's own serialized fire. */
   onScheduleAuthorityDenied?: (scheduleId: string) => void;
   /**
+   * COR-3729 — called when a fire of schedule `scheduleId` is refused for the chat it continues.
+   * `createBureau` holds the schedule, without blocking the scheduler's own serialized fire.
+   */
+  onScheduleChatRefused?: (scheduleId: string) => void;
+  /**
    * COR-2105 — called once a session's taint is first stored, after the write commits.
    * `createBureau` publishes `session.tainted` from it.
    */
