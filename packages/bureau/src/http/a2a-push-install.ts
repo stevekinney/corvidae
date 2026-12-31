@@ -48,6 +48,8 @@ export type A2APushInstallInput = {
   readonly caller: A2APushCaller;
   /** Where the checkpoint starts; the configuration receives every event after it. */
   readonly cursor: string;
+  /** The status the task ended with ahead of `cursor`, when no event says so: it isn't told again. */
+  readonly endedAs?: string | undefined;
 };
 
 /**
@@ -76,6 +78,7 @@ export async function installPushConfiguration(
     pending: true as const,
     installId,
     fingerprint,
+    ...(input.endedAs === undefined ? {} : { terminalSent: input.endedAs }),
   });
   await checkpoints.claim(pendingCheckpoint(configId));
   const request = { ...structuredClone(configuration), id: configId, taskId };

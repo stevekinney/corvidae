@@ -173,6 +173,12 @@
     display: none;
   }
 
+  /* A WebKit press on the words or a glyph inside the toggle leaves Tab starting from them, which
+     skips the open menu. The press goes to the button instead; a child that needs it can ask. */
+  :where(.cinder-navigation__menu-toggle [popovertarget] > *) {
+    pointer-events: none;
+  }
+
   .cinder-navigation[data-cinder-placement='bottom']
     .cinder-navigation-item[data-variant='mobile'] {
     /* Every tab starts at the touch target's width and never shrinks below it, then takes an equal

@@ -2107,6 +2107,7 @@
       return {
         toolCallId: result.callId,
         reviewId: reviewed?.id,
+        ofTask: reviewed?.caller?.task === true,
         approvalKey,
         action:
           result.action.type === 'approval'
@@ -2173,6 +2174,11 @@
   }
   /** Not reactive on purpose: it only remembers, so a render never reads its own write. */
   const shownRailIds = new Map<string, string>();
+  /**
+   * The calls whose review said they are a remote agent's, which a decision made here takes off the
+   * list before the outcome's row says so. Not reactive, as above.
+   */
+  const taskCalls = new Set<string>();
   function approvalIsLive(approval: (typeof approvals)[number]): boolean {
     const expiry = approval.action?.expiresAt;
     return expiry === undefined || Date.parse(expiry) > Date.now();
@@ -2440,7 +2446,16 @@
           }
     ) as ApprovalOperation | undefined;
     const denialOutcome = entry === undefined ? undefined : deniedApprovalOutcome(entry);
+    if (asked?.ofTask === true) taskCalls.add(callId);
+    const decision = entry?.decision;
+    const noteWithheld =
+      decision === undefined ? taskCalls.has(callId) : decision.noteWithheld === true;
     return {
+      // The note on a remote agent's task is kept for people, and its agent isn't given it.
+      ...(noteWithheld ? { noteDescription: REVIEWS_COPY.taskNote.field } : {}),
+      ...(noteWithheld && decision?.outcome !== 'approved'
+        ? { decisionNoteCaption: REVIEWS_COPY.taskNote.denied }
+        : {}),
       source: agentShown,
       // The tool's name for a person, in the card's own words ("Allow Update ticket for …").
       ...(entry?.title === undefined ? {} : { toolLabel: entry.title }),

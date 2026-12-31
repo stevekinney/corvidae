@@ -99,6 +99,12 @@
         var(--_cinder-dropdown-trigger-ring, var(--cinder-ring-color));
   }
 
+  /* A WebKit press on a glyph inside the trigger leaves Tab starting from the glyph, which skips the
+     open menu. The press goes to the button instead; a child that needs it can ask for it back. */
+  :where(.cinder-dropdown-trigger[popovertarget] > *) {
+    pointer-events: none;
+  }
+
   .cinder-button-group
     > .cinder-dropdown[data-cinder-button-group-item]
     > .cinder-dropdown-trigger:focus-visible {

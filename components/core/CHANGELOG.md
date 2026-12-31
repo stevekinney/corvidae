@@ -9,6 +9,9 @@
 - A `Modal` with `dismissOnEscape={false}`, `AlertDialog` included, stays open however often Escape is pressed inside it, where the third press in a row closed it in Chromium, Firefox and WebKit. What is inside still gets the key: an open menu, dialog or select list closes, and a search input clears.
 - The link panel's URL and Link text inputs keep their own names inside a `MarkdownField` or `FormField`, where their placeholders were their only names and they took the field's description. With large text on a small screen the panel stays on the screen and scrolls.
 - `MarkdownField` accepts `onBeforeKeyDown`, as `MarkdownEditor` does, and `toolbarButtonLabels`, which names its toolbar buttons. ||||||| 887857d821 =======
+- A `Popover` that finishes closing no longer removes what the page, or an open dialog, gained after it opened, a popover opened while it was closing among them. Its portaled panel is now inside its portal scope from the start.
+- `SpeedDial` opens on a page that is never hydrated: its actions are in the server HTML in a closed native popover that the trigger opens, placed by CSS anchor positioning beside the trigger (up to `40rem` wide, a `left` or `right` dial is a column below or above it), and a dial opened before hydration stays open and reports `open` once. A served trigger has no `aria-expanded`, and one that starts `open` is served closed. An action that only calls a function does nothing without a script.
+- In WebKit, a press on the words or an icon inside a `Dropdown`, `MultiSelect`, `Navigation` or `SpeedDial` trigger no longer makes Tab skip what it opened. What such a trigger holds no longer takes the pointer; an element that needs it sets `pointer-events: auto`.
 - A `SchemaForm` with `action` or `method` sends the validated value on the first submit. A click, or Enter in Chromium and WebKit, sent nothing, and the next submit sent an empty value. A submit listener on the form no longer sees the unvalidated submit.
 - On a page with no script, every `Carousel` slide can be scrolled to, with the row's scrollbar showing until mount, and a slide scrolled to before hydration stays current.
 - Breaking: a `SegmentedControl` tab `Segment` is a link to the panel its `controls` names, no longer a `button`, so it opens the panel with no script. Hide the other panels with `hidden="until-found"` and select one on `beforematch`, as the README shows.
@@ -25,6 +28,7 @@
 - A blank date `Input` is served with no `value` attribute, so a date half typed before hydration keeps its segments, in a `SchemaForm` and outside one. After Back a `SchemaForm` sends a duration whose unit was changed.
 - A `TagInput` that has focus as it hydrates keeps what was typed as a draft, where it made a tag of a half-typed word.
 - Focus shows on a `SegmentedControl`'s chosen disabled option and, in forced colors, on an unchosen one.
+- `ApprovalCard`'s `noteDescription` sets the words under the note field in every layout. A host's `approval` facts in `Chat` accept it, and `decisionNoteCaption`.
 
 ## 0.44.0
 

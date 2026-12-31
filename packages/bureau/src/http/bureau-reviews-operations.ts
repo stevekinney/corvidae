@@ -56,6 +56,7 @@ import {
   ReviewRoundChangedError,
 } from '../bureau-errors.ts';
 import { type ApprovalAccess, isApproval } from '../approval-authority.ts';
+import { canonicalJson } from '../canonical-json.ts';
 import { ANONYMOUS_LOCAL_OWNER } from '../owner-of-record.ts';
 import { recordedStarter, type RunStarter, startedByField } from '../run-starter.ts';
 import type { Bureau, BureauInternals } from '../bureau-types/facade.ts';
@@ -113,6 +114,10 @@ export type BureauReviewsOperationHost = {
   readonly approvals?: BureauInternals['approvals'];
   /** How a run began, which a review of one a person did not begin carries as `caller`. */
   readonly runStarter?: BureauInternals['runStarter'];
+  /** The name the A2A caller whose task a run belongs to gave itself, which `caller` says. */
+  readonly remoteCallerNameOf?: (runId: string) => Promise<string | undefined>;
+  /** The A2A task a run belongs to, which `caller` says a review is of. */
+  readonly a2aTaskOf?: (runId: string) => Promise<string | undefined>;
   /** What `bureau.reviews.get` answers of an approval whose deadline passed with nobody deciding it. */
   readonly lapsedApprovalOf?: BureauInternals['lapsedApprovalOf'];
   /** Whether a run is a chat's, which `caller` says. */
@@ -247,12 +252,34 @@ const reviewCommonFields = {
   /**
    * Present when an API key or an A2A caller began the review's run, itself or through a goal, a
    * schedule or a workflow it made, and when the run took text from an API key; absent for any other
-   * run a person began. It names no one.
+   * run a person began.
    */
   caller: z
     .object({
+      /**
+       * The name the A2A caller gave itself when it began the run's task, which another run may have
+       * continued since. It is the caller's own claim. Absent when it gave none, and for a chat's run.
+       */
+      name: z.string().optional(),
       /** Present when the run is a chat's. Whether the caller may read that chat is the chat's to say. */
       chat: z.literal(true).optional(),
+      /**
+       * Present when the run belongs to an A2A task: once the review is settled its agent continues,
+       * and is given what was decided and not the note.
+       */
+      task: z.literal(true).optional(),
+      /**
+       * The latest decision on the same call, by its tool and arguments, that the same A2A task
+       * asked for earlier: this review is a new request, and not that one again. Present only while
+       * the review waits.
+       */
+      earlierDecision: z
+        .object({
+          decision: z.enum(['approve', 'deny', 'reject']),
+          /** Epoch milliseconds it was made. */
+          decidedAt: z.number(),
+        })
+        .optional(),
     })
     .optional(),
 };
@@ -479,6 +506,8 @@ export const bureauReviewSchema = z.discriminatedUnion('kind', [
 ]);
 
 export type BureauReview = z.infer<typeof bureauReviewSchema>;
+
+type BureauReviewInput = z.input<typeof bureauReviewSchema>;
 
 /** One item of `bureau.reviews.list`: a Bureau review, or a workflow review of the engine. */
 export const listedReviewSchema = z.discriminatedUnion('kind', [
@@ -926,14 +955,61 @@ async function mayAccessReviewedOtherOwner(
   );
 }
 
+/** The reviews people decided, read at most once, and only when something asks. */
+function decidedReviews(host: BureauReviewsOperationHost): () => Promise<ResolvedReview[]> {
+  let read: Promise<ResolvedReview[]> | undefined;
+  return () => (read ??= Promise.resolve(host.reviews.listResolved?.() ?? []));
+}
+
+/**
+ * What a review says of the A2A task that goes on once it is decided; nothing for a run of none, or
+ * for a child's approval, whose answer goes back to the child.
+ */
+async function taskFieldsOf(
+  host: BureauReviewsOperationHost,
+  review: PendingReview & ReviewResolutionFields,
+  decided: () => Promise<ResolvedReview[]>,
+): Promise<Pick<NonNullable<BureauReviewInput['caller']>, 'task' | 'earlierDecision'>> {
+  if (review.kind !== 'tool-approval') return {};
+  const task = review.a2aTask ?? (await host.a2aTaskOf?.(review.runId).catch(() => undefined));
+  if (task === undefined) return {};
+  if (review.status !== 'pending') return { task: true };
+  const { toolName, arguments: given } = review.approval;
+  const call = canonicalJson(given);
+  const latestFirst = await decided();
+  const earlier = latestFirst.find(
+    (record) =>
+      record.a2aTask === task &&
+      record.review.kind === 'tool-approval' &&
+      record.review.id !== review.id &&
+      record.review.approval.toolName === toolName &&
+      canonicalJson(record.review.approval.arguments) === call,
+  );
+  return earlier === undefined
+    ? { task: true }
+    : {
+        task: true,
+        earlierDecision: { decision: earlier.decision, decidedAt: earlier.decidedAt },
+      };
+}
+
 async function projectAuthorizedReview(
   host: BureauReviewsOperationHost,
   review: PendingReview & ReviewResolutionFields,
   startedBy: RunStarter | undefined,
-): Promise<z.input<typeof bureauReviewSchema>> {
+  decided: () => Promise<ResolvedReview[]>,
+): Promise<BureauReviewInput> {
   const projected = projectReview(review);
   if (startedBy !== undefined) {
-    projected.caller = (await isOfChatRun(host, review)) ? { chat: true } : {};
+    if (await isOfChatRun(host, review)) projected.caller = { chat: true };
+    else {
+      // A name that cannot be read leaves the review as one of a caller that gave none.
+      const name = await host.remoteCallerNameOf?.(review.runId).catch(() => undefined);
+      projected.caller = {
+        ...(name === undefined ? {} : { name }),
+        ...(await taskFieldsOf(host, review, decided)),
+      };
+    }
   }
   // A run an API key began keeps no permission past the call it asks about.
   if (
@@ -1197,6 +1273,7 @@ function reviewOfResolved(resolved: ResolvedReview): PendingReview & ReviewResol
       : { decisionSurface: resolved.decisionSurface }),
     ...startedByField(resolved.startedBy),
     ...(resolved.inChat === true ? { inChat: true } : {}),
+    ...(resolved.a2aTask === undefined ? {} : { a2aTask: resolved.a2aTask }),
   };
 }
 
@@ -1247,6 +1324,7 @@ export const reviewsListOperation = defineOperation<
 
     if (status === 'pending') {
       const pending = await pendingReviewsOfEveryProcess(host.reviews);
+      const decided = decidedReviews(host);
       const visible = await Promise.all(
         pending.map(async (review) =>
           (await mayReadReview(host, principal, review)) &&
@@ -1261,7 +1339,12 @@ export const reviewsListOperation = defineOperation<
           at: review.requestedAt,
           source: 'bureau',
           id: review.id,
-          item: await projectAuthorizedReview(host, review, await starterOfPending(host, review)),
+          item: await projectAuthorizedReview(
+            host,
+            review,
+            await starterOfPending(host, review),
+            decided,
+          ),
         });
       }
     } else {
@@ -1284,6 +1367,7 @@ export const reviewsListOperation = defineOperation<
             host.approvals === undefined
               ? record.startedBy
               : recordedStarter(record.startedBy, record.owner),
+            async () => resolved,
           ),
         });
       }
@@ -1411,6 +1495,7 @@ export const reviewsGetOperation = defineOperation<
       host,
       review,
       review.startedBy ?? (await starterOfPending(host, review)),
+      decidedReviews(host),
     );
     await withDeciderNames(host, [projected]);
     return projected;
