@@ -1,7 +1,7 @@
 {
   "issue": "COR-3665",
   "branch": "steve/cor-3665-a2a-continue",
-  "checkedAt": "8b3c6743cbe30884d7619eb73847b7d7307cb493",
+  "checkedAt": "7f6bf8786c8681d7faff7a58ab406dded733fef3",
   "briefVersion": "3a977e42fb5d",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "a2a-continuation-stops.integration.test.ts: a stop at each write from the decision to the launch, on SQLite and PostgreSQL; a2a-approval-continuation.test.ts and a2a-continuation-interleavings.test.ts: repeats, races, a refused start, a run that was named and never launched; exit 0"
+      "evidence": "a2a-continuation-stops.integration.test.ts: a stop at each write from the decision to the launch, on SQLite and PostgreSQL; a2a-approval-continuation.test.ts and a2a-continuation-interleavings.test.ts: repeats, races, a refused start, a run that was named and never launched; a2a-continuation-failed-writes.test.ts: a refused write at each point of the start; exit 0"
     },
     {
       "id": "AC5",
