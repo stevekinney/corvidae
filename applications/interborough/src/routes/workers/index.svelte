@@ -85,6 +85,7 @@
   import WorkerTechnicalDetails from './worker-technical-details.svelte';
   import TaskPayloadDialog from './task-payload-dialog.svelte';
   import { TaskClearController } from './queue-task-clear.svelte.ts';
+  import { outlivingFetch } from '~/src/lib/outliving-fetch.ts';
   import {
     invalidateQueueTaskQueries,
     queueTasksQuery,
@@ -450,8 +451,12 @@
   // A clear that is held for its Undo takes its tasks out of the lists and the counts.
   const retryingIds = new SvelteSet<string>();
   const clearer = new TaskClearController({
+    // A held clear is sent as the page is left, or just before: it must outlive the page.
     clear: (operationId) =>
-      client.operations['weft.tasks.diagnostics.deadletters.clear']({ operationId }),
+      client.operations['weft.tasks.diagnostics.deadletters.clear'](
+        { operationId },
+        { fetch: outlivingFetch },
+      ),
     announce: (message, undo) => showToast(message, { undo }),
     dismiss: dismissToast,
     refresh: () => invalidateQueueTaskQueries(queryClient),
