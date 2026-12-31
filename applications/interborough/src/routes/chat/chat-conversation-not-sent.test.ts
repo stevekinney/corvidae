@@ -39,15 +39,20 @@ const running = { type: 'STATE_SNAPSHOT', snapshot: {} };
 const frame = (event: unknown) => `data: ${JSON.stringify(event)}\n\n`;
 
 /** A stream of the run's events that stays open until it is ended or dropped. */
-function liveRun() {
+/** With `cursors`, each frame has an id the page can rejoin from. */
+function liveRun(cursors = false) {
   let controller!: ReadableStreamDefaultController<Uint8Array>;
+  let written = 0;
   const body = new ReadableStream<Uint8Array>({
     start: (opened) => {
       controller = opened;
     },
   });
   const write = (...events: unknown[]) => {
-    for (const event of events) controller.enqueue(new TextEncoder().encode(frame(event)));
+    for (const event of events) {
+      const id = cursors ? `id: ${(written += 1)}\n` : '';
+      controller.enqueue(new TextEncoder().encode(id + frame(event)));
+    }
   };
   return {
     response: new Response(body, { headers: { 'content-type': 'text/event-stream' } }),
@@ -537,6 +542,78 @@ describe('a message the person removes', () => {
     expect(served.runs).toHaveLength(1);
   });
 
+  test.each(['the next rejoin', 'a snapshot on the open stream'])(
+    'comes back with %s when the run turns out to have taken it',
+    async (how) => {
+      const reads: ReturnType<typeof liveRun>[] = [];
+      const resumed: (string | null)[] = [];
+      let taken = '';
+      let release: (() => void) | undefined;
+      const offline = () => {
+        throw new TypeError('Failed to fetch');
+      };
+      const served = serve(
+        TURNS,
+        {
+          // A Codex agent takes a message as input at once while its run is read.
+          ...codex,
+          'bureau.contexts.get': () => ({ ...CONTEXT, activity: 'running' }),
+          'bureau.contexts.input': offline,
+          'bureau.contexts.retract': offline,
+        },
+        undefined,
+        () => {
+          const read = liveRun(true);
+          // A first join, and one that asks for no cursor, gets the thread as it stands.
+          const stored = taken === '' ? [] : [{ id: taken, role: 'user', content: WORDS }];
+          const whole = reads.length === 0 || resumed.at(-1) === null;
+          read.write(started);
+          if (whole) read.write({ ...snapshot, messages: [...TURNS, ...stored] });
+          read.write(running);
+          reads.push(read);
+          return read.response;
+        },
+      );
+      let unreadable = false;
+      const real = globalThis.fetch;
+      globalThis.fetch = Object.assign(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input instanceof Request ? input.url : input);
+          if (url.endsWith('/messages') && unreadable) throw new TypeError('Failed to fetch');
+          if (url.includes('/threads/')) {
+            resumed.push(new Headers(init?.headers).get('Last-Event-ID'));
+            if (reads.length > 0) await new Promise<void>((resolve) => void (release = resolve));
+          }
+          return real(input, init);
+        },
+        { preconnect: real.preconnect },
+      );
+      const view = mount();
+      await view.findByRole('button', { name: /stop/i });
+      reads[0]!.write({ type: 'STEP_STARTED', stepName: 'step-0' });
+      await sendAlso(view, WORDS);
+      await waitUntil(() => unsentIcons(view).length === 1, { message: 'the input is lost' });
+      taken = idOf(WORDS)!;
+      unreadable = true;
+      if (how === 'the next rejoin') reads[0]!.drop();
+      await openNotSent(view);
+      await fireEvent.click(view.getByRole('button', { name: 'Remove' }));
+      await waitUntil(() => rows() === 0, { message: 'the row is gone' });
+      expect(callsTo(served, 'bureau.contexts.input')).toHaveLength(1);
+
+      if (how === 'the next rejoin') {
+        await waitUntil(() => release !== undefined, { message: 'the page asks to rejoin' });
+        release!();
+      } else {
+        const messages = [...TURNS, { id: taken, role: 'user', content: WORDS }];
+        reads[0]!.write({ ...snapshot, messages });
+      }
+
+      await waitUntil(() => rows() === 1, { message: 'the row is back' });
+      expect(idOf(WORDS)).toBe(taken);
+    },
+  );
+
   test('comes back in its place when the thread turns out to hold it', async () => {
     const { thread } = flakyThread();
     const view = mount();
@@ -641,6 +718,35 @@ describe('why a row was not sent again', () => {
     const opened = () => icon().getAttribute('aria-expanded') === 'true';
     if (!opened()) await fireEvent.click(icon());
     await waitUntil(opened, { message: 'its popover is open' });
+    expect(summaries()).not.toContain(CHAT_COPY.notSent.unchecked);
+  });
+
+  test('is dropped once another start has carried the row', async () => {
+    const { served, thread } = flakyThread();
+    const view = mount();
+    await view.findByText('Second answer');
+    await sendAlso(view, WORDS);
+    await openNotSent(view);
+    thread.mode = 'unreadable';
+    await fireEvent.click(view.getByRole('button', { name: 'Retry' }));
+    await waitUntil(() => summaries().includes(CHAT_COPY.notSent.unchecked), {
+      message: 'the row says why',
+    });
+    const first = idOf(WORDS)!;
+
+    // The next message's start takes the first along, and is lost too.
+    await sendAlso(view, OTHER);
+    await waitUntil(() => served.runs.length === 2, { message: 'the next start goes out' });
+    expect(JSON.stringify(served.runs[1]!['messages'])).toContain(first);
+    await waitUntil(() => unsentIcons(view).length === 2, { message: 'both are lost' });
+
+    const icon = document
+      .querySelector(`article[data-message-id="${first}"]`)!
+      .closest('.chat-message-wrapper')!
+      .querySelector<HTMLElement>('.chat-message-not-sent-icon')!;
+    if (icon.getAttribute('aria-expanded') !== 'true') await fireEvent.click(icon);
+    await waitUntil(() => icon.getAttribute('aria-expanded') === 'true', { message: 'it is open' });
+    await waitUntil(() => summaries().length > 0, { message: 'its popover is drawn' });
     expect(summaries()).not.toContain(CHAT_COPY.notSent.unchecked);
   });
 

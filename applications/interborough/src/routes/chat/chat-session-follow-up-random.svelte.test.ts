@@ -1189,17 +1189,23 @@ describe('messages sent during a run, in random orders with faults', () => {
     [
       'a start sent while a Remove is asked leaves the row behind',
       'send ~3, offline msg-0 ~5, finished ~5, hold reads ~0, remove msg-0 ~1, hold starts ~0, next ~3, answer read ~5, answer start ~5',
+      'msg-9',
     ],
     [
       'a row removed offline after a lost start comes back with a snapshot',
       'error ~5, lose starts ~0, next ~5, hold reads ~0, remove msg-9 ~1, fail read ~5, rejoin by snapshot ~8, answer read ~5',
+      'msg-9',
     ],
     [
       'a row removed offline after a lost start comes back with a rejoin',
       'error ~5, lose starts ~0, next ~5, hold reads ~0, remove msg-9 ~1, fail read ~5, rejoin by replay ~8, answer read ~5',
+      'msg-9',
     ],
-  ])('keep what the thread holds: %s', async (_name, script) => {
-    expect(wrongIn(await play(1, script.split(', ')))).toBeUndefined();
+  ])('keep what the thread holds: %s', async (_name, script, onPage) => {
+    const result = await play(1, script.split(', '));
+    // Back on the page with the rejoin itself, before anything else reads the thread.
+    expect(result.atRest).toContain(onPage);
+    expect(wrongIn(result)).toBeUndefined();
   });
 
   test('leave a row Retry could not check, and say so', async () => {

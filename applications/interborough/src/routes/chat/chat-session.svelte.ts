@@ -497,7 +497,10 @@ export class ChatSessionState {
         this.#recordUnread = true;
       },
       beingRemoved: (messageId) => this.#removing.has(messageId),
-      onStartCarries: (messageIds) => this.controller.markCarried(messageIds),
+      onStartCarries: (messageIds) => {
+        for (const id of messageIds) this.uncheckedRetries.delete(id);
+        this.controller.markCarried(messageIds);
+      },
       onStartTaken: (messageIds) => this.controller.markTaken(messageIds),
       onStartEnded: (messageIds) => this.controller.markCarryEnded(messageIds),
       onRunStarted: () => {
@@ -891,7 +894,7 @@ export class ChatSessionState {
   ): Promise<void> {
     const failed = (): boolean =>
       this.conversation.messages[messageId]?.metadata['_deliveryStatus'] === 'failed';
-    if (this.#retrying.has(messageId) || this.#removing.has(messageId)) return;
+    if (this.#retrying.has(messageId)) return;
     if (!failed()) return retry?.(messageId);
     this.#retrying.add(messageId);
     this.uncheckedRetries.delete(messageId);
