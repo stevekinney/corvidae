@@ -207,51 +207,55 @@ describe("rawHtml: 'words'", () => {
 
 // Each source, and the exact HTML it renders to when raw HTML is shown as typed.
 const AS_TYPED: readonly (readonly [name: string, source: string, html: string])[] = [
-  ['a block', '<div>Buy milk</div>', '<p class="raw-html">&lt;div>Buy milk&lt;/div></p>'],
+  ['a block', '<div>Buy milk</div>', '<p class="cinder-raw-html">&lt;div>Buy milk&lt;/div></p>'],
   ['inline tags', 'a <b>bold</b> c', '<p>a &lt;b>bold&lt;/b> c</p>'],
   ['Markdown between inline tags', '<b>**x**</b>', '<p>&lt;b><strong>x</strong>&lt;/b></p>'],
-  ['a comment', '<!-- hidden -->', '<p class="raw-html">&lt;!-- hidden --></p>'],
+  ['a comment', '<!-- hidden -->', '<p class="cinder-raw-html">&lt;!-- hidden --></p>'],
   [
     'a script',
     '<script>alert(1)</script>',
-    '<p class="raw-html">&lt;script>alert(1)&lt;/script></p>',
+    '<p class="cinder-raw-html">&lt;script>alert(1)&lt;/script></p>',
   ],
   [
     'a style',
     '<style>p { color: red }</style>',
-    '<p class="raw-html">&lt;style>p { color: red }&lt;/style></p>',
+    '<p class="cinder-raw-html">&lt;style>p { color: red }&lt;/style></p>',
   ],
-  ['a doctype', '<!DOCTYPE html>', '<p class="raw-html">&lt;!DOCTYPE html></p>'],
-  ['CDATA', '<![CDATA[ x ]]>', '<p class="raw-html">&lt;![CDATA[ x ]]></p>'],
-  ['an instruction', '<?php y ?>', '<p class="raw-html">&lt;?php y ?></p>'],
+  ['a doctype', '<!DOCTYPE html>', '<p class="cinder-raw-html">&lt;!DOCTYPE html></p>'],
+  ['CDATA', '<![CDATA[ x ]]>', '<p class="cinder-raw-html">&lt;![CDATA[ x ]]></p>'],
+  ['an instruction', '<?php y ?>', '<p class="cinder-raw-html">&lt;?php y ?></p>'],
   [
     'attributes and references',
     '<div title="a>b" onclick="alert(1)">&amp; &lt;</div>',
-    '<p class="raw-html">&lt;div title="a>b" onclick="alert(1)">&amp;amp; &amp;lt;&lt;/div></p>',
+    '<p class="cinder-raw-html">&lt;div title="a>b" onclick="alert(1)">&amp;amp; &amp;lt;&lt;/div></p>',
   ],
   [
     'spaces and tabs at both ends of lines',
     '<div>  \n    four  \n\ttab\t\n</div>',
-    '<p class="raw-html">&lt;div>  \n    four  \n\ttab\t\n&lt;/div></p>',
+    '<p class="cinder-raw-html">&lt;div>  \n    four  \n\ttab\t\n&lt;/div></p>',
   ],
   [
     'Windows line endings',
     '<div>\r\n  a\r\n</div>',
-    '<p class="raw-html">&lt;div>\n  a\n&lt;/div></p>',
+    '<p class="cinder-raw-html">&lt;div>\n  a\n&lt;/div></p>',
   ],
   // A paragraph's continuation lines lose their indent before any node is made.
   ['a tag split across lines', 'a <b\n  class="c">d', '<p>a &lt;b\nclass="c">d</p>'],
   [
     'a block in a quote',
     '> <div>\n>   a\n> </div>',
-    '<blockquote>\n<p class="raw-html">&lt;div>\n  a\n&lt;/div></p>\n</blockquote>',
+    '<blockquote>\n<p class="cinder-raw-html">&lt;div>\n  a\n&lt;/div></p>\n</blockquote>',
   ],
   [
     'a block in a list',
     '- <div>\n    a\n  </div>',
     '<ul>\n<li>&lt;div>\n  a\n&lt;/div></li>\n</ul>',
   ],
-  ['a dollar sign in a block', '<div>\\$5</div>', '<p class="raw-html">&lt;div>\\$5&lt;/div></p>'],
+  [
+    'a dollar sign in a block',
+    '<div>\\$5</div>',
+    '<p class="cinder-raw-html">&lt;div>\\$5&lt;/div></p>',
+  ],
 ];
 
 describe("rawHtml: 'source'", () => {
@@ -326,7 +330,7 @@ describe("rawHtml: 'source'", () => {
     try {
       const renderer = wrap<MarkdownWorkerApi>(worker);
       const { html } = await renderer.renderMarkdown('<div>Buy milk</div>', shownAsSource);
-      expect(html).toBe('<p class="raw-html">&lt;div>Buy milk&lt;/div></p>');
+      expect(html).toBe('<p class="cinder-raw-html">&lt;div>Buy milk&lt;/div></p>');
     } finally {
       worker.terminate();
     }

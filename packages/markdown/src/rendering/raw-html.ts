@@ -235,7 +235,7 @@ function replacementFor(
     const source: Html = { type: 'html', value: written(node).replace(/\r\n?/g, '\n') };
     if (!BLOCK_PARENTS.has(parent.type)) return source;
     // The class lets a page keep the lines apart, with `white-space: pre-wrap`.
-    const data = { hProperties: { className: ['raw-html'] } };
+    const data = { hProperties: { className: ['cinder-raw-html'] } };
     return { type: 'paragraph', data, children: [source] };
   }
   // Anything else, `drop` and an unknown value alike, removes the node.

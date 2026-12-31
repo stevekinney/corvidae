@@ -75,13 +75,13 @@ import { renderMarkdown } from '@lostgradient/markdown';
 
 console.log(renderMarkdown('<div>Buy milk</div>', { rawHtml: 'words' }).html); // <p>Buy milk</p>
 console.log(renderMarkdown('<div>Buy milk</div>', { rawHtml: 'source' }).html);
-// <p class="raw-html">&lt;div>Buy milk&lt;/div></p>
+// <p class="cinder-raw-html">&lt;div>Buy milk&lt;/div></p>
 ```
 
-A piece of HTML that stands on its own, outside a sentence, is in a paragraph with the class `raw-html`. Ordinary paragraph styles show its lines as one; keep them apart with:
+A piece of HTML that stands on its own, outside a sentence, is in a paragraph with the class `cinder-raw-html`. Ordinary paragraph styles show its lines as one; keep them apart with:
 
 ```css
-.raw-html {
+.cinder-raw-html {
   white-space: pre-wrap;
 }
 ```
