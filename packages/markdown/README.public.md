@@ -30,7 +30,7 @@ import { renderMarkdown } from '@lostgradient/markdown';
 const { html } = renderMarkdown('Hello, **world**!');
 ```
 
-HTML rendering sanitizes output by default. Raw HTML is removed; the `keepRawHtmlText` option, off by default, shows the words inside it as escaped text.
+HTML rendering sanitizes output by default, and raw HTML is never rendered. The `rawHtml` option removes it (`'drop'`, the default), shows the words inside it as escaped text (`'words'`), or shows the markup itself as escaped text (`'source'`). Under `'source'`, HTML that stands on its own is in a paragraph with the class `cinder-raw-html`, which `white-space: pre-wrap` keeps in its lines.
 
 ## Package entrypoints
 

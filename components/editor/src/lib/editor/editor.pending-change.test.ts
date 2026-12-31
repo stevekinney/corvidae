@@ -12,9 +12,10 @@ import { afterEach, describe, expect, mock, test } from 'bun:test';
 import type { FakeClock } from '../test/fake-clock.js';
 import { installFakeClock } from '../test/fake-clock.js';
 import { createEditor } from './editor.js';
+import type { EmptyBlocksOption } from './empty-blocks.js';
 import { readPlaceholderConfiguration } from './template-placeholder-configuration-plugin.js';
 import type { PlaceholderEditorConfiguration } from './template-placeholder-configuration.js';
-import type { EditorState } from './types.js';
+import type { EditorConfig, EditorState } from './types.js';
 
 setupHappyDom();
 
@@ -63,6 +64,20 @@ function deliverListenerReport(state: EditorState, markdown: string, previous: s
 }
 
 describe('EditorState.flushPendingChange', () => {
+  test('leaves empty blocks out of what it takes, where the editor does', async () => {
+    container = document.createElement('div');
+    document.body.append(container);
+    const config: EditorConfig & EmptyBlocksOption = {
+      initialContent: 'a\n\n<br />\n\nb',
+      omitEmptyBlocks: true,
+      changeDebounceMs: 50,
+    };
+    editorState = await createEditor(container, config);
+    editorState.view.dispatch(editorState.view.state.tr.insertText('!', 2));
+
+    expect(editorState.flushPendingChange()).toBe('a!\n\nb');
+  });
+
   test('returns null when no internal change is pending', async () => {
     const onchange = mock((_markdown: string) => {});
     const state = await mountEditor({ initialContent: 'Hello', onchange });

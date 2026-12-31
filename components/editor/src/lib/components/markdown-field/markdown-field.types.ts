@@ -45,6 +45,17 @@ export type MarkdownFieldProps = Omit<
   /** The toolbar's accessible name. Defaults to `"Formatting toolbar"`. */
   toolbarLabel?: string | undefined;
   /**
+   * Names that replace the buttons' own, for each one's accessible name and tooltip. A name for
+   * `block-type` replaces the words "Block type", and the current value still follows. A button
+   * given no name keeps its own.
+   */
+  toolbarButtonLabels?: Partial<Record<MarkdownToolbarButton, string>> | undefined;
+  /**
+   * Offered every key in the surface first. Return `true` to take the key: the editor then ignores
+   * it and prevents its default action. Propagation is not stopped.
+   */
+  onBeforeKeyDown?: ((event: KeyboardEvent) => boolean | void) | undefined;
+  /**
    * Hold back the images the Markdown renderer's `suppressRemoteImages` holds back, so none is
    * requested. In place of each, the field shows a note: "Remote image blocked" and the image's
    * alternative text. The value keeps the image. Defaults to `false`.

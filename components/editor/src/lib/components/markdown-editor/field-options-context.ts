@@ -1,6 +1,9 @@
 import { optionalContext } from '@lostgradient/foundation/_internal/optional-context.ts';
 import { createContext } from 'svelte';
-import type { MarkdownToolbarButton } from './editor-toolbar/toolbar-button-names.ts';
+import type {
+  MarkdownToolbarButton,
+  ToolbarButtonLabels,
+} from './editor-toolbar/toolbar-button-names.ts';
 
 /**
  * What MarkdownField asks of the editor it holds, read live. Package-internal on purpose, so the
@@ -12,6 +15,8 @@ export type MarkdownFieldEditorOptions = {
   /** The toolbar's accessible name. */
   toolbarLabel: () => string;
   suppressRemoteImages: () => boolean;
+  /** Names that replace a button's own, or `undefined` to keep them all. */
+  toolbarButtonLabels: () => ToolbarButtonLabels | undefined;
 };
 
 const [getStrict, setRaw, hasOptions] = createContext<MarkdownFieldEditorOptions>();

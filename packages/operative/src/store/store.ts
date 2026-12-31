@@ -209,6 +209,9 @@ export function createStore(options: StoreOptions = {}): Store {
             updated = {
               ...updated,
               status: updated.status === 'error' ? 'error' : 'completed',
+              // A run resumed from its checkpoint announces only the steps it took here. Its result
+              // holds the earlier ones too, and what they still wait on.
+              steps: runEvent.steps.length > updated.steps.length ? runEvent.steps : updated.steps,
               finishReason: runEvent.finishReason,
               error: updated.error ?? runEvent.error,
               snapshots: [...updated.snapshots, snapshot],

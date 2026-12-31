@@ -2,6 +2,13 @@
 
 ## 0.45.0
 
+- Breaking: `@lostgradient/markdown` replaces the `keepRawHtmlText` render option with `rawHtml`. `keepRawHtmlText: true` is now `rawHtml: 'words'`, and `rawHtml: 'drop'`, the default, is what leaving it out did. The new `rawHtml: 'source'` shows raw HTML as escaped text exactly as typed, comments, `<script>` and `<style>` included, and raw HTML doesn't set `hadUnsafeContent` under it. A piece that stands on its own is in a `<p class="cinder-raw-html">`, which `white-space: pre-wrap` keeps in lines. No HTML is rendered under any value.
+- `@lostgradient/editor`: one Escape in a `MarkdownField`, `MarkdownEditor` or Chat's composer now reaches a `Modal` or other dialog around it and closes it, when no completion list, menu or panel takes the press. `MarkdownEditor`'s link panel takes it also while the caret is back in the surface.
+- A `MarkdownField`'s edited value writes no `<br />` for an empty paragraph or an empty list item, leaves out empty quotes, and starts and ends with no newline. `MarkdownEditor`'s own value is unchanged.
+- A `value` that reaches a `MarkdownEditor` or `MarkdownField` from outside in another spelling of the document it already holds is not set again, so it adds nothing to Undo and leaves the caret where it is.
+- A `Modal` with `dismissOnEscape={false}`, `AlertDialog` included, stays open however often Escape is pressed inside it, where the third press in a row closed it in Chromium, Firefox and WebKit. What is inside still gets the key: an open menu, dialog or select list closes.
+- The link panel's URL and Link text inputs keep their own names inside a `MarkdownField` or `FormField`, where their placeholders were their only names and they took the field's description. With large text on a small screen the panel stays on the screen and scrolls.
+- `MarkdownField` accepts `onBeforeKeyDown`, as `MarkdownEditor` does, and `toolbarButtonLabels`, which names its toolbar buttons.
 - Eight custom properties set type that only shared tokens or internal classes could change. `--cinder-input-font-size` sizes a field's text, placeholder, leading and trailing text and unit menu; `--cinder-segmented-control-font-size` and `--cinder-segmented-control-option-color` set a segment's size and resting color; `--cinder-form-field-label-font-weight`, `--cinder-alert-heading-font-weight`, `--cinder-callout-title-font-weight` and `--cinder-collapsible-label-font-weight` set those weights; `--cinder-modal-title-font-size` sizes a `Modal`'s title. With none of them set, type is unchanged; the two joined controls below change in height.
 - A button joined to an `Input` or `NumberInput` in a `ButtonGroup` is as tall as the field, where the field draws nothing visible around its control. On touch this changes the button with nothing set: from 28, 32 or 40px to the field's 44px.
 - A `PhoneInput`'s country select is as tall as its number input when text grows. At 200% text on touch this changes it with nothing set, where the two halves differed.
@@ -29,6 +36,9 @@
 - Breaking: every `Carousel` slide in view is drawn, also beside a centered or the last slide and through a drag, and a slide fully in view beside the last can be used: with `slidesPerView` above 1 the `slide` snippet's `active` is true for it. A slide out of view no longer changes the row's height at rest. A slide with `data-cinder-collapsed` is as tall as the row and painted, where it was hidden and one pixel tall.
 - The current page button of a `Carousel` names the slide at rest after a scroll by arrow key or script, and in a centered `Carousel` still on its first slide.
 - `ApprovalCard`'s `noteDescription` sets the words under the note field in every layout. A host's `approval` facts in `Chat` accept it, and `decisionNoteCaption`.
+- With `labelsVisible`, a `KeyFacts` label and value read as one run of text, so a fact too long for its row continues from the row's edge instead of splitting into two columns. A fact with an icon is unchanged.
+- A `KeyFact` takes `monospace`, which sets its value in the code face.
+- A page that loads `@lostgradient/cinder/panel` is as tall as its content: its `body` no longer keeps the foundation's `min-height: 100dvh`, so a host that sizes the frame to its content can shrink it.
 
 ## 0.44.0
 

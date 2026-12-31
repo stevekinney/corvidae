@@ -238,6 +238,84 @@ The listener hears of each removed session exactly once when a single storage ca
 
 `isSameOriginWrite(request, publicOrigin)` is for hosts that are not Velveteen. It is `true` when `Sec-Fetch-Site` is `same-origin`; without that header, when `Origin` equals the public origin; without either, only when the request has no `Cookie` header.
 
+## SQL on D1 and Postgres
+
+`@lostgradient/credentials/sql` runs a list of SQL statements as one unit, on Cloudflare D1 or on Postgres. Either every statement is kept or none is. There are no reads in between, because D1 has no way to do that, so a condition goes into the list as a `guard`. When its condition isn't true, `batch` throws `BatchRefused`. Any other failure is the database's own error.
+
+On Cloudflare, `d1Database` takes the D1 binding. This example spends a code once, however many requests try it at the same moment:
+
+```ts
+import type { D1Database } from '@cloudflare/workers-types';
+import { BatchRefused, guard, migrate, type SqlMigration } from '@lostgradient/credentials/sql';
+import { d1Database } from '@lostgradient/credentials/sql/d1';
+
+const migrations: SqlMigration[] = [
+  {
+    id: 'vouchers-001',
+    statements: [
+      { sql: 'CREATE TABLE vouchers (code text PRIMARY KEY, used_at integer)', parameters: [] },
+    ],
+  },
+];
+
+// Once for each start of the Worker, not on every request.
+let migrated = false;
+
+export async function useVoucher(binding: D1Database, code: string): Promise<boolean> {
+  const database = d1Database(binding);
+  if (!migrated) {
+    await migrate(database, migrations);
+    migrated = true;
+  }
+  try {
+    await database.batch([
+      guard(database.dialect, {
+        sql: 'EXISTS (SELECT 1 FROM vouchers WHERE code = ? AND used_at IS NULL)',
+        parameters: [code],
+      }),
+      { sql: 'UPDATE vouchers SET used_at = ? WHERE code = ?', parameters: [Date.now(), code] },
+    ]);
+    return true;
+  } catch (error) {
+    if (error instanceof BatchRefused) return false;
+    throw error;
+  }
+}
+```
+
+On Postgres, `postgresDatabase` takes a `pg` pool, or the `Pool` of `@neondatabase/serverless`. The application installs the driver and ends the pool. The statements use Postgres's own SQL:
+
+```ts
+import { migrate } from '@lostgradient/credentials/sql';
+import { postgresDatabase } from '@lostgradient/credentials/sql/postgres';
+import { Pool } from 'pg';
+
+declare const connectionString: string;
+
+const database = postgresDatabase(new Pool({ connectionString }));
+await migrate(database, [
+  {
+    id: 'vouchers-001',
+    statements: [
+      { sql: 'CREATE TABLE vouchers (code text PRIMARY KEY, used_at bigint)', parameters: [] },
+    ],
+  },
+]);
+
+const [added] = await database.batch([
+  { sql: 'INSERT INTO vouchers (code) VALUES ($1) RETURNING code', parameters: ['welcome'] },
+]);
+console.log(added?.changedRows, added?.rows);
+```
+
+- **Statements**: each holds one command, and a parameter is a string, a finite number or null. Leave out `BEGIN`, `COMMIT` and `ROLLBACK`. On Postgres, use `SET LOCAL` instead of `SET`, which would outlast the batch, and don't set an isolation level.
+- **Guards**: a condition is trusted SQL, so a name or value from a caller never goes into its `sql`; pass values as parameters. A guard protects against other batches of this package, not against the application's own transactions at a lower isolation level.
+- **Results**: `batch` returns `{ rows, changedRows }` for each statement. A Postgres `bigint` comes back as a number, and one too large for a number fails the batch, so select it as text. Store a time as whole milliseconds, in an `integer` column on D1 and a `bigint` column on Postgres. A boolean reads back as `true` on Postgres and `1` on D1, so use integers for flags.
+- **Counts**: on D1 `changedRows` is D1's own count, which includes rows changed by triggers and foreign keys. On Postgres it is the count of the statement's own `INSERT`, `UPDATE`, `DELETE` or `MERGE`.
+- **Races**: on Postgres a batch is one serializable transaction. When Postgres rolls it back for a concurrent one, a deadlock included, it runs again up to three times, each after a short random wait, so the loser meets its guard. After the last rerun the caller gets Postgres's `40001` or `40P01`: nothing was kept, and trying again is safe.
+- **Lost connections**: a batch whose connection is lost is never run again. A connection lost during the commit, or a client timeout during it, can report a failure although the batch was applied.
+- **Migrations**: `migrate` creates `credentials_migrations`, its record, and `credentials_guard`, which stays empty. Each migration is applied once and atomically, even when several processes start together. Its `id` starts with its module's name, and a released migration never changes.
+
 ## Outbound provider credentials
 
 `@lostgradient/credentials/outbound` holds the secrets a trusted provider adapter uses to call a provider for an owner. It is separate from `api-keys`, which issues keys to callers. Call `createOutboundCredentials` with a conditional `store`, a `resolveGrant` authority, and the adapter's `refresh`.

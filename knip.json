@@ -295,7 +295,8 @@
         "**/*.spec.ts",
         "src/workerd-fixture.ts",
         "src/workerd-d1-consent-fixture.ts",
-        "src/sessions.workerd-suite.ts"
+        "src/sessions.workerd-suite.ts",
+        "src/sql.workerd-suite.ts"
       ],
       "project": [
         "src/**/*.ts!",
@@ -306,6 +307,7 @@
         "!src/**/*.bench.ts!",
         "!src/**/*.test-support.ts!",
         "!src/sessions.workerd-suite.ts!",
+        "!src/sql.workerd-suite.ts!",
         "!src/workerd-fixture.ts!",
         "!src/workerd-d1-consent-fixture.ts!"
       ]

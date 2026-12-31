@@ -22,8 +22,12 @@
     placeholder,
     toolbarButtons,
     toolbarLabel,
+    toolbarButtonLabels,
+    onBeforeKeyDown,
     suppressRemoteImages,
   }: {
+    toolbarButtonLabels?: Partial<Record<MarkdownToolbarButton, string>>;
+    onBeforeKeyDown?: (event: KeyboardEvent) => boolean;
     placeholder?: string;
     toolbarButtons?: readonly MarkdownToolbarButton[];
     toolbarLabel?: string;
@@ -75,6 +79,8 @@
     {...placeholder ? { placeholder } : {}}
     {...toolbarButtons ? { toolbarButtons } : {}}
     {...toolbarLabel ? { toolbarLabel } : {}}
+    {...toolbarButtonLabels ? { toolbarButtonLabels } : {}}
+    {...onBeforeKeyDown ? { onBeforeKeyDown } : {}}
     {...suppressRemoteImages === undefined ? {} : { suppressRemoteImages }}
     bind:value
     bind:toolbarVisible
