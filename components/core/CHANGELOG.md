@@ -36,6 +36,9 @@
 - A `SignInForm` given an error name outside its types draws no message, and one given such a purpose uses the words for signing in.
 - The READMEs of `SignInForm`, `PasskeyList` and `SessionList` name what the server checks: who an `id` belongs to, what a code was sent for, and which site and browser started a request.
 - `ApprovalCard`'s `noteDescription` sets the words under the note field in every layout. A host's `approval` facts in `Chat` accept it, and `decisionNoteCaption`.
+- With `labelsVisible`, a `KeyFacts` label and value read as one run of text, so a fact too long for its row continues from the row's edge instead of splitting into two columns. A fact with an icon is unchanged.
+- A `KeyFact` takes `monospace`, which sets its value in the code face.
+- A page that loads `@lostgradient/cinder/panel` is as tall as its content: its `body` no longer keeps the foundation's `min-height: 100dvh`, so a host that sizes the frame to its content can shrink it.
 
 ## 0.44.0
 

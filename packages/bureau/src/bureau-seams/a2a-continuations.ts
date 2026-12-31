@@ -33,7 +33,7 @@ import {
 } from '../a2a-continuation';
 import type { AgentDefinitions } from '../agent-catalog';
 import { detachBestEffortPromise } from '../bureau-construction-support';
-import { BureauError } from '../bureau-errors';
+import { BureauError, isStoreUnavailable, RunStartStoreUnavailableError } from '../bureau-errors';
 import type { TaskHandle } from '../bureau-types/tasks';
 import {
   ContinuationOutcomeNotWrittenError,
@@ -144,13 +144,17 @@ class ContinuationNotYetError extends Error {
   }
 }
 
-/** Whether a start was refused by something that passes, so the task stays owed its run. */
+/**
+ * Whether a start was refused by something that passes, so the task stays owed its run. A store
+ * that could not record the receipt of a launched run is no such refusal: that run began.
+ */
 function passes(error: unknown): boolean {
+  if (error instanceof RunCreationReceiptUnrecordedError) return false;
   return (
     error instanceof ContinuationNotYetError ||
     error instanceof ContinuationOutcomeNotWrittenError ||
-    (error instanceof BureauError &&
-      (error.code === 'RATE_LIMITED' || error.code === 'STORAGE_UNAVAILABLE'))
+    (error instanceof BureauError && error.code === 'RATE_LIMITED') ||
+    isStoreUnavailable(error)
   );
 }
 
@@ -339,6 +343,16 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       await peers.cancelPreparedRun(runId);
       workflow = await peers.getDurableRun(runId);
       if (workflow?.status === 'pending') return undefined;
+    }
+    // A start its store refused throws only before the launch, so without a workflow the run never
+    // had one: its record is settled as failed because the workflow could not be prepared. An
+    // external agent's run never has a workflow, so there the record alone says.
+    if (
+      workflow === null &&
+      record?.external !== true &&
+      failedStarts.get(runId) instanceof RunStartStoreUnavailableError
+    ) {
+      return false;
     }
     if (workflow === null || workflow === undefined) return record?.settled !== undefined;
     return !(workflow.status === 'cancelled' && workflow.startedAt === undefined);
@@ -708,10 +722,10 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       if (!canceled || latest?.state === 'canceled') return undefined;
       if (!held && latest?.state !== 'owed') {
         // A run that ended with nothing to follow has ended the task: that end stands. One that was
-        // canceled while it was being started never began, and ends nothing.
+        // canceled or failed while it was being started may never have begun, and ends nothing.
         const last = await core.tasks.record(lastRunId);
         const settled = last?.settled;
-        const stoppedAtStart = latest?.state === 'starting' && settled?.status === 'canceled';
+        const stoppedAtStart = latest?.state === 'starting' && settled?.status !== 'completed';
         if (settled !== undefined && !stoppedAtStart) {
           canceled = false;
           return undefined;

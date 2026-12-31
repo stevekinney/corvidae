@@ -139,6 +139,9 @@ async function timerStillOwed(internals: EngineInternals, entry: TimerEntry): Pr
  * wrote, would undo it. A failure that is the engine shutting down is not a fault of the
  * schedule: pausing it would leave it paused for good after the restart, so it is left as it
  * is for boot recovery.
+ *
+ * A store that could not be reached is the one failure left to escape (COR-3730): the entry is
+ * delivered again, and that delivery goes on after `lastFireAt`, so nothing is started twice.
  */
 async function failScheduleTimerWait(
   internals: EngineInternals,
@@ -185,7 +188,10 @@ type ScheduleTimerStep =
       readonly lastFireAt: number | undefined;
     };
 
-/** Runs one section, pausing the schedule when its processing fails, as the whole tick used to. */
+/**
+ * Runs one section, pausing the schedule when its processing fails, as the whole tick used to. A
+ * failure of the store itself escapes instead, and the scheduler delivers the timer again.
+ */
 async function guardScheduleTimerSection(
   internals: EngineInternals,
   progress: ScheduleTimerProgress,
