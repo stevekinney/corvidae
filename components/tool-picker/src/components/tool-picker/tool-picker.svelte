@@ -30,6 +30,7 @@
     groups,
     title = 'Add tools and skills',
     itemNoun = 'tools',
+    itemNounSingular = itemNoun === 'tools' ? 'tool' : itemNoun,
     searchLabel = 'Search tools and skills',
     collapseFrom = 40,
     loading = false,
@@ -103,9 +104,9 @@
   const counter = $derived(
     longList
       ? chosenTotal > 0
-        ? `${selectableTotal} ${itemNoun}, ${chosenTotal} chosen`
-        : `${selectableTotal} ${itemNoun}`
-      : `${chosenTotal} of ${selectableTotal} ${itemNoun} chosen`,
+        ? `${counted(selectableTotal)}, ${chosenTotal} chosen`
+        : counted(selectableTotal)
+      : `${chosenTotal} of ${counted(selectableTotal)} chosen`,
   );
   const emptyTitle = $derived(
     typeof noMatchTitle === 'function' ? noMatchTitle(query.trim()) : noMatchTitle,
@@ -127,10 +128,15 @@
     chosen = next;
   }
 
+  /** A count with its noun: "1 tool", "9 tools". */
+  function counted(count: number): string {
+    return `${count} ${count === 1 ? itemNounSingular : itemNoun}`;
+  }
+
   function groupSummary(section: (typeof visibleSections)[number]): string {
     const count = searching ? section.items.length : section.total;
-    if (longList) return `${count} ${itemNoun}`;
-    const parts = [`${count} ${itemNoun}`];
+    if (longList) return counted(count);
+    const parts = [counted(count)];
     const selectable = section.items.some(isSelectable);
     if (!selectable && section.note) parts.push(section.note);
     else if (selectable && chosenTotal > 0 && chosenCount(section, chosen) === 0) {

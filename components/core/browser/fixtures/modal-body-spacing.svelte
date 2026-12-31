@@ -1,9 +1,31 @@
 <script lang="ts">
-  import { Button, ConfirmDialog, Modal, ToolPicker } from '@lostgradient/cinder';
+  import { Button, ConfirmDialog, Drawer, Modal, ToolPicker } from '@lostgradient/cinder';
 
-  // What a Modal's body puts between its children when the page adds no spacing of its own.
-  type Shown = 'copy' | 'quiet' | 'inline' | 'long' | 'confirm' | 'tools';
-  const kinds: Shown[] = ['copy', 'quiet', 'inline', 'long', 'confirm', 'tools'];
+  // What a Modal's or a Drawer's body puts between its children when the page adds no spacing of
+  // its own.
+  type Shown =
+    | 'copy'
+    | 'quiet'
+    | 'inline'
+    | 'long'
+    | 'actions'
+    | 'confirm'
+    | 'tools'
+    | 'side'
+    | 'sheet'
+    | 'beside';
+  const kinds: Shown[] = [
+    'copy',
+    'quiet',
+    'inline',
+    'long',
+    'actions',
+    'confirm',
+    'tools',
+    'side',
+    'sheet',
+    'beside',
+  ];
 
   let shown = $state<Shown>();
   let chosen = $state<string[]>([]);
@@ -43,6 +65,14 @@
   {/each}
 </Modal>
 
+<Modal bind:open={() => shown === 'actions', close} title="Overwrite preset 1?">
+  <p>This saves the sound currently playing on the pedal.</p>
+  {#snippet footer()}
+    <Button variant="secondary" label="Cancel" />
+    <Button variant="danger" label="Overwrite preset" />
+  {/snippet}
+</Modal>
+
 <ConfirmDialog
   bind:open={() => shown === 'confirm', close}
   title="Delete the agent?"
@@ -59,4 +89,28 @@
   bind:selected={chosen}
   title="Choose tools"
   items={[{ value: 'read', label: 'Read a file', group: 'Files' }]}
+/>
+
+{#snippet preset()}
+  <div role="status"></div>
+  <p data-first>This saves the sound currently playing on the pedal.</p>
+  <div role="alert"></div>
+  <div data-second>
+    <Button label="Cancel" />
+    <Button variant="danger" label="Overwrite preset" />
+  </div>
+{/snippet}
+
+<Drawer bind:open={() => shown === 'side', close} title="Preset 1" children={preset} />
+<Drawer
+  bind:open={() => shown === 'sheet', close}
+  title="Preset 1"
+  placement="bottom"
+  children={preset}
+/>
+<Drawer
+  bind:open={() => shown === 'beside', close}
+  title="Preset 1"
+  modal={false}
+  children={preset}
 />

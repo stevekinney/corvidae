@@ -387,6 +387,37 @@
     background: var(--cinder-surface-raised);
   }
 
+  /* The body is one column, a step apart, by the same rule as Modal's (modal.css says why it is a
+   * margin and not a `gap`, and why the `:empty` selectors are written out). What draws nothing in
+   * the column neither takes the step nor counts as something to step away from. */
+  .cinder-drawer__body
+    > :not(
+      :where(
+        [hidden],
+        [popover],
+        dialog,
+        .cinder-sr-only,
+        [role='status']:empty,
+        [role='alert']:empty,
+        [aria-live]:empty,
+        output:empty
+      )
+    )
+    ~ :not(
+      :where(
+        [hidden],
+        [popover],
+        dialog,
+        .cinder-sr-only,
+        [role='status']:empty,
+        [role='alert']:empty,
+        [aria-live]:empty,
+        output:empty
+      )
+    ) {
+    margin-block-start: var(--cinder-space-4);
+  }
+
   /* A GroupedList directly in the body bleeds out by the rows' own inset (the label inset above).
    * The group's edge is invisible on this surface, so what the eye sees is the text, and the rows'
    * and labels' text lands on the body's edge, where the title and the footer actions start, not

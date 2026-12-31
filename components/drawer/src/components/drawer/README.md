@@ -10,6 +10,10 @@ A bottom drawer is a sheet, and every sheet follows the same rules (design rows 
 - **Keyboard and height**: while a bottom drawer is open it rides above the on-screen keyboard (`--_cinder-keyboard-inset`, published only while it is open) and its 90dvh cap shrinks by the keyboard, so on a short viewport the body scrolls inside the sheet instead of the sheet outgrowing the screen.
 - **Reduced motion**: the drawer and every sheet cross-fade instead of sliding when the person asked for less motion. The fade is played from script, because `foundation.css` forces every CSS transition and animation to 0s under reduced motion.
 
+## Body
+
+The body's children sit 16px apart, as a Modal's do, so a sentence and what follows it never touch. A page that wants another distance sets its own margin on the child.
+
 ## Rules under the header and over the footer
 
 A drawer whose body scrolls draws a rule under its header and, on a side drawer, over its footer. `divided={false}` draws neither, at every width and whether or not the body scrolls. Content that scrolls behind the header fades out under it instead, as it already does at the body's end. Forced colors draws no fade under the header, so there the header is set apart by its own space, as the rows of a `GroupedList` with `divided={false}` are.
@@ -124,7 +128,7 @@ Pass a string or a snippet to `title`. The default header renders it in an `<h2>
 | `title` | `string` | yes | — | Title rendered in the default heading. In Svelte, a title snippet must emit phrasing content and requires `titleText`. |
 | `titleText` | `string` | no | — | Plain text for a snippet title. Names the drawer and is shown in the hidden heading and sheet peek bar. |
 | `action` | `(opaque)` | no | — | The primary action of a bottom sheet's header, such as "Apply" or "Done", drawn at the trailing edge. With it, the sheet's default header is a three-column bar: the close control at the start (a text "Cancel" when `closeLabel` says so), the title centred as a small label, and this action at the end. Ignored for `left`/`right` placements and next to a custom `header`. Not expressible in JSON Schema; see the component types for the signature. |
-| `children` | `(opaque)` | yes | — | Drawer body content. Required. Not expressible in JSON Schema; see the component types for the signature. |
+| `children` | `(opaque)` | yes | — | The body. Its children sit 16px apart. The drawer's actions go in `footer`, not here. Not expressible in JSON Schema; see the component types for the signature. |
 | `footer` | `(opaque)` | no | — | Optional footer (e.g. action buttons). Not expressible in JSON Schema; see the component types for the signature. |
 | `header` | `(opaque)` | no | — | Custom header. Falls back to a default header that renders `title`. Not expressible in JSON Schema; see the component types for the signature. |
 | `onExitComplete` | `(opaque)` | no | — | Called once a close has fully finished: after the modal drawer's exit transition and unmount, or as soon as a non-modal drawer closes. A consumer that wraps Drawer in its own `{#if}` clears that gate here, so the exit transition plays before the instance is destroyed. Not expressible in JSON Schema; see the component types for the signature. |

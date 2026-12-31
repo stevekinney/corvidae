@@ -511,7 +511,8 @@
     align-items: center;
     justify-content: flex-end;
     gap: var(--cinder-space-3);
-    padding: var(--cinder-space-3) var(--cinder-space-5);
+    /* The last button sits as far from the card's bottom edge as from its side. */
+    padding: var(--cinder-space-3) var(--cinder-space-5) var(--cinder-space-5);
     border-block-start: var(--cinder-border-width) solid;
     border-block-start-color: transparent;
     background: var(--cinder-surface-raised);

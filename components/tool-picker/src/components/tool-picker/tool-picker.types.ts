@@ -94,6 +94,11 @@ export type ToolPickerProps = {
    */
   itemNoun?: string;
   /**
+   * What one item is called ("tool"), for a count of exactly one: "1 tool", "0 of 1 tool chosen".
+   * Set it with `itemNoun`. Defaults to "tool", or to `itemNoun` itself when that is set alone.
+   */
+  itemNounSingular?: string;
+  /**
    * Accessible name and placeholder of the search field.
    * @default "Search tools and skills"
    */

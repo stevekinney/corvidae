@@ -84,6 +84,7 @@ The headings follow Cinder’s [group label pattern](../../../../core/documentat
 | `emptyLabel` | `string` | no | `"No tools to choose from."` | The line shown when there is nothing at all to choose from (no search involved). |
 | `emptyMetaLabel` | `string` | no | `"No risk word"` | Names the trailing column of an item with no `meta`, which draws an em dash. |
 | `itemNoun` | `string` | no | `"tools"` | What the items are called, plural, in the counter, the group counts and the empty state ("tools"). The counter reads "3 of 9 tools chosen". |
+| `itemNounSingular` | `string` | no | — | What one item is called ("tool"), for a count of exactly one: "1 tool", "0 of 1 tool chosen". Set it with `itemNoun`. Defaults to "tool", or to `itemNoun` itself when that is set alone. |
 | `loading` | `boolean` | no | `false` | Draw the loading state: three skeleton rows, after 300 ms, under the title and a live search field. Nothing can be chosen until it is false. |
 | `loadingLabel` | `string` | no | `"Loading tools and skills"` | Announced politely when the loading placeholder appears. |
 | `metaHeading` | `string` | no | — | A visible heading over the first trailing column ("Risk"), so a bare word such as "Reads" says what it describes. Screen readers hear it before each value. Hidden on a narrow dialog, where the two trailing facts move under the name. |
