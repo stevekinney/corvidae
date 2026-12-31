@@ -903,8 +903,8 @@ export class ChatSessionState {
     } finally {
       this.#retrying.delete(messageId);
     }
-    // Removed, or settled by something that happened meanwhile.
-    if (this.#abort.signal.aborted || !failed()) return;
+    // Removed, being removed, or settled by something that happened meanwhile.
+    if (this.#abort.signal.aborted || !failed() || this.#removing.has(messageId)) return;
     if (ids === undefined) {
       this.uncheckedRetries.add(messageId);
       return;

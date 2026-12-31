@@ -517,6 +517,26 @@ describe('a message the person removes', () => {
     await waitUntil(() => rows() === 0, { message: 'the row is gone' });
   });
 
+  test('is not sent by a Retry that was still reading the thread', async () => {
+    const { served, thread } = flakyThread();
+    const view = mount();
+    await view.findByText('Second answer');
+    await sendAlso(view, WORDS);
+    await openNotSent(view);
+    thread.mode = 'late';
+    await fireEvent.click(view.getByRole('button', { name: 'Retry' }));
+    await waitUntil(() => thread.reads.length === 1, { message: 'Retry asks the thread' });
+    await fireEvent.click(view.getByRole('button', { name: 'Remove' }));
+    await waitUntil(() => thread.reads.length === 2, { message: 'the removal asks the thread' });
+
+    thread.mode = 'readable';
+    thread.reads[0]!();
+    thread.reads[1]!();
+
+    await waitUntil(() => rows() === 0, { message: 'the row is gone' });
+    expect(served.runs).toHaveLength(1);
+  });
+
   test('comes back in its place when the thread turns out to hold it', async () => {
     const { thread } = flakyThread();
     const view = mount();
@@ -567,6 +587,63 @@ describe('a Codex turn stopped before its start is answered', () => {
 });
 
 describe('why a row was not sent again', () => {
+  const summaries = () =>
+    [...document.querySelectorAll('.chat-message-not-sent-summary [role="status"]')].map(
+      (element) => element.textContent?.trim(),
+    );
+
+  test.each([
+    ['Retry', 'lacks'],
+    ['Remove', 'holds'],
+  ])('is dropped once %s on the other row reads a thread that %s it', async (press, answer) => {
+    const { served, thread } = flakyThread();
+    const view = mount();
+    await view.findByText('Second answer');
+    await sendAlso(view, WORDS);
+    await waitUntil(() => unsentIcons(view).length === 1, { message: 'the first is lost' });
+    await sendAlso(view, OTHER);
+    await waitUntil(() => unsentIcons(view).length === 2, { message: 'the second is lost' });
+    const first = idOf(WORDS)!;
+
+    await fireEvent.click(unsentIcons(view)[0]!);
+    thread.mode = 'unreadable';
+    await fireEvent.click(await view.findByRole('button', { name: 'Retry' }));
+    await waitUntil(() => summaries().includes(CHAT_COPY.notSent.unchecked), {
+      message: 'the row says why',
+    });
+
+    thread.mode = 'readable';
+    const second = idOf(OTHER)!;
+    if (answer === 'holds') thread.stored = [{ id: second, role: 'user', content: OTHER }];
+    await fireEvent.click(unsentIcons(view)[1]!);
+    // The button in the second row's popover, which says nothing of a check.
+    const popover = [...document.querySelectorAll('.chat-message-not-sent-summary')].find(
+      (summary) => summary.textContent?.includes(CHAT_COPY.notSent.online),
+    )!;
+    await fireEvent.click(
+      popover.parentElement!.querySelector(
+        `.chat-message-${press === 'Retry' ? 'retry' : 'remove-not-sent'}`,
+      )!,
+    );
+
+    await waitUntil(
+      () => (answer === 'holds' ? unsentIcons(view).length === 1 : served.runs.length === 3),
+      { message: 'the other row is settled' },
+    );
+    await waitUntil(() => unsentIcons(view).length > 0, { message: 'the first is still unsent' });
+
+    // The row whose check failed, opened again.
+    const icon = () =>
+      document
+        .querySelector(`article[data-message-id="${first}"]`)!
+        .closest('.chat-message-wrapper')!
+        .querySelector<HTMLElement>('.chat-message-not-sent-icon')!;
+    const opened = () => icon().getAttribute('aria-expanded') === 'true';
+    if (!opened()) await fireEvent.click(icon());
+    await waitUntil(opened, { message: 'its popover is open' });
+    expect(summaries()).not.toContain(CHAT_COPY.notSent.unchecked);
+  });
+
   test('is said of the row that was retried, and announced', async () => {
     const { thread } = flakyThread();
     const view = mount();
