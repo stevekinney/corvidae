@@ -81,6 +81,7 @@
     type AccessWriter,
   } from './agent-access-state.svelte.ts';
   import AgentAccessToolRow from './agent-access-tool-row.svelte';
+  import type { AgentDocuments } from './agent-documents.svelte.ts';
   import AgentPluginNote from './agent-plugin-note.svelte';
   import { useAgentTabStale } from './agent-tab-stale.ts';
 
@@ -106,9 +107,21 @@
           readonly keptOwn: readonly ('approvals' | 'guardrails')[];
         }
       | undefined;
+    /** The agent's reference documents as its page read them, which every save sends back (COR-3670). */
+    documents?: AgentDocuments | undefined;
+    /** Told of each save. It answers `true` when the page says itself what the save came to. */
+    onSaved?: (() => boolean) | undefined;
   }
 
-  let { id, detail, pluginTitle = '', unavailable = false, overrides }: Props = $props();
+  let {
+    id,
+    detail,
+    pluginTitle = '',
+    unavailable = false,
+    overrides,
+    documents,
+    onSaved,
+  }: Props = $props();
 
   const copy = AGENT_PAGE_COPY.access;
   const spendFormat: Intl.NumberFormatOptions = { maximumSignificantDigits: 21 };
@@ -157,6 +170,9 @@
         void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
         void queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
         return;
+      case 'document-changed':
+        void documents?.refuse(fault.message);
+        return;
       case 'forbidden':
         problem = copy.forbidden;
         return;
@@ -204,14 +220,14 @@
       const writer = overrides?.write;
       const result =
         writer === undefined
-          ? await updateAgent(id, expectedHash, definition)
+          ? await updateAgent(id, expectedHash, definition, { documentsRead: documents?.read })
           : await writer(expectedHash, definition, filled);
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definitions() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.revisions(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.list() });
-      void announce(result.hash);
+      if (onSaved?.() !== true) void announce(result.hash);
       return result;
     } catch (error) {
       refuse(agentFaultOf(error));

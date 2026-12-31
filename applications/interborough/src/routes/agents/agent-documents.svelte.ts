@@ -1,0 +1,89 @@
+/**
+ * The reference documents of an agent as the person who saves it read them (COR-3670).
+ *
+ * A save sends the digest of each document back, and the Bureau refuses it when one isn't the one
+ * the person read: they would answer for a text they never saw. So what a page sends only moves on
+ * once the page shows the new text. A page takes the documents up with the form it fills
+ * ({@link AgentDocuments.take}); after a refused save it reads them again
+ * ({@link AgentDocuments.refuse}), shows the ones that changed (`agent-documents-changed.svelte`),
+ * and the next save sends those.
+ */
+import type { AgentDetail, AgentDocument } from '~/src/lib/agent-definitions.ts';
+
+/** The documents an agent page holds, and the ones among them the person has to look at. */
+export class AgentDocuments {
+  #read = $state.raw<readonly AgentDocument[] | undefined>(undefined);
+  /** The Bureau's own words for the last refused save, while the page hasn't saved since. */
+  refusal = $state<string | null>(null);
+  readonly #readAgent: () => Promise<Pick<AgentDetail, 'referenceDocuments'> | undefined>;
+
+  /** `readAgent` reads the agent again, for {@link AgentDocuments.refuse}. */
+  constructor(readAgent: () => Promise<Pick<AgentDetail, 'referenceDocuments'> | undefined>) {
+    this.#readAgent = readAgent;
+  }
+
+  /** What a save sends, or `undefined` while the agent's documents aren't known. */
+  get read(): readonly AgentDocument[] | undefined {
+    return this.#read;
+  }
+
+  /** The documents that changed: since the last save of the agent, or since this page read it. */
+  get changed(): readonly AgentDocument[] {
+    return (this.#read ?? []).filter((document) => document.changed);
+  }
+
+  /** Takes up the documents of `detail`, with the form that is filled from it. */
+  take(detail: Pick<AgentDetail, 'referenceDocuments'>): void {
+    this.refusal = null;
+    this.#read = detail.referenceDocuments ?? undefined;
+  }
+
+  /**
+   * Takes up what a later read says of the documents this page holds: whether each is as it was last
+   * saved. One whose text moved on stays as it was read, so that a save of it is refused and says so.
+   */
+  refresh(detail: Pick<AgentDetail, 'referenceDocuments'>): void {
+    if (this.#read === undefined) {
+      this.take(detail);
+      return;
+    }
+    const now = new Map(detail.referenceDocuments?.map((document) => [document.path, document]));
+    this.#read = this.#read.map((document) => {
+      const later = now.get(document.path);
+      return later?.changed === true && later.digest === document.digest
+        ? { ...document, changed: true }
+        : document;
+    });
+  }
+
+  /** The agent was saved with the documents as this page holds them. */
+  saved(): void {
+    this.refusal = null;
+    this.#read = this.#read?.map((document) => ({ ...document, changed: false }));
+  }
+
+  /**
+   * A save was refused with `message` because a document had changed: reads them again, and marks each
+   * that isn't as this page last read it.
+   */
+  async refuse(message: string): Promise<void> {
+    this.refusal = message;
+    const detail = await this.#readAgent();
+    if (detail === undefined) return;
+    const earlier = new Map(this.#read?.map((document) => [document.path, document]));
+    this.#read = detail.referenceDocuments?.map((document) => {
+      const known = earlier.get(document.path);
+      const same = known !== undefined && known.digest === document.digest && !known.changed;
+      return same ? document : { ...document, changed: true };
+    });
+  }
+
+  /** Adds the document this page put beside the agent, whose text is `text`. */
+  add(path: string, text: string, detail: Pick<AgentDetail, 'referenceDocuments'>): void {
+    const added = detail.referenceDocuments?.find((document) => document.path === path);
+    // Another text under that name was put there since, and is for the next save to refuse.
+    if (added === undefined || added.text !== text) return;
+    const others = (this.#read ?? []).filter((document) => document.path !== path);
+    this.#read = [...others, { ...added, changed: false }];
+  }
+}

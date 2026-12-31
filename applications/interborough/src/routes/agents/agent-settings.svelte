@@ -94,12 +94,14 @@
   import { providerDisplayName } from '~/src/routes/settings/models/format-model.ts';
   import type { OverridesWriter } from './agent-overrides.ts';
   import AgentDeleteDialog from './agent-delete-dialog.svelte';
+  import type { AgentDocuments } from './agent-documents.svelte.ts';
   import AgentPluginNote from './agent-plugin-note.svelte';
   import AgentVersions from './agent-versions.svelte';
   import {
     changedParts,
     dependentsLine,
     effortChoices,
+    modelLabel,
     modelLineOf,
     modelName,
     providerOf,
@@ -133,6 +135,10 @@
           readonly ownTools: readonly string[];
         }
       | undefined;
+    /** The agent's reference documents as its page read them, which every save sends back (COR-3670). */
+    documents?: AgentDocuments | undefined;
+    /** Told of each save. It answers `true` when the page says itself what the save came to. */
+    onSaved?: (() => boolean) | undefined;
   }
 
   let {
@@ -143,6 +149,8 @@
     pluginTitle = '',
     unavailable = false,
     overrides,
+    documents,
+    onSaved,
   }: Props = $props();
 
   const copy = AGENT_PAGE_COPY.settings;
@@ -295,7 +303,7 @@
     const offered = groups.flatMap((group) =>
       group.choices.map((choice): SelectOption => ({
         value: choice.value,
-        label: modelName(choice.value),
+        label: modelLabel(choice.value),
         group: providerDisplayName(group.provider),
         ...(choice.unavailable === undefined
           ? {}
@@ -313,7 +321,7 @@
     return [
       ...unlisted.map((value): SelectOption => ({
         value,
-        label: value === '' ? copy.modelNone : modelName(value),
+        label: value === '' ? copy.modelNone : modelLabel(value),
       })),
       ...offered,
     ];
@@ -395,6 +403,9 @@
         void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
         void queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
         return;
+      case 'document-changed':
+        void documents?.refuse(fault.message);
+        return;
       case 'forbidden':
         problem = copy.forbidden;
         return;
@@ -418,7 +429,7 @@
     }) =>
       // A code agent's save is a version of its overrides; an agent file's is a write to the file.
       overrides === undefined
-        ? updateAgent(id, input.expectedHash, input.definition)
+        ? updateAgent(id, input.expectedHash, input.definition, { documentsRead: documents?.read })
         : overrides.write(input.expectedHash, input.definition, input.filled),
     onMutate: () => {
       problem = null;
@@ -428,7 +439,9 @@
       baseline = input.form;
       seededHash = result.hash;
       attempted = false;
-      if (toasts) showToast(copy.saved(nextVersion), { variant: 'success' });
+      if (onSaved?.() !== true && toasts) {
+        showToast(copy.saved(nextVersion), { variant: 'success' });
+      }
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definitions() });
@@ -783,6 +796,8 @@
         currentHash={hash}
         current={detail.definition}
         ownTools={overrides?.ownTools}
+        {documents}
+        {onSaved}
         bind:viewing
       />
 

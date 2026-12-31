@@ -440,6 +440,7 @@ export function readyAgent(overrides: Partial<AgentDetail> = {}): AgentDetail {
     dropped: [],
     fromNow: null,
     referenceSizes: null,
+    referenceDocuments: null,
     ...overrides,
   };
 }

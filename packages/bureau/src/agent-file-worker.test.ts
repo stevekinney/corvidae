@@ -543,7 +543,14 @@ describe('a Worker that can’t be used', () => {
       expect(await get(served)).toMatchObject({
         state: 'invalid',
         definitionRevision: null,
-        problem: { code: 'needs-setup', message, issues: null },
+        // The key it is about is how a page tells what to offer.
+        problem: {
+          code: 'needs-setup',
+          message,
+          issues: [
+            { path: code === 'worker-not-paired' ? 'worker.installation' : 'model', message },
+          ],
+        },
       });
       expect(
         await served.bureau.tasks.start('helper', 'go', {}).then(String, () => 'refused'),

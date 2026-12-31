@@ -20,6 +20,7 @@
 import { AGENT_PAGE_COPY, EFFORT_LABELS } from '~/src/application/copy/agents.ts';
 import {
   EFFORTS,
+  WORKER_PROVIDER,
   workerOf,
   type AgentDefinitionInput,
   type AgentDetail,
@@ -201,6 +202,14 @@ export function modelLineOf(model: string): string {
     : AGENT_PAGE_COPY.settings.modelLine(modelName(model), providerDisplayName(provider));
 }
 
+/**
+ * A model as a choice or a change names it. One on a paired Worker says so (COR-3670): Interborough may
+ * offer the same model on its own key, which somebody else pays for.
+ */
+export function modelLabel(model: string): string {
+  return providerOf(model) === WORKER_PROVIDER ? modelLineOf(model) : modelName(model);
+}
+
 /** What a changed key is called. */
 function keyLabel(key: string): string {
   const keys: Readonly<Record<string, string>> = AGENT_PAGE_COPY.versions.keys;
@@ -218,7 +227,7 @@ function changeOf(
   if (version === null || previous === null) return words.edited(label);
   switch (key) {
     case 'model':
-      return words.fromTo(label, modelName(previous.model), modelName(version.model));
+      return words.fromTo(label, modelLabel(previous.model), modelLabel(version.model));
     case 'effort':
       return words.fromTo(
         label,

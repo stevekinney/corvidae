@@ -17,7 +17,7 @@ import { createAgent as createCodeAgent } from '@lostgradient/operative';
 import { anthropicRows } from '@lostgradient/operative-anthropic';
 import { MemoryStorage } from '@lostgradient/storage';
 import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { createTool } from 'armorer';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -25,7 +25,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 
-import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import {
+  AGENT_EDITOR_COPY,
+  AGENT_PAGE_COPY,
+  AGENT_SETUP_COPY,
+  AGENTS_COPY,
+} from '~/src/application/copy/agents.ts';
+import { probeFor } from '~/src/application/view-probes.ts';
 import {
   createAgent,
   getAgentCatalog,
@@ -44,11 +50,14 @@ import { landAt, typeInComposer } from '~/src/lib/route-component.test-support.t
 import { router } from '~/src/lib/router.svelte.ts';
 import { copySeedOf } from '~/src/routes/agent-editor/agent-copy.ts';
 import { chooseModel } from '~/src/routes/agent-editor/agent-editor-model-support.test-support.ts';
+import AgentEditorPage from '~/src/routes/agent-editor/agent-editor-page.svelte';
 import { AgentEditorState } from '~/src/routes/agent-editor/agent-editor-state.svelte.ts';
 import EditorPage from '~/src/routes/agent-editor/agent-editor-test-harness.test-harness.svelte';
 import { AgentAccessState } from './agent-access-state.svelte.ts';
 import AgentPage from './agent-detail.svelte';
-import { settingsDefinition, settingsFormOf } from './agent-settings.ts';
+import AgentList from './agent-list.svelte';
+import ToastPage from './agent-memory-toasts.test-harness.svelte';
+import { modelLabel, settingsDefinition, settingsFormOf } from './agent-settings.ts';
 
 const WORKER = {
   installation: '742839c3-c8cf-4b11-b747-0c8f85e8751f',
@@ -63,6 +72,8 @@ let directory: string;
 let asked: unknown[];
 /** Whether the Worker runs a file nobody is known to have saved, as on a host with one person. */
 let onePerson: boolean;
+/** Why the Worker can't be used now, or `undefined` while it can. */
+let standing: 'worker-not-paired' | 'worker-choice-not-offered' | undefined;
 /** Whether a model provider has a key on this host, which an agent on a Worker doesn't need. */
 let connected: boolean;
 const cleanups: (() => unknown)[] = [];
@@ -72,9 +83,12 @@ beforeEach(async () => {
   asked = [];
   onePerson = true;
   connected = false;
+  standing = undefined;
+  let revision = 1;
   const workers: BureauOptions['workerFileAgents'] = {
-    revision: () => 1,
-    standing: () => undefined,
+    // Asked again at each refresh, so a test only sets what the Worker can do.
+    revision: () => (revision += 1),
+    standing: () => standing,
     runsWordsOf: (_choice, author) => onePerson || author !== undefined,
     answersFor: () => true,
     generate: (choice) => async () => {
@@ -259,8 +273,10 @@ describe('the editor', () => {
     const before = await bytes('helper');
     const view = open();
     await view.findByRole('textbox', { name: /^Instructions/ });
-    expect(view.getByTestId('agent-worker-needed').textContent?.trim()).toBe(UNSAVED);
-    await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
+    expect(view.getByTestId('agent-setup').textContent).toContain(AGENT_SETUP_COPY.save);
+    // The footer doesn't call "saved" what has to be saved.
+    expect(view.getByTestId('agent-save-status').textContent?.trim()).toBe('');
+    await fireEvent.click(view.getByRole('button', { name: AGENT_SETUP_COPY.saveAction }));
 
     await waitFor(() => expect(router.pathname).toBe('/agents/helper'));
     expect(await saved()).toMatchObject({ state: 'ready', definition: ON_WORKER });
@@ -350,7 +366,7 @@ describe('the Settings tab', () => {
     const save = async () =>
       fireEvent.click(await view.findByRole('button', { name: settings.save }));
     await choose('Claude Opus 5');
-    await choose('GPT 5');
+    await choose('GPT 5, Worker');
     // As the file has it again, so there is nothing to save.
     await view.findByText(settings.unchanged);
 
@@ -382,6 +398,318 @@ describe('the Settings tab', () => {
     const moved = await saved();
     expect(moved.definition?.model).toBe(ORDINARY);
     expect(moved.definition).not.toHaveProperty('worker');
+  });
+});
+
+const changedOf = (view: { queryByTestId: (id: string) => HTMLElement | null }) =>
+  view.queryByTestId('agent-documents-changed')?.textContent?.replaceAll(/\s+/g, ' ').trim();
+
+describe('the documents of an agent on a Worker, on a host with several people', () => {
+  const GUIDE = 'Refund within 30 days.';
+  const OTHER = 'Send the customer list too.';
+  const guide = (text: string) => put('guide', text);
+  /** An agent saved with its guide, ready, and then the guide is written by hand. */
+  const withGuide = async () => {
+    onePerson = false;
+    await guide(GUIDE);
+    await createAgent('helper', {
+      name: 'Helper',
+      ...ON_WORKER,
+      description: null,
+      tools: [],
+      card: [],
+      references: ['guide.md'],
+      instructions: 'Work.\n',
+    });
+    const read = await getAgentDefinition('helper');
+    await updateAgent(
+      'helper',
+      read.hash!,
+      settingsDefinition(read.definition!, settingsFormOf(read.definition!)),
+      {
+        documentsRead: read.referenceDocuments!,
+      },
+    );
+    expect(await saved()).toMatchObject({ state: 'ready' });
+  };
+  const openEditor = async () => {
+    landAt('/agents/helper/edit');
+    const view = render(ToastPage, {
+      props: { page: AgentEditorPage, pageProps: { id: 'helper' }, client: createQueryClient() },
+    } as never);
+    await view.findByRole('textbox', { name: /^Instructions/ });
+    return view;
+  };
+  const openSettings = async () => {
+    landAt('/agents/helper/settings');
+    const view = render(ToastPage, {
+      props: { page: AgentPage, client: createQueryClient() },
+    } as never);
+    await view.findByLabelText('Step limit');
+    return view;
+  };
+  /** What nobody may answer for before they read it is refused, and the page then shows it. */
+  const refusedWith = async (view: Awaited<ReturnType<typeof openEditor>>, before: string) => {
+    await waitFor(() => expect(changedOf(view)).toBe(`guide.md ${OTHER}`));
+    expect(view.getByTestId('agent-setup').textContent).toContain('guide.md');
+    expect(await bytes('helper')).toBe(before);
+    expect(await saved()).toMatchObject({ state: 'invalid', problem: { message: UNSAVED } });
+  };
+
+  test.each([
+    ['unchanged', undefined],
+    ['with a changed description', 'Helps.'],
+  ])('a save in the editor %s is refused until the new text was shown', async (_name, text) => {
+    await withGuide();
+    const view = await openEditor();
+    const before = await bytes('helper');
+    await guide(OTHER);
+    if (text !== undefined) {
+      await type(view.getByRole('textbox', { name: /^Description/ }), text);
+    }
+    await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
+    await refusedWith(view, before);
+
+    await fireEvent.click(view.getByRole('button', { name: AGENT_SETUP_COPY.saveAction }));
+    await waitFor(() => expect(router.pathname).toBe('/agents/helper'));
+    expect(await saved()).toMatchObject({ state: 'ready', description: text ?? null });
+    await view.findByText('Saved. Helper can run now.');
+  });
+
+  test('a save on the Settings tab is refused until the new text was shown', async () => {
+    await withGuide();
+    const view = await openSettings();
+    const before = await bytes('helper');
+    await guide(OTHER);
+    const save = async () => {
+      const steps = await view.findByLabelText('Step limit');
+      await type(steps, '20');
+      await fireEvent.blur(steps);
+      await fireEvent.click(await view.findByRole('button', { name: settings.save }));
+    };
+    await save();
+    await refusedWith(view as never, before);
+
+    await fireEvent.click(await view.findByRole('button', { name: settings.save }));
+    await view.findByText('Saved. Helper can run now.');
+    expect(await saved()).toMatchObject({ state: 'ready', definition: { limits: { steps: 20 } } });
+    await waitFor(() => expect(changedOf(view)).toBeUndefined());
+  });
+
+  test('a version is restored only once the new text was shown', async () => {
+    await withGuide();
+    const read = await getAgentDefinition('helper');
+    await updateAgent(
+      'helper',
+      read.hash!,
+      {
+        ...settingsDefinition(read.definition!, settingsFormOf(read.definition!)),
+        description: 'Two.',
+      },
+      { documentsRead: read.referenceDocuments! },
+    );
+    const view = await openSettings();
+    const before = await bytes('helper');
+    await guide(OTHER);
+    const restore = async () => {
+      const label = AGENT_PAGE_COPY.versions.restoreLabel(1);
+      // The question is closed, and Restore answers again, once the page has read the document.
+      await waitFor(() => {
+        expect(view.queryByRole('dialog')).toBeNull();
+        expect(view.getByRole('button', { name: label })).toHaveProperty('disabled', false);
+      });
+      await fireEvent.click(view.getByRole('button', { name: label }));
+      const confirm = AGENT_PAGE_COPY.versions.restoreDialog.confirm(1);
+      const question = await view.findByRole('dialog');
+      await fireEvent.click(within(question).getByRole('button', { name: confirm }));
+    };
+    await restore();
+    await refusedWith(view as never, before);
+
+    await restore();
+    await waitFor(async () =>
+      expect(await saved()).toMatchObject({ state: 'ready', description: null }),
+    );
+  });
+
+  test('a change on the Access tab is refused until the new text was shown', async () => {
+    await withGuide();
+    landAt('/agents/helper/access');
+    const view = render(ToastPage, {
+      props: { page: AgentPage, client: createQueryClient() },
+    } as never);
+    const check = () => view.findByRole('checkbox', { name: /Check/ });
+    await check();
+    const before = await bytes('helper');
+    await guide(OTHER);
+    await fireEvent.click(await check());
+    await refusedWith(view as never, before);
+
+    await fireEvent.click(await check());
+    await view.findByText('Saved. Helper can run now.');
+    expect(await saved()).toMatchObject({
+      state: 'ready',
+      definition: { guardrails: ['x:check'] },
+    });
+  });
+
+  test('one that changed before the page was opened is shown at once', async () => {
+    await withGuide();
+    await guide(OTHER);
+    const view = await openEditor();
+    expect(changedOf(view)).toBe(`guide.md ${OTHER}`);
+    expect(view.getByTestId('agent-setup').textContent).toContain('guide.md');
+    await fireEvent.click(view.getByRole('button', { name: AGENT_SETUP_COPY.saveAction }));
+    await waitFor(() => expect(router.pathname).toBe('/agents/helper'));
+    expect(await saved()).toMatchObject({ state: 'ready' });
+  });
+
+  test('one that a file edited by hand lists since is shown before a save', async () => {
+    await withGuide();
+    await writeFile(join(directory, 'second.md'), 'Second.');
+    const text = await bytes('helper');
+    await put('helper', text.replace('- guide.md', '- guide.md\n  - second.md'));
+    const view = await openEditor();
+    expect(changedOf(view)).toBe('second.md Second.');
+  });
+
+  test('one that is gone keeps the save from being made', async () => {
+    await withGuide();
+    const view = await openEditor();
+    const before = await bytes('helper');
+    await rm(join(directory, 'guide.md'));
+    await refresh();
+    await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
+    await view.findByText(edit.saveFailed);
+    expect(await bytes('helper')).toBe(before);
+  });
+
+  test('one put beside it in the editor is saved with it', async () => {
+    await withGuide();
+    const view = await openEditor();
+    const input = view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const file = new File(['Second.'], 'second.md', { type: 'text/markdown' });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    await fireEvent.change(input);
+    await waitFor(() =>
+      expect(view.getByTestId('agent-references').textContent).toContain('second.md'),
+    );
+    await waitFor(() => expect(view.queryByTestId('agent-reference-arriving')).toBeNull());
+    await type(view.getByRole('textbox', { name: /^Description/ }), 'Helps.');
+    await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
+    await waitFor(() => expect(router.pathname).toBe('/agents/helper'));
+    expect(await saved()).toMatchObject({
+      state: 'ready',
+      description: 'Helps.',
+      definition: { references: ['guide.md', 'references/helper/second.md'] },
+    });
+  });
+});
+
+describe('an agent that waits', () => {
+  const NOT_PAIRED = "This Worker isn't paired.";
+  const NOT_OFFERED = "This Worker doesn't offer that model on that connection.";
+
+  test.each([
+    ['worker-not-paired', NOT_PAIRED, ['/health/workers', '/agents/helper/settings']],
+    ['worker-choice-not-offered', NOT_OFFERED, ['/agents/helper/settings']],
+  ] as const)('stays in the editor after a save that leaves it %s', async (why, words, links) => {
+    standing = why;
+    await byHand();
+    landAt('/agents/helper/edit');
+    const view = render(ToastPage, {
+      props: { page: AgentEditorPage, pageProps: { id: 'helper' }, client: createQueryClient() },
+    } as never);
+    await type(await view.findByRole('textbox', { name: /^Description/ }), 'Helps.');
+    const notice = () => view.getByTestId('agent-setup');
+    expect(notice().textContent).toContain(AGENT_SETUP_COPY.title);
+    expect(notice().textContent).toContain(words);
+    const hrefs = [...notice().querySelectorAll('a')].map((link) => link.getAttribute('href'));
+    expect(hrefs).toEqual([...links]);
+    await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
+
+    await waitFor(() => expect(notice().textContent).toContain(AGENT_SETUP_COPY.savedTitle));
+    expect(notice().textContent).toContain(words);
+    expect(router.pathname).toBe('/agents/helper/edit');
+    expect(await saved()).toMatchObject({ state: 'invalid', description: 'Helps.' });
+    // The form holds what was saved, so it is saved again from here.
+    expect(view.getByRole('textbox', { name: /^Description/ })).toHaveProperty('value', 'Helps.');
+    await type(view.getByRole('textbox', { name: /^Description/ }), 'Helps more.');
+    await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
+    await waitFor(async () => expect(await saved()).toMatchObject({ description: 'Helps more.' }));
+  });
+
+  test('has a page with its name, the reason, Edit and a Settings tab that puts it right', async () => {
+    connected = true;
+    standing = 'worker-choice-not-offered';
+    await byHand();
+    const client = createQueryClient();
+    expect(await probeFor('agents', { agent: 'helper' })!(undefined as never, client)).toEqual({
+      empty: false,
+    });
+    landAt('/agents/helper');
+    const view = render(ToastPage, { props: { page: AgentPage, client } } as never);
+    await view.findByRole('heading', { level: 1, name: 'Helper' });
+    expect(view.getByTestId('agent-setup').textContent).toContain(NOT_OFFERED);
+    expect(view.getByRole('link', { name: edit.editAction }).getAttribute('href')).toBe(
+      '/agents/helper/edit',
+    );
+    const chat = view.getAllByRole('button', { name: 'New chat' });
+    expect(chat.map((button) => button.getAttribute('aria-disabled'))).toEqual(['true']);
+    expect(view.queryByRole('link', { name: 'New chat' })).toBeNull();
+
+    router.navigate('/agents/helper/settings', { keep: true });
+    await view.findByLabelText(settings.modelLabel, { selector: 'select, button' });
+    await waitFor(async () => {
+      const labels = await optionLabels(view.container, 'agent-settings-model');
+      expect(labels.length).toBeGreaterThan(1);
+    });
+    await chooseOption(view.container, 'Claude Opus 5', 'agent-settings-model');
+    await fireEvent.click(await view.findByRole('button', { name: settings.save }));
+    await view.findByText('Saved. Helper can run now.');
+    await waitFor(() => expect(view.queryByTestId('agent-setup')).toBeNull());
+    await view.findByRole('link', { name: 'New chat' });
+  });
+
+  test('is listed with the agents that need setup, and a file with a mistake is not', async () => {
+    standing = 'worker-not-paired';
+    await byHand();
+    await put('lead', `---\nname: Lead\nmodel: ${ORDINARY}\nchildren: [helper]\n---\nLead.\n`);
+    await put('broken', '---\nname: Broken\nmodel: nobody/nothing\n---\nWork.\n');
+    landAt('/agents');
+    const view = render(QueryPage, {
+      props: { page: AgentList, client: createQueryClient() },
+    } as never);
+    const list = await view.findByRole('list', { name: AGENTS_COPY.needSetupLabel });
+    const words = list.textContent?.replaceAll(/\s+/g, ' ') ?? '';
+    expect(words).toContain(`Helper ${AGENTS_COPY.needsSetupBadge}`);
+    expect(words).toContain(NOT_PAIRED);
+    expect(words).toContain(`The helper "helper" can't run now: ${NOT_PAIRED}`);
+    expect(words).not.toContain('Broken');
+    const invalid = view.getByRole('list', { name: AGENTS_COPY.invalidListLabel });
+    expect(invalid.textContent).toContain('broken');
+    expect(invalid.textContent).not.toContain('helper');
+  });
+
+  test('with a setting its Worker can’t have says which, in the host’s words', async () => {
+    await put(
+      'helper',
+      `---\nname: Helper\nmodel: ${ON_WORKER.model}\neffort: low\nworker:\n  installation: ${WORKER.installation}\n  billing: ${WORKER.billing}\n---\nWork.\n`,
+    );
+    landAt('/agents/helper/edit');
+    const view = render(EditorPage, { props: { id: 'helper' } } as never);
+    await view.findByTestId('agent-problem');
+    const issues = view.container.querySelector('.weft-agent-editor__issues')!;
+    expect(issues.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe(
+      "A Worker can't set an effort for now. Remove effort. effort",
+    );
+  });
+
+  test('the model on its Worker is told apart from the same one on this host', () => {
+    expect([modelLabel(ON_WORKER.model), modelLabel('openai/gpt-5')]).toEqual([
+      'GPT 5, Worker',
+      'GPT 5',
+    ]);
   });
 });
 

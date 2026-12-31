@@ -223,12 +223,21 @@ export function workerDescriptorOf(choice: AgentWorkerChoice): BackendDescriptor
   };
 }
 
+/** The key of the file each standing is about, which is how a page tells the three apart. */
+const STANDING_PATHS: Readonly<Record<WorkerStanding | 'unsaved', string>> = {
+  'worker-not-paired': 'worker.installation',
+  'worker-choice-not-offered': 'model',
+  unsaved: 'worker',
+};
+
 /** What a listing carries for a Worker that can't be used, or can't run the file as it is. */
 export function workerStandingProblem(standing: WorkerStanding | 'unsaved') {
+  const message =
+    standing === 'unsaved' ? WORKER_FILE_UNSAVED_MESSAGE : WORKER_STANDING_MESSAGES[standing];
   return {
     code: 'needs-setup' as const,
-    message:
-      standing === 'unsaved' ? WORKER_FILE_UNSAVED_MESSAGE : WORKER_STANDING_MESSAGES[standing],
+    message,
+    issues: [{ path: STANDING_PATHS[standing], message }],
   };
 }
 

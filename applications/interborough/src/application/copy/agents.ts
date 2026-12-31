@@ -9,6 +9,40 @@ export const EFFORT_LABELS = {
   max: 'Maximum',
 } as const;
 
+/**
+ * What an agent waits for before it runs, and what to do (COR-3670): over its form, and over every
+ * tab of its page. The host's own sentence says what is missing; these say the way on.
+ */
+export const AGENT_SETUP_COPY = {
+  title: 'This agent can’t run yet',
+  /** The heading once a save landed and the agent still waits; the reason follows it. */
+  savedTitle: 'Saved. It still can’t run:',
+  /** The notice after a save that lets the agent run. */
+  runs: (agent: string): string => `Saved. ${agent} can run now.`,
+  /** For the person who paired the Worker, on a host with several people. */
+  save: 'Several people use this Interborough, and this file was changed outside it. Save it here to let it run on your Worker.',
+  saveAction: 'Save and allow',
+  /** The same on the agent's page, which links to the form. */
+  reviewAction: 'Review and save',
+  duplicate: 'Duplicate it to make a copy you can save.',
+  pair: 'Pair it, or choose another model.',
+  model: 'Choose another model.',
+  workersAction: 'Open Workers',
+  settingsAction: 'Open Settings',
+  pluginsAction: 'Open plugins',
+  documents: {
+    title: 'A document has changed',
+    /** Names the documents whose text stands under the notice. */
+    read: (paths: readonly string[]): string =>
+      paths.length === 1
+        ? `Its document ${paths.join('')} has changed. Read it below before you save.`
+        : `Its documents ${nameList(paths)} have changed. Read them below before you save.`,
+    label: 'Changed documents',
+    textOf: (path: string): string => `Text of ${path}`,
+    unreadable: 'You can’t read this document here.',
+  },
+} as const;
+
 /** The words the agent editor uses outside its view states (`/agents/new`, `/agents/:agent/edit`). */
 export const AGENT_EDITOR_COPY = {
   createHeading: 'New agent',
@@ -613,8 +647,10 @@ export const AGENTS_COPY = {
   invalidListLabel: 'Agent files with a problem',
   /** The heading and accessible name of the agents this kind of host never runs (COR-3660). */
   unavailableHereLabel: 'Unavailable on this install',
-  /** The heading and accessible name of the agents that run once Codex is set up (COR-3265). */
+  /** The heading and accessible name of the agents that wait to be set up (COR-3265, COR-3670). */
   needSetupLabel: 'Agents that need setup',
+  /** The badge of one that waits for something other than Codex. */
+  needsSetupBadge: 'Needs setup',
   /** The Memory tab with the agent's memory count; `more` is true when pages of it are unread. */
   memoryWithCount: (shown: number, more: boolean): string => `Memory ${shown}${more ? '+' : ''}`,
   fileVersion: 'File version',

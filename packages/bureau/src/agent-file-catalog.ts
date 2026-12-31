@@ -1617,12 +1617,13 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
         problems.set(id, resolved);
       }
     }
+    const problemOf = (id: string) => problems.get(id) ?? scan.get(id)?.problem;
     // A parent of an agent that is not ready is not ready either, however far up.
     for (let found = problems.size > 0; found;) {
       found = false;
       const remaining = ready.filter((entry) => !problems.has(entry.id));
       for (const { id, definition } of remaining) {
-        const problem = childAgentsProblem(id, definition!, remaining);
+        const problem = childAgentsProblem(id, definition!, remaining, problemOf);
         if (problem === undefined) continue;
         problems.set(id, problem);
         found = true;
@@ -1634,7 +1635,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       const found = ready.filter((entry) => !problems.has(entry.id));
       for (const { id, definition, problem } of entries) {
         if (definition === undefined || !isChildAgentsProblem(problem)) continue;
-        const seenProblem = childAgentsProblem(id, definition, found);
+        const seenProblem = childAgentsProblem(id, definition, found, problemOf);
         if (seenProblem !== undefined) problems.set(id, seenProblem);
       }
     }
@@ -1699,11 +1700,16 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     return { added, changed, removed, rejected };
   }
 
-  /** Validates the durable child-agent allowlist against code and ready file agents. */
+  /**
+   * Validates the durable child-agent allowlist against code and ready file agents. `problemOf` says
+   * why one of them isn't ready: while all that is missing is a helper's setup, nothing is wrong with
+   * this file either, and it says what that helper waits for.
+   */
   function childAgentsProblem(
     id: string,
     definition: AgentFileDefinition,
     entries?: Iterable<FileEntry>,
+    problemOf?: (id: string) => AgentFileProblem | undefined,
   ): AgentFileProblem | undefined {
     const names = definition.children;
     if (names === undefined) return undefined;
@@ -1711,15 +1717,25 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     for (const entry of entries ?? directoryWatcher?.entries().values() ?? []) {
       if (entry.id !== id && entry.problem === undefined) available.add(entry.id);
     }
+    let waiting = 0;
     const issues = names.flatMap((name, index) => {
-      const message =
-        name === id
-          ? `Agent "${id}" cannot dispatch itself.`
-          : available.has(name)
-            ? undefined
-            : `Agent "${name}" is not a code agent or ready file agent.`;
-      return message === undefined ? [] : [{ path: `children.${index}`, message, reference: name }];
+      if (name !== id && available.has(name)) return [];
+      const problem = name === id ? undefined : problemOf?.(name);
+      let message = `Agent "${name}" is not a code agent or ready file agent.`;
+      if (name === id) message = `Agent "${id}" cannot dispatch itself.`;
+      else if (problem?.code === 'needs-setup') {
+        waiting += 1;
+        message = `The helper "${name}" can't run now: ${problem.message}`;
+      }
+      return [{ path: `children.${index}`, message, reference: name }];
     });
+    if (issues.length > 0 && waiting === issues.length) {
+      return {
+        code: 'needs-setup',
+        message: issues.map((issue) => issue.message).join(' '),
+        issues,
+      };
+    }
     return issues.length === 0
       ? undefined
       : {
@@ -2372,7 +2388,12 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     // a referenced file updates the referrer's state in the same catalog rebuild.
     for (const [id, entry] of settled) {
       if (entry.definition === undefined) continue;
-      const problem = childAgentsProblem(id, entry.definition, settled.values());
+      const problem = childAgentsProblem(
+        id,
+        entry.definition,
+        settled.values(),
+        (name) => settled.get(name)?.problem,
+      );
       if (problem !== undefined) {
         const { agent: _agent, ...withoutAgent } = entry;
         settled.set(id, { ...withoutAgent, problem });
