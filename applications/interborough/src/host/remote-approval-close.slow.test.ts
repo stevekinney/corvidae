@@ -1,0 +1,249 @@
+/**
+ * COR-3680: an approval a run has asked for outlives the host it was asked on.
+ *
+ * A run that asks makes a series of writes: the approval in its session, the step, the workflow's
+ * end, the task's settlement, the session's end. A host can close or be killed before and after
+ * each. Whichever it was, the next host lists the approval once, the task waits on it, and an
+ * answer goes on with the run and charges the card once.
+ *
+ * The approval is recorded once the session holds it (`persistPendingApprovalOverride`; a schedule
+ * fire's own session write). Stopped before that, the next host runs the step again, which asks
+ * again, so the task never reads as completed with nobody asked.
+ *
+ * The remote cases need a live PostgreSQL (`@lostgradient/testing/postgres-server`) and skip
+ * without one.
+ */
+import { principalFromUnauthenticatedLocal } from '@lostgradient/backchannel';
+import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
+import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
+import { openPostgresTestDatabase } from '@lostgradient/testing/postgres-server';
+import { createS3TestServer, type S3TestServer } from '@lostgradient/testing/s3-server';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  requestCharge,
+  startApprovalHost,
+  type ApprovalHostOptions,
+  type RunKind,
+  type Stop,
+} from './approval-close.test-support.ts';
+import type { Host } from './host.ts';
+import { createFreshDatabaseUrl, remoteEnvironment } from './remote-backends.test-support.ts';
+
+const database = await openPostgresTestDatabase();
+let server: S3TestServer;
+
+const hosts = new Set<Host>();
+const homes: string[] = [];
+
+const KINDS: readonly RunKind[] = ['chat run', 'A2A task', 'schedule fire'];
+const ENDINGS = ['closes', 'is killed'] as const;
+const MODES = ['remote', 'local'] as const;
+
+/** Every stop of a run of `kind`. A schedule fire writes no end to its session. */
+function stopsOf(kind: RunKind): Stop[] {
+  const points = ['approval', 'step', 'workflow end', 'settlement', 'session end'] as const;
+  return [
+    ...points
+      .filter((point) => kind !== 'schedule fire' || point !== 'session end')
+      .flatMap((point) =>
+        (['before', 'after'] as const).map((moment) => ({ kind, point, moment })),
+      ),
+    { kind, point: 'next model call', moment: 'before' },
+  ];
+}
+
+beforeAll(() => {
+  server = createS3TestServer();
+});
+
+afterEach(async () => {
+  for (const host of hosts) await host.close();
+  hosts.clear();
+  for (const home of homes.splice(0)) await rm(home, { recursive: true, force: true });
+});
+
+afterAll(async () => {
+  await server.stop();
+  await database?.[Symbol.asyncDispose]();
+});
+
+async function environmentOf(mode: (typeof MODES)[number]): Promise<Record<string, string>> {
+  if (mode === 'remote') {
+    const prefix = `approval-close/${crypto.randomUUID()}`;
+    return remoteEnvironment(await createFreshDatabaseUrl(database), server, prefix);
+  }
+  const home = await mkdtemp(join(tmpdir(), 'interborough-approval-close-'));
+  homes.push(home);
+  return { INTERBOROUGH_HOME: home };
+}
+
+async function start(options: ApprovalHostOptions): Promise<Host> {
+  const host = await startApprovalHost(options);
+  hosts.add(host);
+  return host;
+}
+
+async function close(host: Host): Promise<void> {
+  hosts.delete(host);
+  await host.close();
+}
+
+/** Closes a host that has reached `stop`, and lets the held write go on as the host closes. */
+async function closeAt(stop: Stop, environment: Record<string, string>): Promise<void> {
+  const reached = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+  const host = await start({
+    environment,
+    name: 'first',
+    goesOn: stop.point === 'next model call',
+    stop: {
+      at: stop,
+      reached: () => {
+        reached.resolve();
+        return released.promise;
+      },
+    },
+  });
+  const requested = requestCharge(host, stop.kind).catch(() => undefined);
+  await reached.promise;
+  // Closing waits for the save of a run that has ended. Every other write lands once the Bureau is
+  // disposed, where a write still on its way to a remote store can.
+  const closeWaits = stop.point === 'settlement' || stop.point === 'session end';
+  if (!closeWaits) host.bureau.addEventListener('bureau.disposed', () => released.resolve());
+  const closed = close(host);
+  if (closeWaits) released.resolve();
+  await closed;
+  await requested;
+}
+
+/** Runs a host in a process of its own that is killed at `stop`. */
+async function killAt(stop: Stop, environment: Record<string, string>): Promise<void> {
+  const child = spawnWithHangGuard(
+    [
+      process.execPath,
+      join(import.meta.dir, 'approval-close.test-support.ts'),
+      JSON.stringify(stop),
+    ],
+    {
+      env: { PATH: process.env['PATH'] ?? '', HOME: tmpdir(), ...environment },
+      stdout: 'ignore',
+      stderr: 'pipe',
+    },
+  );
+  const [reported] = await Promise.all([new Response(child.stderr).text(), child.exited]);
+  expect(child.signalCode ?? reported).toBe('SIGKILL');
+}
+
+/** A runtime past the claims and leases a killed host still holds. */
+function runtimeAfterLeases() {
+  const runtime = createDefaultRuntimeServices();
+  const now = () => runtime.clock.now() + 60_000;
+  return { ...runtime, clock: { now, nowISO: () => new Date(now()).toISOString() } };
+}
+
+/** The one task of a host, with the approvals it waits on. */
+async function readTask(host: Host) {
+  const { tasks } = await host.bureau.tasks.list({
+    principal: 'anonymous:local',
+    engineRuns: false,
+    limit: 10,
+  });
+  return {
+    count: tasks.length,
+    status: tasks[0]?.status,
+    approvals: (await host.bureau.reviews.listPending()).map((review) => review.id),
+  };
+}
+
+async function approve(host: Host, id: string): Promise<void> {
+  await host.bureau.reviews.resolve({
+    id,
+    decision: 'approve',
+    principal: 'anonymous:local',
+    reviewer: principalFromUnauthenticatedLocal(),
+  });
+  await waitUntil(
+    async () => {
+      const { status, approvals } = await readTask(host);
+      return status === 'completed' && approvals.length === 0;
+    },
+    { message: 'the approved run to complete' },
+  );
+}
+
+for (const mode of MODES) {
+  describe.skipIf(mode === 'remote' && database === null)(`a ${mode} host`, () => {
+    for (const kind of KINDS) {
+      for (const ending of ENDINGS) {
+        // Both modes run the same code over their own storage. The local one takes each write once,
+        // before the next, and the step before it is saved, which only the engine then has.
+        const stops = stopsOf(kind).filter(
+          ({ point, moment }) =>
+            mode === 'remote' ||
+            moment === 'after' ||
+            point === 'step' ||
+            point === 'next model call',
+        );
+        for (const stop of stops) {
+          test(`${ending} ${stop.moment} the ${stop.point} of a ${kind}: the next host asks once and goes on`, async () => {
+            const environment = await environmentOf(mode);
+            await (ending === 'closes' ? closeAt : killAt)(stop, environment);
+
+            const charges: string[] = [];
+            const next: ApprovalHostOptions = {
+              environment,
+              name: 'next',
+              goesOn: stop.point === 'next model call',
+              charge: () => charges.push(kind),
+              ...(ending === 'closes' ? {} : { runtime: runtimeAfterLeases() }),
+            };
+            const second = await start(next);
+            await waitUntil(
+              async () => {
+                const { status, approvals } = await readTask(second);
+                return approvals.length > 0 || (status !== undefined && status !== 'working');
+              },
+              { message: 'the next host to take the run up' },
+            );
+            const waiting = await readTask(second);
+            expect(waiting).toMatchObject({ count: 1, status: 'input-required' });
+            // The step that asked is saved, or it ran again and asked under a call of its own.
+            const call = stop.point === 'approval' ? /:call-(first|next)-1$/ : /:call-first-1$/;
+            expect(waiting.approvals).toEqual([expect.stringMatching(call)]);
+            expect(charges).toEqual([]);
+
+            await approve(second, waiting.approvals[0] ?? '');
+            expect(charges).toEqual([kind]);
+
+            // Nothing of the question is left for a third host to ask again.
+            await close(second);
+            const third = await start(next);
+            expect(await readTask(third)).toMatchObject({ status: 'completed', approvals: [] });
+            expect(charges).toEqual([kind]);
+          });
+        }
+      }
+
+      test(`closes while the approval of a ${kind} is unanswered, and does not wait for the answer`, async () => {
+        const environment = await environmentOf(mode);
+        const first = await start({ environment, name: 'first', goesOn: false });
+        await requestCharge(first, kind);
+        await waitUntil(async () => (await readTask(first)).status === 'input-required', {
+          message: 'the task to wait on its approval',
+        });
+        const { approvals } = await readTask(first);
+        expect(approvals).toHaveLength(1);
+
+        await close(first);
+
+        const next = await start({ environment, name: 'next', goesOn: false });
+        expect(await readTask(next)).toMatchObject({ status: 'input-required', approvals });
+      });
+    }
+  });
+}
