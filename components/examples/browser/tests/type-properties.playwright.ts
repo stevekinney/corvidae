@@ -159,9 +159,7 @@ const unmount = (page: Page) =>
       const input = label.querySelector('input')!;
       input.checked = label.dataset['cinderSegmentValue'] === 'alpha';
       label.setAttribute('data-cinder-unhydrated', '');
-      for (const name of ['data-cinder-selected', 'role', 'aria-checked']) {
-        label.removeAttribute(name);
-      }
+      label.removeAttribute('data-cinder-selected');
     }
   });
 
@@ -258,6 +256,23 @@ test.describe('by touch, unset', () => {
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     expectAsRecorded('touch', await read(page));
   });
+});
+
+test('a SettingRow draws its error at the size of its description, and an ancestor sets it (COR-3744)', async ({
+  page,
+}) => {
+  await open(page);
+  const sizes = () =>
+    page
+      .locator('#type-setting')
+      .locator('.cinder-form-field__description, .cinder-form-field__error')
+      .evaluateAll((messages) => messages.map((message) => getComputedStyle(message).fontSize));
+  await expect(page.getByText('Pick an earlier end.')).toBeVisible();
+  expect(await sizes()).toEqual(['14px', '14px']);
+  await page.addStyleTag({
+    content: '.type-properties { --cinder-setting-row-message-font-size: 1.125rem; }',
+  });
+  expect(await sizes()).toEqual(['18px', '18px']);
 });
 
 const COLOR = 'rgb(180, 0, 90)';

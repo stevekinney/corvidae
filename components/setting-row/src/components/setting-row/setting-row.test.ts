@@ -119,6 +119,19 @@ describe('SettingRow', () => {
     expect(errorIndex).toBeGreaterThan(statusIndex);
   });
 
+  test('the error, description, note and warning share one size that an ancestor can set', async () => {
+    const css = await Bun.file(new URL('./setting-row.css', import.meta.url)).text();
+    const sizes = [...css.matchAll(/([^{}]+)\{[^{}]*font-size:\s*([^;]+);/g)].filter(([rule]) =>
+      /form-field__(?:description|note|warning|error)/.test(rule),
+    );
+    expect(sizes).toHaveLength(1);
+    const [, selectors = '', size] = sizes[0]!;
+    for (const line of ['description', 'note', 'warning', 'error']) {
+      expect(selectors).toContain(`.cinder-setting-row__field .cinder-form-field__${line}`);
+    }
+    expect(size).toBe('var(--cinder-setting-row-message-font-size, var(--cinder-text-sm))');
+  });
+
   test('caps only descriptions at a reading measure on wide setting rows', async () => {
     const css = await Bun.file(new URL('./setting-row.css', import.meta.url)).text();
     expect(css).toMatch(
