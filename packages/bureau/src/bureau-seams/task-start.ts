@@ -167,7 +167,7 @@ export function createTaskStart<D extends AgentDefinitions>(
     owner: string | undefined,
   ): Promise<BureauError> {
     const refusal = await core.workerRefusalOf(owner, agentName);
-    if (refusal !== undefined) return new BureauError(refusal, 'NOT_FOUND');
+    if (refusal !== undefined) return new MissingAgentError(refusal, agentName);
     const unavailable = core.agentCatalog
       .list()
       .find((listing) => listing.id === agentName)?.unavailable;

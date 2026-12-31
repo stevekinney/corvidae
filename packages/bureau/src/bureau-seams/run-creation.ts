@@ -46,7 +46,12 @@ import { owedRunsOf } from '../a2a-continuation';
 import { continuedRunOf } from '../disabled-agent-admission';
 import { BUREAU_AGENT_NAME, detachBestEffortPromise } from '../bureau-construction-support';
 import type { BureauCore, ChatRunSpend } from './core';
-import { BureauError, ContextArchivedError, toBadRequest } from '../bureau-errors';
+import {
+  BureauError,
+  ContextArchivedError,
+  MissingAgentError,
+  toBadRequest,
+} from '../bureau-errors';
 import { reservedStartCapability } from '../reserved-review-recovery.ts';
 import type { BureauSteeringGate } from '../steering';
 import {
@@ -868,7 +873,7 @@ export function createRunCreation<D extends AgentDefinitions>(
         written === undefined ? [] : written.known ? written.people : undefined,
       );
     });
-    if (refusal !== undefined) throw new BureauError(refusal, 'NOT_FOUND');
+    if (refusal !== undefined) throw new MissingAgentError(refusal, agentName);
     return { agentName, sessionAgent, triedRun };
   }
 

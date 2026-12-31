@@ -12,6 +12,7 @@ import { join } from 'node:path';
 
 import { principalFromApiKey } from '@lostgradient/backchannel';
 import { definePlugin } from '@lostgradient/interborough-plugin';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
 import { afterEach, describe, expect, it } from 'bun:test';
 
@@ -50,6 +51,7 @@ function fakeWorkers() {
   const standings = new Map<string, WorkerStanding>();
   const asked: AgentWorkerChoice[] = [];
   let onlyFor: string | undefined;
+  let failing = false;
   const option: WorkerFileAgents = {
     revision: () => revision,
     standing: (choice) => standings.get(choice.installationId),
@@ -59,12 +61,17 @@ function fakeWorkers() {
       onlyFor === undefined || shapedBy?.every((person) => person === onlyFor) === true,
     generate: (choice) => async () => {
       asked.push(choice);
+      if (failing) throw new Error('the Worker failed');
       return { content: 'from the Worker', toolCalls: [] };
     },
   };
   return {
     option,
     asked,
+    /** From here every model step on a Worker fails. */
+    fail() {
+      failing = true;
+    },
     /** From here every Worker runs only what `owner` saved, as on a host with several people. */
     runOnlyFor(owner: string) {
       onlyFor = owner;
@@ -729,6 +736,45 @@ describe('a Worker that can’t be used', () => {
     workers.set(missing, undefined);
     await served.bureau.agents.refresh();
     expect(await get(served, 'lead')).toMatchObject({ state: 'ready' });
+  });
+
+  // COR-3702: a chat page that reads the chat as missing leaves it, so the refusal names the agent.
+  it.each([
+    [
+      'is no longer paired',
+      (workers: FakeWorkers) => workers.set(INSTALLATION, 'worker-not-paired'),
+    ],
+    [
+      'runs only what somebody else wrote',
+      (workers: FakeWorkers) => workers.runOnlyFor('team:ann'),
+    ],
+  ])('says the agent, not the chat, is missing on a Retry when it %s', async (_label, change) => {
+    const workers = fakeWorkers();
+    const served = await open(workers);
+    const { agents, contexts, tasks } = served.bureau;
+    await agents.create('helper', definition(), { savedBy: 'team:ann' });
+    workers.fail();
+    const BOB = 'team:bob';
+    const failed = await tasks.start('helper', 'go', { principal: BOB });
+    await waitUntil(async () => {
+      const stored = await contexts.get(failed.contextId);
+      return stored?.metadata['lastRunStatus'] === 'error';
+    });
+    change(workers);
+    await agents.refresh();
+
+    const { error } = await callAs(member(served, BOB, true), 'bureau.contexts.resumeturn', {
+      contextId: failed.contextId,
+      commandId: `retry:${failed.id}`,
+      runId: failed.id,
+    });
+
+    expect(error?.data).toMatchObject({
+      weftCode: 'NotFound',
+      resource: 'agent',
+      identifier: 'helper',
+    });
+    expect(workers.asked).toHaveLength(1);
   });
 
   it('is not paired on a Bureau whose host has no Workers', async () => {
