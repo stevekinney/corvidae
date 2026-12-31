@@ -217,17 +217,24 @@ export type SharedAdmissionSequenceAdmitte_e74023ec = {
     | 'canceled'
     | 'failed';
 };
-export type SharedAgeMillisecondsAgentName_09431947 = {
+export type SharedAgeMillisecondsAgentName_ef0ab7b5 = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
   readonly caller?: SharedChatEarlierDecisionName_8c6482ea;
   readonly child?: {
     readonly action: 'command' | 'file-change';
-    readonly changes?: ReadonlyArray<{ readonly diff: string; readonly path: string }>;
+    readonly changes?: ReadonlyArray<{
+      readonly diff: string;
+      readonly kind?: 'add' | 'delete';
+      readonly movePath?: string;
+      readonly path: string;
+    }>;
     readonly childRunId: string;
     readonly command?: string;
     readonly cwd?: string;
     readonly fileCount?: number;
+    readonly grantRoot?: string;
+    readonly insideFolder?: true;
     readonly protocol: string;
     readonly reason?: string;
     readonly rememberScope?:

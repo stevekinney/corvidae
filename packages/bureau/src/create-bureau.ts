@@ -5112,6 +5112,7 @@ async function constructBureau<const D extends AgentDefinitions>(
   // The approvals a child run that is not an Operative agent puts to a person: each is a human-wait
   // review of the parent run, held only while its tool call waits in this process.
   const childApprovals = createChildApprovals({
+    isKeyRun,
     now: runtimeServices.clock.now,
     shownNow: shownClock.now,
     parentOf: (runId) => {
