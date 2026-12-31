@@ -548,7 +548,7 @@ describe('a Worker that can’t be used', () => {
           code: 'needs-setup',
           message,
           issues: [
-            { path: code === 'worker-not-paired' ? 'worker.installation' : 'model', message },
+            { path: standing === 'worker-not-paired' ? 'worker.installation' : 'model', message },
           ],
         },
       });
@@ -685,6 +685,48 @@ describe('a Worker that can’t be used', () => {
     });
     expect(edited.error).toBeUndefined();
     expect(workers.asked).toEqual([]);
+  });
+
+  it('is why an agent that hands work to it waits too, by its name', async () => {
+    const workers = fakeWorkers();
+    const missing = '99999999-9999-4999-8999-999999999999';
+    workers.set(missing, 'worker-not-paired');
+    const served = await open(workers);
+    const lead = (...helpers: string[]) =>
+      `---\nname: Lead\nmodel: ${KNOWN_MODEL}\nchildren: [${helpers.join(', ')}]\n---\nLead.\n`;
+    await put(served, text());
+    await put(served, lead('helper'), 'lead');
+    await served.bureau.agents.refresh();
+    expect(await get(served, 'lead')).toMatchObject({ state: 'ready' });
+
+    workers.set(INSTALLATION, 'worker-choice-not-offered');
+    await served.bureau.agents.refresh();
+    const waits = (reason: string) => {
+      const message = `The helper "helper" can't run now: ${reason}`;
+      return {
+        state: 'invalid',
+        problem: { code: 'needs-setup', message, issues: [{ path: 'children.0', message }] },
+      };
+    };
+    expect(await get(served, 'lead')).toMatchObject(waits(NOT_OFFERED));
+    // Somebody else reads what they read of a helper on a Worker that doesn't exist.
+    const withheld = await get(served, 'lead', stranger(served));
+    expect(withheld).toMatchObject(waits(NOT_PAIRED));
+    await put(served, text().replace(INSTALLATION, missing));
+    await served.bureau.agents.refresh();
+    expect((await get(served, 'lead', stranger(served)))['problem']).toEqual(withheld['problem']);
+
+    // A helper that isn't there is a mistake in this file, whatever the other one waits for.
+    await put(served, lead('helper', 'nobody'), 'lead');
+    await served.bureau.agents.refresh();
+    expect(await get(served, 'lead')).toMatchObject({
+      state: 'invalid',
+      problem: { code: 'invalid-frontmatter' },
+    });
+    await put(served, lead('helper'), 'lead');
+    workers.set(missing, undefined);
+    await served.bureau.agents.refresh();
+    expect(await get(served, 'lead')).toMatchObject({ state: 'ready' });
   });
 
   it('is not paired on a Bureau whose host has no Workers', async () => {
