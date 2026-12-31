@@ -7,7 +7,8 @@ import { createAgent } from '@lostgradient/operative';
 import type { Storage } from '@lostgradient/storage';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { afterEach, describe, expect, it } from 'bun:test';
+import { ScheduleStaleRevisionError } from '@lostgradient/weft';
+import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 
 import { ContextDeletedError } from '../bureau-errors.ts';
 import { contextTombstoneKey, writeContextTombstone } from '../context-tombstone.ts';
@@ -32,6 +33,10 @@ const NOT_FOUND = { code: 'NOT_FOUND', message: `Session "${CHAT}" not found` };
 /** Whether a storage call writes the chat's body as one step of a compare-and-swap. */
 const writesTheChat = (verb: string, args: readonly unknown[]) =>
   verb === 'conditionalBatch' && JSON.stringify(args).includes(CHAT_BODY_KEY);
+
+/** Whether a storage call writes or removes the record that a schedule is held for its chat. */
+const writesTheHold = (verb: string, args: readonly unknown[]) =>
+  verb === 'conditionalBatch' && JSON.stringify(args).includes('schedule-chat-hold:v1:');
 
 async function openHost(storage: Storage) {
   let calls = 0;
@@ -88,6 +93,20 @@ async function openHost(storage: Storage) {
         sessionId: CHAT,
         principal: OWNER.alice,
       }),
+    async statusOf(id: string) {
+      const schedule = await bureau.schedules.get(id);
+      return schedule?.status;
+    },
+    /** The revision of schedule `id` once it is held. */
+    async heldRevisionOf(id: string) {
+      let revision = 0;
+      await waitUntil(async () => {
+        const schedule = await bureau.schedules.get(id);
+        revision = schedule?.revision ?? 0;
+        return schedule?.status === 'paused';
+      });
+      return revision;
+    },
     /** Deletes the chat as another process does, which tells this one nothing. */
     async deleteElsewhere() {
       await writeContextTombstone(bureau.internals.kv!, {
@@ -221,6 +240,70 @@ export function describeDeletedChatsOn(name: string, openStore: () => Storage): 
         status: 'active',
       });
       await expectGone(host, calls);
+    });
+
+    it.each([
+      { asked: 'under the revision it read', guarded: true, status: 'active' },
+      { asked: 'without a revision', guarded: false, status: 'paused' },
+    ])(
+      'leaves its schedule $status when a pause $asked meets an update to a new chat',
+      async ({ guarded, status }) => {
+        const gate = createStorageGate(writesTheHold);
+        const host = await openHost(gate.wrap(openStore()));
+        await host.chat();
+        const { schedules } = host.bureau;
+        const { id } = (await host.schedule())!;
+        await host.bureau.contexts.delete(CHAT);
+        const revision = await host.heldRevisionOf(id);
+        gate.arm();
+
+        // The pause has read the held schedule, the update commits, and the pause writes before the
+        // update lets the schedule go.
+        const pausing = schedules
+          .pause(id, guarded ? { expectedRevision: revision } : undefined)
+          .catch((error: unknown) => error);
+        await gate.reached;
+        const engine = host.bureau.durableEngine()!;
+        const write = engine.updateSchedule.bind(engine);
+        const update = spyOn(engine, 'updateSchedule').mockImplementationOnce(
+          async (...arguments_) => {
+            await write(...arguments_);
+            gate.release();
+            await pausing;
+          },
+        );
+        await schedules.update(id, { spec: '1h', continueChat: true });
+        update.mockRestore();
+
+        const answer = await pausing;
+        if (guarded) expect(answer).toBeInstanceOf(ScheduleStaleRevisionError);
+        else expect(answer).toBe(true);
+        await host.bureau.maintain();
+        expect(await host.statusOf(id)).toBe(status);
+        expect(await schedules.blocker(id)).toBeUndefined();
+      },
+    );
+
+    it('lets a pause under the revision it read end the hold when only a skip came in between', async () => {
+      const gate = createStorageGate(writesTheHold);
+      const host = await openHost(gate.wrap(openStore()));
+      await host.chat();
+      const { schedules } = host.bureau;
+      const { id } = (await host.schedule())!;
+      await host.bureau.contexts.archive(CHAT);
+      const revision = await host.heldRevisionOf(id);
+      gate.arm();
+
+      const pausing = schedules.pause(id, { expectedRevision: revision });
+      await gate.reached;
+      await schedules.skipNext(id);
+      expect(await schedules.get(id)).toMatchObject({ revision });
+      gate.release();
+
+      expect(await pausing).toBe(true);
+      await host.bureau.contexts.unarchive(CHAT);
+      await host.bureau.maintain();
+      expect(await host.statusOf(id)).toBe('paused');
     });
 
     it('is refused to a schedule’s fire that was already running when the chat was deleted', async () => {

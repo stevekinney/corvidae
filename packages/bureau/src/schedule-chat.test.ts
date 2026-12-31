@@ -373,6 +373,61 @@ describe('a hold for a schedule’s chat', () => {
     expect(await host.held(id)).toBe('chat-archived');
   });
 
+  it.each(['resume', 'cancel'] as const)(
+    'refuses a %s that names the revision before an update, which stays held',
+    async (verb) => {
+      const host = await openHost();
+      await host.chat();
+      const id = await host.schedule();
+      // Held for a chat that is fine again, so the resume is refused for the revision alone.
+      await host.engine.pauseSchedule(id, { additionalOperations: [writesChatHold(id)] });
+      const { revision } = (await host.bureau.schedules.get(id))!;
+      const { engine } = host;
+      const method = verb === 'resume' ? 'resumeSchedule' : 'cancelSchedule';
+      const write = engine[method].bind(engine);
+      const raced = spyOn(engine, method).mockImplementationOnce(async (...arguments_) => {
+        await host.bureau.schedules.update(id, { spec: '2h' });
+        return write(...arguments_);
+      });
+
+      expect(
+        await rejectionOf(host.bureau.schedules[verb](id, { expectedRevision: revision })),
+      ).toBeInstanceOf(ScheduleStaleRevisionError);
+
+      raced.mockRestore();
+      expect(await host.isMarked(id)).toBe(true);
+      expect(await host.status(id)).toBe('paused');
+    },
+  );
+
+  it.each(['resume', 'runNow'] as const)(
+    'comes back when the chat is archived during a %s, and no model is asked',
+    async (verb) => {
+      const host = await openHost();
+      await host.chat();
+      const id = await host.schedule();
+      await host.engine.pauseSchedule(id, { additionalOperations: [writesChatHold(id)] });
+      const calls = host.calls();
+      const { engine } = host;
+      const method = verb === 'resume' ? 'resumeSchedule' : 'triggerSchedule';
+      const write = engine[method].bind(engine) as (...given: unknown[]) => Promise<never>;
+      const raced = spyOn(engine, method).mockImplementationOnce(
+        async (...arguments_: unknown[]) => {
+          await host.bureau.contexts.archive(CHAT);
+          return write(...arguments_);
+        },
+      );
+
+      await host.bureau.schedules[verb](id);
+      raced.mockRestore();
+      await host.bureau.maintain(Date.now() + LATER);
+
+      expect(await host.held(id)).toBe('chat-archived');
+      expect(await host.isMarked(id)).toBe(true);
+      expect(host.calls()).toBe(calls);
+    },
+  );
+
   it('ends with a person’s resume, so a later pause by the engine stays', async () => {
     const host = await openHost();
     await host.chat();

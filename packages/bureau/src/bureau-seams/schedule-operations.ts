@@ -170,15 +170,17 @@ export function createScheduleOperations<D extends AgentDefinitions>(
 
   /**
    * COR-3729 — runs `change`, which reads a schedule and writes on what it read, again when the
-   * schedule changed in between.
+   * schedule changed in between. A caller that named the revision it read, as `named`, is refused
+   * when the schedule is at another.
    */
-  async function onCurrentSchedule(change: () => Promise<void>): Promise<void> {
+  async function onCurrentSchedule(change: () => Promise<void>, named?: number): Promise<void> {
     for (let attempt = 1; ; attempt += 1) {
       try {
         return await change();
       } catch (error) {
         if (!(error instanceof ScheduleStaleRevisionError) || attempt >= CHAT_HOLD_ATTEMPTS)
           throw error;
+        if (named !== undefined && error.currentRevision !== named) throw error;
       }
     }
   }
@@ -795,8 +797,9 @@ export function createScheduleOperations<D extends AgentDefinitions>(
   /**
    * COR-3729 — a person's pause, which ends a hold for the schedule's chat, so nothing resumes the
    * schedule later. The engine's pause of a paused schedule writes nothing, so a held one is paused
-   * by removing the record of the hold. Both are fenced by what was read, and read again when a hold
-   * or its end came in between, so a pause that is answered as done stays done.
+   * by removing the record of the hold. Both are fenced by the state that was read, and read again
+   * when it changed in between, so a pause that is answered as done stays done. One that names a
+   * revision is refused once the schedule is at another.
    */
   async function pauseScheduleOfPerson(
     scheduleId: string,
@@ -820,14 +823,13 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       await transitionSchedule('schedule.paused', scheduleId, guard, async (transition) => {
         const written = await storageConditionalBatch(
           engine.storage,
-          [whileHeldForChat(scheduleId)],
+          [hold.unchanged, whileHeldForChat(scheduleId)],
           [...(transition.additionalOperations ?? []), removesChatHold(scheduleId)],
         );
         if (!written) throw stale();
       });
     };
-    // A caller that named the revision it read is refused when the schedule changed since.
-    await (guard?.expectedRevision === undefined ? onCurrentSchedule(pause) : pause());
+    await onCurrentSchedule(pause, guard?.expectedRevision);
     return true;
   }
 

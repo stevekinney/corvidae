@@ -23,12 +23,12 @@ import {
   type ConditionalTextValueStore,
   encodeStorageKeyComponent,
 } from '@lostgradient/storage';
-import type { Engine } from '@lostgradient/weft';
+import { type Engine, KEYS } from '@lostgradient/weft';
 
 import { BureauError } from './bureau-errors';
 import { type ContextTombstone, readContextTombstone } from './context-tombstone';
 import { ownerOrLocal } from './owner-of-record';
-import { storedScheduleState } from './schedule-editor';
+import { storedScheduleStateOf } from './schedule-editor';
 import { isSessionAuthorityAuthorized } from './session-authority';
 import type { WorkflowScheduleBlocker } from './workflow-runtime';
 import { storedAgentInputOf, workflowScheduleOwnerOf } from './workflow-schedule';
@@ -155,6 +155,8 @@ export interface ScheduleChatHold {
   readonly status: 'active' | 'paused';
   readonly revision: number;
   readonly held: boolean;
+  /** The condition that the engine's state of the schedule is the one read as a write lands. */
+  readonly unchanged: ConditionalBatchCondition;
   /** `undefined` for a schedule that runs a workflow, which has no chat. */
   readonly input: ScheduledAgentRunInput | undefined;
 }
@@ -177,8 +179,10 @@ export async function readScheduleChatHold(
   engine: Pick<Engine, 'storage'>,
   scheduleId: string,
 ): Promise<ScheduleChatHold | undefined> {
-  const state = await storedScheduleState(engine, scheduleId);
-  if (state === undefined) return undefined;
+  const key = KEYS.schedule(scheduleId);
+  const bytes = await engine.storage.get(key);
+  const state = bytes === null ? undefined : storedScheduleStateOf(bytes);
+  if (bytes === null || state === undefined) return undefined;
   const { status, revision } = state;
   if (typeof revision !== 'number' || (status !== 'active' && status !== 'paused')) {
     return undefined;
@@ -190,6 +194,7 @@ export async function readScheduleChatHold(
     status,
     revision,
     held: record !== null,
+    unchanged: { key, expectedValue: bytes },
     input: workflowScheduleOwnerOf(state) === undefined ? storedAgentInputOf(state) : undefined,
   };
 }
