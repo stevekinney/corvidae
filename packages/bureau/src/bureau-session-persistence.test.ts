@@ -204,7 +204,7 @@ describe('createSessionPersistence', () => {
         'run-1',
       );
 
-      const { ids, messages } = storedSession!.conversationHistory;
+      const { ids, messages } = storedSession.conversationHistory;
       expect(ids.map((id) => messages[id]?.content)).toEqual(['charged', 'later', 'said']);
     });
   }
