@@ -120,11 +120,12 @@ export const AGENT_KINDS: readonly AgentKind[] = ['code', 'file', 'plugin'];
 
 /**
  * The tool that asks before it runs, and records what it charged. With `asksAgain`, approving the
- * call once makes it ask for a second approval, as a policy that has changed since does.
+ * call once makes it ask for a second approval, as a policy that has changed since does. A test that
+ * gives the reason itself says when that is: the call runs once the reason it was approved for holds.
  */
 export function chargeTool(
   charges: number[],
-  asksAgain = false,
+  asksAgain: boolean | (() => string) = false,
   beforeCharge?: (cents: number) => Promise<void>,
 ) {
   let evaluations = 0;
@@ -134,14 +135,17 @@ export function chargeTool(
     description: 'Charge a payment card',
     input: z.object({ cents: z.number() }),
     metadata: { mutates: true },
-    ...(asksAgain
+    ...(asksAgain !== false
       ? {
           policy: {
             beforeExecute: () => {
               evaluations += 1;
               return {
                 status: 'needs_approval' as const,
-                reason: `Approval ${Math.min(evaluations, 2)} of 2`,
+                reason:
+                  typeof asksAgain === 'function'
+                    ? asksAgain()
+                    : `Approval ${Math.min(evaluations, 2)} of 2`,
               };
             },
           },
@@ -196,7 +200,7 @@ export interface ApprovalWorldOptions {
   readonly authority?: ApprovalAuthority | undefined;
   readonly generate?: GenerateFunction;
   /** See {@link chargeTool}. */
-  readonly asksAgain?: boolean;
+  readonly asksAgain?: boolean | (() => string);
   /** Awaited by a charge that runs, before it is recorded. */
   readonly beforeCharge?: (cents: number) => Promise<void>;
   /** A store the test opened and closes; one in memory, with no durable event history, without it. */

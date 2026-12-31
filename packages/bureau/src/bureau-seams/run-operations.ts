@@ -66,7 +66,7 @@ export interface RunOperationsPeers {
     reviewId: string,
     ending: ScheduledFireApprovalEnding,
     scope?: { sessionId?: string | undefined; durablyPruned?: boolean },
-  ) => Promise<void>;
+  ) => Promise<unknown>;
   /** Reads the session identifiers of a run. */
   readonly getRunSessionIdentifier: (runState: { activeRun: ActiveRun }) => string;
   /** Runs the terminal checkpoint cleanup of a run. */

@@ -212,6 +212,40 @@ describe('a fire review a peer closes, with no stream open', () => {
   });
 });
 
+describe('a fire’s question that a peer asks again while the holder expires it', () => {
+  for (const landed of ['before the pass', 'during the pass'] as const) {
+    it(`stays with both when it landed ${landed}`, async () => {
+      const hold = holdingWrites('"pendingApprovalOverrides":{}');
+      harness.onDispose(() => hold.release());
+      const peerGate = { revision: 1 };
+      const { holder, peer, fireId, review } = await holderAndPeer(
+        { holder: switchedToolbox([], { revision: 1 }), peer: switchedToolbox([], peerGate) },
+        `peer-sync-asked-again-${landed.replaceAll(' ', '-')}`,
+        (storage) => hold.wrap(storage),
+      );
+      // The holder never hears the re-gate, so what it does about it is the pass's own.
+      fireReviewFollowerOf(holder).unfollow(fireId);
+      peerGate.revision = 2;
+      const askAgain = () =>
+        peer.reviews.resolve({ id: review.id, decision: 'approve', principal: OWNER.alice });
+      if (landed === 'before the pass') await askAgain();
+      else hold.arm();
+      const expiring = expireReviews(holder, review.approval.approvalBinding!.expiresAt + 1);
+      if (landed === 'during the pass') {
+        await hold.reached;
+        await askAgain();
+        hold.release();
+      }
+      await expiring;
+
+      const [listed] = reviewsOf(holder, fireId) as PendingToolApprovalReview[];
+      expect(listed?.id).toBe(review.id);
+      expect(listed?.round).toBe(1);
+      expect(reviewsOf(peer, fireId).map(({ id }) => id)).toEqual([review.id]);
+    });
+  }
+});
+
 describe('the fires a Bureau follows', () => {
   it('are the fires it holds a review of, added when one is announced or restored and dropped with the last', async () => {
     const { holder, peer, fireId, review } = await holderAndPeer(

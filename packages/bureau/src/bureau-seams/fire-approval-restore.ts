@@ -7,6 +7,7 @@
  */
 import {
   AUDIT_PAGE_SIZE,
+  type ApprovalAsRead,
   type ApprovedCallAudit,
   type CanceledReviewTarget,
   closingStatusOfRound,
@@ -14,7 +15,9 @@ import {
   omitKey,
   omitStartedRecord,
   readApprovalResolutionStarted,
+  storedRoundOf,
   stringValues,
+  wasAskedAgain,
 } from '../approval-state-records';
 import type { AgentDefinitions } from '../agent-catalog';
 import type {
@@ -28,7 +31,7 @@ import type { BureauCore, ReviewAuditAttachment, ScheduledFireApprovalEnding } f
 import { isScheduledFireAuthority } from '../bureau-invariant-hooks';
 import { type BureauToolbox } from '../runtime-composition-types';
 import type { AgentSession, JSONValue } from '@lostgradient/operative';
-import { oweTask } from '../a2a-continuation';
+import { failTask, oweTask } from '../a2a-continuation';
 import type { PeerCallJournalEntry } from '@lostgradient/operative/a2a';
 import { PinnedToolUnavailableError, pinnedToolUnavailable } from '../bureau-errors';
 import { ReviewCanceledEvent } from '../events';
@@ -72,7 +75,9 @@ export interface FireApprovalRestorePeers {
     sessionId: string,
     runId: string,
     reviewId: string,
-  ) => Promise<void>;
+    read: ApprovalAsRead,
+    amend?: (session: AgentSession) => AgentSession,
+  ) => Promise<boolean>;
   /** Prunes the persisted resolved review ids under a prefix. */
   readonly prunePersistedResolvedReviewIds: (
     sessionId: string,
@@ -765,12 +770,13 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
   /**
    * COR-1596 — takes the fire's approvals that `drop` names out of its session, durably, through
    * the one function that knows every key an approval is recorded under
-   * (`withoutFireApprovals`). Retried like every post-decision session write.
+   * (`withoutFireApprovals`). Retried like every post-decision session write. `drop` is asked inside
+   * the update, of the metadata it is about to change.
    */
   async function pruneFireApprovalsFromSession(
     sessionId: string,
     runId: string,
-    drop: (reviewId: string) => boolean,
+    drop: (reviewId: string, metadata: Record<string, JSONValue>) => boolean,
   ): Promise<void> {
     const sessionStore = runtime.sessionStore;
     if (sessionStore === undefined) return;
@@ -779,7 +785,8 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
       try {
         await sessionStore.update(sessionId, (session) => {
           if (session === undefined) return undefined;
-          const patch = withoutFireApprovals(session.metadata, runId, drop);
+          const { metadata } = session;
+          const patch = withoutFireApprovals(metadata, runId, (id) => drop(id, metadata));
           return patch === undefined
             ? undefined
             : { ...session, metadata: { ...session.metadata, ...patch } };
@@ -816,14 +823,20 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
   /**
    * COR-1596 — ends one approval of a fire, in both homes. `durablyPruned` is set by a decision,
    * whose own session write already took the approval out in the same commit as the decision's
-   * fence.
+   * fence. `read` is set for an approval that ran out: resolves false, and ends nothing, when the
+   * session holds a newer question under the same id.
    */
   async function releaseScheduledFireApproval(
     runId: string,
     reviewId: string,
     ending: ScheduledFireApprovalEnding,
-    scope: { sessionId?: string | undefined; durablyPruned?: boolean } = {},
-  ): Promise<void> {
+    scope: {
+      sessionId?: string | undefined;
+      durablyPruned?: boolean;
+      read?: ApprovalAsRead;
+    } = {},
+  ): Promise<boolean> {
+    const { read } = scope;
     const sessionId = scope.sessionId ?? terminalReviewSessions.get(runId)?.sessionId;
     const heldHere = pendingApprovalOverrides.has(reviewId) || scheduledFireApprovalRuns.has(runId);
     // Hidden from the list first, so the approval is not offered while the prune is in flight or
@@ -834,10 +847,17 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
     // committed. A prune that fails leaves the override in memory and in the session, and the
     // fire's next release finds it through `fireApprovalIds` and retries (COR-1613).
     if (scope.durablyPruned !== true && sessionId !== undefined) {
-      await pruneFireApprovalsFromSession(sessionId, runId, (id) => id === reviewId);
+      let askedAgain = false;
+      await pruneFireApprovalsFromSession(sessionId, runId, (id, metadata) => {
+        if (id !== reviewId) return false;
+        askedAgain = read !== undefined && wasAskedAgain(metadata, id, read);
+        return !askedAgain;
+      });
+      if (askedAgain) return false;
     }
     core.dropPendingApprovalOverride(reviewId);
     endScheduledFireWhenNoApprovalRemains(runId);
+    return true;
   }
 
   /** The review ids of a fire's approvals this process holds or its session records. */
@@ -1726,15 +1746,25 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
           if (scheduledFireApprovalRuns.has(runId)) {
             await releaseScheduledFireApproval(runId, reviewId, 'invalid', { sessionId });
           } else {
-            // Nobody can answer this approval, so the task ends, and says so.
-            if (a2aTask !== undefined) await peers.failA2ATask(sessionId, a2aTask, runId);
+            // Nobody can answer this approval, so the task ends, and says so in the same write.
             invalidApprovalReviewIds.add(reviewId);
-            core.dropPendingApprovalOverride(reviewId);
-            await peers.prunePersistedInvalidApprovalReviewStateWithRetry(
+            const ended = await peers.prunePersistedInvalidApprovalReviewStateWithRetry(
               sessionId,
               runId,
               reviewId,
+              { round: storedRoundOf(metadataRecord, reviewId) },
+              a2aTask === undefined ? undefined : (session) => failTask(session, a2aTask, runId),
             );
+            if (!ended) {
+              // Asked again by another process since this one read it: that question is answerable.
+              invalidApprovalReviewIds.delete(reviewId);
+              const session = await runtime.sessionStore?.load(sessionId);
+              const asked = persistedApprovalOf(session?.metadata, reviewId);
+              if (asked !== undefined) await adoptPersistedApprovalRound(runId, reviewId, asked);
+              continue;
+            }
+            core.dropPendingApprovalOverride(reviewId);
+            if (a2aTask !== undefined) await peers.failA2ATask(sessionId, a2aTask, runId);
           }
           diagnose({
             level: 'warn',

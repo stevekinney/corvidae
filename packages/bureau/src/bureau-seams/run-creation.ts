@@ -231,7 +231,7 @@ export interface RunCreationPeers {
     sessionId: string,
     reviewId: string,
     approval: Extract<PendingReview, { kind: 'tool-approval' }>['approval'],
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   /** Forgets a terminal run's review state. */
   readonly releaseTerminalRunReviewState: (runId: string) => void;
   /** Runs and clears a run's registered stream listeners. */

@@ -102,12 +102,15 @@ export interface ReviewResolutionPeers {
     peerRecovery?: ApprovalPeerRecovery,
     reviewedRecovery?: import('../bureau-types/reviews').ReviewedApprovalRecovery,
   ) => Promise<void>;
-  /** Records the pending approval override of a review, retrying the write. */
+  /**
+   * Records the pending approval override of a review, retrying the write. Resolves false for a
+   * review the session holds as settled.
+   */
   readonly persistPendingApprovalOverrideWithRetry: (
     sessionId: string,
     reviewId: string,
     approval: Extract<PendingReview, { kind: 'tool-approval' }>['approval'],
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   /** Records a review resolution, retrying the write. */
   readonly persistReviewResolutionWithRetry: (
     sessionId: string,
@@ -157,7 +160,7 @@ export interface ReviewResolutionPeers {
     reviewId: string,
     ending: ScheduledFireApprovalEnding,
     scope?: { sessionId?: string | undefined; durablyPruned?: boolean },
-  ) => Promise<void>;
+  ) => Promise<unknown>;
   /** Builds the audit of an approved call. */
   readonly approvedCallAuditOf: (
     review: Extract<PendingReview, { kind: 'tool-approval' }>,
@@ -937,6 +940,20 @@ export function createReviewResolution<D extends AgentDefinitions>(
   }
 
   /**
+   * Keeps an approval that is still to be answered after its call did not run. One another process
+   * settled meanwhile, as an expiry does, stays settled, and the decision is refused as too late.
+   */
+  async function keepWaiting(
+    review: Extract<SessionPendingReview, { kind: 'tool-approval' }>,
+    approval: Extract<PendingReview, { kind: 'tool-approval' }>['approval'],
+  ): Promise<void> {
+    const { id, sessionId } = review;
+    if (await peers.persistPendingApprovalOverrideWithRetry(sessionId, id, approval)) return;
+    markReviewResolvedLocally(review);
+    throw new ReviewAlreadyResolvedError(`Review with id "${id}" is already resolved`);
+  }
+
+  /**
    * COR-1579 — a tool approval whose decision record another resolver already claimed with this
    * same decision. Armorer's single-use binding is single-use only inside one process, so this
    * caller never resumes the approval itself: until the claimant has persisted its resolution it
@@ -1689,11 +1706,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
               // later retry reuse an invalid approval.
               pendingApprovalOverrides.set(review.id, replacementApproval);
               pendingApprovalRounds.set(review.id, review.round + 1);
-              await peers.persistPendingApprovalOverrideWithRetry(
-                review.sessionId,
-                review.id,
-                replacementApproval,
-              );
+              await keepWaiting(review, replacementApproval);
               // AB-46/AB-224: the re-gate produced a genuinely new
               // `pendingApproval` for the same `callId` — the ORIGINAL
               // review is superseded, attributed to the synthetic principal
@@ -1729,11 +1742,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
               error?: { message?: string };
               errorMessage?: string;
             };
-            await peers.persistPendingApprovalOverrideWithRetry(
-              review.sessionId,
-              review.id,
-              review.approval,
-            );
+            await keepWaiting(review, review.approval);
             // COR-1579: a proven pre-execution failure: the binding was not consumed.
             await releaseApprovalClaim(claimRequest, heldApprovalClaim);
             throw new BureauError(
