@@ -647,12 +647,14 @@ test.describe('hydration', () => {
           room: getComputedStyle(panel).scrollPaddingTop,
           fade: panel.getAttribute('data-cinder-edge-fade'),
         }));
-      expect((await clearance()).room).toContain('25%');
+      const unhydrated = await clearance();
+      expect(unhydrated.room).toContain('25%');
       const before = await read();
       expect(before.scrolled).toBeGreaterThan(0);
       await served.hydrate();
       expect(await read()).toEqual(before);
-      expect((await clearance()).fade).toBeNull();
+      const hydrated = await clearance();
+      expect(hydrated.fade).toBeNull();
       expect(served.warnings).toEqual([]);
     });
   }
