@@ -519,11 +519,12 @@ test.describe('personal worker enrollment, with no other Worker', () => {
     let running: Awaited<ReturnType<typeof worker.start>> | undefined;
     try {
       await page.goto('/health/workers');
-      expect(await worker.pair(await showCode(page, 'Reading desk'))).toMatchObject({ exit: 0 });
+      const paired = await worker.pair(await showCode(page, 'Reading desk'));
+      expect(paired.exit).toBe(0);
+      const installation = /Installation:\s*(\S+)/.exec(paired.output)?.[1] ?? '';
       await expect(dialog(page).getByText('Worker paired')).toBeVisible();
       await dialog(page).getByRole('button', { name: 'Done' }).click();
-      const row = pairedSection(page).locator('[data-worker]', { hasText: 'Reading desk' });
-      const installation = (await row.getAttribute('data-worker'))!;
+      const row = pairedSection(page).locator(`[data-worker="${installation}"]`);
       running = await worker.start();
       await page.reload();
       await expect(row).toContainText('Connected');
@@ -552,8 +553,8 @@ test.describe('personal worker enrollment, with no other Worker', () => {
       await expect(page.getByRole('link', { name: 'New chat with Contract reader' })).toBeVisible();
       await page.goto(`/agents/${id}`);
       await expect(page.getByTestId('agent-provider-reason')).toHaveCount(0);
-      await page.getByRole('link', { name: 'New chat' }).first().click();
-      await expect(page).toHaveURL(/\/chats\/new/);
+      await page.getByTestId('agent-header').getByRole('link', { name: 'New chat' }).click();
+      await expect(page).toHaveURL(new RegExp(`/chats/new\\?agent=${id}$`));
       await expect(page.locator('[data-chat-availability="unconfigured"]')).toHaveCount(0);
       await page.getByRole('textbox', { name: /^Message/ }).fill('What are the terms?');
       await page.getByRole('button', { name: 'Send message' }).click();
