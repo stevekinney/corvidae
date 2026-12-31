@@ -1,7 +1,8 @@
 /**
  * A context id with two incarnations, for the tests that hold one incarnation's work apart from
- * another's. The record a delete writes keeps the id taken (COR-3729), so an id gets a second
- * incarnation only in a store whose deletion left no such record, which this makes.
+ * another's. The record a delete writes keeps the id taken (COR-3729), so this version creates a
+ * second incarnation only once that record is gone, which this arranges. A host of an earlier
+ * version writes the record too and creates the second incarnation beside it.
  */
 import type { Bureau } from '../bureau-types/facade.ts';
 import { contextTombstoneKey } from '../context-tombstone.ts';

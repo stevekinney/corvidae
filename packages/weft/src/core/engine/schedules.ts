@@ -238,14 +238,13 @@ function updateWriteOptions(
 > {
   const own = scheduleTransitionWriteOptions(options, readConditions);
   if (pinned === undefined) return own;
-  const { onExtraConditionsLost } = own;
   return {
     ...own,
     extraConditions: [...(own.extraConditions ?? []), ...pinned.extraConditions],
     onExtraConditionsLost: (lost) =>
       pinned.extraConditions.includes(lost)
         ? pinned.onExtraConditionsLost()
-        : onExtraConditionsLost?.(lost),
+        : options?.onExtraConditionsLost?.(),
   };
 }
 

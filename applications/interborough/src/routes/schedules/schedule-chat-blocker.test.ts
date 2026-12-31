@@ -155,7 +155,7 @@ describe('a schedule that can’t go on in its chat', () => {
 
   test('says that it can’t yet when the Bureau refuses, keeps the focus, and takes that back once it can', async () => {
     render(ToastHost);
-    const { findByTestId, findByText, queryByText } = open({ chat: 'chat-deleted' });
+    const { findByTestId, findByText, queryAllByText } = open({ chat: 'chat-deleted' });
     const action = within(await findByTestId('schedule-blockers')).getByRole('button');
     const refuses = { now: true };
     const saved = Promise.withResolvers<void>();
@@ -173,6 +173,12 @@ describe('a schedule that can’t go on in its chat', () => {
     await waitFor(() => expect(action.getAttribute('aria-busy')).not.toBe('true'));
     expect(document.activeElement).toBe(action);
 
+    // A second refusal takes the place of the first.
+    await fireEvent.click(action);
+    await waitFor(() => expect(stub?.callsTo('bureau.schedules.update')).toHaveLength(2));
+    await waitFor(() => expect(action.getAttribute('aria-busy')).not.toBe('true'));
+    await waitFor(() => expect(queryAllByText(refused).length).toBe(1));
+
     refuses.now = false;
     await fireEvent.click(action);
     // While it is saved the button is busy and keeps the focus too.
@@ -181,7 +187,7 @@ describe('a schedule that can’t go on in its chat', () => {
     expect(document.activeElement).toBe(action);
     saved.resolve();
     expect(await findByText(/The next run starts a new chat\./)).not.toBeNull();
-    await waitFor(() => expect(queryByText(refused) === null).toBe(true));
+    await waitFor(() => expect(queryAllByText(refused).length).toBe(0));
   });
 
   test('says why its action is off to someone who may only read schedules', async () => {
@@ -193,10 +199,16 @@ describe('a schedule that can’t go on in its chat', () => {
     expect(action).toHaveProperty('disabled', false);
     expect(action.getAttribute('aria-disabled')).toBe('true');
     const says = 'You don’t have permission to change schedules.';
-    expect(action.getAttribute('title')).toBe(says);
     const described = action.getAttribute('aria-describedby') ?? '';
     expect(document.getElementById(described)?.textContent).toBe(says);
+    const shown = () =>
+      document.querySelector('[role="tooltip"][data-cinder-visible]')?.textContent ?? '';
+    expect(shown()).toBe('');
+    // The reason is on screen for a keyboard, as it is for a pointer, and a press leaves it there.
+    action.focus();
+    await waitFor(() => expect(shown()).toBe(says));
     await fireEvent.click(action);
+    expect(shown()).toBe(says);
     expect(stub?.callsTo('bureau.schedules.update')).toHaveLength(0);
   });
 

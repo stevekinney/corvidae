@@ -51,6 +51,13 @@ export function createScheduleActions(
   /** The toast that said the last write was refused, which stays on screen until it is dismissed. */
   let refusal: string | undefined;
 
+  /** What the last write was answered goes when the next one starts, so a page says one thing. */
+  function startOver(): void {
+    notice = null;
+    if (refusal !== undefined) dismissToast(refusal);
+    refusal = undefined;
+  }
+
   /** Reads every schedule query again: the list, the page, its runs, and what the Bureau knows. */
   function reload(): void {
     void queryClient.invalidateQueries({ queryKey: ['schedules'] });
@@ -76,9 +83,7 @@ export function createScheduleActions(
   function writer(write: typeof pauseTarget, title: string) {
     return createMutation(() => ({
       mutationFn: (target: ScheduleTarget) => write(client, target),
-      onMutate: () => {
-        notice = null;
-      },
+      onMutate: startOver,
       onSuccess: reload,
       onError: (error: unknown, target: ScheduleTarget) => answer(error, target, title),
     }));
@@ -89,14 +94,10 @@ export function createScheduleActions(
   const cancel = writer(cancelTarget, SCHEDULE_COPY.cancelFailed);
   const newChat = createMutation(() => ({
     mutationFn: (target: ContinuingTarget) => continueInNewChat(target),
-    onMutate: () => {
-      notice = null;
-    },
+    onMutate: startOver,
     // It is pending until the page has read the schedule again, so its button stays as it is until
     // the reason it stands beside goes.
     onSuccess: async () => {
-      if (refusal !== undefined) dismissToast(refusal);
-      refusal = undefined;
       await queryClient.invalidateQueries({ queryKey: ['schedules'] });
       options.onNewChat?.();
     },
@@ -111,9 +112,7 @@ export function createScheduleActions(
     return createMutation(() => ({
       mutationFn: ({ target, occurrence }: { target: ScheduleTarget; occurrence: number }) =>
         write(client, target, occurrence),
-      onMutate: () => {
-        notice = null;
-      },
+      onMutate: startOver,
       onSuccess: reload,
       onError: (error: unknown, { target }: { target: ScheduleTarget; occurrence: number }) =>
         answer(error, target, title),
@@ -124,9 +123,7 @@ export function createScheduleActions(
   const unskip = occurrenceWriter(unskipTarget, SCHEDULE_COPY.unskipFailed);
   const runNow = createMutation(() => ({
     mutationFn: (target: ScheduleTarget) => runNowTarget(client, target),
-    onMutate: () => {
-      notice = null;
-    },
+    onMutate: startOver,
     onSuccess: (outcome: RunNowOutcome, target: ScheduleTarget) => {
       options.onRunNow?.(outcome, target);
       reload();

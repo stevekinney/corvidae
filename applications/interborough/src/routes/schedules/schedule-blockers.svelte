@@ -7,7 +7,7 @@
    * schedule can't go on in carries the button that gives it a new one. Run now's
    * description is this list, so a person who finds the button off hears the same reasons.
    */
-  import { Button, Link, VisuallyHidden } from '@lostgradient/cinder';
+  import { Button, Link, Tooltip } from '@lostgradient/cinder';
   import { TriangleAlert } from '@lucide/svelte';
 
   import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
@@ -43,7 +43,6 @@
   }: Props = $props();
 
   const copy = SCHEDULE_COPY.detail.runs.blockers;
-  const readOnlyId = $derived(`${id}-read-only`);
 </script>
 
 <ul {id} class="ib-schedule__blockers" aria-label={copy.label} data-testid="schedule-blockers">
@@ -82,19 +81,20 @@
         <!-- A button, not a link: it changes the schedule and leads nowhere. It is never `disabled`,
              which would drop the focus of the person who pressed it, or hide why it is off. -->
         <div class="ib-schedule__blocker-action">
-          <Button
-            data-changes
-            variant="secondary"
-            size="sm"
-            loading={newChatPending}
-            loadingStatus={copy.newChatPending}
-            {...readOnly || newChatWaits ? { 'aria-disabled': 'true' } : {}}
-            {...readOnly ? { title: copy.newChatReadOnly, 'aria-describedby': readOnlyId } : {}}
-            onclick={() => {
-              if (!readOnly && !newChatWaits) onNewChat();
-            }}>{copy.newChat}</Button
-          >
-          {#if readOnly}<VisuallyHidden id={readOnlyId}>{copy.newChatReadOnly}</VisuallyHidden>{/if}
+          <!-- A tooltip without text shows nothing and describes nothing. -->
+          <Tooltip text={readOnly ? copy.newChatReadOnly : ''}>
+            <Button
+              data-changes
+              variant="secondary"
+              size="sm"
+              loading={newChatPending}
+              loadingStatus={copy.newChatPending}
+              {...readOnly || newChatWaits ? { 'aria-disabled': 'true' } : {}}
+              onclick={() => {
+                if (!readOnly && !newChatWaits) onNewChat();
+              }}>{copy.newChat}</Button
+            >
+          </Tooltip>
         </div>
       {/if}
     </li>
