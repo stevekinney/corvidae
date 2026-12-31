@@ -114,6 +114,7 @@
     >
       {#snippet context()}
         <ReviewSource {review} {waiting} {now} />
+        {#if codex.hostFolder === true}<p>{REVIEWS_COPY.hostFolder}</p>{/if}
         {#if codex.reason !== undefined}
           <details>
             <summary>Why Codex wants to do this</summary>

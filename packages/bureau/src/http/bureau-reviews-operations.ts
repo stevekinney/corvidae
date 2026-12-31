@@ -437,6 +437,8 @@ const humanWaitReviewSchema = z.object({
       fileCount: z.number().int().nonnegative().optional(),
       /** Present when every file is inside `cwd` once links are followed. */
       insideFolder: z.literal(true).optional(),
+      /** Present when it can change a folder of the host's own, and so is asked each time. */
+      hostFolder: z.literal(true).optional(),
       /** A folder the child also asks to write to from now on. */
       grantRoot: z.string().optional(),
       /** The permission offered for the rest of the native session. */
@@ -683,6 +685,7 @@ function projectChildOrigin(origin: ChildReviewOrigin): {
   changes?: NonNullable<ChildReviewOrigin['changes']>[number][];
   fileCount?: number;
   insideFolder?: true;
+  hostFolder?: true;
   grantRoot?: string;
   reason?: string;
   rememberScope?: NonNullable<ChildReviewOrigin['rememberScope']>;
@@ -696,6 +699,7 @@ function projectChildOrigin(origin: ChildReviewOrigin): {
     ...(origin.changes === undefined ? {} : { changes: [...origin.changes] }),
     ...(origin.fileCount === undefined ? {} : { fileCount: origin.fileCount }),
     ...(origin.insideFolder === undefined ? {} : { insideFolder: origin.insideFolder }),
+    ...(origin.hostFolder === undefined ? {} : { hostFolder: origin.hostFolder }),
     ...(origin.grantRoot === undefined ? {} : { grantRoot: origin.grantRoot }),
     ...(origin.rememberScope === undefined ? {} : { rememberScope: origin.rememberScope }),
     ...(origin.reason === undefined ? {} : { reason: origin.reason }),

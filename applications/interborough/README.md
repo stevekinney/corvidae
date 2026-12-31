@@ -366,13 +366,16 @@ When a home that used Codex becomes a host with members:
 
 ### Which folders a Codex agent may work in
 
-A person's Codex agent may work in any folder. Some folders are Interborough's own: the home, each folder `--plugin` names, each configured skill directory, and whatever a link directly inside one of them leads to.
+A person's Codex agent may work in any folder. Some folders are Interborough's own: the home, each folder `--plugin` names, each configured skill directory, and whatever a link directly inside one of them leads to, also before that exists.
 
 - Codex asks a person about every file change that lands in one of them, whatever the agent's `codex.approvals` says and whatever the person allowed for the rest of the chat. The folder is looked up at each change, so a link made or a folder moved while the host runs counts.
-- An API key can't save, try or start an agent whose working folder is, contains or lies inside one of them. The answer names the folder. A person can, and an agent file that already names such a folder is left as it is.
-- In every other folder, Codex asks as often as the agent's file says.
+- Codex asks a person about every command when the agent's working folder, or the folder the command runs in, is, contains or lies inside one of them. The question says that this can change Interborough's own files, and offers nothing for the rest of the chat.
+- Only a person can save, try or start an agent whose working folder is, contains or lies inside one of them. An API key, an A2A caller and a connected app can't, and the answer names the folder. An agent file that already names such a folder is left as it is.
+- In every other folder, Codex asks as often as the agent's file says, and any caller may use it. A schedule, a goal, a hook or a workflow runs no Codex agent, in any folder.
 
-A command a person allows for the rest of a chat is that exact command in that folder. The host remembers it until it restarts, and a run an API key started asks again. The `codex:delegate` tool works in its own folder, `codex/workspace` in the home, and asks about each change.
+Three things don't count: what a link further down than directly inside one of these folders leads to, the place of a second link that a link in one of them passes through, and a home that is renamed while the host runs without a link in its old place.
+
+In any other folder, a person can allow a command for the rest of the chat. The answer covers that exact command, in that folder, with the reason Codex gave for it. Interborough remembers it until the chat ends or Interborough restarts, and a run an API key started asks again. A command allowed with the reason that it runs outside the sandbox can write anywhere, from any folder. The `codex:delegate` tool works in its own folder, `codex/workspace` in the home, and asks about each change.
 
 ### Changing providers without a restart
 

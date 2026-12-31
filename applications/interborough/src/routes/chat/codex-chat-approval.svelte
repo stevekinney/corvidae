@@ -9,6 +9,7 @@
     formatRelativeTime,
     Textarea,
   } from '@lostgradient/cinder';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
   import type { BureauHumanWait } from '~/src/lib/bureau-reviews.ts';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import { router } from '~/src/lib/router.svelte.ts';
@@ -157,11 +158,13 @@
       {#if rememberScope !== undefined}
         <Checkbox
           label={rememberScope.kind === 'command'
-            ? `Allow ${rememberScope.program} for the rest of this chat`
+            ? 'Allow this exact command for the rest of this chat'
             : 'Allow file changes for the rest of this chat'}
           bind:checked={remember}
           disabled={busy}
         />
+      {:else if child?.hostFolder === true}
+        <p class="codex-review-host-folder">{REVIEWS_COPY.hostFolder}</p>
       {/if}
       {#if noteOpen}
         <Textarea
@@ -241,7 +244,8 @@
     gap: var(--cinder-space-2);
     min-inline-size: 0;
   }
-  .codex-review-source {
+  .codex-review-source,
+  .codex-review-host-folder {
     margin: 0;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);

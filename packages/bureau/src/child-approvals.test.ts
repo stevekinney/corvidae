@@ -549,7 +549,8 @@ describe('who reaches a child approval: the parent run owner rule', () => {
       { path: 'other.md', diff: 'new', kind: 'add' as const },
       { path: 'last.md', diff: '+new' },
     ];
-    const place = { insideFolder: true as const, grantRoot: '/elsewhere' };
+    const yes = true as const;
+    const place = { insideFolder: yes, hostFolder: yes, grantRoot: '/elsewhere' };
     const { promise } = ask(
       parent,
       approvalRequest(parent, { action: 'file-change', changes, fileCount: 3, ...place }),

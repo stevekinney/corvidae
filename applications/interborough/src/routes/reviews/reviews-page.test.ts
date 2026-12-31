@@ -149,6 +149,7 @@ describe('the reviews page', () => {
     [{}, 'It wants to change 2 files, possibly outside /work'],
     [{ cwd: '/work\u{202e}' }, 'possibly outside /work⟨U+202E⟩'],
     [{ grantRoot: '/srv' }, 'It also asks to write to /srv.'],
+    [{ hostFolder: true }, 'This can change Interborough’s own files, so it asks every time.'],
   ] as const) {
     test(`says of Codex's files: ${words}`, async () => {
       const changes = ['a.md', 'b.md'].map((path) => ({ path, diff: '@@ -1 +1 @@\n-a\n+b' }));

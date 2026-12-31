@@ -36,15 +36,19 @@ async function makeFolders({ root, home }: Home) {
     development: join(root, 'development-plugin'),
     skills: join(root, 'skills'),
     linked: join(root, 'linked-plugin'),
+    // What the link leads to is not there yet: the file that Codex makes in this folder.
+    awaited: join(root, 'awaited-plugin'),
   };
   const names = ['agents', 'workflows', 'validators', 'guardrails', 'plugins'] as const;
-  const folders: Record<string, string> = Object.fromEntries(
-    names.map((name) => [name, join(home, name)]),
-  );
+  const folders: Record<string, string> = {
+    home,
+    ...Object.fromEntries(names.map((name) => [name, join(home, name)])),
+  };
   for (const path of [...Object.values(outside), ...Object.values(folders)]) {
     await mkdir(path, { recursive: true });
   }
   await symlink(outside.linked, join(home, 'plugins', 'linked'));
+  await symlink(join(outside.awaited, 'notes.txt'), join(home, 'plugins', 'awaited'));
   const file = join(home, 'configuration.json');
   const configuration = JSON.parse(await readFile(file, 'utf8').catch(() => '{}')) as object;
   const skills = { sources: [{ id: 'team', kind: 'user', path: outside.skills }], trusted: [] };
@@ -52,8 +56,17 @@ async function makeFolders({ root, home }: Home) {
   return { ...folders, ...outside };
 }
 
+interface Review {
+  readonly id: string;
+  readonly sessionId?: string;
+  readonly child?: { readonly hostFolder?: true; readonly rememberScope?: object };
+}
+
 /** The reviews a person has answered, so that none is taken for a new question. */
 const answered = new Set<string>();
+
+/** What each question of a chat says: that it is about a folder of the host's own, and its offer. */
+const questions: Record<string, { ownFolder: boolean; offered: boolean }[]> = {};
 
 /**
  * Whether a person is asked during a turn of `chat` that `begin` starts, and whether the turn then
@@ -70,10 +83,7 @@ async function askedDuring(
     over = true;
   });
   const pending = async () => {
-    const { result } = await home.operation<{ reviews: { id: string; sessionId?: string }[] }>(
-      'member',
-      'bureau.reviews.list',
-    );
+    const { result } = await home.operation<{ reviews: Review[] }>('member', 'bureau.reviews.list');
     return result?.reviews.find(({ id, sessionId }) => sessionId === chat && !answered.has(id));
   };
   let review: Awaited<ReturnType<typeof pending>>;
@@ -82,6 +92,10 @@ async function askedDuring(
   });
   if (review !== undefined) {
     answered.add(review.id);
+    (questions[chat] ??= []).push({
+      ownFolder: review.child?.hostFolder === true,
+      offered: review.child?.rememberScope !== undefined,
+    });
     const resolved = await home.operation('member', 'bureau.reviews.resolve', {
       id: review.id,
       decision: 'approve',
@@ -129,14 +143,19 @@ const recorded = await withEmptyHome(async () => {
         await bureau.agents.create(id, definitionIn(folder, mode));
         asked[mode] = await askedTwice(home, id, 'approve-file', false);
       }
+      const agent = `${name}-${MODES[0]}`;
+      const command = await askedTwice(home, agent, 'approve-command', false);
       own[name] = {
-        asked,
+        asked: { ...asked, command },
+        said: questions[`${agent}-approve-file`]?.concat(
+          questions[`${agent}-approve-command`] ?? [],
+        ),
         savedByKey: await refusalOf(
           bureau.agents.create(`${name}-by-key`, definitionIn(folder, MODES[1]), {
             approvalChanges: 'stricter',
           }),
         ),
-        startedByKey: await refusalOf(bureau.tasks.start(`${name}-${MODES[0]}`, 'hello', byKey)),
+        startedByKey: await refusalOf(bureau.tasks.start(agent, 'hello', byKey)),
       };
     }
 
@@ -192,11 +211,13 @@ const recorded = await withEmptyHome(async () => {
 });
 
 test.each(Object.entries(recorded.folders))(
-  '%s: a person is asked about each change, and a key neither saves nor starts an agent there',
+  '%s: a person is asked about each change and command, and a key neither saves nor starts an agent there',
   (name, folder) => {
     const refused = expect.stringContaining(`"${folder}"`);
+    const each = [true, true];
     expect(recorded.own[name]).toEqual({
-      asked: { 'commands-only': [true, true], 'commands-and-file-changes': [true, true] },
+      asked: { 'commands-only': each, 'commands-and-file-changes': each, command: each },
+      said: Array.from({ length: 4 }, () => ({ ownFolder: true, offered: false })),
       savedByKey: refused,
       startedByKey: refused,
     });
@@ -216,6 +237,6 @@ test('a key’s run asks again for a command a person allowed for the rest of th
   expect(recorded.keyAsked).toBe(true);
 });
 
-test('the Codex tool still works in its own folder in the home', () => {
+test('a turn with the Codex tool ends once a person approves the change it makes in the home', () => {
   expect(recorded.delegated).toBe('completed');
 });

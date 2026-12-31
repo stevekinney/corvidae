@@ -17,7 +17,7 @@ const other = { path: '/work/other.md', diff: '@@ -1 +1 @@\n-a\n+b' };
 
 const review = (
   changes: { path: string; movePath?: string; diff: string; kind?: 'add' | 'delete' }[],
-  place: { insideFolder?: true; grantRoot?: string } = {},
+  place: { insideFolder?: true; hostFolder?: true; grantRoot?: string } = {},
 ) =>
   humanWaitFixture({
     child: {
@@ -64,6 +64,41 @@ test('a chat says when files may be outside the folder, and which folder Codex a
   expect(card({ grantRoot: '/srv' })).toContain(outside);
   expect(card({ grantRoot: '/srv' })).toContain(asksFor);
   expect(card({ grantRoot: '/srv', insideFolder: true })).toContain(asksFor);
+});
+
+const command = (more: {
+  hostFolder?: true;
+  rememberScope?: { kind: 'command'; program: string };
+}) =>
+  humanWaitFixture({
+    child: {
+      childRunId: 'worker',
+      protocol: 'codex',
+      action: 'command',
+      command: 'sh build.sh',
+      cwd: '/work',
+      ...more,
+    },
+  });
+
+test('a chat offers the exact command for the rest of it, or says why it asks every time', () => {
+  const props = { agent: 'Codex', decide: async () => {} };
+  const why = 'This can change Interborough’s own files, so it asks every time.';
+  const offered = render(CodexChatApproval, {
+    ...props,
+    review: command({ rememberScope: { kind: 'command', program: 'sh' } }),
+  });
+  expect(
+    offered.getByRole('checkbox', { name: 'Allow this exact command for the rest of this chat' }),
+  ).toBeTruthy();
+  expect(textOf(offered.container)).not.toContain(why);
+  cleanup();
+  for (const asked of [command({ hostFolder: true }), review([other], { hostFolder: true })]) {
+    const { container, queryByRole } = render(CodexChatApproval, { ...props, review: asked });
+    expect(queryByRole('checkbox')).toBeNull();
+    expect(textOf(container)).toContain(why);
+    cleanup();
+  }
 });
 
 test('a new file says new, and one that goes away says deleted', () => {

@@ -691,7 +691,7 @@ for (const width of [375, 1280]) {
     const commandApproval = page.getByRole('alert').filter({ hasText: 'Run rm -rf build?' });
     await expect(
       commandApproval.getByRole('checkbox', {
-        name: 'Allow rm for the rest of this chat',
+        name: 'Allow this exact command for the rest of this chat',
       }),
     ).toBeVisible();
     await expect(commandApproval.locator('time')).toHaveText(/just now|\d+ (?:sec|min)\.? ago/);
@@ -717,7 +717,7 @@ for (const width of [375, 1280]) {
     await expect(stop).toBeHidden();
     await send('approve-command');
     await commandApproval
-      .getByRole('checkbox', { name: 'Allow rm for the rest of this chat' })
+      .getByRole('checkbox', { name: 'Allow this exact command for the rest of this chat' })
       .check();
     await commandApproval.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(transcript.getByText('{"decision":"accept"}')).toBeVisible();

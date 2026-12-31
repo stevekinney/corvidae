@@ -219,7 +219,7 @@ export type SharedAdmissionSequenceAdmitte_e74023ec = {
     | 'canceled'
     | 'failed';
 };
-export type SharedAgeMillisecondsAgentName_ef0ab7b5 = {
+export type SharedAgeMillisecondsAgentName_cbfec8cb = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
   readonly caller?: SharedChatEarlierDecisionName_8c6482ea;
@@ -236,6 +236,7 @@ export type SharedAgeMillisecondsAgentName_ef0ab7b5 = {
     readonly cwd?: string;
     readonly fileCount?: number;
     readonly grantRoot?: string;
+    readonly hostFolder?: true;
     readonly insideFolder?: true;
     readonly protocol: string;
     readonly reason?: string;

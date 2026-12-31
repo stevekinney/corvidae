@@ -30216,6 +30216,10 @@
                           "grantRoot": {
                             "type": "string"
                           },
+                          "hostFolder": {
+                            "const": true,
+                            "type": "boolean"
+                          },
                           "insideFolder": {
                             "const": true,
                             "type": "boolean"
@@ -31085,6 +31089,10 @@
                     },
                     "grantRoot": {
                       "type": "string"
+                    },
+                    "hostFolder": {
+                      "const": true,
+                      "type": "boolean"
                     },
                     "insideFolder": {
                       "const": true,

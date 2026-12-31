@@ -585,7 +585,7 @@ async function createCodexHarness(harness: CodexHarnessOptions = {}) {
     async holdChild() {
       await writeFile(gate.armed, '');
       return {
-        // The file is read, not watched: the system can report a change long after it was made.
+        // The held child writes this file, and it is looked for until it is there.
         reached: () =>
           waitUntil(() => existsSync(gate.reached), { message: 'the child to be held' }),
         release: async () => {
