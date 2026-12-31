@@ -70,14 +70,6 @@ function saysCompleted(event: DurableEventEnvelope): boolean {
   );
 }
 
-/** Whether a durable event says its run was canceled. */
-function saysCanceled(event: DurableEventEnvelope): boolean {
-  if (event.kind === 'run.aborted') return true;
-  if (event.kind !== TASK_RESYNCED_EVENT_KIND) return false;
-  const payload = event.payload as { readonly settled?: { readonly status?: unknown } } | null;
-  return payload?.settled?.status === 'canceled';
-}
-
 /** A resynchronizing event of a run that is not the task's end: what it says of waits still holds. */
 function withoutSettlement(event: DurableEventEnvelope): DurableEventEnvelope | undefined {
   if (event.kind !== TASK_RESYNCED_EVENT_KIND) return undefined;
@@ -184,7 +176,10 @@ export function withContinuedTasks<B extends ContinuedBureau>(
       // the task came to went with it.
       return continuation?.state === 'started' ? undefined : { ...base, ...working };
     }
-    if (continuation?.state === 'starting' && last.status === 'canceled') {
+    // Until its start is known to have launched it, a run that ended may never have begun: the task
+    // is then owed another, and an end its caller had read would not have been the end.
+    const undecided = continuation?.state === 'starting';
+    if (undecided && (last.status === 'canceled' || last.status === 'failed')) {
       return { ...base, ...working };
     }
     return last.status === 'completed' && goesOn(standing) ? { ...base, ...working } : base;
@@ -358,15 +353,16 @@ export function withContinuedTasks<B extends ContinuedBureau>(
     const kept: DurableEventEnvelope[] = [];
     for (const event of events) {
       if (event.kind === 'run.removed' && runId !== taskId) continue;
-      const canceled = saysCanceled(event);
-      if (!bearsSettlement(event) || (!canceled && !saysCompleted(event))) {
+      if (!bearsSettlement(event)) {
         kept.push(event);
         continue;
       }
       // A run that finished ends its task only when nothing follows it, and one that was canceled
-      // while it was being started never began, so the task is still owed its run.
+      // or failed while it was being started may never have begun, so the task may be owed its run.
       const standing = await continuations!.standingOf(contextId, taskId);
-      const goesFurther = canceled ? standing.continuation?.state === 'starting' : goesOn(standing);
+      const goesFurther = saysCompleted(event)
+        ? goesOn(standing)
+        : standing.continuation?.state === 'starting';
       const amended =
         standing.lastRunId !== runId || goesFurther ? withoutSettlement(event) : event;
       if (amended !== undefined) kept.push(amended);

@@ -33,10 +33,12 @@ export type FormFieldContext = {
   readonly disabled: boolean;
 };
 
-const [getFormFieldContextStrict, setFormFieldContextRaw, hasFormFieldContext] =
-  createContext<FormFieldContext>();
+const [getFormFieldContextStrict, setFormFieldContextRaw, hasFormFieldContext] = createContext<
+  FormFieldContext | undefined
+>();
 
-export function setFormFieldContext(context: FormFieldContext): void {
+/** `undefined` cuts the controls below off from an enclosing field. */
+export function setFormFieldContext(context: FormFieldContext | undefined): void {
   setFormFieldContextRaw(context);
 }
 
