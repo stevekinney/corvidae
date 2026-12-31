@@ -1,34 +1,34 @@
 {
   "issue": "COR-3692",
   "branch": "steve/cor-3692-type-properties",
-  "checkedAt": "45a663999",
+  "checkedAt": "27b61d698b",
   "briefVersion": "52582c095e57",
   "status": "READY",
   "criteria": [
     {
       "id": "AC-1",
       "status": "met-on-branch",
-      "evidence": "type-properties.playwright.ts set cases for fields and touch pass on the branch and fail on main's component source (Sprite)"
+      "evidence": "type-properties.playwright.ts field and touch cases; phone-input-sizing.playwright.ts and the joined-button case hold the joined control's height at a larger size"
     },
     {
       "id": "AC-2",
       "status": "met-on-branch",
-      "evidence": "type-properties.playwright.ts segmented size, color and unchanged-state cases pass on the branch and fail on main's component source"
+      "evidence": "type-properties.playwright.ts segmented cases, with the color property named --cinder-segmented-control-option-color"
     },
     {
       "id": "AC-3",
       "status": "met-on-branch",
-      "evidence": "type-properties.playwright.ts weight case and markdown-field-label-weight.playwright.ts pass on the branch and fail on main's component source"
+      "evidence": "type-properties.playwright.ts weight case and markdown-field-label-weight.playwright.ts"
     },
     {
       "id": "AC-4",
       "status": "met-on-branch",
-      "evidence": "type-properties.playwright.ts Modal title cases at 1280 and 390, large and small, check size and the close button's center; ConfirmDialog inheritance is not tested on its own"
+      "evidence": "type-properties.playwright.ts Modal title cases at 1280 and 390, large and small"
     },
     {
       "id": "AC-5",
       "status": "met-on-branch",
-      "evidence": "unset cases, recorded from main's component source, pass on both (light, dark, forced colors, hover, unmounted, touch, dialog and sheet); 48 of 48 unset captures are byte-identical to main's"
+      "evidence": "unset cases recorded from main's component source, now with Select, Combobox, MultiSelect and DatePicker labels in a SettingRow and a joined button; 56 of 56 unset captures byte-identical to main at 327c59b031"
     },
     {
       "id": "AC-6",

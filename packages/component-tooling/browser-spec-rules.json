@@ -43,6 +43,7 @@
     "tree-dnd.playwright.ts": "@lostgradient/cinder",
     "remaining-public-mounts.playwright.ts": "@lostgradient/cinder",
     "image-sources.playwright.ts": "@lostgradient/image",
+    "unhydrated-chat-tool-calls.playwright.ts": "@lostgradient/chat",
     "unhydrated-code-editor.playwright.ts": "@lostgradient/cinder",
     "unhydrated-disclosures.playwright.ts": "@lostgradient/cinder",
     "unhydrated-image.playwright.ts": "@lostgradient/cinder",
@@ -63,6 +64,10 @@
     "unhydrated-disclosure-order.playwright.ts": [
       { "name": "firefox-disclosure-order", "device": "Desktop Firefox" },
       { "name": "webkit-disclosure-order", "device": "Desktop Safari" }
+    ],
+    "unhydrated-chat-tool-calls.playwright.ts": [
+      { "name": "firefox-chat-tool-calls", "device": "Desktop Firefox" },
+      { "name": "webkit-chat-tool-calls", "device": "Desktop Safari" }
     ],
     "unhydrated-region-disclosures.playwright.ts": [
       { "name": "firefox-region-disclosures", "device": "Desktop Firefox" },

@@ -31,6 +31,8 @@ import {
 import { PNG } from 'pngjs';
 
 const HARNESS = '[data-testid="chat-private-harness"]';
+/** The `details` a tool call's `summary` opens. */
+const foldOf = (summary: Locator): Locator => summary.locator('xpath=..');
 const chatEntry = loadManifest().find((entry) => entry.slug === 'chat');
 if (chatEntry === undefined) throw new Error('Chat manifest entry is missing.');
 const privateHarnessFixture = chatEntry.fixtures?.find(
@@ -2035,11 +2037,11 @@ test.describe('chat harness — tool calls', () => {
   /** Opens a tool activity's summary line and the call at `index`, unless already open. */
   async function openToolCall(activity: Locator, index = -1): Promise<Locator> {
     const toggle = activity.locator('.chat-tool-call-toggle');
-    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+    if ((await foldOf(toggle).getAttribute('open')) === null) await toggle.click();
     const items = activity.locator('.chat-tool-call-item');
     const item = index < 0 ? items.last() : items.nth(index);
     const row = item.locator('.chat-tool-call-row');
-    if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+    if ((await foldOf(row).getAttribute('open')) === null) await row.click();
     return item;
   }
 
@@ -2127,14 +2129,14 @@ test.describe('chat harness — tool calls', () => {
             await expect(activity.locator('.chat-tool-call-toggle')).toBeVisible();
 
             const toggle = activity.locator('.chat-tool-call-toggle');
-            if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+            if ((await foldOf(toggle).getAttribute('open')) === null) {
               await toggle.focus();
               await expect(toggle).toBeFocused();
               await page.keyboard.press('Enter');
             }
             const disclosure = item.locator('.chat-tool-call-row');
             // A failed call is already open; failures stay expanded.
-            if ((await disclosure.getAttribute('aria-expanded')) !== 'true') {
+            if ((await foldOf(disclosure).getAttribute('open')) === null) {
               await disclosure.focus();
               await expect(disclosure).toBeFocused();
               await page.keyboard.press('Enter');
@@ -2209,9 +2211,9 @@ test.describe('chat harness — tool calls', () => {
           await expect(grouped).toHaveAttribute('data-cinder-tool-call-count', '2');
           await expect(grouped.locator('.chat-tool-call-item')).toHaveCount(2);
           // The failure keeps the group and its call open without a click.
-          await expect(grouped.locator('.chat-tool-call-toggle')).toHaveAttribute(
-            'aria-expanded',
-            'true',
+          await expect(foldOf(grouped.locator('.chat-tool-call-toggle'))).toHaveAttribute(
+            'open',
+            '',
           );
           await expect(grouped).toContainText('Type check failed for the chat package.');
 
@@ -2286,7 +2288,7 @@ test.describe('chat harness — tool calls', () => {
       await summary.focus();
       await expect(summary).toBeFocused();
       await page.keyboard.press('Enter');
-      await expect(summary).toHaveAttribute('aria-expanded', 'true');
+      await expect(foldOf(summary)).toHaveAttribute('open', '');
 
       const disclosure = activity.locator('.chat-tool-call-row');
       await expect(disclosure).toBeVisible();
@@ -2325,7 +2327,7 @@ test.describe('chat harness — tool calls', () => {
         const toggle = activity.locator('.chat-tool-call-toggle');
         // A group holding a call that waits on the person opens, so the actionable row and its
         // status are drawn (COR-2723).
-        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        await expect(foldOf(toggle)).toHaveAttribute('open', '');
         await expect(
           activity.locator('.chat-tool-call-status', { hasText: 'Waiting for approval' }),
         ).toBeVisible();
@@ -2393,7 +2395,7 @@ test.describe('chat harness — tool calls', () => {
         // The header closes by keyboard, and the names leave the header with it.
         await toggle.focus();
         await page.keyboard.press('Enter');
-        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        await expect(foldOf(toggle)).not.toHaveAttribute('open');
         await expect(toggle).not.toContainText('issue_refund');
       } finally {
         await dispose();
@@ -2445,7 +2447,7 @@ test.describe('chat harness — tool calls', () => {
       await appendToolScenario(page, 'repeated');
       const aggregate = harness.locator('.chat-tool-call-toggle');
       await aggregate.click();
-      await expect(aggregate).toHaveAttribute('aria-expanded', 'true');
+      await expect(foldOf(aggregate)).toHaveAttribute('open', '');
       const box = await renderedBox(aggregate, 'expanded aggregate summary');
       expect(box.height).toBeLessThan(44);
       const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -2494,10 +2496,10 @@ test.describe('chat harness — tool calls', () => {
             document
               .elementFromPoint(x, y)
               ?.closest('.chat-tool-call-toggle')
-              ?.getAttribute('aria-expanded') ?? null,
+              ?.parentElement?.hasAttribute('open') ?? null,
           [centre.x, centre.y + dy] as const,
         );
-        expect(owner, `point ${dy}px from the expanded aggregate centre`).toBe('true');
+        expect(owner, `point ${dy}px from the expanded aggregate centre`).toBe(true);
       }
       const firstRow = harness
         .locator('.chat-tool-call-item')
@@ -2509,10 +2511,10 @@ test.describe('chat harness — tool calls', () => {
           document
             .elementFromPoint(x, y)
             ?.closest('.chat-tool-call-row')
-            ?.getAttribute('aria-expanded') ?? null,
+            ?.parentElement?.hasAttribute('open') ?? null,
         [firstRowBox.x + firstRowBox.width / 2, firstRowBox.y + firstRowBox.height / 2] as const,
       );
-      expect(firstRowOwner).toBe('false');
+      expect(firstRowOwner).toBe(false);
     } finally {
       await dispose();
     }
