@@ -23,6 +23,8 @@ const codex = createCodexDelegationTool({
 });
 ```
 
+The journal's type comes from `@lostgradient/operative/a2a`, whose declarations name `@a2a-js/sdk`. Nothing needs that SDK at run time, but a project that type-checks with `skipLibCheck: false` must install it as a development dependency.
+
 A file grants the tool in its `tools` and gates it in `approvals`, as for any tool. The model chooses a directory by name and never supplies a path: a name the host did not register returns `{ status: 'refused' }` and starts nothing.
 
 ## A call is a child run

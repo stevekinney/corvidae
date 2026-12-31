@@ -3,7 +3,7 @@
  * a new user: its version, then an installation it creates, reports and diagnoses. The behavior of
  * the command itself is tested in `src/worker-installed.integration.test.ts`.
  *
- * Usage: `bun scripts/verify-installed.ts <tarball> <version>`
+ * Usage: `bun run verify:installed <tarball> <version>`
  */
 import { $ } from 'bun';
 import { deepStrictEqual, strictEqual } from 'node:assert';

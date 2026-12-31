@@ -179,11 +179,12 @@ for (const { library, pack, manifest, declarations } of results) {
       expect(parsed['dependencies']?.['@google/genai']).toMatch(/^\d/);
     }
     if (library === 'worker-host') {
-      expect(parsed['peerDependenciesMeta']).toEqual({
-        '@lostgradient/weft': { optional: true },
-      });
+      expect(parsed).toHaveProperty(
+        ['peerDependenciesMeta', '@lostgradient/weft', 'optional'],
+        true,
+      );
       // The host's eligibility port is carried as types, without the packages that implement it.
-      expect(parsed['dependencies']).not.toContainKeys([
+      expect(parsed['dependencies']).not.toContainAnyKeys([
         '@lostgradient/host-eligibility',
         '@lostgradient/chatgpt-sign-in',
       ]);

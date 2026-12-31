@@ -160,6 +160,23 @@ test('every package a release can name is checked, packed and tested by its own 
   expect(libraries.filter((name) => !options.includes(name) || !tested.has(name))).toEqual([]);
 });
 
+test('a package with nothing to import has its own check after publishing', async () => {
+  const smoke = jobs.verify.steps.find((step) => step.run?.includes('registry-smoke-specifier'));
+  const options = trigger.workflow_dispatch.inputs['package']?.options ?? [];
+  const commands: string[] = [];
+  for await (const path of new Bun.Glob('applications/*/package.json').scan(
+    new URL('..', import.meta.url).pathname,
+  )) {
+    const manifest = z
+      .object({ name: z.string(), exports: z.unknown().optional() })
+      .parse(await Bun.file(new URL(`../${path}`, import.meta.url)).json());
+    const released = options.includes(manifest.name.replace('@lostgradient/', ''));
+    if (released && manifest.exports === undefined) commands.push(manifest.name);
+  }
+  expect(commands).not.toBeEmpty();
+  for (const name of commands) expect(smoke?.run).toContain(`"$NPM_NAME" == '${name}'`);
+});
+
 test('every dependency version the packer reads is an input the workflow passes to it', async () => {
   const source = await Bun.file(new URL('pack-agent-library-release.ts', import.meta.url)).text();
   const flags = [...source.matchAll(/^ {4}'([a-z0-9-]+-version)': \{ type/gm)].map(

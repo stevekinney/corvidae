@@ -432,7 +432,7 @@ jobs:
               bun testing/evaluation/scripts/verify-agent-fixtures.ts "$tarball" "$ARMORER_VERSION"
               ;;
             personal-worker)
-              bun applications/personal-worker/scripts/verify-installed.ts "$tarball" "$VERSION"
+              bun run --cwd applications/personal-worker verify:installed "$tarball" "$VERSION"
               ;;
             armorer|billing|conversationalist|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-codex|operative-gemini|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|model-connections|web-push|worker-host|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               dependencies=()
@@ -693,7 +693,7 @@ jobs:
             smoke_eval 'const compiler = await import(process.env.NPM_NAME + "/compiler"); if (typeof compiler.createSveltePlugin !== "function") throw new Error("No Svelte plugin");'
           elif [[ "$NPM_NAME" == '@lostgradient/personal-worker' ]]; then
             # A command, with nothing to import.
-            test "$(./node_modules/.bin/corvidae-worker version)" = "corvidae-worker $VERSION"
+            smoke_eval 'const { execFileSync } = await import("node:child_process"); const answer = execFileSync("./node_modules/.bin/corvidae-worker", ["version"], { encoding: "utf8" }).trim(); if (answer !== "corvidae-worker " + process.env.VERSION) throw new Error("Unexpected version: " + answer);'
           else
             # Import "." when the package exports it, else its first exported subpath.
             SMOKE_SPECIFIER="$(node "$GITHUB_WORKSPACE/scripts/registry-smoke-specifier.ts" "$PWD" "$NPM_NAME")" \
