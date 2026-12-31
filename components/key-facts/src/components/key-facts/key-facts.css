@@ -26,6 +26,20 @@
     max-inline-size: 100%;
   }
 
+  /* A drawn label and its value are one run of text, so a fact longer than the row wraps like a
+     sentence, not as two columns. */
+  .cinder-key-facts__item--text {
+    display: block;
+  }
+
+  .cinder-key-facts__item--text > .cinder-key-facts__label {
+    margin-inline-end: var(--cinder-space-1-5);
+  }
+
+  .cinder-key-facts__space {
+    font-size: 0;
+  }
+
   .cinder-key-facts__icon {
     display: inline-flex;
     flex: none;
@@ -45,6 +59,10 @@
   .cinder-key-facts[data-cinder-labels-visible] span.cinder-key-facts__value {
     color: var(--cinder-text-default);
     font-weight: var(--cinder-font-medium);
+  }
+
+  .cinder-key-facts__monospace {
+    font-family: var(--cinder-font-mono);
   }
 
   /* A fact stays on one line while it fits: the row wraps between facts first, and a fact is only
