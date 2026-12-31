@@ -502,6 +502,7 @@ const stopped = await scenario(async () => {
   // At the prompt, on a real terminal: by key and by signal.
   for (const interrupt of ['key', 'signal']) {
     let screen = '';
+    const typed = Promise.withResolvers<void>();
     const child = spawnWithHangGuard(
       [
         process.execPath,
@@ -519,6 +520,7 @@ const stopped = await scenario(async () => {
           data: (_terminal, data) => {
             screen += Buffer.from(data).toString();
           },
+          drain: () => typed.resolve(),
         },
       },
     );
@@ -527,7 +529,9 @@ const stopped = await scenario(async () => {
     });
     child.terminal!.write('MARKER-half-typed');
     if (interrupt === 'key') child.terminal!.write('\u0003');
-    else child.kill('SIGTERM');
+    // `write` only queues the text. Sent before the terminal has it, the signal would come first.
+    await typed.promise;
+    if (interrupt === 'signal') child.kill('SIGTERM');
     expect([interrupt, await child.exited]).toEqual([interrupt, 3]);
     child.terminal!.close();
     expect(screen).toContain('interrupted');

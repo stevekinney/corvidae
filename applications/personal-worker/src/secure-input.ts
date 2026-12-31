@@ -1,6 +1,8 @@
 /** What `pair`, `unpair` and `connect` share when they read a secret or wait for the operator. */
+import type { InputFailure } from '@lostgradient/terminal-prompt';
+
 import type { ParsedArguments } from './arguments.ts';
-import type { InputFailure, StartDeadline } from './credential-input.ts';
+import type { StartDeadline } from './credential-input.ts';
 import { CommandFailure, exitCodes } from './failure.ts';
 
 const defaultTimeoutSeconds = 120;
