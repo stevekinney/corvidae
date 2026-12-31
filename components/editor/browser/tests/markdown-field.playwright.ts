@@ -950,12 +950,13 @@ test('a page that adds a final newline to each report keeps the caret', async ({
 }) => {
   const page = await openLoading(componentPage);
   await surface(page, 'newlined').getByText('word').click();
-  await page.keyboard.press('End');
+  // At the start, where a caret sent to the end would show.
+  await page.keyboard.press('Home');
   await page.keyboard.type('a');
-  await expect.poll(() => loaded(page, 'newlined', 'value')).toBe('worda\n');
+  await expect.poll(() => loaded(page, 'newlined', 'value')).toBe('aword\n');
   await page.waitForTimeout(SETTLED_MILLISECONDS);
   await page.keyboard.type('b');
-  await expect.poll(() => loaded(page, 'newlined', 'value')).toBe('wordab\n');
+  await expect.poll(() => loaded(page, 'newlined', 'value')).toBe('abword\n');
 });
 
 for (const [opener, name] of [
