@@ -1057,7 +1057,19 @@ describe('a Worker that runs only what its owner saved', () => {
   });
 
   it('is a change of its agent for nobody from whom it is withheld', async () => {
-    const { workers, served, agents } = await openForAnn();
+    const workers = fakeWorkers();
+    workers.runOnlyFor(ANN);
+    const directory = await mkdtemp(join(tmpdir(), 'bureau-worker-agent-'));
+    cleanups.push(() => rm(directory, { recursive: true, force: true }));
+    const files = agentFileDirectory(directory, { tools: {} });
+    // A change names the agents in their own order, whatever order the directory lists them in.
+    const load = async () =>
+      (await files.load()).toSorted((left, right) => (left.id < right.id ? 1 : -1));
+    const served = await open(workers, {
+      directory,
+      overrides: { agentSource: { ...files, load } },
+    });
+    const { agents } = served.bureau;
     const parent = `---\nname: Lead\nmodel: ${KNOWN_MODEL}\nchildren: [helper]\n---\nLead.\n`;
     const changes: { mine: unknown; theirs: unknown }[] = [];
     agents.onChange(({ seenBy, ...mine }) => {
