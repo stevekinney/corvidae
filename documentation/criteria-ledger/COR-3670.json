@@ -1,7 +1,7 @@
 {
   "issue": "COR-3670",
   "branch": "steve/cor-3670-agent-file-worker",
-  "checkedAt": "61575825fbb60fe2e1b956454cf740d9293f50ac",
+  "checkedAt": "afb57a50dd9993a3ca32ce54deb8d0f0ea34ced8",
   "briefVersion": "fdb389ede989",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "worker-agent.test.ts, 'the standing of an agent (AC4)', 'a file on a host with members that whoever paired the Worker didn't save' and 'a file on a host with one person'. On a shared host a file written by hand, a plugin's, one saved by somebody else and one edited after a save read needs-setup with their own sentence; eleven ways to start it say the same sentence with 0 requests, and a save by the Worker's owner makes it run. A2A answers a plain 404. On a one-person host they run. A start is refused before a run is stored when the run would hold somebody else's words or the Worker's owner is no administrator. An agent whose helper waits says which helper and why. An agent whose helper runs on a Worker needs its own file saved by that Worker's owner, says so with each helper by name, and is ready after an unchanged save: agent-file-worker.test.ts, 'is asked for by an agent above it whose own file somebody else changed'. A ready agent on a paired Worker can be chatted with on a host with no provider at all: worker-agent.test.ts 'a host with no model provider at all', worker-agent-pages.test.ts 'a chat on a host where no provider is connected' and health-workers-pairing.spec.ts."
+      "evidence": "worker-agent.test.ts, 'the standing of an agent (AC4)', 'a file on a host with members that whoever paired the Worker didn't save' and 'a file on a host with one person'. On a shared host a file written by hand, a plugin's, one saved by somebody else and one edited after a save read needs-setup with their own sentence; eleven ways to start it say the same sentence with 0 requests, and a save by the Worker's owner makes it run. A2A answers a plain 404. On a one-person host they run. A start is refused before a run is stored when the run would hold somebody else's words or the Worker's owner is no administrator. An agent whose helper waits says which helper and why. An agent whose helper runs on a Worker needs its own file saved by that Worker's owner, says so with each helper by name, and is ready after an unchanged save: agent-file-worker.test.ts, 'is asked for by an agent above it whose own file somebody else changed'. A ready agent on a paired Worker can be chatted with on a host with no provider at all: worker-agent.test.ts 'a host with no model provider at all', worker-agent-pages.test.ts 'a chat on a host where no provider is connected' and health-workers-pairing.spec.ts. A run that a hook starts runs for the Worker's owner, by a person or by their key, and not for another administrator: worker-agent.test.ts 'and one that a hook starts'."
     },
     {
       "id": "AC5",
