@@ -726,9 +726,18 @@ test.describe('through hydration', () => {
         if (from === 'where it was pressed') {
           // Back above the press, further from the end than a message follows from (150px) and
           // nearer than Jump to latest is offered at for the distance alone (200px).
-          await timeline.evaluate((element) => {
-            element.scrollTop = element.scrollHeight - element.clientHeight - 175;
-          });
+          // Placed again until it holds: a row drawn for the first time can change the height.
+          await expect(async () => {
+            await timeline.evaluate((element) => {
+              element.scrollTop = element.scrollHeight - element.clientHeight - 175;
+            });
+            await nextFrames(page);
+            await nextFrames(page);
+            const distance = await timeline.evaluate((element) =>
+              Math.round(element.scrollHeight - element.clientHeight - element.scrollTop),
+            );
+            expect(distance).toBe(175);
+          }).toPass();
           expect(await top()).toBeLessThan(pressedAt - 2);
         } else {
           await timeline.evaluate((element) => {
