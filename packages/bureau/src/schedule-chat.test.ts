@@ -143,6 +143,14 @@ async function openHost(options: { workspace?: WorkspaceMembershipOptions } = {}
       return listed.map((item) => item.id).toSorted();
     },
     engine: bureau.durableEngine()!,
+    /** Holds schedule `id` as Bureau does, whatever its chat. */
+    async hold(id: string) {
+      const { revision } = (await schedules.get(id))!;
+      await bureau.durableEngine()!.pauseSchedule(id, {
+        expectedRevision: revision,
+        additionalOperations: [writesChatHold(id, revision + 1)],
+      });
+    },
     /** Whether the store holds the record that Bureau paused schedule `id` for its chat. */
     async isMarked(id: string): Promise<boolean> {
       const key = `schedule-chat-hold:v1:${encodeURIComponent(id)}`;
@@ -289,7 +297,7 @@ describe('a hold for a schedule’s chat', () => {
     await host.chat();
     const id = await host.schedule();
     // What a stop leaves between the write that made the chat fine and the end of the hold.
-    await host.engine.pauseSchedule(id, { additionalOperations: [writesChatHold(id)] });
+    await host.hold(id);
 
     await host.bureau.maintain();
 
@@ -380,7 +388,7 @@ describe('a hold for a schedule’s chat', () => {
       await host.chat();
       const id = await host.schedule();
       // Held for a chat that is fine again, so the resume is refused for the revision alone.
-      await host.engine.pauseSchedule(id, { additionalOperations: [writesChatHold(id)] });
+      await host.hold(id);
       const { revision } = (await host.bureau.schedules.get(id))!;
       const { engine } = host;
       const method = verb === 'resume' ? 'resumeSchedule' : 'cancelSchedule';
@@ -406,7 +414,7 @@ describe('a hold for a schedule’s chat', () => {
       const host = await openHost();
       await host.chat();
       const id = await host.schedule();
-      await host.engine.pauseSchedule(id, { additionalOperations: [writesChatHold(id)] });
+      await host.hold(id);
       const calls = host.calls();
       const { engine } = host;
       const method = verb === 'resume' ? 'resumeSchedule' : 'triggerSchedule';
@@ -433,7 +441,7 @@ describe('a hold for a schedule’s chat', () => {
     await host.chat();
     const id = await host.schedule();
     // Held for a chat that is fine again: the resume comes before the review that would end it.
-    await host.engine.pauseSchedule(id, { additionalOperations: [writesChatHold(id)] });
+    await host.hold(id);
     await host.bureau.schedules.resume(id);
 
     await host.engine.pauseSchedule(id);
@@ -457,16 +465,71 @@ describe('a hold for a schedule’s chat', () => {
     expect(await host.status(id)).toBe('cancelled');
   });
 
-  it('stays through a change of the cadence', async () => {
+  it('stays through a change of the cadence, and still ends by itself', async () => {
     const host = await openHost();
     await host.chat();
     const id = await host.schedule();
-    await host.bureau.contexts.delete(CHAT);
+    await host.bureau.contexts.archive(CHAT);
     await host.held(id);
 
     await host.bureau.schedules.update(id, { spec: '2h' });
+    await host.bureau.schedules.update(id, { spec: '3h' });
 
-    expect(await host.held(id)).toBe('chat-deleted');
+    expect(await host.held(id)).toBe('chat-archived');
+    await host.bureau.contexts.unarchive(CHAT);
+    await waitUntil(async () => (await host.status(id)) === 'active');
+    expect(await host.isMarked(id)).toBe(false);
+  });
+
+  it.each([
+    { meets: 'the end of the hold', method: 'resumeSchedule' },
+    { meets: 'an update', method: 'updateSchedule' },
+  ] as const)('stays ended by a person’s pause that meets $meets', async ({ method }) => {
+    const host = await openHost();
+    await host.chat();
+    const id = await host.schedule();
+    await host.hold(id);
+    const { engine, bureau } = host;
+    // The pause comes after the other one read the held schedule, and leaves the revision.
+    const write = engine[method].bind(engine) as (...given: unknown[]) => Promise<void>;
+    const raced = spyOn(engine, method).mockImplementationOnce(async (...arguments_: unknown[]) => {
+      expect(await bureau.schedules.pause(id)).toBe(true);
+      return write(...arguments_);
+    });
+
+    if (method === 'updateSchedule') await bureau.schedules.update(id, { spec: '2h' });
+    await bureau.maintain();
+
+    expect(raced).toHaveBeenCalled();
+    raced.mockRestore();
+    await bureau.maintain();
+    expect(await host.status(id)).toBe('paused');
+    expect(await host.isMarked(id)).toBe(false);
+    const { cronExpression, intervalMs } = (await bureau.schedules.get(id))!;
+    expect({ cronExpression, intervalMs }).toEqual({
+      cronExpression: undefined,
+      intervalMs: method === 'updateSchedule' ? 2 * HOUR : HOUR,
+    });
+  });
+
+  it.each(['resume', 'reassign'] as const)('ends with a %s in a workspace', async (verb) => {
+    const host = await openHost({ workspace: WORKSPACE });
+    await host.chat();
+    const id = await host.schedule();
+    await host.hold(id);
+    const { schedules } = host.bureau;
+
+    if (verb === 'resume') await schedules.resume(id, { actor: { principal: OWNER.alice } });
+    else {
+      await schedules.reassign(id, {
+        administrator: OWNER.bob,
+        targetOwner: OWNER.bob,
+        expectedRevision: (await schedules.get(id))!.revision,
+      });
+    }
+
+    expect(await host.isMarked(id)).toBe(false);
+    expect(await host.status(id)).toBe(verb === 'resume' ? 'active' : 'paused');
   });
 
   it('ends with a person’s pause, which nothing resumes', async () => {
@@ -617,9 +680,9 @@ describe('a hold for a schedule’s chat', () => {
     });
     await host.bureau.schedules.pause(id);
     expect(await host.status(id)).toBe('paused');
-    await host.engine.pauseSchedule(fine, { additionalOperations: [writesChatHold(fine)] });
+    await host.hold(fine);
     await host.engine.resumeSchedule(id);
-    await host.engine.pauseSchedule(id, { additionalOperations: [writesChatHold(id)] });
+    await host.hold(id);
     await host.bureau.maintain();
     expect(await host.status(fine)).toBe('active');
   });

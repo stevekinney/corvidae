@@ -356,7 +356,8 @@ export async function writeScheduleState(
     replaceTimerFrom?: ScheduleState;
     additionalOperations?: BatchOperation[];
     extraConditions?: ConditionalBatchCondition[];
-    onExtraConditionsLost?: () => Error;
+    /** Told which condition was lost, for a write that carries those of two owners. */
+    onExtraConditionsLost?: (lost: ConditionalBatchCondition) => Error | undefined;
   },
 ): Promise<Uint8Array> {
   const { bytes, record, following } = buildScheduleStateOperations(state, options);
@@ -401,7 +402,7 @@ async function commitScheduleStateWithExtraConditions(
   state: ScheduleState,
   operations: BatchOperation[],
   extraConditions: ConditionalBatchCondition[],
-  onExtraConditionsLost: (() => Error) | undefined,
+  onExtraConditionsLost: ((lost: ConditionalBatchCondition) => Error | undefined) | undefined,
 ): Promise<void> {
   const committed = await commitFencedEngineWriteAllowingPreconditionFailure(
     internals,
@@ -424,7 +425,7 @@ async function commitScheduleStateWithExtraConditions(
     if (!storageValuesEqual(currentValue, condition.expectedValue)) {
       if (isScheduleReadCondition(condition)) throw new ScheduleReadConditionLostError(state.id);
       throw (
-        onExtraConditionsLost?.() ??
+        onExtraConditionsLost?.(condition) ??
         new Error(`Schedule state commit for schedule "${state.id}" lost its precondition.`)
       );
     }

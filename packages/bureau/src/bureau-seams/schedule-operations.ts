@@ -36,9 +36,12 @@ import {
 } from '@lostgradient/operative';
 import { type BatchOperation, storageConditionalBatch } from '@lostgradient/storage';
 import {
+  type Engine,
   KEYS,
+  type ScheduleSpec,
   ScheduleStaleRevisionError,
   type ScheduleTransitionOptions,
+  type ScheduleUpdateOptions,
   decode,
 } from '@lostgradient/weft';
 import {
@@ -98,6 +101,7 @@ import { deletedContextRefusal, readContextTombstone } from '../context-tombston
 import {
   readScheduleChat,
   readScheduleChatHold,
+  removeEndedChatHolds,
   removesChatHold,
   ScheduleChatUnavailableError,
   whileHeldForChat,
@@ -211,21 +215,55 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       const { status, revision, held, cause } = reading;
       const guard = { expectedRevision: revision };
       if (cause !== undefined && status === 'active') {
+        // The pause of the schedule at `revision` commits the next one, exactly: it is refused at any
+        // other. A revision read afterwards could be that of a change made since.
+        const hold = writesChatHold(scheduleId, revision + 1);
         await transitionSchedule('schedule.paused', scheduleId, guard, (transition) =>
-          engine.pauseSchedule(scheduleId, alsoWriting(transition, writesChatHold(scheduleId))),
+          engine.pauseSchedule(scheduleId, alsoWriting(transition, hold)),
         );
       } else if (cause === undefined && held) {
         await transitionSchedule('schedule.resumed', scheduleId, guard, (transition) =>
           engine.resumeSchedule(scheduleId, {
             ...alsoWriting(transition, removesChatHold(scheduleId)),
             // A person's pause of a held schedule removes the record and leaves the revision.
-            extraConditions: [whileHeldForChat(scheduleId)],
+            extraConditions: [whileHeldForChat(scheduleId, revision)],
             onExtraConditionsLost: () =>
               new ScheduleStaleRevisionError(scheduleId, revision, revision),
           }),
         );
       }
     });
+  }
+
+  /**
+   * COR-3729 — the engine's update of a schedule, which carries the hold for its chat along: an
+   * update raises the revision, and the record names the one the schedule is paused at. It is fenced
+   * by the revision and the record the hold was read at, so it reads again when either changed: a
+   * person's pause ends the hold and leaves the revision, and the update then carries nothing.
+   */
+  function updateEngineSchedule(
+    engine: Engine,
+    scheduleId: string,
+    spec: ScheduleSpec,
+    options: ScheduleUpdateOptions,
+  ): Promise<void> {
+    const { expectedRevision: named } = options;
+    return onCurrentSchedule(async () => {
+      const hold = await readScheduleChatHold(engine, scheduleId);
+      // An update that names another revision is the engine's to refuse.
+      if (hold === undefined || (named !== undefined && named !== hold.revision)) {
+        return engine.updateSchedule(scheduleId, spec, options);
+      }
+      const { revision } = hold;
+      const current = { ...options, expectedRevision: revision };
+      if (!hold.held) return engine.updateSchedule(scheduleId, spec, current);
+      return engine.updateSchedule(scheduleId, spec, {
+        ...current,
+        additionalOperations: [writesChatHold(scheduleId, revision + 1)],
+        extraConditions: [whileHeldForChat(scheduleId, revision)],
+        onExtraConditionsLost: () => new ScheduleStaleRevisionError(scheduleId, revision, revision),
+      });
+    }, named);
   }
 
   /**
@@ -764,6 +802,10 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       offset += page.items.length;
       if (page.items.length === 0 || offset >= page.total) break;
     }
+    // COR-3729: a host that doesn't know the record of a hold ends the hold and leaves the record.
+    await removeEndedChatHolds(runtime.durable.engine).catch((error: unknown) =>
+      diagnoseChatReview(error),
+    );
   }
 
   /**
@@ -811,10 +853,13 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       const hold = await readScheduleChatHold(engine, scheduleId);
       const expectedRevision = guard?.expectedRevision ?? hold?.revision;
       if (hold?.held !== true) {
-        await pauseScheduleOfHold(scheduleId, {
+        const current = {
           ...guard,
           ...(expectedRevision === undefined ? {} : { expectedRevision }),
-        });
+        };
+        await transitionSchedule('schedule.paused', scheduleId, current, (transition) =>
+          engine.pauseSchedule(scheduleId, alsoWriting(transition, removesChatHold(scheduleId))),
+        );
         return;
       }
       const stale = () =>
@@ -823,7 +868,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       await transitionSchedule('schedule.paused', scheduleId, guard, async (transition) => {
         const written = await storageConditionalBatch(
           engine.storage,
-          [hold.unchanged, whileHeldForChat(scheduleId)],
+          [hold.unchanged, whileHeldForChat(scheduleId, hold.revision)],
           [...(transition.additionalOperations ?? []), removesChatHold(scheduleId)],
         );
         if (!written) throw stale();
@@ -1342,7 +1387,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     await scheduleEditors.edited(
       scheduleId,
       undefined,
-      () => engine.updateSchedule(scheduleId, cadence, { ...kept, expectedRevision }),
+      () => updateEngineSchedule(engine, scheduleId, cadence, { ...kept, expectedRevision }),
       true,
     );
     return { ...guard, expectedRevision: expectedRevision + 1 };
@@ -1660,7 +1705,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
         scheduleId,
         editor,
         () =>
-          engine.updateSchedule(scheduleId, toScheduleSpec(update.spec), {
+          updateEngineSchedule(engine, scheduleId, toScheduleSpec(update.spec), {
             ...(update.description === undefined ? {} : { description: update.description }),
             ...(update.overlap === undefined ? {} : { overlap: update.overlap }),
             ...(update.timeZone === undefined ? {} : { timeZone: update.timeZone }),

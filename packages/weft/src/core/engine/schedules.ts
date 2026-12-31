@@ -221,20 +221,31 @@ export function toScheduleSummary(state: ScheduleState): ScheduleSummary {
 }
 
 /**
- * A write's pinned-revision fence (WFT-20), if it has one, with the conditions on the bytes the
- * write was decided from (COR-1594) ahead of it. The read conditions are judged first and never
- * reach the fence's typed error.
+ * What an update's write carries: its pinned-revision fence (WFT-20), if it has one, the caller's
+ * own operations and conditions, and the conditions on the bytes the write was decided from
+ * (COR-1594) ahead of them. The read conditions are judged first and never reach a typed error, and
+ * the error is that of whoever's condition was lost.
  */
-function withReadConditions(
+function updateWriteOptions(
+  options: ScheduleTransitionOptions | undefined,
   readConditions: ConditionalBatchCondition[],
   pinned:
     | { extraConditions: ConditionalBatchCondition[]; onExtraConditionsLost: () => Error }
     | undefined,
-): { extraConditions?: ConditionalBatchCondition[]; onExtraConditionsLost?: () => Error } {
-  const extraConditions = [...readConditions, ...(pinned?.extraConditions ?? [])];
+): Pick<
+  NonNullable<Parameters<typeof writeScheduleState>[2]>,
+  'additionalOperations' | 'extraConditions' | 'onExtraConditionsLost'
+> {
+  const own = scheduleTransitionWriteOptions(options, readConditions);
+  if (pinned === undefined) return own;
+  const { onExtraConditionsLost } = own;
   return {
-    ...(extraConditions.length > 0 && { extraConditions }),
-    ...(pinned !== undefined && { onExtraConditionsLost: pinned.onExtraConditionsLost }),
+    ...own,
+    extraConditions: [...(own.extraConditions ?? []), ...pinned.extraConditions],
+    onExtraConditionsLost: (lost) =>
+      pinned.extraConditions.includes(lost)
+        ? pinned.onExtraConditionsLost()
+        : onExtraConditionsLost?.(lost),
   };
 }
 
@@ -397,12 +408,13 @@ export async function updateSchedule(
   internals: EngineInternals,
   scheduleId: string,
   newSpec: string | ScheduleSpec,
-  options?: ScheduleUpdateOptions,
+  options?: ScheduleUpdateOptions & ScheduleTransitionOptions,
 ): Promise<void> {
   const normalizedScheduleId = coerceScheduleId(scheduleId, 'scheduleId');
   const normalizedSpec = normalizeScheduleSpec(newSpec);
   const normalizedOptions = normalizeScheduleUpdateOptions(options);
   const expectedRevision = coerceExpectedScheduleRevision(options?.expectedRevision);
+  assertCallerOwnedTransitionKeys(normalizedScheduleId, options);
   await runScheduleTransition(
     internals,
     normalizedScheduleId,
@@ -472,7 +484,8 @@ export async function updateSchedule(
       await writeScheduleState(internals, withSkippedOccurrences(updatedState, skipped), {
         includeTimer: state.status === 'active',
         replaceTimerFrom: state,
-        ...withReadConditions(
+        ...updateWriteOptions(
+          options,
           readConditions,
           await buildPinnedRevisionWriteOptions(internals, workflowType, pinnedRevision),
         ),

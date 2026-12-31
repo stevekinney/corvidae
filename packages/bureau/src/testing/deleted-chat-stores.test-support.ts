@@ -306,6 +306,106 @@ export function describeDeletedChatsOn(name: string, openStore: () => Storage): 
       expect(await host.statusOf(id)).toBe('paused');
     });
 
+    describe('beside a host that doesn’t know the record of a hold', () => {
+      // Such a host resumes, pauses, updates and cancels with the engine's own write alone.
+      const HOLD = 'schedule-chat-hold:v1:';
+
+      async function heldHost() {
+        const storage = openStore();
+        const host = await openHost(storage);
+        await host.chat();
+        const { id } = (await host.schedule())!;
+        await host.bureau.contexts.archive(CHAT);
+        await host.heldRevisionOf(id);
+        const engine = host.bureau.durableEngine()!;
+        const holds = async () => (await keysOf(storage)).filter((key) => key.startsWith(HOLD));
+        return { ...host, id, engine, storage, holds };
+      }
+
+      it.each([
+        {
+          where: 'here',
+          pause: (host: Awaited<ReturnType<typeof heldHost>>) =>
+            host.bureau.schedules.pause(host.id),
+        },
+        {
+          where: 'there',
+          pause: (host: Awaited<ReturnType<typeof heldHost>>) => host.engine.pauseSchedule(host.id),
+        },
+      ])('keeps a person’s pause made $where after a resume there', async ({ where, pause }) => {
+        const host = await heldHost();
+        await host.engine.resumeSchedule(host.id);
+        await host.bureau.contexts.unarchive(CHAT);
+
+        await pause(host);
+        if (where === 'here') expect(await host.holds()).toEqual([]);
+        const calls = host.calls();
+        await host.bureau.maintain(Date.now() + 2 * HOUR);
+        await host.bureau.maintain(Date.now() + 4 * HOUR);
+
+        expect(await host.statusOf(host.id)).toBe('paused');
+        expect(host.calls()).toBe(calls);
+        expect(await host.holds()).toEqual([]);
+      });
+
+      it('leaves no record after a cancel there', async () => {
+        const host = await heldHost();
+        await host.engine.cancelSchedule(host.id);
+
+        await host.bureau.maintain();
+
+        expect(await host.statusOf(host.id)).toBe('cancelled');
+        expect(await host.holds()).toEqual([]);
+      });
+
+      it('leaves a schedule paused that an update there moved on, until a person resumes it', async () => {
+        const host = await heldHost();
+        await host.engine.updateSchedule(host.id, { every: '2h' });
+        expect(await host.bureau.schedules.blocker(host.id)).toEqual({
+          kind: 'chat-archived',
+          status: 'paused',
+        });
+
+        await host.bureau.contexts.unarchive(CHAT);
+        await host.bureau.maintain();
+
+        expect(await host.statusOf(host.id)).toBe('paused');
+        expect(await host.holds()).toEqual([]);
+        await host.bureau.schedules.resume(host.id);
+        expect(await host.statusOf(host.id)).toBe('active');
+      });
+
+      it('holds a schedule again that was resumed there, and lets it go', async () => {
+        const host = await heldHost();
+        await host.engine.resumeSchedule(host.id);
+        const calls = host.calls();
+
+        await host.bureau.maintain(Date.now() + 2 * HOUR);
+        await host.heldRevisionOf(host.id);
+
+        expect(host.calls()).toBe(calls);
+        expect(await host.holds()).toHaveLength(1);
+        await host.bureau.contexts.unarchive(CHAT);
+        await waitUntil(async () => (await host.statusOf(host.id)) === 'active');
+        expect(await host.holds()).toEqual([]);
+      });
+
+      it.each(['1', '{"revision":1}', 'not a record'])(
+        'releases nothing on the record %p, which names no pause the schedule is in',
+        async (value) => {
+          const host = await heldHost();
+          const [key] = await host.holds();
+          await host.storage.put(key!, new TextEncoder().encode(value));
+
+          await host.bureau.contexts.unarchive(CHAT);
+          await host.bureau.maintain();
+
+          expect(await host.statusOf(host.id)).toBe('paused');
+          expect(await host.holds()).toEqual([]);
+        },
+      );
+    });
+
     it('is refused to a schedule’s fire that was already running when the chat was deleted', async () => {
       const host = await openHost(openStore());
       await host.chat();

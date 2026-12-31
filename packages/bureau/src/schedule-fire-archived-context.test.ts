@@ -53,10 +53,14 @@ async function terminalOf(bureau: Bureau, workflowId: string) {
 
 describe('a schedule’s fire into an archived context', () => {
   it('is refused and writes nothing, and the next fire after an unarchive continues the context', async () => {
+    let generations = 0;
     const bureau = await createBureau<AgentDefinitions>({
       agents: {
         default: createAgent({
-          generate: async () => ({ content: 'acknowledged', toolCalls: [] }),
+          generate: async () => {
+            generations += 1;
+            return { content: 'acknowledged', toolCalls: [] };
+          },
           toolbox: createToolbox([]) as unknown as Toolbox,
         }),
       },
@@ -89,6 +93,12 @@ describe('a schedule’s fire into an archived context', () => {
         code: 'CONFLICT',
         reason: 'chat-archived',
       });
+      // A fire that comes due all the same is refused before it asks the model.
+      const due = await bureau.durableEngine()!.triggerSchedule(schedule!.id);
+      const refused = await terminalOf(bureau, 'workflowId' in due ? due.workflowId! : '');
+      expect(refused.status).not.toBe('completed');
+      expect(JSON.stringify(refused)).toContain('context-archived');
+      expect(generations).toBe(1);
       const after = await bureau.contexts.get(SESSION);
       expect(after?.conversationHistory.ids).toEqual(before?.conversationHistory.ids);
 

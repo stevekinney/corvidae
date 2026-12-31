@@ -8,8 +8,12 @@
  * chat's deletion each time, so it cannot go stale.
  *
  * What says that Bureau, and no person, paused the schedule is a record of its own
- * ({@link scheduleChatHoldKey}). It is written in the same batch as the pause and removed in the
- * same batch as whatever ends it, so a record that is there means a schedule that is paused.
+ * ({@link scheduleChatHoldKey}), written in the same batch as the pause. It names the revision the
+ * pause gave the schedule. Every resume, pause and cancel of a schedule raises its revision, in any
+ * version of Bureau, so the record speaks for that one pause: a host that doesn't know it can end
+ * the pause and leave the record, and it says nothing of a pause that comes later. An update raises
+ * the revision too and carries the record along. A schedule whose record names another revision
+ * stays paused until a person resumes it, and maintenance removes the record.
  */
 import {
   type AgentSession,
@@ -21,14 +25,17 @@ import {
   type BatchOperation,
   type ConditionalBatchCondition,
   type ConditionalTextValueStore,
+  decodeStorageKeyComponent,
   encodeStorageKeyComponent,
+  storageConditionalBatch,
+  storageValuesEqual,
 } from '@lostgradient/storage';
 import { type Engine, KEYS } from '@lostgradient/weft';
 
 import { BureauError } from './bureau-errors';
 import { type ContextTombstone, readContextTombstone } from './context-tombstone';
 import { ownerOrLocal } from './owner-of-record';
-import { storedScheduleStateOf } from './schedule-editor';
+import { type StoredScheduleState, storedScheduleStateOf } from './schedule-editor';
 import { isSessionAuthorityAuthorized } from './session-authority';
 import type { WorkflowScheduleBlocker } from './workflow-runtime';
 import { storedAgentInputOf, workflowScheduleOwnerOf } from './workflow-schedule';
@@ -87,17 +94,22 @@ export class ScheduleChatUnavailableError extends BureauError {
 /** What the keys of every record of a hold begin with. */
 const SCHEDULE_CHAT_HOLD_PREFIX = 'schedule-chat-hold:v1:';
 
-/** The value of a record of a hold: that it is there is all it says. */
-const HELD = new TextEncoder().encode('1');
+/** The value of the record of the hold of a schedule that is paused at `revision`. */
+function heldAt(revision: number): Uint8Array {
+  return new TextEncoder().encode(JSON.stringify({ revision }));
+}
 
 /** The key of the record that Bureau holds schedule `scheduleId` for its chat. */
 function scheduleChatHoldKey(scheduleId: string): string {
   return `${SCHEDULE_CHAT_HOLD_PREFIX}${encodeStorageKeyComponent(scheduleId)}`;
 }
 
-/** The operation that writes the record of a hold, with the pause that makes it. */
-export function writesChatHold(scheduleId: string): BatchOperation {
-  return { type: 'put', key: scheduleChatHoldKey(scheduleId), value: HELD };
+/**
+ * The operation that writes the record of a hold, in the batch that leaves the schedule paused at
+ * `revision`.
+ */
+export function writesChatHold(scheduleId: string, revision: number): BatchOperation {
+  return { type: 'put', key: scheduleChatHoldKey(scheduleId), value: heldAt(revision) };
 }
 
 /** The operation that removes the record of a hold, with whatever ends it. */
@@ -105,9 +117,42 @@ export function removesChatHold(scheduleId: string): BatchOperation {
   return { type: 'delete', key: scheduleChatHoldKey(scheduleId) };
 }
 
-/** The condition that schedule `scheduleId` is held for its chat as the write lands. */
-export function whileHeldForChat(scheduleId: string): ConditionalBatchCondition {
-  return { key: scheduleChatHoldKey(scheduleId), expectedValue: HELD };
+/** The condition that the record of the hold at `revision` is there as the write lands. */
+export function whileHeldForChat(scheduleId: string, revision: number): ConditionalBatchCondition {
+  return { key: scheduleChatHoldKey(scheduleId), expectedValue: heldAt(revision) };
+}
+
+/**
+ * Removes every record that speaks for no pause: its schedule isn't paused at the revision it
+ * names. A record is kept when it or its schedule changes meanwhile.
+ */
+export async function removeEndedChatHolds(engine: Pick<Engine, 'storage'>): Promise<void> {
+  const { storage } = engine;
+  const records: Array<[key: string, value: Uint8Array]> = [];
+  for await (const entry of storage.scan(SCHEDULE_CHAT_HOLD_PREFIX)) records.push(entry);
+  for (const [key, value] of records) {
+    const scheduleId = decodeStorageKeyComponent(key.slice(SCHEDULE_CHAT_HOLD_PREFIX.length));
+    const schedule = KEYS.schedule(scheduleId);
+    const bytes = await storage.get(schedule);
+    if (isHeldAt(bytes === null ? undefined : storedScheduleStateOf(bytes), value)) continue;
+    await storageConditionalBatch(
+      storage,
+      [
+        { key: schedule, expectedValue: bytes },
+        { key, expectedValue: value },
+      ],
+      [{ type: 'delete', key }],
+    );
+  }
+}
+
+/** Whether `record` is that of the pause a schedule in `state` is in. */
+function isHeldAt(state: StoredScheduleState | undefined, record: Uint8Array | null): boolean {
+  return (
+    state?.status === 'paused' &&
+    typeof state.revision === 'number' &&
+    storageValuesEqual(record, heldAt(state.revision))
+  );
 }
 
 /** The owner a schedule's fires run as, and whose chat they may continue. */
@@ -187,13 +232,13 @@ export async function readScheduleChatHold(
   if (typeof revision !== 'number' || (status !== 'active' && status !== 'paused')) {
     return undefined;
   }
-  // Only a paused schedule has a record, so an active one costs no second read.
+  // Only a paused schedule can be held, so an active one costs no second read.
   const record =
     status === 'paused' ? await engine.storage.get(scheduleChatHoldKey(scheduleId)) : null;
   return {
     status,
     revision,
-    held: record !== null,
+    held: isHeldAt(state, record),
     unchanged: { key, expectedValue: bytes },
     input: workflowScheduleOwnerOf(state) === undefined ? storedAgentInputOf(state) : undefined,
   };

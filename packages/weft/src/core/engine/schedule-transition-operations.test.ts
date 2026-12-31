@@ -17,8 +17,10 @@ import { describe, expect, it } from 'bun:test';
 
 import { MemoryStorage } from '@lostgradient/storage';
 import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
+import { KEYS } from '../../storage/keys.ts';
 import { Engine } from '../engine.ts';
 import { workflow as defineWorkflow } from '../types.ts';
+import { ScheduleReservedKeyError } from './schedule-reserved-key-error.ts';
 
 const START = Date.UTC(2026, 0, 1, 0, 0, 0);
 const encoder = new TextEncoder();
@@ -158,6 +160,53 @@ describe('COR-67: schedule transition atomicity', () => {
       const cancelledSummary = await cancelHandle.describe();
       expect(cancelledSummary.status).toBe('cancelled');
       expect(decodeText(await storage.get(cancelKey))).toBe('cancelled');
+    } finally {
+      engine[Symbol.dispose]();
+    }
+  });
+
+  it.each(['active-at-fire', 'pinned'] as const)(
+    'updateSchedule commits the caller’s operations with the update, or neither, when %s',
+    async (revisionPolicy) => {
+      const storage = new MemoryStorage();
+      const engine = newEngine(storage);
+      try {
+        const key = 'app:cor-3729-test:projection:update';
+        await storage.batch([{ type: 'put', key, value: encodeText('v1') }]);
+        const handle = await engine.schedule('cor-67-noop', null, '0 9 * * *', { id: 'updated' });
+        const update = (value: string, lost?: () => Error) =>
+          engine.updateSchedule('updated', '0 10 * * *', {
+            revisionPolicy,
+            additionalOperations: [{ type: 'put', key, value: encodeText(value) }],
+            extraConditions: [{ key, expectedValue: encodeText('v1') }],
+            ...(lost !== undefined && { onExtraConditionsLost: lost }),
+          });
+
+        await update('v2');
+        expect(await handle.describe()).toMatchObject({ revision: 2, revisionPolicy });
+        expect(decodeText(await storage.get(key))).toBe('v2');
+
+        const typed = await throwingRejectionOf(update('v3', () => new RangeError('stale')));
+        expect(typed).toThrow(RangeError);
+        expect(await throwingRejectionOf(update('v3'))).toThrow(/lost its precondition/);
+        expect(await handle.describe()).toMatchObject({ revision: 2 });
+        expect(decodeText(await storage.get(key))).toBe('v2');
+      } finally {
+        engine[Symbol.dispose]();
+      }
+    },
+  );
+
+  it('updateSchedule refuses an operation on a key of Weft’s own', async () => {
+    const engine = newEngine(new MemoryStorage());
+    try {
+      await engine.schedule('cor-67-noop', null, '0 9 * * *', { id: 'guarded' });
+      const refused = await throwingRejectionOf(
+        engine.updateSchedule('guarded', '0 10 * * *', {
+          additionalOperations: [{ type: 'delete', key: KEYS.schedule('guarded') }],
+        }),
+      );
+      expect(refused).toThrow(ScheduleReservedKeyError);
     } finally {
       engine[Symbol.dispose]();
     }
