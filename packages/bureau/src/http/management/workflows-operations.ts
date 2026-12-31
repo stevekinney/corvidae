@@ -64,7 +64,7 @@ import {
 } from '../../workflow-run-retry.ts';
 import type { BureauScope } from '../bureau-scopes.ts';
 import { type BureauOwnershipHost, ownerOfPrincipal } from '../owner-predicate.ts';
-import { type SaysHowRunsBegin, starterOf } from '../../run-starter.ts';
+import { type RunStarter, type SaysHowRunsBegin, starterOf } from '../../run-starter.ts';
 import {
   DEFAULT_PAGE_LIMIT,
   pageFields,
@@ -79,7 +79,11 @@ import type { BureauDryRunHost } from './dry-run-references.ts';
 /** What the workflow operations read from the handler's `host`. */
 export type BureauWorkflowsOperationHost = BureauOwnershipHost & {
   readonly workflows:
-    SaysHowRunsBegin<BureauWorkflows, 'start' | 'signal' | 'retryRun'> | undefined;
+    | SaysHowRunsBegin<
+        BureauWorkflows,
+        'start' | 'signal' | 'retryRun' | 'create' | 'update' | 'resume'
+      >
+    | undefined;
   /** The durable engine's live concurrency snapshot, absent when this Bureau has no durable engine. */
   readonly workflowConcurrency: () =>
     { readonly max: number; readonly running: readonly string[] } | undefined;
@@ -562,6 +566,7 @@ export const workflowsCreateOperation = defineOperation<
     try {
       return await workflows.create(input.id, input.definition, {
         actor: ownerOfPrincipal(principal),
+        startedBy: starterOf(principal),
         ...(input.surface === undefined ? {} : { surface: input.surface }),
       });
     } catch (error) {
@@ -672,6 +677,7 @@ export const workflowsUpdateOperation = defineOperation<
       return await workflows.update(input.id, input.definition, {
         expectedHash: input.expectedHash,
         actor: ownerOfPrincipal(principal),
+        startedBy: starterOf(principal),
         ...(input.surface === undefined ? {} : { surface: input.surface }),
       });
     } catch (error) {
@@ -687,9 +693,13 @@ function defineGuardedWrite(
   summary: string,
   description: string,
   run: (
-    workflows: Pick<BureauWorkflows, 'pause' | 'resume'>,
+    workflows: SaysHowRunsBegin<Pick<BureauWorkflows, 'pause' | 'resume'>, 'resume'>,
     id: string,
-    guard: { readonly expectedHash: string; readonly actor: string | undefined },
+    guard: {
+      readonly expectedHash: string;
+      readonly actor: string | undefined;
+      readonly startedBy: RunStarter | undefined;
+    },
   ) => Promise<z.infer<typeof writeResultSchema>>,
 ) {
   return defineOperation<
@@ -730,6 +740,7 @@ function defineGuardedWrite(
         return await run(workflows, input.id, {
           expectedHash: input.expectedHash,
           actor: ownerOfPrincipal(principal),
+          startedBy: starterOf(principal),
         });
       } catch (error) {
         return faultOf(error, input.id, input.expectedHash);

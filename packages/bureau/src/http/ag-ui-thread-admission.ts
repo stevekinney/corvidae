@@ -19,6 +19,7 @@ import { BureauError } from '../bureau-errors.ts';
 import { isDurableRunUnsettled } from '../durable-run-waits.ts';
 import type { Bureau } from '../bureau-types/facade.ts';
 import type { RunStarter, SaysHowRunsBegin } from '../run-starter.ts';
+import { type EndedRunBureau, readAfterEndedRun } from './ag-ui-ended-run.ts';
 import {
   type AgUiLease,
   type AgUiLeases,
@@ -62,11 +63,16 @@ export type ThreadAdmission = {
    * busyness from `session` (read under that lease), confirms the lease was not taken over, then
    * calls `start`. Resolves `{ admitted: false }` without calling `start` when the thread is busy
    * or the lease is gone. An error from `start` propagates.
+   *
+   * `live` is whether the thread's run was still going when `readAfterEndedRun` read `session`
+   * (COR-3683). Given it, the run is not read again: one that ended since left rows in the thread
+   * that the start was not compared with.
    */
   admit<T>(
     lease: AgUiLease,
     session: AgentSession | undefined,
     start: () => Promise<T>,
+    live?: boolean,
   ): Promise<{ readonly admitted: true; readonly value: T } | { readonly admitted: false }>;
 };
 
@@ -106,12 +112,13 @@ export function createThreadAdmission(options: {
     leaseMs: options.leaseMs,
   });
 
-  async function threadBusy(session: AgentSession | undefined): Promise<boolean> {
+  async function threadBusy(session: AgentSession | undefined, live?: boolean): Promise<boolean> {
     try {
+      if (live === true) return true;
       const metadata = session?.metadata;
       const lastRunId = metadata?.['lastRunId'];
       if (metadata === undefined || typeof lastRunId !== 'string') return false;
-      if (metadata['lastRunStatus'] === 'running') {
+      if (live === undefined && metadata['lastRunStatus'] === 'running') {
         const durable = await bureau.tasks.workflow(lastRunId);
         if (durable !== undefined && durable !== null && isDurableRunUnsettled(durable.status)) {
           return true;
@@ -133,9 +140,9 @@ export function createThreadAdmission(options: {
 
   return {
     leases,
-    threadBusy,
-    async admit(lease, session, start) {
-      if (await threadBusy(session)) return { admitted: false };
+    threadBusy: (session) => threadBusy(session),
+    async admit(lease, session, start, live) {
+      if (await threadBusy(session, live)) return { admitted: false };
       // A lease this start no longer holds was taken over: another start may have
       // decided the thread is idle too.
       if (!(await lease.renew())) return { admitted: false };
@@ -153,8 +160,8 @@ export function createThreadAdmission(options: {
  */
 export async function startIdleTurn(
   bureau: ThreadAdmissionBureau &
+    EndedRunBureau &
     Pick<Bureau, 'runtimeServices'> & {
-      readonly contexts: Pick<Bureau['contexts'], 'get'>;
       readonly tasks: SaysHowRunsBegin<Pick<Bureau['tasks'], 'start' | 'workflow'>, 'start'>;
     },
   options: {
@@ -174,8 +181,11 @@ export async function startIdleTurn(
     // Read again under the lease: the decision below is made from this record. A read that
     // fails is a thread that is busy, because a start admitted on a guess forks the thread.
     let session: AgentSession | undefined;
+    let live: boolean | undefined;
     try {
       session = await bureau.contexts.get(options.threadId);
+      // COR-3683: with the rows of the run that ended last, so this turn answers after them.
+      if (session !== undefined) ({ session, live } = await readAfterEndedRun(bureau, session));
     } catch {
       throw busy();
     }
@@ -183,13 +193,13 @@ export async function startIdleTurn(
       throw new BureauError(`No chat has the identifier "${options.threadId}".`, 'NOT_FOUND');
     }
     const agentName = session.agentName;
-    const admitted = await admission.admit(lease, session, () =>
+    const start = () =>
       bureau.tasks.start(agentName, options.input, {
         contextId: options.threadId,
         principal: options.principal,
         startedBy: options.startedBy,
-      }),
-    );
+      });
+    const admitted = await admission.admit(lease, session, start, live);
     if (!admitted.admitted) throw busy();
     return admitted.value;
   } finally {

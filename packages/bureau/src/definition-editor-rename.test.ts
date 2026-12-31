@@ -3,6 +3,7 @@
  * change stops and resumes, and what only refers to the agent keeps its editor.
  */
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -300,5 +301,23 @@ describe('renaming a saved agent', () => {
         person(ALICE),
       ]);
     }
+  });
+
+  it('leaves the runs of a workflow file it rewrote to the key who wrote the file', async () => {
+    const { world, rename } = await start();
+    const { bureau } = world;
+    const definition = workflowDefinition('digest', 'Write it', 'researcher');
+    await bureau.workflows!.create('digest', definition, { startedBy: 'api-key' });
+    await rename();
+    await bureau.maintain(Date.now() + 60 * 60_000);
+
+    let runs: readonly { readonly id: string }[] = [];
+    await waitUntil(async () => {
+      const page = await bureau.workflows!.listRuns({ workflow: 'digest', limit: 5, offset: 0 });
+      runs = page.runs;
+      return runs.length > 0;
+    });
+    expect((await bureau.workflows!.get('digest'))!.text).toContain('scholar');
+    expect(await bureau.internals.runStarter(runs[0]!.id)).toBe('api-key');
   });
 });

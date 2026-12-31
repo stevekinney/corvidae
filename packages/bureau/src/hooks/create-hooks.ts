@@ -1,5 +1,5 @@
 import type { WorkspaceRuntimeAuthority } from '../http/workspace-principal.ts';
-import { type RunStarter, startedByField } from '../run-starter.ts';
+import { type RunStarter, startedByField, starterOfWriter, type Writer } from '../run-starter.ts';
 import { captureRunWorkspaceAuthority } from '../run-authority.ts';
 /**
  * `Bureau.hooks` (COR-1939): owner-scoped hooks over the Bureau's published events, each delivered
@@ -102,7 +102,7 @@ import {
   type StoredDefinitionEditor,
   UNKNOWN_EDITOR,
 } from '../definition-editor.ts';
-import { hookDigest } from './hook-editor.ts';
+import { hookDigest, hooksDoTheSame, hookWriterOf } from './hook-editor.ts';
 import type {
   DefinitionsChangedEvent,
   HookDeliveryFailedEvent,
@@ -282,6 +282,8 @@ export interface HookCreateInput {
   readonly enabled?: boolean;
   /** The owner's principal (`api-key:<subject>`); omitted, the hook belongs to `anonymous:local`. */
   readonly principal?: string;
+  /** What the writer counts as, when that is not a person: so does a workflow the hook starts. */
+  readonly startedBy?: RunStarter | undefined;
 }
 
 /** What `hooks.update` changes; a field left out stays as it is. */
@@ -307,6 +309,11 @@ export interface HookUpdateInput {
   readonly expectedRevision?: number;
   /** The caller's principal (`api-key:<subject>`), recorded as the actor of the audit entry; omit when unknown. */
   readonly principal?: string;
+  /**
+   * What the caller counts as, when that is not a person. A change to what the hook does, or one
+   * that switches it on, makes the workflows it starts theirs; any other change does not.
+   */
+  readonly startedBy?: RunStarter | undefined;
 }
 
 /**
@@ -436,7 +443,12 @@ export interface BureauHooks {
    */
   duplicate(
     hookId: string,
-    options?: HookCallOptions & { readonly name?: string; readonly expectedRevision?: number },
+    options?: HookCallOptions & {
+      readonly name?: string;
+      readonly expectedRevision?: number;
+      /** What the caller counts as, when that is not a person: the copy is theirs. */
+      readonly startedBy?: RunStarter | undefined;
+    },
   ): Promise<HookWithSigningSecret | undefined>;
   /**
    * COR-2180 — the plugins that made a default hook, withdrawn ones included, each once. It reads
@@ -637,8 +649,21 @@ export interface CreatedHooks {
 }
 
 function viewOf(record: HookRecord): Hook {
-  const { version: _version, workspaceAuthority: _authority, ...hook } = record;
+  const {
+    version: _version,
+    workspaceAuthority: _authority,
+    lastWriter: _lastWriter,
+    ...hook
+  } = record;
   return hook;
+}
+
+/** `record` as written last by whoever counts as `startedBy`; a person leaves nothing on it. */
+function withLastWriter(
+  record: Omit<HookRecord, 'lastWriter'>,
+  startedBy: RunStarter | undefined,
+): HookRecord {
+  return startedBy === undefined ? record : { ...record, lastWriter: { startedBy } };
 }
 
 function deliveryViewOf(record: HookDeliveryRecord): HookDelivery {
@@ -647,6 +672,8 @@ function deliveryViewOf(record: HookDeliveryRecord): HookDelivery {
     workspaceAuthority: _authority,
     definitionEditor: _editor,
     startedBy: _startedBy,
+    eventStarter: _eventStarter,
+    sentAgain: _sentAgain,
     leaseUntil: _lease,
     revision: _revision,
     ...delivery
@@ -1031,7 +1058,8 @@ function assertNoUnplacedStart(action: HookAction, events: readonly string[]): v
 /**
  * The error codes of a start that a retry cannot change: input the workflow refuses
  * (`input-invalid`), a workflow that is missing or paused (`NOT_FOUND`), a value the engine cannot
- * send (`BAD_REQUEST`), and a key whose run was purged by retention
+ * send (`BAD_REQUEST`), a record of who wrote the workflow's file that does not say who
+ * (`workflow-writer-unreadable`), and a key whose run was purged by retention
  * (`IdempotencyKeyPurgedError`, Weft's: the same key answers the same way). Anything else, such as
  * `workflow-apply-failed` (the engine has not followed a file change yet), is retried.
  */
@@ -1039,6 +1067,7 @@ const PERMANENT_ACTION_FAILURES: ReadonlySet<unknown> = new Set([
   'input-invalid',
   'NOT_FOUND',
   'BAD_REQUEST',
+  'workflow-writer-unreadable',
   'IdempotencyKeyPurgedError',
 ]);
 
@@ -1473,7 +1502,10 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
           const started =
             startFromHook === undefined
               ? await workflows.start(work.workflowId, startOptions)
-              : await startFromHook(work.workflowId, startOptions, context.definitionEditor);
+              : await startFromHook(work.workflowId, startOptions, {
+                  definitionEditor: context.definitionEditor,
+                  sentAgain: context.sentAgain,
+                });
           return { runId: started.runId };
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
@@ -1725,6 +1757,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
       const name = input.name === undefined ? undefined : checkedName(input.name);
       const owner = ownerFromPrincipal(input.principal, (message) => invalid('principal', message));
       const editor = editorOfActor(input.principal);
+      const writer: Writer = { actor: input.principal, startedBy: input.startedBy };
       const enabled = input.enabled ?? true;
       assertNoNotificationLoop(action, events);
       assertNoOwnPluginEvents(action, events);
@@ -1738,20 +1771,24 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
           : await captureRunWorkspaceAuthority(dependencies.workspace, owner);
       if (dependencies.workspace !== undefined && workspaceAuthority === undefined)
         throw new Error('Workspace authority unavailable.');
-      const record: HookRecord = {
-        ...(workspaceAuthority === undefined ? {} : { workspaceAuthority }),
-        version: 1,
-        id: dependencies.newId('hook'),
-        owner,
-        ...(name === undefined ? {} : { name }),
-        action,
-        events,
-        ...(scope === undefined ? {} : { scope }),
-        enabled,
-        createdAt: now,
-        updatedAt: now,
-        revision: 1,
-      };
+      const writtenBy = await starterOfWriter(writer, dependencies.runStarter);
+      const record = withLastWriter(
+        {
+          ...(workspaceAuthority === undefined ? {} : { workspaceAuthority }),
+          version: 1,
+          id: dependencies.newId('hook'),
+          owner,
+          ...(name === undefined ? {} : { name }),
+          action,
+          events,
+          ...(scope === undefined ? {} : { scope }),
+          enabled,
+          createdAt: now,
+          updatedAt: now,
+          revision: 1,
+        },
+        writtenBy,
+      );
       const releaseAdmission = await dependencies.admitAgentScopeWrite?.(scope, input);
       try {
         const sealed = secret === undefined ? undefined : await sealSecret(record.id, secret);
@@ -1816,6 +1853,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
       const enabled = input.enabled;
       const expectedRevision = input.expectedRevision;
       const actor = input.principal;
+      const writer: Writer = { actor, startedBy: input.startedBy };
       const keeps = dependencies.keepsEditor?.(input) === true;
       // The fields that change a hook, in the order a refusal names them (COR-2179).
       const changed = (
@@ -1897,7 +1935,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
           before.declaredBy === undefined || enabled === undefined
             ? before.declaredBy
             : withOwnerOverride(before.declaredBy, !enabled);
-        const after: HookRecord = {
+        const content: HookRecord = {
           ...rest,
           ...(nextName === undefined ? {} : { name: nextName }),
           action,
@@ -1912,6 +1950,15 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
         // loses the compare-and-swap leaves the secret the winner's, not its own.
         const releaseAdmission = await dependencies.admitAgentScopeWrite?.(nextScope, input);
         try {
+          const same = keeps || hooksDoTheSame(before, content);
+          // A save that leaves the hook doing what it did, and as switched off or on as it was, or
+          // switches it off, leaves its last writer too.
+          const counts = !keeps && (!same || (!before.enabled && content.enabled));
+          const writtenBy = counts
+            ? await starterOfWriter(writer, dependencies.runStarter)
+            : undefined;
+          const { lastWriter: _previousWriter, ...unwritten } = content;
+          const after: HookRecord = counts ? withLastWriter(unwritten, writtenBy) : content;
           const sealed = secret === undefined ? undefined : await sealSecret(hookId, secret);
           const beforeDigest = hookDigest(before);
           const previous = await editors.read(editorKeyOf(hookId), beforeDigest);
@@ -1925,8 +1972,8 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
           }
           if (committed) {
             // A write that leaves what the hook does as it was keeps its editor.
-            await recordEditor(hookId, after.revision, (digest) =>
-              keeps || digest === beforeDigest ? previous : editorOfActor(actor),
+            await recordEditor(hookId, after.revision, () =>
+              same ? previous : editorOfActor(actor),
             );
           } else {
             const current = await store.getHook(hookId);
@@ -1986,6 +2033,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
     async duplicate(hookId, options) {
       // The caller owns `options`: read before the first await.
       const principal = options?.principal;
+      const copiedBy = options?.startedBy;
       const copyName = options?.name;
       const expectedRevision = options?.expectedRevision;
       const stored = await store.getHook(hookId);
@@ -2004,6 +2052,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
         ...(name === undefined ? {} : { name }),
         enabled: false,
         ...(principal === undefined ? {} : { principal }),
+        ...startedByField(copiedBy),
       });
     },
     async declaredPlugins() {
@@ -2403,6 +2452,19 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
     }
   }
 
+  /** What the hook's last writer counts as, or why a `start-workflow` hook starts nothing. */
+  function writerOf(hook: HookRecord): {
+    readonly startedBy?: RunStarter | undefined;
+    readonly skip?: string;
+  } {
+    try {
+      return { startedBy: hookWriterOf(hook) };
+    } catch (cause) {
+      dependencies.diagnose('Could not tell who last wrote a hook', cause);
+      return { skip: 'Skipped: could not tell who last wrote this hook' };
+    }
+  }
+
   /** Why a `start-workflow` hook starts nothing for an event, or `undefined` when it starts it. */
   function chainSkipReason(
     startedByHook: string | undefined,
@@ -2531,6 +2593,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
           }
           let skip: string | undefined;
           let begins: RunStarter | undefined;
+          let writer: RunStarter | undefined;
           if (hook.action.type === 'start-workflow') {
             skip = placementSkipReason(origin, runId, hook, event);
             if (skip === undefined && origin === 'run' && runId !== undefined) {
@@ -2542,9 +2605,11 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
                 ({ startedBy: begins, skip } = await beginning);
               }
             }
+            if (skip === undefined) ({ startedBy: writer, skip } = writerOf(hook));
           }
+          const starters = { hook: writer, event: begins };
           driving.push(
-            deliveries.drive(await deliveries.enqueue(hook, projected, false, skip, begins)),
+            deliveries.drive(await deliveries.enqueue(hook, projected, false, skip, starters)),
           );
         }
       } finally {

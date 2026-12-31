@@ -386,12 +386,16 @@ export function createSessionPersistence(dependencies: SessionPersistenceDepende
         ...guarded,
       });
       // The ending run's own approval state is released even when it no longer holds
-      // the marker.
-      clearCompletedRunMetadata(
-        mergedMetadata,
-        store,
-        newerRunHoldsMarker ? { runId: markerRunId, status: metadata['lastRunStatus'] } : undefined,
-      );
+      // the marker. A save that names no run ends none, and releases nothing (COR-3683).
+      if (candidateRunId !== undefined) {
+        clearCompletedRunMetadata(
+          mergedMetadata,
+          store,
+          newerRunHoldsMarker
+            ? { runId: markerRunId, status: metadata['lastRunStatus'] }
+            : undefined,
+        );
+      }
 
       return {
         ...nextSession,

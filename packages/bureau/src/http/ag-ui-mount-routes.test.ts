@@ -957,8 +957,11 @@ describe('whether a thread is busy, decided from what the store holds', () => {
           const save = holdFirstCompletedSave(harness);
           await readAgUiStream(await harness.handler(message('r1', ['user-1'])));
           await waitForCondition(save.held, 'run A’s terminal save never reached the store');
-          const b = new FrameReader(await harness.handler(message('r2', ['user-1', 'user-2'])));
-          await b.until(EventType.STEP_STARTED);
+          // Not through the mount, whose starts wait for the save that is held (COR-3683).
+          const b = await harness.bureau.tasks.start('assistant', 'user-2', {
+            contextId: 'thread-1',
+            principal: 'anonymous:local',
+          });
           await harness.generate.reached('hold');
           const [runA, runB] = listHeldTasks(harness.bureau).map((run) => run.id);
           save.release();
@@ -982,7 +985,7 @@ describe('whether a thread is busy, decided from what the store holds', () => {
           expect(c[0]!.event).toMatchObject({ code: 'THREAD_BUSY' });
           expect(listHeldTasks(harness.bureau)).toHaveLength(2);
           harness.generate.release('hold');
-          await b.rest();
+          await b.result;
         },
       );
     });
