@@ -9,5 +9,11 @@
     "A setting needs to say where its save has got to (Saving, Saved, Applies after restart) or that it is locked by policy."
   ],
   "avoidWhen": [{ "reason": "The control belongs in a conventional stacked form field." }],
-  "related": ["form-field", "policy-lock"]
+  "related": ["form-field", "policy-lock"],
+  "settableVariables": [
+    {
+      "name": "--cinder-setting-row-message-font-size",
+      "description": "Size of a row's description, note, warning and error (default: 0.8125rem). Set it on the row or an ancestor; the managed and status lines keep their own size."
+    }
+  ]
 }

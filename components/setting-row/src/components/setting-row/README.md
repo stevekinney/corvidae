@@ -32,6 +32,10 @@ A setting saves when the person leaves its field and shows what happened on its 
 
 A row's label is semibold, and so is the visible label of a `Select`, `Combobox`, `MultiSelect` or `DatePicker` in the row. `--cinder-form-field-label-font-weight`, on the row or an ancestor, sets these. The group labels of `PhoneInput`, `SegmentedControl` and `RadioGroup` don't follow it.
 
+## Message size
+
+A row's description, note, warning and error are one size. `--cinder-setting-row-message-font-size`, on the row or an ancestor, sets it; the managed line and the save status stay smaller.
+
 ## Props
 
 <!-- generated:props:start -->

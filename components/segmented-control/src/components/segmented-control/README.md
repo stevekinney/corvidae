@@ -100,7 +100,11 @@ In attached and detached horizontal controls, an idle disabled option pairs disa
 
 `name` puts the choice in the surrounding form: `name=<value>` for one choice, and one entry per chosen value with `selectionMode="multiple"`. It has no effect on a single-choice `navigation` or `tablist`, which pick a place or a panel and not a value.
 
-A named option is a `<label>` over a native radio button or checkbox, so a page that never hydrates lets a person change it and submit the change, by pointer, by the arrow keys between radios and by Space on checkboxes. A choice made before the script arrives is kept, and `onValueChange` is called once for a single choice. After mount the label has the role and states an unnamed option's button has.
+A named option is a `<label>` around a native radio button or checkbox, which has the role, the state and the focus, before the script arrives and after it. A page that never hydrates lets a person change it and submit the change, by pointer, by the arrow keys between radios and by Space on checkboxes. A choice made before the script arrives is kept, and `onValueChange` is called once for a single choice.
+
+A lookup by role finds the inputs: `getByRole('radio', { name: 'List' })`, or `checkbox` with `selectionMode="multiple"`, where an unnamed option is a button with `aria-pressed`. Read `checked` on the input. A `Segment`'s `class`, `style`, `id` and `data-*` attributes are on the label; its `aria-*` attributes, `title`, `onfocus` and `onblur` are on the input.
+
+Single-choice controls that share a `name` in one form, or outside any form on one page, are one radio group, as with `RadioGroup`: only one of them keeps a choice, Tab stops at one, and the form sends one value. Give each its own name. With `selectionMode="multiple"` the entries submit in the order the options are drawn.
 
 ## Tabs without a script
 
@@ -174,7 +178,7 @@ A `Segment` takes a `count`, drawn after its label in a muted, tabular figure ("
 | `id` | `string` | yes | — | Unique identifier for the control. |
 | `label` | `string` | yes | — | Accessible label for the group. |
 | `labelVisible` | `boolean` | no | `true` | Whether the label is visibly rendered. Set `false` to visually hide it while keeping it available to assistive technology. |
-| `name` | `string` | no | — | Native form field name. Renders hidden input(s) carrying the selected value(s). |
+| `name` | `string` | no | — | Native form field name, carried by a radio button or checkbox in each option. Give each single-choice control its own. |
 | `note` | `string` | no | — | Neutral explanation under the helper text, wired into `aria-describedby`. Not an error and not a warning. |
 | `orientation` | `"horizontal"` \| `"vertical"` | no | — | Layout orientation. |
 | `overflow` | `"scroll"` \| `"select"` | no | `"scroll"` | What the control does when its segments are wider than the room it has (COR-2181). `scroll` (the default) keeps the strip and lets it scroll sideways, as it always has. `select` draws the same options as a Select with the same accessible name, so every option stays on screen on a phone; the segments stay in the document, hidden, so the control knows how much room they need and returns to the strip when the room is there. It applies to a single-choice `radiogroup` only. |
