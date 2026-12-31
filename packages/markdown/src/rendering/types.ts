@@ -47,12 +47,19 @@ export interface RenderOptions {
   nodePlaceholders?: boolean;
 
   /**
-   * Show the words inside raw HTML as escaped text instead of dropping them.
-   * Tags, attributes, comments and the content of `<script>` and `<style>` are
-   * still dropped, and no HTML is ever rendered.
-   * @default false
+   * What the output shows of the raw HTML in the source. No HTML is ever
+   * rendered.
+   *
+   * - `'drop'` removes it, words and all.
+   * - `'words'` shows the words inside it as escaped text. Tags, attributes,
+   *   comments and the content of `<script>` and `<style>` in a block of HTML
+   *   are still dropped.
+   * - `'source'` shows it as escaped text, exactly as typed, and does not set
+   *   `hadUnsafeContent`.
+   *
+   * @default 'drop'
    */
-  keepRawHtmlText?: boolean;
+  rawHtml?: 'drop' | 'words' | 'source';
 
   /**
    * Render remote images as their plain-text alt text.

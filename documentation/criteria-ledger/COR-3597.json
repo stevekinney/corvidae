@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3597",
+  "branch": "steve/markdown-raw-html-and-field",
+  "checkedAt": "2a85004119f58e167792c347fd4f599aa49599c5",
+  "briefVersion": "1afb5ab53298",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "status": "met-on-branch",
+      "evidence": "editor.escape.test.ts; modal-dismissal-options.test.ts; markdown-field.playwright.ts Escape cases and the locked dialog cases (Kept, Busy). A shown tooltip is its own Escape layer and takes the first press; \"stays open over\" cases, 8 red in WebKit on 8715bd56c6"
+    },
+    {
+      "id": "AC-2",
+      "status": "met-on-branch",
+      "evidence": "empty-blocks.test.ts (with neighboring lists where one begins with a rule); markdown-field.test.ts; playwright typed empty lines case, red on base"
+    },
+    {
+      "id": "AC-3",
+      "status": "met-on-branch",
+      "evidence": "playwright typed break, caret and undo cases; loading, script focus, other spelling, new value and added newline cases, red on 434d79561e in three engines"
+    },
+    {
+      "id": "AC-4",
+      "status": "met-on-branch",
+      "evidence": "markdown-field.test.ts; playwright onBeforeKeyDown case, red on base"
+    },
+    {
+      "id": "AC-5",
+      "status": "met-on-branch",
+      "evidence": "markdown-field.toolbar-options.test.ts (every button, Italic included); playwright button name case, red on base"
+    },
+    {
+      "id": "AC-6",
+      "status": "met-on-branch",
+      "evidence": "markdown-field/README.md; components/core/CHANGELOG.md under 0.45.0"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
-import { $inputRule, $prose, $remark, getMarkdown, replaceAll } from '@milkdown/kit/utils';
+import type { Node as ProseMirrorNode } from '@milkdown/kit/prose/model';
+import { $inputRule, $prose, $remark, replaceAll } from '@milkdown/kit/utils';
 import { Plugin, EditorState as ProseMirrorState, Selection } from 'prosemirror-state';
 import {
   createCaretContextPlugin,
@@ -9,6 +10,12 @@ import {
 import { preloadCommandRuntime } from './commands.ts';
 import type { DocumentEditHook } from './document-edit-hook.ts';
 import { notifySelection } from './editor-selection.ts';
+import {
+  trimBlankEnds,
+  withoutEmptyBlocks,
+  type EmptyBlocksOption,
+  type ValueComparison,
+} from './empty-blocks.ts';
 import { createFlankingMarkInputRules } from './flanking-input-rules.ts';
 import { createEditorKeymap } from './keymap-plugin.ts';
 import { markdownTextSlice, type MarkdownParser } from './markdown-text.ts';
@@ -123,6 +130,19 @@ const PHRASING_TYPES = new Set([
 ]);
 
 /**
+ * Whether any list item under `node` begins with a rule. No item the editor holds does, so this is
+ * only an item whose empty first paragraph was left out (`empty-blocks.ts`).
+ */
+function startsAnItemWithARule(node: {
+  type: string;
+  children?: readonly { type: string }[];
+}): boolean {
+  const children = (node.children ?? []) as readonly Parameters<typeof startsAnItemWithARule>[0][];
+  if (node.type === 'listItem' && children[0]?.type === 'thematicBreak') return true;
+  return children.some(startsAnItemWithARule);
+}
+
+/**
  * Write the document as `mdast-util-to-markdown`'s own root handler does, then drop every escape
  * the document parses the same without (`minimal-escapes.ts`). Every serialization goes through the
  * root, so `getMarkdown()`, the change callback and a copy all leave typed text as it was typed.
@@ -137,6 +157,9 @@ function installMinimalEscapes(
     const handlers: NonNullable<typeof options.handlers> = {
       ...options.handlers,
       root: (node, _parent, state, info) => {
+        // A list whose item starts with `***` is given the other marker, whatever its neighbor
+        // took, and the two lists become one. `___` asks for no such change.
+        if (startsAnItemWithARule(node)) state.options.rule = '_';
         const children: readonly { type: string }[] = node.children;
         const phrasing = children.some((child) => PHRASING_TYPES.has(child.type));
         const markdown = phrasing
@@ -298,6 +321,21 @@ function caretReader(view: EditorState['view']): () => void {
 }
 
 /**
+ * Offer Escape to the plugins as ProseMirror would, and leave it alone when none takes it.
+ * ProseMirror prevents the default action of every Escape that reaches its own handling, which
+ * keeps a `<dialog>` around the editor from ever hearing it (COR-3597). Returning `true` from here
+ * skips that handling, so the plugins' handlers are called here, in ProseMirror's order.
+ */
+function handleEscape(view: EditorState['view'], event: KeyboardEvent): boolean {
+  for (const plugin of view.state.plugins) {
+    if (plugin.props.handleDOMEvents?.keydown?.call(plugin, view, event)) return true;
+    if (event.defaultPrevented) return true;
+  }
+  if (view.someProp('handleKeyDown', (handle) => handle(view, event))) event.preventDefault();
+  return true;
+}
+
+/**
  * Read the caret, then offer every keydown to the host before the editor's own handling. A direct
  * view prop is consulted before any plugin's, so the host's hook runs ahead of the keymaps and of
  * the placeholder completion's keys. A key the hook takes has its default action prevented here,
@@ -316,8 +354,12 @@ function installKeyHook(
       keydown: (editorView, event) => {
         if (isDestroyed()) return false;
         // An input method's keys are left alone, as ProseMirror leaves them.
-        if (!editorView.composing && event.keyCode !== 229) readCaret();
-        if (onbeforekeydown?.(event) !== true) return false;
+        const composing = editorView.composing || event.keyCode === 229;
+        if (!composing) readCaret();
+        if (onbeforekeydown?.(event) !== true) {
+          if (event.key !== 'Escape' || composing || !editorView.editable) return false;
+          return handleEscape(editorView, event);
+        }
         event.preventDefault();
         return true;
       },
@@ -467,6 +509,16 @@ export async function createEditor(
   const debounceTimeout = { value: null as ReturnType<typeof setTimeout> | null };
   let hasPendingInternalChange = false;
   const versions = createDocumentVersions();
+  const { omitEmptyBlocks } = config as EditorConfig & EmptyBlocksOption;
+  /** `document` as `getMarkdown`, a flush and the change callback all write the live one. */
+  function written(document: ProseMirrorNode): string {
+    const serialize = editor.ctx.get(core.serializerCtx);
+    if (!omitEmptyBlocks) return serialize(document);
+    const doc = withoutEmptyBlocks(document);
+    // The serializer cannot write a document with no blocks at all.
+    return doc.childCount === 0 ? '' : trimBlankEnds(serialize(doc));
+  }
+  const writtenMarkdown = (): string => written(editor.ctx.get(editorViewCtx).state.doc);
   const onmarkdownupdated = createMarkdownChangeHandler(
     () => isDestroyed,
     () => isExternalUpdate,
@@ -475,7 +527,7 @@ export async function createEditor(
     (pending) => {
       hasPendingInternalChange = pending;
     },
-    onchange,
+    onchange && ((markdown) => onchange(omitEmptyBlocks ? writtenMarkdown() : markdown)),
     changeDebounceMs,
   );
 
@@ -579,16 +631,31 @@ export async function createEditor(
     hasPendingInternalChange = false;
   }
 
-  const state: EditorState = {
+  const state: EditorState & ValueComparison = {
     editor,
     view,
+
+    writesAsLiveDocument(content: string) {
+      // Newlines at either end are no part of a document, so a value that differs only there
+      // needs no parsing, which a long text would feel.
+      const bare = (text: string): string => text.replace(/^\n+|\n+$/g, '');
+      const live = writtenMarkdown();
+      if (bare(content) === bare(live)) return true;
+      // A parser that cannot read it leaves the answer to `setMarkdown`.
+      try {
+        const document = editor.ctx.get(parserCtx)(content);
+        return !!document && written(document) === live;
+      } catch {
+        return false;
+      }
+    },
 
     focus() {
       view?.focus();
     },
 
     getMarkdown() {
-      return editor.action(getMarkdown());
+      return writtenMarkdown();
     },
 
     hasPendingInternalChange() {
@@ -628,7 +695,7 @@ export async function createEditor(
       if (!hasPendingInternalChange) return null;
       cancelPendingChange();
       versions.settle();
-      return editor.action(getMarkdown());
+      return writtenMarkdown();
     },
 
     resetDocument(content: string) {

@@ -62,15 +62,37 @@ The synchronous renderer omits math processing. Use `renderMarkdownWithMath` on 
 
 ### Raw HTML
 
-Raw HTML is never rendered. By default it is removed, so `<div>Buy milk</div>` renders nothing. `keepRawHtmlText` is off by default; turn it on to show the words inside as escaped text. It works the same in `renderMarkdown`, `renderMarkdownWithMath` and `renderMarkdownAsync`, and together with `suppressRemoteImages`. `hadUnsafeContent` is still `true`, and `rawMarkdown` is still the unchanged source.
+Raw HTML is never rendered. The `rawHtml` option says what the output shows of it. It works the same in `renderMarkdown`, `renderMarkdownWithMath` and `renderMarkdownAsync`, and together with `suppressRemoteImages`, and `rawMarkdown` is always the unchanged source.
+
+| `rawHtml` | `<div>Buy milk</div>` shows | `hadUnsafeContent` |
+| --- | --- | --- |
+| `'drop'`, the default | Nothing | Set by raw HTML |
+| `'words'` | `Buy milk` | Set by raw HTML |
+| `'source'` | `<div>Buy milk</div>`, as escaped text | Not set by raw HTML, because nothing is stripped |
 
 ```typescript
 import { renderMarkdown } from '@lostgradient/markdown';
 
-console.log(renderMarkdown('<div>Buy milk</div>', { keepRawHtmlText: true }).html); // <p>Buy milk</p>
+console.log(renderMarkdown('<div>Buy milk</div>', { rawHtml: 'words' }).html); // <p>Buy milk</p>
+console.log(renderMarkdown('<div>Buy milk</div>', { rawHtml: 'source' }).html);
+// <p class="cinder-raw-html">&lt;div>Buy milk&lt;/div></p>
 ```
 
-| Raw HTML | With `keepRawHtmlText` |
+A piece of HTML that stands on its own, outside a sentence, is in a paragraph with the class `cinder-raw-html`. Ordinary paragraph styles show its lines as one; keep them apart with:
+
+```css
+.cinder-raw-html {
+  white-space: pre-wrap;
+}
+```
+
+Two places have no such paragraph: HTML inside a sentence, and an item of a tight list, where the text is directly in the `<li>`.
+
+Under `'source'` every piece of raw HTML is shown as typed, comments, `<script>` and `<style>` included, and Markdown between two inline tags still renders: `<b>**x**</b>` shows the tags around a bold x. A line break inside a piece of HTML is a newline in the output, with no element added. The text is what CommonMark reads as the HTML, so it leaves out the markers and indent of a quote or list around it, and the indent of a paragraph's continuation lines.
+
+Under `'words'`:
+
+| Raw HTML | What shows |
 | --- | --- |
 | A block of HTML | Its words, as a paragraph. Markdown inside the block is not processed. |
 | Tags around words in a sentence | Unchanged from the default: the words are already Markdown text. |
@@ -78,7 +100,7 @@ console.log(renderMarkdown('<div>Buy milk</div>', { keepRawHtmlText: true }).htm
 | Attributes, including `alt`, `title` and `href` | Dropped. |
 | Comments, doctypes, CDATA sections and processing instructions | Dropped, with their content. |
 | The content of `<script>` and `<style>` in a block of HTML | Dropped, up to the first matching closing tag. In a sentence, what sits between the two tags is Markdown text, shown escaped as it is by default. |
-| A `<script>` inside a `<div>` with a blank line in its body | The blank line ends the block of HTML, as CommonMark reads it, so the rest of the script's code is Markdown and shows as text, with the option off as well. |
+| A `<script>` inside a `<div>` with a blank line in its body | The blank line ends the block of HTML, as CommonMark reads it, so the rest of the script's code is Markdown and shows as text, under `'drop'` as well. |
 | Character references such as `&amp;` and `&lt;` | Those that end in `;` are decoded once, as in Markdown, then escaped again, so decoded markup shows as characters. |
 | An element that is never closed | Its words. A `<script>` or `<style>` that is never closed drops everything after it. |
 | Markup that never ends: a tag without its `>`, a comment without `-->`, a CDATA section without `]]>`, a processing instruction without `?>` | Shown as written, along with everything after it in the same piece of HTML, so no words are lost. |

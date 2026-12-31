@@ -47,6 +47,7 @@
     createMarkdownEditorPreview,
     planPreviewFill,
   } from './markdown-editor-preview.svelte.ts';
+  import type { ValueComparison } from '../../editor/empty-blocks.ts';
   import { getDocumentEditListener } from './document-edit-context.ts';
   import { getMarkdownFieldEditorOptions } from './field-options-context.ts';
   import { buildToolbarContext } from './markdown-editor-toolbar-context.ts';
@@ -558,11 +559,22 @@
     debounceMs: DEFAULT_DEBOUNCE_MS,
     getPlugins: () => plugins,
     ...(documentEditListener === undefined ? {} : { ondocumentedit: documentEditListener }),
-    ...(fieldOptions && { suppressRemoteImages: fieldOptions.suppressRemoteImages }),
+    // A field's value holds no empty block; the editor's own value is left as it is (COR-3597).
+    ...(fieldOptions && {
+      suppressRemoteImages: fieldOptions.suppressRemoteImages,
+      omitEmptyBlocks: true,
+    }),
     getReferenceSchemes: () => referenceSchemes,
     // Read through the prop on every call, so a host can replace either callback.
     oncaretcontextchange: (context) => onCaretContextChange?.(context),
-    onbeforekeydown: (event) => onBeforeKeyDown?.(event),
+    onbeforekeydown: (event) => {
+      if (onBeforeKeyDown?.(event) === true) return true;
+      // The link panel is open while the caret is still in the surface, so this Escape is its.
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return false;
+      if (!linkPopoverOpen) return false;
+      handleLinkPopoverOutsideDismiss();
+      return true;
+    },
     getPlaceholderConfiguration: () => placeholders.configuration,
     placeholderListboxId: placeholders.listboxId,
     onPlaceholderStatusChange: (message) => placeholders.setStatusMessage(message),
@@ -656,7 +668,12 @@
         try {
           // Behind preview, a replacement becomes the retained editor's new baseline.
           if (untrack(() => currentMode) === 'preview') editorState.resetDocument(externalValue);
-          else editorState.setMarkdown(externalValue);
+          // Another spelling of the same document is not set again: that would be a step to undo,
+          // and would move the caret.
+          else if (
+            !(editorState as EditorState & ValueComparison).writesAsLiveDocument(externalValue)
+          )
+            editorState.setMarkdown(externalValue);
         } catch {
           // Ignore errors during teardown or transient editor state.
         }
@@ -874,6 +891,7 @@
               onRedo={toolbarContext.onRedo}
               buttons={fieldOptions?.toolbarButtons()}
               label={fieldOptions?.toolbarLabel()}
+              buttonLabels={fieldOptions?.toolbarButtonLabels()}
             />
           {/if}
 
