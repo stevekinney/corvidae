@@ -109,6 +109,11 @@ const delegate = createCodexDelegationTool({
 });
 ```
 
+### What a direct session asks about
+
+- `ownFolders`: the folders of the host's own, from `createOwnFolders`. A change that lands in one is asked about whatever `approvals` says, and is never offered for the rest of the chat. `createOwnFolders` takes a function that lists the folders and reads them again for each question, following links; `holds(path)` says whether a file lands in one, and `overlaps(directory)` whether a working folder is, contains or lies inside one.
+- `rememberedAnswers`: the answers a person gave for the rest of a chat, which the host keeps for as long as it likes and gives to each runner it makes. A file change covers the working folder, and a command covers that exact command in that folder. The runner tells Codex to accept one request at a time, and asks `approvals.mayRemember` each time before it uses or offers an answer.
+
 ### The binding
 
 - Original revision: the descriptor and the claim are copied once, when the binding is created, and every later check admits that same claim again. A connection the host replaced is refused as `stale-revision`; a revoked one as `not-a-member` or another admission reason; a selection spent by a failed turn as `selection-blocked`. A call never follows a replacement to its new revision. A refusal is a `CodexConnectionRefusedError` that carries a `CodexRefusalReason` and never a provider's message.

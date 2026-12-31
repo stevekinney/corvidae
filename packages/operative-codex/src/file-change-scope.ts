@@ -2,6 +2,8 @@ import type { ApprovalContext } from '@lostgradient/codex-app-server';
 import { lstat, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 
+import type { OwnFolders } from './own-folders.ts';
+
 /**
  * Names below an agent's folder that a change is always asked about, at any depth. Compared with
  * the source of Codex 0.174.0; a test fails when the pinned release changes, so that they are
@@ -39,9 +41,13 @@ export type FileChangeScope = 'free' | 'inside' | 'unknown';
 /**
  * Where the absolute `path` ends, seen from `root`, a real path. It follows the path part by part,
  * so the parts below the folder are known however the path spells the folder itself. Throws when the
- * path cannot be followed.
+ * path cannot be followed, or `isOwn` cannot tell whether it lands in a folder of the host's own.
  */
-async function scopeOfPath(root: string, path: string): Promise<FileChangeScope> {
+async function scopeOfPath(
+  root: string,
+  path: string,
+  isOwn: (path: string) => Promise<boolean>,
+): Promise<FileChangeScope> {
   let real = '/';
   let missing = false;
   let below: string[] | undefined = root === real ? [] : undefined;
@@ -64,6 +70,7 @@ async function scopeOfPath(root: string, path: string): Promise<FileChangeScope>
   if ([...(below ?? []), ...real.slice(prefix.length).split('/')].some(isProtected)) {
     return 'inside';
   }
+  if (await isOwn(real)) return 'inside';
   if (missing) return 'free';
   // The content of a file with a second hard link is also a file somewhere else.
   const { nlink } = await stat(real);
@@ -72,12 +79,15 @@ async function scopeOfPath(root: string, path: string): Promise<FileChangeScope>
 
 /**
  * The scope of a whole change, both ends of a move included. It is `unknown` whenever the files are
- * not all known or a path cannot be followed.
+ * not all known or a path cannot be followed. A file that lands in one of `ownFolders`, the host's
+ * own, is asked about as one in `.git` is.
  */
 export async function fileChangeScope(
   directory: string,
   change: ApprovalContext['fileChange'],
+  ownFolders?: Pick<OwnFolders, 'holds'>,
 ): Promise<FileChangeScope> {
+  const isOwn = async (path: string) => (await ownFolders?.holds(path)) === true;
   if (
     change === undefined ||
     !change.complete ||
@@ -97,7 +107,7 @@ export async function fileChangeScope(
         const absolute = isAbsolute(end) ? end : `${directory}/${end}`;
         // Codex drops `..` with the part before it, and the file system follows a link first.
         for (const spelling of new Set([absolute, resolve(absolute)])) {
-          const found = await scopeOfPath(root, spelling);
+          const found = await scopeOfPath(root, spelling, isOwn);
           if (found === 'unknown') return found;
           if (found === 'inside') scope = found;
         }
