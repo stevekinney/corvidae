@@ -735,6 +735,12 @@
    * unless focus moves to another element first. In preview the preview region takes it.
    */
   export function focus(caret?: 'start' | 'end'): void {
+    // Untracked: an effect that asks before the editor is ready would run again once it is, and
+    // take the focus back from wherever the person had moved it.
+    untrack(() => focusNow(caret));
+  }
+
+  function focusNow(caret: 'start' | 'end' | undefined): void {
     if (currentMode === 'wysiwyg') {
       if (editorState) editorState.focus(caret);
       else focusRequest.ask(caret);

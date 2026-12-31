@@ -12,11 +12,13 @@ const [
   { default: MarkdownField },
   { default: MarkdownEditor },
   { default: InFormField },
+  { default: FocusEffect },
   { cleanup, render },
 ] = await Promise.all([
   import('./markdown-field.svelte'),
   import('../markdown-editor/markdown-editor.svelte'),
   import('./markdown-field-in-form-field-harness.svelte'),
+  import('./markdown-field-focus-effect.fixture.svelte'),
   import('@testing-library/svelte'),
 ]);
 
@@ -131,6 +133,17 @@ describe('focus before the editor is ready', () => {
 
     expect(isFocused(other)).toBe(true);
     other.remove();
+  });
+
+  test('an effect that asks does not ask again once the editor is ready', async () => {
+    const { container } = render(FocusEffect);
+    const other = container.querySelector<HTMLInputElement>('input[aria-label="Elsewhere"]')!;
+    await tick();
+    other.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    other.focus();
+    await ready(container);
+
+    expect(isFocused(other)).toBe(true);
   });
 
   test('a switch to the source ends it', async () => {

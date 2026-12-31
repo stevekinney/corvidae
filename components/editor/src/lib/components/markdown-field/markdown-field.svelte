@@ -161,7 +161,10 @@
    * it is, unless focus has moved to another element by then. A disabled field takes no focus.
    */
   export function focus(caret?: 'start' | 'end'): void {
-    if (!disabledHere) editor?.focus(caret);
+    // Untracked, so an effect that asks once does not ask again when the field changes.
+    untrack(() => {
+      if (!disabledHere) editor?.focus(caret);
+    });
   }
 
   function refuse(message: string): void {

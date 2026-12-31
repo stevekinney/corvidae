@@ -386,6 +386,25 @@ test.describe('hydration', () => {
     await expect(page.locator('input[type="hidden"][name="panel"]')).toHaveCount(0);
   });
 
+  test('a choice the browser restores on the way back is the choice, and posts', async ({
+    page,
+  }) => {
+    const hydrate = await openHydratable(page);
+    await hydrate();
+    await option(page, 'view', 'board').click();
+    await option(page, 'days', 'tue').click();
+    await page.goto(new URL('/', FIXTURE_ORIGIN).href, { waitUntil: 'load' });
+    await page.goBack({ waitUntil: 'load' });
+
+    await expect(control(page, 'view').getByRole('radio', { name: 'Board' })).toBeChecked();
+    await hydrate();
+    await expect(page.getByTestId('value')).toHaveText('board');
+    await expect(page.getByTestId('set')).toHaveText('mon,tue');
+    expect(sorted(await submit(page))).toEqual(
+      sorted([...UNEDITED.slice(1), ['view', 'board'], ['days', 'tue']]),
+    );
+  });
+
   test('a form reset returns each choice', async ({ page }) => {
     const hydrate = await openHydratable(page);
     await hydrate();

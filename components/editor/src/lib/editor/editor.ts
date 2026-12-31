@@ -323,26 +323,55 @@ function caretReader(view: EditorState['view']): () => void {
 /** How long after a focus ProseMirror compares the browser's caret with the one it knows. */
 const FOCUS_CHECK_MILLISECONDS = 20;
 
-/** Whether the value keeps the time of the last focus, as ProseMirror's own input state does. */
-function keepsFocusTime(value: unknown): value is { lastFocus: number } {
-  return typeof value === 'object' && value !== null && 'lastFocus' in value;
+/** The parts of a view that take a focus, which its public type leaves out. */
+type FocusInternals = {
+  focused: boolean;
+  input: { lastFocus: number };
+  domObserver: {
+    stop(): void;
+    start(): void;
+    currentSelection: { eq(selection: unknown): boolean };
+  };
+  domSelectionRange(): unknown;
+};
+
+/** An upgrade that drops one of the parts fails as the editor is made, not at a person's key. */
+function hasFocusInternals(view: object): view is FocusInternals {
+  const has = (value: unknown, ...names: string[]) =>
+    typeof value === 'object' && value !== null && names.every((name) => name in value);
+  const observer: unknown = Reflect.get(view, 'domObserver');
+  return (
+    has(view, 'focused', 'domSelectionRange') &&
+    has(Reflect.get(view, 'input'), 'lastFocus') &&
+    has(observer, 'stop', 'start', 'currentSelection')
+  );
 }
 
 /**
  * Keep the caret where the person put it right after the editor took focus. ProseMirror moves it
  * back twice: 20 ms after a focus it writes the caret it knows over the browser's, which on a busy
  * page is one it has not heard of yet, and for 200 ms it takes a caret at the start of the document
- * for the browser's reset on focus and undoes it, a Home included. The first is met by reading the
- * browser's caret just before, the second by ending that time at the first key.
+ * for the browser's reset on focus and undoes it, a Home included. The first is met by taking the
+ * focus here, with a check that reads the browser's caret before it compares, in one task, so no
+ * key comes between the two. The second is met by ending that time at the first key.
  */
 function caretKeeper(view: EditorState['view'], readCaret: () => void) {
-  const input: unknown = Reflect.get(view, 'input');
-  if (!keepsFocusTime(input)) throw new Error('The editor view keeps no time of its last focus');
+  const internals: object = view;
+  if (!hasFocusInternals(internals)) throw new Error('The editor view hides how it takes focus');
+  const { input, domObserver } = internals;
   return {
+    /** What ProseMirror's own handler does, which then finds the focus taken and sets no check. */
     focused(isDestroyed: () => boolean): void {
-      // Set before ProseMirror's own timer of the same length, so it runs before it.
+      if (internals.focused) return;
+      domObserver.stop();
+      view.dom.classList.add('ProseMirror-focused');
+      domObserver.start();
+      internals.focused = true;
       setTimeout(() => {
-        if (!isDestroyed() && !view.composing && view.hasFocus()) readCaret();
+        if (isDestroyed() || view.composing || !view.hasFocus()) return;
+        readCaret();
+        // Still another caret than the document's: one the view cannot read, such as none at all.
+        if (!domObserver.currentSelection.eq(internals.domSelectionRange())) view.focus();
       }, FOCUS_CHECK_MILLISECONDS);
     },
     keyPressed(): void {
