@@ -11,6 +11,7 @@ import {
   Conversation,
   type ConversationHistory,
   createConversationHistory,
+  getOwn,
 } from 'conversationalist';
 import { appendConversationMessages } from './provider-resolution.ts';
 import type { DiagnosticSink } from './bureau-types/options';
@@ -74,7 +75,7 @@ export async function endedReviewSessionOrListed(
 /** The rows of `history` that wait on an approval, as a merge base: the session's copy of one stays. */
 function waitingRowsOf(history: ConversationHistory): ConversationHistory {
   const waiting = history.ids.flatMap((id) => {
-    const message = history.messages[id];
+    const message = getOwn(history.messages, id);
     return message?.toolResult?.outcome === 'action_required' ? [[id, message] as const] : [];
   });
   return {

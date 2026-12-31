@@ -76,8 +76,8 @@ export function approvalToolbox(): Toolbox {
 
 /** An input guardrail that replaces `secret` in a prompt with `[redacted]`. */
 export function redacting(secret: string): GuardrailsOptions {
-  const detect = (input: unknown) =>
-    typeof input === 'string' && input.includes(secret)
+  const detect = async (input: string) =>
+    input.includes(secret)
       ? {
           triggered: true,
           confidence: 1,
