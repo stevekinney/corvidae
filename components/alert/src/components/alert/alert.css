@@ -71,7 +71,7 @@
    * page's own text colour, so only the first line carries the severity. */
   .cinder-alert__heading {
     margin: 0;
-    font-weight: var(--cinder-font-semibold);
+    font-weight: var(--cinder-alert-heading-font-weight, var(--cinder-font-semibold));
   }
 
   .cinder-alert__body {

@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 
-import { MemoryStorage } from '@lostgradient/storage';
+import {
+  type BatchOperation,
+  type ConditionalBatchCondition,
+  MemoryStorage,
+} from '@lostgradient/storage';
 import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
+import { KEYS } from '../../storage/keys.ts';
+import { settleInlineLaunches } from '../../testing/inline-launch-settle.test-support.ts';
 import { Engine } from '../engine.ts';
 import { ScheduleFiredEvent } from '../events.ts';
 import type { ScheduleSummary, WorkflowContext } from '../types.ts';
@@ -238,9 +244,8 @@ describe('schedule:fired event', () => {
 
   it('fires schedule:fired before workflow:failed when services are unavailable', async () => {
     const clock = { now: START };
-    // A resolver that reports services unavailable drives startScheduledRun's
-    // start-then-fail path: the run launches (so the occurrence fired), then
-    // fails. schedule:fired must precede workflow:failed.
+    // The run is recorded, so the occurrence fired, and then fails before it begins, because its
+    // resolver reports services unavailable. schedule:fired must precede workflow:failed.
     engine = new Engine({
       storage: new MemoryStorage(),
       getNow: () => clock.now,
@@ -258,6 +263,87 @@ describe('schedule:fired event', () => {
 
     expect(order).toEqual(['fired', 'failed']);
   });
+
+  for (const refusal of ['is stored', 'cannot be stored'] as const) {
+    it(`runs no step when services are unavailable and the failure ${refusal}, on storage that takes its time`, async () => {
+      const clock = { now: START };
+      let refusedRun: string | undefined;
+      let answers = refusal === 'is stored';
+      // Every write after the resolver's answer lands only once each queued launch has had its turn,
+      // as it does on storage across a network.
+      class UnhurriedStorage extends MemoryStorage {
+        async #settle(operations: BatchOperation[]): Promise<void> {
+          if (refusedRun === undefined) return;
+          await settleInlineLaunches();
+          const record = KEYS.workflow(refusedRun);
+          if (!answers && operations.some(({ key }) => key === record)) {
+            throw new Error('the storage is not answering');
+          }
+        }
+        override async batch(operations: BatchOperation[]): Promise<void> {
+          await this.#settle(operations);
+          return super.batch(operations);
+        }
+        override async conditionalBatch(
+          conditions: ConditionalBatchCondition[],
+          operations: BatchOperation[],
+        ): Promise<boolean> {
+          await this.#settle(operations);
+          return super.conditionalBatch(conditions, operations);
+        }
+      }
+      const storage = new UnhurriedStorage();
+      const options = {
+        storage,
+        getNow: () => clock.now,
+        resolveWorkflowServices: ({ workflowId }: { workflowId: string }) => {
+          refusedRun = workflowId;
+          return { status: 'unavailable' as const, reason: 'no configuration' };
+        },
+      };
+      engine = new Engine(options);
+      const steps: string[] = [];
+      const order: string[] = [];
+      let runId: string | undefined;
+      engine.addEventListener('schedule:fired', (event) => {
+        runId = event.workflowId;
+        order.push('fired');
+      });
+      engine.addEventListener('workflow:failed', () => order.push('failed'));
+      registerWorkflow(engine, 'fired-refused', async function* () {
+        steps.push('ran');
+        return 'done';
+      });
+
+      const handle = await engine.schedule('fired-refused', null, { every: '1m' }, { id: 'svc' });
+      await tickToNextFire(engine, clock, handle);
+      await settleInlineLaunches();
+
+      expect(steps).toEqual([]);
+      const state = await engine.get(runId!);
+      if (refusal === 'is stored') {
+        expect(order).toEqual(['fired', 'failed']);
+        expect(state?.status).toBe('failed');
+        expect(state?.error).toContain('no configuration');
+      } else {
+        // The run waits as it was committed, and the next engine fails it.
+        expect(order).toEqual(['fired']);
+        expect(state?.status).toBe('running');
+        await engine[Symbol.asyncDispose]();
+        answers = true;
+        engine = new Engine(options);
+        registerWorkflow(engine, 'fired-refused', async function* () {
+          steps.push('ran');
+          return 'done';
+        });
+        await engine.recoverAll();
+        await settleInlineLaunches();
+        const recovered = await engine.get(runId!);
+        expect(recovered?.status).toBe('failed');
+        expect(steps).toEqual([]);
+      }
+    });
+  }
 });
 
 describe('schedule test support', () => {

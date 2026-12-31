@@ -8,6 +8,18 @@ See the [dialog preset boundary](https://github.com/stevekinney/cinder/blob/main
 
 `sheetBelow` (a CSS length; `"760px"` by default, as for ConfirmDialog, so every dialog takes one narrow-screen presentation; `false` keeps the centred card) makes the modal dock to the bottom edge below that viewport width. It reads the viewport, not a container: a dialog opens in the top layer, where the viewport is the only container it has. Docked, it has a 20px top radius with a square bottom edge, a grabber, an upward shadow, 32px of padding under the last row (more where the device reports a bottom safe area), a height capped so the body scrolls inside the sheet, and a lift above the on-screen keyboard. Footer actions wrap as needed; secondary actions keep their intrinsic width while the final confirmation fills available space and can wrap its label instead of overflowing. DOM order is unchanged, so the first action keeps initial focus. Under reduced motion the sheet cross-fades instead of sliding.
 
+## Title size
+
+`--cinder-modal-title-font-size` sizes the title, in the dialog and in the phone sheet. Set it on the `Modal` or an ancestor. The close button stays centered on the title's first line. Use `rem` or `px`: the button reads the value too, and `em` differs between the title and the button. Dialogs built on `Modal`, such as `ConfirmDialog`, take it.
+
+Give a large title a smaller size on phones: at 200% text a very long one can push the close button off the screen.
+
+```css
+.capture {
+  --cinder-modal-title-font-size: 1.5rem;
+}
+```
+
 ## Rules under the header and over the footer
 
 A modal whose body scrolls draws a rule under its header and over its footer. `divided={false}` draws neither, centred or docked as a sheet, and whether or not the body scrolls. Content that scrolls behind the header fades out under it instead, as it already does at the body's end. Forced colors draws no fade under the header, so there the header is set apart by its own space, as the rows of a `GroupedList` with `divided={false}` are.

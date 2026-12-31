@@ -23,6 +23,18 @@ Use either `optional` or `required`, never both. When both are supplied, Cinder 
 
 An `error` leads with a warning glyph (a triangle) and sits under the control in a polite live region; `errorGlyph="error"` draws a circle instead, for a conflict such as a URL that is already connected. `errorAction` renders after the message in the same region, for a link ("Open GitHub") or a quiet Retry. `warningAction` does the same for a `warning`, after its words in the same paragraph ("Won’t run until a provider is connected, Connect a provider"). `trailing` shares the control's row, so a Try again button sits beside a field whose test failed. `note` is neutral text under the helper text, wired into `aria-describedby`, for why a field is cleared. `managed` leads with a lock glyph, and `managed.message` replaces the "Managed by" wording with a whole sentence. A label that wraps keeps its lines apart.
 
+## Label weight
+
+`--cinder-form-field-label-font-weight`, on the field or an ancestor, sets the weight of the visible label. Unset, each keeps its own default: medium, and semibold in a `SettingRow`.
+
+It reaches the labels that `FormField` draws the shared way: `FormField`, `SettingRow`, `Input`, `Autocomplete`, `NumberInput`, `DurationField`, `ShortcutField`, `TimeField`, `MarkdownField`, and the start and end labels of a `DateRangeField`. `Checkbox`, `Radio`, `Select`, `Combobox`, `DatePicker`, `MultiSelect`, `Textarea`, `CodeEditor`, `JsonEditor`, `Toggle`, the group labels of `PhoneInput`, `DateRangeField` and `SegmentedControl` have a label rule of their own and don't follow it. Inside a `SettingRow`, which gives a control's label its own weight, the labels of a `Select`, `Combobox`, `MultiSelect`, `DatePicker`, `CodeEditor` and `JsonEditor` follow too. The group labels of `PhoneInput`, `SegmentedControl` and `RadioGroup` don't.
+
+```css
+.page {
+  --cinder-form-field-label-font-weight: var(--cinder-font-medium);
+}
+```
+
 ## Props
 
 <!-- generated:props:start -->
