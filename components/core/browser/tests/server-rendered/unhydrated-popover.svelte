@@ -244,7 +244,8 @@
         </Dropdown>
         <Popover bind:open={help} label="Nested">
           {#snippet trigger(own)}
-            <Button {...own} label="Nested" onclick={() => (help = !help)} />
+            <!-- Wrapped, so no rule for a direct child tints it. -->
+            <span><Button {...own} label="Nested" onclick={() => (help = !help)} /></span>
           {/snippet}
           <p style="margin: 0">A popover of its own.</p>
         </Popover>
