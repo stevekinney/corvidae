@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { setupHappyDom } from '@lostgradient/testing';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { tick } from 'svelte';
 
 setupHappyDom();
@@ -109,6 +109,89 @@ describe('MarkdownField', () => {
     });
     expect(field.component.getValue().trim()).toBe('**plain**');
     expect(reported.at(-1)?.trim()).toBe('**plain**');
+  });
+
+  test('an edited value holds no empty block, and no newline at either end', async () => {
+    const reported: string[] = [];
+    const field = await mount({
+      initialValue: '<br />\n\none\n\n<br />\n\ntwo\n\n* <br />\n\n<br />\n',
+      onValueChange: (next: string) => reported.push(next),
+    });
+    await field.selectAll();
+    await field.bold();
+    const written = '**one**\n\n**two**';
+    expect(field.submitted()).toEqual([written]);
+    await waitUntil(() => field.component.getValue() === written, {
+      message: 'the edit reaches the bound value',
+    });
+    expect(reported.at(-1)).toBe(written);
+  });
+
+  test('a value nobody edited keeps its empty blocks', async () => {
+    const value = 'one\n\n<br />\n\ntwo\n';
+    const field = await mount({ initialValue: value });
+    await quietFor(SETTLED_MILLISECONDS);
+    expect(field.component.getValue()).toBe(value);
+    expect(field.submitted()).toEqual([value]);
+  });
+
+  // A value this field writes differently from how it is stored is the same document.
+  for (const stored of ['one\n\n<br />\n\ntwo\n', 'one\n', '* one\n', '\n\none']) {
+    test(`loading ${JSON.stringify(stored)} leaves nothing to undo`, async () => {
+      const field = await mount({ initialValue: stored });
+      // load-proof: Undo must never come on, and a longer wait only gives it more time to.
+      await quietFor(SETTLED_MILLISECONDS);
+      expect(field.getByRole('button', { name: /^Undo/ }).hasAttribute('disabled')).toBe(true);
+      expect(field.component.getValue()).toBe(stored);
+      expect(field.submitted()).toEqual([stored]);
+    });
+  }
+
+  test('a value in another spelling adds nothing to undo, and a new one arrives', async () => {
+    const field = await mount({ initialValue: '- a' });
+    const undo = () => field.getByRole('button', { name: /^Undo/ });
+    for (const spelling of ['* a', '- a\n', '+ a']) {
+      field.component.setValue(spelling);
+      // load-proof: Undo must never come on, and a longer wait only gives it more time to.
+      await quietFor(SETTLED_MILLISECONDS);
+      expect(undo().hasAttribute('disabled')).toBe(true);
+      expect(field.submitted()).toEqual([spelling]);
+    }
+    // It is a change to the document, so it can be undone, back to what was there. The editor's
+    // listener has to have seen it first, 200 ms after the change, and nothing shows that it has, so
+    // the clock is this test's until then.
+    jest.useFakeTimers();
+    try {
+      field.component.setValue('something else');
+      await tick();
+      jest.advanceTimersByTime(SETTLED_MILLISECONDS);
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(field.surface().textContent).toBe('something else');
+    await field.press('z');
+    await waitUntil(() => field.surface().textContent === 'a', { message: 'it is undone' });
+    await waitUntil(() => field.component.getValue() === field.submitted()[0], {
+      message: 'the bound value and the submitted one agree',
+    });
+    expect(field.submitted()).toEqual(['* a']);
+  });
+
+  test('offers a key to onBeforeKeyDown first, and a key it takes goes no further', async () => {
+    const keys: string[] = [];
+    const field = await mount({
+      initialValue: 'word',
+      onBeforeKeyDown: (event: KeyboardEvent) => {
+        keys.push(event.key);
+        return event.key === 'Enter';
+      },
+    });
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    field.surface().dispatchEvent(event);
+    await tick();
+    expect(keys).toEqual(['Enter']);
+    expect(event.defaultPrevented).toBe(true);
+    expect(field.surface().querySelectorAll('p')).toHaveLength(1);
   });
 
   test('setting value renders it formatted and keeps it as given', async () => {
@@ -228,6 +311,16 @@ describe('MarkdownField formatting commands', () => {
       expect(String(field.submitted()[0]).trim()).toBe(command.expected);
     });
   }
+
+  test('the link panel inputs keep their own labels, apart from the field', async () => {
+    const field = await mount({ initialValue: 'word', description: 'What happened' });
+    await fireEvent.click(field.getByRole('button', { name: /^Insert Link/ }));
+    for (const name of ['URL', 'Link text']) {
+      // The field's own description belongs to the surface alone.
+      const input = field.getByRole('textbox', { name });
+      expect(input.getAttribute('aria-describedby')).toBeNull();
+    }
+  });
 });
 
 describe('MarkdownField with a native form', () => {

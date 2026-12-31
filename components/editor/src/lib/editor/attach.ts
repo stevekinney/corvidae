@@ -14,6 +14,7 @@ import { untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import { watchReactiveValue } from './attach-reactive-watch.svelte.ts';
 import type { DocumentEditHook } from './document-edit-hook.ts';
+import type { EmptyBlocksOption } from './empty-blocks.ts';
 import type { RemoteImageOption } from './remote-images.ts';
 import type { EditorAttachmentOptions, EditorConfig, EditorState } from './types.js';
 import { DEFAULT_DEBOUNCE_MS } from './types.js';
@@ -56,9 +57,8 @@ export function createEditorAttachment(options: EditorAttachmentOptions): Attach
     oncaretcontextchange,
     onbeforekeydown,
   } = options;
-  const { ondocumentedit, suppressRemoteImages } = options as EditorAttachmentOptions &
-    DocumentEditHook &
-    RemoteImageOption;
+  const { ondocumentedit, suppressRemoteImages, omitEmptyBlocks } =
+    options as EditorAttachmentOptions & DocumentEditHook & RemoteImageOption & EmptyBlocksOption;
 
   return (element: HTMLElement) => {
     let editorState: EditorState | null = null;
@@ -76,8 +76,12 @@ export function createEditorAttachment(options: EditorAttachmentOptions): Attach
     const referenceSchemes = untrack(() => getReferenceSchemes?.());
     let latestPlaceholders = placeholders;
 
-    const editorConfiguration: EditorConfig & DocumentEditHook & RemoteImageOption = {
+    const editorConfiguration: EditorConfig &
+      DocumentEditHook &
+      RemoteImageOption &
+      EmptyBlocksOption = {
       ...(suppressRemoteImages && { suppressRemoteImages }),
+      ...(omitEmptyBlocks && { omitEmptyBlocks }),
       initialContent,
       readonly,
       ariaLabel,
