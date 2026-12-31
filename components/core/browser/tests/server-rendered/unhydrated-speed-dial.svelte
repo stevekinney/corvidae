@@ -5,14 +5,17 @@
   - `directions`: one dial for each direction, with room around it, and a link after them.
   - `corners`: a dial of each direction in each corner and in the middle of the screen.
   - `open`: one that starts open.
-  - `long`: one with more actions than a short screen holds, at the top of the page.
+  - `long` and `five`: a dial `down`, `left` and `right` with more actions than a short screen
+    holds, eight or five, at the top of the page.
 
   Every dial writes what it reports to `data-reports` on the body.
 -->
 <script lang="ts">
   import { SpeedDial } from '@lostgradient/cinder';
 
-  type Scenario = 'directions' | 'corners' | 'open' | 'long';
+  type Scenario = 'directions' | 'corners' | 'open' | 'long' | 'five';
+
+  const NUMBERS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
 
   let { scenario = 'directions' }: { scenario?: Scenario } = $props();
 
@@ -60,15 +63,17 @@
       </div>
     {/each}
   {/each}
-{:else if scenario === 'long'}
-  <div style="position: fixed; top: 1rem; left: 1rem">
-    <SpeedDial direction="down" aria-label="long">
-      {#snippet trigger()}<span aria-hidden="true">+</span>{/snippet}
-      {#each ['One', 'Two', 'Three', 'Four', 'Five', 'Six'] as label (label)}
-        <SpeedDial.Action {label}>{#snippet icon()}C{/snippet}</SpeedDial.Action>
-      {/each}
-    </SpeedDial>
-  </div>
+{:else if scenario === 'long' || scenario === 'five'}
+  {#each ['down', 'left', 'right'] as const as direction, index (direction)}
+    <div style="position: fixed; top: 1rem; left: {1 + index * 5}rem">
+      <SpeedDial {direction} aria-label="long-{direction}">
+        {#snippet trigger()}<span aria-hidden="true">+</span>{/snippet}
+        {#each NUMBERS.slice(0, scenario === 'five' ? 5 : 8) as label (label)}
+          <SpeedDial.Action {label}>{#snippet icon()}C{/snippet}</SpeedDial.Action>
+        {/each}
+      </SpeedDial>
+    </div>
+  {/each}
 {:else}
   <div style="display: grid; place-items: end center; block-size: 18rem">
     <SpeedDial

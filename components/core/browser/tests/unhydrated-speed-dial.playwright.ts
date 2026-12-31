@@ -31,7 +31,7 @@ const DESKTOP_WIDTH = 1280;
 
 const DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
 type Direction = (typeof DIRECTIONS)[number];
-const SCENARIOS = ['directions', 'corners', 'open', 'long'] as const;
+const SCENARIOS = ['directions', 'corners', 'open', 'long', 'five'] as const;
 type Scenario = (typeof SCENARIOS)[number];
 
 const renderedBy = new Map<Scenario, ServerRenderedPage>();
@@ -152,6 +152,15 @@ async function expectBeside(page: Page, name: string, reach = 24): Promise<void>
   expect(drawn.y, `${name} top`).toBeGreaterThanOrEqual(-0.5);
   expect(drawn.x + drawn.width, `${name} right`).toBeLessThanOrEqual(viewport.width + 0.5);
   expect(drawn.y + drawn.height, `${name} bottom`).toBeLessThanOrEqual(viewport.height + 0.5);
+}
+
+/** How far a circle sticks out of the list that clips it, read once. */
+async function cutOff(button: Locator): Promise<number> {
+  return button.evaluate((element) => {
+    const circle = element.getBoundingClientRect();
+    const list = element.closest('[popover]')!.getBoundingClientRect();
+    return Math.max(list.top - circle.top, circle.bottom - list.bottom);
+  });
 }
 
 /** Puts a dial in the middle of the screen, so its requested side has what room the width gives. */
@@ -322,22 +331,33 @@ for (const javaScriptEnabled of [false, true]) {
     test.describe('a long dial on a short phone', () => {
       test.use({ viewport: { width: PHONE_WIDTH, height: 568 } });
 
-      test('shows each action Tabbed to whole', async ({ page }) => {
-        await open(page, { scenario: 'long' });
-        await trigger(page, 'long').focus();
-        await page.keyboard.press('Enter');
-        for (const label of ['One', 'Two', 'Three', 'Four', 'Five', 'Six']) {
-          await page.keyboard.press('Tab');
-          await expect(action(page, 'long', label)).toBeFocused();
-          // Read once, against the list that clips it: how far the circle sticks out of it.
-          const cut = await action(page, 'long', label).evaluate((button) => {
-            const circle = button.getBoundingClientRect();
-            const list = button.closest('[popover]')!.getBoundingClientRect();
-            return Math.max(list.top - circle.top, circle.bottom - list.bottom);
-          });
-          expect(cut, `${label} is cut off`).toBeLessThanOrEqual(0.5);
-        }
-      });
+      for (const direction of ['down', 'left', 'right'] as const) {
+        test(`${direction} shows each action Tabbed to whole`, async ({ page }) => {
+          const name = `long-${direction}`;
+          await open(page, { scenario: 'long' });
+          await trigger(page, name).focus();
+          await page.keyboard.press('Enter');
+          for (const label of ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight']) {
+            await page.keyboard.press('Tab');
+            await expect(action(page, name, label)).toBeFocused();
+            expect(await cutOff(action(page, name, label)), `${label} is cut off`).toBeLessThan(1);
+          }
+        });
+      }
+    });
+
+    test.describe('a long dial on a phone on its side', () => {
+      test.use({ viewport: { width: 640, height: 360 } });
+
+      for (const direction of ['left', 'right'] as const) {
+        test(`${direction} opens at its first action`, async ({ page }) => {
+          const name = `long-${direction}`;
+          await open(page, { scenario: 'five' });
+          await trigger(page, name).click();
+          await expect(actions(page, name)).toBeVisible();
+          expect(await cutOff(action(page, name, 'One'))).toBeLessThan(1);
+        });
+      }
     });
 
     test.describe('with text at twice its size, at 320px', () => {

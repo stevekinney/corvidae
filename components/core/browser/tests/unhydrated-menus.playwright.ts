@@ -197,6 +197,15 @@ for (const javaScriptEnabled of [false, true]) {
       await expect(page.getByRole('link', { name: 'Product' })).toBeFocused();
     });
 
+    test('a press in the middle of a select, then Tab, reaches a checkbox', async ({ page }) => {
+      await open(page, { scenario: 'glyph' });
+      const field = await box(page.locator('#fruit'));
+      await page.mouse.click(field.x + field.width / 2, field.y + field.height / 2);
+      await expect(page.getByRole('checkbox', { name: 'Apple' })).toBeVisible();
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('checkbox', { name: 'Apple' })).toBeFocused();
+    });
+
     test('an item with a destination is followed', async ({ page }) => {
       await open(page);
       await trigger(page, 'Actions').click();

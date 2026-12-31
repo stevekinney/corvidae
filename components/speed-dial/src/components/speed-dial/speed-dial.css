@@ -303,6 +303,8 @@
     .cinder-speed-dial__actions[popover][data-cinder-direction='right'] {
       flex-direction: column;
       flex-wrap: nowrap;
+      /* Centred as the row is, a column longer than its box would start above where it scrolls. */
+      justify-content: flex-start;
       align-items: center;
       position-area: bottom;
       position-try-fallbacks: flip-block;

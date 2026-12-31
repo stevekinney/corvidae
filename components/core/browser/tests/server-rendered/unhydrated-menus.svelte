@@ -10,11 +10,13 @@
   - `legacy`: the `trigger` snippet form, served open, over a footer fixed to the bottom.
   - `wrapped`: a `Dropdown.Menu` inside an element of the page's own.
   - `icons`: a reason and a group's label beside icons of 14, 16 and 20 pixels.
-  - `glyph`: a trigger that holds only an icon, and a collapsed `Navigation` with its toggle.
+  - `glyph`: a trigger that holds only an icon, a collapsed `Navigation` with its toggle, and a
+    `MultiSelect`.
 -->
 <script lang="ts">
   import {
     Button,
+    MultiSelect,
     Navigation,
     NavigationItem,
     Dropdown,
@@ -135,6 +137,17 @@
         <NavigationItem {variant} href="#product">Product</NavigationItem>
       {/snippet}
     </Navigation>
+  </div>
+  <div style="inline-size: 16rem; margin-block-start: 12rem">
+    <MultiSelect
+      id="fruit"
+      name="fruit"
+      label="Fruit"
+      items={[
+        { id: 'apple', label: 'Apple' },
+        { id: 'banana', label: 'Banana' },
+      ]}
+    />
   </div>
 {:else if scenario === 'wrapped'}
   <div style="margin-block-start: 6rem">
