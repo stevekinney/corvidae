@@ -1,5 +1,7 @@
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
+import type { BrowserContext } from '@playwright/test';
 import { join } from 'node:path';
+import { classifyRequest, isReadOperation } from '~/src/lib/write-guard.ts';
 
 /**
  * Names the document that sent a request. The browser mints one for each document it loads, so two
