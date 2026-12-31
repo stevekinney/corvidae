@@ -48,15 +48,32 @@ it('has been a key’s since the first of two saves that overlap', async () => {
 });
 
 it('stays a key’s after a person’s save while the file of a second key may still come', async () => {
-  const { begin, read } = records();
-  const endFirst = await begin(10, 'api-key');
-  // The host of the second key stops here, so its save never ends.
-  await begin(20, 'api-key');
-  await endFirst();
-  await (
-    await begin(30, undefined)
-  )();
-  expect(await read()).toEqual({ startedBy: 'api-key', at: 10 });
+  for (const stopped of [0, 1]) {
+    const { begin, read } = records();
+    const ends = [await begin(10, 'api-key'), await begin(20, 'api-key')];
+    // The host of the other key stops, so its save never ends.
+    await ends[1 - stopped]!();
+    await (
+      await begin(30, undefined)
+    )();
+    expect(await read()).toEqual({ startedBy: 'api-key', at: 10 });
+  }
+});
+
+it('is a person’s after their save, once two saves of keys that overlap have both ended', async () => {
+  for (const order of [
+    [0, 1],
+    [1, 0],
+  ]) {
+    const { begin, read } = records();
+    const ends = [await begin(10, 'api-key'), await begin(20, 'api-key')];
+    for (const one of order) await ends[one]!();
+    expect(await read()).toEqual({ startedBy: 'api-key', at: 10 });
+    await (
+      await begin(30, undefined)
+    )();
+    expect(await read()).toBeUndefined();
+  }
 });
 
 it('is a person’s after their save, once the key’s save before it has ended', async () => {

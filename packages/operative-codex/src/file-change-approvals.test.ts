@@ -686,6 +686,19 @@ describe("the host's own folders", () => {
     expect(question?.rememberScope).toBeUndefined();
   });
 
+  test('a link in one that cannot be followed: each change and command says that nobody can tell', async () => {
+    const directory = join(root, 'beside-unfollowed');
+    await mkdir(directory);
+    const { own, change } = await besideOwn('unfollowed-home', directory);
+    await symlink('x'.repeat(300), join(own, 'mine'));
+    const changed = await change(files('new.md'), { remember: true });
+    const ran = await change(undefined, { command: { cwd: directory }, remember: true });
+    for (const { question } of [changed, ran]) {
+      expect(question).toMatchObject({ hostFolder: 'unknown' });
+      expect(question?.rememberScope).toBeUndefined();
+    }
+  });
+
   describe('a folder with a link on the way to one', () => {
     const layouts: [name: string, make: (own: string, directory: string) => Promise<string>][] = [
       [

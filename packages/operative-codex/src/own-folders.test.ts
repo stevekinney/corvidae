@@ -242,8 +242,20 @@ describe('overlaps', () => {
       await link('own/mine', at('project/current/inner'));
       await link('project/current', '../store');
       expect(await own(at('own')).overlaps(at('project'))).toBe(true);
-      expect(await own(at('own')).holds(at('project/current'))).toBe(true);
+      await link('beside/to-project', '../project');
+      for (const spelling of ['project/current', 'beside/to-project/current']) {
+        expect(await own(at('own')).holds(at(spelling))).toBe(true);
+      }
       expect(await own(at('own')).holds(at('store/other.md'))).toBe(false);
+    });
+
+    test('that cannot be followed, so nobody can tell', async () => {
+      const { at, link } = await layout('unfollowed', ['project']);
+      // No disk takes a name this long.
+      await link('own/mine', join('..', 'project', 'x'.repeat(300)));
+      const folders = own(at('own'));
+      expect(await rejectionOf(folders.overlaps(at('beside')))).toBeInstanceOf(Error);
+      expect(await rejectionOf(folders.holds(at('beside/notes.md')))).toBeInstanceOf(Error);
     });
 
     test('or with a folder that a target enters and leaves', async () => {

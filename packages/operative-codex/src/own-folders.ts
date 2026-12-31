@@ -119,7 +119,6 @@ function createDisk() {
     let entry: Place | undefined;
     const turns: Place[] = [];
     for (let name = names.shift(); name !== undefined; name = names.shift()) {
-      const last = names.length === 0 && links === 0;
       if (name === '..') {
         if (missing.length > 0) throw new Error('The path leaves a folder that does not exist.');
         turns.push(await placeOf(at, []));
@@ -139,7 +138,8 @@ function createDisk() {
       links += 1;
       const link = await placeOf(at, [folded(name)]);
       turns.push(link);
-      if (last) entry = link;
+      // The names of a target come before the rest, so the last one is the path's own at first.
+      if (names.length === 0) entry ??= link;
       const { root } = parse(target);
       if (root !== '') at = root;
       names = [...namesOf(target), ...names];
