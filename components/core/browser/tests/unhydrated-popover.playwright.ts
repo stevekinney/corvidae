@@ -43,6 +43,7 @@ const SCENARIOS = [
   'anchors',
   'titled',
   'wordy',
+  'grouped',
 ] as const;
 type Scenario = (typeof SCENARIOS)[number];
 
@@ -755,6 +756,30 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
           .map((element) => element.outerHTML.slice(0, 80)),
       );
       expect(tinted).toEqual([]);
+    });
+  }
+
+  for (const state of ['served', 'hydrated'] as const) {
+    test(`a ${state} panel tints no other button that has a popovertarget`, async ({ page }) => {
+      const served = await openForHydration(page, { scenario: 'grouped' });
+      if (state === 'hydrated') await served.hydrate();
+      const tint = (name: string) =>
+        trigger(page, name).evaluate((element) => getComputedStyle(element).backgroundImage);
+      // Each popover's own button, and nothing else: its second opening as its first.
+      for (const [own, label, others] of [
+        ['Account', 'Grouped', ['Options', 'Nested']],
+        ['Account', 'Grouped', ['Options', 'Nested']],
+        ['Nested', 'Nested', ['Options', 'Account']],
+      ] as const) {
+        await trigger(page, own).click();
+        await expect(panel(page, label)).toBeVisible();
+        await page.mouse.move(0, 0);
+        await settle(page);
+        expect(await tint(own), own).not.toBe('none');
+        for (const other of others) expect(await tint(other), `${own}: ${other}`).toBe('none');
+        await page.keyboard.press('Escape');
+        await expect(panel(page, label)).toBeHidden();
+      }
     });
   }
 

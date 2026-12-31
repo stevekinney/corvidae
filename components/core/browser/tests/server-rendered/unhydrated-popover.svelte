@@ -16,7 +16,17 @@
   Every popover writes what it reports to `data-reports` on the body.
 -->
 <script lang="ts">
-  import { Button, Modal, Popover, Tooltip } from '@lostgradient/cinder';
+  import {
+    Button,
+    ButtonGroup,
+    Dropdown,
+    DropdownItem,
+    DropdownMenu,
+    DropdownTrigger,
+    Modal,
+    Popover,
+    Tooltip,
+  } from '@lostgradient/cinder';
 
   type Scenario =
     | 'pair'
@@ -30,7 +40,8 @@
     | 'sides'
     | 'anchors'
     | 'titled'
-    | 'wordy';
+    | 'wordy'
+    | 'grouped';
 
   let { scenario = 'pair' }: { scenario?: Scenario } = $props();
 
@@ -219,6 +230,28 @@
   >
     New
   </span>
+{:else if scenario === 'grouped'}
+  <!-- Buttons with a `popovertarget` of their own, beside the one that opens the panel. -->
+  <Popover bind:open={account} label="Grouped">
+    {#snippet trigger(attributes)}
+      <ButtonGroup label="Account actions">
+        <Button {...attributes} label="Account" onclick={() => (account = !account)} />
+        <Dropdown id="grouped-options">
+          <DropdownTrigger>Options</DropdownTrigger>
+          <DropdownMenu>
+            <DropdownItem>Rename</DropdownItem>
+          </DropdownMenu>
+        </Dropdown>
+        <Popover bind:open={help} label="Nested">
+          {#snippet trigger(own)}
+            <Button {...own} label="Nested" onclick={() => (help = !help)} />
+          {/snippet}
+          <p style="margin: 0">A popover of its own.</p>
+        </Popover>
+      </ButtonGroup>
+    {/snippet}
+    <p style="margin: 0">Beside its button.</p>
+  </Popover>
 {:else if scenario === 'titled' || scenario === 'wordy'}
   <div style="position: fixed; top: 1rem; left: 1rem">
     <Popover
