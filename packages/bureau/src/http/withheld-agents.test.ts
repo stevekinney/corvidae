@@ -120,14 +120,15 @@ describe('the operations that name agents', () => {
     const installation = '742839c3-c8cf-4b11-b747-0c8f85e8751f';
     let revision = 1;
     let standing: WorkerStanding | undefined;
-    let runsWords = true;
+    let runsWords: boolean | 'its-owners' = true;
     const served = await serve({
       overrides: {
         workerFileAgents: {
           revision: () => revision,
           standing: () => standing,
-          onlyOwnersWords: () => !runsWords,
-          runsWordsOf: () => runsWords,
+          onlyOwnersWords: () => runsWords !== true,
+          runsWordsOf: (_choice, author) =>
+            runsWords === 'its-owners' ? author === 'worker-owner' : runsWords,
           answersFor: () => true,
           generate: () => async () => ({ content: 'ok', toolCalls: [] }),
         },
@@ -146,7 +147,14 @@ describe('the operations that name agents', () => {
       'other.md',
       `---\nname: Other\nmodel: ${KNOWN_MODEL}\ntools: [lookup-order]\n---\nWork.\n`,
     );
-    const judged = async (next: WorkerStanding | undefined, words = true) => {
+    await served.put(
+      'top.md',
+      `---\nname: Top\nmodel: ${KNOWN_MODEL}\nchildren: [lead]\n---\nTop.\n`,
+    );
+    const judged = async (
+      next: WorkerStanding | undefined,
+      words: boolean | 'its-owners' = true,
+    ) => {
       standing = next;
       runsWords = words;
       revision += 1;
@@ -179,7 +187,7 @@ describe('the operations that name agents', () => {
             ['bureau.agents.catalog', {}],
             ['bureau.agents.definitions.list', {}],
             ['bureau.health.attention', {}],
-            ...['helper', 'lead'].flatMap((id) => [
+            ...['helper', 'lead', 'top'].flatMap((id) => [
               ['bureau.agents.models', { agentName: id }],
               ['bureau.agents.definitions.get', { id }],
               ['bureau.agents.definitions.revisions', { id }],
@@ -195,6 +203,20 @@ describe('the operations that name agents', () => {
         ),
       );
 
+    // The Worker's owner saved the helper as it is, and neither agent above it.
+    await agents.refresh();
+    const helper = await agents.detail('helper');
+    await agents.update(
+      'helper',
+      {
+        name: 'Helper',
+        model: 'worker/openai/gpt-5',
+        worker: { installation, billing: 'plan' },
+        a2a: true,
+        instructions: 'Work.\n',
+      },
+      { savedBy: 'worker-owner', expectedHash: helper!.definitionHash!, expectedReferences: [] },
+    );
     await judged('worker-not-paired');
     const unpaired = await answers();
     expect(stateOf('lead')).toBe('invalid');
@@ -206,13 +228,15 @@ describe('the operations that name agents', () => {
     }
     expect(catalog).toContain('"users":["other"]');
 
-    for (const [next, words, state] of [
-      [undefined, true, 'ready'],
-      ['worker-choice-not-offered', true, 'invalid'],
-      [undefined, false, 'invalid'],
+    for (const [next, words, ofHelper, above] of [
+      [undefined, true, 'ready', 'ready'],
+      ['worker-choice-not-offered', true, 'invalid', 'invalid'],
+      [undefined, false, 'invalid', 'invalid'],
+      // Only the files above the helper wait for a save, which is for the Worker's owner to know.
+      [undefined, 'its-owners', 'ready', 'invalid'],
     ] as const) {
       await judged(next, words);
-      expect([stateOf('helper'), stateOf('lead')]).toEqual([state, state]);
+      expect(['helper', 'lead', 'top'].map(stateOf)).toEqual([ofHelper, above, above]);
       expect(await answers()).toEqual(unpaired);
     }
   });
