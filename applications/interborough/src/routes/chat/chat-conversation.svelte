@@ -3416,7 +3416,7 @@
       </div>
     {/snippet}
     {#snippet regenerationStatus({ message }: ChatRowContext)}
-      {#if codexAgent && message.role === 'user' && message.metadata['_deliveryStatus'] !== 'failed' && (message.metadata[FOLLOW_UP_METADATA_KEY] === true || typeof message.metadata['sessionInputId'] === 'string')}
+      {#if codexAgent && message.role === 'user' && !session.openedTurns.has(message.id) && message.metadata['_deliveryStatus'] !== 'failed' && (message.metadata[FOLLOW_UP_METADATA_KEY] === true || typeof message.metadata['sessionInputId'] === 'string')}
         <span class="weft-chat-live-follow-up">Sent while {agentShown} was working</span>
       {/if}
       {#if session.regeneration?.messageId === message.id}
@@ -3499,9 +3499,9 @@
                 retryNote: CHAT_COPY.notSent.retryNote,
               }
             : {
-                summary: session.uncheckedRetry
-                  ? CHAT_COPY.notSent.unchecked
-                  : CHAT_COPY.notSent.online,
+                summary: CHAT_COPY.notSent.online,
+                summaryFor: (messageId) =>
+                  session.uncheckedRetries.has(messageId) ? CHAT_COPY.notSent.unchecked : undefined,
               }}
           disabled={readOnly || session.disconnected || gone || answerHeld}
           composerHint={false}

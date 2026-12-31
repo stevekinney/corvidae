@@ -975,7 +975,11 @@
         <div class="chat-message-not-sent-popover">
           <p class="chat-message-not-sent-summary">
             <CircleAlert class="chat-message-not-sent-glyph" aria-hidden="true" />
-            <span>{notSent?.summary ?? 'Not sent. Your message is kept.'}</span>
+            <span role={notSent?.summaryFor ? 'status' : undefined}
+              >{notSent?.summaryFor?.(message.id) ??
+                notSent?.summary ??
+                'Not sent. Your message is kept.'}</span
+            >
           </p>
           {#if onRetry || onRemoveQueued}
             <div class="chat-message-not-sent-actions">

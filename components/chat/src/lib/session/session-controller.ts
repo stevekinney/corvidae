@@ -602,7 +602,7 @@ export function createChatSessionController(
     abandonWaiting: (messageIds) => {
       if (!lifecycle.disposed) followUps.abandon(messageIds);
     },
-    isCarried: delivery.carries,
+    isRemoved: delivery.removed,
     settleDelivery: delivery.settleAll,
     holdMessage,
     sendHeld,

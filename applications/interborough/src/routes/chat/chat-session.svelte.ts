@@ -35,6 +35,7 @@ import {
 } from '@lostgradient/chat';
 
 import { parseStepRowIdentifier } from '@lostgradient/operative/message-identifiers';
+import { SvelteSet } from 'svelte/reactivity';
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import {
   discardContextTurn,
@@ -433,8 +434,14 @@ export class ChatSessionState {
   readonly #followUpIds = new Set<string>();
   /** The rows whose Retry is asking the thread. */
   readonly #retrying = new Set<string>();
-  /** Whether the last Retry could not ask the thread, which the row's own popover says. */
-  uncheckedRetry = $state(false);
+  /** The rows whose Retry could not ask the thread, which each row's own popover says. */
+  readonly uncheckedRetries = new SvelteSet<string>();
+  /** The rows of turns a Stop cut: they opened a turn and were never sent while one worked. */
+  readonly openedTurns = new SvelteSet<string>();
+  /** The rows a Remove is being asked about, which no start takes along. */
+  readonly #removing = new Set<string>();
+  /** Whether a Remove went ahead on a thread that could not be read, so it may hold the message. */
+  #removedUnread = false;
   /** A stale history read waits for the session to become idle, then gets one replacement read. */
   #historyRepairPending = false;
   #historyRepairQueued = false;
@@ -489,6 +496,7 @@ export class ChatSessionState {
       onRunRecordUnread: () => {
         this.#recordUnread = true;
       },
+      beingRemoved: (messageId) => this.#removing.has(messageId),
       onStartCarries: (messageIds) => this.controller.markCarried(messageIds),
       onStartTaken: (messageIds) => this.controller.markTaken(messageIds),
       onStartEnded: (messageIds) => this.controller.markCarryEnded(messageIds),
@@ -572,13 +580,8 @@ export class ChatSessionState {
           return assertRunInputAccepted(result.receipt);
         } catch (error) {
           // The run ended and the page has not read that yet: nothing took the message, and it
-          // goes as a turn of its own once the end is read. While the run's own start is
-          // unanswered, no run is known to have been there to end.
-          if (
-            forkRefusalReason(error) === 'session-terminal' &&
-            !this.conversation.ids.some((id) => this.controller.isCarried(id))
-          )
-            return undefined;
+          // goes as a turn of its own once the end is read.
+          if (forkRefusalReason(error) === 'session-terminal') return undefined;
           if (error instanceof Error) this.#inputFailures.set(error, messageId);
           throw error;
         }
@@ -766,21 +769,29 @@ export class ChatSessionState {
         ? {}
         : {
             removeRunInput: async (messageId: string) => {
-              // A message whose answer was lost may be in the thread: that row is not removed. A
-              // thread that cannot be read holds nothing the page knows of. A row still being sent
-              // is not asked about: the run holds it until it is taken.
-              if (
-                this.conversation.messages[messageId]?.metadata['_deliveryStatus'] !== 'sending'
-              ) {
-                const ids = await this.#wiring
-                  .storedIds(this.sessionId, this.#abort.signal)
-                  .catch((): readonly string[] => []);
-                if (ids.includes(messageId)) {
-                  this.controller.markFollowUpsStored([messageId], ids);
-                  return this.#readForItsAnswer();
+              this.#removing.add(messageId);
+              try {
+                // A message whose answer was lost may be in the thread: that row is not removed. A
+                // thread that cannot be read holds nothing the page knows of. A row still being sent
+                // is not asked about: the run holds it until it is taken.
+                if (
+                  this.conversation.messages[messageId]?.metadata['_deliveryStatus'] !== 'sending'
+                ) {
+                  const ids = await this.#wiring
+                    .storedIds(this.sessionId, this.#abort.signal)
+                    .catch(() => {
+                      this.#removedUnread = true;
+                      return [] as readonly string[];
+                    });
+                  if (ids.includes(messageId)) {
+                    this.controller.markFollowUpsStored([messageId], ids);
+                    return this.#readForItsAnswer();
+                  }
                 }
+                await adapter.removeRunInput?.(messageId);
+              } finally {
+                this.#removing.delete(messageId);
               }
-              await adapter.removeRunInput?.(messageId);
             },
           }),
       stopGenerating: async (...input: Parameters<NonNullable<typeof adapter.stopGenerating>>) => {
@@ -880,10 +891,10 @@ export class ChatSessionState {
   ): Promise<void> {
     const failed = (): boolean =>
       this.conversation.messages[messageId]?.metadata['_deliveryStatus'] === 'failed';
-    if (this.#retrying.has(messageId)) return;
+    if (this.#retrying.has(messageId) || this.#removing.has(messageId)) return;
     if (!failed()) return retry?.(messageId);
     this.#retrying.add(messageId);
-    this.uncheckedRetry = false;
+    this.uncheckedRetries.delete(messageId);
     let ids: readonly string[] | undefined;
     try {
       ids = await this.#wiring.storedIds(this.sessionId, this.#abort.signal);
@@ -895,9 +906,13 @@ export class ChatSessionState {
     // Removed, or settled by something that happened meanwhile.
     if (this.#abort.signal.aborted || !failed()) return;
     if (ids === undefined) {
-      this.uncheckedRetry = true;
+      this.uncheckedRetries.add(messageId);
       return;
     }
+    // The thread was read: what it holds is known of every row, and one removed while it could not
+    // be read is read back onto the page.
+    this.uncheckedRetries.clear();
+    if (ids.some((id) => this.controller.isRemoved(id))) await this.#readForItsAnswer();
     if (!ids.includes(messageId)) {
       // The read may be behind a start the thread took since: a refusal of this one as repeated is
       // then asked of the thread before it is told.
@@ -1041,6 +1056,7 @@ export class ChatSessionState {
     const cut = this.#wiring.cutStart();
     if (cut === undefined) return;
     this.#followUpIds.add(cut.opener);
+    this.openedTurns.add(cut.opener);
     this.controller.markUnsent(cut.opener);
     void cut.went.then((went) => {
       if (went && !this.#abort.signal.aborted) this.controller.markSent(cut.opener);
@@ -1562,6 +1578,8 @@ export class ChatSessionState {
    */
   attach(options: { readonly rereading?: boolean } = {}): Promise<boolean> {
     if (this.#readOnly) return this.#readSharedHistory();
+    // A removed message the thread holds comes back with a snapshot, not with what follows a cursor.
+    if (this.#removedUnread) this.#wiring.forgetCursor();
     const attached = this.#attach(options.rereading === true);
     this.#attachment = attached.then(() => undefined);
     return attached;
@@ -1721,7 +1739,15 @@ export class ChatSessionState {
     }
     // What the thread holds was sent, whatever mark a start once carried into it.
     restored = withoutDeliveryMarks(restored);
-    if (!streamingSnapshot) this.controller.markTaken(restored.ids);
+    // A snapshot's own events say what was taken, but a row the person removed is on it only
+    // because the thread holds it.
+    this.controller.markTaken(
+      streamingSnapshot ? restored.ids.filter((id) => this.controller.isRemoved(id)) : restored.ids,
+    );
+    if (!streamingSnapshot) {
+      this.uncheckedRetries.clear();
+      this.#removedUnread = false;
+    }
     // Follow-ups the thread lacks once no run is going, which nothing will take.
     const abandoned: string[] = [];
     // The thread holds an input only once a step has taken it, so a follow-up a read of the thread
@@ -1747,8 +1773,7 @@ export class ChatSessionState {
         if (followUp) {
           if (!streamingSnapshot && local.metadata['_deliveryStatus'] === undefined) return [];
         } else {
-          if (local.metadata['_deliveryStatus'] !== 'failed' && !this.controller.isCarried(id))
-            return [];
+          if (local.metadata['_deliveryStatus'] !== 'failed') return [];
           if (!streamingSnapshot && this.#wiring.holdsAnswerRow(id)) return [];
         }
         const unsent = followUp && runOver;

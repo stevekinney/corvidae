@@ -174,6 +174,59 @@ describe('a turn of its own that did not go out', () => {
   });
 });
 
+describe('a removal that is still being asked', () => {
+  test('is refused once a request has taken the message along', async () => {
+    let answer!: (taken: 'retracted') => void;
+    const harness = createHarness({
+      retractRunInput: () => new Promise<'retracted'>((resolve) => void (answer = resolve)),
+      turns: [
+        () => {
+          throw new TypeError('offline');
+        },
+      ],
+    });
+    await harness.controller.adapter
+      .sendMessage({ role: 'user', content: WORDS }, [])
+      .catch(() => undefined);
+    const id = harness
+      .conversation()
+      .ids.find((candidate) => harness.conversation().messages[candidate]?.content === WORDS)!;
+
+    const removal = Promise.resolve(harness.controller.adapter.removeRunInput!(id)).catch(
+      (error: unknown) => String(error),
+    );
+    harness.controller.markCarried([id]);
+    answer('retracted');
+
+    expect(await removal).toContain('This follow-up is being sent');
+    expect(harness.rowNamed(WORDS)).toBeDefined();
+  });
+});
+
+describe('a conversation written from before a removal', () => {
+  test('does not bring the message back', async () => {
+    const harness = createHarness({
+      retractRunInput: async () => 'retracted',
+      turns: [
+        () => {
+          throw new TypeError('offline');
+        },
+      ],
+    });
+    await harness.controller.adapter
+      .sendMessage({ role: 'user', content: WORDS }, [])
+      .catch(() => undefined);
+    const before = harness.conversation();
+    const id = before.ids.find((candidate) => before.messages[candidate]?.content === WORDS)!;
+    await harness.controller.adapter.removeRunInput!(id);
+
+    const token = harness.controller.captureHistoryToken();
+    expect(harness.controller.adoptHistory(before, token)).toBe(true);
+
+    expect(harness.rowNamed(WORDS)).toBeUndefined();
+  });
+});
+
 describe('Retry on an earlier message that never went out', () => {
   const offline = () => {
     throw new TypeError('offline');

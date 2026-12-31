@@ -2428,9 +2428,11 @@
       .map((message) => message.id);
     const position = unsent.indexOf(messageId);
     await commandActions.handleRemoveQueued(messageId);
-    if (position === -1) return;
     await tick();
     const kept = messages.find((message) => message.id === messageId);
+    // A row that comes back after its removal was sent after all, and says so.
+    if (kept === undefined) foundSentIds = new Set(foundSentIds).add(messageId);
+    if (position === -1) return;
     if (kept === undefined) {
       announcements.announce('Message removed');
       const next = unsent[position + 1];

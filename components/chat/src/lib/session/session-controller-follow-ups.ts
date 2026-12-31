@@ -138,6 +138,19 @@ export function createFollowUpQueue({
     delivery.remove(record.id);
     record.settled.resolve();
   };
+  /** Why a message cannot be removed, where it cannot: asked again after every wait. */
+  const unremovable = (id: string): Error | undefined => {
+    if (delivery.holds(id)) return new Error('This follow-up was already sent');
+    // A request that is still out may take it, and cannot be called back.
+    if (delivery.carries(id)) return new Error('This follow-up is being sent');
+    return undefined;
+  };
+  /** Drops the row of a removal, unless the message went out while the removal waited. */
+  const dropRemoved = (record: FollowUp): void => {
+    const why = unremovable(record.id);
+    if (why !== undefined) throw why;
+    drop(record);
+  };
   /** A record's state as it is now, which an `await` may have changed since it was last read. */
   const stateOf = (record: FollowUp): FollowUp['state'] => record.state;
   const markFailed = (record: FollowUp): void => {
@@ -510,16 +523,10 @@ export function createFollowUpQueue({
      * fails, leaving the row queued.
      */
     remove(messageId: string): Promise<void> {
-      // A request that is still out may take it, and cannot be called back.
-      if (delivery.carries(messageId))
-        return Promise.reject(new Error('This follow-up is being sent'));
+      const why = unremovable(messageId);
+      if (why !== undefined) return Promise.reject(why);
       const record = records.get(messageId) ?? adoptFailedTurn(messageId);
-      if (
-        record === undefined ||
-        record.state === 'delivered' ||
-        record.state === 'promoted' ||
-        delivery.holds(messageId)
-      )
+      if (record === undefined || record.state === 'delivered' || record.state === 'promoted')
         return Promise.reject(new Error('This follow-up was already sent'));
       record.removing ??= (async () => {
         try {
@@ -539,12 +546,12 @@ export function createFollowUpQueue({
               .catch(() => undefined);
             if (stateOf(record) !== 'failed') return;
             if (taken === 'delivered') markDelivered(record);
-            else drop(record);
+            else dropRemoved(record);
             return;
           }
           // A row nothing would take is held nowhere else.
           if (settled !== 'acknowledged' || !delivery.waits(record.id)) {
-            drop(record);
+            dropRemoved(record);
             return;
           }
           const answer = await options.retractRunInput?.(record.conversationId, {
@@ -558,7 +565,7 @@ export function createFollowUpQueue({
           }
           // Retracted. The run may have ended meanwhile and left it to be sent as
           // a turn of its own, which waits on this removal: it is dropped all the same.
-          if (now !== 'promoted' && now !== 'removed') drop(record);
+          if (now !== 'promoted' && now !== 'removed') dropRemoved(record);
         } finally {
           delete record.removing;
           // A retraction that failed leaves a follow-up its run did not take still

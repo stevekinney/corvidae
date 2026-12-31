@@ -243,6 +243,8 @@ export type ChatRunWiringOptions = {
   readonly onRunStarted?: () => void;
   /** A read of the thread could not read its last run's record, so how that run ended is unknown. */
   readonly onRunRecordUnread?: () => void;
+  /** Whether the person has pressed Remove on this message and it is still being asked. */
+  readonly beingRemoved?: (messageId: string) => boolean;
   /** A start is about to carry these messages: its own, and any not sent before. */
   readonly onStartCarries?: (messageIds: readonly string[]) => void;
   /** The mount took a start, so the thread holds every message of the person's it carried. */
@@ -357,6 +359,8 @@ export type ChatRunWiring = {
    * yet issued is never issued. `went` settles to whether the mount took one that was.
    */
   cutStart(): { readonly opener: string; readonly went: Promise<boolean> } | undefined;
+  /** Makes the next attach ask for the thread as a snapshot, not for what follows a cursor. */
+  forgetCursor(): void;
   /** Drops an attach that was opened and never read. */
   discardAttach(): Promise<void>;
   /**
@@ -1552,7 +1556,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
         runId: runIdFor(conversation.id, [], conversation.ids),
         messages: withAttachmentParts(
           agUiConversationAdapter.export(
-            withoutDeliveryMarks(withoutUnsentFollowUps(conversation)),
+            withoutDeliveryMarks(withoutBeingRemoved(withoutUnsentFollowUps(conversation))),
           ),
           openingTurn(conversation)?.id,
           attachments,
@@ -1581,6 +1585,14 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       messages,
       resume: [...resume.entries],
     };
+  }
+
+  /** The conversation without the messages a Remove is being asked about: no start takes them. */
+  function withoutBeingRemoved(conversation: ConversationHistory): ConversationHistory {
+    return conversation.ids.reduce(
+      (current, id) => (options.beingRemoved?.(id) ? removeMessage(current, id) : current),
+      conversation,
+    );
   }
 
   /** The run identifier a request goes under: the one an unanswered attempt of it already used. */
@@ -2005,6 +2017,9 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
         }
       })();
       return restored;
+    },
+    forgetCursor() {
+      lastAttachCursor = undefined;
     },
     cutStart() {
       const start = unansweredStart;

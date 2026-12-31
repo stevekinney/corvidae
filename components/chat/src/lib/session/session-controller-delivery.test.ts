@@ -77,4 +77,16 @@ describe('what a row says of its message', () => {
     expect(present()).toBe(false);
     expect(delivery.settleAll(before).messages[id]).toBeUndefined();
   });
+
+  test('gives a removed message its row back, as sent, when the thread holds it', () => {
+    const { delivery, id, says, history } = sent();
+    const before = history();
+    delivery.remove(id);
+    delivery.take(id);
+    expect(delivery.removed(id)).toBe(false);
+    expect(delivery.settleAll(before).messages[id]).toBeDefined();
+    delivery.remove(id);
+    expect(delivery.removed(id)).toBe(false);
+    expect(says()).toBeUndefined();
+  });
 });

@@ -20,13 +20,20 @@ type DeliveryFacts = {
    * again if its run ends without it.
    */
   accepted: boolean;
+  /** The person took it away. */
+  removed: boolean;
 };
 
-/** What a message's row says: nothing (it reads as sent), being sent, or not sent. */
-function deliveryOf(facts: DeliveryFacts): 'sending' | 'failed' | undefined {
-  const { held, carried, waiting, accepted } = facts;
+/**
+ * What a message's row says: nothing (it reads as sent), being sent, not sent, or that it has no
+ * row. The thread holding it outranks everything, the person's removal included.
+ */
+function deliveryOf(facts: DeliveryFacts): 'sending' | 'failed' | 'gone' | undefined {
+  const { held, carried, waiting, accepted, removed } = facts;
+  if (held) return undefined;
+  if (removed) return 'gone';
   // A message a turn's own request carries reads as the message that opened the turn does.
-  if (held || carried || accepted) return undefined;
+  if (carried || accepted) return undefined;
   return waiting ? 'sending' : 'failed';
 }
 
@@ -59,15 +66,16 @@ export function createDelivery(
   const settled = (conversation: ConversationHistory, id: string): ConversationHistory => {
     const row = getOwn(conversation.messages, id);
     if (row === undefined) return conversation;
-    // A turn that rewrites the conversation from before the removal does not bring it back.
-    if (removed.has(id)) return removeMessage(conversation, id);
     if (!known.has(id)) return conversation;
     const status = deliveryOf({
       held: held.has(id),
       carried: carried.has(id) || out.has(id),
       waiting: waiting.has(id),
       accepted: accepted.has(id),
+      removed: removed.has(id),
     });
+    // A turn that rewrites the conversation from before the removal does not bring it back.
+    if (status === 'gone') return removeMessage(conversation, id);
     if (row.metadata['_deliveryStatus'] === status) return conversation;
     if (status === 'sending') return markMessageDeliveryPending(conversation, id);
     if (status === 'failed') return markMessageDeliveryFailed(conversation, id);
@@ -94,6 +102,8 @@ export function createDelivery(
     waits: (id: string): boolean => waiting.has(id),
     /** Whether the host said a request carried it, and has not said it was taken. */
     unanswered: (id: string): boolean => unanswered.has(id),
+    /** Whether the person removed it, and the thread has not been seen to hold it. */
+    removed: (id: string): boolean => removed.has(id) && !held.has(id),
     /** The person took it away, and it is never sent. */
     remove(id: string): void {
       removed.add(id);

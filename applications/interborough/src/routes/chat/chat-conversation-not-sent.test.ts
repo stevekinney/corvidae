@@ -454,6 +454,147 @@ describe('Retry on a message the page cannot check', () => {
   });
 });
 
+const OTHER = 'And order 4477.';
+const codex = {
+  'bureau.agents.list': () => ({ agents: [{ ...AGENT, kind: 'file' }] }),
+  'bureau.agents.definitions.get': () =>
+    readyAgent({
+      definition: { ...readyAgent().definition!, codex: { workingDirectory: '/work' } },
+    }),
+};
+const idOf = (text: string) =>
+  [...document.querySelectorAll('article[data-message-id]')]
+    .find((row) => row.textContent?.includes(text))
+    ?.getAttribute('data-message-id') ?? undefined;
+const sendAlso = async (view: ReturnType<typeof mount>, text: string) => {
+  const box = await typeInComposer(view.container, text);
+  await fireEvent.keyDown(box, { key: 'Enter' });
+};
+const unsentIcons = (view: ReturnType<typeof mount>) =>
+  view.queryAllByRole('button', { name: 'Not sent: details' });
+
+/** A chat whose thread can be made to answer late, or not at all. */
+function flakyThread() {
+  const thread = {
+    mode: 'readable' as 'readable' | 'unreadable' | 'late',
+    stored: [] as readonly unknown[],
+    reads: [] as Array<() => void>,
+  };
+  const served = serve(TURNS, {}, lost);
+  const real = globalThis.fetch;
+  globalThis.fetch = Object.assign(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (!url.endsWith('/messages')) return real(input, init);
+      if (thread.mode === 'unreadable') throw new TypeError('Failed to fetch');
+      if (thread.mode === 'late')
+        await new Promise<void>((answer) => void thread.reads.push(answer));
+      return Response.json({ threadId: 'session-1', messages: [...TURNS, ...thread.stored] });
+    },
+    { preconnect: real.preconnect },
+  );
+  return { served, thread };
+}
+
+describe('a message the person removes', () => {
+  test('is not taken by a turn that starts while the removal is asked', async () => {
+    const { served, thread } = flakyThread();
+    const view = mount();
+    await view.findByText('Second answer');
+    await sendAlso(view, WORDS);
+    await openNotSent(view);
+    const removed = idOf(WORDS)!;
+    thread.mode = 'late';
+    await fireEvent.click(view.getByRole('button', { name: 'Remove' }));
+    await waitUntil(() => thread.reads.length === 1, { message: 'the removal asks the thread' });
+
+    await sendAlso(view, OTHER);
+    await waitUntil(() => served.runs.length === 2, { message: 'the next turn starts' });
+    expect(JSON.stringify(served.runs[1]!['messages'])).not.toContain(removed);
+
+    thread.mode = 'readable';
+    thread.reads[0]!();
+    await waitUntil(() => rows() === 0, { message: 'the row is gone' });
+  });
+
+  test('comes back in its place when the thread turns out to hold it', async () => {
+    const { thread } = flakyThread();
+    const view = mount();
+    await view.findByText('Second answer');
+    await sendAlso(view, WORDS);
+    await openNotSent(view);
+    const removed = idOf(WORDS)!;
+    thread.mode = 'unreadable';
+    await fireEvent.click(view.getByRole('button', { name: 'Remove' }));
+    await waitUntil(() => rows() === 0, { message: 'the row is gone' });
+
+    await sendAlso(view, OTHER);
+    await waitUntil(() => unsentIcons(view).length === 1, { message: 'the next one is lost' });
+    thread.mode = 'readable';
+    thread.stored = [
+      { id: removed, role: 'user', content: WORDS },
+      { id: 'a9', role: 'assistant', content: 'Order 4476 has shipped.' },
+    ];
+    await fireEvent.click(unsentIcons(view)[0]!);
+    await fireEvent.click(await view.findByRole('button', { name: 'Retry' }));
+
+    await view.findByText('Already sent');
+    expect(rows()).toBe(1);
+    expect(idOf(WORDS)).toBe(removed);
+    expect(page().indexOf(WORDS)).toBeLessThan(page().indexOf('Order 4476 has shipped.'));
+  });
+});
+
+describe('a Codex turn stopped before its start is answered', () => {
+  test('does not say its message was sent while the agent worked', async () => {
+    const start = liveRun();
+    const served = serve(TURNS, codex, () => start.response);
+    const view = mount();
+    await view.findByText('Second answer');
+    await sendAlso(view, WORDS);
+    await waitUntil(() => served.runs.length === 1, { message: 'the start goes out' });
+
+    await fireEvent.click(await view.findByRole('button', { name: /stop/i }));
+    start.write(started);
+
+    await waitUntil(() => view.queryByRole('button', { name: /stop/i }) === null, {
+      message: 'the turn is stopped',
+    });
+    await waitUntil(() => unsentIcons(view).length === 0, { message: 'the start is taken' });
+    expect(rows()).toBe(1);
+    expect(seen()).not.toContain('was working');
+  });
+});
+
+describe('why a row was not sent again', () => {
+  test('is said of the row that was retried, and announced', async () => {
+    const { thread } = flakyThread();
+    const view = mount();
+    await view.findByText('Second answer');
+    await sendAlso(view, WORDS);
+    await waitUntil(() => unsentIcons(view).length === 1, { message: 'the first is lost' });
+    await sendAlso(view, OTHER);
+    await waitUntil(() => unsentIcons(view).length === 2, { message: 'the second is lost' });
+    const summaries = () =>
+      [...document.querySelectorAll('.chat-message-not-sent-summary [role="status"]')].map(
+        (element) => element.textContent?.trim(),
+      );
+
+    await fireEvent.click(unsentIcons(view)[0]!);
+    thread.mode = 'unreadable';
+    await fireEvent.click(await view.findByRole('button', { name: 'Retry' }));
+    await waitUntil(() => summaries().includes(CHAT_COPY.notSent.unchecked), {
+      message: 'the row says why',
+    });
+
+    await fireEvent.click(unsentIcons(view)[1]!);
+    await waitUntil(() => summaries().includes(CHAT_COPY.notSent.online), {
+      message: 'the other row says nothing of a check it never had',
+    });
+    expect(summaries()).toEqual([CHAT_COPY.notSent.unchecked, CHAT_COPY.notSent.online]);
+  });
+});
+
 describe('two messages that did not go out', () => {
   test('lets the first be retried, and it moves after the second', async () => {
     let online = false;

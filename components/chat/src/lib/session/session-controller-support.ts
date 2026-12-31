@@ -371,8 +371,11 @@ export type ChatSessionController = {
    * was still on its way reads as not sent.
    */
   abandonWaiting: (messageIds: Iterable<string>) => void;
-  /** Whether a turn that is starting now has these words with it. */
-  isCarried: (messageId: string) => boolean;
+  /**
+   * Whether the person removed this message and the thread has not been seen to hold it. A host
+   * that reads the thread names such a message in `markTaken` when the thread has it after all.
+   */
+  isRemoved: (messageId: string) => boolean;
   /**
    * `conversation` with each row's delivery status saying what the session knows of the message.
    * A host that writes the conversation itself passes it through here.

@@ -286,7 +286,7 @@ function random(seed: number) {
 }
 
 /** Plays the orders `seed` draws, or the steps of `script`, each written `name ~turns`. */
-async function play(seed: number, script?: readonly string[]) {
+async function play(seed: number, script?: readonly string[], drawn = 24) {
   const next = random(seed);
   const bureau = new Bureau();
   const steps: string[] = [];
@@ -502,7 +502,7 @@ async function play(seed: number, script?: readonly string[]) {
     receipt.answer(accepted && how === 'accepted');
   };
 
-  for (let count = 0; count < (script?.length ?? 24); count += 1) {
+  for (let count = 0; count < (script?.length ?? drawn); count += 1) {
     const choices: [string, () => unknown][] = [];
     const followUps = sent.filter((sentText) => Number(sentText.slice(4)) < 5);
     if (
@@ -691,7 +691,7 @@ async function play(seed: number, script?: readonly string[]) {
   const refusalAtRest = page.failure === REFUSAL;
   // Read before the settle, whose reconnect clears whatever the page was saying.
   const failureAtRest = page.failure;
-  const uncheckedAtRest = page.uncheckedRetry;
+  const uncheckedAtRest = page.uncheckedRetries.size > 0;
 
   const threadAtRest = bureau.rows.map((row) => String(row['content']));
   const joinsAtRest = bureau.joins;
@@ -728,7 +728,8 @@ async function play(seed: number, script?: readonly string[]) {
     readsOutAtRest,
     broken,
     sent: ['Start', ...sent]
-      .filter((text) => !removed.has(text))
+      // A message the thread holds is on the page, whether or not the person removed it.
+      .filter((text) => !removed.has(text) || inThread.includes(text))
       .map((text) => {
         const shown = onPage.filter((message) => message.content === text);
         return {
@@ -1180,6 +1181,25 @@ describe('messages sent during a run, in random orders with faults', () => {
   // A drawn order kept by its seed: the refusal needs two Retries on reads taken at different times.
   test('tell no refusal of a Retry sent on a read the thread has moved past', async () => {
     expect(wrongIn(await play(31654))).toBeUndefined();
+  });
+
+  // Seeds 70437, 73603 and 84868 of the drawn test, cut down to the two ways into a removed
+  // message the thread holds, which was hidden.
+  test.each([
+    [
+      'a start sent while a Remove is asked leaves the row behind',
+      'send ~3, offline msg-0 ~5, finished ~5, hold reads ~0, remove msg-0 ~1, hold starts ~0, next ~3, answer read ~5, answer start ~5',
+    ],
+    [
+      'a row removed offline after a lost start comes back with a snapshot',
+      'error ~5, lose starts ~0, next ~5, hold reads ~0, remove msg-9 ~1, fail read ~5, rejoin by snapshot ~8, answer read ~5',
+    ],
+    [
+      'a row removed offline after a lost start comes back with a rejoin',
+      'error ~5, lose starts ~0, next ~5, hold reads ~0, remove msg-9 ~1, fail read ~5, rejoin by replay ~8, answer read ~5',
+    ],
+  ])('keep what the thread holds: %s', async (_name, script) => {
+    expect(wrongIn(await play(1, script.split(', ')))).toBeUndefined();
   });
 
   test('leave a row Retry could not check, and say so', async () => {
