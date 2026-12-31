@@ -500,7 +500,7 @@ A JSON route answers 200 with `status: 'ok'`, or 400 with `error`. A form route 
 - `expired`: the invite expired, or the attempt took over five minutes, was already used, or began in another browser.
 - `passkey-failed`: the passkey didn't verify, or was removed. On Postgres it also covers a database too busy to finish, so ask the person to try again or to choose another way.
 - `wait`: another request is using the recovery code, or Postgres was too busy to finish. The code may still be good, so ask the person to try again in a minute, and never tell them that it is wrong. A code that was replaced while it was in use, or whose person was deleted, answers this once, too. The next try says `invalid-code`.
-- `recent-sign-in-required`: adding, removing and making a recovery code need a sign-in in the last ten minutes. Send the person through `/passkey/verify` with the `purpose` `confirm`. An addition answers this, too, when the session ended before it was done.
+- `recent-sign-in-required`: adding, removing and making a recovery code need a sign-in in the last ten minutes. Send the person through `/passkey/verify` with the `purpose` `confirm`. An addition and a new recovery code answer this, too, when the session ended before they were done.
 - `last-way-in`: nothing else would let the person in.
 - `refused`: the request was malformed, or `startSession` refused.
 
@@ -523,7 +523,9 @@ for (const { id, name, lastUsedAt } of await service.listPasskeys(session.person
 
 Show the person their `recoveryCode` when they join, because nothing returns it again. When the person joined but no session could be started, the answer carries the code with `signedIn: false`.
 
-A recovery code signs a person in once. It is held while the session starts, marked used once it has, and given back when it didn't. If the process stops in between, the code works again after a minute. `makeRecoveryCode` replaces it and `recoveryCodeStatus` says when it was made and used.
+A recovery code signs a person in once. It is held while the session starts, marked used once it has, and given back when it didn't. If the process stops in between, the code works again after a minute. `recoveryCodeStatus` says when it was made and used.
+
+`makeRecoveryCode(session)` replaces the code. It takes the session as `sessions.lookup` returned it, and only a session that hasn't ended gets a code. One that ended before the call leaves the old code as it is. When the session ends during the call, the new code is deleted and the old one is gone too, so the person has no recovery code until they sign in and make one. After a rejection or a `wait` the old code may be gone as well, and nobody was given the new one, so the person makes another.
 
 `startSession` decides who gets a session, for all four ways of proving oneself. An application that deletes people needs one that refuses them, as both examples show: check first, then call `startVerifiedSession(sessions)`. Only an application that never deletes anyone can leave it out.
 
@@ -539,7 +541,7 @@ Run `purge()` now and then to clear out attempts that nobody finished.
 4. `sessions.endAll(personId)` again ends a session that started since the first time.
 5. `deleteAll(personId)` again deletes a passkey that such a session added.
 
-If a step fails, run all of them again. `deleteAll` can fail with "changed too often at once" when the person sends many requests. A request that was still on its way can leave a row behind even then, most often a recovery code. It lets nobody in: the refusal in `startSession` is what keeps the person out. Calling `deleteAll` once more later deletes the row.
+If a step fails, run all of them again. `deleteAll` can fail with "changed too often at once" when the person sends many requests. A request that was still on its way can leave a row behind even then. It lets nobody in: the refusal in `startSession` is what keeps the person out. Calling `deleteAll` once more later deletes the row.
 
 ### Ways in
 

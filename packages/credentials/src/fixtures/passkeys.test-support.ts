@@ -68,6 +68,8 @@ const COLUMNS = {
 const JOIN = /INSERT INTO credentials_passkeys/;
 const CLAIM = /SET claimed_at = (?:\?|\$1)\s/;
 const SPEND = /SET used_at = \S+ WHERE code_hash = \S+ AND claimed_at/;
+const MAKE = /INSERT INTO credentials_recovery_codes/;
+const TAKE_BACK = /DELETE FROM credentials_recovery_codes/;
 
 const refusing: StartSession = async () => ({ refused: 'refused' });
 
@@ -108,8 +110,13 @@ export function describePasskeyContract(
       `SELECT person_id FROM credentials_passkeys WHERE credential_id = '${passkey.id}'`,
     );
     const personId = row!['person_id'] as string;
-    /** What the application holds for the person after they sign in now. */
-    const session = () => ({ personId, proofs: [{ method: 'passkey', at: world.clock.time }] });
+    const [started] = await world.sessions.list(personId);
+    /** What the application holds for the person after they prove themselves now. */
+    const session = () => ({
+      personId,
+      id: started!.id,
+      proofs: [{ method: 'passkey', at: world.clock.time }],
+    });
     return {
       browser,
       passkey,
@@ -704,6 +711,109 @@ export function describePasskeyContract(
       expect(third).toMatchObject({ status: 'ok' });
     });
 
+    describe('a new code belongs to a session that is still there', () => {
+      const ended = { error: 'recent-sign-in-required' } as const;
+      const WORKS = '/home';
+      const UNKNOWN = '/home?error=invalid-code';
+      const recover = (world: World, code: string) =>
+        partOf(world.browser().recover(code), 'location');
+      /** Someone whose sessions all end right after their new code is stored. */
+      const endedMeanwhile = async () => {
+        const world = await start();
+        const person = await member(world);
+        world.faults.batched = async (sql) => {
+          if (!MAKE.test(sql)) return;
+          world.faults.batched = undefined;
+          await world.sessions.endAll(person.personId);
+        };
+        const status = () => world.service.recoveryCodeStatus(person.personId);
+        return { world, ...person, status };
+      };
+
+      test('a session that ended before the call gets no code, and the old one still works', async () => {
+        const world = await start();
+        const { browser, personId, recoveryCode } = await member(world);
+        const cookie = `__Host-app=${browser.jar.get('__Host-app')}`;
+        const found = await world.sessions.lookup(new Request(ORIGIN, { headers: { cookie } }));
+        await world.sessions.endAll(personId);
+        expect(await world.service.makeRecoveryCode(found!.session)).toEqual(ended);
+        expect(await recover(world, recoveryCode)).toBe(WORKS);
+      });
+
+      test('another session of the person does not stand in for one that ended', async () => {
+        const world = await start();
+        const { passkey, personId, session, recoveryCode } = await member(world);
+        const { id } = session();
+        expect(await partOf(world.browser().signIn(passkey), 'status')).toBe(200);
+        await world.sessions.end(personId, id);
+        expect(await world.sessions.list(personId)).toHaveLength(1);
+        expect(await world.service.makeRecoveryCode(session())).toEqual(ended);
+        expect(await recover(world, recoveryCode)).toBe(WORKS);
+      });
+
+      test('when it ends while the code is stored, the person has no code', async () => {
+        const { world, session, recoveryCode, status } = await endedMeanwhile();
+        expect(await world.service.makeRecoveryCode(session())).toEqual(ended);
+        expect(await status()).toBeNull();
+        expect(await recover(world, recoveryCode)).toBe(UNKNOWN);
+      });
+
+      test('a code made by a later session stays', async () => {
+        const { world, personId, passkey, session } = await endedMeanwhile();
+        let later: unknown;
+        world.faults.batch = async (sql) => {
+          if (!TAKE_BACK.test(sql)) return;
+          world.faults.batch = undefined;
+          expect(await partOf(world.browser().signIn(passkey), 'status')).toBe(200);
+          const [current] = await world.sessions.list(personId);
+          later = await world.service.makeRecoveryCode({ ...session(), id: current!.id });
+        };
+        expect(await world.service.makeRecoveryCode(session())).toEqual(ended);
+        expect(later).toMatchObject({ status: 'ok' });
+        expect(await recover(world, (later as { recoveryCode: string }).recoveryCode)).toBe(WORKS);
+      });
+
+      test('when the code cannot be taken back, the caller gets no code either', async () => {
+        for (const [error, outcome] of [
+          [new Error('stopped'), 'stopped'],
+          [conflict(), { error: 'wait' }],
+        ] as const) {
+          const { world, session, recoveryCode, status } = await endedMeanwhile();
+          world.faults.batch = failing(TAKE_BACK, 1, error);
+          const answer = await world.service
+            .makeRecoveryCode(session())
+            .catch((thrown: unknown) => (thrown as Error).message);
+          expect(answer).toEqual(outcome);
+          // The row is left, under the hash of a code nobody was given.
+          expect(await status()).not.toBeNull();
+          expect(await recover(world, recoveryCode)).toBe(UNKNOWN);
+        }
+      });
+
+      test('when nobody can say whether the session is there, the caller gets no code', async () => {
+        const world = await start();
+        const { session, recoveryCode } = await member(world);
+        world.faults.batched = (sql) => {
+          if (!MAKE.test(sql)) return;
+          world.faults.batched = undefined;
+          world.sessions.list = async () => Promise.reject(new Error('no session store'));
+        };
+        const failure = await failureOf(world.service.makeRecoveryCode(session()));
+        expect(failure).toHaveProperty('message', 'no session store');
+        expect(await recover(world, recoveryCode)).toBe(UNKNOWN);
+      });
+
+      test('what the caller does to its session afterwards changes nothing', async () => {
+        const world = await start();
+        const { session } = await member(world);
+        const proven = session();
+        const making = world.service.makeRecoveryCode(proven);
+        proven.id = 'another session';
+        proven.personId = 'someone else';
+        expect(await making).toMatchObject({ status: 'ok' });
+      });
+    });
+
     test('AC8: a code still works after startSession throws, and after it refuses', async () => {
       const answers: (() => ReturnType<StartSession>)[] = [
         async () => Promise.reject(new Error('no session store')),
@@ -920,8 +1030,7 @@ export function describePasskeyContract(
       );
       const cookie = `${COOKIE.name}=${browser.jar.get(COOKIE.name)}`;
       const request = new Request(ORIGIN, { method: 'POST', headers: { cookie } });
-      const [current] = await world.sessions.list(personId);
-      const proven = { ...session(), id: current!.id };
+      const proven = session();
       expect(await world.service.addPasskey(proven, request, { id: 1 })).toEqual({
         error: 'refused',
       });
@@ -1465,8 +1574,7 @@ export function describePasskeyContract(
               // The last step directly after the third, or after the answer.
               for (const last of new Set([third, count])) await run([first, second, third, last]);
         expect(stayed).toEqual([]);
-        // A new code can outlive the deletion as a row, but it was just shown to let nobody in.
-        if (request !== 'make a recovery code') expect(await left()).toEqual([]);
+        expect(await left()).toEqual([]);
       });
 
     test('a passkey added by a session that slipped into a deletion lets nobody in', async () => {
