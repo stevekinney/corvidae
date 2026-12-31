@@ -11,8 +11,6 @@ export {
   installationEnvironment,
   workloadOfRun,
   type EligibilityStateStore,
-  type HostEligibility,
-  type HostWorkload,
-  type SafeExplanation,
 } from './host-eligibility.ts';
 export { keepsLocalCredential } from './local-credential.ts';
+export type { HostEligibility, HostWorkload, SafeExplanation } from './port.ts';

@@ -24,13 +24,11 @@ import { callBound } from './host-eligibility.test-support.ts';
 import {
   createCredentialEligibilityStore,
   createHostEligibility,
-  type HostEligibility,
-  type HostWorkload,
   installationEnvironment,
   NewerEligibilityRecordError,
-  type SafeExplanation,
   workloadOfRun,
 } from './host-eligibility.ts';
+import type { HostEligibility, HostWorkload, SafeExplanation } from './port.ts';
 
 /** A credential store whose writes are conditioned on a revision, like the host's. */
 function memoryStore(): CredentialStore & { readonly values: Map<string, unknown> } {
