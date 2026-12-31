@@ -140,7 +140,9 @@ export type ResumeBureau = {
   readonly internals: Pick<
     BureauInternals,
     'approvals' | 'kv' | 'reviewPolicy' | 'runStarter' | 'taskRegistry'
-  >;
+  > & {
+    readonly taskContinuations?: Pick<BureauInternals['taskContinuations'], 'runAfter'> | undefined;
+  };
 } & Pick<Bureau, 'displayClock'>;
 
 export type ResumeContext = {
@@ -969,18 +971,28 @@ export function createResume(context: ResumeContext) {
    * the decided run's, the one `bureau.reviews.resolve` continues under too, so asking twice, or a
    * decision made in Reviews racing this resume, starts one. It starts from the conversation as it
    * stands, so it is refused while that conversation still shows any call this resume answered as
-   * waiting on approval: the run would be asked the same question again.
+   * waiting on approval: the run would be asked the same question again. The run of an A2A task is
+   * continued by the Bureau itself, as that task, so this follows the run it starts.
    */
   async function continuationRun(
     request: ResumeRequest,
     reviews: ReadonlyMap<string, PendingReview>,
   ): Promise<string> {
     const approvals = [...reviews.values()].filter((review) => review.kind === 'tool-approval');
+    const decidedRunId = approvals[0]!.runId;
+    const { taskRegistry, taskContinuations } = bureau.internals;
+    const decidedRun = await taskRegistry.record(decidedRunId);
+    const a2aTask = decidedRun?.a2aTask;
+    if (a2aTask !== undefined && taskContinuations !== undefined) {
+      const next = await taskContinuations.runAfter(request.threadId, a2aTask, decidedRunId);
+      if (next === undefined) throw new Error('The run that continues the task has not started.');
+      return next;
+    }
     // A tool approval is the owner's alone, so the session is the caller's own.
-    const startedBy = await bureau.internals.runStarter(approvals[0]!.runId);
+    const startedBy = await bureau.internals.runStarter(decidedRunId);
     return startChatContinuation(bureau, {
       sessionId: request.threadId,
-      runId: approvals[0]!.runId,
+      runId: decidedRunId,
       agentName: request.agentName,
       owner: request.owner,
       startedBy,

@@ -97,7 +97,9 @@ import type { BureauContexts } from '../bureau-types/contexts.ts';
 import type { BureauReviews } from '../bureau-types/reviews.ts';
 import type { BureauTasks } from '../bureau-types/tasks.ts';
 import { A2UI_EXTENSION_URI, supportedCatalogIdsOf } from '../a2ui/catalogs.ts';
+import { A2A_CALL_AUDIT_TYPE, type A2ACallerNames } from '../a2a-caller-names.ts';
 import type { HeldTasks } from './a2a-caller-view.ts';
+import type { ContinuedTasks } from './a2a-continued-tasks.ts';
 import { surfaceActionOf } from './a2a-surface-actions.ts';
 import { declaredExtensionsOf } from './a2a-agent-card.ts';
 import {
@@ -121,7 +123,7 @@ import {
   isTerminal,
   type ProjectionShape,
 } from './a2a-task-projection.ts';
-import { weftTaskStartOf } from '../tasks/engine-tasks.ts';
+import { type WeftTaskStart, weftTaskStartOf } from '../tasks/engine-tasks.ts';
 import { type TasksRespondInput, tasksRespondInput } from '../tasks/respond-to-task.ts';
 import {
   COMMAND_RECEIPTS_EXTENSION_URI,
@@ -180,9 +182,6 @@ export const CALLER_NAME_METADATA_KEY = 'callerName';
 /** The longest `callerName` an `a2a.call` record keeps; a longer one is cut. */
 const CALLER_NAME_MAXIMUM_LENGTH = 100;
 
-/** The audit record type of one call that started a task over A2A (COR-2009). */
-export const A2A_CALL_AUDIT_TYPE = 'a2a.call';
-
 /**
  * The name a starting message's caller gave itself under {@link CALLER_NAME_METADATA_KEY}, trimmed
  * and cut to {@link CALLER_NAME_MAXIMUM_LENGTH} characters, or `undefined` when it gave none.
@@ -233,9 +232,11 @@ export type A2ASendClaim = {
    */
   readonly inbound?: InboundProjection | undefined;
   /**
-   * For an A2UI surface action: the answer it was admitted as, derived once before the claim. A
-   * retry of a claim left pending replays it instead of reading the action against the task's
-   * live state, which the answer has already moved past.
+   * For an answer: what it was admitted as, with the run whose question it answers as its task,
+   * derived once before the claim. A retry of a claim left pending replays it instead of reading
+   * the message against the task's live state, which the answer has already moved past: a task
+   * whose agent went on may be asking another question by then. A claim without it is of a task's
+   * first run.
    */
   readonly answer?: TasksRespondInput | undefined;
 };
@@ -308,6 +309,8 @@ export type A2ABureau = Pick<
 > & {
   /** Present when the caller does not see its tasks' approvals (`forA2ACallers`). */
   readonly heldTasks?: HeldTasks | undefined;
+  /** Present for a Bureau that continues a task with another run after an approval. */
+  readonly continuedTasks?: ContinuedTasks | undefined;
   readonly tasks: SaysHowRunsBegin<
     Pick<BureauTasks, 'detail' | 'receipt' | 'events' | 'subscribeEvents' | 'start'>,
     'start'
@@ -332,6 +335,8 @@ export type A2ABureau = Pick<
       | 'recordAdmission'
       | 'recordSettled'
     >;
+    /** The names callers gave themselves, for whoever approves their calls. */
+    readonly a2aCallerNames?: Pick<A2ACallerNames, 'hold'>;
   };
 };
 
@@ -751,6 +756,13 @@ type ContinuationCommand =
   | { readonly path: 'answer'; readonly input: TasksRespondInput }
   | { readonly path: 'input'; readonly mode: 'queue' | 'steer'; readonly text: string };
 
+/** What a message to an existing task does to it, with no command when it stands for nothing. */
+interface Continuation {
+  readonly continued: TaskView;
+  readonly path: ContinuationCommand['path'];
+  readonly command: ContinuationCommand | undefined;
+}
+
 /**
  * The one place a continuation is validated: a malformed answer or input is refused here, before
  * the ledger is touched, so no handler downstream re-checks it.
@@ -966,6 +978,7 @@ export function createBureauA2ARequestHandler(
     context: ServerCallContext | undefined,
     cursor: string,
     held = false,
+    endedAs?: string,
   ): Promise<TaskPushNotificationConfig> {
     const { delivery, checkpoints, projector, ready } = requirePush();
     // Recovery settles every pending checkpoint it finds, so an install starts after it: a
@@ -980,6 +993,7 @@ export function createBureauA2ARequestHandler(
           context: context as ServerCallContext,
           caller: callerOf(context),
           cursor,
+          endedAs,
         },
       );
     return held ? install() : projector.fence(taskId, install);
@@ -1221,13 +1235,15 @@ export function createBureauA2ARequestHandler(
       resuming && (await holdsRun(message, owner, version))
         ? textOf(message)
         : await checkNewTask(message, owner);
+    const callerName = callerNameOf(message);
+    let releaseName: (() => void) | undefined;
     let run;
     try {
       // A message of text alone starts the task as a string; one with files appends a row whose id
       // follows from the `messageId`, so an exact retry appends the same row.
       // A2A is Weft's alone (COR-3188): a context the execution engine holds is not continued
       // there, and the task starts on Weft as it did before `bureau.tasks.start` routed it.
-      const start = weftTaskStartOf(bureau.tasks) ?? bureau.tasks.start;
+      const start: WeftTaskStart = weftTaskStartOf(bureau.tasks) ?? bureau.tasks.start;
       run = await start(
         agentName,
         inbound.content === undefined
@@ -1254,8 +1270,18 @@ export function createBureauA2ARequestHandler(
           ...(message.contextId === '' ? {} : { contextId: message.contextId }),
           commandId: `a2a:${version}:${message.messageId}`,
         },
+        {
+          // The run is the task's first: one that continues it is saved under this run's id.
+          a2aTask: (runId) => {
+            if (callerName !== undefined) {
+              releaseName = bureau.internals.a2aCallerNames?.hold(runId, callerName);
+            }
+            return runId;
+          },
+        },
       );
     } catch (error) {
+      releaseName?.();
       if (error instanceof BureauLedgerConflictError) {
         throw invalid(
           `messageId '${message.messageId}' was already used with a different payload.`,
@@ -1271,16 +1297,20 @@ export function createBureauA2ARequestHandler(
       throw error;
     }
     onEffect();
-    const admitted = await bureau.internals.taskRegistry.record(run.id);
-    await records.create({
-      recordVersion: 1,
-      taskId: run.id,
-      contextId: run.contextId,
-      incarnation: admitted?.incarnation ?? '',
-      history: [historyEntryOf(inbound.history, run.id, run.contextId)],
-      replyRecorded: false,
-    });
-    await recordCall(message, owner, run.id);
+    try {
+      const admitted = await bureau.internals.taskRegistry.record(run.id);
+      await records.create({
+        recordVersion: 1,
+        taskId: run.id,
+        contextId: run.contextId,
+        incarnation: admitted?.incarnation ?? '',
+        history: [historyEntryOf(inbound.history, run.id, run.contextId)],
+        replyRecorded: false,
+      });
+      await recordCall(callerName, owner, run.id);
+    } finally {
+      releaseName?.();
+    }
     recordReplyWhenSettled(run.id);
     return run.id;
   }
@@ -1291,8 +1321,11 @@ export function createBureauA2ARequestHandler(
    * and the task. Keyed by the task, so a retry that reaches here again records the call once. The
    * call is answered whether or not the record is written: a failure is the trail's to report.
    */
-  async function recordCall(message: Message, owner: Owner, taskId: string): Promise<void> {
-    const callerName = callerNameOf(message);
+  async function recordCall(
+    callerName: string | undefined,
+    owner: Owner,
+    taskId: string,
+  ): Promise<void> {
     await bureau.internals.auditTrail
       ?.record({
         runId: taskId,
@@ -1407,9 +1440,13 @@ export function createBureauA2ARequestHandler(
     }
     // A tool approval holds the run itself, so no input would reach it until someone decides. A
     // child run's approval holds only the child: the task goes on taking messages.
-    if (view.status === 'working' && bureau.heldTasks !== undefined) {
-      const task = await bureau.heldTasks.view(view.id);
-      if (task?.openWaits.some((wait) => wait.kind === 'tool-approval') === true) {
+    // Nor would it between the approval and the run that goes on after it.
+    if (view.status === 'working') {
+      const task = await bureau.heldTasks?.view(view.id);
+      if (
+        task?.openWaits.some((wait) => wait.kind === 'tool-approval') === true ||
+        (await bureau.continuedTasks?.isBetweenRuns(view.id)) === true
+      ) {
         throw new UnsupportedOperationError(
           `Task '${view.id}' is still working and takes no message yet. A message without a taskId starts another task.`,
         );
@@ -1766,6 +1803,49 @@ export function createBureauA2ARequestHandler(
     return result;
   }
 
+  /**
+   * What a message to an existing task does to it: the task, the path it is admitted on and the
+   * command it stands for, which names the run an answer is for. A pending claim keeps its path and
+   * its answer. An expired command stands for nothing.
+   */
+  async function continuationOf(
+    message: Message,
+    owner: Owner,
+    activated: ReadonlySet<string>,
+    pending: A2ASendClaim | undefined,
+    expired: boolean,
+  ): Promise<Continuation> {
+    // Which run an answer is for is read before the question it answers, so an answer never names a
+    // run that asked later than the one it was checked against.
+    const answeredRun =
+      pending === undefined ? await bureau.continuedTasks?.runOf(message.taskId) : undefined;
+    const continued =
+      pending === undefined
+        ? await checkContinuation(message, owner)
+        : await ownTask(message.taskId, owner);
+    const path = pending?.path ?? (continued.status === 'input-required' ? 'answer' : 'input');
+    // COR-1920: a message to a task while a question that asks for a secret is open is judged
+    // here, before a surface admits an action, the send ledger digests the message, or the task's
+    // history records it.
+    await refuseSecretAnswer(bureau, continued, message);
+    // An A2UI action on one of the task's surfaces is admitted by the surface store first; the
+    // answer it stands for then travels the same path as any other answer.
+    const answerOwed =
+      path === 'answer'
+        ? await answerOwedOf(pending?.answer, expired, () =>
+            surfaceAnswerOf({ bureau, message, view: continued, activated }),
+          )
+        : undefined;
+    if (answerOwed === undefined && expired) return { continued, path, command: undefined };
+    const command: ContinuationCommand =
+      answerOwed === undefined
+        ? parseContinuation(message, path, continued, await formsOf(bureau, continued), inputModes)
+        : { path: 'answer', input: answerOwed };
+    if (command.path !== 'answer' || answeredRun === undefined) return { continued, path, command };
+    const input = { ...command.input, taskId: answeredRun };
+    return { continued, path, command: { path: 'answer', input } };
+  }
+
   async function admitUnfenced(
     params: SendMessageRequest,
     context: ServerCallContext | undefined,
@@ -1877,39 +1957,9 @@ export function createBureauA2ARequestHandler(
         `This agent answers only in ${answers.join(', ')}, which acceptedOutputModes excludes.`,
       );
     }
-    const continued = !continuing
-      ? undefined
-      : pending === undefined
-        ? await checkContinuation(message, owner)
-        : await ownTask(message.taskId, owner);
-    const path: 'answer' | 'input' | undefined =
-      continued === undefined
-        ? undefined
-        : (pending?.path ?? (continued.status === 'input-required' ? 'answer' : 'input'));
-    // COR-1920: a message to a task while a question that asks for a secret is open is judged
-    // here, before a surface admits an action, the send ledger digests the message, or the task's
-    // history records it.
-    await refuseSecretAnswer(bureau, continued, message);
-    // An A2UI action on one of the task's surfaces is admitted by the surface store first; the
-    // answer it stands for then travels the same path as any other answer.
-    const answerOwed =
-      continued === undefined || path !== 'answer'
-        ? undefined
-        : await answerOwedOf(pending?.answer, expiredBeforeAdmission, () =>
-            surfaceAnswerOf({ bureau, message, view: continued, activated }),
-          );
-    const command: ContinuationCommand | undefined =
-      answerOwed !== undefined
-        ? { path: 'answer', input: answerOwed }
-        : continued === undefined || path === undefined || expiredBeforeAdmission
-          ? undefined
-          : parseContinuation(
-              message,
-              path,
-              continued,
-              await formsOf(bureau, continued),
-              inputModes,
-            );
+    const { continued, path, command }: Partial<Continuation> = continuing
+      ? await continuationOf(message, owner, activated, pending, expiredBeforeAdmission)
+      : {};
     // The message's parts, read and authorized before anything is admitted. An answer to a wait
     // reads no file, so only a new task and input to a working task plan any.
     const inboundContextOfCaller = inboundContext(user.principal, owner);
@@ -1977,7 +2027,7 @@ export function createBureauA2ARequestHandler(
         ...(owed === undefined ? {} : owed),
         ...(mine.length === 0 ? {} : { assets: mine }),
         ...(projection === undefined ? {} : { inbound: projection }),
-        ...(answerOwed === undefined ? {} : { answer: answerOwed }),
+        ...(command?.path === 'answer' ? { answer: command.input } : {}),
       });
     } catch (error) {
       if (error instanceof BureauLedgerConflictError) {
@@ -2079,7 +2129,10 @@ export function createBureauA2ARequestHandler(
           owner,
           user.principal,
           request.deadline,
-          command as ContinuationCommand,
+          // Another attempt's claim, when it won, says what this message answers.
+          claimed.entry.claim.answer === undefined
+            ? (command as ContinuationCommand)
+            : { path: 'answer', input: claimed.entry.claim.answer },
           markEffected,
           inbound,
         );
@@ -2401,6 +2454,12 @@ export function createBureauA2ARequestHandler(
       // Under the task's fence, with the cursor read before the configuration exists so an event
       // that lands meanwhile reaches it.
       return projector.fence(view.id, async () => {
+        // Read ahead of the cursor, as an end no event says has no cursor to be after.
+        const { status } = await ownTask(params.taskId, ownerOf(context));
+        const endedAs =
+          isTerminal(status) && (await bureau.continuedTasks?.endsWithoutEvent(view.id)) === true
+            ? status
+            : undefined;
         const cursor = (await projector.tailOf(view.id)) ?? '-1';
         // An opted-out agent's tombstone keeps its tasks readable and their webhooks flowing, but
         // starts no new delivery for a task that has ended (COR-1669). The task is read again
@@ -2428,7 +2487,7 @@ export function createBureauA2ARequestHandler(
             );
           }
         }
-        return installPush(view.id, params, context, cursor, true);
+        return installPush(view.id, params, context, cursor, true, endedAs);
       });
     },
 

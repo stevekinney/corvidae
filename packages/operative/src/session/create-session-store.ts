@@ -1305,7 +1305,8 @@ export function createSessionStore(
             matchesArchivedFilter(s.metadata, listOptions?.archived) &&
             (listOptions?.titleContains === undefined ||
               (s.title !== null &&
-                s.title.toLowerCase().includes(listOptions.titleContains.toLowerCase()))),
+                s.title.toLowerCase().includes(listOptions.titleContains.toLowerCase()))) &&
+            (listOptions?.matches === undefined || listOptions.matches(s)),
         );
 
         // Sort

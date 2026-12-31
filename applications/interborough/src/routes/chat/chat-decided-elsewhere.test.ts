@@ -4,7 +4,7 @@
  * who decided, where and when, with no Deny or Approve left; the rail row says the same in its own
  * words; and a polite live region announces it once. A decision made in this chat is not "elsewhere".
  */
-import { cleanup, render, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
 import { taskFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
@@ -93,7 +93,10 @@ const APPROVED = {
   asked: 'Refund order 4471 for $42.00',
 };
 
-function serve(thread: () => readonly unknown[] | undefined) {
+function serve(
+  thread: () => readonly unknown[] | undefined,
+  review: Partial<ReturnType<typeof toolApprovalFixture>> = {},
+) {
   const served = bureau(
     {
       'bureau.contexts.get': () => CONTEXT,
@@ -104,6 +107,7 @@ function serve(thread: () => readonly unknown[] | undefined) {
                 toolApprovalFixture({
                   sessionId: 'session-1',
                   approval: { ...toolApprovalFixture().approval, callId: 'call-refund' },
+                  ...review,
                 }),
               ]
             : [],
@@ -218,6 +222,47 @@ describe('an approval decided on another page', () => {
     );
     expect(result?.closest('[hidden]')).toBeNull();
   });
+
+  for (const [whose, caller, field, noteWithheld, denied] of [
+    [
+      'a remote agent’s task, whose agent isn’t given it',
+      { task: true },
+      'Saved for you, not the agent. It continues either way.',
+      { noteWithheld: true },
+      'The agent wasn’t given this note.',
+    ],
+    [
+      'the person’s own chat, whose agent reads it',
+      undefined,
+      'Saved with your decision. If you deny, the agent reads it as the reason.',
+      {},
+      'Sent to the agent as the reason.',
+    ],
+  ] as const) {
+    test(`says where the note goes on an approval of ${whose}`, async () => {
+      let decided: readonly unknown[] | undefined;
+      serve(() => decided, caller === undefined ? {} : { caller });
+      landAt('/chats/session-1');
+      jest.useFakeTimers();
+      const { container, getByRole } = mount();
+      await until(() =>
+        expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
+      );
+      await fireEvent.click(getByRole('button', { name: 'Add note' }));
+      const text = () =>
+        container.querySelector('.cinder-approval-card')?.textContent?.replaceAll(/\s+/g, ' ');
+      await until(() => expect(text()).toContain(field));
+
+      decided = decidedThread(
+        { ...APPROVED, decision: 'deny', reason: 'Wrong order.', ...noteWithheld },
+        'Tool call denied.',
+      );
+      jest.advanceTimersByTime(3_000);
+      await settle(20);
+      await until(() => expect(container.querySelector('[data-chat-approval-open]')).toBeNull());
+      expect(text()).toContain(denied);
+    });
+  }
 
   test('a chat opened after a refusal draws the denied step’s group closed (COR-2978 R9)', async () => {
     // The thread of the design capture `denied approval and note` (chat-page.spec.ts): the order

@@ -228,6 +228,8 @@ export type ReviewAuditAttachment = {
   type: string;
   detail: unknown;
   principal: string;
+  /** The key the audit entry is kept under once, when it can also be written another way. */
+  dedupeKey?: string;
   decisionRequest?: ReviewDecisionRequest;
   terminalRelease?: {
     handler: string;

@@ -68,6 +68,7 @@
     isApprovalActionable,
     needsSecondPress,
     normalizeArgumentsPreviewValue,
+    NOTE_DESCRIPTION,
     parseExpirationTimestamp,
     prepareArgumentsPreview,
     resolveEffectiveApprovalState,
@@ -111,7 +112,7 @@
     rememberScope,
     reason = $bindable(''),
     noteInitiallyOpen = false,
-    noteDescription,
+    noteDescription = NOTE_DESCRIPTION,
     decidedBy,
     decidedAt,
     decisionNote,
@@ -691,6 +692,7 @@
       {outcomeTone}
       {decisionNote}
       {decisionNoteCaption}
+      {noteDescription}
       {draftNote}
       onDraftNoteChange={(value) => (draftNote = value)}
       {disabledReason}
@@ -751,6 +753,7 @@
       {decidedInHref}
       decidedTime={outcomeTime}
       {onAskAgain}
+      {noteDescription}
       {decisionNote}
       {decisionNoteCaption}
       {context}
@@ -1099,6 +1102,7 @@
             {rememberScope}
             bind:reason
             {noteInitiallyOpen}
+            {noteDescription}
             {disabledReason}
             {resolving}
             {canEditArguments}

@@ -101,7 +101,12 @@ export async function withPreviousForms(
   return Promise.all(
     forms.map(async (form) => ({
       ...form,
-      previousReviewId: await formReviewBefore(bureau, view.id, parkOrdinalOf(form.reviewId)),
+      // The ordinals count within the run that waits, which may be one that continues the task.
+      previousReviewId: await formReviewBefore(
+        bureau,
+        form.reviewId.split(':')[1] ?? view.id,
+        parkOrdinalOf(form.reviewId),
+      ),
     })),
   );
 }
