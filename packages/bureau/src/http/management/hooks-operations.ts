@@ -75,7 +75,8 @@ import { dryRunField, dryRunResult, effect, effectAtLeast, orDryRun } from './dr
 
 /** What the hooks operations read from the handler's `host`. */
 export type BureauHooksOperationHost = BureauOwnershipHost & {
-  readonly hooks: SaysHowRunsBegin<BureauHooks, 'retryDelivery'> | undefined;
+  readonly hooks:
+    SaysHowRunsBegin<BureauHooks, 'retryDelivery' | 'create' | 'update' | 'duplicate'> | undefined;
 };
 
 const hookId = z.string().min(1).max(256).describe('The identifier of the hook.');
@@ -792,6 +793,7 @@ export const hooksCreateOperation = defineOperation<
       const created = await host.hooks.create({
         events: input.events,
         principal: owner,
+        startedBy: starterOf(principal),
         ...(input.scope === undefined ? {} : { scope: input.scope }),
         ...(input.url === undefined ? {} : { url: input.url }),
         ...(input.action === undefined ? {} : { action: input.action }),
@@ -901,6 +903,7 @@ export const hooksUpdateOperation = defineOperation<
     try {
       const updated = await hooks.update(input.hookId, {
         ...(actor === undefined ? {} : { principal: actor }),
+        startedBy: starterOf(principal),
         ...(input.url === undefined ? {} : { url: input.url }),
         ...(input.action === undefined ? {} : { action: input.action }),
         ...(input.events === undefined ? {} : { events: input.events }),
@@ -1339,6 +1342,7 @@ export const hooksDuplicateOperation = defineOperation<
       // action or events, say) is refused, never copied as it is now.
       const copy = await hooks.duplicate(input.hookId, {
         principal: owner,
+        startedBy: starterOf(principal),
         expectedRevision: hook.revision,
         ...(input.name === undefined ? {} : { name: input.name }),
       });

@@ -290,6 +290,7 @@ import { createTasksExplainTool } from './tasks-explain-tool';
 import { createWorkflowTools } from './workflow-tools';
 import { createSettingsTools } from './settings/settings-tools';
 import { createWorkflowRevisionLedger } from './workflow-revision-ledger';
+import { createWorkflowFileStarters } from './workflow-file-starter';
 import { createWorkflowRetryReceipts } from './workflow-retry-receipts';
 import { createWorkflowScheduleHolds } from './workflow-schedule-holds';
 import { createAgentOverrideStore } from './agent-override-store';
@@ -1047,9 +1048,9 @@ async function constructBureau<const D extends AgentDefinitions>(
   }
   // COR-1527: the services resolver asks whether a workflow type came from a workflow file, and
   // can be reached before the workflow runtime exists, so it reads this holder.
-  const workflowFileTypes: { current: ((type: string) => boolean) | undefined } = {
-    current: undefined,
-  };
+  const workflowFileTypes: {
+    current: Pick<WorkflowRuntime, 'isRegisteredType' | 'recordFire'> | undefined;
+  } = { current: undefined };
   let childTopologyForWait: ChildTopology | undefined;
   function configureChildWaitServices(services: DurableRunDeps, principal: string): void {
     services.deferredChildCallIds ??= new Set<string>();
@@ -1237,7 +1238,8 @@ async function constructBureau<const D extends AgentDefinitions>(
       // COR-1586: the resolver is wired below, after the agent file scan, and the engine reclaims
       // runs meanwhile: a run that needs it waits instead of failing or taking the wrong agent.
       awaitsCatalogAgentRunOptionsResolver: true,
-      isWorkflowFileType: (type) => workflowFileTypes.current?.(type) ?? false,
+      isWorkflowFileType: (type) => workflowFileTypes.current?.isRegisteredType(type) ?? false,
+      recordWorkflowFileFire: async (info) => workflowFileTypes.current?.recordFire(info),
       onScheduledFire: async (fire) => {
         const handler = await scheduledFireHandler.promise;
         await handler(fire);
@@ -3777,6 +3779,10 @@ async function constructBureau<const D extends AgentDefinitions>(
             // COR-3422 — who shaped each instance.
             contributors: runContributors,
             runStarter,
+            fileStarters: createWorkflowFileStarters({
+              store: runtime.kv,
+              now: runtimeServices.clock.now,
+            }),
             recordWords,
             generateWorkflowId: options.generateWorkflowId,
             diagnose: (message, cause) =>
@@ -3795,7 +3801,7 @@ async function constructBureau<const D extends AgentDefinitions>(
             definitionEditors,
             keepsEditor: (context) => renameDependentWrites.has(context),
           });
-    workflowFileTypes.current = workflowRuntime?.isRegisteredType;
+    workflowFileTypes.current = workflowRuntime;
   } catch (error) {
     return abandonConstruction(error);
   }

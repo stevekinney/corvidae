@@ -86,8 +86,15 @@ export async function startScheduledRun(
   // (COR-1925): a start that loses its condition to another engine never launches, and must not
   // leave a task admission or a `schedule.fired` audit entry for a run that never exists.
   const resolves = scheduledRunResolvesServices(internals);
-  const resolved: { resolution?: ScheduledRunServicesResolution } = {};
   const scheduleRunOperations = buildScheduledRunOperations(state, workflowId, options, resolves);
+  let fired = false;
+  const dispatchFired = (): void => {
+    if (fired) return;
+    fired = true;
+    internals.engine.dispatchEvent(
+      new ScheduleFiredEvent(state.id, workflowId, internals.options.getNow(), occurrence),
+    );
+  };
 
   // Put nothing in engine memory here. Every scheduled run writes `schedule-run` metadata, and
   // the inline start can complete before this function resumes after the await, so the run must
@@ -124,36 +131,32 @@ export async function startScheduledRun(
               manual,
               tags,
             );
-            resolved.resolution = resolution;
-            return resolution.status === 'available' ? { value: resolution.services } : undefined;
+            if (resolution.status === 'available') return { value: resolution.services };
+            // Services unavailable: this occurrence fails, before the start could queue its launch,
+            // so no step of it runs however long the storage takes. It fired all the same, and the
+            // natural order is fired -> failed. The schedule timer handler wraps
+            // applyScheduleOccurrence in a try/catch that pauses the whole schedule on error, and
+            // one occurrence's failure must not escape there. A failure that can't be stored leaves
+            // the run as it was committed, for a later boot to fail, as recovery does.
+            dispatchFired();
+            try {
+              await callbacks.failWorkflow(
+                workflowId,
+                unavailableServicesError(workflowId, resolution.reason),
+              );
+            } catch (error) {
+              callbacks.handleCleanupError('startScheduledRun', error, workflowId);
+            }
+            return 'unavailable';
           }
         : undefined,
     ),
     options.startConditions,
   );
 
-  // The run launched, so the occurrence fired. Emit before the unavailable
-  // check: a services failure becomes a separate `workflow:failed`, and the
-  // natural causal order is fired -> failed. A `startWorkflow` throw skips this
-  // (nothing launched).
-  internals.engine.dispatchEvent(
-    new ScheduleFiredEvent(state.id, workflowId, internals.options.getNow(), occurrence),
-  );
-
-  const resolution = resolved.resolution;
-  if (resolution?.status === 'unavailable') {
-    // Services unavailable — fail only this occurrence. The schedule timer handler
-    // wraps applyScheduleOccurrence in a try/catch that pauses the whole schedule on
-    // error; an individual occurrence's resolver failure must not escape there.
-    // The run was just started (status 'running') and is in the inline launch queue;
-    // failing it here sets status to 'failed' so the queue's status check skips the body.
-    const unavailableError = unavailableServicesError(workflowId, resolution.reason);
-    try {
-      await callbacks.failWorkflow(workflowId, unavailableError);
-    } catch (error) {
-      callbacks.handleCleanupError('startScheduledRun', error, workflowId);
-    }
-  }
+  // The run launched, so the occurrence fired. A `startWorkflow` throw skips this (nothing
+  // launched).
+  dispatchFired();
 
   return workflowId;
 }

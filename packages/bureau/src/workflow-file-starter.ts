@@ -1,0 +1,153 @@
+/**
+ * What whoever last saved a workflow file or switched it on counts as, when that is not a person
+ * ({@link RunStarter}). A workflow that the file's own schedule or plugin trigger starts belongs to
+ * them.
+ *
+ * One record is kept for each content such a writer saved or switched on, under
+ * `bureau-workflow-starter:v1:<encoded workflow id>:<digest of the content>`. A content with no
+ * record is a person's, and so is one that a hand on the disk wrote. Neither the file nor any answer
+ * about it holds the record.
+ *
+ * Two hosts can save the same content at once, and either can stop at any point. So a key's record
+ * is written before its file and is never taken back, which at most leaves a content a key's until a
+ * person saves it. A person's save takes a record away only once their file is written, and only the
+ * one they marked: every write puts a `mark` of its own on the record, so a key's in between stays.
+ *
+ * @module workflow-file-starter
+ */
+import {
+  type ConditionalTextValueStore,
+  MemoryStorage,
+  textValueStore,
+} from '@lostgradient/storage';
+
+import { definitionDigest } from './definition-editor';
+import { isRunStarter, nearerToAKey, type RunStarter } from './run-starter';
+import type { WorkflowRevisionContent } from './workflow-revision-ledger';
+
+const WORKFLOW_FILE_STARTER_KEY_PREFIX = 'bureau-workflow-starter:v1:';
+
+/** What a file's record says. */
+export interface WorkflowFileStarter {
+  readonly startedBy: RunStarter;
+  /** Epoch milliseconds since when the content is theirs. */
+  readonly at: number;
+}
+
+/** The records of one Bureau. */
+export interface WorkflowFileStarters {
+  /**
+   * The record of `content` of workflow `id`, or `undefined` when it is a person's. Rejects when the
+   * record cannot be read, which could be a key's.
+   */
+  read(id: string, content: WorkflowRevisionContent): Promise<WorkflowFileStarter | undefined>;
+  /**
+   * Records who is about to save workflow `id` as `content`, or to switch it on. Resolves what is
+   * left to record once the file is written, which is not to be called for one that is not. Rejects
+   * when it cannot be saved, and the file is then not to be written.
+   */
+  save(
+    id: string,
+    content: WorkflowRevisionContent,
+    startedBy: RunStarter | undefined,
+  ): Promise<() => Promise<void>>;
+}
+
+/** The digest of what a file does and when. Its title is no part of it. */
+function contentDigestOf(content: WorkflowRevisionContent): string {
+  return definitionDigest({ ...content, title: null });
+}
+
+/** Whether two contents of a workflow file do the same. */
+export function filesDoTheSame(
+  one: WorkflowRevisionContent,
+  other: WorkflowRevisionContent,
+): boolean {
+  return contentDigestOf(one) === contentDigestOf(other);
+}
+
+/** A stored record that does not say who last wrote the file, however often it is read. */
+class WorkflowWriterUnreadableError extends Error {
+  readonly code = 'workflow-writer-unreadable';
+  constructor() {
+    super('The record of who last wrote a workflow file is not readable');
+    this.name = 'WorkflowWriterUnreadableError';
+  }
+}
+
+function parseStarter(text: string): WorkflowFileStarter {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new WorkflowWriterUnreadableError();
+  }
+  const field = (name: string): unknown =>
+    typeof value === 'object' && value !== null && Object.hasOwn(value, name)
+      ? Reflect.get(value, name)
+      : undefined;
+  const startedBy = field('startedBy');
+  const at = field('at');
+  if (field('version') !== 1 || !isRunStarter(startedBy) || typeof at !== 'number') {
+    throw new WorkflowWriterUnreadableError();
+  }
+  return { startedBy, at };
+}
+
+/** A stored record as a new write finds it: one that can't be read may be a key's, from any time. */
+function foundStarter(text: string): WorkflowFileStarter {
+  try {
+    return parseStarter(text);
+  } catch {
+    return { startedBy: 'api-key', at: 0 };
+  }
+}
+
+/** The text of a record, which no other write of it has. */
+function marked({ startedBy, at }: WorkflowFileStarter): string {
+  return JSON.stringify({ version: 1, startedBy, at, mark: crypto.randomUUID() });
+}
+
+/** The records in `store`, or, without one, in this process. */
+export function createWorkflowFileStarters(options: {
+  readonly store?: Pick<ConditionalTextValueStore, 'get' | 'conditionalBatch'> | undefined;
+  readonly now: () => number;
+}): WorkflowFileStarters {
+  const store = options.store ?? textValueStore(new MemoryStorage());
+  const keyOf = (id: string, content: WorkflowRevisionContent): string =>
+    `${WORKFLOW_FILE_STARTER_KEY_PREFIX}${encodeURIComponent(id)}:${contentDigestOf(content)}`;
+
+  /** Puts `next` in the place of `current`, or takes it away; `false` when that is not there. */
+  const replace = (key: string, current: string | null, next: string | undefined) =>
+    store.conditionalBatch(
+      [{ key, expectedValue: current }],
+      [next === undefined ? { type: 'delete', key } : { type: 'set', key, value: next }],
+    );
+
+  return {
+    async read(id, content) {
+      const text = await store.get(keyOf(id, content));
+      return text === null ? undefined : parseStarter(text);
+    },
+    async save(id, content, startedBy) {
+      const key = keyOf(id, content);
+      for (;;) {
+        const current = await store.get(key);
+        const found = current === null ? undefined : foundStarter(current);
+        // Until the file is written, the content belongs to whichever of the two is nearer to a key.
+        const until = nearerToAKey(found?.startedBy, startedBy);
+        // A person's save of a content that no record names.
+        if (until === undefined) return async () => {};
+        // The time stays: a run of this content that began since then is still theirs.
+        const at = found?.at ?? options.now();
+        const mark = marked({ startedBy: until, at });
+        // Another write came first: what it left is what this one goes on from.
+        if (!(await replace(key, current, mark))) continue;
+        if (until === startedBy) return async () => {};
+        return async () => {
+          await replace(key, mark, startedBy && marked({ startedBy, at }));
+        };
+      }
+    },
+  };
+}
