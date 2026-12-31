@@ -20,7 +20,11 @@ import {
   untilChatLoaded,
 } from './chat-support.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
-import { RETRY_PARTIAL_REPLY, RETRY_REPLY } from './failure-explanation-agents.ts';
+import {
+  FAILING_AGENT_NAME,
+  RETRY_PARTIAL_REPLY,
+  RETRY_REPLY,
+} from './failure-explanation-agents.ts';
 import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
