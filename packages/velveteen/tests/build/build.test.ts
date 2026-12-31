@@ -1,6 +1,6 @@
 import { throwingRejectionOf } from "@lostgradient/testing/promise-outcome";
 import { expect, test } from "bun:test";
-import { lstat, mkdir, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
+import { lstat, mkdir, readdir, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { buildProduction } from "../../src/build/index.ts";
@@ -9,12 +9,14 @@ import { readProductionGeneration } from "../../src/build/publication.ts";
 import { normalizeBasePath } from "../../src/build/paths.ts";
 import { createApplication, fetchAssetSource } from "../../src/server/index.ts";
 import { writeProductionFixture } from "./production-fixture.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 const buildRoot = join(process.cwd(), ".velveteen/build");
 
 test("development generations reuse Svelte compilation without hot-update stylesheet behavior", async () => {
-  await mkdir(buildRoot, { recursive: true });
-  const root = await mkdtemp(join(buildRoot, "build-compile-cache-"));
+  const root = await makeTemporaryDirectory(
+    join(buildRoot, "build-compile-cache-"),
+  );
   try {
     const fixture = await writeProductionFixture(root);
     const compileCache: CompileCache = new Map();
@@ -76,8 +78,9 @@ const hashes = async (
   );
 
 test("D05: build output exports a manifest and server registry for host-owned runtime assets", async () => {
-  await mkdir(buildRoot, { recursive: true });
-  const root = await mkdtemp(join(buildRoot, "build-host-inputs-"));
+  const root = await makeTemporaryDirectory(
+    join(buildRoot, "build-host-inputs-"),
+  );
   try {
     const fixture = await writeProductionFixture(root);
     const buildInputs: Array<{ browser: string[]; server: string[] }> = [];
@@ -134,8 +137,9 @@ test("D05: build output exports a manifest and server registry for host-owned ru
 });
 
 test("D05: failed syntax and warning rebuilds preserve the published generation", async () => {
-  await mkdir(buildRoot, { recursive: true });
-  const root = await mkdtemp(join(buildRoot, "build-integration-"));
+  const root = await makeTemporaryDirectory(
+    join(buildRoot, "build-integration-"),
+  );
   const outputDirectory = join(root, "application");
   try {
     const fixture = await writeProductionFixture(root);
@@ -237,8 +241,7 @@ test("D05: failed syntax and warning rebuilds preserve the published generation"
 });
 
 test("D05: production graph rejects unsafe static inputs and base paths", async () => {
-  await mkdir(buildRoot, { recursive: true });
-  const root = await mkdtemp(join(buildRoot, "build-safety-"));
+  const root = await makeTemporaryDirectory(join(buildRoot, "build-safety-"));
   try {
     const fixture = await writeProductionFixture(root);
     const collision = join(fixture.staticDirectory, "_assets");
@@ -260,7 +263,9 @@ test("D05: production graph rejects unsafe static inputs and base paths", async 
     );
 
     await rm(collision, { recursive: true, force: true });
-    const symlinkTarget = await mkdtemp(join(buildRoot, "static-target-"));
+    const symlinkTarget = await makeTemporaryDirectory(
+      join(buildRoot, "static-target-"),
+    );
     const symlinkPath = join(fixture.staticDirectory, "linked.txt");
     await Bun.write(join(symlinkTarget, "target.txt"), "target");
     await symlink(join(symlinkTarget, "target.txt"), symlinkPath);
@@ -345,8 +350,9 @@ test("D03: deployment bases accept only canonical unreserved path segments", () 
 
 for (const runtime of ["bun", "workers"] as const) {
   test(`universal loads redirect and fail through the browser-safe entry on ${runtime}`, async () => {
-    await mkdir(buildRoot, { recursive: true });
-    const root = await mkdtemp(join(buildRoot, "universal-control-"));
+    const root = await makeTemporaryDirectory(
+      join(buildRoot, "universal-control-"),
+    );
     const routes = join(root, "routes");
     const entry = join(process.cwd(), "src/universal.ts");
     try {

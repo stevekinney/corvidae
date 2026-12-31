@@ -1,9 +1,10 @@
 import { runWithHangGuard } from "@lostgradient/testing/hang-guard";
-import { mkdir, mkdtemp, readFile, rename, rm } from "node:fs/promises";
+import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { buildRouteManifest } from "../../../src/routing/index.ts";
 import { generateRouteTypes } from "../../../src/types/generate-route-types.ts";
 import { consumerFixtures, invalidConsumers } from "./consumer-fixtures.ts";
+import { makeTemporaryDirectory } from "../../temporary-directory.ts";
 
 const repositoryRoot = resolve(import.meta.dir, "../../..");
 function assert(condition: unknown, message: string): asserts condition {
@@ -23,8 +24,7 @@ const write = async (path: string, content: string) => {
   await Bun.write(path, content);
 };
 const temporaryParent = join(repositoryRoot, ".velveteen/types");
-await mkdir(temporaryParent, { recursive: true });
-const root = await mkdtemp(join(temporaryParent, "consumer-"));
+const root = await makeTemporaryDirectory(join(temporaryParent, "consumer-"));
 const routes = join(root, "routes");
 const output = join(root, "types");
 const evidence: Array<{ phase: string; code: number; output: string }> = [];

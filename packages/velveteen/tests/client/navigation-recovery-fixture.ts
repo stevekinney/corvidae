@@ -1,15 +1,17 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { buildProduction } from "../../src/build/index.ts";
 import { createApplication } from "../../src/server/index.ts";
 import { dataMediaType } from "../../src/data/contract.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 export const recoveryDataHeader = "x-velveteen-fixture-data";
 
 export async function startRecoveryFixture(mode: "development" | "production") {
   const buildRoot = join(process.cwd(), ".velveteen/build");
-  await mkdir(buildRoot, { recursive: true });
-  const directory = await mkdtemp(join(buildRoot, "navigation-recovery-"));
+  const directory = await makeTemporaryDirectory(
+    join(buildRoot, "navigation-recovery-"),
+  );
   let application: Awaited<ReturnType<typeof createApplication>> | undefined;
   let server: ReturnType<typeof Bun.serve> | undefined;
   const documents: string[] = [];

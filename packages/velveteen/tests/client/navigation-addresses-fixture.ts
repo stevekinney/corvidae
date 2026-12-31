@@ -1,7 +1,8 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { buildProduction } from "../../src/build/index.ts";
 import { createApplication } from "../../src/server/index.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 export type NavigationAddressRuntime = {
   readonly mode: "development" | "production";
@@ -69,8 +70,9 @@ export async function startNavigationAddressRuntime(
 ): Promise<NavigationAddressRuntime> {
   const basePath = "/address-fixture";
   const buildRoot = join(process.cwd(), ".velveteen/build");
-  await mkdir(buildRoot, { recursive: true });
-  const directory = await mkdtemp(join(buildRoot, "navigation-addresses-"));
+  const directory = await makeTemporaryDirectory(
+    join(buildRoot, "navigation-addresses-"),
+  );
   let disposeApplication: (() => Promise<void>) | undefined;
   let stopServer: (() => Promise<void>) | undefined;
   try {

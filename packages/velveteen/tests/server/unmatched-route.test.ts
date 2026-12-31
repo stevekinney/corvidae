@@ -8,13 +8,14 @@ import {
   expect,
   test,
 } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { buildProduction } from "../../src/build/index.ts";
 import { dataMediaType } from "../../src/data/contract.ts";
 import { readDataResponse } from "../../src/data/transport.ts";
 import { prerender } from "../../src/prerender/index.ts";
 import { createApplication } from "../../src/server/index.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 type Run = { path: string; routeId: string | null; params: number };
 const probe = globalThis as typeof globalThis & { unmatchedRuns?: Run[] };
@@ -90,8 +91,7 @@ const failures: unknown[] = [];
 
 beforeAll(async () => {
   const parent = join(process.cwd(), ".velveteen/build");
-  await mkdir(parent, { recursive: true });
-  directory = await mkdtemp(join(parent, "unmatched-"));
+  directory = await makeTemporaryDirectory(join(parent, "unmatched-"));
   const build = async (name: Name, key: string, basePath?: string) => {
     const project = join(directory, key);
     for (const [file, content] of Object.entries(projects[name])) {

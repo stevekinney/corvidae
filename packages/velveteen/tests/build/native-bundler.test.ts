@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
 import { createSveltePlugin } from "../../src/compiler/index";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 type NativeProbe = {
   outputPaths: string[];
@@ -23,8 +24,9 @@ const sharedBuildRoot = join(projectRoot, ".velveteen/build");
 const outputName = (root: string, path: string) => relative(root, path);
 
 test("D01: Bun.build exposes the production graph and Svelte plugin boundaries", async () => {
-  await mkdir(sharedBuildRoot, { recursive: true });
-  const buildRoot = await mkdtemp(join(sharedBuildRoot, "bundler-"));
+  const buildRoot = await makeTemporaryDirectory(
+    join(sharedBuildRoot, "bundler-"),
+  );
   const nativeSource = join(buildRoot, "native-source");
   const nativeOutput = join(buildRoot, "native-output");
   const svelteSource = join(buildRoot, "svelte-source");

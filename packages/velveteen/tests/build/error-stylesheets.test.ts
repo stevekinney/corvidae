@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { buildProduction } from "../../src/build/index.ts";
 import { routeStylesheets } from "../../src/build/stylesheets.ts";
@@ -8,6 +8,7 @@ import { createErrorPayload } from "../../src/data/errors.ts";
 import { readDataResponse } from "../../src/data/transport.ts";
 import { buildRouteManifest } from "../../src/routing/index.ts";
 import { createApplication } from "../../src/server/index.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 /** A component whose one rule names it, so a linked sheet says which components it came from. */
 const styled = (name: string, script = "", children = false) =>
@@ -42,8 +43,7 @@ let application: Awaited<ReturnType<typeof createApplication>>;
 
 beforeAll(async () => {
   const parent = join(process.cwd(), ".velveteen/build");
-  await mkdir(parent, { recursive: true });
-  project = await mkdtemp(join(parent, "error-styles-"));
+  project = await makeTemporaryDirectory(join(parent, "error-styles-"));
   for (const [file, content] of Object.entries(sources)) {
     await mkdir(dirname(join(project, file)), { recursive: true });
     await Bun.write(join(project, file), content);

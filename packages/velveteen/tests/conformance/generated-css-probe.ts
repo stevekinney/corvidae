@@ -1,12 +1,14 @@
 import { spawnWithHangGuard } from "@lostgradient/testing/hang-guard";
-import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { compile } from "svelte/compiler";
 import { chromium, expect } from "@playwright/test";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 const root = resolve(import.meta.dir, "../..");
-await mkdir(join(root, ".velveteen/probes"), { recursive: true });
-const directory = await mkdtemp(join(root, ".velveteen/probes/generated-css-"));
+const directory = await makeTemporaryDirectory(
+  join(root, ".velveteen/probes/generated-css-"),
+);
 const sourcePath = join(directory, "source.svelte");
 const source = `<script lang="ts">let count: number = $state(0);</script>\n<button onclick={() => count++}>Original: {count}</button>\n<style>button { color: rgb(1, 2, 3); }</style>`;
 let previousJavascript = "";
