@@ -4,6 +4,7 @@ import { Conversation } from 'conversationalist';
 import { z } from 'zod';
 
 import type { GenerateContext } from '@lostgradient/operative/provider-kit';
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { createAnthropicProvider, createAnthropicProviderStream } from '../src/anthropic.ts';
 import {
   anthropicStreamTextEvents,
@@ -110,15 +111,17 @@ for (const streaming of [false, true]) {
 
     it('rejects JSON without a schema before sending a request', async () => {
       const { client, generate } = setup();
-      await expect(generate(context({ type: 'json' }))).rejects.toThrow('json_schema');
+      expect(await throwingRejectionOf(generate(context({ type: 'json' })))).toThrow('json_schema');
       expect(client._calls).toHaveLength(0);
     });
 
     it('rejects a non-object root schema before sending a request', async () => {
       const { client, generate } = setup();
-      await expect(
-        generate(context({ type: 'json_schema', schema: { type: 'string' } })),
-      ).rejects.toThrow('object');
+      expect(
+        await throwingRejectionOf(
+          generate(context({ type: 'json_schema', schema: { type: 'string' } })),
+        ),
+      ).toThrow('object');
       expect(client._calls).toHaveLength(0);
     });
   });
