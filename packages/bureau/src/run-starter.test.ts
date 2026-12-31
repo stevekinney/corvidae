@@ -25,6 +25,7 @@ import type { BureauContexts, ContextInputRequest } from './bureau-types/context
 import type { Bureau } from './bureau-types/facade.ts';
 import type { BureauTasks, StartTaskOptions } from './bureau-types/tasks.ts';
 import { HOOK_KEY_PREFIX } from './hooks/hook-store.ts';
+import { ownerOfPrincipal } from './http/owner-predicate.ts';
 import type { RunStarter, SaysHowRunsBegin } from './run-starter.ts';
 import { KNOWN_MODEL } from './testing/agent-file-fixtures.test-support.ts';
 import { TASK_RECORD_KEY_PREFIX } from './task-registry.ts';
@@ -1371,7 +1372,92 @@ describe('a workflow that a hook or a workflow file starts', () => {
     return { automation, hookId };
   }
 
-  // Nobody is there as a hook starts a workflow: it is a key's when any of the three is one's.
+  describe('written by a key of the person’s own owner, belongs to the key', () => {
+    /** An automation the administrator made, served to a key whose owner is the administrator's. */
+    async function withSharedKey() {
+      const automation = await openAutomation();
+      const { administrator } = callersWithoutWorkspace;
+      const shared = ownerOfPrincipal(administrator)!;
+      const key = {
+        ...callersWithoutWorkspace.key,
+        workspace: { ...callers.key.workspace!, owner: shared },
+      };
+      expect(ownerOfPrincipal(key)).toBe(shared);
+      const served = serve(automation.bureau, { administrator, key });
+      return {
+        automation,
+        asKey: (name: string, input: object) => call(served, 'key', name, input),
+      };
+    }
+
+    it('as it creates a hook', async () => {
+      const { automation, asKey } = await withSharedKey();
+      await asKey('bureau.hooks.create', { action: TARGET, events: ['run.settled'] });
+      const instance = await startedBy(automation, 'target', () => aRunEnds(automation));
+      expect(await automation.bureau.internals.runStarter(instance)).toBe('api-key');
+    });
+
+    it('as it updates a hook', async () => {
+      const { automation, asKey } = await withSharedKey();
+      const hookId = await createHook(automation, ['run.removed']);
+      await asKey('bureau.hooks.update', { hookId, events: ['run.settled'] });
+      const instance = await startedBy(automation, 'target', () => aRunEnds(automation));
+      expect(await automation.bureau.internals.runStarter(instance)).toBe('api-key');
+    });
+
+    it('as it copies a hook, which starts nothing until it is switched on', async () => {
+      const { automation, asKey } = await withSharedKey();
+      const hookId = await createHook(automation, ['run.removed']);
+      const copy = await asKey('bureau.hooks.duplicate', { hookId });
+      const { kv } = automation.bureau.internals;
+      const stored = JSON.parse((await kv!.get(`${HOOK_KEY_PREFIX}${copy.id}`))!);
+      expect(stored.lastWriter).toEqual({ startedBy: 'api-key' });
+    });
+
+    for (const [what, write] of [
+      [
+        'creates a file',
+        (asKey) =>
+          asKey('bureau.workflows.create', {
+            id: 'made',
+            definition: definitionOf(PLUGIN_TRIGGER),
+          }),
+      ],
+      [
+        'updates a file',
+        async (asKey, automation) => {
+          await saveFile(automation, 'administrator', 'made', definitionOf(PLUGIN_TRIGGER));
+          const { hash } = await readFile(automation, 'made');
+          const definition = definitionOf(PLUGIN_TRIGGER, 'changed');
+          await asKey('bureau.workflows.update', { id: 'made', definition, expectedHash: hash });
+        },
+      ],
+      [
+        'resumes a file',
+        async (asKey, automation) => {
+          await saveFile(automation, 'administrator', 'made', definitionOf(PLUGIN_TRIGGER));
+          await switchFile(automation, 'administrator', 'made', 'pause');
+          const { hash } = await readFile(automation, 'made');
+          await asKey('bureau.workflows.resume', { id: 'made', expectedHash: hash });
+        },
+      ],
+    ] as const satisfies readonly (readonly [
+      string,
+      (
+        asKey: Awaited<ReturnType<typeof withSharedKey>>['asKey'],
+        automation: Automation,
+      ) => Promise<unknown>,
+    ])[]) {
+      it(`as it ${what}`, async () => {
+        const { automation, asKey } = await withSharedKey();
+        await write(asKey, automation);
+        const instance = await startedBy(automation, 'made', () => automation.ticker.fire(null));
+        expect(await automation.bureau.internals.runStarter(instance)).toBe('api-key');
+      });
+    }
+  });
+
+  // Nobody is there as a hook starts a workflow:it is a key's when any of the three is one's.
   for (const [hook, file, begins, starter] of [
     [undefined, undefined, undefined, undefined],
     [undefined, undefined, 'api-key', 'api-key'],
