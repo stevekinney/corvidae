@@ -48,6 +48,9 @@
   };
   let sheetOpen = $state(false);
   let lockedOpen = $state(false);
+  // Search inputs their page empties on Escape, at once and a task later.
+  let stateQuery = $state('');
+  let timedQuery = $state('');
   let sheetBody = $state('');
   let sheetSubmitted = $state<string[]>([]);
 
@@ -138,6 +141,22 @@
     </select>
     <input type="search" aria-label="Native search" />
     <SearchField id="locked-search" aria-label="Find" />
+    <input
+      type="search"
+      aria-label="State search"
+      bind:value={stateQuery}
+      onkeydown={(event) => {
+        if (event.key === 'Escape') stateQuery = '';
+      }}
+    />
+    <input
+      type="search"
+      aria-label="Timed search"
+      bind:value={timedQuery}
+      onkeydown={(event) => {
+        if (event.key === 'Escape') setTimeout(() => (timedQuery = ''));
+      }}
+    />
   {/snippet}
   <Button onclick={() => (keptOpen = true)}>Open kept</Button>
   <Button onclick={() => (busyOpen = true)}>Open busy</Button>

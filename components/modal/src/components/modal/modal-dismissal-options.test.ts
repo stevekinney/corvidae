@@ -213,6 +213,33 @@ describe('Modal', () => {
     expect(press(1)).toBe(false);
   });
 
+  // A page's own `q = ''` reports no input, so it says nothing about the browser.
+  test('a search input the page empties on Escape is left the key once', () => {
+    const { searches, key, press, write } = searchesInModal();
+    expect(key('keydown', 0).defaultPrevented).toBe(false);
+    searches[0]!.value = '';
+    key('keyup', 0);
+    write(0, 'a');
+    expect([press(0), press(1)]).toEqual([true, true]);
+  });
+
+  test('releasing a key that emptied nothing is enough to cancel the next', () => {
+    const { press, key, write } = searchesInModal();
+    key('keydown', 0);
+    key('keyup', 0);
+    // A person deleting the words is reported as the browser's clearing is.
+    write(0, '');
+    write(0, 'a');
+    expect(press(0)).toBe(true);
+  });
+
+  test('a key something inside canceled leaves the search inputs theirs', () => {
+    const { searches, press } = searchesInModal();
+    searches[0]!.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+    press(0);
+    expect(press(0)).toBe(false);
+  });
+
   test('a read-only search input, which clears nothing, has Escape canceled', () => {
     const { searches, press } = searchesInModal();
     searches[0]!.readOnly = true;

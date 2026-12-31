@@ -1029,6 +1029,32 @@ const PRESSED_AGAIN: readonly (readonly [
         },
       ] as const,
   ),
+  ...['State search', 'Timed search'].map(
+    (field) =>
+      [
+        `a letter and Escape, three times, where the page empties ${field}`,
+        async (dialog: Locator) => {
+          const search = dialog.getByRole('searchbox', { name: field });
+          for (let time = 0; time < 3; time += 1) {
+            await search.pressSequentially('a');
+            // Held as long as a person holds it, so the page has emptied the input by the release.
+            await search.press('Escape', { delay: 100 });
+          }
+        },
+      ] as const,
+  ),
+  [
+    'a letter and Escape, three times, where a script empties the input before the release',
+    async (dialog) => {
+      const search = dialog.getByRole('searchbox', { name: 'Native search' });
+      for (let time = 0; time < 3; time += 1) {
+        await search.pressSequentially('a');
+        await search.page().keyboard.down('Escape');
+        await search.evaluate((input: HTMLInputElement) => (input.value = ''));
+        await search.page().keyboard.up('Escape');
+      }
+    },
+  ],
   [
     'Escape after each Backspace',
     async (dialog) => {
