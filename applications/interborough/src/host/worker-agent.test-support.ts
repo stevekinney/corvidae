@@ -8,7 +8,7 @@ import { ANONYMOUS_LOCAL_OWNER, BUREAU_SCOPES } from '@lostgradient/bureau';
 import { definePlugin } from '@lostgradient/interborough-plugin';
 import type { GenerateContext, GenerateResponse } from '@lostgradient/operative';
 import openai from '@lostgradient/plugin-openai';
-import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
+import { AUTHORIZATION_SCOPES, MCP_LEGACY_PROTOCOL_VERSION } from '@lostgradient/weft';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -257,6 +257,26 @@ export async function agentWorld({
     }
   }
 
+  /** The same as an MCP client: the answer's text, or the refusal. */
+  async function callTool(actor: string, name: string): Promise<string> {
+    const response = await fetch(new URL('/bureau/mcp', world.host().url), {
+      method: 'POST',
+      headers: {
+        accept: 'application/json, text/event-stream',
+        'content-type': 'application/json',
+        'mcp-protocol-version': MCP_LEGACY_PROTOCOL_VERSION,
+        ...credentialOf(actor),
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name, arguments: {} },
+      }),
+    });
+    return response.text();
+  }
+
   const fileOf = (id: string) => join(world.home, 'agents', `${id}.md`);
   const read = async (id: string) => {
     const { result } = await call(me, 'bureau.agents.definitions.get', { id });
@@ -271,6 +291,7 @@ export async function agentWorld({
     hostAsked: provider.asked,
     hooked,
     call,
+    callTool,
     /** Writes an agent file by hand, as a person does, and has the host read it. */
     async put(id: string, text: string): Promise<void> {
       await writeFile(fileOf(id), text);

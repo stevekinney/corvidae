@@ -1044,6 +1044,33 @@ describe('a file on a host with members that whoever paired the Worker didn’t 
     expect(worker.calls).toEqual([]);
   });
 
+  test('is told to its owner’s MCP client as one on a Worker, and to nobody else’s at all', async () => {
+    const own = await pair();
+    await connect(own);
+    const agent = fresh('agent');
+    await accepted(world.create(world.me, agent, onWorker(own.installationId)));
+    const ordinary = fresh('ordinary');
+    await accepted(world.create(world.me, ordinary, onHost()));
+    const listed = async (actor: string) => {
+      const text = await world.callTool(actor, 'bureau.agents.list');
+      const answer = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+      const { agents } = answer.result.structuredContent;
+      const named = (id: string) => agents.find(({ name }: { name: string }) => name === id);
+      expect(named(ordinary)).toMatchObject({ kind: 'file' });
+      expect(named(ordinary)).not.toHaveProperty('worker');
+      return { text, entry: named(agent) };
+    };
+
+    const hers = await listed('key:admin');
+    expect(hers.entry).toMatchObject({ kind: 'file', worker: true });
+    // That it runs on one, and not which, whose, or who pays.
+    expect(hers.text).not.toContain(own.installationId);
+    expect(JSON.stringify(hers.entry)).not.toMatch(/billing|installation|api-key/);
+    const theirs = await listed('key:other-admin');
+    expect(theirs.entry).toBeUndefined();
+    expect(theirs.text).not.toContain(agent);
+  });
+
   test('tells no hook of anybody else that its Worker changed', async () => {
     const own = await pair();
     const address = (actor: string) => `https://hooks.example.com/${actor}`;
