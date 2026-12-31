@@ -74,6 +74,8 @@ export interface RunLaunches {
   whenLaunched(runId: string, then: () => void): void;
   /** Whether it is still to be known here if `runId` launched. */
   readonly isOpen: (runId: string) => boolean;
+  /** Whether this process launched `runId`. The engine reads as `pending` until it runs the launch. */
+  readonly hasLaunched: (runId: string) => boolean;
   /** Why `runId` did not launch, or launched unheard, when this process tried and decided so. */
   readonly failureOf: (runId: string) => LaunchFailure | undefined;
   /** Whether `runId` ended here ahead of its launch, for a reason of its own. */
@@ -107,6 +109,7 @@ export function createRunLaunches<D extends AgentDefinitions>(
   const open = new Map<string, LaunchedRun>();
   const failures = new Map<string, LaunchFailure>();
   const unlaunched = new Set<string>();
+  const landed = new Set<string>();
   /** What waits for a run to launch, by run id. */
   const onLanding = new Map<string, () => void>();
   /** The runs whose launch threw. */
@@ -237,8 +240,12 @@ export function createRunLaunches<D extends AgentDefinitions>(
     open.delete(runId);
     const then = onLanding.get(runId);
     onLanding.delete(runId);
-    if (launched) then?.();
-    if (!launched && !tried.has(runId)) unlaunched.add(runId);
+    if (launched) {
+      landed.add(runId);
+      then?.();
+    } else if (!tried.has(runId)) {
+      unlaunched.add(runId);
+    }
     // Only a run that goes on with a task has something that asks how its launch went.
     if (run.a2aTask === undefined || run.a2aTask === runId) forget(runId);
     else peers.onDecided(run);
@@ -247,6 +254,7 @@ export function createRunLaunches<D extends AgentDefinitions>(
   function forget(runId: string): void {
     failures.delete(runId);
     unlaunched.delete(runId);
+    landed.delete(runId);
     tried.delete(runId);
   }
 
@@ -267,6 +275,7 @@ export function createRunLaunches<D extends AgentDefinitions>(
       else then();
     },
     isOpen: (runId) => open.has(runId),
+    hasLaunched: (runId) => landed.has(runId),
     failureOf: (runId) => failures.get(runId),
     endedUnlaunched: (runId) => unlaunched.has(runId),
     forget,

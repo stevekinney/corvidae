@@ -278,9 +278,10 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       if (process !== undefined && process !== core.processLease.processId) return 'elsewhere';
       return { lost: lostAnswerOf(session, taskId) };
     },
-    onDecided({ contextId, a2aTask }) {
-      // A task is noted for as long as its start is not known to have launched.
+    onDecided({ runId, contextId, a2aTask }) {
+      // A task is noted for as long as its start is not known to have launched, or is canceled.
       if (a2aTask !== undefined && owed.get(contextId)?.has(a2aTask) === true) look(contextId);
+      else launches.forget(runId);
     },
   });
 
@@ -451,6 +452,7 @@ export function createTaskContinuations<D extends AgentDefinitions>(
   ): Promise<StartOutcome> {
     const settled = record?.settled;
     const started = continuation.state === 'started';
+    if (launches.hasLaunched(runId)) return started ? undefined : 'began';
     // It ended here ahead of its launch for a reason of its own, as a hook that refuses it does.
     if (launches.endedUnlaunched(runId)) return started ? undefined : 'began';
     // A run recorded as started had its workflow. It is doubted only when that was canceled, as
@@ -853,6 +855,8 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       if (starting) return undefined;
       return withContinuation(current, taskId, startedContinuation(taskId, latest));
     });
+    // What is known of its launch is asked for only while the task is starting.
+    if (!starting) launches.forget(runId);
     if (canceled) peers.abortTask(runId, 'The task was canceled');
     announce(taskId);
     return starting;
