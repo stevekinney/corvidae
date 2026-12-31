@@ -14,8 +14,8 @@
   style="padding: 4rem 4rem 14rem; display: flex; flex-direction: column; align-items: flex-start;"
 >
   <Popover bind:open ariaLabelledby="quick-settings-title" focusManagement="preserve">
-    {#snippet trigger()}
-      <Button label="Quick settings" onclick={() => (open = !open)} />
+    {#snippet trigger(attributes)}
+      <Button {...attributes} label="Quick settings" onclick={() => (open = !open)} />
     {/snippet}
     <div
       style="display: flex; flex-direction: column; align-items: flex-start; gap: var(--cinder-space-2); min-inline-size: 14rem;"

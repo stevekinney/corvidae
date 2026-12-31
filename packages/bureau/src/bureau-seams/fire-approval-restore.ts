@@ -887,13 +887,14 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
    * run never committed ends as abandoned. `canceled` ends every approval, bindings revoked, so
    * none can be restored to run a tool for a run that was canceled. `removed` (the fire's task
    * left retention) ends whatever is left and retires the decision fence, which the task was the
-   * last thing to name. Each ends through {@link releaseScheduledFireApproval}.
+   * last thing to name. Each ends through {@link releaseScheduledFireApproval}. Answers whether the
+   * checkpoint of a `settled` fire has an approval; any other ending keeps none.
    */
   async function releaseScheduledFire(
     runId: string,
     ending: 'settled' | 'canceled' | 'removed',
     scope: { sessionId?: string | undefined } = {},
-  ): Promise<void> {
+  ): Promise<boolean> {
     const recorded = scope.sessionId === undefined ? await core.tasks.record(runId) : undefined;
     const sessionId =
       scope.sessionId ?? terminalReviewSessions.get(runId)?.sessionId ?? recorded?.contextId;
@@ -919,13 +920,13 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
         runId,
         'its session is not reconciled with it',
       );
-      if (committed === undefined) return;
+      if (committed === undefined) return false;
       for (const id of await fireApprovalIds(runId, sessionId)) {
         if (!committed.has(id)) {
           await releaseScheduledFireApproval(runId, id, 'abandoned', { sessionId });
         }
       }
-      return;
+      return committed.size > 0;
     }
     // Canceled or removed: the fire takes no further step, and nothing of its approvals stays,
     // whatever revoked it first.
@@ -951,6 +952,7 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
       await peers.prunePersistedResolvedReviewIds(sessionId, `human-wait:${runId}:`);
     }
     endScheduledFireWhenNoApprovalRemains(runId);
+    return false;
   }
 
   /**

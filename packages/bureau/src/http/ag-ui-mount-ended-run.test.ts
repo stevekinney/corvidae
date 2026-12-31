@@ -97,6 +97,16 @@ async function endWithSaveHeld(harness: Harness, status = 'completed') {
   return save;
 }
 
+/** Runs the opening message to an approval, with the save of the run's end held. */
+async function askWithSaveHeld(harness: Harness) {
+  const save = harness.seam!.holdWrite(savesSessionAs('completed'));
+  heldSaves.push(save);
+  const stream = await harness.handler(startRequest(runAgentInput({ threadId: THREAD })));
+  await save.reached;
+  await stream.body?.cancel();
+  return save;
+}
+
 /** What the page sends: the messages it holds, the last of which it wants answered. */
 const start = async (
   { handler }: Pick<Harness, 'handler'>,
@@ -467,13 +477,10 @@ describe('a start where there is no save to wait for', () => {
   it('keeps the approval of a run whose own save lands before the rows do', async () => {
     const script = [chargeOnce];
     await withHarness({ script, toolbox: approvalToolbox() }, async (harness) => {
-      const save = harness.seam!.holdWrite(savesSessionAs('completed'));
-      heldSaves.push(save);
-      const stream = await harness.handler(startRequest(runAgentInput({ threadId: THREAD })));
-      await save.reached;
-      await stream.body?.cancel();
-      const runId = await lastRunOf(harness);
+      // The second host is up before the run: one that boots after it saves the run's end itself.
       await withPeer(harness, async (peer) => {
+        const save = await askWithSaveHeld(harness);
+        const runId = await lastRunOf(harness);
         // The second host has read the chat of a run that is not saved yet.
         const read = peer.seam!.holdRead((key) => key === transcriptOf(runId));
         const started = start(peer, 'client-run-2', NEW_MESSAGE);
@@ -487,6 +494,33 @@ describe('a start where there is no save to wait for', () => {
         expect(refusal(await started)).toEqual(['THREAD_BUSY']);
         expect(peer.generate.calls.length).toBe(0);
         expect(await sessionOf(peer)).toMatchObject({ metadata });
+      });
+    });
+  });
+
+  it('keeps the approval a host that boots after the run saves with its rows', async () => {
+    const script = [chargeOnce];
+    await withHarness({ script, toolbox: approvalToolbox() }, async (harness) => {
+      const save = await askWithSaveHeld(harness);
+      const runId = await lastRunOf(harness);
+      await withPeer(harness, async (peer) => {
+        const booted = await sessionOf(peer);
+        expect(booted.metadata['lastRunStatus']).toBe('completed');
+        expect(Object.keys(booted.metadata['pendingApprovalOverrides'] as object)).toHaveLength(1);
+        const reads = peer.seam!.countReads((key) => key === transcriptOf(runId));
+
+        // The rows and the approval are in the chat, so the start has nothing to read them from.
+        expect(refusal(await start(peer, 'client-run-2', NEW_MESSAGE))).toEqual(['THREAD_BUSY']);
+        expect(reads()).toBe(0);
+        expect(peer.generate.calls.length).toBe(0);
+
+        save.release();
+        await harness.bureau.internals.whenTaskRecorded(runId);
+        const saved = await sessionOf(peer);
+        expect(saved.conversationHistory.ids).toEqual(booted.conversationHistory.ids);
+        expect(saved.metadata['pendingApprovalOverrides']).toEqual(
+          booted.metadata['pendingApprovalOverrides'],
+        );
       });
     });
   });

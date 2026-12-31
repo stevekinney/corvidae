@@ -129,6 +129,7 @@
 {#if showInSheet}
   <section aria-label="Fields in a sheet">
     <Popover
+      lazy
       id="filter-fields"
       bind:open={sheetOpen}
       label="Filter fields"

@@ -32,7 +32,7 @@
 >
   {#if shown}
     <div class="row" data-align={shown.align} data-placement={shown.placement}>
-      <Popover bind:open placement={shown.placement} label="Hours" focusManagement="preserve">
+      <Popover lazy bind:open placement={shown.placement} label="Hours" focusManagement="preserve">
         {#snippet trigger()}<Button
             variant="secondary"
             label="Show hours"

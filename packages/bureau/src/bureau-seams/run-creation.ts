@@ -1322,6 +1322,8 @@ export function createRunCreation<D extends AgentDefinitions>(
           return guarded;
         },
       );
+      // The run starts from the rows this save wrote, its opening message among them.
+      baseConversationHistory = conversation.current;
       await chatJoin.afterSave(savedAsRunning);
       if (request.reservation !== undefined) await ledgerClaim?.assertCurrent();
       notifySessionSaved(request, runId, savedAsRunning);
