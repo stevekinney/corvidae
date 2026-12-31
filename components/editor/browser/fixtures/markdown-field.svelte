@@ -155,7 +155,7 @@
     <form id="{id}-form">
       <MarkdownField
         {id}
-        name="body"
+        name="notes"
         label={id}
         value={loading[id]}
         onValueChange={(next) => report(id, next)}

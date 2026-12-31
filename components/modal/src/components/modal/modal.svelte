@@ -307,13 +307,22 @@
   // here, after everything inside has had it, asks the browser to close nothing. Cancelling also
   // takes what the browser would do with the key, so it is left alone where that is something
   // else: closing a menu, a second dialog or a select's list, or clearing a search input.
+  /** The search input left the last Escape, until its value changes. */
+  let offeredSearch: EventTarget | null = null;
+
   function browserUsesEscape(target: EventTarget | null): boolean {
     const layers = dialogElement?.querySelectorAll(
       'dialog[open], [popover]:not([popover="manual"])',
     );
     if ([...(layers ?? [])].some((layer) => layer.matches('dialog, :popover-open'))) return true;
     if (!(target instanceof Element)) return false;
-    if (target instanceof HTMLInputElement) return target.type === 'search' && target.value !== '';
+    if (target instanceof HTMLInputElement) {
+      if (target.type !== 'search' || target.value === '') return false;
+      // WebKit clears nothing, and the key left to it again and again would close the dialog.
+      const cleared = offeredSearch !== target;
+      offeredSearch = target;
+      return cleared;
+    }
     const select = target.closest('select');
     // A browser with no `:open` has no customizable select, whose list is what sends keys here.
     return select !== null && CSS.supports('selector(:open)') && select.matches(':open');
@@ -359,6 +368,7 @@
     onclick={handleBackdropClick}
     oncancel={handleNativeCancel}
     onkeydown={handleKeydown}
+    oninput={() => (offeredSearch = null)}
   >
     {#if dialogState.renderPanel}
       <!--

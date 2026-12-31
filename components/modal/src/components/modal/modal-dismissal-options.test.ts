@@ -155,6 +155,30 @@ describe('Modal', () => {
     });
   }
 
+  // WebKit clears no search input, so the key left to one again and again would close the dialog.
+  test('a search input that kept its words is left Escape once, until it changes', () => {
+    const { container } = render(Modal, {
+      props: { open: true, title: 'Sticky', dismissOnEscape: false, children: emptySnippet },
+    });
+    const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.value = 'typed';
+    dialog.append(search);
+    const press = (): boolean => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      search.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect([press(), press(), press()]).toEqual([false, true, true]);
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(press()).toBe(false);
+  });
+
   // The browser closes the topmost thing on Escape, so the key is left alone while that is a
   // second dialog open inside this one. The same for an open popover needs a browser to show.
   test('a dialog open inside keeps its Escape', async () => {
