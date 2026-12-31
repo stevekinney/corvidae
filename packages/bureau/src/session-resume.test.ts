@@ -19,7 +19,12 @@ import {
   getOwn,
 } from 'conversationalist';
 import { afterEach, describe, expect, it } from 'bun:test';
-import { MemoryStorage, textValueStore, type Storage } from '@lostgradient/storage';
+import {
+  encodeStorageKeyComponent,
+  MemoryStorage,
+  textValueStore,
+  type Storage,
+} from '@lostgradient/storage';
 import { z } from 'zod';
 
 import type { AgentDefinitions } from './agent-catalog';
@@ -40,6 +45,7 @@ import { startTaskFrom } from './test/task-start-request.ts';
 import { createVendorCatalog } from './testing/vendor-catalog.test-support';
 import { approvalToolbox } from './http/management/management-fixtures.test-support';
 import { TASK_OWNER_LOST_FINISH_REASON } from './task-registry';
+import { AG_UI_LEASE_KEY_PREFIX } from './http/ag-ui-lease';
 import { processLeaseKey } from './process-lease';
 import { createSqliteStorageFixture } from './test/storage-fixtures';
 
@@ -135,6 +141,17 @@ async function refusalOf(pending: Promise<unknown>): Promise<string> {
   if (error instanceof SessionResumeRefusedError) return error.reason;
   if (error instanceof SessionDiscardRefusedError) return `discard:${error.reason}`;
   return `not a refusal: ${String(error)}`;
+}
+
+/** Where the lease on the thread `contextId` is kept, which a start holds while it decides. */
+const threadLeaseKey = (contextId: string): string =>
+  `${AG_UI_LEASE_KEY_PREFIX}:thread:${encodeStorageKeyComponent(contextId)}`;
+
+/** What a process that died leaves once its leases run out: neither its own nor the thread's. */
+async function expireLeasesOf(storage: Storage, processId: string, contextId: string) {
+  const kv = textValueStore(storage);
+  await kv.delete(processLeaseKey(processId));
+  await kv.delete(threadLeaseKey(contextId));
 }
 
 /** Waits until the run's end is in its task record and the chat records it. */
@@ -374,12 +391,23 @@ describe('a resumed turn', () => {
     const starting = resume(first, run.contextId, run.id);
     await admitted.promise;
 
-    expect(await refusalOf(resume(second, run.contextId, run.id))).toBe('turn-running');
+    // The first Bureau holds the thread while it admits the run, so the second waits for its answer.
+    const kv = second.internals.kv!;
+    const get = kv.get.bind(kv);
+    const foundHeld = Promise.withResolvers<void>();
+    (kv as { get: typeof kv.get }).get = async (key) => {
+      const value = await get(key);
+      if (key === threadLeaseKey(run.contextId)) foundHeld.resolve();
+      return value;
+    };
+    const waiting = resume(second, run.contextId, run.id);
+    await foundHeld.promise;
     const pending = await second.contexts.get(run.contextId);
     expect(pending?.conversationHistory.ids).toContain(`${run.id}:continuation`);
 
     releaseAdmission.resolve();
     const won = await starting;
+    expect(await waiting).toEqual(won);
     await waitForCondition(async () => {
       const state = await second.durableEngine()?.get(won.runId);
       return state !== null && state !== undefined && state.status !== 'pending';
@@ -412,7 +440,7 @@ describe('a resumed turn', () => {
     const marked = (await first.contexts.get(run.contextId))!;
     const processId = continuationMarker(marked, run.id)?.processId;
     expect(typeof processId).toBe('string');
-    await textValueStore(fixture.storage).delete(processLeaseKey(processId as string));
+    await expireLeasesOf(fixture.storage, processId as string, run.contextId);
 
     const recovered = await resume(second, run.contextId, run.id, 'resume-after-owner-loss');
     expect(recovered.runId).not.toBe(run.id);
@@ -460,7 +488,7 @@ describe('a resumed turn', () => {
     const marked = (await first.contexts.get(run.contextId))!;
     const processId = continuationMarker(marked, run.id)?.processId;
     expect(typeof processId).toBe('string');
-    await textValueStore(fixture.storage).delete(processLeaseKey(processId as string));
+    await expireLeasesOf(fixture.storage, processId as string, run.contextId);
 
     const recovered = await resume(second, run.contextId, run.id, 'resume-after-local-owner-loss');
     releaseAdmission.resolve();

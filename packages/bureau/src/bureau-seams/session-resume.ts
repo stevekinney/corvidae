@@ -10,7 +10,9 @@ import { isExternalSession } from '../external-runner-agent';
 import type { BureauCore } from './core';
 import type { CreateRunRequest } from '../bureau-types/runs';
 import type { CreatedRunSummary } from '../command-ledger';
+import { THREAD_LEASE_RETRY_MILLISECONDS } from '../bureau-construction-support';
 import { BureauError, BureauShuttingDownError, ContextArchivedError } from '../bureau-errors';
+import { type AgUiLease, createAgUiLeases, releaseQuietly } from '../http/ag-ui-lease';
 import type { SessionPendingReview } from '../bureau-types/reviews';
 import type { SessionTaskFields } from '../run-request-validation';
 import { type RunStarter, startedByField } from '../run-starter';
@@ -79,8 +81,8 @@ export function createSessionResume<D extends AgentDefinitions>(
 
   /**
    * Lets the context's last stopped turn go on (COR-2437). See {@link BureauContexts.resumeTurn}.
-   * A concurrent duplicate in this process shares the one attempt; one in another process loses
-   * the start's atomic judgment and is answered the run the first one started.
+   * A concurrent duplicate in this process shares the one attempt; one in another process waits for
+   * the thread's lease and is answered the run the first one started.
    */
   async function resumeSessionTurn(
     sessionId: string,
@@ -124,7 +126,51 @@ export function createSessionResume<D extends AgentDefinitions>(
     if (sessions === undefined) {
       throw new BureauError('This Bureau keeps no sessions to resume a turn of.', 'BAD_REQUEST');
     }
-    let session = await loadVisible(sessions, sessionId);
+    // COR-3702 — a message sent through the AG-UI mount decides under the thread's lease, and so
+    // does this, so neither starts a run from what the other is changing. A held lease is waited for
+    // as a deletion waits for it, while its holder renews it or until it expires: whoever holds it is
+    // starting a run on this thread, or deleting it, and that settles what this one answers.
+    const leases =
+      runtime.kv === undefined
+        ? undefined
+        : createAgUiLeases({ kv: runtime.kv, runtime: runtimeServices });
+    for (;;) {
+      if (core.runAdmissionClosed) {
+        throw new BureauShuttingDownError(
+          'Cannot resume a turn: Bureau is shutting down.',
+          runtimeServices.clock.nowISO(),
+        );
+      }
+      const session = await loadResumable(sessions, sessionId);
+      const answered = await answeredAlready(sessions, session, runId, owner, commandId);
+      if (answered !== undefined) return answered;
+      const lease = await leases?.acquire('thread', sessionId);
+      if (leases === undefined || lease !== undefined) {
+        try {
+          const result = await startContinuation(
+            sessions,
+            sessionId,
+            runId,
+            owner,
+            commandId,
+            startedBy,
+            lease,
+          );
+          if (result !== 'lease-lost') return result;
+        } finally {
+          if (lease !== undefined) await releaseQuietly(lease);
+        }
+        continue;
+      }
+      await new Promise<void>((resolve) => {
+        runtimeServices.timers.setTimeout(resolve, THREAD_LEASE_RETRY_MILLISECONDS);
+      });
+    }
+  }
+
+  /** {@link loadVisible}, refusing a chat whose agent Bureau does not run itself. */
+  async function loadResumable(sessions: SessionStore, sessionId: string): Promise<AgentSession> {
+    const session = await loadVisible(sessions, sessionId);
     // COR-3134 — a stopped turn of an external agent cannot go on: its runner resumes from the
     // state it saved, on the next turn, and never from a transcript Bureau replays.
     if (await isExternalSession(core, session)) {
@@ -133,6 +179,50 @@ export function createSessionResume<D extends AgentDefinitions>(
         'UNSUPPORTED_CAPABILITY',
       );
     }
+    return session;
+  }
+
+  /**
+   * What a turn that already went on answers without the thread's lease: the run it went on as, or
+   * that it went on under another command. `undefined` when it has not, and while the continuation
+   * is still being prepared, which its holder may yet take back.
+   */
+  async function answeredAlready(
+    sessions: SessionStore,
+    read: AgentSession,
+    runId: string,
+    owner: string,
+    commandId: string,
+  ): Promise<ResumeTurnResult | undefined> {
+    let session = read;
+    if (await retireOrphanedContinuation(sessions, session, runId, owner, commandId)) {
+      session = await loadVisible(sessions, session.id);
+    }
+    const marker = continuationMarker(session, runId);
+    if (marker === undefined) return undefined;
+    try {
+      await assertContinuationStarted(marker.continuationRunId);
+    } catch (error) {
+      if (error instanceof SessionResumeRefusedError) return undefined;
+      throw error;
+    }
+    return replayOf(session, runId, owner, commandId);
+  }
+
+  /**
+   * Judges the turn and starts its continuation, while this caller holds the thread's lease. A
+   * lease that was lost before the start answers `lease-lost`, and nothing was started.
+   */
+  async function startContinuation(
+    sessions: SessionStore,
+    sessionId: string,
+    runId: string,
+    owner: string,
+    commandId: string,
+    startedBy: ResumeTurnRequest['startedBy'],
+    lease: AgUiLease | undefined,
+  ): Promise<ResumeTurnResult | 'lease-lost'> {
+    let session = await loadResumable(sessions, sessionId);
     if (await retireOrphanedContinuation(sessions, session, runId, owner, commandId)) {
       session = await loadVisible(sessions, sessionId);
     }
@@ -145,6 +235,7 @@ export function createSessionResume<D extends AgentDefinitions>(
     const judged = judgeResumableTurn(session, runId);
     if (!judged.ok) return refuse(judged.reason, judged.message);
     await assertNothingQueued(session);
+    if (lease !== undefined && !(await lease.renew())) return 'lease-lost';
     let savedContinuation: { readonly runId: string; readonly incarnation: string } | undefined;
     let started: CreatedRunSummary;
     try {
