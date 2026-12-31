@@ -23,7 +23,7 @@ const MODES = ['commands-only', 'commands-and-file-changes'] as const;
 type Mode = (typeof MODES)[number];
 const onMacOS = process.platform === 'darwin';
 /** The home, a folder in it, and the folder that a link in `plugins` leads to. */
-const SPELLED = ['home', 'agents', 'linked'] as const;
+const SPELLED = ['home', 'agents', 'linked'];
 type Home = Awaited<ReturnType<typeof createCodexHome>>;
 
 const definitionIn = (workingDirectory: string, approvals: Mode) => ({
@@ -178,8 +178,9 @@ const recorded = await withEmptyHome(async () => {
 
     // The same folders by their numbers, a spelling that only macOS opens.
     const spelled: Record<string, unknown> = {};
-    for (const name of onMacOS ? SPELLED : []) {
-      const { dev, ino } = await stat(folders[name], { bigint: true });
+    for (const [name, folder] of Object.entries(folders)) {
+      if (!onMacOS || !SPELLED.includes(name)) continue;
+      const { dev, ino } = await stat(folder, { bigint: true });
       const spelling = `/.vol/${dev}/${ino}`;
       const id = `spelled-${name}`;
       await bureau.agents.create(id, definitionIn(spelling, MODES[0]));
@@ -272,7 +273,7 @@ test('a folder with a link that a plugin link passes through: each command is as
 });
 
 // Another system has no second spelling of this kind, so there is nothing to compare there.
-test.skipIf(!onMacOS).each([...SPELLED])(
+test.skipIf(!onMacOS).each(SPELLED)(
   '%s, spelled as only macOS opens it, is the same folder to a key and to a command',
   (name) => {
     const refused = expect.stringContaining('the host keeps its own files there');

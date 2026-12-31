@@ -4,9 +4,9 @@ import { basename, dirname, join, parse, resolve, sep } from 'node:path';
 /**
  * The folders a host keeps its own files in, such as its home and the folders it loads plugins and
  * skills from. Both answers follow links and compare the folders the system opens by identity, so
- * neither another spelling of a name nor another path to a folder changes one. A link on the way to one of the folders counts
- * by its own place too, because whoever can replace it decides which folder that is. Both reject
- * when a folder cannot be read, and nobody then knows.
+ * neither another spelling of a name nor another path to a folder changes one. A link on the way to
+ * one of the folders counts by its own place too, because whoever can replace it decides which
+ * folder that is. Both reject when a folder cannot be read, and nobody then knows.
  */
 export interface OwnFolders {
   /**
