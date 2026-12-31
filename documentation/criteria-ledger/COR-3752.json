@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3752",
+  "branch": "steve/cor-3752-velveteen-cookies",
+  "checkedAt": "1e44c6676a92325f1bc6c98af23a89faeb7c3678",
+  "briefVersion": "f210807e6219",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/velveteen/tests/server/request-cookies.test.ts (Bun, 77 pass, exit 0) and packages/velveteen/tests/workerd/request-cookies.integration.test.ts (the same table in workerd, 86 pass, exit 0): each name is read only under that exact name, with the ordinary cookie before it, after it and absent."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The same table in both runtimes: every listed character, encoded and raw, an incomplete escape and one that is not UTF-8, cookies of one name in their order, cookies without a name, and what cookies.set, cookies.delete and a nested response changed."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Every row of the table makes a nested request, in Bun and in workerd. A header cannot hold a raw line break, which the table asserts."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "packages/credentials/src/velveteen-sessions.test.ts (23 pass, exit 0): Credentials sessions through createApplication, the lookup on the request and on the nested request, for every kind of value and name in the table."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "src/server/cookies.test.ts, src/server/server.test.ts and tests/server/{internal-fetch,security,mutations,protect}.test.ts pass unchanged (exit 0)."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Set-Cookie headers of nested responses follow the same rule in parseSetCookie, with a row in the table. No other place in Velveteen, its clients, templates or examples reads or builds a Cookie header by parts: mounts and the development server pass the header on whole."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "packages/velveteen/README.md, section Cookies."
+    }
+  ]
+}
