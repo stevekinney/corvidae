@@ -6,7 +6,8 @@
  * A browser refuses a kept-alive request past either of two limits on those in flight: the Fetch
  * standard holds their bodies to 64 KiB together, and Chromium holds a page to 256 requests. A
  * request past either is sent as an ordinary one instead, so a large batch still arrives while the
- * page stays open.
+ * page stays open. A page that must know when that happened, so it can ask before it is left, sends
+ * through {@link OutlivingRequests}.
  */
 import type { Fetcher } from './bureau-client.ts';
 
@@ -22,13 +23,20 @@ const bytesOf = (body: BodyInit | null | undefined): number =>
   typeof body === 'string' ? new TextEncoder().encode(body).byteLength : 0;
 
 /** `fetch` with `keepalive`, or an ordinary request when the kept-alive bodies are at their limit. */
-export const outlivingFetch: Fetcher = async (input, init) => {
+export const outlivingFetch: Fetcher = (input, init) => send(input, init, fetch);
+
+/** Sends the request to outlive the page, or, when the limits leave no room for it, by `ordinary`. */
+async function send(
+  input: RequestInfo | URL,
+  init: RequestInit | undefined,
+  ordinary: Fetcher,
+): Promise<Response> {
   const bytes = bytesOf(init?.body);
   if (
     requestsInFlight >= KEEPALIVE_LIMIT_REQUESTS ||
     bytesInFlight + bytes > KEEPALIVE_LIMIT_BYTES
   ) {
-    return fetch(input, init);
+    return ordinary(input, init);
   }
   requestsInFlight += 1;
   bytesInFlight += bytes;
@@ -39,4 +47,28 @@ export const outlivingFetch: Fetcher = async (input, init) => {
     requestsInFlight -= 1;
     bytesInFlight -= bytes;
   }
-};
+}
+
+/** The changes one page sends through {@link outlivingFetch}, and whether leaving could lose one. */
+export class OutlivingRequests {
+  #ordinary = 0;
+
+  /**
+   * Whether a request is unanswered that had to be sent as an ordinary one, so that leaving the page
+   * now could drop it.
+   */
+  get canBeLost(): boolean {
+    return this.#ordinary > 0;
+  }
+
+  /** {@link outlivingFetch}, for the page's changes. */
+  readonly fetch: Fetcher = (input, init) =>
+    send(input, init, async (...request) => {
+      this.#ordinary += 1;
+      try {
+        return await fetch(...request);
+      } finally {
+        this.#ordinary -= 1;
+      }
+    });
+}

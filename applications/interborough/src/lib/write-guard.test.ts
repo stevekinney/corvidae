@@ -123,7 +123,9 @@ describe('armWriteGuard', () => {
   test('refuses no write once the page is going, and refuses again when it is shown again', async () => {
     let sentAsPageGoes: Promise<unknown> | undefined;
     let bureauCalls = 0;
-    // Registered before the guard, as any page's own listener may be: the guard still hears first.
+    // Registered before the guard is armed, and still called after it, because this test's DOM calls
+    // capturing listeners first. Chromium calls the listeners on `window` in the order they were
+    // added, capturing or not, so there the guard has to be armed before a page adds its own.
     const leave = () => {
       sentAsPageGoes = bureauClient['bureau.tasks.cancel'](
         { taskId: 't' },

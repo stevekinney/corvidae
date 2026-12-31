@@ -141,8 +141,9 @@ export function armWriteGuard(
   const previousRefusing = refusing;
   // A navigation cuts the reads in flight, which looks like a server that stopped answering, just
   // as the page sends what it held back from `pagehide`. A page that is going refuses nothing; one
-  // the back and forward cache shows again refuses as before. Captured, so this hears the event
-  // before the page's own listeners send anything.
+  // the back and forward cache shows again refuses as before. The guard has to be armed before a
+  // page adds a `pagehide` listener of its own that sends: Chromium calls the listeners on `window`
+  // in the order they were added, capturing or not. The shell arms it before it shows a page.
   let leaving = false;
   const pageHidden = (): void => {
     leaving = true;

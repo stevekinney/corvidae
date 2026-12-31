@@ -121,14 +121,14 @@
 
   const autosave = new SettingsAutosave({
     form,
-    update: (patch, expectedRevision) => updateSettings(patch, expectedRevision),
+    update: updateSettings,
     read: readSettings,
   });
 
   // The restart banner's Revert, and the Undo toast it leaves until the page is left.
   const revert = new SettingsRevert({
     form,
-    update: (patch, expectedRevision) => updateSettings(patch, expectedRevision),
+    update: updateSettings,
     read: readSettings,
     showUndo: (message, undo) => showToast(message, { undo }),
     dismiss: dismissToast,

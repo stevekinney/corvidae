@@ -33,6 +33,7 @@ import {
   type AgentOverridesState,
   type AgentWriteResult,
 } from '~/src/lib/agent-definitions.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
 
 /** The definition of an agent as the tabs read it. */
 type Definition = NonNullable<AgentDetail['definition']>;
@@ -104,12 +105,13 @@ export function overridableDetail(detail: AgentDetail, state: AgentOverridesStat
 
 /**
  * Writes what a tab changed: the hash the tab holds, the definition it writes, and the definition
- * it was filled with, or last wrote, which is what counts as no change.
+ * it was filled with, or last wrote, which is what counts as no change. `options.fetch` sends it.
  */
 export type OverridesWriter = (
   expectedHash: string,
   definition: AgentDefinitionInput,
   filled: AgentDefinitionInput,
+  options?: { readonly fetch: Fetcher },
 ) => Promise<AgentWriteResult>;
 
 /** The keys of a definition a tab owns, as the overrides they become. */
@@ -258,7 +260,7 @@ export class AgentOverridesBinding {
    * the next version of the overrides.
    */
   writerFor(tab: OverridesTab): OverridesWriter {
-    return async (expectedHash, definition, filled) => {
+    return async (expectedHash, definition, filled, options) => {
       const current = this.#overrides;
       if (current === undefined) {
         throw new TypeError('The overrides of the agent have not been read.');
@@ -316,7 +318,7 @@ export class AgentOverridesBinding {
       if (Object.keys(limits).length === 0) delete next.limits;
       else next.limits = limits;
 
-      const result = await updateAgentOverrides(this.#id, expectedHash, next);
+      const result = await updateAgentOverrides(this.#id, expectedHash, next, options);
       this.#hash = result.hash;
       this.#overrides = next;
       return { id: result.id, hash: result.hash };

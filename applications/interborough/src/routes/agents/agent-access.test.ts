@@ -19,9 +19,11 @@ import {
   readyAgent,
   StubFault,
 } from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
 import { AGENT, bureau, landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import { LIMIT_BOUNDS } from '~/src/routes/agent-editor/agent-editor-state.svelte.ts';
 import {
   AgentAccessState,
@@ -521,6 +523,118 @@ describe('a change', () => {
       (getByRole('checkbox', { name }) as HTMLInputElement).checked;
     await waitFor(() => expect(checked('Allow Issue refund')).toBe(false));
     expect(checked('Allow Triage refunds')).toBe(false);
+  });
+});
+
+describe('leaving the tab while a change is on its way', () => {
+  /** A Bureau that holds every save until the test answers it, and how each was sent. */
+  function holdingSaves(detail = detailWith()) {
+    const answers: (() => void)[] = [];
+    const served = serve(
+      {
+        [UPDATE]: () =>
+          new Promise((resolve) => {
+            const hash = `hash-${String(updatesOf(served).length + 1)}`;
+            answers.push(() => resolve({ id: 'researcher', hash }));
+          }),
+      },
+      detail,
+    );
+    const keptAlive: boolean[] = [];
+    const answering = globalThis.fetch;
+    const stopRecording = installFetchImplementation((input, init) => {
+      if (typeof init?.body === 'string' && init.body.includes(UPDATE)) {
+        keptAlive.push(init.keepalive === true);
+      }
+      return answering(input, init);
+    });
+    restore = () => {
+      stopRecording();
+      served.restore();
+    };
+    return { served, keptAlive, answer: () => answers.shift()?.() };
+  }
+
+  /** Whether the browser would ask before it closes or reloads the page. */
+  function asksBeforeUnload(): boolean {
+    const event = new window.Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  test('sends a lone change so that it arrives, and asks nothing', async () => {
+    landAt('/agents/researcher/access');
+    const { keptAlive, answer } = holdingSaves();
+    const { findByRole, queryByRole } = mount();
+
+    await fireEvent.click(await findByRole('checkbox', { name: 'Allow Issue refund' }));
+    await waitFor(() => expect(keptAlive).toEqual([true]));
+
+    expect(asksBeforeUnload()).toBe(false);
+    await fireEvent.click(await findByRole('tab', { name: /^Instructions/ }));
+    await waitFor(() => expect(router.pathname).toBe('/agents/researcher/instructions'));
+    expect(queryByRole('dialog', { name: copy.leave.title })).toBeNull();
+    answer();
+  });
+
+  test('asks while a change waits behind another, stays on Stay, and goes on Leave anyway', async () => {
+    landAt('/agents/researcher/access');
+    const { served, answer } = holdingSaves();
+    const { findByRole } = mount();
+    const box = await findByRole('checkbox', { name: 'Allow Triage refunds' });
+    await fireEvent.click(box);
+    await waitFor(() => expect(updatesOf(served)).toHaveLength(1));
+    await fireEvent.click(box);
+
+    expect(asksBeforeUnload()).toBe(true);
+    await fireEvent.click(await findByRole('tab', { name: /^Instructions/ }));
+    let dialog = await findByRole('dialog', { name: copy.leave.title });
+    expect(dialog.textContent).toContain(copy.leave.description);
+    await fireEvent.click(within(dialog).getByRole('button', { name: copy.leave.stay }));
+    expect(router.pathname).toBe('/agents/researcher/access');
+
+    await fireEvent.click(await findByRole('tab', { name: /^Instructions/ }));
+    dialog = await findByRole('dialog', { name: copy.leave.title });
+    await fireEvent.click(within(dialog).getByRole('button', { name: copy.leave.confirm }));
+    await waitFor(() => expect(router.pathname).toBe('/agents/researcher/instructions'));
+
+    // The page goes on, so the change that waited is still saved, over the first one's hash.
+    answer();
+    await waitFor(() => expect(updatesOf(served)).toHaveLength(2));
+    expect(updatesOf(served).map((call) => call.params['expectedHash'])).toEqual([
+      'hash-1',
+      'hash-2',
+    ]);
+    answer();
+  });
+
+  test('asks no more once the last change that waited is sent', async () => {
+    landAt('/agents/researcher/access');
+    const { served, answer } = holdingSaves();
+    const { findByRole } = mount();
+    const box = await findByRole('checkbox', { name: 'Allow Triage refunds' });
+    await fireEvent.click(box);
+    await waitFor(() => expect(updatesOf(served)).toHaveLength(1));
+    await fireEvent.click(box);
+    expect(asksBeforeUnload()).toBe(true);
+
+    answer();
+    await waitFor(() => expect(updatesOf(served)).toHaveLength(2));
+
+    expect(asksBeforeUnload()).toBe(false);
+    answer();
+  });
+
+  test('asks while a save too large to outlive the page is unanswered', async () => {
+    landAt('/agents/researcher/access');
+    const { keptAlive, answer } = holdingSaves(detailWith({ instructions: 'x'.repeat(70 * 1024) }));
+    const { findByRole } = mount();
+    await fireEvent.click(await findByRole('checkbox', { name: 'Allow Issue refund' }));
+    await waitFor(() => expect(keptAlive).toEqual([false]));
+
+    expect(asksBeforeUnload()).toBe(true);
+    answer();
+    await waitFor(() => expect(asksBeforeUnload()).toBe(false));
   });
 });
 

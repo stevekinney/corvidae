@@ -8,6 +8,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
 import type { SettingsSnapshot } from '~/src/lib/bureau-settings.ts';
+import { outlivingFetch } from '~/src/lib/outliving-fetch.ts';
 import type { SettingsForm } from './settings-form.svelte.ts';
 import { SettingsRevert } from './settings-revert.svelte.ts';
 
@@ -33,14 +34,16 @@ function stale(currentRevision: number): HttpClientError {
 function harness(answers: Array<() => unknown>) {
   const form = { revision: 1, rebase: (next: SettingsSnapshot) => (form.revision = next.revision) };
   const sent: Array<{ patch: Record<string, unknown>; revision: number }> = [];
+  const sentBy: unknown[] = [];
   const toasts: Array<{ message: string; undo: () => void }> = [];
   const dismissed: string[] = [];
   const failures: string[] = [];
   let current = snapshotAt(1, { [KEY]: 6 });
   const revert = new SettingsRevert({
     form: form as unknown as SettingsForm,
-    update: (patch, revision) => {
+    update: (patch, revision, options) => {
       sent.push({ patch, revision });
+      sentBy.push(options?.fetch);
       const answer = answers.shift();
       const result = answer?.();
       current = snapshotAt(current.revision + 1, { ...current.values, ...patch });
@@ -54,7 +57,7 @@ function harness(answers: Array<() => unknown>) {
     dismiss: (id) => dismissed.push(id),
     fail: (message) => failures.push(message),
   });
-  return { revert, sent, toasts, dismissed, failures, snapshot: () => current };
+  return { revert, sent, sentBy, toasts, dismissed, failures, snapshot: () => current };
 }
 
 describe('Revert', () => {
@@ -68,6 +71,14 @@ describe('Revert', () => {
     toasts[0]?.undo();
     await waitUntil(() => !revert.isReverted(KEY), { message: 'Undo to be written' });
     expect(sent.at(-1)).toEqual({ patch: { [KEY]: 6 }, revision: 2 });
+  });
+
+  test('sends both so that they arrive though the page is left before the answer', async () => {
+    const { revert, sentBy, toasts, snapshot } = harness([]);
+    await revert.revert([KEY], snapshot());
+    toasts[0]?.undo();
+    await waitUntil(() => !revert.isReverted(KEY), { message: 'Undo to be written' });
+    expect(sentBy).toEqual([outlivingFetch, outlivingFetch]);
   });
 
   test('reads again and goes once more when the revision was stale', async () => {

@@ -290,6 +290,27 @@ describe('a write to an engine schedule that moved on after it was read', () => 
     ]);
   });
 
+  test('takes a skip back at once, unread, so that it arrives though the page is left', async () => {
+    // Anything else about the schedule may have changed: the engine judges the run alone.
+    const moved = {
+      operations: engineAt({ revision: 4, status: 'active' }).client.operations,
+      baseUrl: 'http://localhost/api',
+      headers: {},
+    } as unknown as HttpClient;
+    const keptAlive: unknown[] = [];
+    const restore = installFetchImplementation((_input, init) => {
+      keptAlive.push(init?.keepalive);
+      return Promise.resolve(new Response(null, { status: 204 }));
+    });
+    try {
+      const unskipped = unskipTarget(moved, target({ kind: 'code' }), OCCURRENCE);
+      expect(keptAlive).toEqual([true]);
+      await unskipped;
+    } finally {
+      restore();
+    }
+  });
+
   test('is written when the schedule is the one that was read', async () => {
     const same = engineAt({ revision: 3, status: 'active' });
     await pauseTarget(same.client, target({ kind: 'code' }));
@@ -400,6 +421,12 @@ describe('taking a skip back for an agent run', () => {
   });
 
   const agentRun = (): ScheduleTarget => target({ kind: 'agent-run', agentName: 'assistant' });
+
+  test('is sent so that it arrives though the page is left before the answer', async () => {
+    stubbed = installBureauStub({ 'bureau.schedules.unskip': () => ({}) });
+    await unskipTarget(client, agentRun(), OCCURRENCE);
+    expect(stubbed.keptAlive('bureau.schedules.unskip')).toEqual([true]);
+  });
 
   test('is raised as stale when the run is no longer the schedule’s next', async () => {
     stubbed = installBureauStub({

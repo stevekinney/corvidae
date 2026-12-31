@@ -9,24 +9,30 @@
  * and is reverted by clearing its stored value (`null`). Undo writes back what was saved, or clears
  * a key that had no saved value. A write the Bureau refuses as stale reads the settings again and
  * goes once more, as a row's own save does.
+ *
+ * The first write arrives though the page is left before its answer (COR-3748). Going once more
+ * needs the page: a write refused as stale after the page is gone changes nothing.
  */
 import { SvelteSet } from 'svelte/reactivity';
 
 import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
 import {
   settingsFaultOf,
   type SettingsSnapshot,
   type SettingsUpdateReceipt,
 } from '~/src/lib/bureau-settings.ts';
+import { outlivingFetch } from '~/src/lib/outliving-fetch.ts';
 import type { SettingsForm } from './settings-form.svelte.ts';
 
 /** What Revert and Undo need from the page. */
 export interface SettingsRevertDependencies {
   readonly form: SettingsForm;
-  /** Sends a patch against a revision (`bureau.settings.update`). */
+  /** Sends a patch against a revision (`bureau.settings.update`), by `options.fetch` when given. */
   readonly update: (
     patch: Record<string, unknown>,
     expectedRevision: number,
+    options?: { readonly fetch: Fetcher },
   ) => Promise<SettingsUpdateReceipt>;
   /** Reads the settings again. */
   readonly read: () => Promise<SettingsSnapshot>;
@@ -107,7 +113,7 @@ export class SettingsRevert {
     try {
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
-          await update(patch, form.revision);
+          await update(patch, form.revision, { fetch: outlivingFetch });
           form.rebase(await read(), keys);
           return true;
         } catch (error) {

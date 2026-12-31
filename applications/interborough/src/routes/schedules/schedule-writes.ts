@@ -22,6 +22,7 @@ import {
   type MissedFire,
   type RunNowOutcome,
 } from '~/src/lib/bureau-schedules.ts';
+import { outlivingFetch } from '~/src/lib/outliving-fetch.ts';
 import { AGENT_RUN_TYPE, type ScheduleKind } from '~/src/lib/schedule-kinds.ts';
 import {
   pauseWorkflowFile,
@@ -283,6 +284,10 @@ export async function skipNextTarget(
  * Takes back the skip of the run the person saw (`occurrence`), so it starts after all, through
  * the service that owns the schedule. A run that has passed since the page read it is refused by
  * the server, and is raised as a {@link StaleScheduleError}, so the page reads the schedule again.
+ *
+ * It is sent at once, so that it arrives though the page is left before the answer (COR-3748). An
+ * engine schedule is not read again first, as a skip's is: naming the run is the whole check, and
+ * the engine changes nothing for a run that is not skipped.
  */
 export async function unskipTarget(
   client: HttpClient,
@@ -292,7 +297,9 @@ export async function unskipTarget(
   switch (target.kind.kind) {
     case 'agent-run':
       try {
-        await unskipAgentSchedule(target.schedule.id, target.schedule.revision, occurrence);
+        await unskipAgentSchedule(target.schedule.id, target.schedule.revision, occurrence, {
+          fetch: outlivingFetch,
+        });
       } catch (error) {
         if (isOccurrenceNotNext(error)) throw new StaleScheduleError(target.schedule.id);
         throw error;
@@ -300,7 +307,6 @@ export async function unskipTarget(
       return;
     case 'code':
     case 'workflow-file':
-      await assertUnchanged(client, target);
       try {
         await unskipSchedule(client, target.schedule.id, occurrence);
       } catch (error) {

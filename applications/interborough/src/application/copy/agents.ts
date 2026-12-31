@@ -1024,6 +1024,14 @@ export const AGENT_PAGE_COPY = {
     spendRunSubject: 'the per-run spend limit',
     spendRunRequiresChatClear: 'Clear the chat limit before removing the run limit.',
     noLimit: 'No limit',
+    /** The question before the tab is left while a change may not arrive without it (COR-3748). */
+    leave: {
+      title: 'Leave before your changes are saved?',
+      description:
+        'Changes to this agent’s access are still being saved. If you leave now, some may not be saved, and you won’t be told.',
+      stay: 'Stay on Access',
+      confirm: 'Leave anyway',
+    },
   },
   settings: {
     heading: 'Settings',

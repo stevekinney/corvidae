@@ -19,6 +19,10 @@
    * table at full contrast; the boxes, the selects and the spend field go inert and say why when
    * focused, and the page holds Edit back too, while the search and the segments still work.
    *
+   * A change is sent so that it arrives though the page is left before the answer
+   * (`outliving-fetch.ts`). While one can't be, because it waits behind another or is too large, the
+   * tab asks before it is left (COR-3748).
+   *
    * A file that changed on disk under the tab is read again: once no write is waiting, a hash the
    * tab did not write itself rebuilds the table. An agent defined in code that the page can change
    * (a built-in agent, or a running plugin's, COR-2229) saves each change as the next version of its
@@ -31,6 +35,7 @@
     Banner,
     Button,
     Checkbox,
+    ConfirmDialog,
     EmptyState,
     FilterBar,
     NumberInput,
@@ -66,10 +71,11 @@
     type AgentDetail,
     type AgentFault,
   } from '~/src/lib/agent-definitions.ts';
-  import { agentTabPath, pluginOfAgent } from '~/src/lib/agent-paths.ts';
+  import { agentTabPath, isAgentTabPath, pluginOfAgent } from '~/src/lib/agent-paths.ts';
   import { listGuardrails } from '~/src/lib/bureau-guardrails.ts';
+  import { OutlivingRequests } from '~/src/lib/outliving-fetch.ts';
   import { queryKeys } from '~/src/lib/query.ts';
-  import { router } from '~/src/lib/router.svelte.ts';
+  import { LeaveGuard, router } from '~/src/lib/router.svelte.ts';
   import { LIMIT_BOUNDS } from '~/src/routes/agent-editor/agent-editor-state.svelte.ts';
   import { humanizeName } from '~/src/lib/plugin-presentation.ts';
   import AgentAccessGroupRow from './agent-access-group-row.svelte';
@@ -82,6 +88,7 @@
   } from './agent-access-state.svelte.ts';
   import AgentAccessToolRow from './agent-access-tool-row.svelte';
   import type { AgentDocuments } from './agent-documents.svelte.ts';
+  import type { OverridesWriter } from './agent-overrides.ts';
   import AgentPluginNote from './agent-plugin-note.svelte';
   import { useAgentTabStale } from './agent-tab-stale.ts';
 
@@ -101,7 +108,7 @@
      */
     overrides?:
       | {
-          readonly write: AccessWriter;
+          readonly write: OverridesWriter;
           readonly ownTools: readonly string[];
           /** What the agent states itself that an override would replace whole, so the tab holds it. */
           readonly keptOwn: readonly ('approvals' | 'guardrails')[];
@@ -212,6 +219,8 @@
     });
   }
 
+  const requests = new OutlivingRequests();
+
   /** One row's write: the whole definition over the hash the tab holds, and what follows it. */
   const write: AccessWriter = async (expectedHash, definition, filled) => {
     problem = null;
@@ -220,8 +229,11 @@
       const writer = overrides?.write;
       const result =
         writer === undefined
-          ? await updateAgent(id, expectedHash, definition, { documentsRead: documents?.read })
-          : await writer(expectedHash, definition, filled);
+          ? await updateAgent(id, expectedHash, definition, {
+              documentsRead: documents?.read,
+              fetch: requests.fetch,
+            })
+          : await writer(expectedHash, definition, filled, { fetch: requests.fetch });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definitions() });
@@ -271,6 +283,10 @@
       );
     });
   });
+
+  // Asked only while leaving could lose a change: one write alone arrives though the page is gone.
+  const guard = new LeaveGuard(() => form?.waitsToSend === true || requests.canBeLost);
+  $effect(() => guard.attach());
 
   // The toolbar: the search, the source segment, and which groups are folded.
   let typed = $state('');
@@ -706,3 +722,15 @@
     </StaleRegion>
   {/if}
 </div>
+
+<!-- Asked before the tab is left while a change may not arrive without it (COR-3748). -->
+<ConfirmDialog
+  bind:open={guard.asking}
+  title={copy.leave.title}
+  description={copy.leave.description}
+  confirmLabel={copy.leave.confirm}
+  cancelLabel={copy.leave.stay}
+  destructive
+  onCancel={() => guard.stay()}
+  onConfirm={() => guard.leave({ keep: isAgentTabPath(id, guard.destination) })}
+/>

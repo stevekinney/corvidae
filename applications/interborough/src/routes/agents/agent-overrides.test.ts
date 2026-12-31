@@ -338,6 +338,25 @@ describe('writing overrides', () => {
     expect(bodies).toEqual([]);
   });
 
+  test('sends a write by the fetch the tab names', async () => {
+    bureau();
+    const { detail, state } = code();
+    const binding = new AgentOverridesBinding('demo:echo');
+    binding.sync(state);
+    const base = overridesDefinition(detail, state);
+    const sent: unknown[] = [];
+
+    await binding.writerFor('access')('hash-0', written(base, { tools: [] }), filledWith(base), {
+      fetch: (input, init) => {
+        sent.push(init?.method);
+        return fetch(input, init);
+      },
+    });
+
+    expect(sent).toEqual(['POST']);
+    expect(bodies).toHaveLength(1);
+  });
+
   test('refuses to write before the overrides were read', async () => {
     const binding = new AgentOverridesBinding('demo:echo');
     const { detail, state } = code();

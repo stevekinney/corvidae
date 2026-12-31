@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { installFetchImplementation } from './live-source/fetch.test-support.ts';
-import { outlivingFetch } from './outliving-fetch.ts';
+import { outlivingFetch, OutlivingRequests } from './outliving-fetch.ts';
 
 let restore: (() => void) | undefined;
 afterEach(() => {
@@ -92,5 +92,33 @@ describe('outlivingFetch', () => {
     }
 
     expect(keptAlive).toEqual([true, true]);
+  });
+});
+
+describe('the requests of a page', () => {
+  test('can be lost only while one too large to outlive the page is unanswered', async () => {
+    const served = server();
+    const requests = new OutlivingRequests();
+
+    const small = requests.fetch('/jsonrpc', { method: 'POST', body: '{}' });
+    expect(requests.canBeLost).toBe(false);
+    const large = requests.fetch('/jsonrpc', { method: 'POST', body: 'x'.repeat(70 * 1024) });
+
+    expect(served.keptAlive).toEqual([true, false]);
+    expect(requests.canBeLost).toBe(true);
+    served.answerAll();
+    await Promise.all([small, large]);
+    expect(requests.canBeLost).toBe(false);
+  });
+
+  test('can no longer be lost once the request failed', async () => {
+    restore = installFetchImplementation(() => Promise.reject(new TypeError('Failed to fetch')));
+    const requests = new OutlivingRequests();
+
+    const large = requests.fetch('/jsonrpc', { method: 'POST', body: 'x'.repeat(70 * 1024) });
+    expect(requests.canBeLost).toBe(true);
+    await large.catch(() => undefined);
+
+    expect(requests.canBeLost).toBe(false);
   });
 });

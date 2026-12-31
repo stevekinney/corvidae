@@ -484,6 +484,14 @@ export class AgentAccessState {
   }
 
   /**
+   * Whether a change waits behind the write in flight. It names the hash that write returns, so it
+   * can't be sent before the answer, and a page left now never sends it.
+   */
+  get waitsToSend(): boolean {
+    return this.#pending > 1;
+  }
+
+  /**
    * Whether `hash` is the one this state was filled from or one its own writes returned, so a
    * refetch that answers with it, even one older than the last write, is not a change on disk.
    */
