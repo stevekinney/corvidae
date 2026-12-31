@@ -27,6 +27,7 @@ import { createMemoryAssetStorage } from './assets/storage';
 import { BureauError, ContextBusyError } from './bureau-errors';
 import { TASK_RECORD_KEY_PREFIX } from './task-registry';
 import type { Bureau } from './bureau-types/facade';
+import type { BureauOptions } from './bureau-types/options';
 import { createBureau } from './create-bureau';
 import { admitSessionInput, createSessionInputMailbox } from './session-input-durability';
 import { CURRENT_SCHEMA_VERSION } from 'conversationalist';
@@ -48,7 +49,11 @@ afterEach(async () => {
 });
 
 /** A durable Bureau whose only agent, `codex`, is an external agent over `runner`. */
-async function openBureau(runner: ExternalRunner, storage: Storage = new MemoryStorage()) {
+async function openBureau(
+  runner: ExternalRunner,
+  storage: Storage = new MemoryStorage(),
+  options: Pick<BureauOptions<AgentDefinitions>, 'approvalAuthority'> = {},
+) {
   const bureau = await createBureau<AgentDefinitions>({
     id: 'external-session-runs',
     agents: { codex: createExternalAgent({ name: 'codex', runner }) },
@@ -56,6 +61,7 @@ async function openBureau(runner: ExternalRunner, storage: Storage = new MemoryS
     durable: true,
     assets: { storage: createMemoryAssetStorage() },
     onDiagnostic: () => undefined,
+    ...options,
   });
   cleanups.push(() => bureau.dispose());
   return bureau;
@@ -208,6 +214,37 @@ async function startTurn(
   const turn = await controlled.turn(index);
   return { task, turn };
 }
+
+describe('an answer remembered for the rest of a chat', () => {
+  it('counts for a person’s turn, and not once an API key’s words are behind it', async () => {
+    const controlled = createControlledRunner();
+    const bureau = await openBureau(controlled.runner, new MemoryStorage(), {
+      approvalAuthority: async () => undefined,
+    });
+    const principal = 'person:alice';
+    const task = await bureau.tasks.start('codex', 'hello', { principal });
+    const turn = await controlled.turn(0);
+    expect(await turn.input.approvals.mayRemember?.()).toBe(true);
+    const fromKey = {
+      id: 'from-a-key',
+      principal,
+      deliveryMode: 'queue' as const,
+      payload: 'and this too',
+      startedBy: 'api-key' as const,
+    };
+    const admitted = await bureau.contexts.input(task.contextId, fromKey);
+    expect(admitted.outcome).toBe('admitted');
+    expect(await turn.input.claimInput()).toEqual(['and this too']);
+    expect(await turn.input.approvals.mayRemember?.()).toBe(false);
+    turn.finish();
+    await settled(bureau, task.id);
+
+    await bureau.tasks.start('codex', 'hello', { principal, startedBy: 'api-key' });
+    const begunByKey = await controlled.turn(1);
+    expect(await begunByKey.input.approvals.mayRemember?.()).toBe(false);
+    begunByKey.finish();
+  });
+});
 
 describe('the outcome matrix of an external agent’s session run', () => {
   it('row 1', async () => {
