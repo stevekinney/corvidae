@@ -3,7 +3,7 @@ import type { HTMLAttributes } from 'svelte/elements';
 
 /** One typed fact: an optional icon, a value and an optional link. */
 export type KeyFact = {
-  /** The fact as text, such as "LoDo" or "$$". It is never split across lines. */
+  /** The fact as text, such as "LoDo" or "$$". It wraps only when it is longer than its row. */
   value: string;
   /** Decorative icon drawn before the value. It is hidden from assistive technology; name the fact's kind with `label` instead. */
   icon?: Snippet;
@@ -11,6 +11,8 @@ export type KeyFact = {
   label?: string;
   /** Makes the value a link to this address. */
   href?: string;
+  /** Set the value in Cinder's monospace font, for a route, a commit or a key. The label keeps the ordinary font. */
+  monospace?: boolean;
 };
 
 /** Props for the KeyFacts component. */
