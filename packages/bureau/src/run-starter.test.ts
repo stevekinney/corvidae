@@ -6,11 +6,6 @@
 import { type AuthenticatedPrincipal, principalFromApiKey } from '@lostgradient/backchannel';
 import type { GenerateFunction } from '@lostgradient/operative';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
-import {
-  type BatchOperation,
-  type ConditionalBatchCondition,
-  MemoryStorage,
-} from '@lostgradient/storage';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import {
@@ -21,8 +16,7 @@ import {
 } from 'armorer';
 import { afterEach, describe, expect, it, setSystemTime } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 
@@ -32,29 +26,48 @@ import type { Bureau } from './bureau-types/facade.ts';
 import type { BureauTasks, StartTaskOptions } from './bureau-types/tasks.ts';
 import { HOOK_KEY_PREFIX } from './hooks/hook-store.ts';
 import type { RunStarter, SaysHowRunsBegin } from './run-starter.ts';
-import { workflowFileDirectory } from './sources/workflow-file-directory.ts';
 import { KNOWN_MODEL } from './testing/agent-file-fixtures.test-support.ts';
 import { TASK_RECORD_KEY_PREFIX } from './task-registry.ts';
 import { reviewedToolOperations } from './tool-operations.ts';
 import {
   approvalOf,
-  type ApprovalWorld,
-  type ApprovalWorldOptions,
   chargesOnce,
-  createApprovalWorld,
-  DAY,
+  cleanUp,
   decide,
   HOUR,
-  memberOf,
-  person,
   serveCallers,
 } from './testing/expired-reviews.test-support.ts';
-import {
-  contributionCatalog,
-  createTickerController,
-} from './testing/workflow-contributions.test-support.ts';
 import { workflowFileText } from './testing/workflow-file-fixtures.test-support.ts';
 import type { WorkflowFileDefinition } from './workflow-file.ts';
+import {
+  anHourLater,
+  aRunEnds,
+  type Automation,
+  call,
+  callers,
+  callersWithoutWorkspace,
+  createHook,
+  definitionOf,
+  deliveryOf,
+  ended,
+  FILE_RECORD,
+  instancesOf,
+  open,
+  openAutomation,
+  owner,
+  PLUGIN_TRIGGER,
+  readFile,
+  saveFile,
+  SCHEDULE,
+  serve,
+  type Served,
+  startedBy,
+  switchFile,
+  TARGET,
+  unreadable,
+  updateHook,
+  type Who,
+} from './testing/automation.test-support.ts';
 import {
   CHECK,
   createCheckValidator,
@@ -170,32 +183,7 @@ it('a start that leaves out how it begins fails the type check, however its opti
   expect(leavesItOut).toBeFunction();
 });
 
-const cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
-});
-
-const owner = 'owner:admin';
-const callers = {
-  key: memberOf('service', { method: 'api-key', owner, manages: true }),
-  administrator: memberOf('admin', { owner, manages: true }),
-};
-/** The same two on a host with no workspace, which alone schedules workflows. */
-const callersWithoutWorkspace: typeof callers = {
-  key: principalFromApiKey({
-    subject: 'service',
-    scopes: [
-      'bureau.schedules:read',
-      'bureau.schedules:write',
-      'bureau.workflows:write',
-      'bureau.hooks:write',
-      'bureau.events:observe-all',
-    ],
-  }),
-  administrator: person as AuthenticatedPrincipal,
-};
-type Who = keyof typeof callers;
-type Served = ReturnType<typeof serveCallers>;
+afterEach(cleanUp);
 
 const agUiInput = (threadId: string, runId: string) => ({
   threadId,
@@ -206,9 +194,6 @@ const agUiInput = (threadId: string, runId: string) => ({
   state: {},
   forwardedProps: {},
 });
-
-/** Runs the Bureau's timers as they are an hour from now, which fires an hourly schedule once. */
-const anHourLater = (bureau: Bureau<AgentDefinitions>) => bureau.maintain(Date.now() + HOUR);
 
 /** Each way a caller begins work. A try, which is on no list of tasks, answers its run's id. */
 const STARTS: Readonly<
@@ -298,58 +283,6 @@ const chargesWhenAsked = (): GenerateFunction => {
     return asked?.content === 'Hello' ? { content: 'Hello.', toolCalls: [] } : charge(context);
   };
 };
-
-/** `kind: 'file'` is an agent whose tools a chat's permission mode covers. */
-async function open(
-  options: Pick<ApprovalWorldOptions, 'generate' | 'kind' | 'storage' | 'bureauOptions'> = {},
-): Promise<{ world: ApprovalWorld; bureau: Bureau<AgentDefinitions>; workflows: string }> {
-  const directory = await mkdtemp(join(tmpdir(), 'bureau-run-starter-'));
-  cleanups.push(() => rm(directory, { recursive: true, force: true }));
-  const workflows = join(directory, 'workflows');
-  await mkdir(workflows);
-  await writeFile(
-    join(workflows, 'digest.json'),
-    workflowFileText('digest', {
-      agent: 'payer',
-      trigger: { kind: 'schedule', spec: '30d' },
-      steps: [
-        { kind: 'activity', handler: 'agent', input: { agent: 'payer', message: 'Charge it' } },
-      ],
-    }),
-  );
-  await writeFile(
-    join(workflows, 'on-go.json'),
-    workflowFileText('on-go', {
-      agent: 'payer',
-      trigger: { kind: 'signal', name: 'go' },
-      steps: [
-        { kind: 'activity', handler: 'agent', input: { agent: 'payer', message: 'Charge it' } },
-      ],
-    }),
-  );
-  const world = await createApprovalWorld({
-    kind: options.kind ?? 'code',
-    authority: async (run) =>
-      run.startedBy === undefined
-        ? undefined
-        : { mayAnswer: () => true, lifetimeMilliseconds: DAY },
-    ...(options.generate === undefined ? {} : { generate: options.generate }),
-    ...(options.storage === undefined ? {} : { storage: options.storage }),
-    bureauOptions: {
-      validators: [createCheckValidator()],
-      workflowSource: workflowFileDirectory(workflows, { watch: false }),
-      ...options.bureauOptions,
-    },
-  });
-  cleanups.push(() => world.dispose());
-  return { world, bureau: await world.open(), workflows };
-}
-
-const serve = (
-  bureau: Bureau<AgentDefinitions>,
-  as: typeof callers = callers,
-  a2aAgents: readonly string[] = [],
-): Served => serveCallers(bureau, as, { publicUrl: 'http://localhost', a2aAgents });
 
 /** The one review waiting, once a run asks. */
 async function theReview(bureau: Bureau<AgentDefinitions>) {
@@ -1045,190 +978,12 @@ describe('work a person made that is set off', () => {
   }
 });
 
-/** A store that refuses to write any key which contains `refuses`. */
-class RefusingStorage extends MemoryStorage {
-  refuses: string | undefined;
-  #check(keys: readonly string[]): void {
-    const { refuses } = this;
-    if (refuses !== undefined && keys.some((key) => key.includes(refuses))) {
-      throw new Error('the store does not answer');
-    }
-  }
-  override async put(key: string, value: Uint8Array): Promise<void> {
-    this.#check([key]);
-    return super.put(key, value);
-  }
-  override async delete(key: string): Promise<void> {
-    this.#check([key]);
-    return super.delete(key);
-  }
-  override async batch(operations: BatchOperation[]): Promise<void> {
-    this.#check(operations.map(({ key }) => key));
-    return super.batch(operations);
-  }
-  override async conditionalBatch(
-    preconditions: ConditionalBatchCondition[],
-    operations: BatchOperation[],
-  ): Promise<boolean> {
-    this.#check(operations.map(({ key }) => key));
-    return super.conditionalBatch(preconditions, operations);
-  }
-}
-
 /** What a hook or a workflow file starts belongs to whoever last wrote it or switched it on. */
 describe('a workflow that a hook or a workflow file starts', () => {
   const WRITERS = [
     ['key', 'api-key'],
     ['administrator', undefined],
   ] as const;
-  const TARGET = { type: 'start-workflow', workflowId: 'target' } as const;
-  const SCHEDULE = { kind: 'schedule', spec: '1h' };
-  const PLUGIN_TRIGGER = { kind: 'x:ticker', channel: 'news' };
-  const FILE_RECORD = 'bureau-workflow-starter:v1:';
-
-  /** A definition whose one step answers `input`. */
-  const definitionOf = (trigger: object, input = 'hello', more: object = {}) => ({
-    trigger,
-    steps: [{ kind: 'activity', handler: 'x:y', input }],
-    ...more,
-  });
-
-  /** A Bureau with hooks and a plugin trigger, and a workflow of the administrator's to start. */
-  async function openAutomation() {
-    const ticker = createTickerController();
-    const storage = new RefusingStorage();
-    const reported: string[] = [];
-    const ran: unknown[] = [];
-    const { world, bureau, workflows } = await open({
-      storage,
-      generate: async () => ({ content: 'Done.', toolCalls: [] }),
-      bureauOptions: {
-        hooks: {},
-        answerEncryption: { current: await generateEncryptionKey() },
-        contributionCatalog: contributionCatalog({
-          activityVersion: '1',
-          ticker,
-          activity: {
-            name: 'y',
-            execute: ({ input }: { input: unknown }) => {
-              if (input === 'fail') throw new Error('the step failed');
-              return ran.push(input);
-            },
-          },
-        }),
-        onDiagnostic: ({ message }) => void reported.push(message),
-      },
-    });
-    const automation = {
-      bureau,
-      served: serve(bureau, callersWithoutWorkspace, ['payer']),
-      ticker,
-      storage,
-      reported,
-      ran,
-      workflows,
-      async reopen() {
-        automation.bureau = await world.open();
-        automation.served = serve(automation.bureau, callersWithoutWorkspace, ['payer']);
-      },
-    };
-    await saveFile(automation, 'administrator', 'target', definitionOf({ kind: 'manual' }));
-    return automation;
-  }
-  type Automation = Awaited<ReturnType<typeof openAutomation>>;
-
-  /** Calls an operation that is to go through, as `who`. */
-  async function call(served: Served, who: Who, operation: string, input: object) {
-    const { result, error } = await served.rpc(who, operation, input);
-    expect(error).toBeUndefined();
-    return result;
-  }
-
-  const readFile = ({ served }: Automation, id: string) =>
-    served.rpc('administrator', 'bureau.workflows.get', { id }).then(({ result }) => result);
-
-  /** Saves workflow `id` as `who`, whether or not it is there. */
-  async function saveFile(automation: Automation, who: Who, id: string, definition: object) {
-    const current = await readFile(automation, id);
-    await call(
-      automation.served,
-      who,
-      `bureau.workflows.${current === undefined ? 'create' : 'update'}`,
-      { id, definition, ...(current === undefined ? {} : { expectedHash: current.hash }) },
-    );
-  }
-
-  async function switchFile(automation: Automation, who: Who, id: string, to: 'pause' | 'resume') {
-    const { hash } = await readFile(automation, id);
-    await call(automation.served, who, `bureau.workflows.${to}`, { id, expectedHash: hash });
-  }
-
-  async function createHook({ bureau }: Automation, events: readonly string[]): Promise<string> {
-    const created = await bureau.hooks!.create({ action: TARGET, events });
-    return created.id;
-  }
-
-  // The local person has no scopes, which writing what a hook does needs over HTTP.
-  const updateHook = ({ bureau, served }: Automation, who: Who, hookId: string, change: object) =>
-    who === 'key'
-      ? call(served, who, 'bureau.hooks.update', { hookId, ...change })
-      : bureau.hooks!.update(hookId, change);
-
-  /** The instances of workflow `id`, newest first. */
-  async function instancesOf({ bureau }: Automation, id: string): Promise<string[]> {
-    const page = await bureau.workflows!.listRuns({ workflow: id, limit: 50, offset: 0 });
-    return page.runs.map((run) => run.id);
-  }
-
-  /** What `set` starts of workflow `id`. */
-  async function startedBy(automation: Automation, id: string, set: () => Promise<unknown>) {
-    const before = new Set(await instancesOf(automation, id));
-    await set();
-    let started: string | undefined;
-    await waitUntil(
-      async () => {
-        const now = await instancesOf(automation, id);
-        started = now.find((instance) => !before.has(instance));
-        return started !== undefined;
-      },
-      { message: `an instance of ${id}` },
-    );
-    await ended(automation, started!);
-    return started!;
-  }
-
-  async function ended({ bureau }: Automation, instance: string): Promise<string> {
-    let status = '';
-    await waitUntil(
-      async () => {
-        const run = await bureau.workflows!.getRun(instance);
-        status = run?.status ?? '';
-        return status === 'completed' || status === 'failed';
-      },
-      { message: 'the instance to end' },
-    );
-    return status;
-  }
-
-  /** Has a run begin as `begins` says, and end. */
-  async function aRunEnds({ bureau }: Automation, begins?: RunStarter): Promise<void> {
-    const run = await bureau.tasks.start('payer', 'Hello', { principal: owner, startedBy: begins });
-    await run.result();
-  }
-
-  /** The hook's newest delivery, once it has settled. */
-  async function deliveryOf({ served }: Automation, hookId: string) {
-    let newest: any;
-    await waitUntil(
-      async () => {
-        const listed = await served.rpc('administrator', 'bureau.hooks.deliveries', { hookId });
-        newest = listed.result.deliveries[0];
-        return newest !== undefined && newest.status !== 'pending';
-      },
-      { message: 'the delivery to settle' },
-    );
-    return newest;
-  }
 
   /** What sets work off with nobody there: `make` has `who` write it, and `goOff` sets it off. */
   const UNATTENDED: Readonly<
@@ -1664,16 +1419,31 @@ describe('a workflow that a hook or a workflow file starts', () => {
       return automation.bureau.internals.runStarter(instance);
     }
 
-    it('belongs to the key whose content it runs, also when its record was not made', async () => {
-      const starter = await goesOn('key', async (automation, instance) => {
-        await saveFile(automation, 'administrator', 'made', waiting('second'));
-        const { kv } = automation.bureau.internals;
-        const [record] = await kv!.list('bureau-run-key-words:v1:');
-        expect(record).toEndWith(encodeURIComponent(instance));
-        await kv!.delete(record!);
+    for (const [what, meanwhile] of [
+      [
+        'a person saves another',
+        (automation: Automation) =>
+          saveFile(automation, 'administrator', 'made', waiting('second')),
+      ],
+      [
+        'a key switches it on again',
+        async (automation: Automation) => {
+          await switchFile(automation, 'key', 'made', 'pause');
+          await switchFile(automation, 'key', 'made', 'resume');
+        },
+      ],
+    ] as const) {
+      it(`belongs to the key whose content it runs once ${what}, also when its record was not made`, async () => {
+        const starter = await goesOn('key', async (automation, instance) => {
+          await meanwhile(automation);
+          const { kv } = automation.bureau.internals;
+          const [record] = await kv!.list('bureau-run-key-words:v1:');
+          expect(record).toEndWith(encodeURIComponent(instance));
+          await kv!.delete(record!);
+        });
+        expect(starter).toBe('api-key');
       });
-      expect(starter).toBe('api-key');
-    });
+    }
 
     it('belongs to the person whose file it was when a key switches the file on after it', async () => {
       const starter = await goesOn('administrator', async (automation) => {
@@ -1688,7 +1458,7 @@ describe('a workflow that a hook or a workflow file starts', () => {
     it('cannot be saved with a hook, the save fails and the hook stays as it was', async () => {
       const automation = await openAutomation();
       const hookId = await createHook(automation, ['run.settled']);
-      automation.storage.refuses = HOOK_KEY_PREFIX;
+      automation.store.refuses = HOOK_KEY_PREFIX;
 
       const refused = await automation.served.rpc('key', 'bureau.hooks.update', {
         hookId,
@@ -1696,7 +1466,7 @@ describe('a workflow that a hook or a workflow file starts', () => {
       });
 
       expect(refused.error).toBeDefined();
-      automation.storage.refuses = undefined;
+      automation.store.refuses = undefined;
       expect((await automation.bureau.hooks!.get(hookId))!.events).toEqual(['run.settled']);
       const instance = await startedBy(automation, 'target', () => aRunEnds(automation));
       expect(await automation.bureau.internals.runStarter(instance)).toBeUndefined();
@@ -1735,7 +1505,7 @@ describe('a workflow that a hook or a workflow file starts', () => {
         await saveFile(automation, 'key', 'made', definitionOf(PLUGIN_TRIGGER));
         await saveFile(automation, 'key', 'made', definitionOf(PLUGIN_TRIGGER, 'then'));
         const before = await readFile(automation, 'made');
-        automation.storage.refuses = FILE_RECORD;
+        automation.store.refuses = FILE_RECORD;
 
         const refused = await automation.served.rpc(who, 'bureau.workflows.update', {
           id: 'made',
@@ -1744,18 +1514,11 @@ describe('a workflow that a hook or a workflow file starts', () => {
         });
 
         expect(refused.error).toBeDefined();
-        automation.storage.refuses = undefined;
+        automation.store.refuses = undefined;
         expect(await readFile(automation, 'made')).toEqual(before);
         const instance = await startedBy(automation, 'made', () => automation.ticker.fire(null));
         expect(await automation.bureau.internals.runStarter(instance)).toBe('api-key');
       });
-    }
-
-    async function unreadable(automation: Automation): Promise<void> {
-      const kv = automation.bureau.internals.kv!;
-      const keys = await kv.list(FILE_RECORD);
-      expect(keys).toHaveLength(1);
-      await kv.set(keys[0]!, JSON.stringify({ version: 1, startedBy: 'someone' }));
     }
 
     it('cannot be read for a file, its plugin trigger starts nothing and says so', async () => {
@@ -1771,44 +1534,7 @@ describe('a workflow that a hook or a workflow file starts', () => {
       );
     });
 
-    it('cannot be read for a file, its schedule runs nothing and says so', async () => {
-      const automation = await openAutomation();
-      await saveFile(automation, 'key', 'made', definitionOf(SCHEDULE));
-      await unreadable(automation);
-
-      const instance = await startedBy(automation, 'made', () => anHourLater(automation.bureau));
-
-      expect(await ended(automation, instance)).toBe('failed');
-      expect(automation.ran).toEqual([]);
-      expect(automation.reported).toContainEqual(
-        expect.stringContaining('Could not tell who last wrote workflow "made"'),
-      );
-      await retryDoesNothing(automation, instance);
-    });
-
-    /** A person's retry of an instance that did not run is no way to have it run as theirs. */
-    async function retryDoesNothing(automation: Automation, runId: string): Promise<void> {
-      const retried = await automation.served.rpc('administrator', 'bureau.workflows.runs.retry', {
-        runId,
-        step: 1,
-      });
-      expect(retried.error).toBeDefined();
-      expect(await ended(automation, runId)).toBe('failed');
-      expect(automation.ran).toEqual([]);
-    }
-
-    it('cannot be saved with a run of a file’s schedule, the run does nothing', async () => {
-      const automation = await openAutomation();
-      await saveFile(automation, 'key', 'made', definitionOf(SCHEDULE));
-      automation.storage.refuses = 'bureau-run-key-words:';
-
-      const instance = await startedBy(automation, 'made', () => anHourLater(automation.bureau));
-
-      expect(await ended(automation, instance)).toBe('failed');
-      expect(automation.ran).toEqual([]);
-      automation.storage.refuses = undefined;
-      await retryDoesNothing(automation, instance);
-    });
+    // A file's own schedule: `run-starter-stores.test-support.ts`, on SQLite and PostgreSQL.
   });
 
   it('is told by no answer about a hook or a file', async () => {

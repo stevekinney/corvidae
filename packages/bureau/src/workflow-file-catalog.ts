@@ -108,8 +108,8 @@ export interface WorkflowWriteObserver {
   /**
    * Called with what the file holds now, when that can be read as a workflow, and with what the
    * write makes of it, once the write is known to be of the file its caller read. The write waits
-   * for it and is not made when it rejects. It resolves how to undo what it did, which is called
-   * when the source then refuses the write.
+   * for it and is not made when it rejects. It resolves what is left to do once the source has
+   * taken the write, which is not called for a write that failed.
    */
   readonly beforeWrite?:
     | ((change: {
@@ -430,26 +430,18 @@ export function createWorkflowFileCatalog(
     expectedHash: string | null,
     observer?: WorkflowWriteObserver,
   ): Promise<WorkflowFileWriteResult> {
-    const undo = await prepared(id, bytes, expectedHash, observer?.beforeWrite);
+    const afterWrite = await prepared(id, bytes, expectedHash, observer?.beforeWrite);
     // The directory watcher scans on its own: once the bytes are in place it can read them back and
     // report the change before `source.write` resolves here. So the observer hears the hash first,
     // and again with the one the source returns (the same hash for a source that stores the bytes
     // as given). A write that then fails leaves a hash no file holds, which names nothing.
     observer?.onWritten?.(hashDefinitionBytes(bytes));
-    const written = await throughSource(async () => {
-      try {
-        return await source.write(id, bytes, { expectedHash });
-      } catch (error) {
-        // Only a refusal says that nothing was written. After another failure the file may hold it.
-        if (error instanceof SourceConflictError || error instanceof SourceReadOnlyError) {
-          await undo?.().catch((cause: unknown) =>
-            options.diagnose(`Could not undo what a refused write of "${id}" recorded.`, cause),
-          );
-        }
-        throw error;
-      }
-    });
+    const written = await throughSource(() => source.write(id, bytes, { expectedHash }));
     observer?.onWritten?.(written.hash);
+    // The file is written whatever this does, so its failure is reported and is not the write's.
+    await afterWrite?.().catch((cause: unknown) =>
+      options.diagnose(`Could not record all there is to a write of "${id}".`, cause),
+    );
     await watched.reload();
     return { id, hash: written.hash };
   }

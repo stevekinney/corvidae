@@ -4,17 +4,25 @@
  * them.
  *
  * One record is kept for each content such a writer saved or switched on, under
- * `bureau-workflow-starter:v1:<encoded workflow id>:<digest of the content>`. It is written before
- * the file is, so no file of theirs is without it, and it is removed as a person saves that content
- * or switches it on. A content with no record is a person's, and so is one that a hand on the disk
- * wrote. Neither the file nor any answer about it holds the record.
+ * `bureau-workflow-starter:v1:<encoded workflow id>:<digest of the content>`. A content with no
+ * record is a person's, and so is one that a hand on the disk wrote. Neither the file nor any answer
+ * about it holds the record.
+ *
+ * Two hosts can save the same content at once, and either can stop at any point. So a key's record
+ * is written before its file and is never taken back, which at most leaves a content a key's until a
+ * person saves it. A person's save takes a record away only once their file is written, and only the
+ * one they marked: every write puts a `mark` of its own on the record, so a key's in between stays.
  *
  * @module workflow-file-starter
  */
-import { MemoryStorage, type TextValueStore, textValueStore } from '@lostgradient/storage';
+import {
+  type ConditionalTextValueStore,
+  MemoryStorage,
+  textValueStore,
+} from '@lostgradient/storage';
 
 import { definitionDigest } from './definition-editor';
-import { isRunStarter, type RunStarter } from './run-starter';
+import { isRunStarter, nearerToAKey, type RunStarter } from './run-starter';
 import type { WorkflowRevisionContent } from './workflow-revision-ledger';
 
 const WORKFLOW_FILE_STARTER_KEY_PREFIX = 'bureau-workflow-starter:v1:';
@@ -34,9 +42,9 @@ export interface WorkflowFileStarters {
    */
   read(id: string, content: WorkflowRevisionContent): Promise<WorkflowFileStarter | undefined>;
   /**
-   * Records who saves workflow `id` as `content`, or switches it on; a person leaves no record.
-   * Resolves how to put back what was there, for a file that is then not written. Rejects when it
-   * cannot be saved, and the file is then not to be written.
+   * Records who is about to save workflow `id` as `content`, or to switch it on. Resolves what is
+   * left to record once the file is written, which is not to be called for one that is not. Rejects
+   * when it cannot be saved, and the file is then not to be written.
    */
   save(
     id: string,
@@ -72,23 +80,36 @@ function parseStarter(text: string): WorkflowFileStarter {
   return { startedBy, at };
 }
 
-/** Whether a stored record already says `startedBy`; one that can't be read says nothing. */
-function saysAlready(text: string, startedBy: RunStarter): boolean {
+/** A stored record as a new write finds it: one that can't be read may be a key's, from any time. */
+function foundStarter(text: string): WorkflowFileStarter {
   try {
-    return parseStarter(text).startedBy === startedBy;
+    return parseStarter(text);
   } catch {
-    return false;
+    return { startedBy: 'api-key', at: 0 };
   }
+}
+
+/** The text of a record, which no other write of it has. */
+function marked({ startedBy, at }: WorkflowFileStarter): string {
+  return JSON.stringify({ version: 1, startedBy, at, mark: crypto.randomUUID() });
 }
 
 /** The records in `store`, or, without one, in this process. */
 export function createWorkflowFileStarters(options: {
-  readonly store?: Pick<TextValueStore, 'get' | 'set' | 'delete'> | undefined;
+  readonly store?: Pick<ConditionalTextValueStore, 'get' | 'conditionalBatch'> | undefined;
   readonly now: () => number;
 }): WorkflowFileStarters {
   const store = options.store ?? textValueStore(new MemoryStorage());
   const keyOf = (id: string, content: WorkflowRevisionContent): string =>
     `${WORKFLOW_FILE_STARTER_KEY_PREFIX}${encodeURIComponent(id)}:${contentDigestOf(content)}`;
+
+  /** Puts `next` in the place of `current`, or takes it away; `false` when that is not there. */
+  const replace = (key: string, current: string | null, next: string | undefined) =>
+    store.conditionalBatch(
+      [{ key, expectedValue: current }],
+      [next === undefined ? { type: 'delete', key } : { type: 'set', key, value: next }],
+    );
+
   return {
     async read(id, content) {
       const text = await store.get(keyOf(id, content));
@@ -96,16 +117,23 @@ export function createWorkflowFileStarters(options: {
     },
     async save(id, content, startedBy) {
       const key = keyOf(id, content);
-      const before = await store.get(key);
-      if (startedBy === undefined) {
-        if (before === null) return async () => {};
-        await store.delete(key);
-      } else if (before !== null && saysAlready(before, startedBy)) {
-        return async () => {};
-      } else {
-        await store.set(key, JSON.stringify({ version: 1, startedBy, at: options.now() }));
+      for (;;) {
+        const current = await store.get(key);
+        const found = current === null ? undefined : foundStarter(current);
+        // Until the file is written, the content belongs to whichever of the two is nearer to a key.
+        const until = nearerToAKey(found?.startedBy, startedBy);
+        // A person's save of a content that no record names.
+        if (until === undefined) return async () => {};
+        // The time stays: a run of this content that began since then is still theirs.
+        const at = found?.at ?? options.now();
+        const mark = marked({ startedBy: until, at });
+        // Another write came first: what it left is what this one goes on from.
+        if (!(await replace(key, current, mark))) continue;
+        if (until === startedBy) return async () => {};
+        return async () => {
+          await replace(key, mark, startedBy && marked({ startedBy, at }));
+        };
       }
-      return () => (before === null ? store.delete(key) : store.set(key, before));
     },
   };
 }
