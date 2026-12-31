@@ -98,7 +98,7 @@ interface Served {
   /** Lets the held run begin: the stream says it started and finishes. */
   readonly start: () => void;
   /** Fails the held run before it began: the host refuses it, or with `'network'` does not answer at all. */
-  readonly fail: (kind?: 'refused' | 'network') => void;
+  readonly fail: (kind?: 'refused' | 'network' | 'busy') => void;
   /** Lets the next run begin again, after a failure. */
   readonly recover: () => void;
   readonly runs: () => number;
@@ -116,7 +116,7 @@ function serve(
   let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
   let held: Run | undefined;
   let count = 0;
-  let failing: 'refused' | 'network' | undefined;
+  let failing: 'refused' | 'network' | 'busy' | undefined;
   const served = bureau(
     {
       'bureau.agents.list': () => ({ agents: options.agents ?? [AUTHOR, RUNNER, AGENT] }),
@@ -145,6 +145,11 @@ function serve(
       held = { threadId: input.threadId, runId: input.runId };
       if (failing === 'network') throw new TypeError('Failed to fetch');
       if (failing === 'refused') return new Response('down', { status: 503 });
+      if (failing === 'busy')
+        return new Response(
+          `data: ${JSON.stringify({ type: 'RUN_ERROR', code: 'THREAD_BUSY', message: 'The thread is busy.' })}\n\n`,
+          { headers: { 'content-type': 'text/event-stream' } },
+        );
       return new Response(
         new ReadableStream<Uint8Array>({
           start(next) {
@@ -440,6 +445,23 @@ describe('the first message of a new chat', () => {
     expect(send(container)?.disabled).toBe(false);
     // The failure is said under the composer, not in an alert above the page.
     expect(container.querySelector('[data-testid="new-chat-failure"]')).not.toBeNull();
+    expect(container.querySelector('.cinder-alert')).toBeNull();
+  });
+
+  test('that a busy thread refused says why under the composer, keeps the text, and offers Retry (COR-3678)', async () => {
+    const served = serve();
+    landAt('/chats/new?agent=workflow-author');
+    const { container, findByRole } = mount({ fromWorkflows: false });
+    const field = await box(container);
+    await replaceTextIn(field, 'Say hello');
+    served.fail('busy');
+
+    await fireEvent.submit(container.querySelector('form.chat-input')!);
+
+    await findByRole('button', { name: 'Retry' });
+    const line = container.querySelector('[data-testid="new-chat-failure"]');
+    expect(line?.textContent).toContain('The thread is busy.');
+    expect(composerTextOf(container)).toBe('Say hello');
     expect(container.querySelector('.cinder-alert')).toBeNull();
   });
 

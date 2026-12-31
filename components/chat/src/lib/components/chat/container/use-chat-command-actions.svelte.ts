@@ -349,7 +349,7 @@ export function useChatCommandActions(options: CommandActionsOptions) {
    * has one, else the host's `onRemoveQueued`. A second Remove of the same row
    * while the first is settling asks nothing more.
    */
-  function handleRemoveQueued(messageId: string): void {
+  function handleRemoveQueued(messageId: string): Promise<void> | void {
     if (removingMessageIds.has(messageId)) return;
     removingMessageIds = new Set(removingMessageIds).add(messageId);
     const settle = (): void => {
@@ -361,8 +361,8 @@ export function useChatCommandActions(options: CommandActionsOptions) {
         adapter.removeRunInput ? Promise.resolve(adapter.removeRunInput(messageId)) : undefined,
       () => options.getOnRemoveQueued()?.(messageId),
     );
-    if (flight !== undefined) void flight.finally(settle);
-    else settle();
+    if (flight !== undefined) return flight.finally(settle);
+    settle();
   }
 
   function handleEdit(event: { messageId: string; content: string }): void {
