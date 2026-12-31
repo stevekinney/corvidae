@@ -150,18 +150,19 @@ describe('MarkdownField', () => {
   test('a value in another spelling adds nothing to undo, and a new one arrives', async () => {
     const field = await mount({ initialValue: '- a' });
     const undo = () => field.getByRole('button', { name: /^Undo/ });
-    for (const spelling of ['* a', '- a\n', '+ a']) {
-      field.component.setValue(spelling);
-      // load-proof: Undo must never come on, and a longer wait only gives it more time to.
-      await quietFor(SETTLED_MILLISECONDS);
-      expect(undo().hasAttribute('disabled')).toBe(true);
-      expect(field.submitted()).toEqual([spelling]);
-    }
-    // It is a change to the document, so it can be undone, back to what was there. The editor's
-    // listener has to have seen it first, 200 ms after the change, and nothing shows that it has, so
-    // the clock is this test's until then.
+    // Let both editor debounces finish after every update, including ones that should leave no
+    // history entry and therefore have no positive signal to wait for.
     jest.useFakeTimers();
     try {
+      for (const spelling of ['* a', '- a\n', '+ a']) {
+        field.component.setValue(spelling);
+        await tick();
+        jest.advanceTimersByTime(SETTLED_MILLISECONDS);
+        await tick();
+        expect(undo().hasAttribute('disabled')).toBe(true);
+        expect(field.submitted()).toEqual([spelling]);
+      }
+      // A genuinely different document should still be undoable.
       field.component.setValue('something else');
       await tick();
       jest.advanceTimersByTime(SETTLED_MILLISECONDS);
