@@ -196,15 +196,12 @@ export function describeContinuationRecovery(label: string, openStore: () => Rec
    * A task whose host makes the approved call and stalls at the first write that `held` matches. Its
    * lease runs out for whoever opens `shared` after it, and it goes on once the write is released.
    */
-  async function stalledAt(held: (id: string) => Match, opened?: Promise<void>) {
+  async function stalledAt(held: (id: string) => Match) {
     const store = openStore();
     cleanups.push(() => store.close());
     const seen: Seen = [];
     const slow = seamStorage(store.storage);
-    const first = await openServed({
-      storage: slow.storage,
-      generate: opened === undefined ? chargesThenReports(seen) : heldAfterApproval(opened, seen),
-    });
+    const first = await openServed({ storage: slow.storage, generate: chargesThenReports(seen) });
     const { id, contextId, review } = await heldTask(first);
     const write = slow.holdWrite(held(id));
     cleanups.push(() => write.release());
@@ -554,14 +551,22 @@ export function describeContinuationRecovery(label: string, openStore: () => Rec
     });
 
     it('keeps the run that a host which only stalled launches as the start is taken over', async () => {
-      const turn = gate();
-      const stalled = await stalledAt(preparesNext, turn.opened);
-      const { id, contextId, shared, seen, slow, process, runs } = stalled;
+      const stalled = await stalledAt(preparesNext);
+      const { id, contextId, shared, seen, slow, first, process, runs } = stalled;
       const { host: next, write } = await nextHeldAt(shared, seen, continues('starting', process));
       const recorded = slow.holdWrite(leaves('started'));
       cleanups.push(() => recorded.release());
       stalled.write.release();
       await recorded.reached;
+      // The run ends before the next host reads it: until then, an engine by whose clock the first
+      // host's claim has run out may take the run up as well.
+      await waitUntil(
+        async () => {
+          const workflow = await first.bureau.durableEngine()!.get(runs[0]);
+          return workflow?.status === 'completed';
+        },
+        { message: 'the stalled run to end' },
+      );
       write.release();
 
       let kept: Json;
@@ -574,20 +579,21 @@ export function describeContinuationRecovery(label: string, openStore: () => Rec
       );
       expect(kept.runs).toEqual(runs);
       recorded.release();
-      turn.open();
-      // The first host's claim on the run has lapsed by the next host's clock, so that one's engine
-      // may take the run's turn as well. The turns are not counted here: the run stays the only one.
-      expect(textOf(await endedOn(next, id))).toBe('It ended as success.');
-      expect(await runsOf(next, contextId)).toEqual([id, runs[0]]);
-      expect([...stalled.first.world.charges, ...next.world.charges]).toEqual([4242]);
+      await answeredOnce([next], { id, contextId, seen });
+      expect(await runsOf(next, contextId)).toContain(runs[0]);
     });
 
     it('goes on when a host that only stalled prepares the run as the start is taken over', async () => {
       const stalled = await stalledAt(preparesNext);
       const { id, contextId, shared, seen, slow, process, runs } = stalled;
       const { host: next, write } = await nextHeldAt(shared, seen, continues('starting', process));
+      // The first host stalls again, ahead of the launch and of saying that it started the run.
       const launch = slow.holdWrite(launches);
-      cleanups.push(() => launch.release());
+      const recorded = slow.holdWrite(leaves('started'));
+      cleanups.push(() => {
+        launch.release();
+        recorded.release();
+      });
       stalled.write.release();
       await launch.reached;
       write.release();
@@ -603,6 +609,7 @@ export function describeContinuationRecovery(label: string, openStore: () => Rec
       await answeredOnce([next], { id, contextId, seen });
       expect(await runsOf(next, contextId)).not.toContain(runs[0]);
       launch.release();
+      recorded.release();
       await answeredOnce([next], { id, contextId, seen });
     });
 
