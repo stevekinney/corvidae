@@ -7,7 +7,8 @@
  * The store is the caller's, so {@link describeContinuationRecovery} holds the same cases for SQLite
  * and for PostgreSQL.
  */
-import type { BatchOperation, Storage } from '@lostgradient/storage';
+import { createSessionStore } from '@lostgradient/operative';
+import { type BatchOperation, type Storage, textValueStore } from '@lostgradient/storage';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
@@ -19,8 +20,11 @@ import {
   cleanups,
   COMPLETED,
   heldTask,
+  type Json,
+  keptOf,
   nextHost,
   openServed,
+  readTask,
   runsOf,
   type Seen,
   type Served,
@@ -67,6 +71,63 @@ const owesTheRun = (operations: readonly BatchOperation[]): boolean =>
     return text.includes(TASK_CONTINUATIONS_METADATA_KEY) && text.includes('"state":"owed"');
   });
 
+/** What an agent reads when nothing says that the conversation still ends in its call's result. */
+const REMINDER = 'A tool call you made earlier has its result.';
+
+/** Whether a write leaves a continuation in `state`, and in nothing the process `not` holds. */
+const continues =
+  (state: 'starting' | 'owed', not: string, also = '') =>
+  (operations: readonly BatchOperation[]): boolean =>
+    operations.some((operation) => {
+      const text = writtenText(operation);
+      return (
+        text.includes(TASK_CONTINUATIONS_METADATA_KEY) &&
+        text.includes(`"state":"${state}"`) &&
+        !text.includes(`"process":"${not}"`) &&
+        text.includes(also)
+      );
+    });
+
+/** Whether a write prepares the workflow of a run other than `id`. */
+const preparesNext =
+  (id: string) =>
+  (operations: readonly BatchOperation[]): boolean =>
+    operations.some(
+      (operation) =>
+        /^wf:[^:]+$/.test(operation.key) &&
+        !operation.key.includes(id) &&
+        writtenText(operation).includes('pending'),
+    );
+
+/** The task once it has ended on `host`, whose passes a test runs where a host's come with time. */
+async function endedOn(host: Pick<Served, 'bureau' | 'rpc'>, id: string): Promise<Json> {
+  let task: Json;
+  await waitUntil(
+    async () => {
+      await host.bureau.maintain();
+      task = await readTask(host, id);
+      return task.status.state !== WORKING;
+    },
+    { message: 'the task to end' },
+  );
+  expect(task.status.state).toBe(COMPLETED);
+  return task;
+}
+
+/** The task reads the same end on every host, and nothing of it happened twice. */
+async function answeredOnce(
+  hosts: ReadonlyArray<Pick<Served, 'bureau' | 'rpc' | 'world'>>,
+  { id, contextId, seen }: { id: string; contextId: string; seen: Seen },
+): Promise<void> {
+  for (const host of hosts) {
+    expect(textOf(await endedOn(host, id))).toBe('It ended as success.');
+    expect(host.world.charges).toEqual([]);
+    expect(await runsOf(host, contextId)).toHaveLength(2);
+    expect(await keptOf(host, contextId, id)).not.toHaveProperty('neverBegan');
+  }
+  expect(seen).toHaveLength(1);
+}
+
 /** What the store holds under `prefix`, as text. */
 async function storedUnder(storage: Storage, prefix: string): Promise<string> {
   const decoder = new TextDecoder();
@@ -93,7 +154,55 @@ export function describeContinuationRecovery(label: string, openStore: () => Rec
     await settle(first, review, 'approved');
     await stopped;
     expect(first.world.charges).toEqual([4242]);
-    return { id, contextId, shared: store.shared };
+    const { process: stoppedProcess } = await keptOf(first, contextId, id);
+    return { id, contextId, shared: store.shared, stoppedProcess };
+  }
+
+  /**
+   * {@link leftStarting}, then a second host that stops once it has taken the run off the task.
+   * `rewrite` changes what it left of the continuation. `host.start` opens the one that goes on.
+   */
+  async function stoppedAgain(rewrite: (kept: Json) => Json = (kept) => kept) {
+    const { id, contextId, shared } = await leftStarting();
+    const store = stoppingStore(shared);
+    const stopped = store.leaveAfter(
+      (written) =>
+        written.includes(TASK_CONTINUATIONS_METADATA_KEY) && written.includes('"state":"owed"'),
+    );
+    const second = await nextHost(store.storage, { generate: chargesThenReports() });
+    await stopped;
+    const taken = await keptOf(second, contextId, id);
+    const seen: Seen = [];
+    const shown: unknown[] = [];
+    let served: Omit<Served, 'reopen'> | undefined;
+    return {
+      id,
+      contextId,
+      seen,
+      taken,
+      host: {
+        shown,
+        served: () => served!,
+        async start() {
+          await createSessionStore(textValueStore(shared)).update(contextId, (session) => ({
+            ...session!,
+            metadata: {
+              ...session!.metadata,
+              [TASK_CONTINUATIONS_METADATA_KEY]: { [id]: rewrite(taken) },
+            },
+          }));
+          const reports = chargesThenReports(seen);
+          served = await nextHost(shared, {
+            generate: async (context) => {
+              const last = context.conversation.getMessages().at(-1);
+              shown.push(last);
+              if (last?.toolResult !== undefined) return reports(context);
+              return { content: 'Gone on.', toolCalls: [] };
+            },
+          });
+        },
+      },
+    };
   }
 
   /** {@link leftStarting}, with the next host about to take the run that never began off the task. */
@@ -167,13 +276,116 @@ export function describeContinuationRecovery(label: string, openStore: () => Rec
       const seen: Seen = [];
       const options = { generate: chargesThenReports(seen) };
       const hosts = await Promise.all([nextHost(shared, options), nextHost(shared, options)]);
-      for (const host of hosts) {
-        expect(textOf(await taskIn(host, id, COMPLETED))).toBe('It ended as success.');
-        expect(host.world.charges).toEqual([]);
-        expect(await runsOf(host, contextId)).toHaveLength(2);
-      }
-      expect(seen).toHaveLength(1);
+      await answeredOnce(hosts, { id, contextId, seen });
     });
+
+    for (const [held, state] of [
+      ['takes the start over', 'starting'],
+      ['takes the run that never began off the task', 'owed'],
+    ] as const) {
+      it(`goes on once when a second host starts as the first ${held}`, async () => {
+        const { id, contextId, shared, stoppedProcess } = await leftStarting();
+        const seen: Seen = [];
+        const options = { generate: chargesThenReports(seen) };
+        const seam = seamStorage(shared);
+        const write = seam.holdWrite(continues(state, stoppedProcess));
+        const one = await nextHost(seam.storage, options);
+        cleanups.push(() => write.release());
+        await write.reached;
+        const two = await nextHost(shared, options);
+        if (state === 'starting') {
+          // Nobody has the start yet, so the second host takes it, and the first finds it gone.
+          await endedOn(two, id);
+        } else {
+          await two.bureau.maintain();
+          expect(await stateOf(two, id)).toBe(WORKING);
+          expect(seen).toEqual([]);
+        }
+        write.release();
+        await answeredOnce([one, two], { id, contextId, seen });
+      });
+    }
+
+    it('goes on from the call’s result in a host that did not take the run off', async () => {
+      const { id, contextId, shared, stoppedProcess } = await leftStarting();
+      const seen: Seen = [];
+      const options = { generate: chargesThenReports(seen) };
+      const seam = seamStorage(shared);
+      const intent = seam.holdWrite(continues('owed', stoppedProcess, '"process":'));
+      const one = await nextHost(seam.storage, options);
+      cleanups.push(() => intent.release());
+      await intent.reached;
+      const two = await nextHost(shared, options);
+      await endedOn(two, id);
+      intent.release();
+      await answeredOnce([one, two], { id, contextId, seen });
+    });
+
+    it('goes on from the call’s result when the host that took the run off stops', async () => {
+      const { host, id, contextId, seen, taken } = await stoppedAgain();
+      expect(taken).toEqual({ runs: [], state: 'owed', neverBegan: expect.any(String) });
+      await host.start();
+      await answeredOnce([host.served()], { id, contextId, seen });
+      expect(JSON.stringify(host.shown)).not.toContain(REMINDER);
+    });
+
+    it('is told that the call has its result when nothing is kept of the run that never began', async () => {
+      // A host that does not know the field leaves it out.
+      const { host, id, contextId } = await stoppedAgain(({ neverBegan: _left, ...kept }) => kept);
+      await host.start();
+      expect(textOf(await endedOn(host.served(), id))).toBe('Gone on.');
+      const { runs } = await keptOf(host.served(), contextId, id);
+      expect(runs).toHaveLength(1);
+      expect(host.shown).toHaveLength(1);
+      expect(JSON.stringify(host.shown)).toContain(REMINDER);
+      expect(host.served().world.charges).toEqual([]);
+    });
+
+    for (const [held, state] of [
+      ['before the next host takes the start over', 'starting'],
+      ['before the next host takes the run off', 'owed'],
+    ] as const) {
+      it(`goes on once when a host that only stalled launches the run ${held}`, async () => {
+        const opened = openStore();
+        cleanups.push(() => opened.close());
+        const seen: Seen = [];
+        const slow = seamStorage(opened.storage);
+        const first = await openServed({
+          storage: slow.storage,
+          generate: chargesThenReports(seen),
+        });
+        const { id, contextId, review } = await heldTask(first);
+        const prepared = slow.holdWrite(preparesNext(id));
+        cleanups.push(() => prepared.release());
+        await settle(first, review, 'approved');
+        await prepared.reached;
+        const { process, runs } = await keptOf(first, contextId, id);
+
+        const seam = seamStorage(opened.storage);
+        const write = seam.holdWrite(continues(state, process));
+        const next = await nextHost(seam.storage, { generate: chargesThenReports(seen) });
+        cleanups.push(() => write.release());
+        await write.reached;
+        prepared.release();
+        // The launch is the first host's while it holds the start, and nobody's once it is taken.
+        let ended: string | undefined;
+        await waitUntil(
+          async () => {
+            const workflow = await first.bureau.durableEngine()!.get(runs[0]);
+            ended = workflow?.status;
+            return ended === 'completed' || ended === 'cancelled';
+          },
+          { message: 'the stalled run to end' },
+        );
+        expect(ended).toBe(state === 'starting' ? 'completed' : 'cancelled');
+        expect(seen).toHaveLength(state === 'starting' ? 1 : 0);
+        write.release();
+
+        await answeredOnce([next], { id, contextId, seen });
+        expect(first.world.charges).toEqual([4242]);
+        expect((await runsOf(next, contextId)).includes(runs[0])).toBe(state === 'starting');
+      });
+    }
 
     it('ends as canceled when it is canceled before it goes on', async () => {
       const task = await takenOver({ opened: 'before', maintenance: 'manual' });

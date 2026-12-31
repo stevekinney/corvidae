@@ -1106,10 +1106,10 @@ export interface RunCreationLedger {
   /**
    * Gives up a claim whose process ended with no run to show for it, so the same request can be
    * claimed again. For a caller that knows the claiming process is gone. A claim this process is
-   * settling, and one whose run exists, stay, unless that run is `neverLaunched`: one the engine
-   * holds as prepared and canceled without a first step.
+   * settling, and one whose run exists, stay, unless that run is `givenUp`: one the caller knows
+   * never took a first step, or was stopped and answers nothing.
    */
-  abandon(input: LocateRunCreationReceiptInput, neverLaunched?: string): Promise<void>;
+  abandon(input: LocateRunCreationReceiptInput, givenUp?: string): Promise<void>;
   /** Delete expired bindings and their conflict records. */
   prune(): Promise<CommandLedgerPruneResult>;
   /**
@@ -1465,10 +1465,10 @@ export function createRunCreationLedger(
   return {
     ledger,
     locate,
-    async abandon(input, neverLaunched) {
+    async abandon(input, givenUp) {
       const entry = await ledger.read(runCreationIdentity(input));
       if (entry === undefined || inFlight.has(entryKey(entry.identity))) return;
-      if (entry.claim.runId === neverLaunched) {
+      if (entry.claim.runId === givenUp) {
         const key = entryKey(entry.identity);
         await options.kv.conditionalBatch(
           [{ key, expectedValue: JSON.stringify(entry) }],

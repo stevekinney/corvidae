@@ -105,7 +105,7 @@ export function memberOf(
 }
 
 /** Real services whose clock a test moves ahead at once: the timers stay the process's own. */
-function movableRuntime(): RuntimeServices & { moveTo(milliseconds: number): void } {
+export function movableRuntime(): RuntimeServices & { moveTo(milliseconds: number): void } {
   const runtime = createDefaultRuntimeServices();
   let ahead = 0;
   const now = () => runtime.clock.now() + ahead;
@@ -717,6 +717,16 @@ export async function runsOf(served: Pick<Served, 'bureau'>, contextId: string):
   const { sessionStore, taskRegistry } = served.bureau.internals;
   const session = await sessionStore!.load(contextId);
   return [...(await taskRegistry.taskIdsOfContext(contextId, session!.incarnation))];
+}
+
+/** What the session keeps of the task's continuation. */
+export async function keptOf(
+  served: Pick<Served, 'bureau'>,
+  contextId: string,
+  id: string,
+): Promise<Json> {
+  const session = await served.bureau.internals.sessionStore!.load(contextId);
+  return (session?.metadata[TASK_CONTINUATIONS_METADATA_KEY] as Json)?.[id];
 }
 
 /** The run that continues the task `id`, once it is there. */
