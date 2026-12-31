@@ -2762,7 +2762,7 @@ export class Engine<
   async updateSchedule(
     scheduleId: string,
     newSpec: string | ScheduleSpec,
-    options?: ScheduleUpdateOptions,
+    options?: ScheduleUpdateOptions & Pick<ScheduleTransitionOptions, 'additionalOperations'>,
   ): Promise<void> {
     const internals = getInternals(this);
     assertLeaseHeldForEngineWork(internals);

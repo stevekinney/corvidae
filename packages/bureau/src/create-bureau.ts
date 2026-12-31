@@ -97,6 +97,7 @@ import {
 import { type HiddenModel, rowsSeenBy } from './agent-models';
 import { definitionDrift } from './agent-definition-pin';
 import { AgentSnapshotError, guardrailIdOf, type AgentFileDefinitionInput } from './agent-file';
+import { assertWorkingFolderForKey } from './agent-working-folder';
 import type { AgentReferenceDocument } from './agent-file-writer';
 import type { ApprovalChanges } from './approval-loosening';
 import { createTryAgents, isTryAgentName } from './agent-try';
@@ -1151,6 +1152,7 @@ async function constructBureau<const D extends AgentDefinitions>(
           'workspace-schedule-pause',
         );
       },
+      onScheduleChatRefused: (scheduleId) => scheduleChatRefused(scheduleId),
       configureDurableRun: (_runId, services, principal) => {
         configureChildWaitServices(services, principal);
       },
@@ -2330,6 +2332,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     get drainOutbox() {
       return drainOutbox;
     },
+    get scheduleChatChanged() {
+      return scheduleChatChanged;
+    },
     get isChildRun() {
       return isChildRun;
     },
@@ -2775,6 +2780,8 @@ async function constructBureau<const D extends AgentDefinitions>(
     reassignSchedule,
     pauseInvalidSchedule,
     pauseInvalidSchedules,
+    scheduleChatRefused,
+    scheduleChatChanged,
     pauseSchedule,
     pauseScheduleOfHold,
     resumeSchedule,
@@ -3521,6 +3528,7 @@ async function constructBureau<const D extends AgentDefinitions>(
             files: createAgentFileCatalog({
               source: options.agentSource,
               codexFileAgent: options.codexFileAgent,
+              overlapsOwnFolder: options.overlapsOwnFolder,
               workerFileAgents: options.workerFileAgents,
               unsupportedTools: options.unsupportedTools,
               definitionEditors,
@@ -5612,6 +5620,12 @@ async function constructBureau<const D extends AgentDefinitions>(
       );
     }
     const files = fileAgents?.files;
+    // A definition sent with the change is judged as it is prepared, and a change under way is not
+    // judged again.
+    if (approvalChanges === 'stricter' && targetDefinition === undefined && !existing) {
+      const kept = await agentCatalog.detail(from);
+      await assertWorkingFolderForKey(kept?.definition ?? {}, options.overlapsOwnFolder);
+    }
     const renamer = editorOfActor(actor);
     let target = existingTarget;
     // COR-3670: what the renamer read. A change that edits nothing makes nobody an author.

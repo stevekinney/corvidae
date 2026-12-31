@@ -23,6 +23,7 @@ import {
 import type { Bureau } from './bureau-types/facade';
 import { startTaskFrom } from './test/task-start-request.ts';
 import { listHeldTasks } from './test';
+import { deleteUnrecorded } from './testing/unrecorded-deletion.test-support.ts';
 
 /**
  * COR-1476 — admission against a run's end, with two Bureau processes on one
@@ -144,7 +145,7 @@ describe("a run's end against a session recreated while it ran (COR-1476)", () =
       // Input lands in both incarnations' mailboxes with no run live for the
       // new one: one admitted late under the old incarnation, which run 1, on
       // its last step, can no longer deliver, and one for the new.
-      await b.bureau.contexts.delete(SESSION);
+      await deleteUnrecorded(b.bureau, SESSION);
       const second = await b.bureau.tasks.start('default', 'Second', {
         contextId: SESSION,
         principal: 'alice',
@@ -228,7 +229,7 @@ describe('input admitted to a recreated session while an old run still drains (C
 
       // Inside that window process B deletes and recreates the session, its run
       // holds the new incarnation's step, and the client submits input to it.
-      await b.bureau.contexts.delete(SESSION);
+      await deleteUnrecorded(b.bureau, SESSION);
       const second = await b.bureau.tasks.start('default', 'Second', {
         contextId: SESSION,
         principal: 'alice',

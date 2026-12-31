@@ -1,0 +1,109 @@
+{
+  "issue": "COR-3528",
+  "branch": "steve/cor-3528-passkeys",
+  "checkedAt": "3ea2f1ea32b3f19a3590a52fecb6ae492ae2887e",
+  "briefVersion": "0418f7ca5245",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "fixtures/passkeys.test-support.ts, run on D1 in workerd and on Postgres: 'registers and signs in with ES256' and 'RS256'; 'registration refuses a wrong ...' and 'sign-in refuses a wrong ...' for challenge, origin, relying party, missing user verification and signature; 'sign-in refuses a sign count lower than the stored one, or equal to it'; 'a sign count that stays at 0 is accepted'. A registration without attestation has no count to compare and no signature, so its signature case uses a self-signed one, with a passing control. 'a credential id has 1 to 1,023 bytes, and is the one the authenticator signed'."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "'refuses a response signed for the host the request claims' and 'every route answers 403 to a write from another site'."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "'a challenge is kept in the shared storage and works once', 'answered twice at once works once', 'refused after five minutes', 'refused for the other ceremony', 'refused from a browser without the cookie that began it', 'the cookie has the name and flags of originCookie', 'a purge deletes expired challenges and keeps the rest'."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "'an invite is shown once, stored as a hash, and can be revoked', 'joining is one batch, with the statements of the application', 'when a statement of onJoin fails, its error reaches the caller and nothing is kept', 'two joins at once with one invite give one success and one refusal' (and with two transactions that overlap inside Postgres), 'an invite that expired is refused, also between the options and the answer'."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "'a join answers with the recovery code, and no later read returns it', 'when startSession refuses after a join, the answer still carries the code' and the same when it throws."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "'the catalog holds the same tables and columns in both dialects' reads sqlite_master and information_schema; 'an application table joins the passkeys on person_id' runs in both."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "'a recovery code signs a person in once', 'two uses of a code at once start one session' (and overlapping inside Postgres), 'a new code makes the old one refused, and the tables hold only hashes'."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "'a code still works after startSession throws, and after it refuses', 'a use that stops before its session gives the code back after one minute', 'a failure while the code is claimed or marked leaves a code or a session', 'when marking the code fails twice, the person keeps the session'."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "'a code typed ... is accepted', one test each for lower case, spaces, without and with hyphens, with en dashes, with non-breaking hyphens, O for 0, I for 1 and l for 1."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "'a person adds, lists and removes passkeys', 'adding, removing and making a code need a recent sign-in', and the type test 'a listed passkey has exactly the fields of PasskeySummary' in passkeys.test.ts."
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "'one call deletes every row with the person id, then their entries' reads every table with a person_id from the catalog; 'when it stops between the two writes, no passkey can sign in'; 'nobody stays in who is deleted while they ...' for join, sign in, confirm, add a passkey, recover and make a recovery code; 'a passkey added by a session that slipped into a deletion lets nobody in'."
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "'the record of ways in takes an email address' (last way in refused while an unused recovery code exists), 'two removals of the last two passkeys at once leave one', 'an entry whose passkey is gone is no way in'. When an addition is undone: 'an addition stays when the old passkey was removed because it counted', 'the old passkey stays once the addition is being undone', 'a sign-in with a passkey whose addition is undone brings back no entry to count', 'a passkey that signed in before its addition was undone does not lock out'."
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "'an addition that stops before the record is finished by the next sign-in', 'a removal that stops before the deletion leaves a passkey that cannot sign in' (registering it again is refused), 'a passkey marked removed while it is being added does not stay'."
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "browser/tests/passkeys.playwright.ts in Chromium at /members/access: 'signs in from a button', 'signs in from autofill', 'a cancelled attempt stays signed out'; passkeys.test.ts 'the browser entry imports no server module'; browser.test.ts 'passkeyRemoved tells a browser that can be told, and no other' and 'passkeyRemoved never throws, whatever the browser does'."
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-branch",
+      "evidence": "passkeys.test.ts 'the entry exports exactly the published names' and 'the service has a handler for every route and every function'. Every contract case calls the handlers at /members/access."
+    },
+    {
+      "id": "AC16",
+      "status": "met-on-branch",
+      "evidence": "'<route> answers 400 to a body ... and stores nothing', one test for each route and kind of body that applies, and 'a body of exactly 64 KB is read'."
+    },
+    {
+      "id": "AC17",
+      "status": "met-on-branch",
+      "evidence": "'the two forms answer 303 to returnTo, with a refusal in its query' and 'a returnTo that is not a path on this site becomes /'."
+    },
+    {
+      "id": "AC18",
+      "status": "met-on-branch",
+      "evidence": "'a startSession that refuses leaves no cookie and no session, four times', 'startVerifiedSession starts for a sign-in and proves again to confirm', 'confirming with another person's passkey changes nothing'."
+    },
+    {
+      "id": "AC19",
+      "status": "met-on-branch",
+      "evidence": "'each error name has its case' covers invalid-code, expired, passkey-failed, wait, refused, recent-sign-in-required and last-way-in. 'a batch the database gave up on asks to try again, never says a wrong code' shows passkey-failed at the passkey routes and wait at the recovery route."
+    },
+    {
+      "id": "AC20",
+      "status": "met-on-branch",
+      "evidence": "release:check compiles the README's D1, Postgres and browser examples: 13 blocks, 0 problems. Both server examples run from an empty database. The README lists every table and column and says a passkey belongs to one domain."
+    }
+  ]
+}

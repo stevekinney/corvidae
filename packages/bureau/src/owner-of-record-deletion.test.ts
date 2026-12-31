@@ -6,6 +6,7 @@ import { waitForCondition } from './test';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import type { AgentDefinitions } from './agent-catalog';
 import { startTaskFrom } from './test/task-start-request.ts';
+import { dropDeletionRecord } from './testing/unrecorded-deletion.test-support.ts';
 import { MemoryStorage } from '@lostgradient/storage';
 
 const generate: GenerateFunction = async () => ({ content: 'Done.', toolCalls: [] });
@@ -85,6 +86,8 @@ describe('the owner of a deleted session’s audit entry (COR-718)', () => {
       await bureau.maintain();
       const [entry] = await deletionEntries(bureau, 'recreated-session', 1);
 
+      // As a store without a record of the deletion allows.
+      await dropDeletionRecord(bureau, 'recreated-session');
       await createdSession(bureau, 'api-key:bob', 'recreated-session');
 
       expect(await bureau.ownerOf({ kind: 'session', id: 'recreated-session' })).toBe(

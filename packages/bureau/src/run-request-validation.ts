@@ -129,6 +129,8 @@ export type SessionTaskFields = {
   readonly taskInput?: TaskInput | undefined;
   /** Where the task came from, as the caller declared it. See {@link StartTaskOptions.origin}. */
   readonly origin?: StartTaskOrigin | undefined;
+  /** What the caller may change about approvals. See {@link StartTaskOptions.approvalChanges}. */
+  readonly approvalChanges?: StartTaskOptions['approvalChanges'];
   readonly inputParts?: Exclude<SessionInputPayload, string> | undefined;
   readonly onActiveRun?: ((activeRun: ActiveRun) => void) | undefined;
   /**
@@ -362,6 +364,7 @@ export function snapshotStartOptions(options: StartTaskOptions): StartTaskOption
     contextId,
     principal,
     startedBy,
+    approvalChanges,
     commandId,
     requestContext,
     origin,
@@ -375,6 +378,13 @@ export function snapshotStartOptions(options: StartTaskOptions): StartTaskOption
   }
   if (startedBy !== undefined && !isRunStarter(startedBy)) {
     toBadRequest('"options.startedBy" must be "api-key" or "a2a"');
+  }
+  if (
+    approvalChanges !== undefined &&
+    approvalChanges !== 'any' &&
+    approvalChanges !== 'stricter'
+  ) {
+    toBadRequest('"options.approvalChanges" must be "any" or "stricter"');
   }
   if (withTraceContext !== undefined && typeof withTraceContext !== 'function') {
     toBadRequest('"options.withTraceContext" must be a function');
@@ -408,6 +418,7 @@ export function snapshotStartOptions(options: StartTaskOptions): StartTaskOption
     ...(contextId === undefined ? {} : { contextId }),
     ...(principal === undefined ? {} : { principal }),
     ...startedByField(startedBy),
+    ...(approvalChanges === undefined ? {} : { approvalChanges }),
     ...(commandId === undefined ? {} : { commandId }),
     ...(requestContext === undefined ? {} : { requestContext }),
     ...(declaredOrigin === undefined ? {} : { origin: declaredOrigin }),

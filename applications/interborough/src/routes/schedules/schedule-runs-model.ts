@@ -49,10 +49,10 @@ function relativeOf(at: number, now: number): string {
  */
 export function upcomingRows(
   schedule: ScheduleSummary,
-  row: Pick<ScheduleRow, 'status'>,
+  row: Pick<ScheduleRow, 'status' | 'stoppedForChat'>,
   now: number,
 ): readonly UpcomingRow[] {
-  if (row.status !== 'active') return [];
+  if (row.status !== 'active' || row.stoppedForChat) return [];
   // The row's status is the schedule's as the Bureau reads it: a schedule held because its workflow
   // cannot load is Active there although the engine holds it paused, and its runs are still coming.
   // The next run is always listed, however far off; those after it only while they are within reach.

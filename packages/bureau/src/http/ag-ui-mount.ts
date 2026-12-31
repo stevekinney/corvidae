@@ -83,10 +83,11 @@ import { AssetNotFoundError } from '../assets/errors.ts';
 import { isTryAgentName } from '../agent-try.ts';
 import { BureauLedgerConflictError } from '../command-ledger.ts';
 import { readContextTombstone } from '../context-tombstone.ts';
-import { ContextArchivedError } from '../bureau-errors.ts';
+import { ContextArchivedError, ContextDeletedError } from '../bureau-errors.ts';
 import { bureauRefusalKind } from './bureau-fault-policy.ts';
 import { isDurableRunUnsettled } from '../durable-run-waits.ts';
 import type { Bureau, BureauInternals } from '../bureau-types/facade.ts';
+import { approvalChangesOf, type SaysApprovalChanges } from '../approval-loosening.ts';
 import type { BureauReviews } from '../bureau-types/reviews.ts';
 import type { BureauTasks } from '../bureau-types/tasks.ts';
 import type { TaskState } from '../task-registry.ts';
@@ -183,8 +184,11 @@ export type AgUiBureau = Pick<Bureau, 'addEventListener' | 'removeEventListener'
   Pick<Bureau, 'assets'> &
   // The clock a message a person sends is stamped on (COR-2009); the process's own when absent.
   Partial<Pick<Bureau, 'runtimeServices'>> & {
-    readonly tasks: SaysHowRunsBegin<
-      Pick<BureauTasks, 'cancel' | 'detail' | 'get' | 'receipt' | 'start' | 'workflow'>,
+    readonly tasks: SaysApprovalChanges<
+      SaysHowRunsBegin<
+        Pick<BureauTasks, 'cancel' | 'detail' | 'get' | 'receipt' | 'start' | 'workflow'>,
+        'start'
+      >,
       'start'
     >;
   } & { readonly reviews: Pick<BureauReviews, 'get' | 'resolve'> } & {
@@ -940,6 +944,7 @@ export function createAgUiMount(
                 contextId: input.threadId,
                 principal: owner,
                 startedBy: starterOf(principal),
+                approvalChanges: approvalChangesOf(principal),
                 commandId: input.runId,
                 origin: { kind: 'chat' },
               },
@@ -1126,6 +1131,10 @@ function refusalFor(error: unknown, threadId: string): [AgUiErrorCode, string] {
   // An archive that committed after the check under the lease, refused by the start's own write.
   if (error instanceof ContextArchivedError) {
     return ['THREAD_ARCHIVED', `Thread "${threadId}" is archived`];
+  }
+  // A delete that committed after the check under the lease (COR-3729).
+  if (error instanceof ContextDeletedError) {
+    return ['THREAD_DELETED', `Thread "${threadId}" was deleted`];
   }
   const refusal = bureauRefusalKind(error);
   if (refusal?.kind === 'not-found') {

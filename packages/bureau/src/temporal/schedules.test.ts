@@ -16,6 +16,7 @@ import type { ScheduleSummary } from '@lostgradient/weft';
 
 import type { BureauSchedules } from '../bureau-types/schedules';
 import { eventActorOf } from '../event-actor';
+import { ScheduleChatUnavailableError } from '../schedule-chat';
 import { admitScheduleRename } from '../schedule-rename-capability';
 import {
   openBureau,
@@ -524,6 +525,78 @@ describe('bureau.schedules on Temporal, beside a Weft-backed Bureau', () => {
           message: 'Cron expression must have 5 fields or 6 fields with seconds',
         },
       ]);
+    } finally {
+      await both.dispose();
+    }
+  });
+
+  it('refuses a run now into a chat the schedule can’t go on in, before the controller is asked', async () => {
+    const both = await openBoth();
+    try {
+      const { bureau } = both.engine;
+      const chatOf = async (owner: string, commandId: string) => {
+        const started = await bureau.execution.start({
+          principal: owner,
+          agentName: 'default',
+          commandId,
+          input: 'Remember this.',
+        });
+        if (started.status !== 'admitted') throw new Error('the chat did not start');
+        const { id } = started.reference.session;
+        both.temporal.complete(id, undefined);
+        return id;
+      };
+      const scheduleInto = async (sessionId: string) => {
+        const created = await bureau.schedules.create({
+          agentName: 'default',
+          input: 'Go on.',
+          spec: '1h',
+          sessionId,
+          principal: OWNER.alice,
+        });
+        return created!.id;
+      };
+      /** Changes what the schedule's controller holds as its Run. */
+      const retarget = (scheduleId: string, change: Partial<TemporalScheduledRun>) => {
+        const { memo } = both.temporal.executions.get(scheduleId)!;
+        const record = memo[scheduleRecordMemoKey] as ScheduleRecord;
+        const input = { ...record.schedule.input, ...change };
+        memo[scheduleRecordMemoKey] = { ...record, schedule: { ...record.schedule, input } };
+      };
+
+      const deletedChat = await chatOf(OWNER.alice, 'deleted');
+      const archivedChat = await chatOf(OWNER.alice, 'archived');
+      const kept = await chatOf(OWNER.alice, 'kept');
+      const bobs = await chatOf(OWNER.bob, 'bobs');
+      const bobsDeleted = await chatOf(OWNER.bob, 'bobs deleted');
+      const [intoDeleted, intoArchived, ofAnotherAgent, intoBobs, intoBobsDeleted, intoKept] = [
+        await scheduleInto(deletedChat),
+        await scheduleInto(archivedChat),
+        await scheduleInto(kept),
+        await scheduleInto(kept),
+        await scheduleInto(kept),
+        await scheduleInto(kept),
+      ];
+      await bureau.contexts.delete(deletedChat);
+      await bureau.contexts.archive(archivedChat);
+      await bureau.contexts.delete(bobsDeleted);
+      retarget(ofAnotherAgent, { agentName: 'another' });
+      retarget(intoBobs, { sessionId: bobs });
+      retarget(intoBobsDeleted, { sessionId: bobsDeleted });
+
+      for (const [scheduleId, cause] of [
+        [intoDeleted, 'chat-deleted'],
+        [intoArchived, 'chat-archived'],
+        [ofAnotherAgent, 'chat-of-another-agent'],
+        [intoBobs, 'chat-not-found'],
+        [intoBobsDeleted, 'chat-not-found'],
+      ] as const) {
+        const error = await rejectionOf(bureau.schedules.runNow(scheduleId));
+        expect(error).toEqual(new ScheduleChatUnavailableError(cause));
+      }
+      expect(both.temporal.commands).toEqual([]);
+
+      expect(await bureau.schedules.runNow(intoKept)).toMatchObject({ outcome: 'started' });
     } finally {
       await both.dispose();
     }

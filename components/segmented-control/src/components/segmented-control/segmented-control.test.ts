@@ -32,6 +32,13 @@ const allDisabledOptions: readonly Option[] = [
   { value: 'b', label: 'B', disabled: true },
 ];
 
+/** An empty form on the page, and what it sends under a name. */
+function placeForm() {
+  const form = document.createElement('form');
+  document.body.append(form);
+  return { form, sent: (name: string) => new FormData(form).getAll(name).map(String) };
+}
+
 // ── Single mode ─────────────────────────────────────────────────────────────
 
 describe('SegmentedControl — single mode', () => {
@@ -221,8 +228,10 @@ describe('SegmentedControl — single mode', () => {
     }
   });
 
-  test('renders a single hidden input for native form submission when name is provided', () => {
-    const { container } = render(Fixture, {
+  test('a named choice is sent by its native radio', async () => {
+    const { form, sent } = placeForm();
+    render(Fixture, {
+      target: form,
       props: {
         id: 'document-view',
         name: 'view',
@@ -231,10 +240,18 @@ describe('SegmentedControl — single mode', () => {
         options,
       },
     });
-    const hidden = container.querySelector<HTMLInputElement>('input[type="hidden"][name="view"]');
-    expect(hidden).not.toBeNull();
-    expect(hidden?.name).toBe('view');
-    expect(hidden?.value).toBe('source');
+    expect(sent('view')).toEqual(['source']);
+    await fireEvent.click(screen.getByRole('radio', { name: 'Rendered' }));
+    expect(sent('view')).toEqual(['rendered']);
+  });
+
+  test('a chosen value that no option holds is sent too', () => {
+    const { form, sent } = placeForm();
+    render(Fixture, {
+      target: form,
+      props: { id: 'view', name: 'view', value: 'legacy', label: 'View', options },
+    });
+    expect(sent('view')).toEqual(['legacy']);
   });
 
   test('form reset restores the initial single selection', async () => {
@@ -265,7 +282,7 @@ describe('SegmentedControl — single mode', () => {
     await tick();
 
     expect(selected).toBe('source');
-    expect(screen.getByRole('radio', { name: 'Source' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Source' }).checked).toBe(true);
   });
 
   test('all options disabled: no tabindex="0"', () => {
@@ -376,9 +393,11 @@ describe('SegmentedControl — multiple mode', () => {
     expect(italic?.getAttribute('aria-pressed')).toBe('false');
   });
 
-  test('renders one hidden input per selected value for native form submission', () => {
-    const selected = new SvelteSet(['bold', 'italic']);
-    const { container } = render(Fixture, {
+  test('a named multiple choice sends each chosen value once, a disabled one included', async () => {
+    const selected = new SvelteSet(['bold', 'underline']);
+    const { form, sent } = placeForm();
+    render(Fixture, {
+      target: form,
       props: {
         id: 'text-format',
         name: 'format',
@@ -388,17 +407,19 @@ describe('SegmentedControl — multiple mode', () => {
         value: selected,
       },
     });
-    const hiddenInputs = Array.from(
-      container.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="format"]'),
-    );
-    expect(hiddenInputs.map((input) => [input.name, input.value, input.disabled])).toEqual([
-      ['format', 'bold', false],
-      ['format', 'italic', false],
-    ]);
+    expect(sent('format')).toEqual(['bold', 'underline']);
+    const underline = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Underline' });
+    expect(underline.checked).toBe(true);
+    expect(underline.disabled).toBe(true);
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Italic' }));
+    expect(Array.from(selected)).toEqual(['bold', 'underline', 'italic']);
+    expect(sent('format')).toEqual(['bold', 'italic', 'underline']);
   });
 
-  test('multiple mode ignores stale string values when rendering hidden inputs', () => {
-    const { container } = render(Fixture, {
+  test('a named multiple choice given a single value sends nothing', () => {
+    const { form, sent } = placeForm();
+    render(Fixture, {
+      target: form,
       props: {
         id: 'text-format',
         name: 'format',
@@ -409,14 +430,14 @@ describe('SegmentedControl — multiple mode', () => {
       },
     });
 
-    expect(
-      container.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="format"]'),
-    ).toHaveLength(0);
+    expect(sent('format')).toEqual([]);
   });
 
-  test('disabled hidden inputs are disabled for native FormData omission', () => {
-    const selected = new SvelteSet(['bold']);
-    const { container } = render(Fixture, {
+  test('a disabled named control sends nothing', () => {
+    const selected = new SvelteSet(['bold', 'legacy']);
+    const { form, sent } = placeForm();
+    render(Fixture, {
+      target: form,
       props: {
         id: 'text-format',
         name: 'format',
@@ -427,16 +448,13 @@ describe('SegmentedControl — multiple mode', () => {
         disabled: true,
       },
     });
-    const hidden = container.querySelector<HTMLInputElement>('input[type="hidden"][name="format"]');
-    expect(hidden?.name).toBe('format');
-    expect(hidden?.disabled).toBe(true);
+    expect(sent('format')).toEqual([]);
   });
 
   test('form reset restores the initial multiple selection', async () => {
-    const form = document.createElement('form');
-    document.body.append(form);
+    const { form, sent } = placeForm();
     const selected = new SvelteSet<string>(['bold']);
-    const { container } = render(Fixture, {
+    render(Fixture, {
       target: form,
       props: {
         id: 'text-format',
@@ -453,18 +471,13 @@ describe('SegmentedControl — multiple mode', () => {
     expect(Array.from(selected)).toEqual(['bold', 'italic']);
 
     form.dispatchEvent(new Event('reset', { bubbles: true, cancelable: true }));
-    const hiddenValues = () =>
-      Array.from(
-        container.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="format"]'),
-      ).map((input) => input.value);
-    await waitFor(() => expect(hiddenValues()).toEqual(['bold']));
+    await waitFor(() => expect(sent('format')).toEqual(['bold']));
   });
 
   test('canceled form reset leaves the current multiple selection unchanged', async () => {
-    const form = document.createElement('form');
-    document.body.append(form);
+    const { form, sent } = placeForm();
     const selected = new SvelteSet<string>(['bold']);
-    const { container } = render(Fixture, {
+    render(Fixture, {
       target: form,
       props: {
         id: 'text-format',
@@ -491,10 +504,7 @@ describe('SegmentedControl — multiple mode', () => {
 
     await tick();
 
-    const hiddenInputs = Array.from(
-      container.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="format"]'),
-    );
-    expect(hiddenInputs.map((input) => input.value)).toEqual(['bold', 'italic']);
+    expect(sent('format')).toEqual(['bold', 'italic']);
   });
 
   test('clicking an unpressed option adds it to the SvelteSet (reactivity check)', async () => {
@@ -919,9 +929,9 @@ describe('SegmentedControl — variants', () => {
     expect(group.getAttribute('data-cinder-variant')).toBe('radiogroup');
     expect(screen.queryByRole('navigation')).toBeNull();
 
-    const actual = screen.getByRole('button', { name: 'Actual' });
-    expect(actual.getAttribute('aria-pressed')).toBe('true');
-    expect(actual.getAttribute('href')).toBeNull();
+    const actual = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Actual' });
+    expect(actual.checked).toBe(true);
+    expect(container.querySelector('[href]')).toBeNull();
     expect(container.querySelector('input[name="source"]')?.getAttribute('value')).toBe('actual');
   });
 
@@ -1278,7 +1288,7 @@ describe('SegmentedControl — pressed neighbours and the focused selected pill'
   test('the focus ring of a chosen option keeps the resting inset contrast edge under it', () => {
     const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
     expect(css).toMatch(
-      /\[data-cinder-current\]:focus-visible \{[^}]*box-shadow:\s*var\(\s*--_cinder-segmented-control-pill-focus-inset,\s*inset 0 0 0 var\(--cinder-border-width\)\s*var\(--_cinder-segmented-control-pill-edge, var\(--cinder-border-contrast\)\)\s*\),/s,
+      /\[data-cinder-current\]\s*\):is\(:focus-visible, :has\(> :focus-visible\)\) \{[^}]*box-shadow:\s*var\(\s*--_cinder-segmented-control-pill-focus-inset,\s*inset 0 0 0 var\(--cinder-border-width\)\s*var\(--_cinder-segmented-control-pill-edge, var\(--cinder-border-contrast\)\)\s*\),/s,
     );
   });
 });

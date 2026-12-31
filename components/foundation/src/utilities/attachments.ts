@@ -367,11 +367,21 @@ export function overflowFadeEdges(axis: OverflowFadeEdgesAxis): Attachment<HTMLE
     }
 
     const update = () => {
-      // A right-to-left scroller counts `scrollLeft` from zero down to a negative number.
-      const scrollPosition = axis === 'block' ? node.scrollTop : Math.abs(node.scrollLeft);
       const contentExtent = axis === 'block' ? node.scrollHeight : node.scrollWidth;
       const viewportExtent = axis === 'block' ? node.clientHeight : node.clientWidth;
       const overflows = contentExtent - viewportExtent > 1;
+      // A `-reverse` scroller begins at its end edge, so what it has travelled is measured from
+      // there.
+      const style = getComputedStyle(node);
+      const reversed =
+        style.flexDirection === (axis === 'block' ? 'column-reverse' : 'row-reverse');
+      // How far the scroller is from where it began. A right-to-left one, and a `-reverse` one,
+      // count from zero down to a negative number. Anything on the other side of zero is a bounce
+      // past the start, which has travelled nowhere.
+      const counts = reversed !== (axis === 'inline' && style.direction === 'rtl') ? -1 : 1;
+      const position = axis === 'block' ? node.scrollTop : node.scrollLeft;
+      const travelled = Math.max(0, counts * position);
+      const scrollPosition = reversed ? contentExtent - viewportExtent - travelled : travelled;
       const atStart = scrollPosition <= 1;
       const atEnd = scrollPosition + viewportExtent >= contentExtent - 1;
       node.toggleAttribute(startAttribute, overflows && !atStart);
@@ -429,6 +439,8 @@ export function overflowFadeEdges(axis: OverflowFadeEdgesAxis): Attachment<HTMLE
       resizeObserver.disconnect();
       mutationObserver?.disconnect();
       node.removeEventListener('scroll', scheduleUpdate);
+      node.removeAttribute(startAttribute);
+      node.removeAttribute(endAttribute);
     };
   };
 }

@@ -19,7 +19,7 @@ type CommonProps<T extends string> = Omit<HTMLAttributes<HTMLElement>, Component
   id: string;
   /** Accessible label for the group. */
   label: string;
-  /** Native form field name. Renders hidden input(s) carrying the selected value(s). */
+  /** Native form field name, carried by a radio button or checkbox in each option. Give each single-choice control its own. */
   name?: string | undefined;
   /**
    * Whether the label is visibly rendered. Set `false` to visually hide it

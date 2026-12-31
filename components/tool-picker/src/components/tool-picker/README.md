@@ -4,7 +4,7 @@
 
 `ToolPicker` is a dialog for choosing tools and skills from a list grouped by source. Each row carries the human name, the identifier once in monospace, a one-line description and two trailing facts: a short word such as how risky the tool is (`meta`) and the level it starts at (`detail`). The level is read-only here; changing it happens wherever the chosen tools are listed once they are added. A skill follows the tools it uses, so it is listed with no checkbox (`selectable: false`) and says so in the trailing column.
 
-The title's line carries a counter ("3 of 9 tools chosen"), a search field sits under it, and the list scrolls inside the dialog under sticky group headers ("Built in, 6", "GitHub, 3, none chosen", "Skills, 2, they follow the tools they use"). The picker edits a copy: Done writes the choices back to `selected` and calls `onDone`; Cancel, Escape and a click outside leave `selected` alone.
+The title's line carries a counter ("3 of 9 tools chosen"), a search field sits under it, and the list scrolls inside the dialog under sticky group headers ("Built in 6 tools", "GitHub 3 tools, none chosen", "Skills they follow the tools they use"). The picker edits a copy: Done writes the choices back to `selected` and calls `onDone`; Cancel, Escape and a click outside leave `selected` alone.
 
 The headings follow Cinder’s [group label pattern](../../../../core/documentation/interface-guide.md#group-labels).
 
@@ -84,6 +84,7 @@ The headings follow Cinder’s [group label pattern](../../../../core/documentat
 | `emptyLabel` | `string` | no | `"No tools to choose from."` | The line shown when there is nothing at all to choose from (no search involved). |
 | `emptyMetaLabel` | `string` | no | `"No risk word"` | Names the trailing column of an item with no `meta`, which draws an em dash. |
 | `itemNoun` | `string` | no | `"tools"` | What the items are called, plural, in the counter, the group counts and the empty state ("tools"). The counter reads "3 of 9 tools chosen". |
+| `itemNounSingular` | `string` | no | — | What one item is called ("tool"), for a count of exactly one: "1 tool", "0 of 1 tool chosen". Set it with `itemNoun`. Defaults to "tool", or to `itemNoun` itself when that is set alone. |
 | `loading` | `boolean` | no | `false` | Draw the loading state: three skeleton rows, after 300 ms, under the title and a live search field. Nothing can be chosen until it is false. |
 | `loadingLabel` | `string` | no | `"Loading tools and skills"` | Announced politely when the loading placeholder appears. |
 | `metaHeading` | `string` | no | — | A visible heading over the first trailing column ("Risk"), so a bare word such as "Reads" says what it describes. Screen readers hear it before each value. Hidden on a narrow dialog, where the two trailing facts move under the name. |

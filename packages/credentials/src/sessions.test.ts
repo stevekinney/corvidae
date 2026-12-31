@@ -11,7 +11,7 @@ import {
 import { storageUnderTest } from './fixtures/storage-harness.test-support.ts';
 import * as api from './sessions.ts';
 
-describeCookieContract(api);
+describeCookieContract(api, ['\u00a0']);
 describeStorageStoreContract(api, () => new MemoryStorage());
 for (const [name, create] of [
   ['memory storage', () => new MemoryStorage()],

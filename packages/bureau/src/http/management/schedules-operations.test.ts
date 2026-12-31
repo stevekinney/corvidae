@@ -1127,7 +1127,7 @@ it('workspace schedules cannot attach another owner or an unknown private sessio
       await rejectionOf(
         opened.bureau.schedules.create({ ...NEW_SCHEDULE, sessionId, principal: 'owner-b' }),
       ),
-    ).toMatchObject({ code: 'NOT_FOUND', message: 'Session not found' });
+    ).toMatchObject({ code: 'NOT_FOUND', message: `Session "${sessionId}" not found` });
   }
   expect(
     await opened.bureau.schedules.create({
@@ -1153,7 +1153,7 @@ it('a workspace schedule update cannot move a schedule onto another owner or an 
   for (const sessionId of [task.contextId, 'missing-session']) {
     expect(
       await rejectionOf(opened.bureau.schedules.update(id, { spec: '2h', sessionId })),
-    ).toMatchObject({ code: 'NOT_FOUND', message: 'Session not found' });
+    ).toMatchObject({ code: 'NOT_FOUND', message: `Session "${sessionId}" not found` });
   }
   expect(await opened.bureau.schedules.get(id)).toMatchObject({ revision: 1 });
   expect(await storage.get(KEYS.schedule(id))).toEqual(before);
@@ -1189,7 +1189,7 @@ it('a workspace schedule can be given a new chat that Bureau names, which surviv
     await rejectionOf(
       opened.bureau.schedules.create({ ...NEW_SCHEDULE, sessionId: first, principal: 'owner-b' }),
     ),
-  ).toMatchObject({ code: 'NOT_FOUND', message: 'Session not found' });
+  ).toMatchObject({ code: 'NOT_FOUND', message: `Session "${first}" not found` });
   expect(
     await rejectionOf(
       opened.bureau.schedules.create({

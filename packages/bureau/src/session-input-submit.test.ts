@@ -15,6 +15,7 @@ import {
 import type { BureauDiagnostic } from './bureau-types/options';
 import type { AgentDefinitions } from './agent-catalog';
 import { startTaskFrom } from './test/task-start-request.ts';
+import { deleteUnrecorded } from './testing/unrecorded-deletion.test-support.ts';
 import { quietFor } from '@lostgradient/testing/wait-until';
 
 /**
@@ -313,7 +314,7 @@ describe('an input id reused after the session is recreated (COR-1476)', () => {
       await startRun({ message: 'A', sessionId: SESSION });
       const original = await bureau.contexts.input(SESSION, input);
       expect(original.outcome).toBe('admitted');
-      await bureau.contexts.delete(SESSION);
+      await deleteUnrecorded(bureau, SESSION);
       await startRun({ message: 'B', sessionId: SESSION });
 
       const reused = await bureau.contexts.input(SESSION, input);

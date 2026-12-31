@@ -21,6 +21,7 @@ import {
   rpc,
 } from './management-fixtures.test-support.ts';
 import { startTaskFrom } from '../../test/task-start-request.ts';
+import { deleteUnrecorded } from '../../testing/unrecorded-deletion.test-support.ts';
 
 async function withBureau<T>(
   options: Parameters<typeof openBureau>[0],
@@ -316,7 +317,7 @@ describe('bureau.tasks.list', () => {
         () => opened.bureau.tasks.detail(before.id)?.status === 'completed',
         'before',
       );
-      await opened.bureau.contexts.delete('reused-context');
+      await deleteUnrecorded(opened.bureau, 'reused-context');
       const after = await opened.bureau.tasks.start('default', 'after', {
         contextId: 'reused-context',
         principal: OWNER.alice,

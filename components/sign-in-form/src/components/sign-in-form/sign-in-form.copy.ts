@@ -49,7 +49,7 @@ export const PURPOSE_COPY: Record<SignInPurpose, PurposeCopy> = {
 export const ERROR_COPY: Record<SignInError, string> = {
   'invalid-code': 'That code didn’t work. Check it and try again.',
   expired: 'That code has expired. Get a new one and try again.',
-  wait: 'Too many tries. Wait a while, then try again.',
+  wait: 'Wait a while, then try again.',
   refused: 'That account can’t be used here. Try another way.',
   'use-existing-method':
     'That email address already has an account. Sign in the way you did before, then add this way.',

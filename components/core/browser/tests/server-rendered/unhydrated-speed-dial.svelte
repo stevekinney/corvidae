@@ -5,8 +5,8 @@
   - `directions`: one dial for each direction, with room around it, and a link after them.
   - `corners`: a dial of each direction in each corner and in the middle of the screen.
   - `open`: one that starts open.
-  - `long` and `five`: a dial `down`, `left` and `right` with more actions than a short screen
-    holds, eight or five, at the top of the page.
+  - `long` and `five`: a dial in each direction with more actions than a short screen holds, eight
+    or five: `up` at the bottom of the page, the others at its top.
 
   Every dial writes what it reports to `data-reports` on the body.
 -->
@@ -64,8 +64,12 @@
     {/each}
   {/each}
 {:else if scenario === 'long' || scenario === 'five'}
-  {#each ['down', 'left', 'right'] as const as direction, index (direction)}
-    <div style="position: fixed; top: 1rem; left: {1 + index * 5}rem">
+  <!-- `up` stands at the bottom, where the side it asks for is the one with the room. -->
+  {#each ['down', 'left', 'right', 'up'] as const as direction, index (direction)}
+    <div
+      style="position: fixed; {direction === 'up' ? 'bottom' : 'top'}: 1rem; left: {1 +
+        index * 5}rem"
+    >
       <SpeedDial {direction} aria-label="long-{direction}">
         {#snippet trigger()}<span aria-hidden="true">+</span>{/snippet}
         {#each NUMBERS.slice(0, scenario === 'five' ? 5 : 8) as label (label)}

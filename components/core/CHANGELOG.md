@@ -2,6 +2,24 @@
 
 ## 0.45.0
 
+- An open `SpeedDial` with more actions than its side of the trigger holds keeps them on the screen and scrolls to the rest, where the far ones ran off it. A row that fits on neither side scrolls sideways. An end of the list with more past it fades. A focused action of a short served or scripted dial is shown whole.
+
+- `scrollEdgeFade` and `overflowFadeEdges` read a `column-reverse` or `row-reverse` scroller from the end it starts at, so the edge with more past it is the one marked.
+
+- `MarkdownField` and `MarkdownEditor` have a `focus` method, as `RichComposer` does: `focus('end')` or `focus('start')` places the caret, `focus()` leaves it. A call before the editor is ready waits for it, and is dropped if the person moves the focus or presses elsewhere first. The caret it places is scrolled into view.
+
+- On a busy page, the caret in a `MarkdownField`, `MarkdownEditor` or Chat's composer stays where Home, End, a click or a tap put it, where typing could land at the start.
+
+- A `SettingRow`'s error is as large as its description, where it was smaller. `--cinder-setting-row-message-font-size`, on the row or an ancestor, sizes its description, note, warning and error.
+
+- `--cinder-markdown-editor-link-panel-title-font-weight`, on a `MarkdownField`, `MarkdownEditor` or `Chat` or an ancestor, sets the weight of the link panel's heading (semibold by default).
+
+- Breaking: a named `SegmentedControl` option is a `<label>` around a native radio button or checkbox, no longer a `button` element, so the control works with no script: a form submits what a person chose, and a choice made before hydration is kept. The input has the role, the state and the focus before mount and after it, and mounting replaces no element. With `selectionMode="multiple"` a named option is a `checkbox`, no longer a button with `aria-pressed`; read `checked` where you read `aria-checked` or `aria-pressed`. A named `Segment`'s `aria-*` attributes, `title`, `onfocus` and `onblur` are on the input, the rest on the label. Single-choice controls that share a `name` in one form, or outside any form on one page, are now one radio group: give each its own name. A `[role="radio"]` selector no longer matches a named option, because a native input carries no `role` attribute (select `input[type="radio"]`); the hidden `input[name]` is gone, except for a chosen disabled option with `selectionMode="multiple"`; several values submit in the order the options are drawn; a disabled `fieldset` around the control disables it; and Tab reaches a chosen disabled option of a single-choice control, which cannot be chosen again.
+
+- A `SignInForm`'s `wait` error without a `retryAt` says "Wait a while, then try again.", with no claim of too many tries, because a server also sends it for other reasons. With a time the message is unchanged.
+
+## 0.44.1
+
 - Breaking: a `Popover` with a `trigger` snippet and without the new `lazy` prop keeps its panel in the server HTML, in a closed native popover, and no longer portals it: the panel stays where it is written, renders its content while closed, cannot sit in a paragraph, and docks to the bottom edge on a phone instead of opening a `Drawer`. `portalScopeClass` does not apply to it. Spread the snippet's new argument on the button (`{#snippet trigger(attributes)}`) and it opens on a page that is never hydrated. Pass `lazy` for the behavior of 0.44. `Citation` does, so its sources cannot be opened without a script.
 - A `CommandMenu` with a `left` or `right` placement is slid onto the screen before its height is capped, so near the top or bottom it keeps the height there is room for.
 - Breaking: `@lostgradient/markdown` replaces the `keepRawHtmlText` render option with `rawHtml`. `keepRawHtmlText: true` is now `rawHtml: 'words'`, and `rawHtml: 'drop'`, the default, is what leaving it out did. The new `rawHtml: 'source'` shows raw HTML as escaped text exactly as typed, comments, `<script>` and `<style>` included, and raw HTML doesn't set `hadUnsafeContent` under it. A piece that stands on its own is in a `<p class="cinder-raw-html">`, which `white-space: pre-wrap` keeps in lines. No HTML is rendered under any value.

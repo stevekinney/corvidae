@@ -219,7 +219,7 @@ export type SharedAdmissionSequenceAdmitte_e74023ec = {
     | 'canceled'
     | 'failed';
 };
-export type SharedAgeMillisecondsAgentName_ef0ab7b5 = {
+export type SharedAgeMillisecondsAgentName_1bff47d7 = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
   readonly caller?: SharedChatEarlierDecisionName_8c6482ea;
@@ -236,6 +236,7 @@ export type SharedAgeMillisecondsAgentName_ef0ab7b5 = {
     readonly cwd?: string;
     readonly fileCount?: number;
     readonly grantRoot?: string;
+    readonly hostFolder?: true | 'unknown';
     readonly insideFolder?: true;
     readonly protocol: string;
     readonly reason?: string;
@@ -400,13 +401,15 @@ export type SharedAgentNameAttemptsBounds_368afcde = {
   readonly validator: SharedNameVersion_ad3a242e;
   readonly validatorConfiguration: unknown;
 };
-export type SharedAgentNameBlockerContinue_57723630 = {
+export type SharedAgentNameBlockerContinue_4d6de20d = {
   readonly agentName: string | null;
-  readonly blocker: {
-    readonly kind: 'workflow-cannot-load';
-    readonly message: string;
-    readonly workflow: string;
-  } | null;
+  readonly blocker:
+    | { readonly kind: 'workflow-cannot-load'; readonly message: string; readonly workflow: string }
+    | {
+        readonly kind:
+          'chat-deleted' | 'chat-archived' | 'chat-of-another-agent' | 'chat-not-found';
+      }
+    | null;
   readonly continuesChat: boolean;
   readonly createdAt: string;
   readonly cronExpression: string | null;

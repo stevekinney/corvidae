@@ -9,6 +9,7 @@ import {
   createSqliteStorageFixture,
   type PersistentBureauStorageFixture,
 } from './test/storage-fixtures';
+import { deleteUnrecorded } from './testing/unrecorded-deletion.test-support.ts';
 
 /**
  * COR-1476 — a run whose session another Bureau process deletes and recreates while the run
@@ -75,7 +76,7 @@ describe('a run whose session is recreated while it starts (COR-1476)', () => {
 
       // Process B deletes and recreates the session meanwhile, with a live run
       // of the new incarnation, and admits input to it.
-      await b.bureau.contexts.delete(SESSION);
+      await deleteUnrecorded(b.bureau, SESSION);
       const second = await b.bureau.tasks.start('default', 'Second', {
         contextId: SESSION,
         principal: 'alice',

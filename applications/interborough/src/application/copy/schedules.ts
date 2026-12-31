@@ -89,9 +89,13 @@ export const SCHEDULE_COPY = {
     'This schedule is the trigger in a workflow’s file, so its cadence, overlap, and the rest are edited in the workflow, and it ends when the workflow is deleted.',
   /** A write that named the revision of the schedule, or the hash of the file, that the caller read. */
   stale: STALE_COPY,
+  /** Why a stale write did nothing, for a person who has left the schedule's page. */
+  changedFirst: 'Someone or something changed it first, so nothing was changed.',
   /** The Bureau changed the workflow’s file, and the engine could not follow yet. */
   unapplied: {
     title: 'Saved, but the server could not apply it yet',
+    /** The same, for a person who has left the page. */
+    later: 'The server applies the workflow’s file again by itself.',
     description:
       'The workflow’s file has the change. The server did not follow it, and applies the file again by itself. This page shows what is on disk.',
   },
@@ -103,6 +107,16 @@ export const SCHEDULE_COPY = {
   pauseFailed: 'The schedule was not paused',
   resumeFailed: 'The schedule was not resumed',
   cancelFailed: 'The schedule was not cancelled',
+  newChatFailed: 'The schedule can’t continue in a new chat yet',
+  /** What failed, for a person who has left the schedule's page. */
+  failedFor: (failed: string, name: string): string => `${failed} (${name})`,
+  /** Why a schedule can't go on in its chat, by the cause the Bureau names. */
+  chatCauses: {
+    'chat-deleted': 'Its chat was deleted',
+    'chat-archived': 'Its chat is archived',
+    'chat-of-another-agent': 'Its chat belongs to another agent',
+    'chat-not-found': 'Its chat can’t be found',
+  },
   skipFailed: 'The run was not skipped',
   unskipFailed: 'The skip was not undone',
   runNowFailed: 'The schedule was not run',
@@ -204,6 +218,12 @@ export const SCHEDULE_COPY = {
         cannotLoad: (workflow: string): string => `${workflow} can’t load`,
         deleted: (workflow: string): string => `${workflow} was deleted`,
         openWorkflow: 'Open workflow',
+        newChat: 'Continue in a new chat',
+        /** What is announced while the schedule is given its new chat, and once it has been. */
+        newChatPending: 'Saving',
+        newChatDone: 'The next run starts a new chat.',
+        /** Why the button is off for a person who may only read schedules. */
+        newChatReadOnly: 'You don’t have permission to change schedules.',
         provider: 'No model provider is connected.',
         connectProvider: 'Connect a provider',
         providersPath: '/settings/models',

@@ -10,10 +10,14 @@ const firefoxHome =
     ? { launchOptions: { env: { ...browserChildEnvironment(), HOME: tmpdir() } } }
     : {};
 
+// The passkey cases need a virtual authenticator, which only Chromium has. Firefox and WebKit run
+// every other file, so a new one runs there unless it is named here.
+const testIgnore = '**/passkeys.playwright.ts';
+
 export default packageSuiteConfiguration({
   root: import.meta.dirname,
   projects: [
-    { name: 'firefox', use: { ...devices['Desktop Firefox'], ...firefoxHome } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'firefox', testIgnore, use: { ...devices['Desktop Firefox'], ...firefoxHome } },
+    { name: 'webkit', testIgnore, use: { ...devices['Desktop Safari'] } },
   ],
 });

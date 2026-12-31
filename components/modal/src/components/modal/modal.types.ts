@@ -28,7 +28,13 @@ type ModalBaseProps = {
   divided?: boolean;
   /** Additional class names merged with the component's root class. */
   class?: string;
+  /** The body. Its children sit 16px apart. The dialog's actions go in `footer`, not here. */
   children: Snippet;
+  /**
+   * The dialog's actions, such as Cancel and Save, as `Button`s with no wrapper: the footer aligns
+   * them to the end, keeps them in view while the body scrolls, and lays them out on a phone. To
+   * submit a form in the body, give the form an `id` and the submit button a matching `form`.
+   */
   footer?: Snippet;
   /**
    * Content drawn at the trailing edge of the header, on the title's line (a count such as "3 of 9

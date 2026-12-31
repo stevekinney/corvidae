@@ -1,5 +1,5 @@
 import type { RunStarter } from '../run-starter';
-import type { WorkflowScheduleBlocker } from '../workflow-runtime';
+import type { ScheduleBlocker } from '../schedule-chat';
 import type { Subscription } from '@lostgradient/lifecycle';
 import type {
   DurableEventEnvelope,
@@ -261,11 +261,17 @@ export interface BureauSchedules {
    * COR-2009 — why a workflow file's schedule won't start: its file is there but stopped parsing,
    * so Bureau keeps the schedule its last good version made and holds it until the file parses
    * again. The answer names the workflow, the file's problem, and the status the schedule holds
-   * meanwhile (`active` for one Bureau paused for the problem). `undefined` for any other schedule,
-   * one whose file loads, and when no durable engine is composed. It does not check who may see the
-   * schedule, so a caller answers to {@link Bureau.ownerOf} first.
+   * meanwhile (`active` for one Bureau paused for the problem).
+   *
+   * COR-3729 — or why an agent schedule won't start in the chat its fires continue: the chat was
+   * deleted, is archived, belongs to another agent, or isn't there for the schedule's owner. Bureau
+   * holds such a schedule until an update has it continue in a new chat, or the chat is unarchived.
+   *
+   * `undefined` for any schedule nothing blocks, one an execution engine of its own runs, and when
+   * no durable engine is composed. It does not check who may see the schedule, so a caller answers
+   * to {@link Bureau.ownerOf} first.
    */
-  blocker(scheduleId: string): Promise<WorkflowScheduleBlocker | undefined>;
+  blocker(scheduleId: string): Promise<ScheduleBlocker | undefined>;
 
   /**
    * One page of the schedule definition's durable event history (`schedule.created`, paused,

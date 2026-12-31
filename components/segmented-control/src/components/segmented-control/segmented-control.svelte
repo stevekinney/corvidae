@@ -60,7 +60,6 @@
     children,
     ...rest
   }: SegmentedControlProps<T> = $props();
-  let resetInputElement = $state<HTMLInputElement | null>(null);
   let resetSyncTimeout: ReturnType<typeof setTimeout> | undefined;
   const initialSingleValue = untrack(() => (typeof value === 'string' ? value : undefined));
   const initialMultipleValues = untrack(() =>
@@ -216,6 +215,10 @@
   const CHOSEN_OPTION =
     '.cinder-segmented-control-option:is([data-cinder-selected], [data-cinder-current], [data-cinder-pressed])';
 
+  /** The option that holds the focus: itself, or the label around a focused native input. */
+  const optionOf = (focused: Element | null): Element | null =>
+    focused?.closest('.cinder-segmented-control-option') ?? focused;
+
   const keepOptionClear: Attachment<HTMLDivElement> = (node) => {
     const reveal = (option: Element | null): void => {
       if (option === null) return;
@@ -231,12 +234,12 @@
       if (distance !== 0) node.scrollBy({ left: distance, behavior: 'instant' });
     };
     const revealCurrent = (): void => {
-      reveal(node.querySelector(':focus-visible') ?? node.querySelector(CHOSEN_OPTION));
+      reveal(optionOf(node.querySelector(':focus-visible')) ?? node.querySelector(CHOSEN_OPTION));
     };
     // Only for the keyboard: moving an option between a pointer's press and release loses the click.
     const onFocus = (event: FocusEvent): void => {
       const target = event.target as Element;
-      if (target.matches(':focus-visible')) reveal(target);
+      if (target.matches(':focus-visible')) reveal(optionOf(target));
     };
     node.addEventListener('focusin', onFocus);
     // The first observation is the first layout; a narrower room or a late font comes after.
@@ -299,23 +302,26 @@
     register: (registration) => controller.register(registration),
     isSelected: (segmentValue) => controller.isSelected(segmentValue),
     isFocusable: (segmentValue) => controller.isFocusable(segmentValue),
-    toggle: (segmentValue) => controller.toggle(segmentValue),
+    isInitiallySelected: (segmentValue) =>
+      selectionMode === 'multiple'
+        ? (initialMultipleValues?.includes(segmentValue as T) ?? false)
+        : initialSingleValue === segmentValue,
+    toggle: (segmentValue) => {
+      controller.toggle(segmentValue);
+      if (choiceName !== undefined) void restoreInputs();
+    },
   };
 
   setSegmentedControlContext(contextValue);
 
-  /** A native input that holds focus turns `inert` at mount, so its label takes the focus over. */
-  async function keepFocus(): Promise<void> {
-    const focused = document.activeElement;
-    if (!servedStrip?.contains(focused) || !(focused instanceof HTMLInputElement)) return;
-    const option = focused.parentElement;
+  /** The state may be the same as before a choice, when the page refuses it. */
+  async function restoreInputs(): Promise<void> {
     await tick();
-    if (option?.isConnected) option.focus();
+    controller.restoreInputs();
   }
 
   // Runs after every segment has registered.
   onMount(() => {
-    void keepFocus();
     mounted = true;
     if (changedBeforeMount.length === 0) return;
     if (selectionMode !== 'multiple') {
@@ -370,6 +376,12 @@
         : [],
   );
 
+  const valuesWithoutOption = $derived(
+    selectedValues.filter(
+      (selected) => !controller.segments.some((segment) => segment.value === selected),
+    ),
+  );
+
   function resetToInitialValue(event: Event): void {
     if (resetSyncTimeout !== undefined) clearTimeout(resetSyncTimeout);
     resetSyncTimeout = setTimeout(() => {
@@ -380,16 +392,16 @@
           initialMultipleValues === undefined
             ? undefined
             : new SvelteSet(initialMultipleValues as T[]);
-        return;
+      } else {
+        value = initialSingleValue as T | undefined;
       }
-      value = initialSingleValue as T | undefined;
+      void restoreInputs();
     }, 0);
   }
 
   $effect(() => {
-    const input = resetInputElement;
-    if (input === null) return;
-    const form = input.form;
+    if (choiceName === undefined || stripElement === null) return;
+    const form = stripElement.closest('form');
     form?.addEventListener('reset', resetToInitialValue);
     return () => {
       form?.removeEventListener('reset', resetToInitialValue);
@@ -492,10 +504,9 @@
         {@render children()}
       </div>
     {/if}
-    <!-- Until mount each option's native input submits; these take over from them. -->
+    <!-- Each option's native input submits it. A chosen value that no option holds has none. -->
     {#if choiceName !== undefined && mounted}
-      <input bind:this={resetInputElement} type="hidden" disabled />
-      {#each selectedValues as selectedValue (selectedValue)}
+      {#each valuesWithoutOption as selectedValue (selectedValue)}
         <input type="hidden" name={choiceName} value={selectedValue} {disabled} />
       {/each}
     {/if}

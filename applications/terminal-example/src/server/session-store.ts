@@ -48,10 +48,10 @@ function readCookie(request: Request, name: string): string | undefined {
   const header = request.headers.get('cookie');
   if (header === null) return undefined;
   const values: string[] = [];
+  // Only a space or a tab around a cookie is ignored; every other character belongs to it.
   for (const part of header.split(';')) {
-    const separator = part.indexOf('=');
-    if (separator === -1) continue;
-    if (part.slice(0, separator).trim() === name) values.push(part.slice(separator + 1).trim());
+    const cookie = part.replace(/^[ \t]+|[ \t]+$/g, '');
+    if (cookie.startsWith(`${name}=`)) values.push(cookie.slice(name.length + 1));
   }
   // A cookie named twice is ambiguous, so it identifies nobody.
   return values.length === 1 ? values[0] : undefined;

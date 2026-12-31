@@ -149,6 +149,15 @@ describe('the reviews page', () => {
     [{}, 'It wants to change 2 files, possibly outside /work'],
     [{ cwd: '/work\u{202e}' }, 'possibly outside /work⟨U+202E⟩'],
     [{ grantRoot: '/srv' }, 'It also asks to write to /srv.'],
+    // Below the reason and the folder.
+    [
+      { hostFolder: true, reason: 'To tidy up.' },
+      'To tidy up. It wants to change 2 files, possibly outside /work Changes things This can change Interborough’s own files, so you’re asked every time.',
+    ],
+    [
+      { hostFolder: 'unknown' },
+      'Interborough can’t tell whether this changes its own files, so you’re asked every time.',
+    ],
   ] as const) {
     test(`says of Codex's files: ${words}`, async () => {
       const changes = ['a.md', 'b.md'].map((path) => ({ path, diff: '@@ -1 +1 @@\n-a\n+b' }));

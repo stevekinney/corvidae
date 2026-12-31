@@ -103,7 +103,11 @@ export async function storedScheduleState(
   scheduleId: string,
 ): Promise<StoredScheduleState | undefined> {
   const bytes = await engine.storage.get(KEYS.schedule(scheduleId));
-  if (bytes === null || bytes === undefined) return undefined;
+  return bytes === null || bytes === undefined ? undefined : storedScheduleStateOf(bytes);
+}
+
+/** The state of a schedule as the engine stores it in `bytes`. */
+export function storedScheduleStateOf(bytes: Uint8Array): StoredScheduleState | undefined {
   const state: unknown = decode(bytes);
   return typeof state === 'object' && state !== null ? (state as StoredScheduleState) : undefined;
 }
