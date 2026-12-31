@@ -106,6 +106,13 @@ function slowToSaveTheEnd(storage: Storage): Storage {
   });
 }
 
+/** `storage`, slow to cancel a run: over a network, a boot can go on before that has landed. */
+function slowToCancel(storage: Storage): Storage {
+  return pausing(storage, async (written) => {
+    if (written.includes('wf-idx-status:cancelled:')) await quietFor(50);
+  });
+}
+
 /** This machine's services, with a clock `offset` milliseconds away from its own. */
 function clockAt(offset: number) {
   const runtime = createDefaultRuntimeServices();
@@ -156,7 +163,7 @@ export function describeLostStoreAtRetry(
     };
     const first = await host(slowly(store.storage));
     let bureau = first;
-    let again = () => host(store.storage);
+    let again = (over: typeof slowly = (storage) => storage) => host(over(store.storage));
     const chat = async () => (await bureau.contexts.get(THREAD))!;
     /** The run the page offers Retry beside: the chat's newest. */
     const newest = async () => {
@@ -214,9 +221,9 @@ export function describeLostStoreAtRetry(
       sendAgain,
       /** The records as they lie in the store, for this test's own hand. */
       kv: textValueStore(store.elsewhere()),
-      async restart() {
+      async restart(over?: typeof slowly) {
         await bureau.dispose();
-        bureau = await again();
+        bureau = await again(over);
       },
       /** Another host on the store, whose clock is `offset` away, which everything after asks. */
       async another(offset = 0) {
@@ -343,12 +350,11 @@ export function describeLostStoreAtRetry(
         LOSSES.map((how) => [write, how, 1] as const),
       ),
       ...EACH_WRITE.flatMap((write) => [2, 3].map((count) => [write, 'refused', count] as const)),
-    ].filter(([write, , count]) =>
-      restarts
-        ? // That run goes on, and is not a start to press again for.
-          write !== 'events' || count > 1
-        : // Only a restart frees it: below.
-          write !== 'launch' || count < 3,
+    ].filter(
+      ([write, , count]) =>
+        // Three from the launch on, which only a restart frees, are below. A run that one lost event
+        // did not stop is gone on with by the boot, and is not a start to press again for.
+        (write !== 'launch' || count < 3) && (!restarts || write !== 'events' || count > 1),
     );
     it.each(inARow)(
       'is answered by the next press when, from the %s write on, a write is %s %i times in a row',
@@ -373,7 +379,9 @@ export function describeLostStoreAtRetry(
 
     expect(await turn.pressAsThePage()).toBe('turn-running');
     expect(turn.calls()).toBe(1);
-    await turn.restart();
+    await turn.restart(slowToCancel);
+    // The boot cancels the run that never launched, and does not wait for that.
+    await turn.ended('canceled');
 
     expect(await turn.pressAsThePage()).toBe('started');
     await expectOneAnswer(turn);

@@ -215,7 +215,8 @@ async function cuttingProxy(url: string) {
   const clients = new Set<Socket>();
   const upstreams = new Set<Socket>();
   let reachable = true;
-  let cut: { readonly how: Loss; readonly key: string } | undefined;
+  // More than one at a time: two writes that overlap may both be lost.
+  const cuts: Array<{ readonly how: Loss; readonly key: string }> = [];
 
   const listener = createServer((client) => {
     clients.add(client);
@@ -239,10 +240,10 @@ async function cuttingProxy(url: string) {
         wire.inTransaction = true;
       }
       const writes = wire.inTransaction || /INSERT INTO|DELETE FROM/.test(wire.sent);
-      if (cut !== undefined && writes && wire.sent.includes(cut.key)) {
-        const { how } = cut;
-        cut = undefined;
-        if (how === 'refused') {
+      const cut = writes ? cuts.findIndex(({ key }) => wire.sent.includes(key)) : -1;
+      if (cut !== -1) {
+        const [taken] = cuts.splice(cut, 1);
+        if (taken?.how === 'refused') {
           close();
           return;
         }
@@ -281,7 +282,7 @@ async function cuttingProxy(url: string) {
   return {
     url: through.href,
     cutAt(how: Loss, key: string) {
-      cut = { how, key };
+      cuts.push({ how, key });
     },
     leave() {
       reachable = false;
