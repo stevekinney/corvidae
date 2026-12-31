@@ -192,7 +192,8 @@ beforeEach(async () => {
         models: [],
       });
     if (!pathname.endsWith('/jsonrpc')) return new Response('Not found', { status: 404 });
-    const readsCatalog = String(init?.body).includes('"bureau.agents.catalog"');
+    const readsCatalog =
+      typeof init?.body === 'string' && init.body.includes('"bureau.agents.catalog"');
     if (readsCatalog && catalogIs === 'failing') return new Response('Down', { status: 503 });
     const response = await handler(
       new Request('http://localhost/jsonrpc', {
