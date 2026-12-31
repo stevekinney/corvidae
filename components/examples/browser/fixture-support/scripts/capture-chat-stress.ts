@@ -2393,7 +2393,7 @@ async function measure(
     // The rollup line (the tool in code and the total time) belongs to a folded group; open, the
     // row under the header says them, so the header draws none (M3, COR-2728).
     const folded =
-      (await opened.page.locator('.chat-tool-call-toggle[aria-expanded="false"]').count()) > 0;
+      (await opened.page.locator('details:not([open]) > .chat-tool-call-toggle').count()) > 0;
     if (folded) problems.push(...(await readRepeatedSummaryProblems(opened.page)));
     else if ((await opened.page.locator('.chat-tool-call-summary-tools').count()) > 0)
       problems.push('the rollup line is drawn while the group is open');
@@ -3682,7 +3682,7 @@ export async function readStepRowSpacing(page: Page): Promise<StepRowSpacing | u
       return { baseline, capTop: baseline - capital };
     };
     const toggle = document.querySelector<HTMLElement>(
-      '.chat-tool-call-toggle[aria-expanded="false"]',
+      'details:not([open]) > .chat-tool-call-toggle',
     );
     if (toggle === null) return undefined;
     const bodies = [...document.querySelectorAll<HTMLElement>('.chat-message-body')];

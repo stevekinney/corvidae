@@ -12,6 +12,24 @@ import { BROWSER } from 'esm-env';
 import { untrack } from 'svelte';
 
 const SERVED_OPEN = 'data-cinder-server-open';
+const TOGGLED_EARLY = 'data-cinder-toggled-early';
+
+/**
+ * The disclosures under `root` that a person opened or closed before the script started, in document
+ * order, for a host that would otherwise move what they are reading. Call it once hydration has
+ * begun: it finds them whether or not their attachments have run, and clears the marks it reads.
+ */
+export function takeEarlyToggles(root: Element): HTMLDetailsElement[] {
+  const found = [
+    ...root.querySelectorAll<HTMLDetailsElement>(`details[${SERVED_OPEN}], [${TOGGLED_EARLY}]`),
+  ].filter(
+    (element) =>
+      element.hasAttribute(TOGGLED_EARLY) ||
+      element.getAttribute(SERVED_OPEN) !== String(element.open),
+  );
+  for (const element of found) element.removeAttribute(TOGGLED_EARLY);
+  return found;
+}
 
 /** The attributes only server HTML carries. Spread them onto the `<details>`. */
 export function servedDisclosureAttributes(open: boolean): Record<string, unknown> {
@@ -32,6 +50,27 @@ export function hydratedExpandedAttribute(open: boolean): '' | undefined {
  */
 export function hydratedHiddenAttribute(open: boolean): true | undefined {
   return BROWSER && !open ? true : undefined;
+}
+
+/**
+ * Whether to draw what a summary says only while its disclosure is folded. The server draws it even
+ * open, for the stylesheet to hide, so that closing the disclosure with no script shows it.
+ */
+export function drawsWhenFolded(open: boolean): boolean {
+  return !BROWSER || !open;
+}
+
+/**
+ * For content a closed disclosure leaves unmounted in the browser. The server draws all of it, so a
+ * page with no script has something to open, and hydration keeps what the server drew. Call it while
+ * the component initializes, with the element ids of that content: the server HTML is still in the
+ * document then, and no client-only render has put its own ids there yet.
+ */
+export function mountedDisclosureContent(
+  ids: readonly string[],
+): (id: string, open: boolean) => boolean {
+  const served = new Set(BROWSER ? ids.filter((id) => document.getElementById(id) !== null) : []);
+  return (id, open) => !BROWSER || open || served.has(id);
 }
 
 export type NativeDisclosureOptions = {
@@ -63,7 +102,10 @@ export function nativeDisclosure(options: NativeDisclosureOptions) {
 
     const served = element.getAttribute(SERVED_OPEN);
     element.removeAttribute(SERVED_OPEN);
-    if (served !== null && served !== String(known)) untrack(() => takeFromBrowser(known));
+    if (served !== null && served !== String(known)) {
+      element.setAttribute(TOGGLED_EARLY, '');
+      untrack(() => takeFromBrowser(known));
+    }
 
     const onToggle = (): void => {
       if (element.open === known) return;

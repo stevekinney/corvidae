@@ -69,6 +69,7 @@ export interface LiveSourceTestServer {
   /** Full-scope bearer token — pass as `new HttpClient({ baseUrl, token })` / `new FleetEventSource({ baseUrl, headers: { Authorization: \`Bearer ${token}\` } })` so `access: 'scoped'`/`'authenticated'` operations succeed. */
   readonly token: string;
   readonly engine: Awaited<ReturnType<typeof createTestEngine>>;
+  /** Closes the server, then disposes of the engine, whose timers would otherwise run on into later tests. */
   stop(): Promise<void>;
 }
 
@@ -95,6 +96,12 @@ export async function startLiveSourceTestServer(
     baseUrl: server.url.replace(/\/+$/, ''),
     token: TEST_API_KEY,
     engine,
-    stop: () => server.stop(),
+    async stop() {
+      try {
+        await server.stop();
+      } finally {
+        await engine[Symbol.asyncDispose]();
+      }
+    },
   };
 }

@@ -9,7 +9,7 @@ import { expect, type Page } from '@playwright/test';
  */
 export async function expandToolCalls(page: Page): Promise<void> {
   await expect(page.locator('.chat-tool-call-toggle').first()).toBeAttached();
-  const closed = page.locator('.chat-tool-call-toggle[aria-expanded="false"]');
+  const closed = page.locator('details:not([open]) > .chat-tool-call-toggle');
   for (let remaining = await closed.count(); remaining > 0; remaining -= 1) {
     await closed.first().click();
   }
