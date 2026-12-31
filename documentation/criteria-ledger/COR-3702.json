@@ -1,7 +1,7 @@
 {
   "issue": "COR-3702",
   "branch": "steve/cor-3702-retry-answers",
-  "checkedAt": "532595dbd47c8074775fbdfa821d37ca75dd8d3a",
+  "checkedAt": "6b7efa587af79a2110848a527ca3bbd13274b5c7",
   "briefVersion": "74ad2050252e",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/session-retry.test.ts: \"which run without a row may be answered again\", \"a run that failed before it wrote a row is not answered\" and \"a discard\"; external and deleted agents and the owner in packages/bureau/src/http/management/contexts-resume-turn.test.ts; the external agent in packages/bureau/src/external-session-runs.test.ts"
+      "evidence": "packages/bureau/src/session-retry.test.ts: \"which run without a row may be answered again\", \"a run that failed before it wrote a row is not answered\" and \"a discard\"; external and deleted agents and the owner in packages/bureau/src/http/management/contexts-resume-turn.test.ts; the external agent in packages/bureau/src/external-session-runs.test.ts; disabled agents in packages/bureau/src/agent-disabled-start-paths.test.ts; paired Workers in packages/bureau/src/agent-file-worker.test.ts"
     },
     {
       "id": "AC3",
