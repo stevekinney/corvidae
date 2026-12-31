@@ -16,7 +16,6 @@ import { expect, test } from './fixtures.ts';
 import {
   holdCallsTo,
   leaveBy,
-  startLeavingBy,
   WAYS_TO_LEAVE,
   type HeldCall,
   type WayToLeave,
@@ -48,6 +47,19 @@ async function leaveWithHeld(
   await returned.goto(`${origin}/agents`);
   await expect(returned.getByRole('heading', { level: 1 })).toBeVisible();
   expect(await held.release()).toBe('passed on');
+}
+
+/** Starts leaving `page` by `way`, expects the browser to ask first, and stays. */
+async function expectToBeAsked(page: Page, way: WayToLeave): Promise<void> {
+  // The first of the two to happen says whether the page asked: the question, or the page going.
+  const asked = new Promise<string>((resolve) => {
+    page.once('dialog', (dialog) => {
+      void dialog.dismiss().then(() => resolve(dialog.type()));
+    });
+    page.once(way === 'a closed tab' ? 'close' : 'domcontentloaded', () => resolve('left'));
+  });
+  await startLeavingBy(page, way);
+  expect(await asked).toBe('beforeunload');
 }
 
 test.describe('a tool turned off on the Access tab', () => {
@@ -107,15 +119,7 @@ test.describe('a tool turned off on the Access tab', () => {
       await held.arrived;
       await allowBox(page).uncheck();
 
-      // The first to happen says whether the page asked: the browser's question, or the page going.
-      const first = Promise.race([
-        page.waitForEvent('dialog'),
-        page.waitForEvent(way === 'a closed tab' ? 'close' : 'framenavigated').then(() => null),
-      ]);
-      await startLeavingBy(page, way);
-      const question = await first;
-      expect(question?.type()).toBe('beforeunload');
-      await question?.dismiss();
+      await expectToBeAsked(page, way);
 
       // The person stayed: both changes are saved, in order, each over the version before it.
       await held.release();
@@ -127,7 +131,7 @@ test.describe('a tool turned off on the Access tab', () => {
       expect(hashes).toHaveLength(2);
       expect(new Set(hashes).size).toBe(2);
       // Nothing waits any longer, so nothing is asked.
-      await leaveBy(page, way);
+      await leaveBy(page, 'a reload');
       await held.close();
     });
   }
@@ -188,14 +192,7 @@ test.describe('a tool turned off on the Access tab', () => {
     await allowBox(page).uncheck();
     await held.arrived;
 
-    const first = Promise.race([
-      page.waitForEvent('dialog'),
-      page.waitForEvent('framenavigated').then(() => null),
-    ]);
-    await startLeavingBy(page, 'a reload');
-    const question = await first;
-    expect(question?.type()).toBe('beforeunload');
-    await question?.dismiss();
+    await expectToBeAsked(page, 'a reload');
 
     await held.release();
     await expect(page.locator(`[data-tool="${TOOL}"]`)).not.toHaveAttribute('data-saving');

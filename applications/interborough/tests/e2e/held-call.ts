@@ -107,12 +107,17 @@ export async function startLeavingBy(page: Page, way: WayToLeave): Promise<void>
   }
 }
 
-/** Leaves `page` by `way`, and waits until its document is gone. */
+/**
+ * Leaves `page` by `way`, and waits until its document is gone. A page that asks first holds a link
+ * and a reload here; a closed tab closes unasked, because WebKit, asked to run `beforeunload`, never
+ * closes a page that has nothing to ask.
+ */
 export async function leaveBy(page: Page, way: WayToLeave): Promise<void> {
-  const gone =
-    way === 'a link'
-      ? page.waitForURL('about:blank')
-      : page.waitForEvent(way === 'a reload' ? 'load' : 'close');
+  if (way === 'a closed tab') {
+    await page.close();
+    return;
+  }
+  const gone = way === 'a link' ? page.waitForURL('about:blank') : page.waitForEvent('load');
   await startLeavingBy(page, way);
   await gone;
 }
