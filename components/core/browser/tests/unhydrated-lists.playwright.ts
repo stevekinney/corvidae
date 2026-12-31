@@ -686,6 +686,10 @@ for (const [screen, viewport] of [
           'a disabled option': (id) => row(page, id, 2),
           'the heading': (id) => panel(page, id).getByText('Near', { exact: true }),
           'the footer': (id) => panel(page, id).locator('[class$="__footer"]'),
+          'the scroller': (id) => panel(page, id).locator('.cinder-anchored-scroller'),
+          ...(component === 'combobox'
+            ? { 'the empty state': (id) => panel(page, id).getByText('zebra') }
+            : {}),
           "the label's words": (id) => page.getByText(`Words of ${id}`, { exact: true }),
           ...(screen === 'phone'
             ? { 'the title': (id) => panel(page, id).locator('.cinder-popover__sheet-title') }
@@ -700,12 +704,27 @@ for (const [screen, viewport] of [
             await trigger(page, id).click();
             await expect(focusOwner(page, id)).toBeFocused();
             await expect(panel(page, id)).toBeVisible();
-            // The footer's start holds its link, and the end of any part is bare.
-            const box = (await locate(id).boundingBox())!;
-            await page.mouse.click(box.x + box.width - 3, box.y + box.height / 2);
+            if (part === 'the empty state') await page.keyboard.type('zebra');
+            await expect(locate(id)).toBeVisible();
+            const point = await locate(id).evaluate((node, bare) => {
+              const box = node.getBoundingClientRect();
+              // The footer's start holds its link, so the end of a part is pressed. The scroller
+              // is pressed where no row and no heading is.
+              for (let y = bare ? box.top + 1 : box.top + box.height / 2; y < box.bottom; y += 1) {
+                const x = box.right - 3;
+                const under = document.elementFromPoint(x, y);
+                if (!node.contains(under)) continue;
+                if (!bare || !under!.closest('[role="option"], [class*="heading"]'))
+                  return { x, y };
+              }
+              return null;
+            }, part === 'the scroller');
+            expect(point, `${part} of ${id} can be pressed`).not.toBeNull();
+            await page.mouse.click(point!.x, point!.y);
             after.push(await state(page, id));
             await page.keyboard.press('Escape');
-            if ((await state(page, id)).open) await trigger(page, id).click();
+            const left = await state(page, id);
+            if (left.open) await trigger(page, id).click();
             await expect(panel(page, id)).toBeHidden();
           }
           expect(after[0], part).toEqual(after[1]);
