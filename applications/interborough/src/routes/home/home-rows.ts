@@ -8,6 +8,7 @@
  * title and last message.
  */
 import { HOME_COPY } from '~/src/application/copy/home.ts';
+import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
 import {
   FIRST_RUN_STEPS,
   type FirstRunProgress,
@@ -30,6 +31,7 @@ import {
   type ChatStatusWord,
 } from '~/src/routes/chat/session-groups.ts';
 import {
+  callerNameOf,
   outsideFactOf,
   reviewPath,
   reviewTitle,
@@ -62,6 +64,8 @@ export interface NeedsYouRow {
   readonly cantBeUndone: boolean;
   /** What it says of who else is behind it, as Reviews does; those rows come after the others. */
   readonly outside: string | undefined;
+  /** The name in `outside`, which a remote caller gave itself; `undefined` when it holds none. */
+  readonly callerName?: string | undefined;
   /** When it was asked, in epoch milliseconds. */
   readonly requestedAt: number;
   /** The button: Answer for a question, Review for anything else. */
@@ -111,7 +115,11 @@ export function needsYouRows(
       return {
         key,
         title: reviewTitle(review),
-        kind: isQuestion ? copy.kind.question : copy.kind.approval,
+        kind: isQuestion
+          ? copy.kind.question
+          : review.caller?.earlierDecision === undefined
+            ? copy.kind.approval
+            : REVIEWS_COPY.newRequest,
         agent:
           review.agentName === undefined ? undefined : agentLabel(review.agentName, context.agents),
         dangerous:
@@ -119,6 +127,7 @@ export function needsYouRows(
           approvalRisk(tierOfTool(toolName, context.tools), action?.risk) === 'high',
         cantBeUndone: action?.irreversible === true,
         outside: outsideFactOf(review),
+        callerName: callerNameOf(review),
         requestedAt: review.requestedAt,
         action: isQuestion ? copy.answer : copy.review,
         href: reviewPath(key),

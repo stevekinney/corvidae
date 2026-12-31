@@ -14,6 +14,7 @@ import type { Bureau } from '../bureau-types/facade.ts';
 import type { BureauReviews } from '../bureau-types/reviews.ts';
 import type { BureauTasks } from '../bureau-types/tasks.ts';
 import { A2UI_EXTENSION_URI } from '../a2ui/catalogs.ts';
+import type { ContinuedTasks } from './a2a-continued-tasks.ts';
 import { type FormsAuditInternals, formsOf, withPreviousForms } from './a2a-input-forms.ts';
 import {
   type A2ATaskRecord,
@@ -36,6 +37,8 @@ import { replyPartsOf } from './a2a-reply-parts.ts';
 /** The part of a Bureau the reader needs. */
 export type A2ATaskReaderBureau = Pick<Bureau, 'assets' | 'surfaces'> & {
   readonly tasks: Pick<BureauTasks, 'detail' | 'events'>;
+  /** Present for a Bureau that continues a task with another run after an approval. */
+  readonly continuedTasks?: Pick<ContinuedTasks, 'runOf'> | undefined;
 } & { readonly reviews: Pick<BureauReviews, 'get'> } & {
   readonly internals: FormsAuditInternals & { readonly taskRegistry: Pick<TaskRegistry, 'record'> };
 };
@@ -67,13 +70,35 @@ export function createTaskReader(options: {
 }): A2ATaskReader {
   const { bureau, records } = options;
   const textOf = (text: string): ReplyParts => (text === '' ? [] : [textPart(text)]);
+  const lastRunOf = async (taskId: string): Promise<string> =>
+    (await bureau.continuedTasks?.runOf(taskId)) ?? taskId;
+
+  /**
+   * The record with the reply it holds only when that is the reply the task ended with: what the
+   * last run of a completed task said. Any other is a sentence from the way there, which a host that
+   * reads each run as a task of its own records as the end.
+   */
+  function withItsOwnReply(
+    record: A2ATaskRecord,
+    view: TaskView,
+    lastRunId: string,
+  ): A2ATaskRecord {
+    if (view.status === 'completed' && (record.replyRunId ?? view.id) === lastRunId) return record;
+    const replyId = replyMessageId(view.id);
+    const history = record.history.filter((message) => message['messageId'] !== replyId);
+    if (history.length === record.history.length) return record;
+    const { replyRunId: _replyRunId, ...kept } = record;
+    return { ...kept, history, replyRecorded: false };
+  }
 
   /**
    * The reply a recorded A2A history already holds: once a completed task's reply is folded into
    * its record, that message is the reply, whatever the run has since forgotten (a restart).
    */
   async function recordedReplyOf(view: TaskView): Promise<ReplyParts | undefined> {
-    const record = await records.read(view.id);
+    const stored = await records.read(view.id);
+    const record =
+      stored === undefined ? undefined : withItsOwnReply(stored, view, await lastRunOf(view.id));
     const held = record?.history.find(
       (message) => message['messageId'] === replyMessageId(view.id),
     );
@@ -148,31 +173,29 @@ export function createTaskReader(options: {
    */
   async function foldReply(
     view: TaskView,
-    record: A2ATaskRecord | undefined,
+    stored: A2ATaskRecord | undefined,
     reply: Reply | undefined,
   ): Promise<A2ATaskRecord | undefined> {
-    if (record === undefined || !isTerminal(view.status) || record.replyRecorded) return record;
+    if (stored === undefined) return undefined;
+    const lastRunId = await lastRunOf(view.id);
+    const record = withItsOwnReply(stored, view, lastRunId);
+    if (!isTerminal(view.status) || record.replyRecorded) return record;
     const parts = reply?.parts ?? [];
     if (view.status === 'completed' && (parts.length === 0 || reply?.textOnlyFallback === true)) {
       return record;
     }
-    return records.update(view.id, (current) =>
-      current.replyRecorded
-        ? undefined
-        : {
-            ...current,
-            replyRecorded: true,
-            history:
-              parts.length === 0
-                ? current.history
-                : [
-                    ...current.history,
-                    Message.toJSON(
-                      agentMessage(view, replyMessageId(view.id), parts),
-                    ) as A2AWireMessage,
-                  ],
-          },
-    );
+    return records.update(view.id, (latest) => {
+      const current = withItsOwnReply(latest, view, lastRunId);
+      if (current.replyRecorded) return undefined;
+      const recorded = { ...current, replyRecorded: true };
+      if (parts.length === 0) return recorded;
+      const message = Message.toJSON(agentMessage(view, replyMessageId(view.id), parts));
+      return {
+        ...recorded,
+        ...(lastRunId === view.id ? {} : { replyRunId: lastRunId }),
+        history: [...current.history, message as A2AWireMessage],
+      };
+    });
   }
 
   /** Records a task's reply when it settles, on the instance that ran it. */

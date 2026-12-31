@@ -21,6 +21,7 @@
 - A blank date `Input` is served with no `value` attribute, so a date half typed before hydration keeps its segments, in a `SchemaForm` and outside one. After Back a `SchemaForm` sends a duration whose unit was changed.
 - A `TagInput` that has focus as it hydrates keeps what was typed as a draft, where it made a tag of a half-typed word.
 - Focus shows on a `SegmentedControl`'s chosen disabled option and, in forced colors, on an unchosen one.
+- `ApprovalCard`'s `noteDescription` sets the words under the note field in every layout. A host's `approval` facts in `Chat` accept it, and `decisionNoteCaption`.
 
 ## 0.44.0
 

@@ -143,6 +143,62 @@ export function createDurableRecovery<D extends AgentDefinitions>(
 ) {
   const { runtimeServices, store, recoveredWorkflowHandler, runtime, diagnose } = core;
 
+  /** Records how a task ended from its durable run, when that run has ended. */
+  async function settleFromWorkflow(taskId: string): Promise<void> {
+    const state = await runtime.durable?.engine.get(taskId);
+    if (state === null || state === undefined) return;
+    if (
+      state.status !== 'completed' &&
+      state.status !== 'failed' &&
+      state.status !== 'cancelled' &&
+      state.status !== 'timed-out'
+    ) {
+      return;
+    }
+    const result =
+      state.result !== null && typeof state.result === 'object'
+        ? (state.result as Record<string, unknown>)
+        : {};
+    const finishReason =
+      typeof result['finishReason'] === 'string' ? result['finishReason'] : undefined;
+    const status =
+      state.status === 'completed'
+        ? settledTaskState('completed', finishReason)
+        : state.status === 'cancelled'
+          ? 'canceled'
+          : 'failed';
+    const content = typeof result['content'] === 'string' ? result['content'] : '';
+    // COR-1613: a fire canceled while parked on a human wait, whose process died before it
+    // wrote the wait's `canceled` record, has its wait closed here, from the checkpoint.
+    if (state.status === 'cancelled') {
+      // COR-1622: a close that cannot be made is reported and retried at the next boot; it never
+      // keeps the task from being settled.
+      await peers.closeOpenReviewsOfCanceledFire(taskId).catch((error: unknown) => {
+        diagnose({
+          level: 'error',
+          scope: 'recovery',
+          message: `[bureau] Could not close the reviews of canceled schedule fire "${taskId}": ${serializeUnknownError(error)}`,
+          cause: error,
+        });
+      });
+    }
+    await core.tasks.recordSettled(taskId, {
+      at: runtimeServices.clock.nowISO(),
+      status,
+      finishReason: finishReason ?? (status === 'canceled' ? 'aborted' : null),
+      message:
+        status === 'failed' && typeof state.error === 'string' ? state.error.slice(0, 1000) : null,
+      ...(status === 'completed' && content !== ''
+        ? {
+            answer: {
+              text: content.slice(0, TASK_ARTIFACT_TEXT_LIMIT),
+              truncated: content.length > TASK_ARTIFACT_TEXT_LIMIT,
+            },
+          }
+        : {}),
+    });
+  }
+
   /**
    * COR-1481 — a crash can land between a run reaching its terminal state and the task record
    * saying so, or between a catalog run's durable start and its task record being written. At
@@ -157,67 +213,9 @@ export function createDurableRecovery<D extends AgentDefinitions>(
       await core.abandonedTaskSweeper.run();
       return;
     }
-    const settle = async (
-      taskId: string,
-      state: Awaited<ReturnType<typeof durable.engine.get>>,
-    ): Promise<void> => {
-      if (state === null) return;
-      if (
-        state.status !== 'completed' &&
-        state.status !== 'failed' &&
-        state.status !== 'cancelled' &&
-        state.status !== 'timed-out'
-      ) {
-        return;
-      }
-      const result =
-        state.result !== null && typeof state.result === 'object'
-          ? (state.result as Record<string, unknown>)
-          : {};
-      const finishReason =
-        typeof result['finishReason'] === 'string' ? result['finishReason'] : undefined;
-      const status =
-        state.status === 'completed'
-          ? settledTaskState('completed', finishReason)
-          : state.status === 'cancelled'
-            ? 'canceled'
-            : 'failed';
-      const content = typeof result['content'] === 'string' ? result['content'] : '';
-      // COR-1613: a fire canceled while parked on a human wait, whose process died before it
-      // wrote the wait's `canceled` record, has its wait closed here, from the checkpoint.
-      if (state.status === 'cancelled') {
-        // COR-1622: a close that cannot be made is reported and retried at the next boot; it never
-        // keeps the task from being settled.
-        await peers.closeOpenReviewsOfCanceledFire(taskId).catch((error: unknown) => {
-          diagnose({
-            level: 'error',
-            scope: 'recovery',
-            message: `[bureau] Could not close the reviews of canceled schedule fire "${taskId}": ${serializeUnknownError(error)}`,
-            cause: error,
-          });
-        });
-      }
-      await core.tasks.recordSettled(taskId, {
-        at: runtimeServices.clock.nowISO(),
-        status,
-        finishReason: finishReason ?? (status === 'canceled' ? 'aborted' : null),
-        message:
-          status === 'failed' && typeof state.error === 'string'
-            ? state.error.slice(0, 1000)
-            : null,
-        ...(status === 'completed' && content !== ''
-          ? {
-              answer: {
-                text: content.slice(0, TASK_ARTIFACT_TEXT_LIMIT),
-                truncated: content.length > TASK_ARTIFACT_TEXT_LIMIT,
-              },
-            }
-          : {}),
-      });
-    };
     for (const record of await core.tasks.unsettled()) {
       if (store.getRun(record.taskId) !== undefined) continue;
-      await settle(record.taskId, await durable.engine.get(record.taskId));
+      await settleFromWorkflow(record.taskId);
     }
     // COR-1946: what the durable state did not settle, and no durable workflow records, belongs to
     // the process that admitted it.
@@ -1165,5 +1163,5 @@ export function createDurableRecovery<D extends AgentDefinitions>(
     };
   }
 
-  return { recoverDurableRuns };
+  return { recoverDurableRuns, settleFromWorkflow };
 }

@@ -22,6 +22,8 @@ export interface RunBookkeepingPeers {
   readonly stopLazyExpirySweepWhenNoneHeld: () => void;
   /** COR-3643 — who the child agents of each run bill. */
   readonly childBilling: ChildBillingLedger;
+  /** Looks after an A2A task whose run ended without its end being recorded. */
+  readonly noteUnrecordedEnd: (runId: string) => Promise<void>;
 }
 
 /** Builds the run bookkeeping of one Bureau. Synchronous, and registers nothing. */
@@ -377,6 +379,7 @@ export function createRunBookkeeping<D extends AgentDefinitions>(
           message: `[bureau] Could not record how task "${action.runId}" ended: ${serializeUnknownError(error)}`,
           cause: error,
         });
+        detachBestEffortPromise(peers.noteUnrecordedEnd(action.runId));
       });
     // COR-2527 — the settlement carries the run's own total: a run whose last step was judged
     // after, or whose settlement beat that step's write, is still judged against what it cost.

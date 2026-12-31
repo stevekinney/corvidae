@@ -328,8 +328,11 @@ export function createA2APushProjector(options: A2APushProjectorOptions): A2APus
     if (reached !== undefined) await checkpoints.advance(taskId, configId, reached);
     // A task can settle without a durable event (a failure the history never recorded): its
     // registry state is then the only record, so the settled status is sent from it. The key
-    // names the status, so a repeat of this pump deduplicates.
-    if (!projector.ended && !terminalSent && isTerminal(initial.status)) {
+    // names the status, so a repeat of this pump deduplicates. A fold that has ended has told its
+    // end, or ended behind the cursor, unless no event says the end at all.
+    const untold =
+      !projector.ended || (await bureau.continuedTasks?.endsWithoutEvent(taskId)) === true;
+    if (untold && !terminalSent && isTerminal(initial.status)) {
       const settledElement: Extract<TaskEvent, { kind: 'task.status' }> = {
         kind: 'task.status',
         taskId,

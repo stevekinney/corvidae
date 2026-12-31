@@ -311,6 +311,12 @@ export interface TaskRecord {
    * unreadable, as it decides who answers the run's approvals.
    */
   readonly startedBy?: RunStarter | undefined;
+  /**
+   * The A2A task the run belongs to: its own id for the run a message started, and that run's id
+   * for a run that continues the task after an approval. A record without it is of a run that is an
+   * A2A task of its own or none at all: no other run continues it.
+   */
+  readonly a2aTask?: string | undefined;
   readonly createdAt: string;
   readonly history: readonly TaskMessage[];
   readonly settled?: TaskSettlement | undefined;
@@ -478,6 +484,8 @@ export interface TaskAdmission {
   readonly origin: StoredTaskOrigin | undefined;
   /** See {@link TaskRecord.startedBy}. */
   readonly startedBy?: RunStarter | undefined;
+  /** See {@link TaskRecord.a2aTask}. */
+  readonly a2aTask?: string | undefined;
   /** The originating user message's text, when the request had one. */
   readonly message: string | undefined;
   /** See {@link TaskRecord.tools}. */
@@ -791,9 +799,12 @@ export interface TaskListQuery<T = TaskView> {
   readonly pageToken?: string | undefined;
   /**
    * COR-3664 — the caller's own view of a task that has a record, applied before the filters judge
-   * it, so a listing by status answers with the status its caller reads. A2A's listing sets it.
+   * it, so a listing by status answers with the status its caller reads. A task it answers
+   * `undefined` for is not listed. A2A's listing sets it.
    */
-  readonly viewAs?: ((view: TaskView) => TaskView) | undefined;
+  readonly viewAs?:
+    | ((view: TaskView, record: TaskRecord) => TaskView | undefined | Promise<TaskView | undefined>)
+    | undefined;
   /**
    * What each entry is, computed once from the entry's view when the snapshot is built and
    * returned from the snapshot on every later page. It must return JSON-serializable data.
@@ -1076,6 +1087,17 @@ export interface TaskRegistry {
   watchCleanup(taskId: string, closed: Promise<CleanupAcknowledgement>): Promise<TaskCleanupState>;
   /** Deletes a task's record, as its run is deleted. */
   remove(taskId: string): Promise<void>;
+  /**
+   * The ids in `keep`, with every run of each A2A task that has a run of its own to keep: one that
+   * has not settled, settled since `cutoffMs`, waits on a review, or is in `keep`. `isOwed` says
+   * whether a task waits for its next run to start, which keeps it too. A task's runs end together,
+   * so its caller reads it under its first id until the last of them is due.
+   */
+  withWholeA2ATasks(
+    cutoffMs: number,
+    keep: ReadonlySet<string>,
+    isOwed: (contextId: string, taskId: string) => Promise<boolean>,
+  ): Promise<ReadonlySet<string>>;
   /**
    * Deletes the record of every task that settled before `cutoffMs` and whose run
    * this process no longer holds, except the ids in `keep` and the tasks with a review
@@ -1396,6 +1418,7 @@ function isTaskRecord(value: unknown): value is TaskRecord {
     (value['kind'] === undefined || value['kind'] === 'schedule-fire') &&
     (value['external'] === undefined || value['external'] === true) &&
     (value['startedBy'] === undefined || isRunStarter(value['startedBy'])) &&
+    (value['a2aTask'] === undefined || typeof value['a2aTask'] === 'string') &&
     (value['ownerProcess'] === undefined || typeof value['ownerProcess'] === 'string') &&
     (value['pendingWakeup'] === undefined || isPendingWakeup(value['pendingWakeup'])) &&
     (value['attention'] === undefined || isStoredTaskAttention(value['attention'])) &&
@@ -1841,10 +1864,15 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       records = records.filter((record) => isTopLevelTaskOrigin(record.origin));
     }
     const grouped = reviewsByRun(host.pendingReviews());
-    const { viewAs = (view: TaskView) => view } = query;
-    const views = records.map((record) => viewAs(viewOf(record, grouped.get(record.taskId))));
+    const own = records.map((record) => viewOf(record, grouped.get(record.taskId)));
+    const { viewAs } = query;
+    const views =
+      viewAs === undefined
+        ? own
+        : await Promise.all(records.map(async (record, index) => viewAs(own[index]!, record)));
     return views.filter(
-      (view) =>
+      (view): view is TaskView =>
+        view !== undefined &&
         (query.status === undefined || view.status === query.status) &&
         (query.workflow === undefined || view.workflow.type === query.workflow) &&
         (query.attention === undefined || view.attention.includes(query.attention)) &&
@@ -2482,6 +2510,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         ...(admission.external === undefined ? {} : { external: admission.external }),
         ...(admission.origin === undefined ? {} : { origin: admission.origin }),
         ...startedByField(admission.startedBy),
+        ...(admission.a2aTask === undefined ? {} : { a2aTask: admission.a2aTask }),
         ...(options.processId === undefined ? {} : { ownerProcess: options.processId }),
         createdAt,
         history,
@@ -3034,6 +3063,28 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
           { type: 'delete', key: contextIndexKey(record.contextId, taskId) },
         ],
       );
+    },
+
+    async withWholeA2ATasks(cutoffMs, keep, isOwed) {
+      const held = reviewsByRun(host.pendingReviews());
+      const tasks = new Map<string, TaskRecord[]>();
+      for (const record of await allRecords()) {
+        if (record.a2aTask === undefined) continue;
+        tasks.set(record.a2aTask, [...(tasks.get(record.a2aTask) ?? []), record]);
+      }
+      const kept = new Set(keep);
+      for (const [taskId, records] of tasks) {
+        const stays =
+          records.some(
+            ({ taskId: runId, settled }) =>
+              settled === undefined ||
+              keep.has(runId) ||
+              held.has(runId) ||
+              Date.parse(settled.at) >= cutoffMs,
+          ) || (await isOwed(records[0]!.contextId, taskId));
+        if (stays) for (const record of records) kept.add(record.taskId);
+      }
+      return kept;
     },
 
     async expire(cutoffMs, keep, onRemoved, beforeRemove) {

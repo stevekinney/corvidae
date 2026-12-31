@@ -46,3 +46,12 @@ export function reviewCanceledDedupeKey(reviewId: string, round: number): string
   const kind = reviewId.startsWith('approval:') ? 'approval' : 'human-wait';
   return `review.canceled:${boundedReviewId(reviewId, kind)}:${round}`;
 }
+
+/**
+ * The deduplication key of the one audit entry of a tool approval's expiry, for the round that ran
+ * out. The entry that rides the session's write and the one written directly both carry it, so an
+ * expiry has one entry whichever of them lands, on however many hosts and boots.
+ */
+export function reviewExpiredDedupeKey(reviewId: string, round: number): string {
+  return `review.expired:${boundedReviewId(reviewId, 'approval')}:${round}`;
+}

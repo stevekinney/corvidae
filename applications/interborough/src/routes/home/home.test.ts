@@ -257,7 +257,12 @@ describe('Home', () => {
 
   // A chat's row says the same to who can open the chat and who can't, whoever started the chat.
   for (const [which, caller, words] of [
-    ['a remote agent asks for', {}, 'Asked by a remote agent'],
+    ['a remote agent asks for', {}, 'For a remote agent'],
+    [
+      'a remote agent with a name asks for',
+      { name: 'Nightly planner' },
+      'For remote agent “Nightly planner”',
+    ],
     ['has an API key’s text in its chat', { chat: true }, 'Includes text from an API key'],
   ] as const) {
     test(`says which waiting review ${which}, and names no chat`, async () => {

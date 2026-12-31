@@ -913,7 +913,8 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
             (sessionArchivedAtOf(summary.metadata) !== null) === (options.archived === 'only')) &&
           (options?.titleContains === undefined ||
             (summary.title !== null &&
-              summary.title.toLowerCase().includes(options.titleContains.toLowerCase())))
+              summary.title.toLowerCase().includes(options.titleContains.toLowerCase()))) &&
+          (options?.matches === undefined || options.matches(summary))
         ) {
           summaries.push(summary);
         }

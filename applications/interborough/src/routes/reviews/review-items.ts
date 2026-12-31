@@ -48,10 +48,19 @@ export function outsideAskerOf(
   return review.kind !== 'engine-review' && review.caller.chat === true ? 'chat' : 'remoteAgent';
 }
 
-/** What a review's row says of who else is behind it, in Reviews and on Home. */
+/** The name the remote caller behind a review gave itself, or `undefined` when it gave none. */
+export function callerNameOf(review: ListedReview): string | undefined {
+  return review.kind === 'engine-review' ? undefined : review.caller?.name;
+}
+
+/** What a review's row says of who else is behind it, in Reviews and on Home, with the caller's name. */
 export function outsideFactOf(review: ListedReview): string | undefined {
   const asker = outsideAskerOf(review);
-  return asker === undefined ? undefined : REVIEWS_COPY.outside[asker].fact;
+  if (asker === undefined) return undefined;
+  const name = callerNameOf(review);
+  return name === undefined
+    ? REVIEWS_COPY.outside[asker].fact
+    : REVIEWS_COPY.outside.remoteAgent.namedFact.join(name);
 }
 
 /** When a waiting approval stops being answerable, in epoch milliseconds; `undefined` for no limit. */
@@ -216,7 +225,11 @@ export function reviewLineTwo(
 
 /** The label of what kind of review it is. */
 export function reviewKindLabel(review: ListedReview): string {
-  if (review.kind === 'tool-approval') return REVIEWS_COPY.toolApproval;
+  if (review.kind === 'tool-approval') {
+    return review.caller?.earlierDecision === undefined
+      ? REVIEWS_COPY.toolApproval
+      : REVIEWS_COPY.newRequest;
+  }
   if (review.kind === 'human-wait') {
     if (review.child?.protocol === 'codex') {
       return review.child.action === 'command' ? 'Command approval' : 'File change approval';
