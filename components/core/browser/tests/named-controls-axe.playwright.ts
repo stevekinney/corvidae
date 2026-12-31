@@ -92,7 +92,7 @@ test('no named control has a role its element does not allow, served or mounted'
   expect(opened).toEqual([
     'date-picker',
     'date-range-field',
-    'color-picker',
+    'color-field',
     'combobox',
     'multi-select',
   ]);
