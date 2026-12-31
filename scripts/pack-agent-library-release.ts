@@ -6,7 +6,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import ts from 'typescript';
 import { z } from 'zod';
-import { catalog } from '../package.json';
+import { catalog, catalogs } from '../package.json';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
 import { importCinderComponentsByPath } from './cinder-component-imports.ts';
 import {
@@ -29,6 +29,8 @@ const { values } = parseArgs({
     'hoard-version': { type: 'string' },
     'operative-version': { type: 'string' },
     'operative-openai-version': { type: 'string' },
+    'codex-app-server-version': { type: 'string' },
+    'model-connections-version': { type: 'string' },
     'backchannel-version': { type: 'string' },
     'backchannel-svelte-version': { type: 'string' },
     'cinder-version': { type: 'string' },
@@ -60,6 +62,8 @@ const library = z
     'model-connections',
     'operative',
     'operative-anthropic',
+    'operative-codex',
+    'operative-gemini',
     'operative-openai',
     'operative-openrouter',
     'storage',
@@ -68,6 +72,7 @@ const library = z
     'storage-postgres',
     'velveteen',
     'web-push',
+    'worker-host',
     'workerd-testing',
   ])
   .parse(values.package);
@@ -82,7 +87,8 @@ if (
   library === 'mcp' ||
   library === 'storage-cloudflare' ||
   library === 'storage-d1' ||
-  library === 'storage-postgres'
+  library === 'storage-postgres' ||
+  library === 'worker-host'
 ) {
   publicWorkspaceVersions.set(
     '@lostgradient/storage',
@@ -124,7 +130,12 @@ if (library === 'api-key-settings' || library === 'connected-apps') {
     versionSchema.parse(values['cinder-version']),
   );
 }
-if (library === 'backchannel-svelte' || library === 'backchannel-mcp' || library === 'bureau-sdk') {
+if (
+  library === 'backchannel-svelte' ||
+  library === 'backchannel-mcp' ||
+  library === 'bureau-sdk' ||
+  library === 'worker-host'
+) {
   publicWorkspaceVersions.set(
     '@lostgradient/backchannel',
     versionSchema.parse(values['backchannel-version']),
@@ -137,6 +148,8 @@ if (
   library === 'conversationalist' ||
   library === 'operative' ||
   library === 'operative-anthropic' ||
+  library === 'operative-codex' ||
+  library === 'operative-gemini' ||
   library === 'operative-openai' ||
   library === 'operative-openrouter'
 ) {
@@ -147,10 +160,28 @@ if (library === 'operative') {
     'conversationalist',
     versionSchema.parse(values['conversationalist-version']),
   );
+}
+if (library === 'operative' || library === 'worker-host') {
   publicWorkspaceVersions.set('@lostgradient/weft', versionSchema.parse(values['weft-version']));
+}
+// The Worker host and the Codex integration take a caller's connections, so both name the published
+// Model Connections instead of carrying a copy.
+if (library === 'operative-codex' || library === 'worker-host') {
+  publicWorkspaceVersions.set(
+    '@lostgradient/model-connections',
+    versionSchema.parse(values['model-connections-version']),
+  );
+}
+if (library === 'operative-codex') {
+  publicWorkspaceVersions.set(
+    '@lostgradient/codex-app-server',
+    versionSchema.parse(values['codex-app-server-version']),
+  );
 }
 if (
   library === 'operative-anthropic' ||
+  library === 'operative-codex' ||
+  library === 'operative-gemini' ||
   library === 'operative-openai' ||
   library === 'operative-openrouter'
 ) {
@@ -201,6 +232,11 @@ const privateEntries = new Map([
     : []),
   ['@lostgradient/cryptography', join(repository, 'packages/cryptography/src/index.ts')],
   ['@lostgradient/lifecycle', join(repository, 'packages/lifecycle/src/index.ts')],
+  // Types alone: the port the Worker host takes, without the private package that implements it.
+  [
+    '@lostgradient/host-eligibility/port',
+    join(repository, 'packages/host-eligibility/src/port.ts'),
+  ],
   // The MCP mount depends on the published issuer package, so it never inlines its HTTP entry.
   ...(library === 'backchannel-mcp'
     ? []
@@ -261,6 +297,7 @@ const commands = Object.entries(
 ).map(([name, path]) => [name, resolve(workspace, path)] as const);
 const pending = new Set([...entries.values(), ...commands.map(([, source]) => source)]);
 const catalogVersions = new Map(Object.entries(catalog));
+const namedCatalogs = new Map<string, Record<string, string>>(Object.entries(catalogs));
 
 function releasePath(source: string): string {
   if (library === 'workerd-testing' && source.startsWith(join(workspace, 'src') + '/')) {
@@ -367,7 +404,14 @@ function dependencyVersion(name: string): string {
   const publishedVersion = publicWorkspaceVersions.get(name);
   if (publishedVersion !== undefined) return internalDependency(name, publishedVersion).range;
   const declared = declaredDependencies.get(name);
-  const resolved = declared === 'catalog:' ? catalogVersions.get(name) : declared;
+  // `catalog:` is the default catalog and `catalog:<name>` one of the named ones.
+  const catalogName = declared?.startsWith('catalog:') ? declared.slice(8) : undefined;
+  const resolved =
+    catalogName === undefined
+      ? declared
+      : catalogName === ''
+        ? catalogVersions.get(name)
+        : namedCatalogs.get(catalogName)?.[name];
   if (!resolved || resolved.startsWith('workspace:')) {
     throw new Error(`No public dependency version for ${name}`);
   }
@@ -618,7 +662,10 @@ if (library === 'velveteen') {
                             // Its inlined Cryptography hashes synchronously in the credential store.
                             library === 'model-connections' ||
                             library === 'operative' ||
-                            library === 'operative-anthropic'
+                            library === 'operative-anthropic' ||
+                            library === 'operative-codex' ||
+                            library === 'operative-gemini' ||
+                            library === 'worker-host'
                           ? '>=22.3'
                           : '>=22',
                     bun: '>=1.4.0',

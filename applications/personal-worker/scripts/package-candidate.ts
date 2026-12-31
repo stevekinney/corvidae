@@ -404,6 +404,12 @@ async function packageCandidate({ version, out }: CandidateArguments): Promise<v
       version,
       description: source.description,
       license: root.license,
+      // npm refuses a provenance statement for a package that does not name its source.
+      repository: {
+        type: 'git',
+        url: 'git+https://github.com/stevekinney/corvidae.git',
+        directory: 'applications/personal-worker',
+      },
       type: 'module',
       bin: { 'corvidae-worker': 'bin/corvidae-worker' },
       files: ['bin', 'dist', 'THIRD_PARTY_LICENSES'],

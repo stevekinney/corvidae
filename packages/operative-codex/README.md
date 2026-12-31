@@ -2,6 +2,12 @@
 
 `@lostgradient/operative-codex` gives an Operative agent a tool that hands work to Codex. The agent names a task and one of the directories the host registered; Codex works there and the tool returns its final message and the files it changed. It runs on Node and Bun, and nothing Cloudflare Workers can reach imports it.
 
+## Workspace usage
+
+Declare `"@lostgradient/operative-codex": "workspace:*"` in the consuming workspace's dependencies. The private package exports TypeScript source.
+
+## The delegation tool
+
 ```ts
 import type { ChildApprovalGate } from '@lostgradient/operative';
 import type { PeerCallJournal } from '@lostgradient/operative/a2a';
@@ -16,6 +22,8 @@ const codex = createCodexDelegationTool({
   journal: bureau.peerCalls,
 });
 ```
+
+The journal's type comes from `@lostgradient/operative/a2a`, whose declarations name `@a2a-js/sdk`. Nothing needs that SDK at run time, but a project that type-checks with `skipLibCheck: false` must install it as a development dependency.
 
 A file grants the tool in its `tools` and gates it in `approvals`, as for any tool. The model chooses a directory by name and never supplies a path: a name the host did not register returns `{ status: 'refused' }` and starts nothing.
 

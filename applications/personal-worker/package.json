@@ -11,6 +11,7 @@
     "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src scripts && bun ../../scripts/check-inherited-key-reads.ts",
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src scripts",
     "package:candidate": "bun scripts/package-candidate.ts",
+    "verify:installed": "bun scripts/verify-installed.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun ../../scripts/bun-test-junit.ts --path-ignore-patterns='**/*.integration.test.ts' --path-ignore-patterns='**/*.slow.test.ts'",
     "test:slow": "bun ../../scripts/bun-test-selected.ts .slow.test.ts .integration.test.ts"
