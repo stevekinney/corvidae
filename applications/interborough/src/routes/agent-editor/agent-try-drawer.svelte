@@ -80,9 +80,11 @@
   const references = $derived(editor.references);
 
   // With no model provider connected nothing can be answered, so the shared blocked row stands in
-  // the composer's place and says so.
+  // the composer's place and says so. An agent on a paired Worker needs none here.
   const noProvider = $derived(
-    providers !== undefined && !providers.some((provider) => provider.connected),
+    !editor.onWorker &&
+      providers !== undefined &&
+      !providers.some((provider) => provider.connected),
   );
   const providerConnected = $derived(
     !payerMissing && providers !== undefined && providers.some((provider) => provider.connected),

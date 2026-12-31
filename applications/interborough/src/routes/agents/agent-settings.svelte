@@ -305,10 +305,18 @@
             }),
       })),
     );
-    // An agent that names no model, such as a scripted one, shows it as such.
-    return offered.some((option) => option.value === model)
-      ? offered
-      : [{ value: model, label: model === '' ? copy.modelNone : modelName(model) }, ...offered];
+    // The model the form was filled with stays listed after another is chosen, so the choice can be
+    // undone. An agent that names no model, such as a scripted one, shows it as such.
+    const unlisted = [...new Set([model, baseline?.model ?? model])].filter(
+      (value) => !offered.some((option) => option.value === value),
+    );
+    return [
+      ...unlisted.map((value): SelectOption => ({
+        value,
+        label: value === '' ? copy.modelNone : modelName(value),
+      })),
+      ...offered,
+    ];
   });
 
   /**
@@ -338,8 +346,13 @@
     ]);
   });
 
-  /** The provider of the model, when the host says it holds no key (row 38u). */
+  /**
+   * The provider of the model, when the host says it holds no key (row 38u). A model on a paired
+   * Worker needs no key here (COR-3670).
+   */
   const unconnected = $derived.by(() => {
+    if (detail?.definition?.worker !== undefined && model === detail.definition.model)
+      return undefined;
     const provider = providerOf(model);
     const known = providers.data?.providers;
     if (provider === '' || known === undefined) return undefined;

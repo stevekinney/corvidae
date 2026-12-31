@@ -80,6 +80,7 @@
     AGENT_IDENTIFIER_MAX_LENGTH,
     AGENT_IDENTIFIER_PATTERN,
     codexSetupNeeded,
+    workerSetupNeeded,
     createAgent,
     deleteAgent,
     getAgentCatalog,
@@ -91,6 +92,7 @@
     unavailableHereText,
     updateAgent,
     type AgentCatalog,
+    type AgentDetail,
     type AgentFault,
   } from '~/src/lib/agent-definitions.ts';
   import { agentPath } from '~/src/lib/agent-paths.ts';
@@ -377,15 +379,25 @@
         }
       } else if (agentId === undefined) {
         editor = AgentEditorState.create(catalogData, context);
-      } else if (detailData?.state === 'ready' && detailData.definition !== null) {
+      } else if (detailData !== undefined && isEditable(detailData)) {
         editor = AgentEditorState.edit(detailData, catalogData, context);
       }
     });
   });
 
+  /** Whether the form can show the agent: a ready one, or one that only waits for its Worker. */
+  function isEditable(agent: AgentDetail): boolean {
+    return (
+      agent.definition !== null &&
+      (agent.state === 'ready' || workerSetupNeeded(agent) !== undefined)
+    );
+  }
+
   const invalidAgent = $derived(
-    detail.data !== undefined && detail.data.state === 'invalid' ? detail.data : undefined,
+    detail.data?.state === 'invalid' && !isEditable(detail.data) ? detail.data : undefined,
   );
+  /** Why the agent's paired Worker can't run it now, said above its form. */
+  const workerNeeded = $derived(workerSetupNeeded(detail.data));
   /** Why this kind of host never runs the agent (COR-3660). */
   const refusedHere = $derived(unavailableHereText(invalidAgent?.problem));
   /** What Codex needs before the agent runs, when only its payer is missing (COR-3265). */
@@ -729,9 +741,7 @@
     // panel's shared blocked composer explains how to connect a provider.
     const context = modelContext(providersResult.data, policyResult.data);
     editor =
-      (hasAvailableModel(catalogData) || agentId !== undefined) &&
-      detailData.state === 'ready' &&
-      detailData.definition !== null
+      (hasAvailableModel(catalogData) || agentId !== undefined) && isEditable(detailData)
         ? AgentEditorState.edit(detailData, catalogData, context)
         : undefined;
   }
@@ -1028,6 +1038,11 @@
       <Skeleton height="12rem" />
     </div>
   {:else if editor !== undefined}
+    {#if workerNeeded !== undefined}
+      <Alert variant="warning" data-testid="agent-worker-needed">
+        <p class="weft-agent-editor__alert-body">{workerNeeded}</p>
+      </Alert>
+    {/if}
     {#if copiedFrom !== null}
       {@const droppedBehaviors = source.data?.source === 'code' ? source.data.dropped : []}
       <p class="weft-agent-editor__copied" data-testid="agent-copied-from">

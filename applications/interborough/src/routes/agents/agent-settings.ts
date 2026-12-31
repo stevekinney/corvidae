@@ -20,6 +20,7 @@
 import { AGENT_PAGE_COPY, EFFORT_LABELS } from '~/src/application/copy/agents.ts';
 import {
   EFFORTS,
+  workerOf,
   type AgentDefinitionInput,
   type AgentDetail,
   type AgentReferences,
@@ -139,6 +140,7 @@ export function settingsDefinition(
     name: definition.name,
     description: definition.description,
     model: form.model,
+    ...workerOf(definition, form.model),
     models: form.models.length === 0 ? null : [...form.models],
     // An effort is written when one is chosen, and `null` removes one the file had; a file that
     // never had one is left without.
@@ -156,6 +158,7 @@ export function settingsDefinition(
     ...(definition.retry === null ? {} : { retry: definition.retry }),
     ...(definition.compaction === null ? {} : { compaction: definition.compaction }),
     ...(definition.interceptors === null ? {} : { interceptors: definition.interceptors }),
+    ...(definition.escalations === null ? {} : { escalations: definition.escalations }),
     ...(definition.guardrails === null ? {} : { guardrails: definition.guardrails }),
     ...(definition.approvals === null ? {} : { approvals: definition.approvals }),
     // Only the step limit: a limit left out of `limits` keeps the file's.

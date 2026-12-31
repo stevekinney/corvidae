@@ -107,8 +107,16 @@ const codexDefinitionSchema = z.object({
 
 type CodexDefinition = z.infer<typeof codexDefinitionSchema>;
 
+/** The paired Worker an agent runs on, and who pays for it (COR-3670). */
+const workerDefinitionSchema = z.object({
+  installation: z.string(),
+  billing: z.enum(['api-key', 'plan']),
+});
+
 const definitionSchema = z.object({
   codex: codexDefinitionSchema.nullish(),
+  /** Set only with a `worker/<connection>/<model>` model. No page edits it: see {@link workerOf}. */
+  worker: workerDefinitionSchema.optional(),
   name: z.string(),
   description: z.string().nullable(),
   model: z.string(),
@@ -161,6 +169,8 @@ const definitionSchema = z.object({
   compaction: z.looseObject({ enabled: z.boolean() }).nullable().default(null),
   /** The plugin interceptors (`plugin:name`) the file lists; `null` when it lists none. Carried like `retry`. */
   interceptors: z.array(z.string()).nullable().default(null),
+  /** The plugin guardrails that run once a session is tainted; `null` when it lists none. Carried like `retry`. */
+  escalations: z.array(z.string()).nullable().default(null),
   /** The reference documents, as paths beside the file; `null` when the file lists none. */
   references: z.array(z.string()).nullable().default(null),
   /**
@@ -184,6 +194,20 @@ const definitionSchema = z.object({
 
 /** The definition of a file agent, as `bureau.agents.definitions.get` shows it. */
 type AgentDefinition = z.infer<typeof definitionSchema>;
+
+/**
+ * The Worker a write of `definition` sends with `model`: the file's own while its model stays, and
+ * none with another model, which would not run there. The Bureau refuses a `worker/` model without
+ * it, and any other model with it.
+ */
+export function workerOf(
+  definition: Pick<AgentDefinition, 'model' | 'worker'>,
+  model: string,
+): Pick<AgentDefinitionInput, 'worker'> {
+  return definition.worker === undefined || model !== definition.model
+    ? {}
+    : { worker: definition.worker };
+}
 
 /** The limits an update sends: a limit left out keeps the file's, and `null` removes it. */
 export interface AgentLimitsInput {
@@ -246,6 +270,19 @@ export function codexSetupNeeded(problem: AgentProblem | null | undefined): stri
   const waits =
     problem?.code === 'needs-setup' && problem.issues?.some((issue) => issue.path === PAYER_FIELD);
   return waits === true ? problem?.message : undefined;
+}
+
+/**
+ * Why an agent on a paired Worker can't run now, in the host's own words, or `undefined` (COR-3670).
+ * Its file reads as it should, so it is still edited: a save by whoever paired the Worker is what
+ * one of these asks for.
+ */
+export function workerSetupNeeded(
+  detail: Pick<AgentDetail, 'definition' | 'problem'> | undefined,
+): string | undefined {
+  return detail?.problem?.code === 'needs-setup' && detail.definition?.worker !== undefined
+    ? detail.problem.message
+    : undefined;
 }
 
 /**
@@ -540,6 +577,8 @@ export type AgentWriteResult = BureauOutput<'bureau.agents.definitions.create'>;
 export type AgentDefinitionInput = {
   /** Codex-specific configuration for this agent. */
   readonly codex?: CodexDefinition;
+  /** The paired Worker a `worker/` model runs on. An update that leaves it out has none. */
+  readonly worker?: AgentDefinition['worker'];
   readonly name?: string;
   readonly description: string | null;
   readonly model: string;
@@ -584,6 +623,8 @@ export type AgentDefinitionInput = {
   readonly compaction?: AgentDefinition['compaction'];
   /** The plugin interceptors (`plugin:name`); carried like `retry`. */
   readonly interceptors?: readonly string[] | null;
+  /** The plugin guardrails that run once a session is tainted; carried like `retry`. */
+  readonly escalations?: readonly string[] | null;
   /**
    * When each tool asks first. `null` removes the map; left out, an update keeps the file's. A
    * key must be one of `tools`, or the Bureau refuses the write.
