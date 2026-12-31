@@ -19,11 +19,5 @@
   "compound": {
     "parts": ["speed-dial-action"]
   },
-  "exampleOrder": ["open-actions", "basic", "directions"],
-  "unhydratedExemptions": [
-    {
-      "rule": "content-visible",
-      "reason": "Its actions are hidden until the trigger, which needs a script, opens them."
-    }
-  ]
+  "exampleOrder": ["open-actions", "basic", "directions"]
 }

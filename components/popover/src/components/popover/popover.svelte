@@ -265,11 +265,6 @@
     inheritAttributes: true,
     source: () => resolvedAnchorElement,
   });
-  const panelPortalAttachment = createPortalAttachment({
-    disabled: () => !portalScopeElement,
-    target: () => portalScopeElement,
-    inheritAttributes: false,
-  });
   const inheritedPortalStyle = createInheritedPortalStyle(
     // `resolvedAnchorElement`, not the live `anchorElement`: when a
     // controlled Popover inside a locally themed subtree closes while
@@ -646,63 +641,66 @@
     </div>
   </Drawer>
 {:else if mounted && exitState.renderPanel && resolvedAnchorElement}
+  <!-- The panel sits inside the scope from the start, so this block has one root. Svelte removes a
+       block by walking `nextSibling` from its first root to its last: two roots, with the first
+       moved to `document.body`, took every later node of the body with them (COR-3550). -->
   <div
     bind:this={portalScopeElement}
     {@attach portalScopeAttachment}
     id={`${panelId}-scope`}
     class={classNames('cinder-popover__portal-scope', portalScopeClass)}
     style={`display: contents;${inheritedPortalStyle.style}`}
-  ></div>
-  <div
-    bind:this={panelElement}
-    {@attach panelPortalAttachment}
-    {@attach dismissOnOutsideMousedown}
-    id={panelId}
-    {role}
-    aria-label={resolvedAriaLabel}
-    aria-labelledby={ariaLabelledby}
-    aria-hidden={(sheetForm === 'docked' || anchoredOverlay.positionReady) && !exitState.isClosing
-      ? undefined
-      : 'true'}
-    inert={exitState.isClosing ? true : undefined}
-    class={classNames('cinder-_floating-surface', 'cinder-popover', className)}
-    data-cinder-portal-owner={`${panelId}-scope`}
-    data-cinder-placement={anchoredOverlay.resolvedPlacement}
-    data-cinder-position-ready={anchoredOverlay.positionReady}
-    data-cinder-closing={exitState.isClosing ? '' : undefined}
-    data-cinder-has-position={resolvedPositionStyle ? '' : undefined}
-    data-cinder-sheet={sheetForm === 'docked' ? 'docked' : undefined}
-    style={sheetForm === 'docked' ? undefined : resolvedPositionStyle}
-    tabindex="-1"
   >
-    {#if sheetForm === 'docked' && role !== 'listbox' && closeButtonVisible}
-      <!-- A docked sheet has left its trigger and has no scrim to press, so it draws its own way out.
+    <div
+      bind:this={panelElement}
+      {@attach dismissOnOutsideMousedown}
+      id={panelId}
+      {role}
+      aria-label={resolvedAriaLabel}
+      aria-labelledby={ariaLabelledby}
+      aria-hidden={(sheetForm === 'docked' || anchoredOverlay.positionReady) && !exitState.isClosing
+        ? undefined
+        : 'true'}
+      inert={exitState.isClosing ? true : undefined}
+      class={classNames('cinder-_floating-surface', 'cinder-popover', className)}
+      data-cinder-portal-owner={`${panelId}-scope`}
+      data-cinder-placement={anchoredOverlay.resolvedPlacement}
+      data-cinder-position-ready={anchoredOverlay.positionReady}
+      data-cinder-closing={exitState.isClosing ? '' : undefined}
+      data-cinder-has-position={resolvedPositionStyle ? '' : undefined}
+      data-cinder-sheet={sheetForm === 'docked' ? 'docked' : undefined}
+      style={sheetForm === 'docked' ? undefined : resolvedPositionStyle}
+      tabindex="-1"
+    >
+      {#if sheetForm === 'docked' && role !== 'listbox' && closeButtonVisible}
+        <!-- A docked sheet has left its trigger and has no scrim to press, so it draws its own way out.
            A listbox surface may hold only options, so it keeps Escape and the outside press. -->
-      <button
-        type="button"
-        class="cinder-popover__sheet-close"
-        aria-label="Close"
-        onclick={() => setOpen(false)}
-      >
-        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-          <path
-            d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z"
-          />
-        </svg>
-      </button>
-    {/if}
-    {#if sheetForm === 'docked' && label && titleVisible}
-      <!-- The panel already carries `label` as its accessible name; the visible title repeats it. -->
-      <div class="cinder-popover__sheet-title" aria-hidden="true">{label}</div>
-    {/if}
-    {@render children()}
-    {#if arrowVisible}
-      <span
-        bind:this={arrowElement}
-        class="cinder-popover__arrow"
-        aria-hidden="true"
-        style={anchoredOverlay.arrowStyle}
-      ></span>
-    {/if}
+        <button
+          type="button"
+          class="cinder-popover__sheet-close"
+          aria-label="Close"
+          onclick={() => setOpen(false)}
+        >
+          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path
+              d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z"
+            />
+          </svg>
+        </button>
+      {/if}
+      {#if sheetForm === 'docked' && label && titleVisible}
+        <!-- The panel already carries `label` as its accessible name; the visible title repeats it. -->
+        <div class="cinder-popover__sheet-title" aria-hidden="true">{label}</div>
+      {/if}
+      {@render children()}
+      {#if arrowVisible}
+        <span
+          bind:this={arrowElement}
+          class="cinder-popover__arrow"
+          aria-hidden="true"
+          style={anchoredOverlay.arrowStyle}
+        ></span>
+      {/if}
+    </div>
   </div>
 {/if}

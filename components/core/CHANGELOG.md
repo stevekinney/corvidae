@@ -2,6 +2,9 @@
 
 ## 0.45.0
 
+- A `Popover` that finishes closing no longer removes what the page, or an open dialog, gained after it opened, a popover opened while it was closing among them. Its portaled panel is now inside its portal scope from the start.
+- `SpeedDial` opens on a page that is never hydrated: its actions are in the server HTML in a closed native popover that the trigger opens, placed by CSS anchor positioning beside the trigger (up to `40rem` wide, a `left` or `right` dial is a column below or above it), and a dial opened before hydration stays open and reports `open` once. A served trigger has no `aria-expanded`, and one that starts `open` is served closed. An action that only calls a function does nothing without a script.
+- In WebKit, a press on the words or an icon inside a `Dropdown`, `MultiSelect`, `Navigation` or `SpeedDial` trigger no longer makes Tab skip what it opened. What such a trigger holds no longer takes the pointer; an element that needs it sets `pointer-events: auto`.
 - A `SchemaForm` with `action` or `method` sends the validated value on the first submit. A click, or Enter in Chromium and WebKit, sent nothing, and the next submit sent an empty value. A submit listener on the form no longer sees the unvalidated submit.
 - On a page with no script, every `Carousel` slide can be scrolled to, with the row's scrollbar showing until mount, and a slide scrolled to before hydration stays current.
 - Breaking: a `SegmentedControl` tab `Segment` is a link to the panel its `controls` names, no longer a `button`, so it opens the panel with no script. Hide the other panels with `hidden="until-found"` and select one on `beforematch`, as the README shows.

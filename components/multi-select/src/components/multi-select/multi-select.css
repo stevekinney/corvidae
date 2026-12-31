@@ -55,6 +55,12 @@
     cursor: pointer;
   }
 
+  /* A WebKit press on the summary leaves Tab starting from it, which skips the open checkboxes. The
+     press goes to the button instead. Only the server's trigger has a `popovertarget`. */
+  :where(.cinder-multi-select__trigger[popovertarget] > *) {
+    pointer-events: none;
+  }
+
   /* Size: the shared control height for the step, with block padding that
      keeps the line box inside it. */
   .cinder-multi-select__trigger[data-cinder-size='sm'] {
