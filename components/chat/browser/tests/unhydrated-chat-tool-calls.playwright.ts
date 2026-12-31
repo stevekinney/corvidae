@@ -723,10 +723,18 @@ test.describe('through hydration', () => {
         await expect(jump).toBeVisible();
         await nextFrames(page);
         // Neither a wheel nor a key: a scrollbar, or the browser bringing something into view.
-        const movedFrom = from === 'where it was pressed' ? pressedAt : await top();
-        await timeline.evaluate((element, place) => {
-          element.scrollTop = place - 20;
-        }, movedFrom);
+        if (from === 'where it was pressed') {
+          // Back above the press, further from the end than a message follows from (150px) and
+          // nearer than Jump to latest is offered at for the distance alone (200px).
+          await timeline.evaluate((element) => {
+            element.scrollTop = element.scrollHeight - element.clientHeight - 175;
+          });
+          expect(await top()).toBeLessThan(pressedAt - 2);
+        } else {
+          await timeline.evaluate((element) => {
+            element.scrollTop -= 20;
+          });
+        }
         await nextFrames(page);
         await nextFrames(page);
         await expect(jump).toBeVisible();
