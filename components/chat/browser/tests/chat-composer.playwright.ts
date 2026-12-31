@@ -67,6 +67,7 @@ test.describe('the rich text composer', () => {
   for (const [key, typed] of [
     ['Home', 'XXRing the plumber'],
     ['End', 'Ring the plumberXX'],
+    ['ArrowLeft', 'Ring the plumbeXXr'],
   ] as const) {
     test(`${key}, pressed right after the page focused it, keeps the caret`, async ({ page }) => {
       await page.goto(DRAFT_HOST, { waitUntil: 'load' });
@@ -79,6 +80,39 @@ test.describe('the rich text composer', () => {
       await page.waitForTimeout(300);
       await page.keyboard.type('XX');
       await expect(composerOf(page)).toHaveText(typed);
+    });
+  }
+
+  for (const pointer of ['a click', 'a tap'] as const) {
+    test.describe(() => {
+      test.use({ hasTouch: pointer === 'a tap' });
+      test(`${pointer} on a busy page keeps the caret where it lands`, async ({ page }) => {
+        await page.goto(DRAFT_HOST, { waitUntil: 'load' });
+        await composerOf(page).click();
+        await page.keyboard.type('Ring the plumber');
+        await expect(composerOf(page)).toHaveText('Ring the plumber');
+        await page.reload({ waitUntil: 'load' });
+        await expect(composerOf(page)).toHaveText('Ring the plumber');
+        await expect(composerOf(page)).not.toBeFocused();
+        await page.evaluate(() =>
+          document.addEventListener(
+            'focusin',
+            () => {
+              const end = performance.now() + 80;
+              while (performance.now() < end);
+            },
+            { capture: true },
+          ),
+        );
+        const line = (await composerOf(page).locator('p').boundingBox())!;
+        // At the start, because a composer opens with its caret at the end.
+        const at = [line.x + 1, line.y + line.height / 2] as const;
+        if (pointer === 'a tap') await page.touchscreen.tap(...at);
+        else await page.mouse.click(...at);
+        await page.waitForTimeout(300);
+        await page.keyboard.type('XX');
+        await expect(composerOf(page)).toHaveText('XXRing the plumber');
+      });
     });
   }
 
