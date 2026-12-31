@@ -9,8 +9,8 @@
  * ({@link AgentDocuments.refuse}), shows the ones that changed (`agent-documents-changed.svelte`),
  * and the next save sends those.
  *
- * The file's own text is shown as it was last read, with the hash of the file it stands in, and a
- * save sends that hash. The hash the save replaces is the form's own, so a form that was filled from
+ * The file's own text is shown as it was last read where it was changed, and a save then sends the
+ * hash of the file it stands in. The hash the save replaces is the form's own, so a form that was filled from
  * another file than the one that is shown is refused, or names nobody.
  */
 import type { AgentDetail, AgentDocument, AgentTextChange } from '~/src/lib/agent-definitions.ts';
@@ -36,12 +36,13 @@ export class AgentDocuments {
     return this.#read;
   }
 
-  /** What a save says was read: the documents, and the file whose text the page shows. */
+  /** What a save says was read: the documents, and the file whose changed text the page shows, if any. */
   get shown(): {
     readonly documentsRead: readonly AgentDocument[] | undefined;
     readonly shownHash: string | undefined;
   } {
-    return { documentsRead: this.#read, shownHash: this.#file?.hash ?? undefined };
+    const shownHash = this.textChange === null ? undefined : (this.#file?.hash ?? undefined);
+    return { documentsRead: this.#read, shownHash };
   }
 
   /** The documents that aren't as this person last saved the agent with them, or as this page read them. */

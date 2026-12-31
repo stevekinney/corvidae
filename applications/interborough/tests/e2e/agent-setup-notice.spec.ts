@@ -136,10 +136,7 @@ test('the changed text of an agent’s file is read whole on its Settings tab', 
         const { file } = AGENT_SETUP_COPY;
         const words = after === null ? file.neverSaved : file.changedSince(3);
         await expect(page.getByTestId('agent-setup')).toContainText(words);
-        const text =
-          after === null
-            ? page.getByRole('region', { name: file.text })
-            : page.getByRole('group', { name: file.lines });
+        const text = page.getByRole('region', { name: after === null ? file.text : file.lines });
         await expect(text).toBeVisible();
         await expect(page.getByTestId('agent-tab-loading')).toHaveCount(0);
         await captureForDesignReview(page, {

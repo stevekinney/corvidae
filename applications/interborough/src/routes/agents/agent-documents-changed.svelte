@@ -8,7 +8,7 @@
    * lines that changed since a person last saved it here, or all of it when there is nothing to
    * compare it with.
    */
-  import { Collapsible, SourceDiffViewer } from '@lostgradient/cinder';
+  import { Collapsible, ScrollArea, SourceDiffViewer } from '@lostgradient/cinder';
 
   import { AGENT_SETUP_COPY } from '~/src/application/copy/agents.ts';
   import type { AgentDocument, AgentTextChange } from '~/src/lib/agent-definitions.ts';
@@ -34,14 +34,11 @@
   );
 </script>
 
-<!-- Focusable, so a long text scrolls from the keyboard too. -->
+<!-- Scrolls from the keyboard too, and shows at its edge that more follows. -->
 {#snippet whole(label: string, text: string)}
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <pre
-    class="ib-agent-documents-changed__text"
-    role="region"
-    tabindex="0"
-    aria-label={label}>{text}</pre>
+  <ScrollArea as="pre" class="ib-agent-documents-changed__text" maxHeight="16rem" {label}
+    >{text}</ScrollArea
+  >
 {/snippet}
 
 {#if file !== null}
@@ -54,13 +51,7 @@
       {#if patch === undefined}
         {@render whole(copy.text, file.text)}
       {:else}
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <div
-          class="ib-agent-documents-changed__change"
-          role="group"
-          tabindex="0"
-          aria-label={copy.lines}
-        >
+        <ScrollArea maxHeight="16rem" label={copy.lines}>
           <!-- Without a frame of its own, inside the section's, and with every line. -->
           <SourceDiffViewer
             {patch}
@@ -68,9 +59,9 @@
             expanded
             headers={false}
             lineNumbers={false}
-            ariaLabel={copy.lines}
+            ariaLabel={fileLabel}
           />
-        </div>
+        </ScrollArea>
       {/if}
     </Collapsible>
   </section>
@@ -106,13 +97,7 @@
     margin: 0;
   }
 
-  .ib-agent-documents-changed__change,
-  .ib-agent-documents-changed__text {
-    max-block-size: 16rem;
-    overflow: auto;
-  }
-
-  .ib-agent-documents-changed__text {
+  .ib-agent-documents-changed :global(.ib-agent-documents-changed__text) {
     margin: 0;
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);
