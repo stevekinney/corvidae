@@ -720,7 +720,7 @@ for (const width of [375, 1280]) {
       .getByRole('checkbox', { name: 'Allow rm for the rest of this chat' })
       .check();
     await commandApproval.getByRole('button', { name: 'Approve', exact: true }).click();
-    await expect(transcript.getByText('{"decision":"acceptForSession"}')).toBeVisible();
+    await expect(transcript.getByText('{"decision":"accept"}')).toBeVisible();
 
     await expect(stop).toBeHidden();
     await send('run-command-slow');

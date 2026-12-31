@@ -364,6 +364,16 @@ When a home that used Codex becomes a host with members:
 - An agent that lists the `codex:delegate` tool is unavailable too. An administrator can remove the Codex tool from its file, and the agent works again on the host with members.
 - At each start the host stops the Codex server the home left running. If it cannot, it logs that a server may still be running, with the command that ends it.
 
+### Which folders a Codex agent may work in
+
+A person's Codex agent may work in any folder. Some folders are Interborough's own: the home, each folder `--plugin` names, each configured skill directory, and whatever a link directly inside one of them leads to.
+
+- Codex asks a person about every file change that lands in one of them, whatever the agent's `codex.approvals` says and whatever the person allowed for the rest of the chat. The folder is looked up at each change, so a link made or a folder moved while the host runs counts.
+- An API key can't save, try or start an agent whose working folder is, contains or lies inside one of them. The answer names the folder. A person can, and an agent file that already names such a folder is left as it is.
+- In every other folder, Codex asks as often as the agent's file says.
+
+A command a person allows for the rest of a chat is that exact command in that folder. The host remembers it until it restarts, and a run an API key started asks again. The `codex:delegate` tool works in its own folder, `codex/workspace` in the home, and asks about each change.
+
 ### Changing providers without a restart
 
 A local host writes the configuration and a provider's key itself, and applies them at once. Editing the files by hand and asking the host to read them again works the same way.
