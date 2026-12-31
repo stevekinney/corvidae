@@ -26,6 +26,10 @@ Both icons, the magnifying glass and the clear glyph, are `1rem` at every `size`
 }
 ```
 
+## Text size
+
+`--cinder-input-font-size`, on the field (its `class` is on the wrapper) or any ancestor, sizes the text and placeholder. Unset, the field keeps its own size; on a touch screen the text is never smaller than 16px. The `shortcut` hint keeps its own 12px.
+
 ## Props
 
 <!-- generated:props:start -->

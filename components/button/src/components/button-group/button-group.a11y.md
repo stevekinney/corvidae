@@ -61,8 +61,8 @@ A group may hold an `Input` as its first member and a `Button` after it. The gro
 
 Two things keep the pair aligned, and both are the consumer's to honor:
 
-- The Input and the Button share a `size`. Both resolve their height from the same `--cinder-control-height-<size>` step, so equal sizes mean equal heights; mixed sizes are a usage error exactly as they are for buttons.
-- Nothing but the control sits in the field's wrapper: no visible label of the Input's own, and no description or error rendered by the Input. Put them on the enclosing `FormField`. The group does not stretch its members when it holds a field, so a taller wrapper would not make the Button taller, it would leave the Button short beside the field.
+- The Input and the Button share a `size`. Both resolve their height from the same `--cinder-control-height-<size>` step; mixed sizes are a usage error exactly as they are for buttons.
+- Nothing but the control sits in the field's wrapper: no visible label of the Input's own, and no description or error rendered by the Input. Put them on the enclosing `FormField`. While that holds, the Button takes the field's height, which is more than the step on touch and when the field's text size is set. A field that draws a label, description or error of its own leaves the Button at its own height, short beside the field.
 
 The field keeps its own border on the side that meets the Button, so that edge is the single shared line; the corners that face the Button are flattened. Interactive content inside the Input's own leading or trailing slots is not supported inside a group.
 
