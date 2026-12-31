@@ -714,7 +714,8 @@ describe('a Worker that can’t be used', () => {
     expect(withheld).toMatchObject(waits(NOT_PAIRED));
     await put(served, text().replace(INSTALLATION, missing));
     await served.bureau.agents.refresh();
-    expect((await get(served, 'lead', stranger(served)))['problem']).toEqual(withheld['problem']);
+    const missingHelper = await get(served, 'lead', stranger(served));
+    expect(missingHelper['problem']).toEqual(withheld['problem']);
 
     // A helper that isn't there is a mistake in this file, whatever the other one waits for.
     await put(served, lead('helper', 'nobody'), 'lead');

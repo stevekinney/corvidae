@@ -5546,7 +5546,6 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
       validateTarget: async (record) => {
         // Refuse retained revision history before publication begins, while both names are reserved.
-        const files = fileAgents?.files;
         if (files === undefined) return;
         const retainedVersions = await files.versions.list(record.to);
         if (retainedVersions.length !== 0 || (await files.read(record.to)) !== undefined)
