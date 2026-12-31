@@ -24,10 +24,20 @@
     padding: var(--cinder-space-2);
     pointer-events: none;
     z-index: var(--cinder-z-popover);
-    /* A dial with more actions than the screen has room for scrolls to the rest. */
-    max-block-size: min(28rem, calc(100vh - var(--cinder-space-4)));
+    /* A dial with more actions than its side of the trigger has room for scrolls to the rest: the
+       script sets that room, a column's here and a row's below. */
+    max-block-size: min(
+      28rem,
+      calc(100vh - var(--cinder-space-4)),
+      var(--_cinder-speed-dial-room-block, 28rem)
+    );
+    max-inline-size: var(--_cinder-speed-dial-room-inline, none);
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* Firefox does not scroll to a focused action that is mostly in view, so without this part of
+       it stays under the edge of a long dial. A share of the list's own size, since a fixed length
+       is more than a short list has to spare. */
+    scroll-padding: min(var(--cinder-space-12), 25%);
   }
 
   .cinder-speed-dial__actions:not([data-cinder-open]) {
@@ -229,9 +239,6 @@
        longer fit beside a trigger. At the usual text size the tokens are the smaller. */
     gap: min(var(--cinder-space-3), 4vw);
     padding: min(var(--cinder-space-2), 2.5vw);
-    /* Firefox does not scroll to a Tabbed-to action that is mostly in view, so without this part of
-       it stays under the edge of a long dial. It takes more than a circle's height to count. */
-    scroll-padding-block: var(--cinder-space-12);
   }
 
   .cinder-speed-dial__actions[popover][data-cinder-served]:popover-open .cinder-speed-dial-action {

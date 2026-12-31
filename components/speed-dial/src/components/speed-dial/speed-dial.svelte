@@ -27,7 +27,7 @@
   } from '@lostgradient/portal/components/portal/portal.utilities.svelte.ts';
   import { setSpeedDialContext } from './speed-dial.context.ts';
   import { waitForSpeedDialExit } from './speed-dial-exit.ts';
-  import { chooseSidewaysDirection } from './speed-dial-side.ts';
+  import { fitSpeedDial } from './speed-dial-fit.ts';
   import {
     createQueuedFocusRestoration,
     getFocusTargetBeforeSpeedDial,
@@ -82,10 +82,13 @@
   const reducedMotion = useReducedMotion();
   const accessibleLabel = $derived(normalizeAriaLabel(ariaLabel));
   const sideways = $derived(direction === 'left' || direction === 'right');
-  // A sideways dial's side, chosen once when it opens and again only when the window changes size.
-  let sidewaysChoice = $state<SpeedDialDirection | null>(null);
+  // The side the open actions are on, and the style that keeps them to the room there. A sideways
+  // dial holds the side it opened on until the window changes size; an `up` or `down` one follows
+  // its room, as the page scrolls too.
+  let chosenSide = $state<SpeedDialDirection | null>(null);
+  let roomStyle = $state('');
   const placement = $derived.by<Placement>(() => {
-    const side = sidewaysChoice ?? direction;
+    const side = chosenSide ?? direction;
     return side === 'up' ? 'top' : side === 'down' ? 'bottom' : side;
   });
 
@@ -101,12 +104,12 @@
     target: () => actionsPortalScopeElement,
   });
   const anchoredActions = createAnchoredOverlay({
-    open: () => !served && open && (!sideways || sidewaysChoice !== null),
+    open: () => !served && open && chosenSide !== null,
     anchor: () => getTriggerElement(),
     panel: () => actionsElement,
     placement: () => placement,
-    // The side is already chosen, so nothing may move it while the dial is open.
-    fallbackPlacements: () => (sideways ? [] : undefined),
+    // The side is already chosen, so the positioner may not choose another.
+    fallbackPlacements: () => [],
     offset: () => {
       void spacingVersion;
       return getSpacingOffset();
@@ -127,6 +130,11 @@
   );
   const actionsPositionStyle = $derived(
     anchoredActions.positionReady ? anchoredActions.positionStyle : retainedPositionStyle,
+  );
+  // The room holds for as long as the actions are out, their exit included. The positioner has to
+  // find it there when it first measures them.
+  const actionsStyle = $derived(
+    [actionsPositionStyle, actionsScopeActive ? roomStyle : ''].filter(Boolean).join(' '),
   );
   const orientation = $derived(
     resolvedDirection === 'left' || resolvedDirection === 'right' ? 'horizontal' : 'vertical',
@@ -174,37 +182,41 @@
 
   $effect(() => {
     const panel = actionsElement;
-    if (!open || hidden || !sideways || !actionsScopeActive || !panel) {
-      sidewaysChoice = null;
+    if (!open || hidden || !actionsScopeActive || !panel) {
+      chosenSide = null;
       return;
     }
-    const requested = direction as 'left' | 'right';
-    const choose = () => {
+    const requested = direction;
+    const holdsSide = sideways;
+    // Text of another size needs other room.
+    void spacingVersion;
+    const fit = (held: SpeedDialDirection | null) => {
       const triggerElement = getTriggerElement();
       if (!triggerElement) return;
-      const around = triggerElement.getBoundingClientRect();
-      const { clientWidth, clientHeight } = document.documentElement;
-      // The offset, and the 8px the panel is kept inside the screen.
-      const spent = getSpacingOffset() + 8;
-      const drawnAs = panel.getAttribute('data-cinder-direction');
-      sidewaysChoice = chooseSidewaysDirection(
+      const fitted = fitSpeedDial({
+        panel,
+        trigger: triggerElement,
+        layer: getPortalTarget(),
         requested,
-        (side) => {
-          panel.setAttribute('data-cinder-direction', side);
-          return { width: panel.offsetWidth, height: panel.offsetHeight };
-        },
-        {
-          left: around.left - spent,
-          right: clientWidth - around.right - spent,
-          up: around.top - spent,
-          down: clientHeight - around.bottom - spent,
-        },
-      );
-      if (drawnAs !== null) panel.setAttribute('data-cinder-direction', drawnAs);
+        held,
+        offset: getSpacingOffset(),
+      });
+      chosenSide = fitted.direction;
+      roomStyle = fitted.style;
+    };
+    const follow = () => fit(holdsSide ? chosenSide : null);
+    const choose = () => fit(null);
+    // The list's own scrolling moves nothing that decides its room.
+    const scrolled = (event: Event) => {
+      if (!(event.target instanceof Node) || !panel.contains(event.target)) follow();
     };
     untrack(choose);
     window.addEventListener('resize', choose);
-    return () => window.removeEventListener('resize', choose);
+    window.addEventListener('scroll', scrolled, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('resize', choose);
+      window.removeEventListener('scroll', scrolled, { capture: true });
+    };
   });
 
   $effect.pre(() => {
@@ -582,7 +594,7 @@
     data-cinder-closing={!open && actionsScopeActive ? '' : undefined}
     popover={served ? 'auto' : undefined}
     data-cinder-served={served ? '' : undefined}
-    style={served ? `position-anchor: --${actionsId};` : actionsPositionStyle}
+    style={served ? `position-anchor: --${actionsId};` : actionsStyle}
     aria-hidden={hidden ||
     (!served &&
       ((!open && actionsScopeActive) ||

@@ -2,6 +2,7 @@
 
 ## 0.45.0
 
+- An open `SpeedDial` with more actions than its side of the trigger holds keeps them on the screen and scrolls to the rest, where the far ones ran off it. A row that fits on neither side scrolls sideways. A focused action of a short served or scripted dial is shown whole.
 - A `Popover` that finishes closing no longer removes what the page, or an open dialog, gained after it opened, a popover opened while it was closing among them. Its portaled panel is now inside its portal scope from the start.
 - `SpeedDial` opens on a page that is never hydrated: its actions are in the server HTML in a closed native popover that the trigger opens, placed by CSS anchor positioning beside the trigger (up to `40rem` wide, a `left` or `right` dial is a column below or above it), and a dial opened before hydration stays open and reports `open` once. A served trigger has no `aria-expanded`, and one that starts `open` is served closed. An action that only calls a function does nothing without a script.
 - In WebKit, a press on the words or an icon inside a `Dropdown`, `MultiSelect`, `Navigation` or `SpeedDial` trigger no longer makes Tab skip what it opened. What such a trigger holds no longer takes the pointer; an element that needs it sets `pointer-events: auto`.

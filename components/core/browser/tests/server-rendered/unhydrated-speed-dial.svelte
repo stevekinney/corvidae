@@ -64,8 +64,12 @@
     {/each}
   {/each}
 {:else if scenario === 'long' || scenario === 'five'}
-  {#each ['down', 'left', 'right'] as const as direction, index (direction)}
-    <div style="position: fixed; top: 1rem; left: {1 + index * 5}rem">
+  <!-- `up` stands at the bottom, where the side it asks for is the one with the room. -->
+  {#each ['down', 'left', 'right', 'up'] as const as direction, index (direction)}
+    <div
+      style="position: fixed; {direction === 'up' ? 'bottom' : 'top'}: 1rem; left: {1 +
+        index * 5}rem"
+    >
       <SpeedDial {direction} aria-label="long-{direction}">
         {#snippet trigger()}<span aria-hidden="true">+</span>{/snippet}
         {#each NUMBERS.slice(0, scenario === 'five' ? 5 : 8) as label (label)}
