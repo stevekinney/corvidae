@@ -191,7 +191,7 @@ function literalAutolinksAsText(node: MarkdownTreeNode, markdown: string): void 
 
 /**
  * Give an image that has no title an empty one. Milkdown before 7.22.3 hands on the parser's
- * `null`, which `prosemirror-model` refuses from 1.25.12, the oldest `prosemirror-view` allows.
+ * `null`, which `prosemirror-model` refuses since 1.25.12.
  */
 function titleImages(node: MarkdownTreeNode & { title?: string | null }): void {
   if (node.type === 'image') node.title ??= '';
@@ -318,9 +318,9 @@ function isDomReader(value: unknown): value is { flush(): void } {
 
 /**
  * Take in where the caret is now. ProseMirror hears that a click or a key moved it only from
- * `selectionchange`, which a busy page reports after the keys already queued behind it. It reads
- * the caret itself before its own key handling, but the host's hook, the completion popup and
- * Escape come before that, and Chat's Shift and Enter would break the line at the old caret.
+ * `selectionchange`, which a busy page reports after the keys already queued behind it. Since
+ * 1.43.0 it reads the caret itself before its own key handling, but the host's hook, the completion
+ * popup and Escape come before that, and Chat would send a message at an Enter meant for a list.
  *
  * `domObserver` is not in the view's public type and no public method does this. A version without
  * it leaves ProseMirror's own reading.
