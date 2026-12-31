@@ -15,13 +15,14 @@ import { API_KEY_OWNER_PREFIX } from './owner-of-record';
  * `a2a` for an A2A caller on a host where no key is needed, which acts as the host's owner. A run
  * that a goal, a schedule or a workflow started has the value of whoever created that. Where that is
  * a person's, a run set off by hand (a schedule's run now, a retry of a workflow) has the value of
- * whoever does it.
+ * whoever does it. A run that is a key's stays a key's when a person retries it.
  *
  * A workflow that a file's own schedule or plugin trigger starts has the value of whoever last wrote
- * that file or switched it on. One that a hook starts has the {@link nearerToAKey} of two values:
- * that of whoever last wrote the hook or switched it on, and that of the run its event is about.
- * When a delivery is sent again by hand, whoever sends it takes the place of the hook's writer. Each
- * is fixed as the work is set off.
+ * that file or switched it on. One that a hook starts has the {@link nearerToAKey} of three values:
+ * that of whoever last wrote the hook or switched it on, that of whoever last did so to the workflow
+ * file it starts, and that of the run its event is about. The first and the last are fixed as the
+ * delivery is queued, and the file's as it starts, from what it then holds. When a delivery is sent
+ * again by hand, whoever sends it takes the place of both writers.
  */
 export type RunStarter = 'api-key' | 'a2a';
 
