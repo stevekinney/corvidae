@@ -76,6 +76,7 @@ An application now answers at one public origin, checks every write, renders unm
 - **Public origin**: `createApplication` requires `publicOrigin`, exactly an HTTPS origin or an HTTP loopback origin. Use one application for each address.
 - **Other hosts**: a request for another host, or with no `Host`, is redirected (a page `GET`) or answered 421. A proxy must forward the `Host` the browser sent, and health checks must use the public host name.
 - **Writes**: [the write rule](#writes) replaces the form and remote function rules and covers WebSocket upgrades. Two requests are newly refused: one from a client that sends a cookie but no `Origin`, such as a command-line client that keeps cookies, and one with `Sec-Fetch-Site: none`, which a browser sends for a request no page made, such as some from extensions. Send a matching `Origin` from the first; drop the cookie or make the request from a page for the second. Writes from another site are refused even with a bearer token.
+- **A shared cache's own header**: [an answer `protect` keeps private](#private-routes) carries none, such as `Netlify-CDN-Cache-Control` or `X-Accel-Expires`, except `X-Accel-Expires: 0`, which stays. Public answers keep theirs.
 - **`platform`**: `event.platform` is the global `VelveteenPlatform`, which was `unknown`. Declare the members you read, as [the private routes example](#private-routes) does.
 - **`machineFormPaths`**: removed from `FetchServiceGroup`. Delete it; a client with no cookie and no `Origin` passes.
 - **Mounts**: a group's `start` and a function mount receive `{ publicOrigin, mountPath }` instead of the base path string. `mountPath` is the mount's full path.
@@ -150,23 +151,25 @@ export default {
 };
 ```
 
-A string in `public` that starts with `/` is a route id, such as `/blog/[slug]`, or a path, such as `/blog/hello`, both without the base path. Any other string is the name of a remote query, command or form, and opens all of them that share it: listing `subscribe` for a form also opens a query and a command called `subscribe`. A path names the address a request is served from after [`reroute`](#the-handle-hook), so a public address rerouted to a private route stays private. The `signIn` page is always public.
+A string in `public` that starts with `/` is a route id, such as `/blog/[slug]`, or a path, such as `/blog/hello`, both without the base path. Any other string is the name of a remote query, command or form, and opens all of them that share it: listing `subscribe` for a form also opens a query and a command called `subscribe`. A path names the address a request is served from after [`reroute`](#the-handle-hook), so a public address rerouted to a private route stays private. Listing a page or an endpoint also opens its actions and its writing methods, such as `POST` and `DELETE`. The `signIn` page is always public.
 
 Everything else calls `allow`, which passes a caller only by answering `true`; any other answer, or a throw, refuses. A refused `GET` or `HEAD` for a page or its data is redirected to `signIn` with `returnTo`. Anything else, such as an action, an endpoint, a mount or a remote function, is answered 401. No load, action or handler runs first. An address no route matches is answered the same way as a private page, so the answer does not say which exists. An endpoint or a mount is answered 401 even to a browser asking for HTML, which an unknown address redirects, so a caller can tell that one exists there.
 
 - An address no route matches is private, and so is one that cannot be routed.
-- A remote request passes only when every function it names is listed. A batch with one private query is refused whole.
+- A remote request passes only when every function it names is listed. A batch with one private query is refused whole. The body is read first to learn those names, so the host's own body limit is what bounds the body a signed-out caller can send.
 - A remote form runs on its page's address, so both the form and the page must pass.
 - A public command's `refresh` skips a private query for a caller `allow` refuses.
 - A mount is private, whatever `public` lists, unless it declares [`checksOwnCallers`](#mounts). That includes a `signIn` page that a mount serves.
-- A refusal is `private, no-store`, and so is a private response that does not already say `private` or `no-store`, so a shared cache never keeps one.
+- A refusal is `private, no-store`, and so is a private response that does not already say `private` or `no-store`, so a shared cache never keeps one. Neither carries a header that one cache reads over `Cache-Control`: any whose name ends in `-Cache-Control`, such as `Netlify-CDN-Cache-Control`, and `Surrogate-Control`, `Edge-Control` and `X-Accel-Expires`. The exception is `X-Accel-Expires: 0`, which stays, since it tells nginx to store nothing. A public answer keeps them all.
 - A listed page or endpoint that reads a private route with `event.fetch` is answered `private, no-store` too, whatever it declared. A read that starts after a response declaring a shared-cacheable `cache-control`, or a CDN's own cache header, has gone out, as a streamed load or background work can, is refused.
+
+A refusal does not say which private pages exist, but two public files name them, so keep anything secret out of a route's path. The browser script under `/_assets/` lists the path of every route, with no server code or data. [`sitemap()`](#sitemap-and-robotstxt) lists every page whose route takes no parameters, private or not. Set `noindex` in a private page's metadata object, or name the page in `exclude`, to leave it out.
 
 `event.platform` is the `platform` option as it was given. Without one it is `undefined`, although its type is `VelveteenPlatform`, so give it wherever you declare members.
 
 Compose it with `sequence` after the hook that fills `event.locals`, when `allow` reads them: `sequence(identify, protect(options))`.
 
-`returnTo` is the path and query that were asked for, and is left out when the path could name another site. Anyone can write the sign-in page's address by hand, so check it again before following it. Redirect to the resolved address, not to its `pathname`, which can begin with `//`:
+`returnTo` is the path and query that were asked for, and is left out when the path could name another site. Anyone can write the sign-in page's address by hand, so check it again before following it. Compare the scheme as well as the origin, since a `blob:` address reports the origin of the site that made it, and send an address that cannot be read to the home page. Redirect to the resolved address, not to its `pathname`, which can begin with `//`:
 
 ```ts
 // routes/sign-in/+page.server.ts
@@ -176,8 +179,10 @@ import type { RequestEvent } from "@lostgradient/velveteen/server";
 export const actions = {
   default: async ({ url }: RequestEvent) => {
     // Check the credentials and set the session cookie, then:
-    const target = new URL(url.searchParams.get("returnTo") ?? "/", url);
-    redirect(303, target.origin === url.origin ? target.href : "/");
+    const target = URL.parse(url.searchParams.get("returnTo") ?? "/", url);
+    const onThisSite =
+      target?.protocol === url.protocol && target.origin === url.origin;
+    redirect(303, onThisSite ? target.href : "/");
   },
 };
 ```
