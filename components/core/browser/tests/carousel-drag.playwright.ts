@@ -11,6 +11,7 @@ import { basename, join } from 'node:path';
 
 import { buildBrowser } from '@lostgradient/testing';
 import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   openServerRenderedPage,
@@ -343,12 +344,12 @@ for (const [width, measured] of [
   test(`with a ${measured} of ${width} no row changes its height as the script takes over`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const hydrate = await openServed(page);
     if (measured === 'row') {
       const row = page.locator('.cinder-carousel__viewport').first();
       const around = width - (await row.evaluate((element) => element.clientWidth));
-      await page.setViewportSize({ width: width + around, height: 900 });
+      await resizeAndSettle(page, { width: width + around, height: 900 });
       expect(await row.evaluate((element) => element.clientWidth)).toBe(width);
     }
     // Less the native scrollbar, which a row has until then.
