@@ -99,6 +99,13 @@ export interface TaskContinuations {
   restore(session: Pick<AgentSession, 'id' | 'metadata'>): void;
   /** Where `taskId` stands. */
   standingOf(contextId: string, taskId: string): Promise<TaskStanding>;
+  /**
+   * What the task that `record`'s run continues says of it: `'starting'` while the run is named and
+   * its start is not known to have finished, `'canceled'` when it is the last run of a canceled
+   * task, and `undefined` otherwise. An external agent's run has no workflow that would say whether
+   * it began, so it is never `'starting'`.
+   */
+  stateOfRun(record: TaskRecord): Promise<'starting' | 'canceled' | undefined>;
   /** Records that the agent cannot go on after `runId`. */
   readonly fail: (contextId: string, taskId: string, runId: string) => Promise<void>;
   /**
@@ -769,6 +776,15 @@ export function createTaskContinuations<D extends AgentDefinitions>(
         lastRunId,
         held: session !== undefined && holdsApprovalOf(session.metadata, lastRunId),
       };
+    },
+    async stateOfRun({ taskId: runId, contextId, a2aTask, external }) {
+      if (a2aTask === undefined || a2aTask === runId) return undefined;
+      const continuation = await storedContinuation(contextId, a2aTask);
+      if (continuation === undefined || lastRunOf(a2aTask, continuation) !== runId) {
+        return undefined;
+      }
+      if (continuation.state === 'canceled') return 'canceled';
+      return continuation.state === 'starting' && external !== true ? 'starting' : undefined;
     },
     async fail(contextId, taskId, runId) {
       await amend(contextId, (current) => {

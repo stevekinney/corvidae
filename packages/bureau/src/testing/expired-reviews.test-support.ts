@@ -781,15 +781,16 @@ const PLAIN_WRITES: ReadonlySet<string | symbol> = new Set([
 
 /**
  * A store one host writes through, so a test decides when that host stops and what it was doing.
- * Another host opens `shared`, the same store as it goes on, or what `stop` kept of it.
+ * Another host opens `shared`, the same store as it goes on, or what `stop` kept of it. The store is
+ * one of SQLite's own, or the `shared` one a test opened and closes.
  */
-export function stoppingStore() {
+export function stoppingStore(shared?: Storage) {
   const open = () => {
     const fixture = createSqliteStorageFixture({ runtime: createDefaultRuntimeServices() });
     cleanups.push(() => fixture.dispose());
     return fixture.storage;
   };
-  const target = open();
+  const target = shared ?? open();
   let side: 'before' | 'after' | undefined;
   let gone = false;
   let refused: { matches(written: string): boolean; times: number } | undefined;

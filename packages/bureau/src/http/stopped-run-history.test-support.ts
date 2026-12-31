@@ -112,8 +112,9 @@ async function openChat(store: HistoryStore, turns: Turn[]) {
   const compaction = { due: false };
   /**
    * How many warnings a stop gives for a checkpoint the engine refuses, because the cancel had
-   * released its claim: one for the checkpoint held at the scheduled save, and up to one after the
-   * launch, where the next checkpoint and the cancel race and only a fast store always settles it.
+   * released its claim: one for a checkpoint held until the cancel has committed, and up to one
+   * after the launch, where the next checkpoint and the cancel race. A refused checkpoint writes
+   * nothing, and a run whose cancel commits before its launch writes no checkpoint, so it gives none.
    */
   const refusedCheckpoints = { least: 0, most: 0 };
   /** Holds the start hook of the next run, which runs after its record is written and before its launch. */
@@ -277,6 +278,8 @@ async function openChat(store: HistoryStore, turns: Turn[]) {
     lastRowId,
     rows,
     load,
+    /** The engine's checkpoint of a run, as the store holds it. */
+    checkpointOf: (runId: string) => store.storage.get(`wf:${runId}:ckpt`),
     statusOf: async (threadId = THREAD) =>
       (await bureau.contexts.get(threadId))!.metadata['lastRunStatus'],
     /** Holds the next run between its first event and its launch. */
@@ -359,14 +362,45 @@ export function describeStoppedRunHistory(label: string, openStore: () => Histor
       });
     }
 
+    // A stop is answered before the engine has committed the cancel, so a run that is stopped before
+    // its launch meets the cancel on either side of that launch.
     it('are all of them when the run is stopped before its launch', async () => {
       const chat = await openAnsweredChat();
       const start = chat.holdStart();
       const run = await chat.ask('user-2', 'Second question.');
       await start.reached;
+      const canceled = chat.seam.awaitWriteCommitted(commitsTheCancel);
       await run.stop();
+      await canceled;
       start.release();
       await run.ended();
+      expect(await chat.rows()).toEqual([...FIRST_TURN, SECOND_QUESTION]);
+      expect(await chat.statusOf()).toBe('aborted');
+    });
+
+    it('are all of them when the run launches ahead of a stop made before its launch', async () => {
+      const chat = await openAnsweredChat();
+      const start = chat.holdStart();
+      const run = await chat.ask('user-2', 'Second question.');
+      await start.reached;
+      // The cancel reads this before it commits, so the launch goes first.
+      const canceling = chat.seam.holdRead((key) => key === `wf-finalizer-state:${run.runId}`);
+      const canceled = chat.seam.awaitWriteCommitted(commitsTheCancel);
+      const checkpoint = chat.seam.holdWrite(schedulesTheFirstSave);
+      await run.stop();
+      await canceling.reached;
+      start.release();
+      await checkpoint.reached;
+      canceling.release();
+      await canceled;
+      const kept = await chat.checkpointOf(run.runId);
+      expect(kept).not.toBeNull();
+      checkpoint.release();
+      await run.ended();
+      expect(await chat.checkpointOf(run.runId)).toEqual(kept);
+      // The cancel has released the claim the checkpoint is written under, so the engine refuses it.
+      chat.refusedCheckpoints.least = 1;
+      chat.refusedCheckpoints.most = 1;
       expect(await chat.rows()).toEqual([...FIRST_TURN, SECOND_QUESTION]);
       expect(await chat.statusOf()).toBe('aborted');
     });

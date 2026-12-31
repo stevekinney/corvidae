@@ -2615,6 +2615,7 @@
 ["files","packages/bureau/src/decisions/hosted-decisions.test-support.ts","packages/bureau/src/decisions/hosted-decisions.test-support.ts"]
 ["files","packages/bureau/src/hooks/hooks-reactions.test-support.ts","packages/bureau/src/hooks/hooks-reactions.test-support.ts"]
 ["files","packages/bureau/src/hooks/hooks.test-support.ts","packages/bureau/src/hooks/hooks.test-support.ts"]
+["files","packages/bureau/src/http/a2a-continuation-recovery.test-support.ts","packages/bureau/src/http/a2a-continuation-recovery.test-support.ts"]
 ["files","packages/bureau/src/http/a2a-faulty-storage.test-support.ts","packages/bureau/src/http/a2a-faulty-storage.test-support.ts"]
 ["files","packages/bureau/src/http/a2a-input-form.test-support.ts","packages/bureau/src/http/a2a-input-form.test-support.ts"]
 ["files","packages/bureau/src/http/a2a-mount.test-support.ts","packages/bureau/src/http/a2a-mount.test-support.ts"]
