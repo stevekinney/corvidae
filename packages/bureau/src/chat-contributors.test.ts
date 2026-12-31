@@ -293,9 +293,23 @@ describe('writes that race', () => {
     failing.state.down = true;
     expect(await rejectionOf(add(['bob']))).toMatchObject({
       message: 'Who shaped the chat could not be recorded.',
+      // A start that this refuses is told by it whether to try again.
+      cause: { message: 'storage is down' },
     });
     expect(await read()).toEqual(UNKNOWN);
     failing.state.down = false;
+    expect(await read()).toEqual(UNKNOWN);
+  });
+
+  test('a write that could not be recorded refuses none that comes once storage is back', async () => {
+    const failing = refusing();
+    const { make, add, read } = setUp(failing.storage);
+    await make(['alice']);
+    failing.state.down = true;
+    await rejectionOf(add(['bob']));
+    failing.state.down = false;
+    // Nothing read the chat in between, which would have marked it too.
+    await add(['carol']);
     expect(await read()).toEqual(UNKNOWN);
   });
 

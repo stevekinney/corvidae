@@ -1,5 +1,9 @@
 # Armorer changelog
 
+## Unreleased
+
+- A tool that throws an error with the code `STORAGE_UNAVAILABLE` now returns a `transient`, retryable error. Storage adapters use the code for a connection that was lost or refused.
+
 ## 3.1.0
 
 - Import `registerWebMCPTools` from `armorer/webmcp` to expose selected toolbox operations on a browser page. The toolbox validates the original arguments once. Abort the registration signal or call the disposer to remove just those tools.
