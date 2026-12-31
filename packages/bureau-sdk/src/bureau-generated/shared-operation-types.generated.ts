@@ -217,7 +217,59 @@ export type SharedAdmissionSequenceAdmitte_e74023ec = {
     | 'canceled'
     | 'failed';
 };
-export type SharedAgeMillisecondsAgentName_3244363e = {
+export type SharedAgeMillisecondsAgentName_ef0ab7b5 = {
+  readonly ageMilliseconds: number;
+  readonly agentName?: string;
+  readonly caller?: SharedChatEarlierDecisionName_8c6482ea;
+  readonly child?: {
+    readonly action: 'command' | 'file-change';
+    readonly changes?: ReadonlyArray<{
+      readonly diff: string;
+      readonly kind?: 'add' | 'delete';
+      readonly movePath?: string;
+      readonly path: string;
+    }>;
+    readonly childRunId: string;
+    readonly command?: string;
+    readonly cwd?: string;
+    readonly fileCount?: number;
+    readonly grantRoot?: string;
+    readonly insideFolder?: true;
+    readonly protocol: string;
+    readonly reason?: string;
+    readonly rememberScope?:
+      { readonly kind: 'command'; readonly program: string } | { readonly kind: 'file-change' };
+  };
+  readonly id: string;
+  readonly inputSchema?: Record<string, unknown>;
+  readonly kind: 'human-wait';
+  readonly prompt?: string;
+  readonly requestedAt: number;
+  readonly resolution?: SharedAnswerDigestDecidedAtDec_5125760e;
+  readonly resolvedAt?: number;
+  readonly resolvedBy?: string;
+  readonly runId: string;
+  readonly said?: string;
+  readonly sessionId?: string;
+  readonly signalName: string;
+  readonly source: 'bureau';
+  readonly status:
+    | 'pending'
+    | 'approved'
+    | 'denied'
+    | 'rejected'
+    | 'expired'
+    | 'revoked'
+    | 'canceled'
+    | 'superseded';
+  readonly workflow?: {
+    readonly id: string;
+    readonly step: number;
+    readonly stepTitle?: string;
+    readonly title?: string;
+  };
+};
+export type SharedAgeMillisecondsAgentName_fe11e12d = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
   readonly approval: {
@@ -252,7 +304,7 @@ export type SharedAgeMillisecondsAgentName_3244363e = {
     readonly reason?: string;
     readonly toolName: string;
   };
-  readonly caller?: { readonly chat?: true };
+  readonly caller?: SharedChatEarlierDecisionName_8c6482ea;
   readonly effect?: {
     readonly cents: number;
     readonly currency: 'USD';
@@ -286,51 +338,6 @@ export type SharedAgeMillisecondsAgentName_3244363e = {
     | 'revoked'
     | 'canceled'
     | 'superseded';
-};
-export type SharedAgeMillisecondsAgentName_5cbdb584 = {
-  readonly ageMilliseconds: number;
-  readonly agentName?: string;
-  readonly caller?: { readonly chat?: true };
-  readonly child?: {
-    readonly action: 'command' | 'file-change';
-    readonly changes?: ReadonlyArray<{ readonly diff: string; readonly path: string }>;
-    readonly childRunId: string;
-    readonly command?: string;
-    readonly cwd?: string;
-    readonly fileCount?: number;
-    readonly protocol: string;
-    readonly reason?: string;
-    readonly rememberScope?:
-      { readonly kind: 'command'; readonly program: string } | { readonly kind: 'file-change' };
-  };
-  readonly id: string;
-  readonly inputSchema?: Record<string, unknown>;
-  readonly kind: 'human-wait';
-  readonly prompt?: string;
-  readonly requestedAt: number;
-  readonly resolution?: SharedAnswerDigestDecidedAtDec_5125760e;
-  readonly resolvedAt?: number;
-  readonly resolvedBy?: string;
-  readonly runId: string;
-  readonly said?: string;
-  readonly sessionId?: string;
-  readonly signalName: string;
-  readonly source: 'bureau';
-  readonly status:
-    | 'pending'
-    | 'approved'
-    | 'denied'
-    | 'rejected'
-    | 'expired'
-    | 'revoked'
-    | 'canceled'
-    | 'superseded';
-  readonly workflow?: {
-    readonly id: string;
-    readonly step: number;
-    readonly stepTitle?: string;
-    readonly title?: string;
-  };
 };
 export type SharedAgentDescriptionInputSch_992dc707 = {
   readonly agent?: string;
@@ -615,6 +622,15 @@ export type SharedChangedIdLegalHold_d1fe44b0 = {
   readonly changed: boolean;
   readonly id: string;
   readonly legalHold: 'held' | 'released';
+};
+type SharedChatEarlierDecisionName_8c6482ea = {
+  readonly chat?: true;
+  readonly earlierDecision?: {
+    readonly decidedAt: number;
+    readonly decision: 'approve' | 'deny' | 'reject';
+  };
+  readonly name?: string;
+  readonly task?: true;
 };
 type SharedChatRunWarn_cfc87b81 = {
   readonly chat?: number;

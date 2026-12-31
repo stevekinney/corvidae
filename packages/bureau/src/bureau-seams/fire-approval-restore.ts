@@ -7,6 +7,7 @@
  */
 import {
   AUDIT_PAGE_SIZE,
+  type ApprovalAsRead,
   type ApprovedCallAudit,
   type CanceledReviewTarget,
   closingStatusOfRound,
@@ -14,7 +15,9 @@ import {
   omitKey,
   omitStartedRecord,
   readApprovalResolutionStarted,
+  storedRoundOf,
   stringValues,
+  wasAskedAgain,
 } from '../approval-state-records';
 import type { AgentDefinitions } from '../agent-catalog';
 import type {
@@ -27,7 +30,8 @@ import type {
 import type { BureauCore, ReviewAuditAttachment, ScheduledFireApprovalEnding } from './core';
 import { isScheduledFireAuthority } from '../bureau-invariant-hooks';
 import { type BureauToolbox } from '../runtime-composition-types';
-import type { JSONValue } from '@lostgradient/operative';
+import type { AgentSession, JSONValue } from '@lostgradient/operative';
+import { failTask, oweTask } from '../a2a-continuation';
 import type { PeerCallJournalEntry } from '@lostgradient/operative/a2a';
 import { PinnedToolUnavailableError, pinnedToolUnavailable } from '../bureau-errors';
 import { ReviewCanceledEvent } from '../events';
@@ -60,12 +64,20 @@ import { TOOL_TIMING_METADATA_KEY } from '@lostgradient/operative';
 
 /** The callables fire approval restore reads from elsewhere in `constructBureau`. */
 export interface FireApprovalRestorePeers {
+  /** The A2A task a run belongs to, or `undefined` for every other run. */
+  readonly a2aTaskOf: (runId: string) => Promise<string | undefined>;
+  /** Tells the Bureau that an A2A task may be owed the run that continues it. */
+  readonly continueTask: (contextId: string, taskId: string) => void;
+  /** Records that the agent cannot continue an A2A task after `runId`. */
+  readonly failA2ATask: (contextId: string, taskId: string, runId: string) => Promise<void>;
   /** Prunes the persisted state of an invalid approval review, retrying the write. */
   readonly prunePersistedInvalidApprovalReviewStateWithRetry: (
     sessionId: string,
     runId: string,
     reviewId: string,
-  ) => Promise<void>;
+    read: ApprovalAsRead,
+    amend?: (session: AgentSession) => AgentSession,
+  ) => Promise<boolean>;
   /** Prunes the persisted resolved review ids under a prefix. */
   readonly prunePersistedResolvedReviewIds: (
     sessionId: string,
@@ -758,25 +770,30 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
   /**
    * COR-1596 — takes the fire's approvals that `drop` names out of its session, durably, through
    * the one function that knows every key an approval is recorded under
-   * (`withoutFireApprovals`). Retried like every post-decision session write.
+   * (`withoutFireApprovals`). Retried like every post-decision session write. `drop` is asked inside
+   * the update, of the metadata it is about to change. `auditAttachment` rides that update.
    */
   async function pruneFireApprovalsFromSession(
     sessionId: string,
     runId: string,
-    drop: (reviewId: string) => boolean,
+    drop: (reviewId: string, metadata: Record<string, JSONValue>) => boolean,
+    auditAttachment?: ReviewAuditAttachment,
   ): Promise<void> {
     const sessionStore = runtime.sessionStore;
     if (sessionStore === undefined) return;
+    const outbox = peers.reviewAuditOutboxAttachment(auditAttachment);
+    const prune = (session: AgentSession | undefined): AgentSession | undefined => {
+      if (session === undefined) return undefined;
+      const { metadata } = session;
+      const patch = withoutFireApprovals(metadata, runId, (id) => drop(id, metadata));
+      return patch === undefined
+        ? undefined
+        : { ...session, metadata: { ...session.metadata, ...patch } };
+    };
     let lastError: unknown;
     for (let attempt = 1; attempt <= SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS; attempt += 1) {
       try {
-        await sessionStore.update(sessionId, (session) => {
-          if (session === undefined) return undefined;
-          const patch = withoutFireApprovals(session.metadata, runId, drop);
-          return patch === undefined
-            ? undefined
-            : { ...session, metadata: { ...session.metadata, ...patch } };
-        });
+        await sessionStore.update(sessionId, prune, { outbox });
         return;
       } catch (error) {
         lastError = error;
@@ -809,14 +826,22 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
   /**
    * COR-1596 — ends one approval of a fire, in both homes. `durablyPruned` is set by a decision,
    * whose own session write already took the approval out in the same commit as the decision's
-   * fence.
+   * fence. `read` is set for an approval that ran out: resolves false, and ends nothing, when the
+   * session holds a newer question under the same id. `auditAttachment` is the audit entry of the
+   * ending, kept in the session's own write.
    */
   async function releaseScheduledFireApproval(
     runId: string,
     reviewId: string,
     ending: ScheduledFireApprovalEnding,
-    scope: { sessionId?: string | undefined; durablyPruned?: boolean } = {},
-  ): Promise<void> {
+    scope: {
+      sessionId?: string | undefined;
+      durablyPruned?: boolean;
+      read?: ApprovalAsRead;
+      auditAttachment?: ReviewAuditAttachment;
+    } = {},
+  ): Promise<boolean> {
+    const { read } = scope;
     const sessionId = scope.sessionId ?? terminalReviewSessions.get(runId)?.sessionId;
     const heldHere = pendingApprovalOverrides.has(reviewId) || scheduledFireApprovalRuns.has(runId);
     // Hidden from the list first, so the approval is not offered while the prune is in flight or
@@ -827,10 +852,18 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
     // committed. A prune that fails leaves the override in memory and in the session, and the
     // fire's next release finds it through `fireApprovalIds` and retries (COR-1613).
     if (scope.durablyPruned !== true && sessionId !== undefined) {
-      await pruneFireApprovalsFromSession(sessionId, runId, (id) => id === reviewId);
+      let askedAgain = false;
+      const drop = (id: string, metadata: Record<string, JSONValue>): boolean => {
+        if (id !== reviewId) return false;
+        askedAgain = read !== undefined && wasAskedAgain(metadata, id, read);
+        return !askedAgain;
+      };
+      await pruneFireApprovalsFromSession(sessionId, runId, drop, scope.auditAttachment);
+      if (askedAgain) return false;
     }
     core.dropPendingApprovalOverride(reviewId);
     endScheduledFireWhenNoApprovalRemains(runId);
+    return true;
   }
 
   /** The review ids of a fire's approvals this process holds or its session records. */
@@ -1065,6 +1098,9 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
         recovery.decisionSurface,
         recovery.reviewerProvenance,
       );
+      const a2aTask = await peers.a2aTaskOf(runId);
+      const owed = (settled: AgentSession): AgentSession =>
+        a2aTask === undefined ? settled : oweTask(settled, a2aTask, runId);
       const committed = await runtime.sessionStore?.update(
         sessionId,
         async (fresh) => {
@@ -1123,7 +1159,7 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
               ),
             ),
           };
-          return {
+          return owed({
             ...fresh,
             conversationHistory: resolveToolResult(
               fresh.conversationHistory,
@@ -1151,7 +1187,7 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
                 },
               },
             },
-          };
+          });
         },
         {
           outbox: peers.reviewAuditOutboxAttachment({
@@ -1175,6 +1211,7 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
         { auditAlreadyAppended: true, answerDigest: recovery.request.digest },
       );
       await peers.recordApprovedCall(peers.approvedCallAuditOf(review, review.approval, result));
+      if (a2aTask !== undefined) peers.continueTask(sessionId, a2aTask);
     }
   }
 
@@ -1475,6 +1512,9 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
             currentRecovery.request.digest,
             await peers.ownerForRecord(runId),
           );
+          const a2aTask = await peers.a2aTaskOf(runId);
+          const owed = (settled: AgentSession): AgentSession =>
+            a2aTask === undefined ? settled : oweTask(settled, a2aTask, runId);
           const committed = await runtime.sessionStore?.update(
             sessionId,
             async (finalSession) => {
@@ -1534,7 +1574,7 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
               const priorDecisions = isJsonObject(finalSession.metadata['resolvedReviewDecisions'])
                 ? finalSession.metadata['resolvedReviewDecisions']
                 : {};
-              return {
+              return owed({
                 ...finalSession,
                 conversationHistory: resolveToolResult(
                   finalSession.conversationHistory,
@@ -1561,7 +1601,7 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
                     },
                   },
                 },
-              };
+              });
             },
             {
               outbox: peers.reviewAuditOutboxAttachment({
@@ -1584,6 +1624,7 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
           await peers.recordApprovedCall(
             peers.approvedCallAuditOf(review, persisted.approval, result),
           );
+          if (a2aTask !== undefined) peers.continueTask(sessionId, a2aTask);
         } finally {
           runtimeServices.timers.clearInterval(renewal);
           await runtime.sessionStore?.update(sessionId, (cleanupSession) => {
@@ -1704,16 +1745,32 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
           ) {
             throw error;
           }
+          const a2aTask = await peers.a2aTaskOf(runId);
+          // An approval that lapsed while no host ran stays held here. The expiry sweep settles it
+          // as any other, and the agent goes on with the task.
+          if (a2aTask !== undefined && (error as { code?: unknown }).code === 'expired') continue;
           if (scheduledFireApprovalRuns.has(runId)) {
             await releaseScheduledFireApproval(runId, reviewId, 'invalid', { sessionId });
           } else {
+            // Nobody can answer this approval, so the task ends, and says so in the same write.
             invalidApprovalReviewIds.add(reviewId);
-            core.dropPendingApprovalOverride(reviewId);
-            await peers.prunePersistedInvalidApprovalReviewStateWithRetry(
+            const ended = await peers.prunePersistedInvalidApprovalReviewStateWithRetry(
               sessionId,
               runId,
               reviewId,
+              { round: storedRoundOf(metadataRecord, reviewId) },
+              a2aTask === undefined ? undefined : (session) => failTask(session, a2aTask, runId),
             );
+            if (!ended) {
+              // Asked again by another process since this one read it: that question is answerable.
+              invalidApprovalReviewIds.delete(reviewId);
+              const session = await runtime.sessionStore?.load(sessionId);
+              const asked = persistedApprovalOf(session?.metadata, reviewId);
+              if (asked !== undefined) await adoptPersistedApprovalRound(runId, reviewId, asked);
+              continue;
+            }
+            core.dropPendingApprovalOverride(reviewId);
+            if (a2aTask !== undefined) await peers.failA2ATask(sessionId, a2aTask, runId);
           }
           diagnose({
             level: 'warn',

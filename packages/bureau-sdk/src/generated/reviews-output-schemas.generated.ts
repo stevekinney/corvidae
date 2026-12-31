@@ -91,7 +91,20 @@ export const reviewsOutputSchemas = {
           },
           caller: {
             additionalProperties: false,
-            properties: { chat: { const: true, type: 'boolean' } },
+            properties: {
+              chat: { const: true, type: 'boolean' },
+              earlierDecision: {
+                additionalProperties: false,
+                properties: {
+                  decidedAt: { type: 'number' },
+                  decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
+                },
+                required: ['decision', 'decidedAt'],
+                type: 'object',
+              },
+              name: { type: 'string' },
+              task: { const: true, type: 'boolean' },
+            },
             type: 'object',
           },
           effect: {
@@ -176,7 +189,20 @@ export const reviewsOutputSchemas = {
           agentName: { type: 'string' },
           caller: {
             additionalProperties: false,
-            properties: { chat: { const: true, type: 'boolean' } },
+            properties: {
+              chat: { const: true, type: 'boolean' },
+              earlierDecision: {
+                additionalProperties: false,
+                properties: {
+                  decidedAt: { type: 'number' },
+                  decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
+                },
+                required: ['decision', 'decidedAt'],
+                type: 'object',
+              },
+              name: { type: 'string' },
+              task: { const: true, type: 'boolean' },
+            },
             type: 'object',
           },
           child: {
@@ -186,7 +212,12 @@ export const reviewsOutputSchemas = {
               changes: {
                 items: {
                   additionalProperties: false,
-                  properties: { diff: { type: 'string' }, path: { type: 'string' } },
+                  properties: {
+                    diff: { type: 'string' },
+                    kind: { enum: ['add', 'delete'], type: 'string' },
+                    movePath: { type: 'string' },
+                    path: { type: 'string' },
+                  },
                   required: ['path', 'diff'],
                   type: 'object',
                 },
@@ -196,6 +227,8 @@ export const reviewsOutputSchemas = {
               command: { type: 'string' },
               cwd: { type: 'string' },
               fileCount: { maximum: 9007199254740991, minimum: 0, type: 'integer' },
+              grantRoot: { type: 'string' },
+              insideFolder: { const: true, type: 'boolean' },
               protocol: { type: 'string' },
               reason: { type: 'string' },
               rememberScope: {
@@ -387,7 +420,20 @@ export const reviewsOutputSchemas = {
                 },
                 caller: {
                   additionalProperties: false,
-                  properties: { chat: { const: true, type: 'boolean' } },
+                  properties: {
+                    chat: { const: true, type: 'boolean' },
+                    earlierDecision: {
+                      additionalProperties: false,
+                      properties: {
+                        decidedAt: { type: 'number' },
+                        decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
+                      },
+                      required: ['decision', 'decidedAt'],
+                      type: 'object',
+                    },
+                    name: { type: 'string' },
+                    task: { const: true, type: 'boolean' },
+                  },
                   type: 'object',
                 },
                 effect: {
@@ -472,7 +518,20 @@ export const reviewsOutputSchemas = {
                 agentName: { type: 'string' },
                 caller: {
                   additionalProperties: false,
-                  properties: { chat: { const: true, type: 'boolean' } },
+                  properties: {
+                    chat: { const: true, type: 'boolean' },
+                    earlierDecision: {
+                      additionalProperties: false,
+                      properties: {
+                        decidedAt: { type: 'number' },
+                        decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
+                      },
+                      required: ['decision', 'decidedAt'],
+                      type: 'object',
+                    },
+                    name: { type: 'string' },
+                    task: { const: true, type: 'boolean' },
+                  },
                   type: 'object',
                 },
                 child: {
@@ -482,7 +541,12 @@ export const reviewsOutputSchemas = {
                     changes: {
                       items: {
                         additionalProperties: false,
-                        properties: { diff: { type: 'string' }, path: { type: 'string' } },
+                        properties: {
+                          diff: { type: 'string' },
+                          kind: { enum: ['add', 'delete'], type: 'string' },
+                          movePath: { type: 'string' },
+                          path: { type: 'string' },
+                        },
                         required: ['path', 'diff'],
                         type: 'object',
                       },
@@ -492,6 +556,8 @@ export const reviewsOutputSchemas = {
                     command: { type: 'string' },
                     cwd: { type: 'string' },
                     fileCount: { maximum: 9007199254740991, minimum: 0, type: 'integer' },
+                    grantRoot: { type: 'string' },
+                    insideFolder: { const: true, type: 'boolean' },
                     protocol: { type: 'string' },
                     reason: { type: 'string' },
                     rememberScope: {
@@ -768,7 +834,20 @@ export const reviewsOutputSchemas = {
                 },
                 caller: {
                   additionalProperties: false,
-                  properties: { chat: { const: true, type: 'boolean' } },
+                  properties: {
+                    chat: { const: true, type: 'boolean' },
+                    earlierDecision: {
+                      additionalProperties: false,
+                      properties: {
+                        decidedAt: { type: 'number' },
+                        decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
+                      },
+                      required: ['decision', 'decidedAt'],
+                      type: 'object',
+                    },
+                    name: { type: 'string' },
+                    task: { const: true, type: 'boolean' },
+                  },
                   type: 'object',
                 },
                 effect: {
@@ -852,7 +931,20 @@ export const reviewsOutputSchemas = {
                 agentName: { type: 'string' },
                 caller: {
                   additionalProperties: false,
-                  properties: { chat: { const: true, type: 'boolean' } },
+                  properties: {
+                    chat: { const: true, type: 'boolean' },
+                    earlierDecision: {
+                      additionalProperties: false,
+                      properties: {
+                        decidedAt: { type: 'number' },
+                        decision: { enum: ['approve', 'deny', 'reject'], type: 'string' },
+                      },
+                      required: ['decision', 'decidedAt'],
+                      type: 'object',
+                    },
+                    name: { type: 'string' },
+                    task: { const: true, type: 'boolean' },
+                  },
                   type: 'object',
                 },
                 child: {
@@ -862,7 +954,12 @@ export const reviewsOutputSchemas = {
                     changes: {
                       items: {
                         additionalProperties: false,
-                        properties: { diff: { type: 'string' }, path: { type: 'string' } },
+                        properties: {
+                          diff: { type: 'string' },
+                          kind: { enum: ['add', 'delete'], type: 'string' },
+                          movePath: { type: 'string' },
+                          path: { type: 'string' },
+                        },
                         required: ['path', 'diff'],
                         type: 'object',
                       },
@@ -872,6 +969,8 @@ export const reviewsOutputSchemas = {
                     command: { type: 'string' },
                     cwd: { type: 'string' },
                     fileCount: { maximum: 9007199254740991, minimum: 0, type: 'integer' },
+                    grantRoot: { type: 'string' },
+                    insideFolder: { const: true, type: 'boolean' },
                     protocol: { type: 'string' },
                     reason: { type: 'string' },
                     rememberScope: {

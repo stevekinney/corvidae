@@ -43,6 +43,13 @@ export interface SessionListOptions {
    * like `owner`, so a page is full of matches.
    */
   archived?: SessionArchivedFilter | undefined;
+  /**
+   * Only the sessions whose summary this accepts, for a caller that knows what it looks for in a
+   * session's metadata. Applied to the summary index before `offset` and `limit`, like `owner`, so
+   * no body of a session it turns down is read. It must be synchronous and must not change the
+   * summary.
+   */
+  matches?: ((summary: Readonly<SessionSummary>) => boolean) | undefined;
   limit?: number | undefined;
   offset?: number | undefined;
   sortBy?: ('createdAt' | 'updatedAt') | undefined;

@@ -99,7 +99,11 @@ describe('notificationForSettledTask', () => {
 });
 
 describe('startBuiltInNotifications', () => {
-  function open(tasks: Record<string, TaskView> = {}) {
+  function open(
+    tasks: Record<string, TaskView> = {},
+    remote?: { readonly owner: string | undefined; readonly callerName: string | undefined },
+    agentDisplayName?: (agentName: string) => string,
+  ) {
     const listeners = new Set<(event: Event) => void>();
     const created: NotificationInput[] = [];
     const dismissed: string[] = [];
@@ -125,12 +129,72 @@ describe('startBuiltInNotifications', () => {
       },
       tasks: { get: async (taskId) => tasks[taskId] },
       diagnose: (diagnostic) => diagnostics.push(diagnostic.message),
+      ...(remote === undefined ? {} : { remoteApprovalOf: async () => remote }),
+      agentDisplayName,
     });
     const dispatch = (event: Event) => {
       for (const listener of listeners) listener(event);
     };
     return { running, dispatch, created, dismissed, diagnostics, listeners };
   }
+
+  /** A tool approval, one a child of the run asks for, and a question, all of one run. */
+  const asked = (dispatch: (event: Event) => void): void => {
+    for (const [reviewId, kind] of [
+      ['approval:run-1:c1', 'tool-approval'],
+      ['child-approval:run-1:codex-1:7', 'human-wait'],
+      ['human-wait:run-1:which:0', 'human-wait'],
+    ] as const) {
+      dispatch(new ReviewRequestedEvent(reviewId, 'run-1', 'api-key:a2a', kind));
+    }
+  };
+
+  for (const [named, callerName, body] of [
+    ['its name', 'Nightly planner', 'Asked by remote agent “Nightly planner”'],
+    ['a name of two lines', ' Nightly\n planner ', 'Asked by remote agent “Nightly planner”'],
+    ['no name', undefined, 'Asked by a remote agent'],
+  ] as const) {
+    it(`tells who answers a remote caller’s approvals, by ${named}, and its owner of a question`, async () => {
+      const { running, dispatch, created } = open(
+        { 'run-1': task({ agentName: 'Researcher' }) },
+        { owner: 'local', callerName },
+      );
+      asked(dispatch);
+      await running.drain();
+
+      const title = 'Researcher needs your approval';
+      expect(created.map(({ owner, title: said, body: under }) => [owner, said, under])).toEqual([
+        ['local', title, body],
+        ['local', title, body],
+        ['api-key:a2a', 'Researcher has a question', undefined],
+      ]);
+    });
+  }
+
+  it('calls the agent of a waiting review what a person reads, and keeps its id in the subject', async () => {
+    const { running, dispatch, created } = open(
+      { 'run-1': task({ agentName: 'nightly-billing' }) },
+      { owner: 'local', callerName: undefined },
+      (agentName) => (agentName === 'nightly-billing' ? 'Billing' : agentName),
+    );
+    asked(dispatch);
+    await running.drain();
+    expect(created.map(({ title, subject }) => [title, subject?.agentName])).toEqual([
+      ['Billing needs your approval', 'nightly-billing'],
+      ['Billing needs your approval', 'nightly-billing'],
+      ['Billing has a question', 'nightly-billing'],
+    ]);
+  });
+
+  it('writes only the question when nobody is told of a remote caller’s approvals', async () => {
+    const { running, dispatch, created } = open(
+      { 'run-1': task({ agentName: 'Researcher' }) },
+      { owner: undefined, callerName: 'Nightly planner' },
+    );
+    asked(dispatch);
+    await running.drain();
+    expect(created.map(({ title }) => title)).toEqual(['Researcher has a question']);
+  });
 
   it('writes review.waiting for the review’s principal, and dismisses it when the review closes but not when it is superseded', async () => {
     const { running, dispatch, created, dismissed } = open({ 'run-1': task({ id: 'run-1' }) });

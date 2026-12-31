@@ -51,6 +51,7 @@ import type { Bureau } from '../bureau-types/facade.ts';
 import type { BureauReviews } from '../bureau-types/reviews.ts';
 import type { BureauTasks } from '../bureau-types/tasks.ts';
 import { callerView, forCaller, type HeldTasks } from './a2a-caller-view.ts';
+import type { ContinuedTasks } from './a2a-continued-tasks.ts';
 import {
   type FormsAuditInternals,
   formsOf,
@@ -88,6 +89,8 @@ const FOLLOW_POLL_MS = 1_000;
 export type A2AStreamBureau = Pick<Bureau, 'addEventListener' | 'removeEventListener'> & {
   /** Present when the caller does not see its tasks' approvals ({@link forCaller}). */
   readonly heldTasks?: HeldTasks | undefined;
+  /** Present for a Bureau that continues a task with another run after an approval. */
+  readonly continuedTasks?: ContinuedTasks | undefined;
   readonly tasks: Pick<BureauTasks, 'events' | 'subscribeEvents'>;
 } & { readonly reviews: Pick<BureauReviews, 'get'> } & {
   readonly internals: FormsAuditInternals & {
@@ -667,7 +670,8 @@ export async function* followTask(options: FollowTaskOptions): AsyncGenerator<St
       readonly runId: string;
       readonly reviewId: string;
     }) => {
-      if (event.runId !== taskId) return;
+      const ofTask = bureau.continuedTasks?.isRunOf(taskId, event.runId) ?? event.runId === taskId;
+      if (!ofTask) return;
       const element = projector.project({
         kind: event.type,
         cursor: '',

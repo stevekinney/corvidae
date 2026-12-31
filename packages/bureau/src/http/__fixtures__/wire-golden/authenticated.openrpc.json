@@ -29404,6 +29404,34 @@
                           "chat": {
                             "const": true,
                             "type": "boolean"
+                          },
+                          "earlierDecision": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "decidedAt": {
+                                "type": "number"
+                              },
+                              "decision": {
+                                "enum": [
+                                  "approve",
+                                  "deny",
+                                  "reject"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "decision",
+                              "decidedAt"
+                            ],
+                            "type": "object"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "task": {
+                            "const": true,
+                            "type": "boolean"
                           }
                         },
                         "type": "object"
@@ -29573,6 +29601,34 @@
                           "chat": {
                             "const": true,
                             "type": "boolean"
+                          },
+                          "earlierDecision": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "decidedAt": {
+                                "type": "number"
+                              },
+                              "decision": {
+                                "enum": [
+                                  "approve",
+                                  "deny",
+                                  "reject"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "decision",
+                              "decidedAt"
+                            ],
+                            "type": "object"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "task": {
+                            "const": true,
+                            "type": "boolean"
                           }
                         },
                         "type": "object"
@@ -29592,6 +29648,16 @@
                               "additionalProperties": false,
                               "properties": {
                                 "diff": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "add",
+                                    "delete"
+                                  ],
+                                  "type": "string"
+                                },
+                                "movePath": {
                                   "type": "string"
                                 },
                                 "path": {
@@ -29619,6 +29685,13 @@
                             "maximum": 9007199254740991,
                             "minimum": 0,
                             "type": "integer"
+                          },
+                          "grantRoot": {
+                            "type": "string"
+                          },
+                          "insideFolder": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "protocol": {
                             "type": "string"
@@ -30201,6 +30274,34 @@
                     "chat": {
                       "const": true,
                       "type": "boolean"
+                    },
+                    "earlierDecision": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "decidedAt": {
+                          "type": "number"
+                        },
+                        "decision": {
+                          "enum": [
+                            "approve",
+                            "deny",
+                            "reject"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "decision",
+                        "decidedAt"
+                      ],
+                      "type": "object"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "task": {
+                      "const": true,
+                      "type": "boolean"
                     }
                   },
                   "type": "object"
@@ -30370,6 +30471,34 @@
                     "chat": {
                       "const": true,
                       "type": "boolean"
+                    },
+                    "earlierDecision": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "decidedAt": {
+                          "type": "number"
+                        },
+                        "decision": {
+                          "enum": [
+                            "approve",
+                            "deny",
+                            "reject"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "decision",
+                        "decidedAt"
+                      ],
+                      "type": "object"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "task": {
+                      "const": true,
+                      "type": "boolean"
                     }
                   },
                   "type": "object"
@@ -30389,6 +30518,16 @@
                         "additionalProperties": false,
                         "properties": {
                           "diff": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "add",
+                              "delete"
+                            ],
+                            "type": "string"
+                          },
+                          "movePath": {
                             "type": "string"
                           },
                           "path": {
@@ -30416,6 +30555,13 @@
                       "maximum": 9007199254740991,
                       "minimum": 0,
                       "type": "integer"
+                    },
+                    "grantRoot": {
+                      "type": "string"
+                    },
+                    "insideFolder": {
+                      "const": true,
+                      "type": "boolean"
                     },
                     "protocol": {
                       "type": "string"

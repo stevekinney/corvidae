@@ -433,6 +433,22 @@ describe('Popover — portal and arrow', () => {
     expect(panel.classList.contains('consumer-popover')).toBe(true);
   });
 
+  test('closing leaves what document.body gained after it opened', async () => {
+    // Svelte removes a block by walking `nextSibling` from its first root to its last, so a root
+    // that leaves its place takes every later node of the new parent with it (COR-3550).
+    const view = render(Popover, {
+      props: { open: true, trigger: triggerSnippet, children: textSnippet('content') },
+    });
+    await waitFor(() => expect(queryPopoverPanel()).not.toBeNull());
+    const later = document.body.appendChild(document.createElement('aside'));
+
+    await view.rerender({ open: false });
+    await waitFor(() => expect(queryPopoverPanel()?.outerHTML ?? null).toBeNull());
+
+    expect(later.isConnected).toBe(true);
+    later.remove();
+  });
+
   test('applies portalScopeClass to the portaled scope, not the floating panel', async () => {
     render(Popover, {
       props: {

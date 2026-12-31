@@ -19,6 +19,7 @@ import type { InteractiveSurfaces } from '../interactive-surface/store.ts';
 import type { InteractiveSurface } from '../interactive-surface/types.ts';
 import type { TaskRegistry, TaskView } from '../task-registry.ts';
 import type { createTaskEventProjector, TaskEvent } from './management/tasks-events-operation.ts';
+import { overlaid } from './overlaid.ts';
 
 /** The tasks as they are, for the few places that must know an approval waits. */
 export type HeldTasks = {
@@ -82,11 +83,6 @@ export function forCaller(projector: Projector): Projector {
       return seen;
     },
   };
-}
-
-/** `base` with some of its members answered by `own`; every other is still `base`'s, read live. */
-function overlaid<T extends object>(base: T, own: Partial<T>): T {
-  return Object.create(base, Object.getOwnPropertyDescriptors(own)) as T;
 }
 
 type A2ACallerBureau = Partial<Pick<Bureau, 'surfaces'>> & {

@@ -44,6 +44,48 @@ export function omitKey(
   return remaining;
 }
 
+/** What became of an A2A task's approval that ran out. */
+export type TaskApprovalExpiry = 'expired' | 'settled' | 'asked-again' | 'deciding';
+
+/** What a write that ends an approval read of it: its round and, for one that ran out, when. */
+export interface ApprovalAsRead {
+  readonly round: number;
+  /** The time the approval was past, on the clock its binding was signed on. */
+  readonly expiredAt?: number;
+}
+
+/** The round the session records for an approval that waits: 0 for one that was asked once. */
+export function storedRoundOf(
+  metadata: Readonly<Record<string, unknown>> | undefined,
+  reviewId: string,
+): number {
+  const rounds = metadata?.['pendingApprovalRounds'] as JSONValue | undefined;
+  const round = isJsonObject(rounds) && Object.hasOwn(rounds, reviewId) ? rounds[reviewId] : 0;
+  return typeof round === 'number' ? round : 0;
+}
+
+/**
+ * Whether the session holds a newer question under `reviewId` than the one that was read: the tool
+ * was gated again, by any process, and that question is still to be answered. A write that ends an
+ * approval by its id asks this inside its own update.
+ */
+export function wasAskedAgain(
+  metadata: Record<string, JSONValue>,
+  reviewId: string,
+  read: ApprovalAsRead,
+): boolean {
+  const waiting = metadata['pendingApprovalOverrides'];
+  const approval =
+    isJsonObject(waiting) && Object.hasOwn(waiting, reviewId) ? waiting[reviewId] : undefined;
+  if (!isJsonObject(approval)) return false;
+  if (storedRoundOf(metadata, reviewId) > read.round) return true;
+  const binding = approval['approvalBinding'];
+  const expiresAt = isJsonObject(binding) ? binding['expiresAt'] : undefined;
+  return (
+    read.expiredAt !== undefined && typeof expiresAt === 'number' && expiresAt > read.expiredAt
+  );
+}
+
 /**
  * A set of review ids that tells `onAdd` whenever one is added (COR-1622). The ids of the approvals
  * that left (decided, expired, found invalid) are kept in two such sets, and each addition is a
@@ -77,6 +119,8 @@ export function stringValues(values: readonly JSONValue[]): string[] {
 interface ApprovalResolutionStartedRecord {
   id: string;
   startedAt: number | undefined;
+  /** The process that is deciding. A record without it doesn't say whether anyone still is. */
+  process?: string;
   peerRecovery?: ApprovalPeerRecovery;
   reviewedRecovery?: ReviewedApprovalRecovery;
 }
@@ -95,6 +139,7 @@ export function readApprovalResolutionStarted(
       records.push({
         id: entry['id'],
         startedAt: typeof startedAt === 'number' ? startedAt : undefined,
+        ...(typeof entry['process'] === 'string' ? { process: entry['process'] } : {}),
         ...(isJsonObject(entry['reviewedRecovery']) &&
         isJsonObject(entry['reviewedRecovery']['request']) &&
         entry['reviewedRecovery']['request']['reviewId'] === entry['id'] &&
@@ -145,28 +190,17 @@ export function readApprovalResolutionStarted(
 export function writeApprovalResolutionStarted(
   records: readonly ApprovalResolutionStartedRecord[],
 ): JSONValue[] {
-  return records.map((record) =>
-    record.startedAt === undefined
-      ? {
-          id: record.id,
-          ...(record.reviewedRecovery === undefined
-            ? {}
-            : { reviewedRecovery: record.reviewedRecovery as unknown as JSONValue }),
-          ...(record.peerRecovery === undefined
-            ? {}
-            : { peerRecovery: record.peerRecovery as unknown as JSONValue }),
-        }
-      : {
-          id: record.id,
-          startedAt: record.startedAt,
-          ...(record.reviewedRecovery === undefined
-            ? {}
-            : { reviewedRecovery: record.reviewedRecovery as unknown as JSONValue }),
-          ...(record.peerRecovery === undefined
-            ? {}
-            : { peerRecovery: record.peerRecovery as unknown as JSONValue }),
-        },
-  );
+  return records.map((record) => ({
+    id: record.id,
+    ...(record.startedAt === undefined ? {} : { startedAt: record.startedAt }),
+    ...(record.process === undefined ? {} : { process: record.process }),
+    ...(record.reviewedRecovery === undefined
+      ? {}
+      : { reviewedRecovery: record.reviewedRecovery as unknown as JSONValue }),
+    ...(record.peerRecovery === undefined
+      ? {}
+      : { peerRecovery: record.peerRecovery as unknown as JSONValue }),
+  }));
 }
 
 export function omitStartedRecord(value: JSONValue | undefined, omittedId: string): JSONValue[] {
@@ -268,7 +302,7 @@ export function createPendingApprovalPersistHook(
     sessionId: string,
     reviewId: string,
     approval: Extract<PendingReview, { kind: 'tool-approval' }>['approval'],
-  ) => Promise<void>,
+  ) => Promise<boolean | void>,
 ): OnStepHook {
   return async (stepResult) => {
     for (const stepResultItem of stepResult.results) {
@@ -277,7 +311,9 @@ export function createPendingApprovalPersistHook(
       }
       const reviewId = `approval:${runId}:${stepResultItem.pendingApproval.callId}`;
       overrides.set(reviewId, stepResultItem.pendingApproval);
-      await persist(sessionId, reviewId, stepResultItem.pendingApproval);
+      const kept = await persist(sessionId, reviewId, stepResultItem.pendingApproval);
+      // A step that runs again after its approval was settled asks nothing new.
+      if (kept === false) overrides.delete(reviewId);
     }
   };
 }

@@ -4,9 +4,9 @@
    * workflow, and since when. Each part is a link: the agent to its page, the chat (or the run, for
    * a question that has no chat) to where it is, and the time to the run it belongs to. A review
    * that was decided says when it was asked rather than that it is waiting. One whose run a remote
-   * caller began says so in place of the chat and links neither: both belong to that caller. One of
-   * a chat that has text from an API key says that after the chat, which it names and links once it
-   * is read: a viewer who can't open it is told "in a chat", and no title.
+   * caller began says that, by the name the caller gave itself. One of a chat that has text from an
+   * API key says that after the chat. For both, the chat and the run are links once the chat is
+   * read; a viewer who can't open it sees no title.
    */
   import { RelativeTime, humanizeIdentifier } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
@@ -23,7 +23,8 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import { workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
-  import { outsideAskerOf } from './review-items.ts';
+  import RemoteAgentName from './remote-agent-name.svelte';
+  import { callerNameOf, outsideAskerOf } from './review-items.ts';
 
   interface ReviewSourceProps {
     readonly review: ListedReview;
@@ -38,9 +39,9 @@
   const router = reviewsNavigation();
   const displayName = useAgentDisplayName();
   const asker = $derived(outsideAskerOf(review));
-  const sessionId = $derived(
-    review.kind === 'engine-review' || asker === 'remoteAgent' ? undefined : review.sessionId,
-  );
+  const behind = $derived(asker === undefined ? undefined : REVIEWS_COPY.outside[asker].source);
+  const callerName = $derived(callerNameOf(review));
+  const sessionId = $derived(review.kind === 'engine-review' ? undefined : review.sessionId);
 
   const chat = createQuery(
     () => ({
@@ -53,7 +54,7 @@
   );
 
   /** Whether the chat and the run are the viewer's to open, which only a chat that was read says. */
-  const opens = $derived(asker === undefined || (asker === 'chat' && chat.data !== undefined));
+  const opens = $derived(asker === undefined || chat.data !== undefined);
   const agent = $derived(
     review.kind === 'engine-review' ? undefined : (review.agentName ?? undefined),
   );
@@ -74,9 +75,19 @@
   });
 </script>
 
-{#snippet behind()}{#if asker !== undefined}<span class="ib-review-source__outside"
-      >{REVIEWS_COPY.outside[asker].source}</span
+{#snippet outside()}{#if behind !== undefined}<span class="ib-review-source__outside"
+      >{#if callerName === undefined}{behind}{:else}<RemoteAgentName
+          name={callerName}
+          around={REVIEWS_COPY.outside.remoteAgent.namedSource}
+          reachable
+        />{/if}</span
     >{/if}{/snippet}
+
+{#snippet inPlace()}{REVIEWS_COPY.source.in}
+  <a href={router.href(place.path)}
+    >{#if 'identifier' in place}<code class="ib-identifier">{place.label}</code
+      >{:else}{place.label}{/if}</a
+  >{/snippet}
 
 {#snippet when()}
   <span>
@@ -100,7 +111,7 @@
       {REVIEWS_COPY.source.askedBy}
       {#if opens}<a href={router.href(runPath)}>{workflowName(review.workflowName)}</a
         >{:else}{workflowName(review.workflowName)}
-        {@render behind()}{/if}
+        {@render outside()}{/if}
     </span>
     {#if review.step !== undefined}<span>{REVIEWS_COPY.source.step(review.step)}</span>{/if}
     {@render when()}
@@ -120,11 +131,8 @@
             : REVIEWS_COPY.unknownAgent}</span
         >
       {/if}
-      {#if asker === 'remoteAgent'}{@render behind()}{:else}{#if opens}{REVIEWS_COPY.source.in}
-          <a href={router.href(place.path)}
-            >{#if 'identifier' in place}<code class="ib-identifier">{place.label}</code
-              >{:else}{place.label}{/if}</a
-          >{:else}{REVIEWS_COPY.source.inAChat}{/if}{#if asker === 'chat'}, {@render behind()}{/if}{/if}
+      {#if asker === 'remoteAgent'}{@render outside()}{#if opens}{' '}{@render inPlace()}{/if}{:else}{#if opens}{@render inPlace()}{:else}{REVIEWS_COPY
+            .source.inAChat}{/if}{#if asker === 'chat'}, {@render outside()}{/if}{/if}
     </span>
     {@render when()}
   </p>

@@ -6,7 +6,8 @@
  * except that the waiting reviews a remote caller or an API key is behind come after the others.
  */
 import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
-import type { ListedReview } from '~/src/lib/bureau-reviews.ts';
+import type { BureauHumanWait, ListedReview } from '~/src/lib/bureau-reviews.ts';
+import { spellUnseen } from '~/src/lib/plain-text.ts';
 import { approvalQuestion, declaredSummary } from '~/src/lib/tool-text.ts';
 
 /**
@@ -47,10 +48,19 @@ export function outsideAskerOf(
   return review.kind !== 'engine-review' && review.caller.chat === true ? 'chat' : 'remoteAgent';
 }
 
-/** What a review's row says of who else is behind it, in Reviews and on Home. */
+/** The name the remote caller behind a review gave itself, or `undefined` when it gave none. */
+export function callerNameOf(review: ListedReview): string | undefined {
+  return review.kind === 'engine-review' ? undefined : review.caller?.name;
+}
+
+/** What a review's row says of who else is behind it, in Reviews and on Home, with the caller's name. */
 export function outsideFactOf(review: ListedReview): string | undefined {
   const asker = outsideAskerOf(review);
-  return asker === undefined ? undefined : REVIEWS_COPY.outside[asker].fact;
+  if (asker === undefined) return undefined;
+  const name = callerNameOf(review);
+  return name === undefined
+    ? REVIEWS_COPY.outside[asker].fact
+    : REVIEWS_COPY.outside.remoteAgent.namedFact.join(name);
 }
 
 /** When a waiting approval stops being answerable, in epoch milliseconds; `undefined` for no limit. */
@@ -105,6 +115,48 @@ export function neighbourKey(items: readonly InboxItem[], key: string): string |
   return items[index + 1]?.key ?? items[index - 1]?.key ?? null;
 }
 
+type CodexFileChange = Pick<NonNullable<BureauHumanWait['child']>, 'changes' | 'fileCount'>;
+
+const filesOf = ({ changes, fileCount }: CodexFileChange): number =>
+  fileCount ?? changes?.length ?? 0;
+
+/**
+ * What Codex asks to do to files, in the words its question and a chat's step share: the file when
+ * it is one, else how many. A move of one file also says where it goes.
+ */
+export function fileChangeWords(change: CodexFileChange): {
+  readonly verb: 'move' | 'change';
+  readonly target: string;
+  readonly movePath?: string;
+} {
+  const count = filesOf(change);
+  if (count !== 1) return { verb: 'change', target: count === 0 ? 'files' : `${count} files` };
+  const file = change.changes?.[0];
+  if (file === undefined) return { verb: 'change', target: 'a file' };
+  const target = spellUnseen(file.path);
+  return file.movePath === undefined
+    ? { verb: 'change', target }
+    : { verb: 'move', target, movePath: spellUnseen(file.movePath) };
+}
+
+/**
+ * The words before the agent's folder that say where the files of a change are. The folder reads as
+ * their place only when every file is known to be inside it.
+ */
+export function fileChangePlace(
+  change: CodexFileChange & Pick<NonNullable<BureauHumanWait['child']>, 'insideFolder'>,
+): string {
+  const count = filesOf(change);
+  const files = count === 0 ? 'files' : count === 1 ? '1 file' : `${count} files`;
+  return `It wants to change ${files}${change.insideFolder === true ? ' in' : ', possibly outside'}`;
+}
+
+/** The step of a chat in which Codex asked: "Asked to move notes.txt". */
+export function fileChangeStep(change: CodexFileChange): string {
+  const { verb, target } = fileChangeWords(change);
+  return `Asked to ${verb} ${target}`;
+}
+
 /**
  * What a review asks, as one sentence: the approval's question, the question's prompt, and for a
  * workflow's review its draft's own title when it has one (row 25o), else its type of review. The
@@ -121,14 +173,15 @@ export function reviewTitle(review: ListedReview): string {
   if (review.kind === 'human-wait') {
     if (review.child?.protocol === 'codex') {
       if (review.child.action === 'command') return `Run ${review.child.command ?? 'a command'}?`;
-      const files = review.child.changes ?? [];
-      const count = review.child.fileCount ?? files.length;
-      if (count === 1) return `Change ${files[0]?.path ?? 'a file'}?`;
-      if (count > 1) {
-        const folder = review.child.cwd === undefined ? '' : ` in ${review.child.cwd}`;
-        return `Change ${count} files${folder}?`;
-      }
-      return 'Change files?';
+      const { verb, target, movePath } = fileChangeWords(review.child);
+      const { cwd, insideFolder } = review.child;
+      const place =
+        movePath !== undefined
+          ? ` to ${movePath}`
+          : filesOf(review.child) > 1 && insideFolder === true && cwd !== undefined
+            ? ` in ${spellUnseen(cwd)}`
+            : '';
+      return `${verb === 'move' ? 'Move' : 'Change'} ${target}${place}?`;
     }
     return review.prompt ?? REVIEWS_COPY.questionFallback;
   }
@@ -172,7 +225,11 @@ export function reviewLineTwo(
 
 /** The label of what kind of review it is. */
 export function reviewKindLabel(review: ListedReview): string {
-  if (review.kind === 'tool-approval') return REVIEWS_COPY.toolApproval;
+  if (review.kind === 'tool-approval') {
+    return review.caller?.earlierDecision === undefined
+      ? REVIEWS_COPY.toolApproval
+      : REVIEWS_COPY.newRequest;
+  }
   if (review.kind === 'human-wait') {
     if (review.child?.protocol === 'codex') {
       return review.child.action === 'command' ? 'Command approval' : 'File change approval';

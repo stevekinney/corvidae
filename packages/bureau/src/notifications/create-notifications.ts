@@ -32,6 +32,10 @@ export interface CreateNotificationsOptions {
   readonly source: BuiltInNotificationsOptions['source'];
   /** Reads a task's record by id. */
   readonly tasks: BuiltInNotificationsOptions['tasks'];
+  /** Who is told of an approval of a run a remote caller began. */
+  readonly remoteApprovalOf?: BuiltInNotificationsOptions['remoteApprovalOf'];
+  /** What an agent is called where a person reads it. */
+  readonly agentDisplayName?: BuiltInNotificationsOptions['agentDisplayName'];
   /** Told of each notification this call wrote (not of one a dedupe key found); a throw is diagnosed. */
   readonly onCreated?: ((notification: BureauNotification) => void) | undefined;
 }
@@ -85,6 +89,8 @@ export function createNotifications(options: CreateNotificationsOptions): Notifi
     tasks: options.tasks,
     diagnose: options.diagnose,
     outbox,
+    remoteApprovalOf: options.remoteApprovalOf,
+    agentDisplayName: options.agentDisplayName,
   });
   return {
     notifications: {

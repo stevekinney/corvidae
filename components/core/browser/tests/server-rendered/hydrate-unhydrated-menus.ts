@@ -11,7 +11,7 @@ declare global {
   interface Window {
     /** `scenario` is the one the server rendered; see the fixture. */
     hydrateMenus?: (
-      scenario?: 'menus' | 'corners' | 'long' | 'widths' | 'legacy' | 'wrapped' | 'icons',
+      scenario?: 'menus' | 'corners' | 'long' | 'widths' | 'legacy' | 'wrapped' | 'icons' | 'glyph',
     ) => void;
   }
 }

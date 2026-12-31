@@ -30,7 +30,7 @@ import { getOwn } from 'conversationalist';
 import type { Bureau } from '../bureau-types/facade.ts';
 import type { BureauContexts } from '../bureau-types/contexts.ts';
 import type { BureauReviews, PendingToolApprovalReview } from '../bureau-types/reviews.ts';
-import type { BureauTasks } from '../bureau-types/tasks.ts';
+import type { BureauTasks, StartTaskOptions } from '../bureau-types/tasks.ts';
 import type { RunStarter, SaysHowRunsBegin } from '../run-starter.ts';
 import { isChatOrigin } from '../task-origin.ts';
 import { releaseQuietly } from './ag-ui-lease.ts';
@@ -88,16 +88,22 @@ export async function startChatContinuation(
   // The session is the owner's own: another owner's under the same id is a missing one, and
   // `tasks.start` below refuses it again.
   const session = await readSessionOwnedBy(bureau, request.sessionId, request.owner);
-  return startContinuationFrom(bureau, request, session);
+  return startContinuationFrom(bureau, { ...request, origin: { kind: 'chat' } }, session);
 }
 
+/** A continuation's request, and where its run says it came from: absent, as an A2A task's does. */
+export type ContinuationRequest = ChatContinuationRequest & {
+  readonly origin?: StartTaskOptions['origin'];
+};
+
 /**
- * {@link startChatContinuation} from a session already read, so a caller that decided admission
- * from that record starts from the same one.
+ * Starts the run that continues a decided one from a session already read, so a caller that decided
+ * admission from that record starts from the same one. A chat's continuation and an A2A task's
+ * (`bureau-seams/a2a-continuations.ts`) both start here, under the one command id.
  */
-async function startContinuationFrom(
+export async function startContinuationFrom(
   bureau: Pick<ChatContinuationBureau, 'tasks'>,
-  request: ChatContinuationRequest,
+  request: ContinuationRequest,
   session: AgentSession | undefined,
 ): Promise<string> {
   const history = session?.conversationHistory;
@@ -120,8 +126,8 @@ async function startContinuationFrom(
       // The continuation finishes the decided run's work, so it began as that run did.
       startedBy: request.startedBy,
       commandId: reviewContinuationCommandId(request.sessionId, request.runId),
-      // The continuation is the chat's own: the Bureau fills the context, agent, and principal.
-      origin: { kind: 'chat' },
+      // A chat's continuation is the chat's own: the Bureau fills the context, agent, and principal.
+      ...(request.origin === undefined ? {} : { origin: request.origin }),
     },
   );
   return created.id;
@@ -234,6 +240,7 @@ export function createReviewContinuation(bureau: ReviewContinuationBureau): Revi
             owner: task.owner,
             startedBy,
             callIds: [decided.approval.callId],
+            origin: { kind: 'chat' },
           },
           session,
         ),

@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3692",
+  "branch": "steve/cor-3692-type-properties",
+  "checkedAt": "45a663999",
+  "briefVersion": "52582c095e57",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "status": "met-on-branch",
+      "evidence": "type-properties.playwright.ts set cases for fields and touch pass on the branch and fail on main's component source (Sprite)"
+    },
+    {
+      "id": "AC-2",
+      "status": "met-on-branch",
+      "evidence": "type-properties.playwright.ts segmented size, color and unchanged-state cases pass on the branch and fail on main's component source"
+    },
+    {
+      "id": "AC-3",
+      "status": "met-on-branch",
+      "evidence": "type-properties.playwright.ts weight case and markdown-field-label-weight.playwright.ts pass on the branch and fail on main's component source"
+    },
+    {
+      "id": "AC-4",
+      "status": "met-on-branch",
+      "evidence": "type-properties.playwright.ts Modal title cases at 1280 and 390, large and small, check size and the close button's center; ConfirmDialog inheritance is not tested on its own"
+    },
+    {
+      "id": "AC-5",
+      "status": "met-on-branch",
+      "evidence": "unset cases, recorded from main's component source, pass on both (light, dark, forced colors, hover, unmounted, touch, dialog and sheet); 48 of 48 unset captures are byte-identical to main's"
+    },
+    {
+      "id": "AC-6",
+      "status": "met-on-branch",
+      "evidence": "READMEs, settableVariables metadata and the CHANGELOG entry under 0.45.0 in the diff"
+    }
+  ]
+}

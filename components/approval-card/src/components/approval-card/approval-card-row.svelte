@@ -56,6 +56,8 @@
     outcomeTone: 'success' | 'neutral';
     /** The note the approver left with the decision. */
     decisionNote: string | undefined;
+    /** Says under the note field where the note goes. */
+    noteDescription: string;
     /** The approver's note while the card is pending. */
     draftNote: string | undefined;
     /** Reports edits to any draft the host keeps when the card is reopened. */
@@ -144,6 +146,7 @@
     outcomeTime,
     outcomeTone,
     decisionNote,
+    noteDescription,
     draftNote,
     onDraftNoteChange,
     decisionNoteCaption,
@@ -412,7 +415,7 @@
             }
             label="Note"
             optional
-            description="Saved with your decision. If you deny, the agent reads it as the reason."
+            description={noteDescription}
             placeholder="Add a note"
             rows={2}
             size="sm"

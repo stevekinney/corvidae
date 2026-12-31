@@ -182,10 +182,28 @@ export interface ChildReviewOrigin {
   readonly cwd?: string | undefined;
   /** The permission a person can explicitly remember for the native session. */
   readonly rememberScope?: ChildApprovalRememberScope | undefined;
-  /** The patch described by the child for the exact item it asks permission to change. */
-  readonly changes?: readonly { readonly path: string; readonly diff: string }[] | undefined;
+  /**
+   * The patch described by the child for the exact item it asks permission to change. `movePath` is
+   * where a file moves to, when the change moves it; `kind` says that a file is new or goes away; the
+   * `diff` may be cut.
+   */
+  readonly changes?:
+    | readonly {
+        readonly path: string;
+        readonly diff: string;
+        readonly movePath?: string | undefined;
+        readonly kind?: 'add' | 'delete' | undefined;
+      }[]
+    | undefined;
   /** Total files described by the approval before the preview is bounded. */
   readonly fileCount?: number | undefined;
+  /**
+   * Whether every file the change touches is inside `cwd` once links are followed; absent when that
+   * isn't known.
+   */
+  readonly insideFolder?: true | undefined;
+  /** A folder the child also asks to write to from now on, when it asks for one. */
+  readonly grantRoot?: string | undefined;
   /** Why the child asks, in its own words, when it says. */
   readonly reason?: string | undefined;
 }
@@ -366,6 +384,8 @@ export interface ReviewResolutionFields {
   startedBy?: RunStarter;
   /** Present when the decision's record says its run is a chat's (see {@link ResolvedReview.inChat}). */
   inChat?: true;
+  /** The A2A task its run belongs to, when the decision's record keeps it (see {@link ResolvedReview.a2aTask}). */
+  a2aTask?: string;
 }
 /**
  * A review once a person has decided it (COR-1828): the review as it was asked, who decided it,
@@ -411,6 +431,11 @@ export interface ResolvedReview {
   readonly startedBy?: RunStarter | undefined;
   /** Present when the review's run is a chat's, so it is still known once the run's record is gone. */
   readonly inChat?: true | undefined;
+  /**
+   * The id of the A2A task the review's run belongs to, by which a later request of the same task
+   * is known to be one. Absent for a run of no such task, and where the record doesn't say.
+   */
+  readonly a2aTask?: string | undefined;
 }
 /**
  * The reviews of a Bureau: the queue of parked runs awaiting a human decision, and the
