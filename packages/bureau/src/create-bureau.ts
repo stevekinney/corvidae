@@ -2513,6 +2513,12 @@ async function constructBureau<const D extends AgentDefinitions>(
     get cancelPreparedRun() {
       return cancelPreparedRun;
     },
+    get settleFromWorkflow() {
+      return settleFromWorkflow;
+    },
+    get noteUnrecordedEnd() {
+      return taskContinuations.noteUnrecordedEnd;
+    },
     get whenRunRecorded() {
       return whenRunRecorded;
     },
@@ -2721,7 +2727,7 @@ async function constructBureau<const D extends AgentDefinitions>(
   const { createRunFromRequest, locateRunCreationReceipt, recoverExternalRun } =
     createRunCreation<D>(core, peers);
   const { shutdown, dispose } = createShutdown<D>(core, peers);
-  const { recoverDurableRuns } = createDurableRecovery<D>(core, peers);
+  const { recoverDurableRuns, settleFromWorkflow } = createDurableRecovery<D>(core, peers);
   const {
     createSchedule,
     createWorkflowSchedule,

@@ -65,6 +65,8 @@ export interface TaskContinuationPeers {
   ) => Promise<{ readonly status: string; readonly startedAt?: number } | null | undefined>;
   /** Cancels a run a stopped process prepared and never launched, unless a live one holds it. */
   readonly cancelPreparedRun: (runId: string) => Promise<void>;
+  /** Records how a run ended from its durable workflow, when that has ended. */
+  readonly settleFromWorkflow: (runId: string) => Promise<void>;
 }
 
 /** Where a task stands, as its session records it. */
@@ -81,6 +83,8 @@ export interface TaskStanding {
 export interface TaskContinuations {
   /** Looks at a task whose approvals may be settled. Returns at once. */
   readonly continueTask: (contextId: string, taskId: string) => void;
+  /** Looks at the A2A task of a run that ended here and whose end the store refused, until it is written. */
+  readonly noteUnrecordedEnd: (runId: string) => Promise<void>;
   /**
    * Looks again at every task known to be owed a run. Called when any run ends, since the run may
    * have been the one of the context that was in the way or have held the last place a limit gives;
@@ -264,6 +268,41 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     return session === undefined ? undefined : continuationsOf(session.metadata).get(taskId);
   }
 
+  /** Whether the run has ended here and its record does not say so, as a refused write leaves it. */
+  function lacksItsEnd(record: TaskRecord | undefined): boolean {
+    if (record === undefined || record.settled !== undefined) return false;
+    const status = core.store.getRun(record.taskId)?.status;
+    return status !== undefined && status !== 'running';
+  }
+
+  /**
+   * The run's record, with the end its workflow came to written when the record lacks it: a store
+   * that refused that write once would leave the run going for ever. The process that ran it
+   * writes it, or any other once that one is gone. A record without an end is of a run still going.
+   */
+  async function recordOfRun(runId: string): Promise<TaskRecord | undefined> {
+    const record = await core.tasks.record(runId);
+    if (record === undefined || record.settled !== undefined) return record;
+    const here = core.store.getRun(runId);
+    if (here?.status === 'running') return record;
+    const { ownerProcess } = record;
+    if (
+      here === undefined &&
+      ownerProcess !== undefined &&
+      ownerProcess !== core.processLease.processId &&
+      (await core.processLease.isLive(ownerProcess))
+    ) {
+      return record;
+    }
+    // The run's own write of its end says more, so one under way goes first.
+    await core.tasks.settlementWritten(runId);
+    const written = await core.tasks.record(runId);
+    if (written === undefined || written.settled !== undefined) return written;
+    await peers.whenRunRecorded(runId).catch(() => undefined);
+    await peers.settleFromWorkflow(runId);
+    return core.tasks.record(runId);
+  }
+
   /** Whether another process is starting the task's next run and is still there to finish. */
   async function startsElsewhere(continuation: TaskContinuation): Promise<boolean> {
     const { process } = continuation;
@@ -339,7 +378,7 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     continuation: TaskContinuation,
   ): Promise<void> {
     const runId = lastRunOf(taskId, continuation);
-    const record = await core.tasks.record(runId);
+    const record = await recordOfRun(runId);
     const failedHere = failedStarts.has(runId);
     const failure = failedStarts.get(runId);
     const launched = failedHere
@@ -397,7 +436,7 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     const runIds = await core.tasks.taskIdsOfContext(session.id, session.incarnation);
     for (const runId of runIds) {
       if (runId === except) continue;
-      const record = await core.tasks.record(runId);
+      const record = await recordOfRun(runId);
       if (record !== undefined && record.settled === undefined) return true;
     }
     return false;
@@ -426,11 +465,12 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       if (session === undefined || continuation === undefined) return false;
       if (continuation.state === 'starting') return true;
     }
-    if (continuation.state !== 'owed') return false;
+    const lastRunId = lastRunOf(taskId, continuation);
+    // Before anything is left to another process: this one may be the only one that saw it end.
+    const last = await recordOfRun(lastRunId);
+    if (continuation.state !== 'owed') return lacksItsEnd(last);
     if (await startsElsewhere(continuation)) return true;
 
-    const lastRunId = lastRunOf(taskId, continuation);
-    const last = await core.tasks.record(lastRunId);
     if (last === undefined) return false;
     if (last.settled === undefined) return true;
     // A run that failed or was canceled after its call was settled ends the task as it is, so
@@ -689,6 +729,12 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       note(contextId, taskId);
       announce(taskId);
       look(contextId);
+    },
+    async noteUnrecordedEnd(runId) {
+      const record = await core.tasks.record(runId);
+      if (record?.a2aTask === undefined || record.settled !== undefined) return;
+      note(record.contextId, record.a2aTask);
+      look(record.contextId);
     },
     lookAgain() {
       for (const contextId of owed.keys()) look(contextId);
