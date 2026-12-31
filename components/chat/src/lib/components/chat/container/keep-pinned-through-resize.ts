@@ -194,8 +194,9 @@ export function keepPinnedThroughResize(
     const browsers = !touched && leftIn !== undefined && layout !== leftIn && top > restingTop;
     leftIn = layout;
     // A move back toward the start from where it was pressed, by a key that moves focus too, leaves
-    // it behind: its output is not to be brought into view after that.
-    if (top < openedTop - REST_TOLERANCE) opened = null;
+    // it behind: its output is not to be brought into view after that. Jump to latest still has the
+    // press to go by.
+    if (top < openedTop - REST_TOLERANCE) revealing = false;
     if (fitsWhole()) following = true;
     else if (Math.abs(top - restingTop) > REST_TOLERANCE && !(browsers && following)) {
       following = atRest();
@@ -220,7 +221,10 @@ export function keepPinnedThroughResize(
   let toEnd = false;
   // The disclosure a person pressed, until they scroll or the page rests the transcript again.
   let opened: Element | null = null;
-  let openedTop = transcript.scrollTop;
+  // Whether the pressed row's output is still to be brought into view, and from where it was
+  // pressed. A press made before the script brings nothing: that would be a move at takeover.
+  let revealing = false;
+  let openedTop = 0;
   // A press before the script started was never heard: the server's markup tells of it. It leaves
   // the transcript as the same press leaves it after takeover, and nothing moves at takeover.
   // From here on a press made early is not told apart from one made late.
@@ -228,9 +232,7 @@ export function keepPinnedThroughResize(
   let holding = early.length > 0;
   if (holding) {
     following = fitsWhole();
-    // A call's row is left out: resting on it would reveal its output, a move at takeover.
-    const summary = early.at(-1)?.querySelector(':scope > summary') ?? null;
-    opened = summary?.matches('.chat-tool-call-row') === true ? null : summary;
+    opened = early.at(-1)?.querySelector(':scope > summary') ?? null;
   }
   let revealFrame = 0;
   const personInput = (event: Event): void => {
@@ -256,6 +258,7 @@ export function keepPinnedThroughResize(
     toEnd = false;
     opened = control;
     openedTop = transcript.scrollTop;
+    revealing = true;
     cancelAnimationFrame(revealFrame);
     if (control.matches('.chat-tool-call-row[aria-controls]')) {
       revealFrame = requestAnimationFrame(() => {
@@ -268,7 +271,7 @@ export function keepPinnedThroughResize(
   // its output clear of the new edge until the reader scrolls or the page takes over.
   const revealOutput = (): void => {
     const control = opened;
-    if (!control?.matches('.chat-tool-call-row[aria-controls]')) return;
+    if (!revealing || !control?.matches('.chat-tool-call-row[aria-controls]')) return;
     if (control.closest('details')?.open !== true) return;
     const id = control.getAttribute('aria-controls');
     const details = id === null ? null : transcript.ownerDocument.getElementById(id);

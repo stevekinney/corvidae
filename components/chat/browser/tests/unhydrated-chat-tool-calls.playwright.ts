@@ -256,18 +256,18 @@ async function beyondView(page: Page, trigger: Locator, input: Locator) {
 }
 
 /**
- * What WebKit and Firefox say, now and then, of these presses in a long chat: each was drawn the
- * same with `main`'s chat source in place of this one, so neither is what these tests are about.
+ * What an engine says, now and then, of these presses in a long chat, by the engine that says it:
+ * each was drawn the same with `main`'s chat source in place of this one, so neither is what these
+ * tests are about.
  */
-const ENGINE_NOTICES = [
-  'ResizeObserver loop completed with undelivered notifications.',
-  'scroll-linked positioning effect',
-];
+const ENGINE_NOTICES: ReadonlyMap<string, string> = new Map([
+  ['webkit', 'ResizeObserver loop completed with undelivered notifications.'],
+  ['firefox', 'scroll-linked positioning effect'],
+]);
 
-function expectOnlyEngineNotices(warnings: string[]): void {
-  const others = warnings.filter(
-    (warning) => !ENGINE_NOTICES.some((notice) => warning.includes(notice)),
-  );
+function expectOnlyEngineNotices(browser: Browser, warnings: string[]): void {
+  const notice = ENGINE_NOTICES.get(browser.browserType().name());
+  const others = warnings.filter((warning) => notice === undefined || !warning.includes(notice));
   expect(others).toEqual([]);
 }
 
@@ -675,7 +675,47 @@ test.describe('through hydration', () => {
       await expect
         .poll(() => beyondView(page, row, input))
         .toEqual({ inputBelow: false, rowAbove: false });
-      expectOnlyEngineNotices(server.warnings);
+      expectOnlyEngineNotices(browser, server.warnings);
+    } finally {
+      await server.context.close();
+    }
+  });
+
+  test('keeps Jump to latest, and the reader, as they move up a little from a press', async ({
+    browser,
+  }) => {
+    const server = await openHydratable(browser);
+    try {
+      const { page } = server;
+      const timeline = page.locator('.chat-timeline');
+      const jump = page.locator('.chat-jump-button');
+      const top = () => timeline.evaluate((element) => Math.round(element.scrollTop));
+      await server.hydrate();
+      await press(fold(page, 'run').trigger);
+      const { trigger, region } = fold(page, 'call');
+      await restAtBottomEdge(page, trigger);
+      await press(trigger);
+      await expectDrawn(region, true);
+      const input = region.locator('.cinder-code-block').first();
+      await expect
+        .poll(() => beyondView(page, trigger, input))
+        .toEqual({ inputBelow: false, rowAbove: false });
+      await expect(jump).toBeVisible();
+      await nextFrames(page);
+      // Neither a wheel nor a key: a scrollbar, or the browser bringing something into view.
+      await timeline.evaluate((element) => {
+        element.scrollTop -= 20;
+      });
+      await nextFrames(page);
+      await nextFrames(page);
+      await expect(jump).toBeVisible();
+      const before = await top();
+      await change(page, 'say');
+      await nextFrames(page);
+      await nextFrames(page);
+      await expect(jump).toBeVisible();
+      expect(await top()).toBe(before);
+      expectOnlyEngineNotices(browser, server.warnings);
     } finally {
       await server.context.close();
     }
@@ -816,8 +856,8 @@ test.describe('through hydration', () => {
         );
         expect(early.landed, 'where takeover left them').toBe(unpressed.landed);
       }
-      expectOnlyEngineNotices(late.warnings);
-      expectOnlyEngineNotices(early.warnings);
+      expectOnlyEngineNotices(browser, late.warnings);
+      expectOnlyEngineNotices(browser, early.warnings);
     });
   }
 
