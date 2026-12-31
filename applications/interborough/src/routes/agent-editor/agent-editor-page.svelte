@@ -71,14 +71,17 @@
   import {
     AGENT_EDITOR_COPY,
     AGENT_PAGE_COPY,
+    AGENT_SETUP_COPY,
     droppedBehaviorWords,
   } from '~/src/application/copy/agents.ts';
   import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { hasToastHost, showToast } from '~/src/application/toast-host.svelte';
   import {
     agentFaultOf,
     addAgentReference,
     AGENT_IDENTIFIER_MAX_LENGTH,
     AGENT_IDENTIFIER_PATTERN,
+    agentSetupNeeded,
     codexSetupNeeded,
     createAgent,
     deleteAgent,
@@ -91,9 +94,10 @@
     unavailableHereText,
     updateAgent,
     type AgentCatalog,
+    type AgentDetail,
     type AgentFault,
   } from '~/src/lib/agent-definitions.ts';
-  import { agentPath } from '~/src/lib/agent-paths.ts';
+  import { agentEditPath, agentPath } from '~/src/lib/agent-paths.ts';
   import { shortcuts } from '~/src/lib/shortcuts.ts';
   import { getSettings } from '~/src/lib/bureau-settings.ts';
   import { agentFilePath, agentRelativePath, getHostPaths } from '~/src/lib/host-paths.ts';
@@ -124,6 +128,8 @@
   } from './agent-try-session.svelte.ts';
   import { SAVE_TIMEOUT_MS } from './agent-editor-save.ts';
   import AgentDeleteDialog from '~/src/routes/agents/agent-delete-dialog.svelte';
+  import { AgentDocuments } from '~/src/routes/agents/agent-documents.svelte.ts';
+  import AgentSetupNotice from '~/src/routes/agents/agent-setup-notice.svelte';
 
   interface Props {
     /** The identifier of the agent to edit; absent on `/agents/new`. */
@@ -242,6 +248,24 @@
   const latestVersion = $derived(versions.data?.[0]);
 
   let editor = $state<AgentEditorState>();
+  const toasts = hasToastHost();
+  /** The reference documents the form was filled with, which its save sends back (COR-3670). */
+  const documents = new AgentDocuments(() => readAgain(copiedFrom ?? agentId ?? ''));
+  /**
+   * The agent `name` as it is now, for the page too, or `undefined` when it can't be read. Asked past
+   * the query, whose own read can be cancelled by the next one and then answers what it had before.
+   */
+  async function readAgain(name: string): Promise<AgentDetail | undefined> {
+    try {
+      const read = await getAgentDefinition(name);
+      queryClient.setQueryData(queryKeys.agents.definition(name), read);
+      return read;
+    } catch {
+      return undefined;
+    }
+  }
+  /** The last save landed, and the agent still can't run. */
+  let savedStillWaits = $state(false);
   /** A write was refused because the file changed on disk after the form was filled. */
   let stale = $state(false);
   /** A write failed for a reason the person can act on, in the Bureau's words. */
@@ -362,11 +386,19 @@
       if (editor !== undefined || catalogData === undefined) return;
       // A saved agent remains editable enough to try its current definition when every provider
       // is disconnected. `AgentTryDrawer` replaces its composer with the shared connection row;
-      // only a fresh form needs a selectable model to be constructed.
-      if (!offerCodex && !hasAvailableModel(catalogData) && agentId === undefined) return;
+      // only a fresh form needs a selectable model to be constructed, or a copy of an agent that
+      // brings none of its own.
+      if (
+        !offerCodex &&
+        !hasAvailableModel(catalogData) &&
+        agentId === undefined &&
+        !bringsWorker(sourceData)
+      )
+        return;
       if (agentId === undefined && copiedFrom !== null) {
         const seed = sourceData === undefined ? null : copySeedOf(sourceData);
-        if (seed !== null) {
+        if (seed !== null && sourceData !== undefined) {
+          documents.take(sourceData);
           editor = AgentEditorState.copy(
             seed,
             copyIdentifierOf(copiedFrom),
@@ -377,19 +409,43 @@
         }
       } else if (agentId === undefined) {
         editor = AgentEditorState.create(catalogData, context);
-      } else if (detailData?.state === 'ready' && detailData.definition !== null) {
+      } else if (detailData !== undefined && isEditable(detailData)) {
+        documents.take(detailData);
         editor = AgentEditorState.edit(detailData, catalogData, context);
       }
     });
   });
 
+  /**
+   * Whether a copy of `agent` runs on a Worker this person paired, so it needs no provider here
+   * (COR-3670). To everybody else that Worker isn't paired, and a copy can't choose it.
+   */
+  function bringsWorker(agent: AgentDetail | undefined): boolean {
+    return (
+      agent?.definition?.worker !== undefined &&
+      agent.definition.worker !== null &&
+      agentSetupNeeded(agent)?.kind !== 'pair'
+    );
+  }
+
+  /** Whether the form can show the agent: a ready one, or one that waits for anything but Codex. */
+  function isEditable(agent: AgentDetail): boolean {
+    if (agent.definition === null) return false;
+    const waits = agentSetupNeeded(agent);
+    return agent.state === 'ready' || (waits !== undefined && waits.kind !== 'codex');
+  }
+
   const invalidAgent = $derived(
-    detail.data !== undefined && detail.data.state === 'invalid' ? detail.data : undefined,
+    detail.data?.state === 'invalid' && !isEditable(detail.data) ? detail.data : undefined,
   );
+  /** What a saved agent waits for before it runs, said above its form (COR-3670). */
+  const setup = $derived(agentSetupNeeded(detail.data));
   /** Why this kind of host never runs the agent (COR-3660). */
   const refusedHere = $derived(unavailableHereText(invalidAgent?.problem));
   /** What Codex needs before the agent runs, when only its payer is missing (COR-3265). */
-  const setupNeeded = $derived(codexSetupNeeded(invalidAgent?.problem));
+  const setupNeeded = $derived(
+    invalidAgent !== undefined && setup?.kind === 'codex' ? setup.message : undefined,
+  );
 
   /** The same of the agent being copied, while the form still makes a Codex agent that keeps its payer. */
   const payerNeeded = $derived(
@@ -402,6 +458,16 @@
     const directory = hostPaths.data?.agentDirectory ?? copy.fallbackDirectory;
     return agentFilePath(directory, identifier);
   });
+
+  /** A sentence of the host's in parts, so that what it writes in backticks reads as code. */
+  function codeParts(message: string): { readonly text: string; readonly code: boolean }[] {
+    const pieces = message.split('`');
+    // An odd backtick at the end opens nothing.
+    return pieces.map((text, index) => ({
+      text,
+      code: index % 2 === 1 && index < pieces.length - 1,
+    }));
+  }
 
   /** The file's path relative to the Interborough home, which reads the same on every host. */
   const relativePath = $derived(agentRelativePath(invalidAgent?.id ?? editor?.identifier ?? ''));
@@ -444,6 +510,9 @@
         return;
       case 'not-found':
         agentIsGone();
+        return;
+      case 'document-changed':
+        void documents.refuse(fault.message);
         return;
       case 'identifier-taken':
         // Only a create names an identifier; the field shows the answer.
@@ -488,7 +557,7 @@
     mutationFn: (form: AgentEditorState) => {
       const request = new AbortController();
       saveRequest = request;
-      const options = { signal: request.signal };
+      const options = { signal: request.signal, documentsRead: documents.read };
       if (form.mode === 'create') {
         return createAgent(form.identifier, form.toDefinition(), options, form.copyOf);
       }
@@ -506,14 +575,19 @@
     onMutate: () => {
       failure = null;
       timedOut = false;
+      savedStillWaits = false;
       stopSaveClock();
       // poll-reason: timer
       saveClock = setTimeout(saveTimedOut, SAVE_TIMEOUT_MS);
     },
     onSettled: () => stopSaveClock(),
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       // The server answered, so the save is confirmed, even when it answered after the page stopped waiting.
+      stopSaveClock();
       timedOut = false;
+      const waited = setup !== undefined;
+      documents.saved();
+      if (waited && (await stillWaits(result.id))) return;
       wasWritten();
       leaveGuard.release();
       router.navigate(agentPath(result.id));
@@ -534,6 +608,39 @@
       failWith(fault, copy.saveFailed, copy.newAgent.serverError(statusOf(error)));
     },
   }));
+
+  /**
+   * After a save of an agent that waited (COR-3670): whether it still does. The person then stays with
+   * the form, as the save left it, and reads why; otherwise the notice says the agent can run now.
+   */
+  async function stillWaits(savedId: string): Promise<boolean> {
+    const saved = await readAgain(savedId);
+    // The save landed all the same; the agent's own page says what became of it.
+    if (saved === undefined) return false;
+    const reason = agentSetupNeeded(saved);
+    if (reason === undefined) {
+      if (toasts) showToast(AGENT_SETUP_COPY.runs(saved.name), { variant: 'success' });
+      return false;
+    }
+    if (savedId !== agentId) {
+      if (toasts) showToast(`${AGENT_SETUP_COPY.savedTitle} ${reason.message}`);
+      wasWritten();
+      leaveGuard.release();
+      router.navigate(agentEditPath(savedId));
+      return true;
+    }
+    fillFrom(saved);
+    wasWritten();
+    savedStillWaits = true;
+    return true;
+  }
+
+  /** Builds the form of a saved agent again, from the file as it was just read. */
+  function fillFrom(saved: AgentDetail): void {
+    if (catalog.data === undefined || !isEditable(saved)) return;
+    documents.take(saved);
+    editor = AgentEditorState.edit(saved, catalog.data, modelContext(providers.data, policy.data));
+  }
 
   // A page that is left stops waiting for its save.
   onMount(() => () => stopSaveClock());
@@ -600,12 +707,16 @@
       const result = await addAgentReference(savedAgentId, expectedHash, file.name, content, {
         signal,
       });
-      return { subject, result };
+      return { subject, result, content };
     },
-    onSuccess: ({ subject, result }, variables) => {
+    onSuccess: async ({ subject, result, content }, variables) => {
       // A document whose upload was cancelled is not added, even if the write had already landed.
       if (variables.signal.aborted) return;
-      if (editor === subject) subject.addReference(result.path, result.hash);
+      if (editor === subject) {
+        subject.addReference(result.path, result.hash);
+        const read = await readAgain(subject.identifier);
+        if (read !== undefined) documents.add(result.path, content, read);
+      }
       wasWritten();
     },
     onSettled: (_data, _error, variables) => {
@@ -722,16 +833,16 @@
     }
     stale = false;
     failure = null;
+    savedStillWaits = false;
     const catalogData = catalogResult.data;
     const detailData = detailResult.data;
     if (catalogData === undefined || detailData === undefined) return;
+    documents.take(detailData);
     // A catalog that has lost its last model still lets a saved agent expose its Try panel; the
     // panel's shared blocked composer explains how to connect a provider.
     const context = modelContext(providersResult.data, policyResult.data);
     editor =
-      (hasAvailableModel(catalogData) || agentId !== undefined) &&
-      detailData.state === 'ready' &&
-      detailData.definition !== null
+      (hasAvailableModel(catalogData) || agentId !== undefined) && isEditable(detailData)
         ? AgentEditorState.edit(detailData, catalogData, context)
         : undefined;
   }
@@ -791,7 +902,9 @@
       agentId === undefined &&
       editor?.codex !== true &&
       catalog.data !== undefined &&
-      !hasAvailableModel(catalog.data),
+      !hasAvailableModel(catalog.data) &&
+      // A copy says so only once its source is read, which may bring a Worker.
+      (copiedFrom === null || (source.data !== undefined && !bringsWorker(source.data))),
   );
   const loading = $derived(
     !loadFailed && !copyFailed && !noProvider && editor === undefined && invalidAgent === undefined,
@@ -814,6 +927,11 @@
     void hostPaths.refetch();
   }
 </script>
+
+{#snippet hostWords(message: string)}
+  {#each codeParts(message) as part, index (index)}{#if part.code}<code>{part.text}</code
+      >{:else}{part.text}{/if}{/each}
+{/snippet}
 
 {#snippet runtimePicker()}
   {#if codexOffered && editor !== undefined}
@@ -987,10 +1105,21 @@
         <p class="weft-agent-editor__alert-body" data-testid="agent-problem">
           <code>{invalidAgent.problem.code}</code>
         </p>
+        {#if invalidAgent.problem.issues === null && invalidAgent.problem.code === 'unknown-model'}
+          <!-- Which model, and what is wrong with how it is written. Another code's message can name a
+               path on the host (a file that can't be read), and stays in the host's log. -->
+          <p class="weft-agent-editor__alert-body" data-testid="agent-problem-message">
+            {@render hostWords(invalidAgent.problem.message)}
+          </p>
+        {/if}
         {#if invalidAgent.problem.issues !== null}
+          <!-- What is wrong, in the host's words, then the key of the file it is wrong at. -->
           <ul class="weft-agent-editor__issues">
             {#each keyedByOccurrence(invalidAgent.problem.issues, (issue) => `${issue.path}:${issue.message}`) as { key, item: issue } (key)}
-              <li><code>{issue.path}</code></li>
+              <li>
+                {@render hostWords(issue.message)}
+                {#if issue.path !== ''}(<code>{issue.path}</code>){/if}
+              </li>
             {/each}
           </ul>
         {/if}
@@ -1028,6 +1157,14 @@
       <Skeleton height="12rem" />
     </div>
   {:else if editor !== undefined}
+    <AgentSetupNotice
+      id={agentId ?? ''}
+      {setup}
+      {documents}
+      saved={savedStillWaits}
+      onSave={submit}
+      {saving}
+    />
     {#if copiedFrom !== null}
       {@const droppedBehaviors = source.data?.source === 'code' ? source.data.dropped : []}
       <p class="weft-agent-editor__copied" data-testid="agent-copied-from">
@@ -1082,7 +1219,7 @@
             pendingIdentifier={stagedIdentifier ?? undefined}
             retryingModels={catalog.isFetching}
             onRetryModels={() => void catalog.refetch()}
-            savedRevision={latestVersion?.revision}
+            savedRevision={setup?.kind === 'save' ? undefined : latestVersion?.revision}
             {savedName}
             referenceSizes={detail.data?.referenceSizes ?? null}
             uploadingReference={referenceUpload.isPending}

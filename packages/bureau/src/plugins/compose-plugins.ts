@@ -51,6 +51,7 @@ import {
 
 import type { AgentDefinitions, CodeAgentDetails, UnavailableCodeAgent } from '../agent-catalog';
 import type { AgentContributions } from '../agent-contributions';
+import { WORKER_PROVIDER } from '../agent-file-worker';
 import { isPublishedEventKind } from '../bureau-event-catalog';
 import type { AgentSource } from '../sources/definition-source';
 import {
@@ -485,6 +486,11 @@ function planOf(
   }
   for (const kind of contributions.reactions ?? []) contribute('reaction', kind.name);
   for (const provider of contributions.providers ?? []) {
+    if (provider.name === WORKER_PROVIDER) {
+      throw new TypeError(
+        `setup returned a provider named "${WORKER_PROVIDER}", which is reserved for the agents that run on a paired Worker (COR-3670).`,
+      );
+    }
     contribute('provider', provider.name);
     // The host resolves a generate by the bare provider name, so the name is held across plugins.
     claims.push({ space: 'provider-name', name: provider.name });

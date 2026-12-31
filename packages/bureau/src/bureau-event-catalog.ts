@@ -820,7 +820,7 @@ export const BUREAU_EVENT_CATALOG: Readonly<
   'definitions.changed': entry(
     'definitions.changed',
     'unattributed',
-    'A rescan of the agent, workflow, validator or guardrail files, or of the skill directories, changed what the catalog holds (`catalog` is `agents`, `workflows`, `validators`, `guardrails` or `skills`). `rejected` names the added or changed definitions that are invalid now, and for skills also a directory whose `SKILL.md` cannot be parsed, which is named as its directory. A change that only the built-in `bureau` workflow tools wrote carries `source: "bureau"`.',
+    'A rescan of the agent, workflow, validator or guardrail files, or of the skill directories, changed what the catalog holds (`catalog` is `agents`, `workflows`, `validators`, `guardrails` or `skills`). `rejected` names the added or changed definitions that are invalid now, and for skills also a directory whose `SKILL.md` cannot be parsed, which is named as its directory. A change that only the built-in `bureau` workflow tools wrote carries `source: "bureau"`. A workspace hook is not told what somebody else’s paired Worker changed.',
     [
       ['catalog', 'string'],
       ['added', 'string[]'],

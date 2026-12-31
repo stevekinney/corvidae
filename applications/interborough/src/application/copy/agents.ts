@@ -9,6 +9,51 @@ export const EFFORT_LABELS = {
   max: 'Maximum',
 } as const;
 
+/**
+ * What an agent waits for before it runs, and what to do (COR-3670): over its form, and over every
+ * tab of its page. The host's own sentence says what is missing; these say the way on.
+ */
+export const AGENT_SETUP_COPY = {
+  title: 'This agent can’t run yet',
+  /** The heading once a save landed and the agent still waits; the reason follows it. */
+  savedTitle: 'Saved. It still can’t run:',
+  /** The notice after a save that lets the agent run. */
+  runs: (agent: string): string => `Saved. ${agent} can run now.`,
+  /** For the person who paired the Worker, on a host with several people. */
+  save: 'Several people use this Interborough, and this file was changed outside it. Save it here to let it run on your Worker.',
+  /** The same for an agent that hands work to a helper on the Worker, whose own file has to be saved. */
+  saveForHelpers:
+    'Several people use this Interborough, and this file was changed outside it. Save it here to let its helpers run on your Worker for it:',
+  saveAction: 'Save and allow',
+  /** The same on the agent's page, which links to the form. */
+  reviewAction: 'Review and save',
+  duplicate: 'Duplicate it to make a copy you can save.',
+  /** What leads the list of the agents it hands work to, each with its reason. */
+  helpers: 'It hands work to helpers that can’t run now:',
+  /** The reason of a helper that waits for a helper of its own. */
+  helperOfHelper: 'It waits for a helper of its own.',
+  /** While none of them can be named. */
+  helperUnnamed: 'A helper it hands work to can’t run now.',
+  pair: 'Pair it, or choose another model.',
+  model: 'Choose another model.',
+  workersAction: 'Open Workers',
+  settingsAction: 'Open Settings',
+  pluginsAction: 'Open plugins',
+  documents: {
+    title: 'A document has changed',
+    /** The heading where nothing else is wrong and nothing was refused. */
+    first: 'Read this before you save',
+    /** Names the documents whose text stands under the notice. */
+    read: (paths: readonly string[]): string =>
+      paths.length === 1
+        ? `You haven’t saved this agent with the document ${paths.join('')} as it is now. Read it below before you save.`
+        : `You haven’t saved this agent with the documents ${nameList(paths)} as they are now. Read them below before you save.`,
+    label: 'Changed documents',
+    textOf: (path: string): string => `Text of ${path}`,
+    unreadable: 'You can’t read this document here.',
+  },
+} as const;
+
 /** The words the agent editor uses outside its view states (`/agents/new`, `/agents/:agent/edit`). */
 export const AGENT_EDITOR_COPY = {
   createHeading: 'New agent',
@@ -613,8 +658,10 @@ export const AGENTS_COPY = {
   invalidListLabel: 'Agent files with a problem',
   /** The heading and accessible name of the agents this kind of host never runs (COR-3660). */
   unavailableHereLabel: 'Unavailable on this install',
-  /** The heading and accessible name of the agents that run once Codex is set up (COR-3265). */
+  /** The heading and accessible name of the agents that wait to be set up (COR-3265, COR-3670). */
   needSetupLabel: 'Agents that need setup',
+  /** The badge of one that waits for something other than Codex. */
+  needsSetupBadge: 'Needs setup',
   /** The Memory tab with the agent's memory count; `more` is true when pages of it are unread. */
   memoryWithCount: (shown: number, more: boolean): string => `Memory ${shown}${more ? '+' : ''}`,
   fileVersion: 'File version',
@@ -1166,6 +1213,17 @@ export const AGENT_PAGE_COPY = {
     /** The confirmation a restore asks first (row 38z). */
     restoreDialog: {
       title: (revision: number): string => `Restore Version ${String(revision)}?`,
+      /** The documents a restore leaves as they are, and that the page shows the ones to read first. */
+      documents: (kept: readonly string[], unread: boolean): string => {
+        if (kept.length === 0) return '';
+        const one = kept.length === 1;
+        const stays = one
+          ? `The document ${kept.join('')} isn’t restored and stays as it is now.`
+          : `The documents ${nameList(kept)} aren’t restored and stay as they are now.`;
+        return unread
+          ? `${stays} Read ${one ? 'it' : 'them'} on this page before you restore.`
+          : stays;
+      },
       description: (revision: number, current: number, changes: string): string => {
         const removed =
           current === revision + 1

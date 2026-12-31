@@ -15,6 +15,7 @@ import {
   guardrailEntriesFor,
   guardrailEntryId,
   hasAvailableModel,
+  workerOf,
   type AgentCatalog,
   type AgentDefinitionInput,
   type AgentDetail,
@@ -375,10 +376,15 @@ export class AgentEditorState {
   #seededTools: readonly string[] = [];
 
   /**
-   * What the file says about retries, compaction and interceptors, which the editor shows no control
-   * for: carried through a save, and into a copy.
+   * What the file says about retries, compaction, interceptors and escalations, which the editor
+   * shows no control for: carried through a save, and into a copy.
    */
-  readonly #carried: Pick<AgentDefinitionInput, 'retry' | 'compaction' | 'interceptors'>;
+  readonly #carried: Pick<
+    AgentDefinitionInput,
+    'retry' | 'compaction' | 'interceptors' | 'escalations'
+  >;
+  /** The paired Worker the file's model runs on (COR-3670), written back while that model is chosen. */
+  readonly #writtenWorker: AgentDefinitionInput['worker'];
 
   /** What the person typed into the identifier field, or `null` while it follows the name. */
   #typedIdentifier = $state<string | null>(null);
@@ -413,19 +419,32 @@ export class AgentEditorState {
       ...(definition?.retry == null ? {} : { retry: definition.retry }),
       ...(definition?.compaction == null ? {} : { compaction: definition.compaction }),
       ...(definition?.interceptors == null ? {} : { interceptors: definition.interceptors }),
+      ...(definition?.escalations == null ? {} : { escalations: definition.escalations }),
     };
+    this.#writtenWorker = definition?.worker;
     this.#writtenModel = definition?.model ?? '';
     // The option the file's model names. A model the catalog lacks stays the selection under the
     // name the file wrote, so a save does not change it for another.
     const listed = canonicalModel(this.#writtenModel, catalog);
     this.#writtenModelOption = listed === '' ? this.#writtenModel : listed;
     this.#catalogHasModels = hasAvailableModel(catalog);
-    this.modelGroups = modelGroups(
+    const groups = modelGroups(
       catalog,
       context.hostProviders,
       context.restrictions ?? NO_RESTRICTIONS,
       keptModel(this.#writtenModel, catalog, context.hostProviders),
     );
+    // No catalog lists the model of a paired Worker, and nothing is wrong with it: it can be chosen
+    // again after another was.
+    this.modelGroups =
+      this.#writtenWorker === undefined
+        ? groups
+        : groups.map((group) => ({
+            ...group,
+            choices: group.choices.map((choice) =>
+              choice.value === this.#writtenModel ? { ...choice, unavailable: undefined } : choice,
+            ),
+          }));
     if (definition === null) {
       // A fresh agent must make an explicit model choice. A copied scripted agent keeps the
       // established fallback below, because its source already supplies the rest of a definition.
@@ -819,9 +838,17 @@ export class AgentEditorState {
     return parseGuardrails(this.guardrails);
   }
 
-  /** Whether the catalog holds any model at all. */
+  /**
+   * Whether the chosen model runs on the paired Worker the file names (COR-3670). No catalog lists
+   * it, and it needs no provider connected here.
+   */
+  get onWorker(): boolean {
+    return !this.codex && this.#writtenWorker !== undefined && this.model === this.#writtenModel;
+  }
+
+  /** Whether the agent has a model to run on: any model in the catalog, or its paired Worker's. */
   get hasModels(): boolean {
-    return this.#catalogHasModels;
+    return this.#catalogHasModels || this.onWorker;
   }
 
   /** The model the form has chosen, written `<provider>/<model>`, or `''` while it has none. */
@@ -1026,10 +1053,12 @@ export class AgentEditorState {
     const offered = this.toolChoices.map((tool) => tool.name);
     const chosen = offered.filter((tool) => this.tools.includes(tool));
     const approvals = this.#approvalsFor(chosen);
+    const model = this.model === this.#writtenModelOption ? this.#writtenModel : this.model;
     return {
       ...(name === '' ? {} : { name }),
       description: this.description.trim() === '' ? null : this.description,
-      model: this.model === this.#writtenModelOption ? this.#writtenModel : this.model,
+      model,
+      ...workerOf({ model: this.#writtenModel, worker: this.#writtenWorker }, model),
       ...(this.models === null ? {} : { models: this.models }),
       ...this.#effortInput(),
       tools: chosen,

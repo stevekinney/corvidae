@@ -704,6 +704,26 @@ describe('an agent on a model of a provider whose key is not saved (COR-2143)', 
 
     expect(listing()).toMatchObject({ state: 'ready' });
   });
+
+  test('says only that the model could not be set up for an error nobody wrote for a page', async () => {
+    const home = await prepareHome({
+      secrets: { 'openai-api-key': KEY },
+      agents: { 'unlucky.md': '---\nname: Unlucky\nmodel: openai/gpt-4.1\n---\nHelp.\n' },
+    });
+    const host = await startAt(home, {
+      resolveProviderGenerate: () => {
+        throw new Error(`bad client for ${KEY} in ${home}`);
+      },
+    });
+    const listing = host.bureau.agents.list().find((entry) => entry.id === 'unlucky');
+
+    expect(listing?.problem).toEqual({
+      code: 'unknown-model',
+      message: 'The model "openai/gpt-4.1" could not be set up.',
+    });
+    expect(JSON.stringify(listing)).not.toContain(KEY);
+    expect(JSON.stringify(listing)).not.toContain(home);
+  });
 });
 
 describe('connecting a provider', () => {

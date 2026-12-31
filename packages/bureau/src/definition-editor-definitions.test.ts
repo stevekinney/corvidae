@@ -1,6 +1,7 @@
 /**
  * COR-3421 — who last edited a hook, an agent and a workflow, one row for each write path.
  */
+import { sha256HexSync } from '@lostgradient/cryptography';
 import { definePlugin } from '@lostgradient/interborough-plugin';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -389,7 +390,10 @@ describe('each write path of a file agent', () => {
     await world.bureau.agents.create(
       'researcher',
       { ...agentDefinition(), references: ['style.md'] },
-      { savedBy: ALICE },
+      {
+        savedBy: ALICE,
+        expectedReferences: [{ path: 'style.md', digest: sha256HexSync('Be brief.\n') }],
+      },
     );
     expect(await editorOf(world)).toEqual(person(ALICE));
     world.agentSource.setSibling('style.md', 'Be long.\n');

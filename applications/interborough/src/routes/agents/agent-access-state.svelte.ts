@@ -38,6 +38,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import {
   guardrailEntriesFor,
   guardrailEntryId,
+  workerOf,
   type AgentCatalog,
   type AgentDefinitionInput,
   type AgentDetail,
@@ -615,6 +616,7 @@ export class AgentAccessState {
       name: file.name,
       description: file.description,
       model: file.model,
+      ...workerOf(file, file.model),
       ...(file.models === null ? {} : { models: file.models }),
       tools: this.tools,
       card: file.card,
