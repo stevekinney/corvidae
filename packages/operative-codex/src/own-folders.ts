@@ -1,5 +1,5 @@
-import { readdir, realpath, stat } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { readdir, readlink, realpath, stat } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 
 /**
  * The folders a host keeps its own files in, such as its home and the folders it loads plugins and
@@ -28,9 +28,12 @@ function isMissing(error: unknown): boolean {
   return code === 'ENOENT' || code === 'ELOOP' || code === 'ENOTDIR';
 }
 
-/** A name as a disk that ignores case and composition compares it. */
+/**
+ * A name as a disk that ignores case and composition compares it. The capitals of both cases, so
+ * that `ß` and `ss`, and the two small forms of `Σ`, are one.
+ */
 function folded(name: string): string {
-  return name.normalize('NFKC').toLowerCase();
+  return name.normalize('NFKC').toLowerCase().toUpperCase().normalize('NFKC');
 }
 
 async function identityOf(path: string): Promise<string> {
@@ -38,8 +41,27 @@ async function identityOf(path: string): Promise<string> {
   return `${dev}:${ino}`;
 }
 
+/** How many links in a row are followed before they count as leading nowhere, as a disk does it. */
+const MAXIMUM_LINKS = 40;
+
+/** Where the link at `path` leads, or `undefined` when there is no link. */
+async function targetOf(path: string): Promise<string | undefined> {
+  let target: string;
+  try {
+    target = await readlink(path);
+  } catch (error) {
+    const notALink = error instanceof Error && Reflect.get(error, 'code') === 'EINVAL';
+    if (notALink || isMissing(error)) return undefined;
+    throw error;
+  }
+  // A `..` in it stays, because it is meant from the folder a link before it leads to.
+  return isAbsolute(target) ? target : `${await realpath(dirname(path))}/${target}`;
+}
+
+/** The place of `path`. A link to something that does not exist leads to the place that will have. */
 async function placeOf(path: string): Promise<Place> {
   let existing = path;
+  let links = 0;
   const missing: string[] = [];
   for (;;) {
     try {
@@ -48,6 +70,12 @@ async function placeOf(path: string): Promise<Place> {
     } catch (error) {
       const name = basename(existing);
       if (!isMissing(error) || existing === dirname(existing) || name === '..') throw error;
+      const target = links < MAXIMUM_LINKS ? await targetOf(existing) : undefined;
+      if (target !== undefined) {
+        links += 1;
+        existing = target;
+        continue;
+      }
       if (name !== '.') missing.unshift(folded(name));
       existing = dirname(existing);
     }
@@ -70,7 +98,7 @@ function isWithin(inner: Place, outer: Place): boolean {
   );
 }
 
-/** `folder` and what the links directly inside it lead to. A link to nothing is left out. */
+/** `folder` and the links directly inside it, whether or not what they lead to exists. */
 async function withLinked(folder: string): Promise<string[]> {
   let entries;
   try {
@@ -79,23 +107,14 @@ async function withLinked(folder: string): Promise<string[]> {
     if (isMissing(error)) return [folder];
     throw error;
   }
-  const linked = await Promise.all(
-    entries
-      .filter((entry) => entry.isSymbolicLink())
-      .map((entry) =>
-        realpath(join(folder, entry.name)).catch((error: unknown) => {
-          if (isMissing(error)) return undefined;
-          throw error;
-        }),
-      ),
-  );
-  return [folder, ...linked.filter((path) => path !== undefined)];
+  const links = entries.filter((entry) => entry.isSymbolicLink());
+  return [folder, ...links.map((entry) => join(folder, entry.name))];
 }
 
 /**
  * The host's own folders, as `folders` lists them each time one of the questions is asked. What a
  * link directly inside one leads to counts as well, because a host loads a linked plugin or skill
- * as it does any other.
+ * as it does any other, and it counts before it exists.
  */
 export function createOwnFolders(folders: () => Promise<readonly string[]>): OwnFolders {
   async function places(): Promise<Place[]> {

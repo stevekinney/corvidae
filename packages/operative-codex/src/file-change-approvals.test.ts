@@ -556,10 +556,18 @@ describe("the host's own folders", () => {
         files(['notes.md', 'home/agents/notes.md']),
       ]) {
         const { question } = await change(preview, { remember: true });
-        expect(question).toMatchObject({ action: 'file-change', insideFolder: true });
+        expect(question).toMatchObject({
+          action: 'file-change',
+          insideFolder: true,
+          hostFolder: true,
+        });
         expect(question?.rememberScope).toBeUndefined();
       }
       expect(await change(files('home/agents/new.md'))).toMatchObject(askedAbout);
+      // Any other file it asks about is not one of the host's.
+      const { question } = await change(files('.git/config'));
+      expect(question).toMatchObject({ insideFolder: true });
+      expect(question?.hostFolder).toBeUndefined();
     });
 
     test(`${approvals}: an agent that works in one is asked about every change`, async () => {
@@ -597,6 +605,76 @@ describe("the host's own folders", () => {
     await symlink(join(directory, 'home'), own);
     expect(await change(files('home/agents/new.md'))).toMatchObject(askedAbout);
     expect(await change(files('beside.md'))).toMatchObject(unasked);
+  });
+
+  test('a change that makes the missing folder a link leads to is asked about', async () => {
+    const directory = join(root, 'builds-a-plugin');
+    await mkdir(join(directory, 'dist'), { recursive: true });
+    const { own, change } = await besideOwn('linking-home', directory);
+    await symlink(join(directory, 'dist'), join(own, 'mine'));
+    expect(await change(files('dist/plugin.ts'))).toMatchObject(askedAbout);
+    await rm(join(directory, 'dist'), { recursive: true });
+    for (const _again of [1, 2]) {
+      const { question } = await change(files('dist/plugin.ts'), { remember: true });
+      expect(question).toMatchObject({ action: 'file-change', hostFolder: true });
+      expect(question?.rememberScope).toBeUndefined();
+    }
+    expect(await change(files('source.ts'))).toMatchObject(unasked);
+  });
+
+  describe('a command in, around or beside one', () => {
+    const run = (change: ReturnType<typeof host>, more: Partial<CommandRequest> = {}) =>
+      change(undefined, { command: { command: 'sh build.sh', ...more }, remember: true });
+    const offered = { rememberScope: { kind: 'command' } };
+
+    for (const [where, directoryOf, cwdOf] of [
+      ['in one', (own: string) => join(own, 'agents'), undefined],
+      ['around one', () => root, undefined],
+      ['that runs in one', () => folder, (own: string) => join(own, 'agents')],
+      ['whose agent works around one', () => root, () => folder],
+    ] as const) {
+      test(`${where} is asked about each time, and says why`, async () => {
+        const name = `commands-${where.replaceAll(' ', '-')}`;
+        const { own, change } = await besideOwn(name, directoryOf(join(root, name)));
+        for (const _again of [1, 2]) {
+          const { question } = await run(change, { cwd: cwdOf?.(own) ?? directoryOf(own) });
+          expect(question).toMatchObject({ action: 'command', hostFolder: true });
+          expect(question?.rememberScope).toBeUndefined();
+        }
+      });
+    }
+
+    test('beside one is offered for the rest of the chat, until a link in one leads there', async () => {
+      const directory = join(root, 'commands-beside');
+      await mkdir(directory);
+      const { own, change } = await besideOwn('commands-beside-home', directory);
+      const { question } = await run(change, { cwd: directory });
+      expect(question).toMatchObject(offered);
+      expect(question?.hostFolder).toBeUndefined();
+      expect(await run(change, { cwd: directory })).toMatchObject(unasked);
+      await symlink(join(directory, 'dist'), join(own, 'mine'));
+      const asked = await run(change, { cwd: directory });
+      expect(asked.question).toMatchObject({ hostFolder: true });
+      expect(asked.question?.rememberScope).toBeUndefined();
+    });
+
+    test('is asked about each time while the folders cannot be read', async () => {
+      let readable = true;
+      const change = host({
+        ownFolders: createOwnFolders(async () => {
+          if (!readable) throw new Error('The list cannot be read.');
+          return [];
+        }),
+      });
+      await run(change);
+      expect(await run(change)).toMatchObject(unasked);
+      readable = false;
+      const { question } = await run(change);
+      expect(question).toMatchObject({ action: 'command' });
+      expect(question?.rememberScope).toBeUndefined();
+      // Nobody knows whose folder it is, so the question doesn't say.
+      expect(question?.hostFolder).toBeUndefined();
+    });
   });
 
   test('every change is asked about while the folders cannot be read', async () => {
@@ -657,6 +735,18 @@ describe('a command allowed for the rest of the chat', () => {
     expect(await run(host())).toMatchObject({ question: { rememberScope: offered } });
     // It says nothing about file changes.
     expect(await change(files('../outside/new.md'))).toMatchObject(askedAbout);
+  });
+
+  test('covers the reason it was asked with, and no other', async () => {
+    const change = host();
+    const cache = { command: { reason: 'Read the cache.' } };
+    await run(change, { ...cache, remember: true });
+    expect(await run(change, cache)).toMatchObject(unasked);
+    for (const reason of ['Run without the sandbox.', '', null]) {
+      expect(await run(change, { command: { reason } })).toMatchObject({
+        question: { rememberScope: offered },
+      });
+    }
   });
 
   test('ends when the folder leads somewhere else', async () => {

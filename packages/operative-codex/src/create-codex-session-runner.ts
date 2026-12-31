@@ -56,9 +56,10 @@ export interface CodexSessionRunnerOptions {
   readonly approvals?: 'commands-and-file-changes' | 'commands-only';
   /**
    * The folders the host keeps its own files in. A change that lands in one is asked about each
-   * time, whoever began the run and whatever was allowed for the rest of the chat.
+   * time, whoever began the run and whatever was allowed for the rest of the chat, and so is a
+   * command when `directory` or the folder it runs in is, contains or lies inside one.
    */
-  readonly ownFolders?: Pick<OwnFolders, 'holds'>;
+  readonly ownFolders?: OwnFolders;
   /**
    * What a person allowed for the rest of a chat: file changes inside the folder, or a command. The
    * host keeps it, and Codex is told to accept one request at a time, so that
@@ -151,9 +152,27 @@ async function rememberingChat(
 type CommandRequest = Parameters<NonNullable<CodexApprovalHandlers['commandExecution']>>[0];
 
 /**
+ * Whether a command in one of `folders` can write to a folder of the host's own, or `undefined`
+ * when nobody can tell.
+ */
+async function reachesOwnFolder(
+  ownFolders: Pick<OwnFolders, 'overlaps'> | undefined,
+  folders: ReadonlySet<string>,
+): Promise<boolean | undefined> {
+  if (ownFolders === undefined) return false;
+  try {
+    const found = await Promise.all([...folders].map((folder) => ownFolders.overlaps(folder)));
+    return found.includes(true);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * The key a remembered command is kept under: the chat, the exact command, the folder it runs in
  * and how it runs. Codex gives a reason when a command asks for more than its sandbox, so an answer
- * without one does not cover it. `undefined` for a request nobody can allow for the rest of a chat.
+ * covers only the reason it was asked with. `undefined` for a request nobody can allow for the rest
+ * of a chat.
  */
 async function rememberingCommand(
   input: ExternalTurnInput,
@@ -171,7 +190,7 @@ async function rememberingCommand(
       folder,
       environmentId,
       approvalId == null,
-      reason == null,
+      reason ?? null,
     ]);
   } catch {
     return undefined;
@@ -209,7 +228,7 @@ function approvalsFor(
     }
     if (decision.outcome === 'closed') return 'cancel';
     if (decision.remember === true && remembered !== undefined) rememberedAnswers.add(remembered);
-    // Never for the session: Codex would keep that answer for runs that may not use it.
+    // For this request alone. The host keeps an answer for the chat and asks before each use of it.
     return 'accept';
   }
 
@@ -217,8 +236,13 @@ function approvalsFor(
     resolved: (id) => afterReview(String(id)),
     async commandExecution(request, { requestId }) {
       const program = request.proposedExecpolicyAmendment?.[0];
+      // The sandbox lets a command write to the agent's folder, wherever in it the command runs.
+      const inOwn = await reachesOwnFolder(
+        ownFolders,
+        new Set([directory, request.cwd ?? directory]),
+      );
       const remembered =
-        program === undefined || program === ''
+        inOwn !== false || program === undefined || program === ''
           ? undefined
           : await rememberingCommand(input, directory, request);
       if (remembered !== undefined && rememberedAnswers.has(remembered)) return 'accept';
@@ -232,6 +256,7 @@ function approvalsFor(
             remembered === undefined || program === undefined
               ? undefined
               : { kind: 'command', program },
+          hostFolder: inOwn === true ? true : undefined,
           command: request.command ?? undefined,
           cwd: request.cwd ?? undefined,
           reason: request.reason ?? undefined,
@@ -262,6 +287,7 @@ function approvalsFor(
           changes: shown?.changes,
           fileCount: shown?.fileCount,
           insideFolder: scope === 'unknown' ? undefined : true,
+          hostFolder: scope === 'own' ? true : undefined,
           grantRoot: request.grantRoot ?? undefined,
           reason: request.reason ?? undefined,
           prompt: 'Codex asks to change files',

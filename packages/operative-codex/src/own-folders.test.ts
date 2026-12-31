@@ -87,6 +87,79 @@ describe('holds', () => {
     expect(await folders.holds(join(after, 'new.md'))).toBe(true);
   });
 
+  describe('what a link leads to that does not exist yet', () => {
+    /** A project whose folder `dist` is missing, and a folder of the host's own with `links` in it. */
+    async function linkedTo(name: string, target: (project: string) => string) {
+      const project = join(root, `project-${name}`);
+      const plugins = join(root, `plugins-${name}`);
+      await mkdir(project);
+      await mkdir(plugins);
+      const link = join(plugins, 'mine');
+      await symlink(target(project), link);
+      return { project, plugins, link };
+    }
+    const targets: [name: string, target: (project: string) => string][] = [
+      ['absolute', (project) => join(project, 'dist')],
+      ['relative', () => '../project-relative/dist'],
+      ['trailing', (project) => `${join(project, 'dist')}/`],
+      ['deeper', (project) => join(project, 'dist', 'plugins', 'one')],
+    ];
+    test.each(targets)('%s', async (name, target) => {
+      const { project, plugins, link } = await linkedTo(name, target);
+      const below = name === 'deeper' ? ['dist', 'plugins', 'one'] : ['dist'];
+      for (const folders of [own(plugins), own(link)]) {
+        expect(await folders.holds(join(project, ...below, 'plugin.ts'))).toBe(true);
+        expect(await folders.holds(join(project, 'notes.md'))).toBe(false);
+        expect(await folders.overlaps(project)).toBe(true);
+        expect(await folders.overlaps(join(root, 'project'))).toBe(false);
+      }
+      // It is still one of them once the folder is there.
+      await mkdir(join(project, ...below), { recursive: true });
+      expect(await own(plugins).holds(join(project, ...below, 'plugin.ts'))).toBe(true);
+    });
+
+    test('through a second link', async () => {
+      const { project, plugins } = await linkedTo('twice', (folder) => join(folder, 'current'));
+      await symlink('dist', join(project, 'current'));
+      expect(await own(plugins).holds(join(project, 'dist', 'plugin.ts'))).toBe(true);
+      expect(await own(plugins).holds(join(project, 'notes.md'))).toBe(false);
+    });
+  });
+
+  test('a link that leads back to itself holds nothing but its own place', async () => {
+    const loops = join(root, 'loops');
+    await mkdir(loops);
+    await symlink(join(loops, 'second'), join(loops, 'first'));
+    await symlink(join(loops, 'first'), join(loops, 'second'));
+    for (const folders of [own(loops), own(join(loops, 'first'))]) {
+      expect(await folders.holds(join(loops, 'first', 'new.md'))).toBe(true);
+      expect(await folders.holds(join(root, 'project', 'new.md'))).toBe(false);
+    }
+  });
+
+  test('a folder that does not exist yet, in the spellings a disk takes for one name', async () => {
+    const project = join(root, 'project');
+    for (const [listed, ...spellings] of [
+      ['Stra\u{df}e', 'STRASSE', 'strasse', 'STRA\u{1e9e}E'],
+      [
+        '\u{39f}\u{394}\u{39f}\u{3a3}',
+        '\u{3bf}\u{3b4}\u{3bf}\u{3c2}',
+        '\u{3bf}\u{3b4}\u{3bf}\u{3c3}',
+      ],
+      ['Caf\u{e9}', 'CAFE\u{301}'],
+    ] as const) {
+      for (const spelling of spellings) {
+        expect(await own(join(project, listed)).holds(join(project, spelling, 'new.md'))).toBe(
+          true,
+        );
+        expect(await own(join(project, spelling)).holds(join(project, listed, 'new.md'))).toBe(
+          true,
+        );
+      }
+    }
+    expect(await own(join(project, 'Strase')).holds(join(project, 'STRASSE', 'a.md'))).toBe(false);
+  });
+
   test('rejects when the folders cannot be read', async () => {
     const unknown = createOwnFolders(async () => {
       throw new Error('The list cannot be read.');

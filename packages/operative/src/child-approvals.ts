@@ -49,6 +49,11 @@ export interface ChildApprovalRequest {
    * that isn't known, so a reader never names `cwd` as the place of the files without it.
    */
   readonly insideFolder?: true | undefined;
+  /**
+   * Whether the host asks about this each time because it changes a folder the host keeps its own
+   * files in, or is a command that can. Left out when that isn't known.
+   */
+  readonly hostFolder?: true | undefined;
   /** A folder the child also asks to write to from now on, when it asks for one. */
   readonly grantRoot?: string | undefined;
   /** Why the child asks, in its own words, when it says. */

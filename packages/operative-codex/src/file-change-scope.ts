@@ -34,9 +34,10 @@ async function realPathOf(path: string): Promise<string | undefined> {
 /**
  * What is known about where a change lands: `free` when every file is inside the agent's folder and
  * the change needs no question for that, `inside` when every file is inside it and one of them is
- * asked about, `unknown` for any other change.
+ * asked about, `own` when one of those is in a folder of the host's own, `unknown` for any other
+ * change.
  */
-export type FileChangeScope = 'free' | 'inside' | 'unknown';
+export type FileChangeScope = 'free' | 'inside' | 'own' | 'unknown';
 
 /**
  * Where the absolute `path` ends, seen from `root`, a real path. It follows the path part by part,
@@ -67,10 +68,10 @@ async function scopeOfPath(
   }
   const prefix = root === '/' ? root : `${root}/`;
   if (!real.startsWith(prefix)) return 'unknown';
+  if (await isOwn(real)) return 'own';
   if ([...(below ?? []), ...real.slice(prefix.length).split('/')].some(isProtected)) {
     return 'inside';
   }
-  if (await isOwn(real)) return 'inside';
   if (missing) return 'free';
   // The content of a file with a second hard link is also a file somewhere else.
   const { nlink } = await stat(real);
@@ -109,7 +110,7 @@ export async function fileChangeScope(
         for (const spelling of new Set([absolute, resolve(absolute)])) {
           const found = await scopeOfPath(root, spelling, isOwn);
           if (found === 'unknown') return found;
-          if (found === 'inside') scope = found;
+          if (found === 'own' || (found === 'inside' && scope === 'free')) scope = found;
         }
       }
     }
