@@ -86,6 +86,30 @@ describe.skipIf(database === null)('PostgresStorage when its connection drops', 
     await storage[Symbol.asyncDispose]();
   });
 
+  it('leaves a transaction past its timeout its own error, and writes the next', async () => {
+    const url = new URL(live().url);
+    url.searchParams.set('options', '-c transaction_timeout=300ms');
+    const { storage, table } = open(url.href);
+    const before = encode('before');
+    await storage.put('held', before);
+    await withAdministrator(async (client) => {
+      await client.query('BEGIN');
+      await client.query(`SELECT 1 FROM ${table} WHERE key = 'held' FOR UPDATE`);
+      const refused = await storage
+        .conditionalBatch(
+          [{ key: 'held', expectedValue: before }],
+          [{ type: 'put', key: 'held', value: encode('after') }],
+        )
+        .catch((error: unknown) => error);
+      expect(refused).toHaveProperty('code', '25P04');
+      await client.query('ROLLBACK');
+    });
+    // The server closed that connection, and the pool must not hand it out again.
+    await storage.put('held', encode('next'));
+    expect(await storage.get('held')).toEqual(encode('next'));
+    await storage[Symbol.asyncDispose]();
+  });
+
   it('goes on after its idle connection was closed by the server', async () => {
     const { storage, table } = open();
     await storage.put('a', encode('1'));

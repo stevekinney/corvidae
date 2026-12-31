@@ -55,7 +55,7 @@ An operation that has no connection to the server, or loses it, rejects with an 
 | --- | --- |
 | A connection exception: `08000`, `08001`, `08003`, `08004`, `08006`, `08007` | A mistake in the statement, such as `42P01`, or a constraint, such as `23505` |
 | A connection the server ended, or a server that isn't ready: `57P01`, `57P02`, `57P03`, `57P05` | A transaction abort, `40001` or `40P01`, which `conditionalBatch` tries again itself a limited number of times |
-| No connection left: `53300` | A wrong database name or sign-in, such as `3D000` or `28P01` |
+| No connection left: `53300` | A wrong database name or sign-in, such as `3D000` or `28P01`, or a transaction past your `transaction_timeout`, `25P04` |
 | A socket that failed, such as `ECONNREFUSED`, `ECONNRESET` or `ENOTFOUND`, or that `pg` reports as closed or timed out | A storage used after it was disposed, or an injected pool its owner ended |
 
 A read can be made again. A write may have landed before its answer was lost, so make it safe to repeat: use `conditionalBatch` with the value you expect, and read what is stored before you write it again.

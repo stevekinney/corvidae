@@ -19,7 +19,10 @@ class StorageUnavailableError extends Error {
  * The codes of a connection that was refused or lost: PostgreSQL's connection exceptions (08), a
  * backend ended by the server or a server not ready for one (57P), no connection left (53300), and
  * the socket's own. `08P01`, a protocol violation, and `57P04`, a dropped database, are mistakes
- * that another connection would not mend.
+ * that another connection would not mend. `25P04`, a transaction that ran past
+ * `transaction_timeout`, keeps its own code too: the limit is the operator's, and a write can have
+ * landed. The server stops that timer just before it records the commit, and a timer that ran out
+ * a moment earlier is acted on just after it.
  */
 const LOST_CONNECTION_CODES: ReadonlySet<string> = new Set([
   '08000',

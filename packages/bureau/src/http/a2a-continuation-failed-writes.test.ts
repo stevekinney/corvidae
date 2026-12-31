@@ -154,7 +154,8 @@ describe('a run that launched before the store refused to record its start', () 
     expect(statesOf(read).filter((state) => state !== WORKING)).toEqual([COMPLETED]);
   });
 
-  it('fails the task once when it fails before its start is recorded', async () => {
+  /** A task whose next run has failed, with the store still refusing to say that it started. */
+  async function failedUndecided() {
     const store = stoppingStore();
     const reports = chargesThenReports([]);
     let turns = 0;
@@ -177,6 +178,15 @@ describe('a run that launched before the store refused to record its start', () 
       },
       { message: 'the next run to fail' },
     );
+    // Its end is not the task's until it is known to have begun.
+    await quietFor(50);
+    expect(await stateOf(served, id)).toBe(WORKING);
+    expect(statesOf(read)).not.toContain(FAILED);
+    return { store, served, id, contextId, read, turns: () => turns };
+  }
+
+  it('fails the task once when it fails before its start is recorded', async () => {
+    const { store, served, id, contextId, read, turns } = await failedUndecided();
 
     store.refuse(() => false);
     await served.bureau.maintain();
@@ -184,8 +194,18 @@ describe('a run that launched before the store refused to record its start', () 
     await waitUntil(() => statesOf(read).includes(FAILED), { message: 'the end to be read' });
     expect(statesOf(read).filter((state) => state !== WORKING)).toEqual([FAILED]);
     expect(await runsOf(served, contextId)).toHaveLength(2);
-    expect(turns).toBe(2);
+    expect(turns()).toBe(2);
     expect(served.world.charges).toHaveLength(1);
+  });
+
+  it('is canceled by its caller when it fails before its start is recorded', async () => {
+    const { store, served, id, turns } = await failedUndecided();
+    const canceled = await served.rpc('CancelTask', { id });
+    expect(canceled.result.status.state).toBe(CANCELED);
+    store.refuse(() => false);
+    await served.bureau.maintain();
+    expect(await stateOf(served, id)).toBe(CANCELED);
+    expect(turns()).toBe(2);
   });
 
   it('is stopped when the caller cancels the task meanwhile', async () => {

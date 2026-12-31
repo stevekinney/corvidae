@@ -4,11 +4,13 @@ import { describe, expect, it } from 'bun:test';
 
 import { createMemoryAssetStorage } from '../assets/storage';
 import { BureauError } from '../bureau-errors.ts';
+import { RunCreationReceiptUnrecordedError } from '../command-ledger';
 import { createBureau } from '../create-bureau.ts';
 import { cleanups } from './expired-reviews.test-support.ts';
 import {
   LOSSES,
   type LosingStore,
+  recordsTheReceipt,
   START_WRITES,
   startWrite,
   type StartWrite,
@@ -97,6 +99,27 @@ export function describeLostStoreAtChatStart(
       const second = await send();
       expect(second.id).toBe(first.id);
       expect(calls()).toBe(0);
+    });
+
+    it.each([...LOSSES])('is not told when its receipt is %s once, and runs once', async (how) => {
+      const { store, send, calls } = await chat();
+      store.lose(how, recordsTheReceipt);
+      const task = await send();
+      expect(store.lost).toEqual([how]);
+      expect(await task.result()).toHaveProperty('content', 'Hi.');
+      const again = await send();
+      expect(again.id).toBe(task.id);
+      expect(calls()).toBe(1);
+    });
+
+    it('is told which run began when its receipt is lost twice, not that none did', async () => {
+      const { store, send, refusal } = await chat();
+      store.lose('refused', recordsTheReceipt);
+      store.lose('refused', recordsTheReceipt);
+      const error = await refusal();
+      expect(error).toBeInstanceOf(RunCreationReceiptUnrecordedError);
+      const again = await send();
+      expect(again.id).toBe((error as RunCreationReceiptUnrecordedError).runId);
     });
 
     // Who shapes the chat is written before the save that names the run, and marked after it.

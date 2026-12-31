@@ -105,6 +105,7 @@ const OWN: ReadonlyArray<readonly [string, Error]> = [
   ['28P01 wrong password', coded('28P01')],
   ['53100 disk full', coded('53100')],
   ['57014 statement canceled', coded('57014')],
+  ['25P04 transaction timeout', coded('25P04')],
   ['57P04 database dropped', coded('57P04')],
   ['08P01 protocol violation', coded('08P01')],
   ['a pool its owner ended', new Error('Cannot use a pool after calling end on the pool')],

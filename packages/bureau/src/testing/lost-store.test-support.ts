@@ -21,6 +21,7 @@ import {
   chargesThenReports,
   cleanups,
   COMPLETED,
+  FAILED,
   heldTask,
   openServed,
   readTask,
@@ -28,6 +29,7 @@ import {
   type Seen,
   type Served,
   settle,
+  statesOf,
   TASK_CONTINUATIONS_METADATA_KEY,
   textOf,
   WORKING,
@@ -41,8 +43,11 @@ type Picks = (written: string) => boolean;
 
 export interface LosingStore {
   readonly storage: Storage;
-  /** Loses the next write `picks` names, once. */
-  lose(how: Loss, picks: Picks): void;
+  /**
+   * Loses the next write `picks` names, once. Asked again before then, it loses another after that
+   * one. The writer hears of the loss once `heard` has resolved.
+   */
+  lose(how: Loss, picks: Picks, heard?: () => Promise<void>): void;
   /** From the next write `picks` names on, that one included, nothing is answered. */
   leave(picks: Picks): void;
   /** Answers again, once no connection is left that was lost and not yet noticed. */
@@ -74,18 +79,22 @@ const writtenBy = (operations: readonly BatchOperation[]): string =>
 
 function losing(target: Storage, connection: Connection): LosingStore {
   const lost: Loss[] = [];
-  let next: { readonly how: Loss | 'away'; readonly picks: Picks } | undefined;
+  const losses: Array<{
+    readonly how: Loss | 'away';
+    readonly picks: Picks;
+    readonly heard?: (() => Promise<void>) | undefined;
+  }> = [];
   let away = false;
   async function watched<T>(
     operations: readonly BatchOperation[],
     write: () => Promise<T>,
   ): Promise<T> {
     const first = operations[0]?.key;
-    const loss = next;
+    const loss = losses[0];
     if (loss === undefined || first === undefined || !loss.picks(writtenBy(operations))) {
       return write();
     }
-    next = undefined;
+    losses.shift();
     if (loss.how === 'away') {
       away = true;
       connection.leave();
@@ -98,6 +107,7 @@ function losing(target: Storage, connection: Connection): LosingStore {
       const put = operations.find((operation) => operation.type === 'put');
       const kept = put === undefined ? null : await target.get(put.key);
       lost.push(storageValuesEqual(kept, put?.value ?? null) ? 'landed' : 'refused');
+      await loss.heard?.();
       throw error;
     }
   }
@@ -127,11 +137,11 @@ function losing(target: Storage, connection: Connection): LosingStore {
     storage,
     lost,
     away: () => away,
-    lose(how, picks) {
-      next = { how, picks };
+    lose(how, picks, heard) {
+      losses.push({ how, picks, heard });
     },
     leave(picks) {
-      next = { how: 'away', picks };
+      losses.push({ how: 'away', picks });
     },
     async comeBack() {
       await connection.comeBack();
@@ -332,6 +342,14 @@ export function startWrite(
   };
 }
 
+/** The write that records which run a command started, once that run is durable. */
+export const recordsTheReceipt = (written: string): boolean =>
+  written.startsWith('command-ledger:v1:entry:') && written.includes('"state":"completed"');
+
+/** The retry of a start giving back the claim of the one before, which named no run. */
+const givesUpTheClaim = (written: string): boolean =>
+  written.startsWith('-command-ledger:v1:entry:');
+
 const namesTheNextRun = (written: string): boolean => written.includes('"state":"starting"');
 
 async function entriesUnder(storage: Storage, prefix: string): Promise<string[]> {
@@ -368,14 +386,18 @@ export function describeLostStoreAtTaskStart(
       bureauOptions: { onDiagnostic: () => undefined },
     });
     const held = await heldTask(served);
+    const read = await served.follow('SubscribeToTask', { id: held.id });
     const claimsBefore = await entriesUnder(store.storage, 'command-ledger:v1:entry:');
     prepare(store, held.id);
     await settle(served, held.review, 'approved');
-    await waitUntil(() => store.lost.length === 1, { message: 'the connection to drop' });
-    return { store, seen, served, claimsBefore, ...held };
+    await waitUntil(() => store.lost.length > 0, { message: 'the connection to drop' });
+    return { store, seen, served, claimsBefore, read, ...held };
   }
 
-  async function expectOneAnswer(task: Awaited<ReturnType<typeof approved>>): Promise<void> {
+  async function expectOneAnswer(
+    task: Awaited<ReturnType<typeof approved>>,
+    stream = task.read,
+  ): Promise<void> {
     const { served, store, contextId } = task;
     const read = await ended(served, task.id);
     expect(read.status.state).toBe(COMPLETED);
@@ -395,6 +417,11 @@ export function describeLostStoreAtTaskStart(
       'tool-result',
       'assistant',
     ]);
+    // Whoever follows the task is told of no end before its own.
+    await waitUntil(() => statesOf(stream).includes(COMPLETED), {
+      message: 'the end to be read',
+    });
+    expect(statesOf(stream).filter((state) => state !== WORKING)).toEqual([COMPLETED]);
   }
 
   describe(`an A2A task whose next run loses its store once, on ${name}`, () => {
@@ -409,7 +436,55 @@ export function describeLostStoreAtTaskStart(
           await expectOneAnswer(task);
         },
       );
+
+      const receipt = how === 'refused' ? 'its receipt is refused' : 'the answer to it is lost';
+      it(`ends with its answer when ${receipt}`, async () => {
+        const task = await approved((store) => store.lose(how, recordsTheReceipt));
+        expect(task.store.lost).toEqual([how]);
+        await expectOneAnswer(task);
+      });
+
+      it(`ends with its one answer when ${receipt} and that is heard after the run has ended`, async () => {
+        const over = Promise.withResolvers<void>();
+        const task = await approved((store) =>
+          store.lose(how, recordsTheReceipt, () => over.promise),
+        );
+        const { served } = task;
+        await waitUntil(
+          async () => {
+            const runs = await runsOf(served, task.contextId);
+            const last = await served.bureau.internals.taskRegistry.record(runs.at(-1)!);
+            return runs.length === 2 && last?.settled !== undefined;
+          },
+          { message: 'the next run to end' },
+        );
+        over.resolve();
+        await expectOneAnswer(task);
+      });
     }
+
+    it('fails, with no second run, when its receipt is lost twice', async () => {
+      const task = await approved((store) => {
+        store.lose('refused', recordsTheReceipt);
+        store.lose('refused', recordsTheReceipt);
+      });
+      const { served } = task;
+      expect((await ended(served, task.id)).status.state).toBe(FAILED);
+      for (let pass = 0; pass < 3; pass += 1) await served.bureau.maintain();
+      expect(await readTask(served, task.id)).toMatchObject({ status: { state: FAILED } });
+      expect(task.store.lost).toEqual(['refused', 'refused']);
+      expect(task.seen.length).toBeLessThan(2);
+      expect(served.world.charges).toHaveLength(1);
+    });
+
+    it('ends with its answer when the claim it gives up is lost too, before a run is named', async () => {
+      const task = await approved((store, id) => {
+        store.lose('landed', startWrite('claim', namesTheNextRun, id));
+        store.lose('refused', givesUpTheClaim);
+      });
+      await expectOneAnswer(task);
+      expect(task.store.lost).toHaveLength(2);
+    });
 
     it.each([...START_WRITES])(
       'makes no call while its store stays away from the %s write on, and goes on once it is back',
@@ -432,7 +507,8 @@ export function describeLostStoreAtTaskStart(
         expect(continuations).toMatchObject({ [task.id]: { state: named } });
         // Before anything looks at it again, the task has not ended for its caller either.
         expect(await readTask(served, task.id)).toMatchObject({ status: { state: WORKING } });
-        await expectOneAnswer(task);
+        // A stream that met the outage was closed with its error, so the caller follows again.
+        await expectOneAnswer(task, await served.follow('SubscribeToTask', { id: task.id }));
       },
     );
 
