@@ -62,13 +62,17 @@ describe('the room a speed dial is given', () => {
 });
 
 /**
- * A `left` dial on a screen 1000px wide: a 40px trigger with `left` px of room before it once the
- * offset and the edge are taken, a row 600px long and a 60px action.
+ * A `left` dial on a screen 1000 by 300px unless told otherwise: a 40px trigger with `left` px of
+ * room before it once the offset and the edge are taken, a list 600px long and a 60px action.
  */
-function sidewaysFit(left: number, held: 'left' | null) {
+function sidewaysFit(
+  left: number,
+  held: 'left' | null,
+  screen = { width: 1000, height: 300, top: 130 },
+) {
   Object.defineProperties(document.documentElement, {
-    clientWidth: { configurable: true, value: 1000 },
-    clientHeight: { configurable: true, value: 300 },
+    clientWidth: { configurable: true, value: screen.width },
+    clientHeight: { configurable: true, value: screen.height },
   });
   const panel = document.createElement('div');
   const action = document.createElement('div');
@@ -81,7 +85,7 @@ function sidewaysFit(left: number, held: 'left' | null) {
     offsetHeight: { get: () => (row() ? 40 : 600) },
   });
   const trigger = document.createElement('button');
-  trigger.getBoundingClientRect = () => new DOMRect(left + 12, 130, 40, 40);
+  trigger.getBoundingClientRect = () => new DOMRect(left + 12, screen.top, 40, 40);
   return fitSpeedDial({ panel, trigger, layer: null, requested: 'left', held, offset: 4 })
     .direction;
 }
@@ -92,9 +96,14 @@ describe('the side a sideways speed dial holds', () => {
     ['is chosen afresh while none is held', 400, null, 'right'],
     ['is kept while no other side shows twice as much of the list', 400, 'left', 'left'],
     ['is let go for one that shows at least twice as much', 250, 'left', 'right'],
-    ['is let go when it has no room for one action', 40, 'left', 'right'],
   ] as const)('%s', (_name, left, held, expected) => {
     expect(sidewaysFit(left, held)).toBe(expected);
+  });
+
+  // 50px before the trigger, 80px after it and 78px above or below: no side shows twice as much of
+  // the list as the held one, which has no room for its 60px action.
+  test('is let go when it has no room for one action', () => {
+    expect(sidewaysFit(50, 'left', { width: 194, height: 220, top: 90 })).toBe('right');
   });
 });
 

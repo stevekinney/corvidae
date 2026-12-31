@@ -149,16 +149,18 @@ export function fitSpeedDial(options: {
   offset: number;
 }): { direction: SpeedDialDirection; style: string } {
   const { panel, trigger, layer, requested, held, offset } = options;
-  const around = trigger.getBoundingClientRect();
-  const bounds = visibleBounds(layer);
   const spent = offset + EDGE;
-  const room: Record<SpeedDialDirection, number> = {
-    left: around.left - bounds.left - spent,
-    right: bounds.right - around.right - spent,
-    up: around.top - bounds.top - spent,
-    down: bounds.bottom - around.bottom - spent,
-  };
-  const { direction, floor } = measureUncapped(panel, () => {
+  const { direction, floor, room } = measureUncapped(panel, () => {
+    // Read with the list out of the layer's own box. In it, a long list gives a dialog scrollbars,
+    // which move the trigger, so the room would depend on the side chosen from it.
+    const around = trigger.getBoundingClientRect();
+    const bounds = visibleBounds(layer);
+    const room: Record<SpeedDialDirection, number> = {
+      left: around.left - bounds.left - spent,
+      right: bounds.right - around.right - spent,
+      up: around.top - bounds.top - spent,
+      down: bounds.bottom - around.bottom - spent,
+    };
     const sizeAs = (side: SpeedDialDirection) => {
       panel.setAttribute('data-cinder-direction', side);
       return { width: panel.offsetWidth, height: panel.offsetHeight };
@@ -177,7 +179,7 @@ export function fitSpeedDial(options: {
     if (held !== null && isRow(held) && room[held] >= floorOn(held)) {
       if (shown(side) < 2 * shown(held)) side = held;
     }
-    return { direction: side, floor: floorOn(side) };
+    return { direction: side, floor: floorOn(side), room };
   });
   // Never less than one action, where neither side holds that much.
   const cap = Math.max(room[direction], floor);

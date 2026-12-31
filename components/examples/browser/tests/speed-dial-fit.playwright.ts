@@ -615,6 +615,51 @@ test('right: at rest, a row with more shows something fading away', async ({ pag
   expect(bare).toEqual([]);
 });
 
+// Scrollbars that take room: the list brings them up, they move the trigger, and a room read with
+// the list in the dialog gives another side, without end. Headless browsers hide them unless told
+// not to, which is a browser's to decide, so this case launches its own.
+for (const direction of ['left', 'right'] as const) {
+  test(`${direction}: in a dialog that scrolls with real scrollbars, it opens and settles`, async ({
+    playwright,
+    browserName,
+    baseURL,
+  }) => {
+    const browser = await playwright[browserName].launch({
+      ignoreDefaultArgs: ['--hide-scrollbars'],
+    });
+    try {
+      const page = await browser.newPage({ baseURL: baseURL!, reducedMotion: 'reduce' });
+      await resizeAndSettle(page, { width: 320, height: 256 });
+      await load(page, { direction, count: 4, spot: 'middle', surface: 'dialog' });
+      // A page in that loop answers nothing, so it counts its own changes of the open list and
+      // takes the scrollbars away at the hundredth, which ends the loop for the check below.
+      await page.evaluate(() => {
+        const dialog = document.querySelector('dialog')!;
+        dialog.style.overflow = 'auto';
+        let last = '';
+        let changes = 0;
+        new MutationObserver(() => {
+          const list = dialog.ownerDocument.querySelector('.cinder-speed-dial__actions');
+          const now = `${list?.getAttribute('data-cinder-direction')} ${list?.getAttribute('style')}`;
+          if (now === last) return;
+          last = now;
+          changes += 1;
+          document.body.dataset['changes'] = String(changes);
+          if (changes === 100) dialog.style.overflow = 'hidden';
+        }).observe(document.body, {
+          subtree: true,
+          attributeFilter: ['data-cinder-direction', 'style'],
+        });
+      });
+      await open(page);
+      expect(await sidesOverFrames(page)).toHaveLength(1);
+      expect(Number(await page.locator('body').getAttribute('data-changes'))).toBeLessThan(100);
+    } finally {
+      await browser.close();
+    }
+  });
+}
+
 /** Which ends of the list are faded, by the side of the screen they are on. */
 const faded = (page: Page) =>
   page.evaluate((selector) => {
