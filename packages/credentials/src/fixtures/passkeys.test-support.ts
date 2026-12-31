@@ -372,6 +372,19 @@ export function describePasskeyContract(
       expect(await partOf(send(), 'status')).toBe(200);
     });
 
+    test("AC3: a character beside the cookie's name makes it another cookie", async () => {
+      const world = await start();
+      const { passkey } = await member(world);
+      const browser = world.browser();
+      const send = await browser.prepare.signIn(passkey);
+      const cookie = browser.jar.get(COOKIE.name)!;
+      browser.jar.delete(COOKIE.name);
+      browser.jar.set(`\u00a0${COOKIE.name}`, cookie);
+      expect(await partOf(send(), 'body')).toEqual({ error: 'expired' });
+      browser.jar.set(COOKIE.name, cookie);
+      expect(await partOf(send(), 'status')).toBe(200);
+    });
+
     test('AC3: two tabs of one browser each finish what they began', async () => {
       const world = await start();
       const { passkey } = await member(world);

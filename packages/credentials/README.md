@@ -183,7 +183,7 @@ const sessions = createSessions({
 
 ### The cookie
 
-The public origin alone decides it. For an `https:` origin it is `__Host-<name>` with `Path=/; HttpOnly; SameSite=Lax; Secure`. For an `http:` origin on `localhost`, `127.0.0.1` or `[::1]` it is `<name>` without `Secure`, because WebKit drops a `__Host-` cookie there. Any other origin throws. Browsers share `localhost` cookies across ports, so choose a name of your own. `originCookie(publicOrigin, name)` applies the same rule to any other cookie.
+The public origin alone decides it. For an `https:` origin it is `__Host-<name>` with `Path=/; HttpOnly; SameSite=Lax; Secure`. For an `http:` origin on `localhost`, `127.0.0.1` or `[::1]` it is `<name>` without `Secure`, because WebKit drops a `__Host-` cookie there. Any other origin throws. Browsers share `localhost` cookies across ports, so choose a name of your own. `originCookie(publicOrigin, name)` applies the same rule to any other cookie. In a request, only a space or a tab around a cookie is ignored; every other character belongs to its name or its value.
 
 The value is `<person>.<session id>.<secret>`: the person's id as base64url of its UTF-8, 16 random bytes and 32 random bytes, each as base64url. The stores keep only the SHA-256 of the secret, taken over its 43 ASCII characters and not over the 32 bytes they encode: the secret `A` repeated 43 times hashes to `0f007385b6f9d4b7eeb2748605afe1a984a0a3bfa3f014d09e2a784ce9e5cd1a`. A person's id is any non-empty, well-formed string of at most 256 bytes of UTF-8.
 

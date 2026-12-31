@@ -880,6 +880,20 @@ async function signedInSessionCookie(setup: ReturnType<typeof githubSetup>) {
   return response.headers.getSetCookie()[0].split(';')[0];
 }
 
+test("a character beside the session cookie's name makes it another cookie", async () => {
+  const setup = githubSetup();
+  const cookie = await signedInSessionCookie(setup);
+  const subject = async (header: string) => {
+    const session = await setup.service.currentSession(
+      new Request(githubOrigin, { headers: { cookie: header } }),
+    );
+    return session?.subjectId;
+  };
+  expect(await subject(`a=1;  \t${cookie} \t`)).toBe('account-4242');
+  expect(await subject(`\u00a0${cookie}`)).toBeUndefined();
+  expect(await subject(`\u00a0session=other; ${cookie}`)).toBe('account-4242');
+});
+
 const grantPrincipal = async () => ({ delegableScopes: ['read'], label: 'owner' });
 
 test('oauthIdentity gives each session the tenant that tenantFor returns for its account', async () => {
