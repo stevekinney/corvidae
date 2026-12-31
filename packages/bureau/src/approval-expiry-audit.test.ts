@@ -118,9 +118,17 @@ describe('an expiry whose session write keeps nothing', () => {
     });
     cleanups.push(() => world.dispose());
     const bureau = await world.open();
-    const { id: review } = await approvalOf(bureau, await startAsKey(bureau));
+    const { id: review, sessionId } = await approvalOf(bureau, await startAsKey(bureau));
+    const held = async () => {
+      const session = await bureau.internals.sessionStore!.load(sessionId);
+      return Object.keys(session!.metadata['pendingApprovalOverrides'] as object);
+    };
+    await waitUntil(async () => (await held()).includes(review), {
+      message: 'the session to hold the approval',
+    });
     world.runtime.moveTo(DAY + HOUR);
     expect(await expireReviews(bureau)).toBe(1);
+    expect(await held()).toEqual([review]);
     expect(await entriesOf(bureau, review)).toBe(1);
     const again = await world.open();
     await again.maintain();
