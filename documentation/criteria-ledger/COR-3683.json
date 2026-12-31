@@ -1,7 +1,7 @@
 {
   "issue": "COR-3683",
   "branch": "steve/cor-3683-repeated-start",
-  "checkedAt": "322e0ff4e036043450c60b838ccb342fd2eed5e7",
+  "checkedAt": "45528106f417eb398fe5de149e42c2fb1b7645f3",
   "briefVersion": "fb76f966c2c8",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "ended-run-crash-recovery.slow.test.ts kills a host by SIGKILL after the run's final commit and before the chat's save, and opens a second host while the first holds its save, on SQLite and PostgreSQL 18. 4 pass on a Sprite at 322e0ff4e0; with the change switched off the file fails, and in the killed-host SQLite case, the one whose output was kept, the repeat starts a run."
+      "evidence": "ended-run-crash-recovery.slow.test.ts kills a host by SIGKILL after the run's final commit and before the chat's save, opens a second host while the first holds its save, and lands the first host's approval before the second adds the rows, on SQLite and PostgreSQL 18. The approval case fails on both stores without its repair."
     },
     {
       "id": "AC3",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "The held-save tests assert the start stays pending until the release; the change adds no timer. 'answers as busy while the transcript cannot be read', 'admits a new message when the transcript is gone' (also passes without the change, as it should), and 'takes the rows from the transcript after a save that failed every time', in ag-ui-mount-ended-run.test.ts."
+      "evidence": "ag-ui-mount-ended-run.test.ts: the held-save tests stay pending until the release; 'answers as busy while the transcript cannot be read' (a storage read that fails); 'admits a new message when the transcript is gone'; four 'takes a transcript that ... for one that is gone' (not JSON, no conversation, a number, lacks a part); 'takes the rows from the transcript after a save that failed every time'; 'waits until the follow-up is settled, and answers it once when it is sent again'. No timer."
     }
   ]
 }
