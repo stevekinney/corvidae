@@ -56,6 +56,18 @@ export async function startRefundProxy(directory: string) {
   const ingressAbort = Promise.withResolvers<void>();
   let targets: readonly string[] = [];
   let hostScript = '';
+  // The browser answers for its documents: one that was left or closed can no longer name itself.
+  async function isStillLoaded(token: string) {
+    const frames = contexts.flatMap((context) => context.pages()).flatMap((page) => page.frames());
+    const tokens = await Promise.all(
+      frames.map((frame) =>
+        frame
+          .evaluate((property) => Reflect.get(window, property) as unknown, DOCUMENT_PROPERTY)
+          .catch(() => undefined),
+      ),
+    );
+    return tokens.includes(token);
+  }
   const proxy = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
@@ -71,11 +83,20 @@ export async function startRefundProxy(directory: string) {
       const path = new URL(request.url).pathname;
       const host = request.headers.get('x-refund-fixture-host');
       const ingressPhase = phase;
-      if (request.signal.aborted) ingressAbort.resolve();
-      else request.signal.addEventListener('abort', () => ingressAbort.resolve(), { once: true });
+      const sender = request.headers.get(DOCUMENT_HEADER);
+      let senderLoaded: Promise<boolean> | undefined;
+      // Asked as soon as the drop is seen, so a document that cancels its own read and then leaves
+      // is still asked while it is there.
+      const dropped = () => {
+        if (sender !== null) senderLoaded = isStillLoaded(sender);
+        ingressAbort.resolve();
+      };
+      if (request.signal.aborted) dropped();
+      else request.signal.addEventListener('abort', dropped, { once: true });
       const requestIdentity = request.headers.get('x-interborough-expected-identity');
       let procedure: string | undefined;
       let started: number | undefined;
+      let reading = false;
       const work = (async () => {
         const selection = request.headers.get('x-refund-fixture-host');
         if (selection !== '0' && selection !== '1')
@@ -92,9 +113,11 @@ export async function startRefundProxy(directory: string) {
           request.method === 'GET' || request.method === 'HEAD'
             ? undefined
             : await request.arrayBuffer();
+        const text = body && new TextDecoder().decode(body);
+        reading = classifyRequest(request.url, request.method, text) === 'read';
         let call: DecisionCall | undefined;
         if (body && (url.pathname.endsWith('/jsonrpc') || url.pathname.endsWith('/tool-calls'))) {
-          const payload = JSON.parse(new TextDecoder().decode(body)) as {
+          const payload = JSON.parse(text!) as {
             method?: string;
             name?: string;
             params?: Record<string, unknown>;
@@ -102,6 +125,8 @@ export async function startRefundProxy(directory: string) {
           };
           const name = payload.method ?? payload.name;
           procedure = name;
+          // A panel's tool call names its operation outside the JSON-RPC shape.
+          if (name !== undefined) reading = isReadOperation(name);
           if (
             name === 'bureau.reviews.resolve' ||
             name === 'bureau.reviews.get' ||
@@ -145,11 +170,9 @@ export async function startRefundProxy(directory: string) {
         }
         return response;
       })();
-      active.add(work);
-      void work.then(
-        () => active.delete(work),
-        (error) => {
-          active.delete(work);
+      const settled = work.then(
+        () => undefined,
+        async (error: unknown) => {
           const diagnostic = new Error(
             JSON.stringify({
               host,
@@ -183,9 +206,13 @@ export async function startRefundProxy(directory: string) {
                 (phase === 'waiting-for-claims' || phase === 'warning-decision')))
           )
             cancellations.push(diagnostic);
+          else if (aborted && reading && senderLoaded && !(await senderLoaded))
+            departed.push(diagnostic);
           else failures.push(diagnostic);
         },
       );
+      active.add(settled);
+      void settled.finally(() => active.delete(settled));
       return work;
     },
   });
