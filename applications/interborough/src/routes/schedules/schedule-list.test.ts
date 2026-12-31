@@ -469,9 +469,10 @@ describe('on a phone', () => {
 
   test('a schedule held for its chat says why, and that no run is coming', async () => {
     phoneViewport();
-    const { container } = open({
-      scheduleBlockers: { daily: { chat: 'chat-deleted', status: 'active' } },
-    });
+    const { container } = open(
+      '/schedules',
+      sampleWorld({ scheduleBlockers: { daily: { chat: 'chat-deleted', status: 'active' } } }),
+    );
     await waitFor(() => {
       const held = container.querySelector<HTMLElement>('[data-schedule="daily"]');
       const facts = [...(held?.querySelectorAll('.ib-schedule-fact') ?? [])].map((fact) =>
