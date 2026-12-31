@@ -91,7 +91,7 @@ const SCHEDULE_CHAT_HOLD_PREFIX = 'schedule-chat-hold:v1:';
 const HELD = new TextEncoder().encode('1');
 
 /** The key of the record that Bureau holds schedule `scheduleId` for its chat. */
-export function scheduleChatHoldKey(scheduleId: string): string {
+function scheduleChatHoldKey(scheduleId: string): string {
   return `${SCHEDULE_CHAT_HOLD_PREFIX}${encodeStorageKeyComponent(scheduleId)}`;
 }
 

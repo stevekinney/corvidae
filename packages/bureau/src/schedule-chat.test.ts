@@ -18,11 +18,7 @@ import type {
   WorkspaceMembershipOptions,
 } from './http/workspace-principal.ts';
 import type { ScheduleChatCause } from './schedule-chat.ts';
-import {
-  scheduleChatHoldKey,
-  ScheduleChatUnavailableError,
-  writesChatHold,
-} from './schedule-chat.ts';
+import { ScheduleChatUnavailableError, writesChatHold } from './schedule-chat.ts';
 import { cleanUp, cleanups, HOUR } from './testing/expired-reviews.test-support.ts';
 
 const CHAT = 'chat';
@@ -149,8 +145,8 @@ async function openHost(options: { workspace?: WorkspaceMembershipOptions } = {}
     engine: bureau.durableEngine()!,
     /** Whether the store holds the record that Bureau paused schedule `id` for its chat. */
     async isMarked(id: string): Promise<boolean> {
-      const record = await bureau.durableEngine()!.storage.get(scheduleChatHoldKey(id));
-      return record !== null;
+      const key = `schedule-chat-hold:v1:${encodeURIComponent(id)}`;
+      return (await bureau.durableEngine()!.storage.get(key)) !== null;
     },
     /** The input the engine holds for schedule `id`, as stored. */
     async storedInput(id: string): Promise<unknown> {

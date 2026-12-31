@@ -65,7 +65,11 @@ describe('the counts', () => {
   });
 
   test('count a schedule that missed runs and is held for its chat, and the chip keeps it', () => {
-    const held = scheduleRowOf(scheduleFixture('held', 'agentRun', { status: 'paused' }), {
+    const summary = {
+      ...scheduleFixture('held', 'agentRun', { status: 'paused' }),
+      overlap: 'skip' as const,
+    };
+    const held = scheduleRowOf(summary, {
       overlay: {
         agents: new Map([['held', 'assistant']]),
         inputs: undefined,
