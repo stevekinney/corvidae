@@ -922,16 +922,9 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         try {
           const saved = await dependencies.documentsSavedBy?.(id, savedBy);
           const read = saved && [...saved, { path, digest: hashAgentFileBytes(bytes) }];
-          const result = await replace(
-            id,
-            next,
-            expectedHash,
-            savedBy,
-            read,
-            () => {
-              confirmed = true;
-            },
-          );
+          const result = await replace(id, next, expectedHash, savedBy, read, () => {
+            confirmed = true;
+          });
           return { ...result, path };
         } catch (error) {
           if (!confirmed) {
