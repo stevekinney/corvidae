@@ -372,6 +372,14 @@ export function createSessionPersistence(dependencies: SessionPersistenceDepende
       const storedRunId = existingSession?.metadata['lastRunId'];
       const newerRunHoldsMarker =
         markerRunId !== undefined && typeof storedRunId === 'string' && storedRunId !== markerRunId;
+      // Another host can have written this run's end from its checkpoint, and an approval been
+      // answered there since: the rows it holds are newer than this save's, which only adds the
+      // ones it lacks. So are those of a session a newer run has taken.
+      const endStored =
+        newerRunHoldsMarker ||
+        (markerRunId !== undefined &&
+          storedRunId === markerRunId &&
+          existingSession?.metadata['lastRunStatus'] !== 'running');
       const mergedMetadata = mergeMetadata(nextSession.metadata, {
         ...(newerRunHoldsMarker ? withoutLastRunMarker(metadata) : metadata),
         ...guarded,
@@ -395,7 +403,7 @@ export function createSessionPersistence(dependencies: SessionPersistenceDepende
           ? appendConversationMessages(
               existingSession.conversationHistory,
               conversation.current,
-              baseConversationHistory,
+              endStored ? conversation.current : baseConversationHistory,
             )
           : conversation.current,
         metadata: mergedMetadata,

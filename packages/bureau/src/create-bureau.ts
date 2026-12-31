@@ -423,7 +423,11 @@ import {
   composeHooks,
   resumeHooks,
 } from './bureau-construction-support';
-import { createPendingApprovalPersistHook, NotifyingReviewIdSet } from './approval-state-records';
+import {
+  createPendingApprovalPersistHook,
+  isJsonObject,
+  NotifyingReviewIdSet,
+} from './approval-state-records';
 import { NO_RUN_TOOLS, runToolsField } from './run-request-context';
 import { validateAgentRunInput, createTasksRespondLedger } from './run-request-validation';
 import {
@@ -6586,18 +6590,26 @@ async function constructBureau<const D extends AgentDefinitions>(
   }
 
   /**
-   * A fire taken over from a host that stopped can end without running the step that asked: the
+   * A fire taken over from a host that stopped can end without running a step that asked: the
    * engine had the step's result, and this process never saw it. What its session still holds then
-   * is listed here, now that the checkpoint says the fire committed it.
+   * is listed here, now that the checkpoint says the fire committed it. An approval held here
+   * already, of another step, stays as it is.
    */
   async function restoreUnheldFireApprovals(runId: string): Promise<void> {
-    const prefix = `approval:${runId}:`;
-    for (const id of pendingApprovalOverrides.keys()) if (id.startsWith(prefix)) return;
     const task = await tasks.record(runId);
     const session =
       task === undefined ? undefined : await runtime.sessionStore?.load(task.contextId);
     if (session === undefined || !persistedApprovalRunIds(session.metadata).has(runId)) return;
-    await restoreEndedRunApprovals(session, runId);
+    const waiting = session.metadata['pendingApprovalOverrides'];
+    const unheld = Object.entries(isJsonObject(waiting) ? waiting : {}).filter(
+      ([id]) => id.startsWith(`approval:${runId}:`) && !pendingApprovalOverrides.has(id),
+    );
+    if (unheld.length === 0) return;
+    const metadata = {
+      ...session.metadata,
+      pendingApprovalOverrides: Object.fromEntries(unheld),
+    };
+    await restoreEndedRunApprovals({ ...session, metadata }, runId);
   }
 
   // COR-1482: how a fire's task ends, from the engine's own terminal event for its run, and which

@@ -7,7 +7,7 @@ import {
   type SessionSummary,
 } from '@lostgradient/operative';
 import type { RegistryAgnosticEngine } from '@lostgradient/weft';
-import { Conversation, createConversationHistory } from 'conversationalist';
+import { Conversation } from 'conversationalist';
 import { appendConversationMessages } from './provider-resolution.ts';
 import type { DiagnosticSink } from './bureau-types/options';
 import { BureauError } from './bureau-errors.ts';
@@ -45,8 +45,8 @@ interface EndedReviewStores {
 
 /**
  * The session a boot reads its approvals from. A run ends in the engine before its session says so,
- * and a host can stop between the two: the session still reads `running`, no recovery takes an
- * ended run up, and the approval it asked for is listed nowhere. The end is written here, so the
+ * and a host can stop between the two: the session still reads `running`, and no recovery takes an
+ * ended run up, so nothing but this read would list its approval. The end is written here, so the
  * boot restores the approval as any ended run's. One session that cannot be read is reported and
  * left as it was listed, and the others are still restored.
  */
@@ -109,7 +109,8 @@ async function recordEndOfReviewSession(
     runId,
     await checkpoints.loadSteps(runId, { strict: true }),
   );
-  const result = workflow.result as { finishReason?: unknown } | null | undefined;
+  const result = workflow.result as
+    { finishReason?: unknown; errorMessage?: unknown } | null | undefined;
   const finishReason = typeof result?.finishReason === 'string' ? result.finishReason : undefined;
   const lastRunStatus =
     finishReason === 'aborted'
@@ -130,10 +131,12 @@ async function recordEndOfReviewSession(
         const overrides = session.metadata['pendingApprovalOverrides'];
         return {
           ...session,
+          // With its own rows as the base, the transcript adds the rows the session lacks and leaves
+          // the ones it has.
           conversationHistory: appendConversationMessages(
             session.conversationHistory,
             conversationHistory,
-            createConversationHistory({ id: session.id }),
+            conversationHistory,
           ),
           metadata: {
             ...session.metadata,
@@ -144,6 +147,9 @@ async function recordEndOfReviewSession(
             ),
             lastRunStatus,
             ...(finishReason === undefined ? {} : { lastFinishReason: finishReason }),
+            ...(lastRunStatus === 'error' && typeof result?.errorMessage === 'string'
+              ? { lastError: result.errorMessage }
+              : {}),
           },
         };
       },
