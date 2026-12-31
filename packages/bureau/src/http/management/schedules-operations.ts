@@ -63,7 +63,7 @@ import type { BureauScope } from '../bureau-scopes.ts';
 import { hostPanelUriOfCall } from '../host-panel-operations.ts';
 import { type BureauOwnershipHost, ownerOfPrincipal } from '../owner-predicate.ts';
 import { type RunStarter, type SaysHowRunsBegin, starterOf } from '../../run-starter.ts';
-import type { BureauAgentVisibilityHost } from './deployment-operations.ts';
+import { agentNotFound, type BureauAgentVisibilityHost } from './deployment-operations.ts';
 import { mayAccessWorkflows } from './workflows-operations.ts';
 import {
   DEFAULT_PAGE_LIMIT,
@@ -306,7 +306,10 @@ function faultOf(error: unknown, scheduleId: string): never {
       data: { reason: 'occurrence-not-next' },
     } satisfies OperationFault;
   }
-  if (error instanceof UnknownScheduleAgentError) throw resourceNotFound('agent', error.agentName);
+  if (error instanceof UnknownScheduleAgentError) {
+    const fault = resourceNotFound('agent', error.agentName);
+    throw error.refusal === undefined ? fault : { ...fault, message: error.refusal };
+  }
   if (error instanceof UnknownScheduleWorkflowError) {
     throw resourceNotFound('workflow', error.workflowType);
   }
@@ -724,7 +727,7 @@ export const schedulesCreateOperation = defineOperation<
       !host.agentVisibility.mayName(principal, input.agentName) ||
       !host.schedules.hasAgent(input.agentName)
     ) {
-      throw resourceNotFound('agent', input.agentName);
+      throw await agentNotFound(host, principal, input.agentName);
     }
     assertKnownTimeZone(input.timeZone);
     try {
@@ -1253,7 +1256,7 @@ export const schedulesUpdateOperation = defineOperation<
       (!host.agentVisibility.mayName(principal, input.agentName) ||
         !host.schedules.hasAgent(input.agentName))
     ) {
-      throw resourceNotFound('agent', input.agentName);
+      throw await agentNotFound(host, principal, input.agentName);
     }
     try {
       const done = await host.schedules.update(

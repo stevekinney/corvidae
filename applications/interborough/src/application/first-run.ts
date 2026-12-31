@@ -78,8 +78,9 @@ export function homeChecklistShows(progress: FirstRunProgress, saidHello: boolea
  * checklist's steps read, so none offers an action that cannot work.
  *
  * A chat is with an agent Chat offers (a hidden agent is not). A scripted agent names no model
- * (`media` is `null`), so a chat with it works with no provider, as Assistant's does. Any other
- * agent needs a provider that can be called. With neither a provider nor an agent, the provider is
+ * (`media` is `null`), so a chat with it works with no provider, as Assistant's does, and one on a
+ * paired Worker uses that Worker's connection. Any other agent needs a provider that can be called
+ * ({@link agentNeedsProvider}). With neither a provider nor an agent, the provider is
  * the first step, as on the checklist.
  */
 export type ChatReadiness = 'ready' | 'needs-provider' | 'needs-agent';
@@ -88,17 +89,32 @@ export type ChatReadiness = 'ready' | 'needs-provider' | 'needs-agent';
 export interface ChatReadinessSignals {
   /** The providers `GET /host/providers` lists. */
   readonly providers: FirstRunSignals['providers'];
-  /** The agents `bureau.agents.list` lists: `media` is `null` for one that names no model. */
-  readonly agents: readonly {
-    readonly media: unknown;
+  /** The agents `bureau.agents.list` lists. */
+  readonly agents: readonly (AgentModelSource & {
     readonly visibility?: 'hidden' | undefined;
-  }[];
+  })[];
+}
+
+/** Where an agent's answers come from, as `bureau.agents.list` says it. */
+export interface AgentModelSource {
+  /** `null` for a scripted agent, which names no model. */
+  readonly media: unknown;
+  /** Set for an agent on a paired Worker, which is listed only while it is ready. */
+  readonly worker?: true | undefined;
+}
+
+/**
+ * Whether an agent can answer only while this host has a model provider it can call. This is the one
+ * rule, for every place that offers a chat, a goal or a schedule with an agent, or holds one back.
+ */
+export function agentNeedsProvider(agent: AgentModelSource): boolean {
+  return agent.media !== null && agent.worker !== true;
 }
 
 /** Whether a chat can work now, or the step it is missing. */
 export function chatReadiness(signals: ChatReadinessSignals): ChatReadiness {
   const offered = signals.agents.filter((agent) => agent.visibility !== 'hidden');
-  if (offered.some((agent) => agent.media === null)) return 'ready';
+  if (offered.some((agent) => !agentNeedsProvider(agent))) return 'ready';
   if (!providerConnected(signals.providers)) return 'needs-provider';
   return offered.length > 0 ? 'ready' : 'needs-agent';
 }

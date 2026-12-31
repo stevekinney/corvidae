@@ -10,6 +10,7 @@
 
   import { CHAT_AGENT_RECOVERY_COPY } from '~/src/application/copy/chat-agent-recovery.ts';
   import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { agentNeedsProvider } from '~/src/application/first-run.ts';
   import type { AgentListing } from '~/src/lib/agent-definitions.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
   import { pluginOfAgent } from '~/src/lib/agent-paths.ts';
@@ -58,7 +59,7 @@
         label: agentLabel(agent.name, agents),
         // An agent with no description shows its name and, muted beside it, that it has none.
         description: agent.description ?? CHAT_COPY.agentSelect.noDescription,
-        ...(providerConnected === false && agent.media !== null
+        ...(providerConnected === false && agentNeedsProvider(agent)
           ? { note: CHAT_COPY.agentSelect.needsProvider }
           : {}),
       })),

@@ -139,6 +139,7 @@ export function forwardDefinitionChanges(
         readonly removed: readonly string[];
         readonly rejected: readonly string[];
         readonly source?: string | undefined;
+        readonly seenBy?: DefinitionsChangedEvent['seenBy'];
       }) => void,
     ): () => void;
   },

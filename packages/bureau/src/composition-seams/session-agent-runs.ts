@@ -485,7 +485,9 @@ export function createSessionAgentRuns(core: CompositionCore, peers: SessionAgen
       { sessionId: session.id, metadata: session.metadata },
     );
     if (resolution.status === 'missing-agent') {
-      throw new Error(`${label}: catalog agent "${agentName}" is no longer in the catalog`);
+      throw new Error(
+        `${label}: ${resolution.refusal ?? `catalog agent "${agentName}" is no longer in the catalog`}`,
+      );
     }
     if (resolution.status === 'not-durable-capable') {
       throw new Error(
