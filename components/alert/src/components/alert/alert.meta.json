@@ -19,5 +19,11 @@
       "reason": "Wrapping a form control or an inline choice, such as a segmented-control — place it in the page flow with a plain label instead."
     }
   ],
-  "related": ["banner", "callout", "toast-region"]
+  "related": ["banner", "callout", "toast-region"],
+  "settableVariables": [
+    {
+      "name": "--cinder-alert-heading-font-weight",
+      "description": "The heading's weight (default: semibold). Set it on the alert or an ancestor."
+    }
+  ]
 }

@@ -15,6 +15,7 @@
   import { Button, Callout, Combobox, type ComboboxOption } from '@lostgradient/cinder';
 
   import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+  import { WORKER_PROVIDER } from '~/src/lib/agent-definitions.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import {
     modelDisplayName,
@@ -127,6 +128,7 @@
       .map((group) => providerDisplayName(group.provider)),
   );
 
+  const onWorker = $derived(editor.model.startsWith(`${WORKER_PROVIDER}/`));
   const chosen = $derived(editor.chosenModel);
   const selectedAbilities = $derived(chosen === undefined ? '' : abilityLine(chosen, true));
 </script>
@@ -175,7 +177,8 @@
     </div>
   {/if}
 
-  {#if chosen?.row === undefined && unconnected.length > 0}
+  <!-- A paired computer has its own connection, so a provider missing here says nothing about it. -->
+  {#if chosen?.row === undefined && unconnected.length > 0 && !onWorker}
     <p class="weft-agent-model__hint" data-testid="agent-model-unconnected">
       {copy.unconnectedLead(unconnected)}
       <a href={router.href(SETTINGS_MODELS_PATH)}>{copy.settingsLink}</a>.

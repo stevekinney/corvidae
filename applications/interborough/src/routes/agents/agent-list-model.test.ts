@@ -52,10 +52,10 @@ describe('an agent that can run', () => {
   test('has an editor only when it is a file, and needs a provider only when it names a model', () => {
     const file = availableRow(summary('researcher', { kind: 'file', media: MEDIA }), undefined);
     expect(file.editable).toBe(true);
-    expect(file.usesModel).toBe(true);
+    expect(file.needsProvider).toBe(true);
     const code = availableRow(summary('assistant'), undefined);
     expect(code.editable).toBe(false);
-    expect(code.usesModel).toBe(false);
+    expect(code.needsProvider).toBe(false);
   });
 
   test('carries the plugin that ships it, and the chats had with it', () => {
@@ -84,7 +84,7 @@ describe('an agent a disabled plugin holds back', () => {
       state: 'unavailable',
       plugin: 'demo',
       editable: false,
-      usesModel: false,
+      needsProvider: false,
       builtIn: false,
     });
   });

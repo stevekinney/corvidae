@@ -1,4 +1,5 @@
 import type { CodexFileAgentResolver } from '../agent-file-catalog';
+import type { WorkerFileAgents } from '../agent-file-worker';
 import type { AgentExecutionDriver } from '../weft-execution-driver';
 import type { WorkspaceMembershipOptions } from '../http/workspace-principal.ts';
 import type { AgentContributions } from '../agent-contributions';
@@ -561,6 +562,12 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
   agentSource?: AgentSource | readonly AgentSource[];
   /** Local hosts can resolve the Codex configuration in an agent file. */
   codexFileAgent?: CodexFileAgentResolver;
+  /**
+   * COR-3670: the paired Workers an agent file may name in `worker`. Without it every such file is
+   * `needs-setup`, as one that names a Worker nobody paired. Call `bureau.agents.refresh()` when an
+   * answer changes, so the listed agents follow it.
+   */
+  workerFileAgents?: WorkerFileAgents;
   /**
    * COR-3660: the tools (`plugin:name`) this kind of host never offers, each with why (`reason`) and
    * what a person can do about it (`remedy`). A file agent that lists one is `invalid` with

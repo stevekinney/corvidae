@@ -217,6 +217,8 @@ const SHOWCASE_SPECIFICATIONS = [
   // An agent whose payer Codex is not using, in the list, its editor, a copy, its chats and a fork,
   // and what a stopped run says of it (COR-3265).
   'tests/e2e/agent-payer-states.spec.ts',
+  // An agent that waits for its Worker, on the Access and Settings tabs of a phone (COR-3670).
+  'tests/e2e/agent-setup-notice.spec.ts',
   'tests/e2e/agent-plugin-editing.spec.ts',
   // These populated pages live on the fixture plugin host, outside the sample world.
   'tests/e2e/plugin-page.spec.ts',

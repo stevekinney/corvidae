@@ -109,6 +109,7 @@ describe('the seed of a copy', () => {
       retry: null,
       compaction: null,
       interceptors: null,
+      escalations: null,
       references: null,
       guardrails: null,
       approvals: null,

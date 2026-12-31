@@ -147,7 +147,7 @@ describe('a run in a workspace with members', () => {
       const task = await workspace.host.bureau.tasks.get(taskId);
       return task?.status === 'failed';
     });
-    // Bureau names nobody as the writer of a definition that was never saved.
+    // An API key is nobody in particular, so nobody wrote what it tried.
     expect(await workspace.host.bureau.contributorsOf(taskId)).toEqual({ known: false });
     // Another member is not told the model exists.
     const others = await bureau(workspace, 'other-admin', 'bureau.agents.try', {

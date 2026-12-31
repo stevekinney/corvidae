@@ -110,7 +110,7 @@
 
   import { useChatReadiness } from '~/src/application/chat-readiness.svelte.ts';
   import { CHAT_COPY } from '~/src/application/copy/chat.ts';
-  import { CHAT_READINESS_PATHS } from '~/src/application/first-run.ts';
+  import { agentNeedsProvider, CHAT_READINESS_PATHS } from '~/src/application/first-run.ts';
   import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
   import { usePageDetails, usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
   import { showToast } from '~/src/application/toast-host.svelte';
@@ -609,8 +609,10 @@
     }),
     undefined,
   );
+  // An agent that isn't listed is taken for one on this host's models.
   const noProvider = $derived(
-    usesModel &&
+    agentKnown &&
+      (agentSummary === undefined || agentNeedsProvider(agentSummary)) &&
       providers.data !== undefined &&
       !providers.data.providers.some((provider) => provider.connected),
   );

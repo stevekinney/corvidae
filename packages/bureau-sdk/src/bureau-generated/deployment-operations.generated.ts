@@ -25,6 +25,7 @@ export type DeploymentOperationTypes = {
         readonly name: string;
         readonly tools?: ReadonlyArray<string>;
         readonly visibility?: 'hidden';
+        readonly worker?: true;
       }>;
     };
     readonly faults: 'InvalidParams';

@@ -26,6 +26,7 @@ import type { HomeCredentials } from './home-credentials.ts';
 import { PLAN_CONNECTION_SOURCE } from './home-credentials.ts';
 import type { HostAuthority } from './host-authority.ts';
 import type { HostMutationContext } from './host-mutation-context.ts';
+import { everyoneIn } from './run-people.ts';
 
 type Refuse = (request: Request) => Response | undefined;
 
@@ -153,18 +154,11 @@ export function createHostConnections(options: HostConnectionsOptions) {
     return second?.join('\n') === first.join('\n') ? second : undefined;
   }
 
-  /**
-   * Run `runId`'s owner and everyone who shaped it or the chat it sends, when they are all known
-   * and somebody is named for the run; otherwise `undefined`. On a home with one person Bureau names
-   * nobody but them, or an API key that set the work off or changed it.
-   */
+  /** See {@link everyoneIn}. */
   async function shapersOf(runId: string): Promise<readonly string[] | undefined> {
     const [shaped, chat] = await Promise.all([contributorsOf(runId), contributorsOfContext(runId)]);
     if (!shaped.known || !chat.known) return undefined;
-    if (shared && shaped.people.length === 0) return undefined;
-    // No membership resolves from '', so a run nobody owns is refused with everyone else's check.
-    const owner = (await runOwner(runId)) ?? '';
-    return [...new Set([owner, ...shaped.people, ...chat.people])].toSorted();
+    return everyoneIn(shared, await runOwner(runId), shaped.people, chat.people);
   }
 
   /** {@link shapersOf}, when each may use the plan now; otherwise `undefined`. */

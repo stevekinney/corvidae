@@ -107,8 +107,16 @@ const codexDefinitionSchema = z.object({
 
 type CodexDefinition = z.infer<typeof codexDefinitionSchema>;
 
+/** The paired Worker an agent runs on, and who pays for it (COR-3670). */
+const workerDefinitionSchema = z.object({
+  installation: z.string(),
+  billing: z.enum(['api-key', 'plan']),
+});
+
 const definitionSchema = z.object({
   codex: codexDefinitionSchema.nullish(),
+  /** Set only with a `worker/<connection>/<model>` model. No page edits it: see {@link workerOf}. */
+  worker: workerDefinitionSchema.optional(),
   name: z.string(),
   description: z.string().nullable(),
   model: z.string(),
@@ -161,6 +169,8 @@ const definitionSchema = z.object({
   compaction: z.looseObject({ enabled: z.boolean() }).nullable().default(null),
   /** The plugin interceptors (`plugin:name`) the file lists; `null` when it lists none. Carried like `retry`. */
   interceptors: z.array(z.string()).nullable().default(null),
+  /** The plugin guardrails that run once a session is tainted; `null` when it lists none. Carried like `retry`. */
+  escalations: z.array(z.string()).nullable().default(null),
   /** The reference documents, as paths beside the file; `null` when the file lists none. */
   references: z.array(z.string()).nullable().default(null),
   /**
@@ -184,6 +194,20 @@ const definitionSchema = z.object({
 
 /** The definition of a file agent, as `bureau.agents.definitions.get` shows it. */
 type AgentDefinition = z.infer<typeof definitionSchema>;
+
+/**
+ * The Worker a write of `definition` sends with `model`: the file's own while its model stays, and
+ * none with another model, which would not run there. The Bureau refuses a `worker/` model without
+ * it, and any other model with it.
+ */
+export function workerOf(
+  definition: Pick<AgentDefinition, 'model' | 'worker'>,
+  model: string,
+): Pick<AgentDefinitionInput, 'worker'> {
+  return definition.worker === undefined || model !== definition.model
+    ? {}
+    : { worker: definition.worker };
+}
 
 /** The limits an update sends: a limit left out keeps the file's, and `null` removes it. */
 export interface AgentLimitsInput {
@@ -246,6 +270,70 @@ export function codexSetupNeeded(problem: AgentProblem | null | undefined): stri
   const waits =
     problem?.code === 'needs-setup' && problem.issues?.some((issue) => issue.path === PAYER_FIELD);
   return waits === true ? problem?.message : undefined;
+}
+
+/** The provider half of a model on a paired Worker, `worker/<connection>/<model>` (COR-3670). */
+export const WORKER_PROVIDER = 'worker';
+
+/**
+ * What an agent waits for before it runs, though nothing is wrong with its file (COR-3670).
+ *
+ * - `codex`: Codex has to be set up, in Settings › Models.
+ * - `save`: whoever paired its Worker, or a helper's, has to save it here.
+ * - `pair`: its Worker isn't paired, as far as this person may know.
+ * - `model`: its Worker doesn't offer its model.
+ * - `plugin`: a plugin with one of its tools is disabled.
+ * - `helper`: an agent it hands work to waits itself.
+ * - `other`: anything else, which the host's own words say.
+ */
+type AgentSetupKind = 'codex' | 'save' | 'pair' | 'model' | 'plugin' | 'helper' | 'other';
+
+/** What {@link agentSetupNeeded} answers: the kind, and the host's own sentence. */
+export interface AgentSetup {
+  /** What it is, which decides the way out a page offers. */
+  readonly kind: AgentSetupKind;
+  /** The host's sentence for it. */
+  readonly message: string;
+  /** The identifiers of the agents it hands work to that it waits for, once its definition is read. */
+  readonly helpers: readonly string[];
+}
+
+/** What each field a `needs-setup` problem names is waiting for. */
+const SETUP_KINDS: ReadonlyMap<string, AgentSetupKind> = new Map([
+  [PAYER_FIELD, 'codex'],
+  ['worker', 'save'],
+  ['worker.installation', 'pair'],
+  ['model', 'model'],
+  ['tools', 'plugin'],
+]);
+
+/** What `agent` waits for, or `undefined` for one that is ready or whose file has to be fixed. */
+export function agentSetupNeeded(
+  agent:
+    | {
+        readonly problem: AgentProblem | null;
+        readonly runtime?: 'codex' | undefined;
+        readonly definition?: AgentDetail['definition'];
+      }
+    | undefined,
+): AgentSetup | undefined {
+  const problem = agent?.problem;
+  if (problem?.code !== 'needs-setup') return undefined;
+  const { message } = problem;
+  if (agent?.runtime === 'codex' || agent?.definition?.codex != null) {
+    return { kind: 'codex', message, helpers: [] };
+  }
+  const paths = problem.issues?.map((issue) => issue.path) ?? [];
+  const names = agent?.definition?.children ?? [];
+  const helpers = paths.flatMap((path) =>
+    path.startsWith('children.') ? (names[Number(path.slice('children.'.length))] ?? []) : [],
+  );
+  const [first = ''] = paths;
+  if (!first.startsWith('children.')) {
+    return { kind: SETUP_KINDS.get(first) ?? 'other', message, helpers };
+  }
+  // The helpers are ready, and it's this file that one of their Workers waits for.
+  return { kind: paths.includes('worker') ? 'save' : 'helper', message, helpers };
 }
 
 /**
@@ -314,10 +402,31 @@ const detailSchema = z.object({
     .nullable()
     // A stub that predates the key reads as an agent whose sizes are not known.
     .default(null),
+  /**
+   * Those documents as they were read (COR-3670). A save sends each `digest` back, so that it is
+   * refused when a document isn't the one the person read. `changed` marks one that isn't as the
+   * person who paired the agent's Worker last saved it, while the agent waits for that save. `text`
+   * is `null` for a caller who may not save the agent.
+   */
+  referenceDocuments: z
+    .array(
+      z.object({
+        path: z.string(),
+        digest: z.string(),
+        changed: z.boolean(),
+        text: z.string().nullable(),
+      }),
+    )
+    .nullable()
+    // A stub that predates the key reads as an agent whose documents are not known.
+    .default(null),
 });
 
 /** One agent as `bureau.agents.definitions.get` shows it. */
 export type AgentDetail = z.infer<typeof detailSchema>;
+
+/** One reference document of an agent, as `bureau.agents.definitions.get` read it. */
+export type AgentDocument = NonNullable<AgentDetail['referenceDocuments']>[number];
 
 /**
  * What a person changed on a code agent the catalog runs (`bureau.agents.overrides.get`, COR-2009
@@ -432,6 +541,11 @@ const versionsSchema = z.object({
       definition: definitionSchema.nullable(),
       /** The overrides a code agent's version holds (COR-2229); `null` for a file agent's. */
       overrides: overridesSchema.nullable().default(null),
+      /** The digest of each document as it was then; `null` for a version with none. */
+      referenceDigests: z
+        .array(z.object({ path: z.string(), digest: z.string() }))
+        .nullable()
+        .default(null),
       changedKeys: z.array(z.string()),
       /**
        * What the version changed, in words the Bureau read from its content (COR-2429): `Created`,
@@ -540,6 +654,8 @@ export type AgentWriteResult = BureauOutput<'bureau.agents.definitions.create'>;
 export type AgentDefinitionInput = {
   /** Codex-specific configuration for this agent. */
   readonly codex?: CodexDefinition;
+  /** The paired Worker a `worker/` model runs on. An update that leaves it out has none. */
+  readonly worker?: AgentDefinition['worker'];
   readonly name?: string;
   readonly description: string | null;
   readonly model: string;
@@ -584,6 +700,8 @@ export type AgentDefinitionInput = {
   readonly compaction?: AgentDefinition['compaction'];
   /** The plugin interceptors (`plugin:name`); carried like `retry`. */
   readonly interceptors?: readonly string[] | null;
+  /** The plugin guardrails that run once a session is tainted; carried like `retry`. */
+  readonly escalations?: readonly string[] | null;
   /**
    * When each tool asks first. `null` removes the map; left out, an update keeps the file's. A
    * key must be one of `tools`, or the Bureau refuses the write.
@@ -600,6 +718,23 @@ export type AgentDefinitionInput = {
 
 /** Where a call is sent from: an abort signal, and a `fetch` for a caller that is not a page. */
 type Options = { readonly signal?: AbortSignal; readonly fetch?: Fetcher };
+
+/**
+ * What a save of an agent takes besides: the reference documents the person read (COR-3670). A save
+ * that leaves them out is made, and names nobody as the author of what they say.
+ */
+type SaveOptions = Options & {
+  readonly documentsRead?: readonly Pick<AgentDocument, 'path' | 'digest'>[] | undefined;
+};
+
+/** The documents of a save as the operations take them. */
+function expectedReferencesOf(options: SaveOptions | undefined): {
+  expectedReferences?: { path: string; digest: string }[];
+} {
+  const read = options?.documentsRead;
+  if (read === undefined) return {};
+  return { expectedReferences: read.map(({ path, digest }) => ({ path, digest })) };
+}
 
 /** One agent by identifier. A code-defined agent answers too, with `source: 'code'` and no hash. */
 export async function getAgentDefinition(id: string, options?: Options): Promise<AgentDetail> {
@@ -764,11 +899,16 @@ function wireDefinition(
 export async function createAgent(
   id: string,
   definition: AgentDefinitionInput,
-  options?: Options,
+  options?: SaveOptions,
   copyOf?: string,
 ): Promise<AgentWriteResult> {
   return bureauClient['bureau.agents.definitions.create'](
-    { id, definition: wireDefinition(definition), ...(copyOf === undefined ? {} : { copyOf }) },
+    {
+      id,
+      definition: wireDefinition(definition),
+      ...expectedReferencesOf(options),
+      ...(copyOf === undefined ? {} : { copyOf }),
+    },
     options,
   );
 }
@@ -778,10 +918,15 @@ export async function updateAgent(
   id: string,
   expectedHash: string,
   definition: AgentDefinitionInput,
-  options?: Options,
+  options?: SaveOptions,
 ): Promise<AgentWriteResult> {
   return bureauClient['bureau.agents.definitions.update'](
-    { id, expectedHash, definition: wireDefinition(definition) },
+    {
+      id,
+      expectedHash,
+      definition: wireDefinition(definition),
+      ...expectedReferencesOf(options),
+    },
     options,
   );
 }
@@ -791,7 +936,7 @@ export async function renameAgent(
   id: string,
   to: string,
   expectedHash: string,
-  options?: Options,
+  options?: SaveOptions,
   definition?: AgentDefinitionInput,
   referenceDocuments?: readonly { readonly path: string; readonly text: string }[],
 ): Promise<BureauOutput<'bureau.agents.definitions.rename'>> {
@@ -800,6 +945,7 @@ export async function renameAgent(
       id,
       to,
       expectedHash,
+      ...expectedReferencesOf(options),
       ...(definition === undefined ? {} : { definition: wireDefinition(definition) }),
       ...(referenceDocuments === undefined ? {} : { referenceDocuments }),
     },
@@ -912,9 +1058,12 @@ export async function restoreAgentVersion(
   id: string,
   revision: number,
   expectedHash: string,
-  options?: Options,
+  options?: SaveOptions,
 ): Promise<AgentWriteResult> {
-  return bureauClient['bureau.agents.versions.restore']({ id, revision, expectedHash }, options);
+  return bureauClient['bureau.agents.versions.restore'](
+    { id, revision, expectedHash, ...expectedReferencesOf(options) },
+    options,
+  );
 }
 
 /** Why an identifier cannot be used for a new agent. */
@@ -926,6 +1075,8 @@ export type IdentifierConflictReason = 'agent-file-exists' | 'shadows-code-agent
  *
  * - `stale`: the file changed on disk since the caller read it. `currentHash` is what is there now.
  * - `not-found`: there is no such agent, or the file is gone.
+ * - `document-changed`: a reference document isn't the one the caller read (COR-3670). `message` names
+ *   it. Nothing was written.
  * - `identifier-taken`: a create named an identifier that a file or a code-defined agent holds.
  * - `rejected`: the definition would not load (the model or a tool is not offered, or a field is
  *   not valid), or this Bureau cannot write agents. Nothing was written.
@@ -935,6 +1086,7 @@ export type IdentifierConflictReason = 'agent-file-exists' | 'shadows-code-agent
 export type AgentFault =
   | { readonly kind: 'stale'; readonly currentHash: string | null }
   | { readonly kind: 'not-found' }
+  | { readonly kind: 'document-changed'; readonly message: string }
   | { readonly kind: 'identifier-taken'; readonly reason: IdentifierConflictReason }
   | { readonly kind: 'rejected'; readonly message: string }
   | { readonly kind: 'forbidden' }
@@ -981,6 +1133,9 @@ export function agentFaultOf(error: unknown): AgentFault {
       return { kind: 'not-found' };
     case 'Conflict': {
       const reason = data['reason'];
+      if (reason === 'agent-reference-changed') {
+        return { kind: 'document-changed', message: error.message };
+      }
       return isIdentifierConflictReason(reason)
         ? { kind: 'identifier-taken', reason }
         : { kind: 'other', message: error.message };

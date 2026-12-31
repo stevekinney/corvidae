@@ -344,13 +344,17 @@ export class UnknownScheduleAgentError extends BureauError {
   /** The catalog name no agent resolves. */
   readonly agentName: string;
 
-  constructor(agentName: string) {
+  /** Why, when the agent is there and its Worker keeps it from running (COR-3670). */
+  readonly refusal: string | undefined;
+
+  constructor(agentName: string, refusal?: string) {
     super(
-      `Unknown agent "${agentName}": a schedule can only run an agent in the catalog`,
+      refusal ?? `Unknown agent "${agentName}": a schedule can only run an agent in the catalog`,
       'NOT_FOUND',
     );
     this.name = 'UnknownScheduleAgentError';
     this.agentName = agentName;
+    this.refusal = refusal;
   }
 }
 

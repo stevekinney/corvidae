@@ -10,14 +10,14 @@ import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import type { Peer } from './worker-enrollment.test-support.ts';
+import type { Peer, World } from './worker-enrollment.test-support.ts';
 import type { ModelWorld } from './worker-model-step.test-support.ts';
 
 /** The command as shipped, with only its provider and its machine check pointed at a test. */
 const entry = join(import.meta.dir, '../../../personal-worker/src/run-entry.test-support.ts');
 
 /** The model every Worker here is started with. */
-const MODEL = 'key-model';
+export const MODEL = 'key-model';
 
 /** One request that would have been paid for. */
 type Asked = { readonly body: Record<string, unknown>; readonly authorization: string };
@@ -85,7 +85,12 @@ export async function openComputers() {
   });
 
   /** A computer whose Worker is paired at `world` by `actor` and connected to the provider. */
-  async function computer(world: ModelWorld, name: string, providerKey: string, actor = 'local') {
+  async function computer(
+    world: World & Partial<Pick<ModelWorld, 'choose'>>,
+    name: string,
+    providerKey: string,
+    actor = 'local',
+  ) {
     const home = join(directory, name);
     const user = join(directory, `${name}-user`);
     await mkdir(user);
@@ -162,7 +167,7 @@ export async function openComputers() {
       },
       /** Sends every later step of `world` to this Worker. */
       chosen(): void {
-        world.choose({ installationId } as Peer, { model: MODEL });
+        world.choose?.({ installationId } as Peer, { model: MODEL });
       },
       /** The pairing key, as the Worker keeps it. */
       async pairingKeys(): Promise<string[]> {

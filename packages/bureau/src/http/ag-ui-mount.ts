@@ -267,6 +267,8 @@ export function createAgUiMount(
    */
   startable: {
     readonly includes: (agentName: string, principal: Principal) => Promise<boolean>;
+    /** COR-3670 — why not, when the agent's Worker is the reason. */
+    readonly refusalOf?: (agentName: string, principal: Principal) => Promise<string | undefined>;
   },
   options: AgUiOptions,
 ): OperationHandlerMount {
@@ -771,7 +773,11 @@ export function createAgUiMount(
     }
     // Whether the agent can be started gates a new run only.
     if (!(await startable.includes(agentName, principal))) {
-      return refuse('THREAD_NOT_FOUND', `Thread "${input.threadId}" was not found`);
+      return refuse(
+        'THREAD_NOT_FOUND',
+        (await startable.refusalOf?.(agentName, principal)) ??
+          `Thread "${input.threadId}" was not found`,
+      );
     }
     // Only the thread's owner starts a run on a thread that exists: a start adds to
     // the conversation, which a write scope alone does not grant. The refusal is the

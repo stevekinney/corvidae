@@ -22,5 +22,11 @@
     }
   ],
   "related": ["alert", "banner"],
-  "exampleOrder": ["basic", "variants", "neutral-with-action", "title-snippet"]
+  "exampleOrder": ["basic", "variants", "neutral-with-action", "title-snippet"],
+  "settableVariables": [
+    {
+      "name": "--cinder-callout-title-font-weight",
+      "description": "The title's weight (default: semibold). Set it on the callout or an ancestor."
+    }
+  ]
 }

@@ -65,8 +65,9 @@ export async function loadWorkflowAgents(
 }
 
 /**
- * Which of these agents name a model, so a schedule that runs one waits for a provider. Assistant
- * and Echo are scripted and name none. An agent whose definition cannot be read is left out, so a
+ * Which of these agents name a model of this host's, so a schedule that runs one waits for a
+ * provider. Assistant and Echo are scripted and name none, and one on a paired Worker uses that
+ * Worker's connection. An agent whose definition cannot be read is left out, so a
  * schedule is never said to be blocked by a provider on a guess.
  */
 export async function loadModelAgents(
@@ -76,6 +77,7 @@ export async function loadModelAgents(
   const settled = await Promise.allSettled(
     agentIds.map(async (id) => {
       const detail = await getAgentDefinition(id, options);
+      if (detail.definition?.worker !== undefined) return [id, false] as const;
       const model = detail.definition?.model ?? detail.codeDefinition?.model;
       if (model !== undefined && model !== null && model !== '') return [id, true] as const;
       if (detail.source !== 'code') return [id, false] as const;

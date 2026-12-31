@@ -164,3 +164,32 @@ test('shared configuration hook events copy only their explicit metadata fields'
     await project('owner-b', event('schedule.missed', { scheduleId: 'missing' })),
   ).toBeUndefined();
 });
+
+test('a change of agent files says of a paired Worker only what the owner may read, and only to them (COR-3670)', async () => {
+  const project = workspaceHookEvents(
+    workspace,
+    async () => undefined,
+    async (owner) => (owner === 'owner-a' ? undefined : (row) => row.worker !== undefined),
+  );
+  const names = { catalog: 'agent', added: ['new'], changed: ['mine'], removed: [], rejected: [] };
+  const published = event('definitions.changed', names);
+  const onWorker = { worker: { installation: 'one' } } as never;
+  /** `mine` runs on a Worker, whose standing is what changed. */
+  const seenBy = (hides: (row: never) => boolean) =>
+    hides(onWorker) ? { ...names, changed: [] } : names;
+  const told = async (owner: string, toOwnerOnly: boolean) => {
+    const delivered = await project(owner, published, { toOwnerOnly, seenBy });
+    return delivered?.payload;
+  };
+
+  expect(await told('owner-a', true)).toEqual(names);
+  expect(await told('owner-b', true)).toEqual({ ...names, changed: [] });
+  // Somebody else may have pointed the owner's own webhook at themselves.
+  expect(await told('owner-a', false)).toEqual({ ...names, changed: [] });
+  const nothing = { toOwnerOnly: true, seenBy: () => undefined };
+  expect(await project('owner-b', published, nothing)).toBeUndefined();
+  // An event that names no agent on a Worker is told as it was published.
+  expect(await project('owner-b', published, { toOwnerOnly: false, seenBy: undefined })).toEqual(
+    published,
+  );
+});
