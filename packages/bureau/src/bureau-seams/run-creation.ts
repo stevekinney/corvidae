@@ -376,15 +376,6 @@ function externalSessionAgent(agentName: string, agent: object): SessionAgentRun
   };
 }
 
-/** Notifies an internal caller only after the session save that named its allocated run. */
-function notifySessionSaved(
-  request: SessionTaskFields,
-  runId: string,
-  session: AgentSession | undefined,
-): void {
-  if (session !== undefined) request.onSessionSaved?.(runId, session);
-}
-
 /** Builds the run creation functions of one Bureau. Synchronous, and registers nothing. */
 export function createRunCreation<D extends AgentDefinitions>(
   core: BureauCore<D>,
@@ -1316,7 +1307,6 @@ export function createRunCreation<D extends AgentDefinitions>(
       baseConversationHistory = conversation.current;
       await chatJoin.afterSave(savedAsRunning);
       if (request.reservation !== undefined) await ledgerClaim?.assertCurrent();
-      notifySessionSaved(request, runId, savedAsRunning);
 
       // F3 — opt-in `requestHumanInput` wiring for a REAL durable run
       // (`options.humanInput`). This closes the tracked wiring gap: the tool's

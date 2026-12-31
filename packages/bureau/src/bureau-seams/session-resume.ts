@@ -11,7 +11,12 @@ import type { BureauCore } from './core';
 import type { CreateRunRequest } from '../bureau-types/runs';
 import type { CreatedRunSummary } from '../command-ledger';
 import { THREAD_LEASE_RETRY_MILLISECONDS } from '../bureau-construction-support';
-import { BureauError, BureauShuttingDownError, ContextArchivedError } from '../bureau-errors';
+import {
+  BureauError,
+  BureauShuttingDownError,
+  ContextArchivedError,
+  isStoreUnavailable,
+} from '../bureau-errors';
 import { type AgUiLease, createAgUiLeases, releaseQuietly } from '../http/ag-ui-lease';
 import type { SessionPendingReview } from '../bureau-types/reviews';
 import type { SessionTaskFields } from '../run-request-validation';
@@ -267,10 +272,29 @@ export function createSessionResume<D extends AgentDefinitions>(
     if (sessionArchivedAtOf(session.metadata) !== null) throw new ContextArchivedError(sessionId);
     await assertLastResumableRun(session, runId);
     const judged = judgeResumableTurn(session, runId);
-    if (!judged.ok) return refuse(judged.reason, judged.message);
+    if (!judged.ok) {
+      // COR-3702 — a start that failed is taken back in the chat, which names the run before it
+      // again, but its run stays the context's newest, failed and with no row. Its end never comes
+      // to the chat, so the turn is not told to wait for it.
+      const recorded = session.metadata['lastRunStatus'];
+      if (
+        session.metadata['lastRunId'] !== runId &&
+        (recorded === 'error' || recorded === 'aborted')
+      ) {
+        const record = await core.tasks.record(runId);
+        if (
+          record?.settled?.status === 'failed' &&
+          continuationMarker(session, runId) === undefined
+        ) {
+          return refuse('nothing-to-resume', 'The start of the run failed and was taken back.');
+        }
+      }
+      return refuse(judged.reason, judged.message);
+    }
     await assertNothingQueued(session);
     if (lease !== undefined && !(await lease.renew())) return 'lease-lost';
-    let savedContinuation: { readonly runId: string; readonly incarnation: string } | undefined;
+    // Kept from before the save: one that landed and lost its answer is taken back like any other.
+    let allocatedRunId: string | undefined;
     let started: CreatedRunSummary;
     try {
       started = await peers.createRunFromRequest({
@@ -281,17 +305,20 @@ export function createSessionResume<D extends AgentDefinitions>(
         ...startedByField(startedBy ?? (await peers.runStarter(runId))),
         continuesRunId: runId,
         origin: { kind: 'chat' },
-        appendMessagesForRun: (continuationRunId) => [
-          continuationRow(
-            runId,
-            commandId,
-            owner,
-            continuationRunId,
-            runtimeServices.clock.nowISO(),
-            core.processLease.processId,
-            JSON.stringify(stoppedProjection(session.metadata)),
-          ),
-        ],
+        appendMessagesForRun: (continuationRunId) => {
+          allocatedRunId = continuationRunId;
+          return [
+            continuationRow(
+              runId,
+              commandId,
+              owner,
+              continuationRunId,
+              runtimeServices.clock.nowISO(),
+              core.processLease.processId,
+              JSON.stringify(stoppedProjection(session.metadata)),
+            ),
+          ];
+        },
         taskAdmissionFence: continuationAdmissionFenceKey,
         authorizeTaskAdmission: async (continuationRunId, kind) => {
           if (runtime.kv === undefined) return;
@@ -352,32 +379,31 @@ export function createSessionResume<D extends AgentDefinitions>(
           const again = judgeResumableTurn(current, runId);
           if (!again.ok) refuse(again.reason, again.message);
         },
-        onSessionSaved: (continuationRunId, saved) => {
-          savedContinuation = { runId: continuationRunId, incarnation: saved.incarnation };
-        },
       });
     } catch (error) {
-      if (savedContinuation !== undefined) {
-        if (
-          runtime.kv !== undefined &&
-          continuationReceipt(
-            await runtime.kv.get(continuationAdmissionFenceKey(savedContinuation.runId)),
-            savedContinuation.runId,
-          ) === 'launched'
-        ) {
-          const latest = await sessions.load(sessionId);
-          const raced =
-            latest === undefined ? undefined : await replayOf(latest, runId, owner, commandId);
-          if (raced !== undefined) return raced;
+      if (allocatedRunId !== undefined) {
+        try {
+          if (
+            runtime.kv !== undefined &&
+            continuationReceipt(
+              await runtime.kv.get(continuationAdmissionFenceKey(allocatedRunId)),
+              allocatedRunId,
+            ) === 'launched'
+          ) {
+            const latest = await sessions.load(sessionId);
+            const raced =
+              latest === undefined ? undefined : await replayOf(latest, runId, owner, commandId);
+            if (raced !== undefined) return raced;
+          }
+          // The save refuses another incarnation, so what it wrote is in this one.
+          await rollbackFailedContinuation(sessions, session, runId, owner, commandId, {
+            runId: allocatedRunId,
+            incarnation: session.incarnation,
+          });
+        } catch (undoing) {
+          // A store that is still away is told as the start was.
+          throw isStoreUnavailable(undoing) ? error : undoing;
         }
-        await rollbackFailedContinuation(
-          sessions,
-          session,
-          runId,
-          owner,
-          commandId,
-          savedContinuation,
-        );
       }
       // A duplicate in another process may have started the continuation first: its row answers.
       if (error instanceof SessionResumeRefusedError) {

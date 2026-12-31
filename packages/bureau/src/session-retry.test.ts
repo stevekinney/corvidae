@@ -387,7 +387,8 @@ describe('the lease on the thread', () => {
     const kv = bureau.internals.kv!;
     const key = `ag-ui-lease:v1:thread:${encodeStorageKeyComponent(run.contextId)}`;
     const rival = JSON.stringify({ claimant: 'rival', expiresAt: Number.MAX_SAFE_INTEGER });
-    const waiting = Promise.withResolvers<void>();
+    // The first of the two the retry does next: a wait for the rival, or the start of its run.
+    const next = Promise.withResolvers<'waits' | 'starts'>();
     const sessions = bureau.internals.sessionStore!;
     const load = sessions.load.bind(sessions);
     let taken = false;
@@ -395,9 +396,8 @@ describe('the lease on the thread', () => {
     Object.defineProperty(sessions, 'load', {
       configurable: true,
       value: async (id: string) => {
-        const held = await kv.get(key);
-        if (held === rival) waiting.resolve();
-        else if (held !== null && !taken) {
+        const held = taken ? null : await kv.get(key);
+        if (held !== null) {
           taken = true;
           await kv.conditionalBatch(
             [{ key, expectedValue: held }],
@@ -407,9 +407,27 @@ describe('the lease on the thread', () => {
         return load(id);
       },
     });
+    // The rival is read by the renewal, by giving the lost lease up, and by asking for it again.
+    const get = kv.get.bind(kv);
+    let rivalReads = 0;
+    (kv as { get: typeof kv.get }).get = async (read) => {
+      const value = await get(read);
+      if (read === key && value === rival) rivalReads += 1;
+      if (rivalReads === 3) next.resolve('waits');
+      return value;
+    };
+    const registry = bureau.internals.taskRegistry;
+    const admit = registry.recordAdmission.bind(registry);
+    Object.defineProperty(registry, 'recordAdmission', {
+      configurable: true,
+      value: (...parameters: Parameters<typeof admit>) => {
+        next.resolve('starts');
+        return admit(...parameters);
+      },
+    });
 
     const pending = retry(bureau, run.contextId, run.id);
-    await waiting.promise;
+    expect(await next.promise).toBe('waits');
     expect(await runsOf(bureau, run.contextId)).toEqual([run.id]);
     expect(asked).toHaveLength(1);
 

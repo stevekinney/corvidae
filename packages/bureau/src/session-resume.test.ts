@@ -42,6 +42,8 @@ import { SessionDiscardRefusedError } from './session-discard';
 import { waitForCondition, waitForTaskState } from './test';
 import type { Bureau } from './bureau-types/facade';
 import { startTaskFrom } from './test/task-start-request.ts';
+import { cleanUp } from './testing/expired-reviews.test-support';
+import { openLosingSqlite, startWrite } from './testing/lost-store.test-support';
 import { createVendorCatalog } from './testing/vendor-catalog.test-support';
 import { approvalToolbox } from './http/management/management-fixtures.test-support';
 import { TASK_OWNER_LOST_FINISH_REASON } from './task-registry';
@@ -327,6 +329,28 @@ describe('a resumed turn', () => {
     const resumed = await resume(bureau, run.contextId, run.id);
     expect(resumed.runId).not.toBe(run.id);
     await untilEnded(bureau, run.contextId, resumed.runId);
+  });
+
+  it('says a continuation whose workflow was not stored has nothing to go on with (COR-3702)', async () => {
+    const store = openLosingSqlite();
+    cleanups.push(cleanUp);
+    const bureau = await openBureau(agentThat('waits'), store.storage);
+    const { run, before } = await stoppedTurn(bureau);
+    store.lose(
+      'refused',
+      startWrite('workflow', (written) => written.includes(':continuation')),
+    );
+    await resume(bureau, run.contextId, run.id).catch(() => undefined);
+    expect(store.lost).toEqual(['refused']);
+
+    const [failed] = await tasksOf(bureau, run.contextId);
+    await waitForTaskState(bureau, failed!);
+    expect(failed).not.toBe(run.id);
+    expect(await refusalOf(resume(bureau, run.contextId, failed!, 'resume-2'))).toBe(
+      'nothing-to-resume',
+    );
+    const after = (await bureau.contexts.get(run.contextId))!;
+    expect(after.conversationHistory.ids).toEqual(before.conversationHistory.ids);
   });
 
   it('does not rewrite a newer session incarnation while rolling back rejected admission', async () => {
