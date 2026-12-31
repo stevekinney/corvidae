@@ -43,6 +43,7 @@ This inventory records the consolidation boundaries and validation evidence. The
 | Extracted from `applications/chat-room` | `packages/telephone`, since removed | — | `@lostgradient/telephone` | Library |
 | New in COR-1348 | `packages/evaluation` | — | `@lostgradient/evaluation` | Library |
 | New in COR-3254 | `applications/personal-worker` | — | `@lostgradient/personal-worker` | Application |
+| Extracted from `applications/personal-worker` | `packages/terminal-prompt` | — | `@lostgradient/terminal-prompt` | Library |
 
 ## Architecture
 
@@ -65,7 +66,7 @@ Arrows run from consumer to provider. Every manifest edge appears below, includi
 | Consumer | Runtime or source-contract providers | Development providers |
 | --- | --- | --- |
 | `@lostgradient/playground` | `@lostgradient/chat`, `@lostgradient/cinder`, `@lostgradient/editor`, `@lostgradient/markdown`, `@lostgradient/testing` | `@lostgradient/typescript` |
-| `@lostgradient/personal-worker` | `@lostgradient/process-lease` | `@lostgradient/testing`, `@lostgradient/typescript` |
+| `@lostgradient/personal-worker` | `@lostgradient/process-lease`, `@lostgradient/terminal-prompt` | `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/chat` | `@lostgradient/cinder`, `conversationalist`, `@lostgradient/markdown` | `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/cinder-mcp` | `@lostgradient/cinder` | `@lostgradient/typescript` |
 | `@lostgradient/cinder` | `@lostgradient/markdown` | `@lostgradient/testing`, `@lostgradient/typescript` |
@@ -99,6 +100,7 @@ Arrows run from consumer to provider. Every manifest edge appears below, includi
 | `@lostgradient/weft` | `@lostgradient/backchannel` | `@lostgradient/typescript` |
 | `@lostgradient/web-push` | None | `@lostgradient/testing`, `@lostgradient/typescript`, `@lostgradient/workerd-testing` |
 | `@lostgradient/billing` | None | `@lostgradient/testing`, `@lostgradient/typescript`, `@lostgradient/workerd-testing` |
+| `@lostgradient/terminal-prompt` | None | `@lostgradient/testing`, `@lostgradient/typescript` |
 | Repository root | None | `@lostgradient/chat`, `@lostgradient/cinder`, `conversationalist`, `@lostgradient/editor`, `@lostgradient/testing`, `@lostgradient/typescript` |
 
 ## Direct external dependencies

@@ -168,7 +168,6 @@
     width: 100%;
     min-height: var(--cinder-control-height-md);
     padding: var(--cinder-space-1) var(--cinder-space-3);
-    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
     font-family: inherit;
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
@@ -180,6 +179,12 @@
     transition:
       border-color var(--cinder-duration-fast) var(--cinder-ease-standard),
       box-shadow var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+
+  /* The inputs take the Input's text size. Two classes, so DatePicker's input rule, which these
+     inputs also carry, cannot win by load order. */
+  .cinder-input.cinder-date-range-field__date-input {
+    font-size: max(var(--_cinder-input-text-size), var(--_cinder-field-text-floor));
   }
 
   @media (hover: hover) {
