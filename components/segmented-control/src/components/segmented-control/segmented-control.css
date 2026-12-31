@@ -1269,6 +1269,12 @@
     }
   }
 
+  /* With no script a chosen disabled radio stays enabled, so that it is sent, and a click would
+     choose it again after another took its place. */
+  .cinder-segmented-control-option[data-cinder-unhydrated][aria-disabled='true'] {
+    pointer-events: none;
+  }
+
   .cinder-segmented-control:not([data-cinder-detached])
     .cinder-segmented-control-option[data-cinder-unhydrated]:has(
       > .cinder-segmented-control-native:checked

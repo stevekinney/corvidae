@@ -262,17 +262,15 @@ test('a SettingRow draws its error at the size of its description, and an ancest
   page,
 }) => {
   await open(page);
-  const sizes = () =>
-    page
-      .locator('#type-setting')
-      .locator('.cinder-form-field__description, .cinder-form-field__error')
-      .evaluateAll((messages) => messages.map((message) => getComputedStyle(message).fontSize));
-  await expect(page.getByText('Pick an earlier end.')).toBeVisible();
-  expect(await sizes()).toEqual(['13px', '13px']);
+  const description = page.getByText('Between ten and seven.');
+  const error = page.getByText('Pick an earlier end.');
+  await expect(description).toHaveCSS('font-size', '13px');
+  await expect(error).toHaveCSS('font-size', '13px');
   await page.addStyleTag({
     content: '.type-properties { --cinder-setting-row-message-font-size: 1.125rem; }',
   });
-  expect(await sizes()).toEqual(['18px', '18px']);
+  await expect(description).toHaveCSS('font-size', '18px');
+  await expect(error).toHaveCSS('font-size', '18px');
 });
 
 const COLOR = 'rgb(180, 0, 90)';

@@ -58,14 +58,16 @@ test('in a Modal that opens with it, the field gets the focus, not the dialog', 
 
 test('focus that moves elsewhere while the editor loads stays there', async ({ page }) => {
   await openPage(page);
-  // One task apart in the page, so the editor cannot have loaded in between on any machine.
+  // Two tasks apart in the page: past the turn that asked, and before the editor can have loaded.
   const loading = await page.getByRole('button', { name: 'Open paragraph' }).evaluate((button) => {
     (button as HTMLElement).click();
     return new Promise<boolean>((resolve) => {
-      setTimeout(() => {
-        document.querySelector<HTMLElement>('#elsewhere')!.focus();
-        resolve(document.querySelector('.ProseMirror') === null);
-      });
+      setTimeout(() =>
+        setTimeout(() => {
+          document.querySelector<HTMLElement>('#elsewhere')!.focus();
+          resolve(document.querySelector('.ProseMirror') === null);
+        }),
+      );
     });
   });
   expect(loading).toBe(true);
@@ -105,7 +107,9 @@ test.describe('a caret the person places stays', () => {
     await settled(page);
     await busyOn(page, 'keydown', 'End');
     await page.getByRole('button', { name: 'After' }).focus();
-    await Promise.all([page.keyboard.press('Shift+Tab'), page.keyboard.press('End')]);
+    // One after the other: pressed together, End can reach the button before the focus moves.
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('End');
     await typeAfterwards(page);
     await expect(surface(page)).toHaveText('Ring the plumberXX');
   });
