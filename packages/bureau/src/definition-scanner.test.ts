@@ -115,13 +115,13 @@ describe('a change report', () => {
     await scanner.refresh();
 
     memory.set('broken-later', 'invalid now');
-    memory.set('fresh-invalid', 'invalid from the start');
     memory.set('fresh-valid', 'valid');
+    memory.set('fresh-invalid', 'invalid from the start');
     memory.remove('gone');
     await scanner.refresh();
 
     expect(changes).toEqual([
-      { added: ['kept', 'broken-later', 'gone'], changed: [], removed: [], rejected: [] },
+      { added: ['broken-later', 'gone', 'kept'], changed: [], removed: [], rejected: [] },
       {
         added: ['fresh-invalid', 'fresh-valid'],
         changed: ['broken-later'],

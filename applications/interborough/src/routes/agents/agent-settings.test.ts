@@ -70,6 +70,7 @@ const version = (
   revision,
   hash: `identity-${String(revision)}`,
   savedAt: '2026-10-19T09:00:00.000Z',
+  referenceDigests: null,
   savedBy: 'anonymous:local',
   definition: { ...DEFINITION, ...definition },
   overrides: null,
@@ -602,6 +603,8 @@ describe('what the Settings tab words and writes', () => {
       children: ['helper'],
       guardrails: ['acme:tripwire'],
       approvals: { 'lookup-order': 'always' as const },
+      escalations: ['acme:tripwire'],
+      worker: { installation: 'one', billing: 'plan' as const },
       limits: { steps: 200, cost: null, tools: null },
     };
     const form = settingsFormOf(file);
@@ -614,6 +617,8 @@ describe('what the Settings tab words and writes', () => {
       children: ['helper'],
       guardrails: ['acme:tripwire'],
       approvals: { 'lookup-order': 'always' },
+      escalations: ['acme:tripwire'],
+      worker: { installation: 'one', billing: 'plan' },
       limits: { steps: 200 },
     });
     expect(settingsDefinition({ ...file }, { ...form, effort: '' }).effort).toBeNull();
@@ -660,6 +665,32 @@ describe('what the Settings tab words and writes', () => {
     expect(restoredSummary([copied, first], 1)).toBe(
       'Copied from: Version 0.0.2; Model: Haiku to Sonnet',
     );
+  });
+
+  test('a restore removes nothing from the text of a document, which it leaves as it is', () => {
+    const first = VERSIONS[3] as AgentVersion;
+    const listing = { ...first, definition: { ...DEFINITION, references: ['guide.md'] } };
+    const edited = {
+      ...listing,
+      revision: 2,
+      changedKeys: ['references'],
+      summary: 'References: guide.md changed',
+    };
+    expect(versionSummary(edited, listing)).toBe('Reference documents: guide.md changed');
+    expect(restoredSummary([edited, listing], 1)).toBe('');
+    const both = {
+      ...edited,
+      changedKeys: ['description', 'references'],
+      summary: 'Description: set to Two; References: guide.md changed',
+    };
+    expect(restoredSummary([both, listing], 1)).toBe('Description: set to Two');
+    // The list itself is restored, so a change of it is one the restore removes.
+    const listed = {
+      ...edited,
+      definition: { ...DEFINITION, references: ['guide.md', 'terms.md'] },
+      summary: 'References: added terms.md',
+    };
+    expect(restoredSummary([listed, listing], 1)).toBe('Reference documents: added terms.md');
   });
 
   test('names what finds an agent, by name or by identifier', () => {

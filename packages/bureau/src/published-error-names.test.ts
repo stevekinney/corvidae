@@ -70,6 +70,13 @@ describe('what a pushed event may name of a failure (COR-2095, Revision 2026-11-
     },
   );
 
+  it.each(['worker-not-paired', 'worker-choice-not-offered', 'worker-setting-not-supported'])(
+    'publishes the Worker code %s as it is (COR-3670)',
+    (code) => {
+      expect(publishableErrorCode(code, 'FALLBACK')).toBe(code);
+    },
+  );
+
   it('publishes a code of 64 characters', () => {
     expect(publishableErrorCode('A'.repeat(64), 'FALLBACK')).toBe('A'.repeat(64));
   });

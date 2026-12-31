@@ -436,6 +436,7 @@ export function readyAgent(overrides: Partial<AgentDetail> = {}): AgentDetail {
       retry: null,
       compaction: null,
       interceptors: null,
+      escalations: null,
       references: null,
       guardrails: null,
       approvals: null,
@@ -445,6 +446,7 @@ export function readyAgent(overrides: Partial<AgentDetail> = {}): AgentDetail {
     dropped: [],
     fromNow: null,
     referenceSizes: null,
+    referenceDocuments: null,
     ...overrides,
   };
 }

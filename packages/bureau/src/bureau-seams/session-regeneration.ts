@@ -201,7 +201,8 @@ export function createSessionRegeneration<D extends AgentDefinitions>(
       const cause = 'error' in resolution ? resolution.error : undefined;
       return refuse(
         'generation-failed',
-        `The agent "${session.agentName}" cannot answer: ${resolution.status}.`,
+        (resolution.status === 'missing-agent' ? resolution.refusal : undefined) ??
+          `The agent "${session.agentName}" cannot answer: ${resolution.status}.`,
         cause,
       );
     }

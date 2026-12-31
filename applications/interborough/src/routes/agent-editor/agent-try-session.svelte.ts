@@ -60,6 +60,7 @@ function startFailureOf(error: unknown): string {
       return fault.message;
     case 'stale':
     case 'not-found':
+    case 'document-changed':
     case 'identifier-taken':
       return copy.failed;
   }

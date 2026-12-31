@@ -20,6 +20,8 @@
 import { AGENT_PAGE_COPY, EFFORT_LABELS } from '~/src/application/copy/agents.ts';
 import {
   EFFORTS,
+  WORKER_PROVIDER,
+  workerOf,
   type AgentDefinitionInput,
   type AgentDetail,
   type AgentReferences,
@@ -139,6 +141,7 @@ export function settingsDefinition(
     name: definition.name,
     description: definition.description,
     model: form.model,
+    ...workerOf(definition, form.model),
     models: form.models.length === 0 ? null : [...form.models],
     // An effort is written when one is chosen, and `null` removes one the file had; a file that
     // never had one is left without.
@@ -156,6 +159,7 @@ export function settingsDefinition(
     ...(definition.retry === null ? {} : { retry: definition.retry }),
     ...(definition.compaction === null ? {} : { compaction: definition.compaction }),
     ...(definition.interceptors === null ? {} : { interceptors: definition.interceptors }),
+    ...(definition.escalations === null ? {} : { escalations: definition.escalations }),
     ...(definition.guardrails === null ? {} : { guardrails: definition.guardrails }),
     ...(definition.approvals === null ? {} : { approvals: definition.approvals }),
     // Only the step limit: a limit left out of `limits` keeps the file's.
@@ -198,6 +202,14 @@ export function modelLineOf(model: string): string {
     : AGENT_PAGE_COPY.settings.modelLine(modelName(model), providerDisplayName(provider));
 }
 
+/**
+ * A model as a choice or a change names it. One on a paired Worker says so (COR-3670): Interborough may
+ * offer the same model on its own key, which somebody else pays for.
+ */
+export function modelLabel(model: string): string {
+  return providerOf(model) === WORKER_PROVIDER ? modelLineOf(model) : modelName(model);
+}
+
 /** What a changed key is called. */
 function keyLabel(key: string): string {
   const keys: Readonly<Record<string, string>> = AGENT_PAGE_COPY.versions.keys;
@@ -215,7 +227,7 @@ function changeOf(
   if (version === null || previous === null) return words.edited(label);
   switch (key) {
     case 'model':
-      return words.fromTo(label, modelName(previous.model), modelName(version.model));
+      return words.fromTo(label, modelLabel(previous.model), modelLabel(version.model));
     case 'effort':
       return words.fromTo(
         label,
@@ -323,20 +335,34 @@ export function versionSummary(version: AgentVersion, previous: AgentVersion | u
  * Bureau, the parts it changed, each once ("Instructions and Tools").
  */
 export function restoredSummary(versions: readonly AgentVersion[], revision: number): string {
+  const previousOf = (version: AgentVersion) =>
+    versions.find((candidate) => candidate.revision === version.revision - 1);
   const later = versions
     .filter((version) => version.revision > revision)
-    .toSorted((left, right) => left.revision - right.revision);
-  if (later.length === 0 || later.some((version) => version.summary === null)) {
-    return restoredChanges(versions, revision);
-  }
-  return later
-    .map((version) =>
-      versionSummary(
-        version,
-        versions.find((candidate) => candidate.revision === version.revision - 1),
-      ),
-    )
-    .join('; ');
+    .toSorted((left, right) => left.revision - right.revision)
+    .flatMap((version) => withoutDocumentTexts(version, previousOf(version)) ?? []);
+  if (later.some((version) => version.summary === null)) return restoredChanges(later, revision);
+  return later.map((version) => versionSummary(version, previousOf(version))).join('; ');
+}
+
+/**
+ * `version` without what it says of the text of its documents, which a restore doesn't bring back
+ * (COR-3670), or `undefined` when that is all it changed. Its list of documents is restored, so a
+ * change of the list stays.
+ */
+function withoutDocumentTexts(
+  version: AgentVersion,
+  previous: AgentVersion | undefined,
+): AgentVersion | undefined {
+  const index = version.changedKeys.indexOf('references');
+  const listed = JSON.stringify(version.definition?.references ?? null);
+  if (index === -1 || previous === undefined) return version;
+  if (listed !== JSON.stringify(previous.definition?.references ?? null)) return version;
+  const changedKeys = version.changedKeys.filter((key) => key !== 'references');
+  if (changedKeys.length === 0) return undefined;
+  const parts = version.summary?.split('; ') ?? [];
+  if (parts.length !== version.changedKeys.length) return { ...version, changedKeys };
+  return { ...version, changedKeys, summary: parts.toSpliced(index, 1).join('; ') };
 }
 
 /**

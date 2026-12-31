@@ -926,9 +926,9 @@ export type BureauEventFeedOptions = {
   /**
    * Called synchronously with each envelope after it is appended, so a consumer that must see every
    * published event as it happens (COR-1939's hooks) needs no subscription that could fall behind.
-   * A listener that throws is ignored.
+   * A listener that throws is ignored. `event` is what the envelope was projected from.
    */
-  onPublish?: (envelope: BureauEventEnvelope) => void;
+  onPublish?: (envelope: BureauEventEnvelope, event: unknown) => void;
 };
 
 export function createBureauEventFeed(options: BureauEventFeedOptions): BureauEventFeed {
@@ -1013,7 +1013,7 @@ export function createBureauEventFeed(options: BureauEventFeedOptions): BureauEv
       sequence += 1;
       backend.append(envelope);
       try {
-        options.onPublish?.(envelope);
+        options.onPublish?.(envelope, event);
       } catch {
         // A listener must not break the feed it listens to.
       }
