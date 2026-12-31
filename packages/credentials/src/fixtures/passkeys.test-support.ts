@@ -13,7 +13,7 @@ import {
   type StartSession,
 } from '../passkeys.ts';
 import { createSessions, originCookie, storageSessions } from '../sessions.ts';
-import { BatchRefused, guard } from '../sql/index.ts';
+import { guard } from '../sql/index.ts';
 import {
   conflict,
   createWorld,
@@ -180,6 +180,21 @@ export function describePasskeyContract(
       expect(await world.read('SELECT sign_count FROM credentials_passkeys')).toEqual([
         { sign_count: 4_294_967_295 },
       ]);
+    });
+
+    test("sign-in refuses a response with another person's user handle", async () => {
+      const world = await start();
+      const { passkey } = await member(world);
+      const browser = world.browser();
+      const { options } = await browser.begin('/passkey/options', {});
+      const credential = await passkey.sign({
+        challenge: options!.challenge,
+        origin: ORIGIN,
+        relyingPartyId: 'app.example',
+      });
+      credential.response.userHandle = 'A'.repeat(43);
+      const refused = await browser.post('/passkey/verify', { credential });
+      expect(refused.body).toEqual({ error: 'passkey-failed' });
     });
 
     test('AC1: a sign count that stays at 0 is accepted', async () => {
@@ -1336,8 +1351,15 @@ export function describePasskeyContract(
       expect(response.headers.get('cache-control')).toBe('no-store');
     });
 
-    test('the guard refusal is BatchRefused, which no route shows', () => {
-      expect(new BatchRefused().message).toContain('guard refused');
+    test('a session that a route renews sends its new cookie along', async () => {
+      const world = await start();
+      const { browser } = await member(world);
+      const signedIn = browser.jar.get('__Host-app');
+      world.clock.time += 2 * 60 * MINUTE;
+      const { answer } = await browser.begin('/passkey/options', { purpose: 'confirm' });
+      expect(answer.cookies).toHaveLength(2);
+      expect(sessionCookie(answer)).toBeDefined();
+      expect(browser.jar.get('__Host-app')).toBe(signedIn);
     });
   });
 }
