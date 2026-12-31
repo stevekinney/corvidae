@@ -189,6 +189,15 @@ function literalAutolinksAsText(node: MarkdownTreeNode, markdown: string): void 
   for (const child of node.children) literalAutolinksAsText(child, markdown);
 }
 
+/**
+ * Give an image that has no title an empty one. Milkdown before 7.22.3 hands on the parser's
+ * `null`, which `prosemirror-model` refuses from 1.25.12, the oldest `prosemirror-view` allows.
+ */
+function titleImages(node: MarkdownTreeNode & { title?: string | null }): void {
+  if (node.type === 'image') node.title ??= '';
+  for (const child of node.children ?? []) titleImages(child);
+}
+
 function withAriaLabel(
   attributes:
     | Record<string, string>
@@ -579,6 +588,7 @@ export async function createEditor(
   builder.config((ctx) =>
     installMinimalEscapes(ctx, core.remarkCtx, core.remarkStringifyOptionsCtx),
   );
+  builder.use($remark('titleImages', () => () => titleImages));
   if (config.bareAddressesAsText === true) {
     builder.use(
       $remark('literalAutolinksAsText', () => () => (tree, file) => {
