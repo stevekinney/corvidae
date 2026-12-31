@@ -87,12 +87,14 @@ describe.skipIf(database === null)('PostgresStorage when its connection drops', 
   });
 
   it('leaves a transaction past its timeout its own error, and writes the next', async () => {
-    const url = new URL(live().url);
-    url.searchParams.set('options', '-c transaction_timeout=300ms');
-    const { storage, table } = open(url.href);
+    const { storage: first, table } = open();
     const before = encode('before');
-    await storage.put('held', before);
+    await first.put('held', before);
+    const storage = new PostgresStorage({ url: live().url, table });
     await withAdministrator(async (client) => {
+      // Only a connection opened while this holds has the limit, which is the one that must meet it.
+      const name = client.escapeIdentifier(new URL(live().url).pathname.slice(1));
+      await client.query(`ALTER DATABASE ${name} SET transaction_timeout = '300ms'`);
       await client.query('BEGIN');
       await client.query(`SELECT 1 FROM ${table} WHERE key = 'held' FOR UPDATE`);
       const refused = await storage
@@ -103,11 +105,14 @@ describe.skipIf(database === null)('PostgresStorage when its connection drops', 
         .catch((error: unknown) => error);
       expect(refused).toHaveProperty('code', '25P04');
       await client.query('ROLLBACK');
+      await client.query(`ALTER DATABASE ${name} RESET transaction_timeout`);
     });
+    expect(await first.get('held')).toEqual(before);
     // The server closed that connection, and the pool must not hand it out again.
     await storage.put('held', encode('next'));
     expect(await storage.get('held')).toEqual(encode('next'));
     await storage[Symbol.asyncDispose]();
+    await first[Symbol.asyncDispose]();
   });
 
   it('goes on after its idle connection was closed by the server', async () => {

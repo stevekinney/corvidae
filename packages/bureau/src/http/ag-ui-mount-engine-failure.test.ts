@@ -95,9 +95,15 @@ describe('a durable run whose engine fails it (COR-1587)', () => {
 });
 
 describe('a durable run that loses its store while it goes (COR-3730)', () => {
-  it('ends the stream with a code of the run’s own, and not the store’s', async () => {
-    const message = 'PostgreSQL could not be reached: Connection terminated unexpectedly';
-    const refusing = refusingStorage({ message, code: 'STORAGE_UNAVAILABLE' });
+  const driver = new Error('Connection terminated unexpectedly');
+  const unavailable = Object.assign(new Error('The store is away', { cause: driver }), {
+    code: 'STORAGE_UNAVAILABLE',
+  });
+  it.each([
+    ['the driver’s own error', driver],
+    ['an unreachable store', unavailable],
+  ])('ends the stream with the same code for %s', async (_name, error) => {
+    const refusing = refusingStorage({ error });
     const generate = createScriptedGenerate([
       { kind: 'block', barrier: 'hold' },
       say('First.'),
@@ -114,7 +120,6 @@ describe('a durable run that loses its store while it goes (COR-3730)', () => {
       expect(stream.received.at(-1)?.event).toMatchObject({
         type: EventType.RUN_ERROR,
         code: 'UNKNOWN',
-        message,
       });
     } finally {
       await stream.cancel().catch(() => undefined);

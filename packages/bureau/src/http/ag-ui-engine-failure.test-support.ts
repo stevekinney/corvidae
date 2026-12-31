@@ -34,7 +34,7 @@ export const REFUSED_STORAGE_MESSAGE = 'This storage write is refused.';
  * gives a distinctive text so it can check that the text never reaches a client.
  */
 export function refusingStorage(
-  options: { readonly message?: string; readonly code?: string } = {},
+  options: { readonly message?: string; readonly error?: Error } = {},
 ) {
   const storage = new MemoryStorage();
   let refuses: ((keys: readonly string[]) => boolean) | undefined;
@@ -57,10 +57,7 @@ export function refusingStorage(
             landFirst = false;
             await call(...args);
           }
-          const refusal = new Error(options.message ?? REFUSED_STORAGE_MESSAGE);
-          throw options.code === undefined
-            ? refusal
-            : Object.assign(refusal, { code: options.code });
+          throw options.error ?? new Error(options.message ?? REFUSED_STORAGE_MESSAGE);
         }
         return call(...args);
       };
