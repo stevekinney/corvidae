@@ -2109,7 +2109,7 @@ describe('adding a memory', () => {
 
     await fireEvent.click(submit);
     await waitFor(() => expect(submit.disabled).toBe(true));
-    await fireEvent.submit(submit.closest('form')!);
+    await fireEvent.submit(submit.form!);
 
     expect(served.callsTo('bureau.memory.remember')).toHaveLength(1);
   });
@@ -2117,8 +2117,8 @@ describe('adding a memory', () => {
   test('has nothing to save while the text is blank, however many times Add memory is pressed', async () => {
     const { served, submit } = await formWith(() => ({ outcome: 'added', memory: ADDED }), '   ');
 
-    await fireEvent.submit(submit.closest('form')!);
-    await fireEvent.submit(submit.closest('form')!);
+    await fireEvent.submit(submit.form!);
+    await fireEvent.submit(submit.form!);
 
     expect(served.callsTo('bureau.memory.remember')).toEqual([]);
   });

@@ -77,6 +77,9 @@
   }: Props = $props();
 
   const words = MEMORY_COPY.govern;
+  /** Each dialog's submit button is in its footer and names the form in its body by these. */
+  const shareFormId = $props.id();
+  const quarantineFormId = `${shareFormId}-quarantine`;
   const queryClient = useQueryClient();
   /** Whether a toast has somewhere to be shown: the shell mounts the host, a view on its own may not. */
   const toasts = hasToastHost();
@@ -375,6 +378,7 @@
 
 <Modal bind:open={shareOpen} title={words.share.dialog.title}>
   <form
+    id={shareFormId}
     class="ib-memory-governance__form"
     onsubmit={(event) => {
       event.preventDefault();
@@ -388,25 +392,28 @@
       {@render refused(notice.fault)}
     {/if}
     <Input id="ib-memory-grantee" label={words.share.dialog.label} bind:value={grantee} />
-    <div class="ib-memory-governance__actions">
-      <Button variant="secondary" onclick={() => (shareOpen = false)}
-        >{words.share.dialog.cancel}</Button
-      >
-      <Button
-        data-changes
-        variant="secondary"
-        disabled={share.isPending || grantee.trim() === ''}
-        onclick={() => submitShare('revoked')}>{words.share.dialog.revoke}</Button
-      >
-      <Button type="submit" variant="primary" disabled={share.isPending || grantee.trim() === ''}
-        >{words.share.dialog.submit}</Button
-      >
-    </div>
   </form>
+  {#snippet footer()}
+    <Button variant="secondary" onclick={() => (shareOpen = false)}
+      >{words.share.dialog.cancel}</Button
+    >
+    <Button
+      data-changes
+      variant="secondary"
+      disabled={share.isPending || grantee.trim() === ''}
+      onclick={() => submitShare('revoked')}>{words.share.dialog.revoke}</Button
+    >
+    <Button
+      type="submit"
+      form={shareFormId}
+      variant="primary"
+      disabled={share.isPending || grantee.trim() === ''}>{words.share.dialog.submit}</Button
+    >
+  {/snippet}
 </Modal>
 
 <Modal bind:open={quarantineOpen} title={words.quarantine.dialog.title}>
-  <form class="ib-memory-governance__form" onsubmit={confirmQuarantine}>
+  <form id={quarantineFormId} class="ib-memory-governance__form" onsubmit={confirmQuarantine}>
     <p class="ib-memory-governance__body">
       {words.quarantine.dialog.description(excerpt(quarantining?.content ?? ''))}
     </p>
@@ -419,15 +426,19 @@
       rows={3}
       bind:value={reason}
     />
-    <div class="ib-memory-governance__actions">
-      <Button variant="secondary" onclick={() => (quarantineOpen = false)}
-        >{words.quarantine.dialog.cancel}</Button
-      >
-      <Button type="submit" variant="danger" disabled={quarantine.isPending || reason.trim() === ''}
-        >{words.quarantine.dialog.confirm}</Button
-      >
-    </div>
   </form>
+  {#snippet footer()}
+    <Button variant="secondary" onclick={() => (quarantineOpen = false)}
+      >{words.quarantine.dialog.cancel}</Button
+    >
+    <Button
+      type="submit"
+      form={quarantineFormId}
+      variant="danger"
+      disabled={quarantine.isPending || reason.trim() === ''}
+      >{words.quarantine.dialog.confirm}</Button
+    >
+  {/snippet}
 </Modal>
 
 <style>
@@ -435,13 +446,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
-  }
-
-  .ib-memory-governance__actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--cinder-space-2);
   }
 
   .ib-memory-governance__title {

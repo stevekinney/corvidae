@@ -32,6 +32,7 @@
     "@lostgradient/focus-trap": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/tooltip": "workspace:*",
+    "esm-env": "catalog:",
     "svelte": "catalog:"
   },
   "devDependencies": {

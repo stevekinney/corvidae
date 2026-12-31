@@ -412,6 +412,34 @@
     display: none;
   }
 
+  /* The body is one column, a step apart. Foundation's reset takes the margin off every element, so
+   * without this a sentence and whatever follows it touch. A margin and not a `gap`: a flex or grid
+   * body would give the scroll fades, which are in-flow pseudo-elements, a gap of their own, and
+   * would put each piece of a sentence with inline elements in it on its own line. What draws
+   * nothing in the column (an empty announcement region, screen reader text, a popover, a nested
+   * dialog) neither takes the step nor counts as something to step away from. */
+  .cinder-modal__body:not([data-cinder-chrome='none'])
+    > :not(
+      :where(
+        [hidden],
+        [popover],
+        dialog,
+        .cinder-sr-only,
+        :is([role='status'], [role='alert'], [aria-live], output):empty
+      )
+    )
+    ~ :not(
+      :where(
+        [hidden],
+        [popover],
+        dialog,
+        .cinder-sr-only,
+        :is([role='status'], [role='alert'], [aria-live], output):empty
+      )
+    ) {
+    margin-block-start: var(--cinder-space-4);
+  }
+
   .cinder-modal__body[data-cinder-chrome='none'] {
     padding: 0;
     background: transparent;

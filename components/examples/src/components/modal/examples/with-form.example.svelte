@@ -22,9 +22,7 @@
 <Modal bind:open title="Rename item" {triggerRef}>
   <Input id="modal-name" bind:value={name} label="New name" placeholder="Enter a name…" autofocus />
   {#snippet footer()}
-    <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
-      <Button variant="secondary" label="Cancel" onclick={() => (open = false)} />
-      <Button variant="primary" label="Save" onclick={() => (open = false)} />
-    </div>
+    <Button variant="secondary" label="Cancel" onclick={() => (open = false)} />
+    <Button variant="primary" label="Save" onclick={() => (open = false)} />
   {/snippet}
 </Modal>

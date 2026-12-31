@@ -50,6 +50,8 @@
   let { agentId, agentName, onAdded, onUndone, readOnly = false }: Props = $props();
 
   const words = MEMORY_COPY.add;
+  /** The footer's submit button names the form in the body by this. */
+  const formId = $props.id();
   const queryClient = useQueryClient();
 
   /** Whether a toast has somewhere to be shown: the shell mounts the host, a view on its own may not. */
@@ -187,7 +189,7 @@
 </script>
 
 <Modal bind:open title={words.dialog.title}>
-  <form class="ib-memory-add__form" onsubmit={submit}>
+  <form id={formId} class="ib-memory-add__form" onsubmit={submit}>
     <p class="ib-memory-add__body">{words.dialog.description(agentName)}</p>
     {#if heldId !== undefined}
       <Alert variant="warning" data-add-held>
@@ -232,13 +234,13 @@
         {/if}
       </Alert>
     {/if}
-    <div class="ib-memory-add__actions">
-      <Button variant="secondary" onclick={() => (open = false)}>{words.dialog.cancel}</Button>
-      <Button type="submit" variant="primary" mutating disabled={remember.isPending}
-        >{failure === undefined ? words.dialog.submit : words.dialog.retry}</Button
-      >
-    </div>
   </form>
+  {#snippet footer()}
+    <Button variant="secondary" onclick={() => (open = false)}>{words.dialog.cancel}</Button>
+    <Button type="submit" form={formId} variant="primary" mutating disabled={remember.isPending}
+      >{failure === undefined ? words.dialog.submit : words.dialog.retry}</Button
+    >
+  {/snippet}
 </Modal>
 
 <style>
@@ -246,13 +248,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
-  }
-
-  .ib-memory-add__actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--cinder-space-2);
   }
 
   .ib-memory-add__title {

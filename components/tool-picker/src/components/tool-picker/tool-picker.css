@@ -23,6 +23,11 @@
     overflow: hidden;
   }
 
+  /* The list starts where the search field's own padding ends, without Modal's step between them. */
+  .cinder-modal.cinder-tool-picker .cinder-modal__body > .cinder-tool-picker__list {
+    margin-block-start: 0;
+  }
+
   .cinder-tool-picker .cinder-modal__header {
     padding-inline: var(--cinder-space-4);
     padding-block-end: var(--cinder-space-2);

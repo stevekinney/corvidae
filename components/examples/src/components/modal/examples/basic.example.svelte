@@ -31,21 +31,17 @@
 />
 
 <Modal bind:open title="Invite teammate" {triggerRef}>
-  <div style="display: grid; gap: 1rem;">
-    <Input id={nameId} label="Full name" placeholder="Alex Kim" bind:value={name} autofocus />
-    <Input
-      id={emailId}
-      label="Email address"
-      type="email"
-      placeholder="alex@example.com"
-      bind:value={email}
-    />
-  </div>
+  <Input id={nameId} label="Full name" placeholder="Alex Kim" bind:value={name} autofocus />
+  <Input
+    id={emailId}
+    label="Email address"
+    type="email"
+    placeholder="alex@example.com"
+    bind:value={email}
+  />
 
   {#snippet footer()}
-    <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
-      <Button variant="secondary" label="Cancel" onclick={() => (open = false)} />
-      <Button variant="primary" label="Send invite" onclick={handleSend} />
-    </div>
+    <Button variant="secondary" label="Cancel" onclick={() => (open = false)} />
+    <Button variant="primary" label="Send invite" onclick={handleSend} />
   {/snippet}
 </Modal>

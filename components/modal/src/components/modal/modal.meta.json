@@ -14,6 +14,9 @@
     { "reason": "Showing side-anchored navigation or settings — use a drawer instead." },
     {
       "reason": "Presenting a small contextual surface anchored to a trigger — use a popover or a bottom-placed drawer instead."
+    },
+    {
+      "reason": "Putting the dialog's action buttons in the body — use the footer snippet, with a matching form attribute on a submit button."
     }
   ],
   "related": ["confirm-dialog", "alert-dialog", "drawer", "popover"],
