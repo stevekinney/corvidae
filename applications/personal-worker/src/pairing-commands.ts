@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { parseWorkerPairingCommand } from '@lostgradient/backchannel/worker-contracts';
 import type { Storage } from '@lostgradient/storage';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
+import { InputFailure } from '@lostgradient/terminal-prompt';
 import {
   createWorkerBinding,
   decodeEnrollmentRecord,
@@ -26,7 +27,7 @@ import {
   type ControllerReport,
   type WorkerTransport,
 } from './controller-client.ts';
-import { InputFailure, type CredentialInput, type StartDeadline } from './credential-input.ts';
+import type { CredentialInput, StartDeadline } from './credential-input.ts';
 import { CommandFailure, errorCode, exitCodes, type ExitCode } from './failure.ts';
 import { createSecretStore, removeStagedSecrets } from './secret-store.ts';
 import {

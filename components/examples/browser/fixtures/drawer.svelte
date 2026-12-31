@@ -12,6 +12,7 @@
   import OverlayLayers from './overlay-layers.fixture.svelte';
   import OverlayNavigation from './overlay-navigation.fixture.svelte';
   import SmallFixes from './small-fixes.fixture.svelte';
+  import TypeProperties from './type-properties.fixture.svelte';
 
   const showTitleSnippet = new URLSearchParams(globalThis.location.search).has('titleSnippet');
   let eventDrawerOpen = $state(false);
@@ -177,6 +178,10 @@
 
 {#if new URLSearchParams(globalThis.location.search).has('small-fixes')}
   <SmallFixes />
+{/if}
+
+{#if new URLSearchParams(globalThis.location.search).has('type-properties')}
+  <TypeProperties />
 {/if}
 
 {#if showTitleSnippet}

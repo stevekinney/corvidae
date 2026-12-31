@@ -32,6 +32,15 @@
     inline-size: 100%;
   }
 
+  /* The size a field's text is drawn at, also read by what another component measures or draws
+     beside it (DurationField's number slot, DateRangeField's inputs). The input reads the public
+     property itself, so it works set on the input too. */
+  .cinder-input-field,
+  .cinder-input,
+  .cinder-input-group__unit {
+    --_cinder-input-text-size: var(--cinder-input-font-size, var(--cinder-text-sm));
+  }
+
   /* ----------------------------------------
  * Label
  * ---------------------------------------- */
@@ -66,7 +75,9 @@
     width: 100%;
     min-height: var(--_cinder-input-height);
     padding: var(--cinder-space-1) var(--cinder-space-3);
-    font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-sm));
+    /* `--cinder-input-font-size`, on the field or an ancestor, sizes the text and placeholder. On a
+       touch screen it is never smaller than the 16px floor. */
+    font-size: max(var(--_cinder-input-text-size), var(--_cinder-field-text-floor));
     font-family: inherit;
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
@@ -246,7 +257,7 @@
 
   .cinder-input[data-cinder-variant='code'] {
     font-family: var(--cinder-font-mono);
-    font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-sm));
+    font-size: max(var(--_cinder-input-text-size), var(--_cinder-field-text-floor));
     line-height: var(--cinder-leading-normal);
     tab-size: var(--cinder-type-tab-size);
   }
@@ -273,7 +284,7 @@
     ) {
     all: unset;
     font-family: var(--cinder-font-mono);
-    font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-sm));
+    font-size: max(var(--_cinder-input-text-size), var(--_cinder-field-text-floor));
     line-height: var(--cinder-leading-normal);
     tab-size: var(--cinder-type-tab-size);
   }
@@ -625,8 +636,21 @@
     padding-inline: var(--cinder-space-2);
     padding-inline-end: var(--cinder-space-1);
     color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
+    /* Unset, the private value is invalid and the text keeps its own size, on touch too. Set, it
+       takes the input's size, floor included. */
+    --_cinder-addon-size: max(var(--cinder-input-font-size), var(--_cinder-field-text-floor));
+    font-size: var(--_cinder-addon-size, var(--cinder-text-sm));
     line-height: var(--cinder-leading-normal);
+  }
+
+  /* A bare title keeps its own size, so what sits beside it keeps the field's usual one. */
+  .cinder-input-group:has(> .cinder-input[data-cinder-variant='bare'])
+    > :is(.cinder-input-group__leading, .cinder-input-group__trailing) {
+    --_cinder-addon-size: initial;
+  }
+
+  .cinder-input-group:has(> .cinder-input[data-cinder-variant='bare']) .cinder-input-group__unit {
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
   }
 
   /* Interactive addons get a tighter wrapper so the consumer's control owns the inset.
@@ -660,7 +684,7 @@
     border-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
     color: var(--cinder-text-default);
     font: inherit;
-    font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-sm));
+    font-size: max(var(--_cinder-input-text-size), var(--_cinder-field-text-floor));
     cursor: pointer;
     appearance: none;
   }

@@ -9,6 +9,7 @@ import { sha256HexSync } from '@lostgradient/cryptography';
 import { CHATGPT_PLAN_CAPABILITY } from '@lostgradient/host-eligibility';
 import { classifyDiscoveryFailure } from '@lostgradient/model-connections';
 import { createOpenAIResponsesConnection } from '@lostgradient/operative-openai/connection';
+import { InputFailure } from '@lostgradient/terminal-prompt';
 
 import type { ParsedArguments } from './arguments.ts';
 import { removeRedirectPage, writeRedirectPage } from './browser.ts';
@@ -56,7 +57,7 @@ import {
   type ConnectionPorts,
   type HeldState,
 } from './connection-session.ts';
-import { InputFailure, type CredentialInput, type StartDeadline } from './credential-input.ts';
+import type { CredentialInput, StartDeadline } from './credential-input.ts';
 import { CommandFailure, errorCode, exitCodes } from './failure.ts';
 import type { Installation } from './installation.ts';
 import { createIssuerExchanges, type IssuerExchanges } from './issuer-exchanges.ts';
