@@ -195,6 +195,11 @@ function parseHook(raw: string): HookRecord | undefined {
   } as unknown as HookRecord;
 }
 
+/** Whether a stored value is a delivery's `eventStarter`. */
+function isEventStarter(value: unknown): boolean {
+  return isRecord(value) && (value['startedBy'] === undefined || isRunStarter(value['startedBy']));
+}
+
 function parseDelivery(raw: string): HookDeliveryRecord | undefined {
   let value: unknown;
   try {
@@ -211,6 +216,8 @@ function parseDelivery(raw: string): HookDeliveryRecord | undefined {
     (value['workspaceAuthority'] !== undefined &&
       readRunWorkspaceAuthority(value['workspaceAuthority']) === undefined) ||
     (value['startedBy'] !== undefined && !isRunStarter(value['startedBy'])) ||
+    (value['eventStarter'] !== undefined && !isEventStarter(value['eventStarter'])) ||
+    (value['sentAgain'] !== undefined && value['sentAgain'] !== true) ||
     typeof value['status'] !== 'string' ||
     !Array.isArray(value['attempts']) ||
     typeof value['revision'] !== 'number' ||
