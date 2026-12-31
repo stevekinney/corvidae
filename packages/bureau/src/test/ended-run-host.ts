@@ -3,7 +3,12 @@
  * over SQLite or PostgreSQL. The test opens hosts with it, and so does the child that dies between
  * a run's last commit and the save of its rows.
  */
-import { createAgent, stopWhen, type Toolbox } from '@lostgradient/operative';
+import {
+  createAgent,
+  type GuardrailsOptions,
+  stopWhen,
+  type Toolbox,
+} from '@lostgradient/operative';
 import type { Storage } from '@lostgradient/storage';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { PostgresStorage } from '@lostgradient/storage-postgres';
@@ -69,15 +74,30 @@ export function approvalToolbox(): Toolbox {
   ) as unknown as Toolbox;
 }
 
+/** An input guardrail that replaces `secret` in a prompt with `[redacted]`. */
+export function redacting(secret: string): GuardrailsOptions {
+  const detect = (input: unknown) =>
+    typeof input === 'string' && input.includes(secret)
+      ? {
+          triggered: true,
+          confidence: 1,
+          category: 'pii' as const,
+          sanitized: input.replaceAll(secret, '[redacted]'),
+        }
+      : { triggered: false, confidence: 0, category: 'pii' as const };
+  return { input: { action: 'sanitize', detectors: [{ name: 'secret', detect }] } };
+}
+
 /** Opens a host on `store`, whose model answers each turn with the next of `answers`. */
 export async function openEndedRunHost(
   store: EndedRunStore,
   answers: readonly (string | typeof CHARGE)[],
+  guardrails?: GuardrailsOptions,
 ) {
   const { storage, close } = openStorage(store);
   const seam = seamStorage(storage);
-  const asked = deferred();
-  const answer = deferred();
+  let asked = deferred();
+  let answer = deferred();
   const requests: unknown[][] = [];
   const bureau = await createBureau<AgentDefinitions>({
     id: 'ended-run',
@@ -93,6 +113,7 @@ export async function openEndedRunHost(
         },
         toolbox: approvalToolbox(),
         stopWhen: stopWhen.some(stopWhen.pendingApproval(), stopWhen.noToolCalls()),
+        ...(guardrails === undefined ? {} : { guardrails }),
       }),
     },
     storage: seam.storage,
@@ -129,6 +150,12 @@ export async function openEndedRunHost(
     start,
     /** Lets the model answer. */
     answer: () => answer.resolve(),
+    /** Has the model wait for {@link answer} again; `asked` resolves once it is asked. */
+    pauseModel() {
+      asked = deferred();
+      answer = deferred();
+      return { asked: asked.promise };
+    },
     /** The texts of the chat's rows, in order. */
     async rows() {
       const session = await bureau.contexts.get(THREAD);
@@ -152,7 +179,12 @@ export async function openEndedRunHost(
     /** Holds this host's next read of the transcript of `runId`. */
     holdTranscriptRead: (runId: string) =>
       seam.holdRead((key) => key === `durable-run:${runId}:transcript`),
-    /** Runs the opening message to an approval, and resolves with the save of the run's end held. */
+    /** Holds this host's next save of a run's end. */
+    holdSave: () => seam.holdWrite(savesSessionAs('completed')),
+    /** Starts a run on the chat past what it waits on, which a start from the chat page may not. */
+    startTask: (message: string) =>
+      bureau.tasks.start('default', message, { contextId: THREAD, principal: 'anonymous:local' }),
+    /** Runs the opening message to its end, and resolves with the save of that end held. */
     async askWithSaveHeld() {
       const save = seam.holdWrite(savesSessionAs('completed'));
       answer.resolve();

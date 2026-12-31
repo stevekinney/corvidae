@@ -146,6 +146,36 @@ describe('endedReviewSessionOrListed (COR-3680)', () => {
     expect(ids.map((key) => messages[key]?.content)).toEqual(['One charge to approve.', 'Later.']);
   });
 
+  it('keeps the answer the session has to a question that is open in the transcript', async () => {
+    const { store, sessions, runtime, read } = await stopped({ status: 'completed' });
+    const conversation = new Conversation(undefined, { runtime });
+    conversation.appendToolCall({ id: 'earlier', name: 'charge', arguments: {} });
+    conversation.appendToolResult({
+      callId: 'earlier',
+      outcome: 'action_required',
+      content: 'Waits.',
+    });
+    await createCheckpointStore(store).saveConversation('run-1', conversation.snapshot());
+    const { ids, messages } = conversation.current;
+    const answer = messages[ids.at(-1)!]!;
+    const toolResult = { callId: 'earlier', outcome: 'success' as const, content: 'Charged.' };
+    await sessions.update('session-1', (session) => ({
+      ...session!,
+      conversationHistory: {
+        ...session!.conversationHistory,
+        ids,
+        messages: { ...messages, [answer.id]: { ...answer, toolResult } },
+      },
+    }));
+
+    await read();
+
+    const stored = await sessions.load('session-1');
+    expect(stored?.metadata['lastRunStatus']).toBe('completed');
+    expect(stored?.conversationHistory.ids).toEqual([...ids]);
+    expect(stored?.conversationHistory.messages[answer.id]?.toolResult?.outcome).toBe('success');
+  });
+
   it('leaves a run that is still going to the host that has it', async () => {
     const { listed, read } = await stopped({ status: 'running' });
     expect(await read()).toBe(listed);

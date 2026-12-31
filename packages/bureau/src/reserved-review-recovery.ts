@@ -7,7 +7,11 @@ import {
   type SessionSummary,
 } from '@lostgradient/operative';
 import type { RegistryAgnosticEngine } from '@lostgradient/weft';
-import { Conversation, createConversationHistory } from 'conversationalist';
+import {
+  Conversation,
+  type ConversationHistory,
+  createConversationHistory,
+} from 'conversationalist';
 import { appendConversationMessages } from './provider-resolution.ts';
 import type { DiagnosticSink } from './bureau-types/options';
 import { BureauError } from './bureau-errors.ts';
@@ -65,6 +69,19 @@ export async function endedReviewSessionOrListed(
     });
     return listed;
   }
+}
+
+/** The rows of `history` that wait on an approval, as a merge base: the session's copy of one stays. */
+function waitingRowsOf(history: ConversationHistory): ConversationHistory {
+  const waiting = history.ids.flatMap((id) => {
+    const message = history.messages[id];
+    return message?.toolResult?.outcome === 'action_required' ? [[id, message] as const] : [];
+  });
+  return {
+    ...createConversationHistory({ id: history.id }),
+    ids: waiting.map(([id]) => id),
+    messages: Object.fromEntries(waiting),
+  };
 }
 
 /** Whether the session says its run `runId` is going on while it holds an approval of it. */
@@ -131,11 +148,12 @@ async function recordEndOfReviewSession(
         const overrides = session.metadata['pendingApprovalOverrides'];
         return {
           ...session,
-          // No host has listed the approval yet, so the run's rows are the newest there are.
+          // The run's rows are the newest there are, but for an answer given meanwhile to a question
+          // of an earlier run.
           conversationHistory: appendConversationMessages(
             session.conversationHistory,
             conversationHistory,
-            createConversationHistory({ id: session.id }),
+            waitingRowsOf(conversationHistory),
           ),
           metadata: {
             ...session.metadata,

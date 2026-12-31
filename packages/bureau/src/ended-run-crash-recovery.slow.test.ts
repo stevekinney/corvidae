@@ -18,7 +18,13 @@ import { openPostgresTestDatabase } from '@lostgradient/testing/postgres-server'
 import { afterAll, describe, expect, it } from 'bun:test';
 
 import { readAgUiStream, typesOf } from './http/ag-ui-stream.test-support.ts';
-import { CHARGE, type EndedRunStore, FOLLOW_UP, openEndedRunHost } from './test/ended-run-host.ts';
+import {
+  CHARGE,
+  type EndedRunStore,
+  FOLLOW_UP,
+  openEndedRunHost,
+  redacting,
+} from './test/ended-run-host.ts';
 import {
   expectScenarioPassed,
   type ScenarioOutcome,
@@ -192,11 +198,90 @@ async function answeredBeforeSave(scope: ScenarioScope, store: EndedRunStore): P
   }
 }
 
+/**
+ * COR-3680: a guardrail of the first host redacts the opening message, and the save of that run is
+ * held while a newer run of the second host takes the chat. The redaction is in the held save.
+ */
+async function redactionKept(scope: ScenarioScope, store: EndedRunStore): Promise<void> {
+  const first = await openEndedRunHost(store, ['First.'], redacting('hello'));
+  const second = await openEndedRunHost(store, ['Second run.']);
+  scope.onHang(() => Promise.all([first.close(), second.close()]));
+  const save = await first.askWithSaveHeld();
+  second.answer();
+  try {
+    const ended = await first.lastRunId();
+    const started = typesOf(await readAgUiStream(await second.start('client-run-2', NEW_MESSAGE)));
+    expect(started.at(-1)).toBe(EventType.RUN_FINISHED);
+    await second.bureau.internals.whenTaskRecorded(await second.lastRunId());
+
+    save.release();
+    await first.bureau.internals.whenTaskRecorded(ended);
+    expect(await second.rows()).toEqual(['[redacted]', 'First.', 'Something else', 'Second run.']);
+  } finally {
+    save.release();
+    await second.close();
+    await first.close();
+  }
+}
+
+/**
+ * COR-3680: the first run's approval is answered while a second run, which began before that, waits
+ * for its model. The second run then asks for an approval of its own, and its transcript has the
+ * first question open. A host that boots before that run is saved leaves the answer.
+ */
+async function answerKeptAtBoot(scope: ScenarioScope, store: EndedRunStore): Promise<void> {
+  const [toolCall] = CHARGE.toolCalls;
+  const secondCharge = { ...CHARGE, toolCalls: [{ ...toolCall!, id: 'call-2' }] };
+  const first = await openEndedRunHost(store, [CHARGE, secondCharge]);
+  scope.onHang(() => first.close());
+  first.answer();
+  const outcomes = async (host: Host) => {
+    const history = await host.history();
+    return history.flatMap(({ toolResult }) => (toolResult ? [toolResult.outcome] : []));
+  };
+  const one = await first.startTask('One charge.');
+  await first.bureau.internals.whenTaskRecorded(one.id);
+  const { asked } = first.pauseModel();
+  const save = first.holdSave();
+  let booted: Host | undefined;
+  try {
+    const two = await first.startTask('And another.');
+    await asked;
+    const [review] = await first.bureau.reviews.listPending();
+    expect(review!.id).toContain(one.id);
+    await first.bureau.reviews.resolve({
+      id: review!.id,
+      decision: 'approve',
+      principal: 'anonymous:local',
+      reviewer: principalFromUnauthenticatedLocal(),
+    });
+    expect(await outcomes(first)).toEqual(['success']);
+    first.answer();
+    await save.reached;
+
+    booted = await openEndedRunHost(store, []);
+    await booted.bureau.recovery();
+    expect(await outcomes(booted)).toEqual(['success', 'action_required']);
+    const listed = await booted.bureau.reviews.listPending();
+    expect(listed.map(({ id }) => id)).toEqual([expect.stringContaining(two.id)]);
+
+    save.release();
+    await first.bureau.internals.whenTaskRecorded(two.id);
+    expect(await outcomes(booted)).toEqual(['success', 'action_required']);
+  } finally {
+    save.release();
+    await booted?.close();
+    await first.close();
+  }
+}
+
 const SCENARIOS = {
   killed: killedHost,
   second: secondHost,
   approval: approvalKept,
   answered: answeredBeforeSave,
+  redacted: redactionKept,
+  earlier: answerKeptAtBoot,
 };
 const outcomes = new Map<string, ScenarioOutcome>();
 for (const [name, run] of Object.entries(SCENARIOS)) {
@@ -236,6 +321,14 @@ for (const [backend, name] of [
 
     it('keeps the answer to an approval when the save of the run that asked lands after it', () => {
       expectScenarioPassed(outcomes.get(`${backend} answered`));
+    });
+
+    it('saves what a run redacted in its opening message after a newer run took the chat', () => {
+      expectScenarioPassed(outcomes.get(`${backend} redacted`));
+    });
+
+    it('keeps the answer to an earlier run’s approval when a host boots before a later run is saved', () => {
+      expectScenarioPassed(outcomes.get(`${backend} earlier`));
     });
   });
 }
