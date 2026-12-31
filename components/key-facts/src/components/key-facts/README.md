@@ -2,9 +2,9 @@
 
 <!-- generated:a11y-record:required -->
 
-`KeyFacts` is a row of typed facts, each an icon and a value, such as a kind, a neighbourhood and a price band. Facts are separated by space; no separator glyph is drawn between them. The row wraps only between facts, so a fact never breaks across two lines, and a value longer than its row is cut with an ellipsis.
+`KeyFacts` is a row of typed facts, each an icon and a value, such as a kind, a neighbourhood and a price band. Facts are separated by space; no separator glyph is drawn between them. The row wraps between facts first. A fact longer than its row wraps inside itself, and with `labelsVisible` and no icon its value runs on after its label like a sentence.
 
-Each fact takes an optional icon, a value and an optional `href` that makes the value a link. The icon is decorative; give a fact a `label` such as "Neighborhood" to name its kind for assistive technology.
+Each fact takes an optional icon, a value and an optional `href` that makes the value a link. The icon is decorative; give a fact a `label` such as "Neighborhood" to name its kind for assistive technology. Set `monospace: true` on a fact whose value is an identifier, such as a route or a commit; its label keeps the ordinary font.
 
 ## Usage
 
