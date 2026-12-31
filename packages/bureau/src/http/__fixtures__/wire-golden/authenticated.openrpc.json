@@ -30216,6 +30216,18 @@
                           "grantRoot": {
                             "type": "string"
                           },
+                          "hostFolder": {
+                            "anyOf": [
+                              {
+                                "const": true,
+                                "type": "boolean"
+                              },
+                              {
+                                "const": "unknown",
+                                "type": "string"
+                              }
+                            ]
+                          },
                           "insideFolder": {
                             "const": true,
                             "type": "boolean"
@@ -31085,6 +31097,18 @@
                     },
                     "grantRoot": {
                       "type": "string"
+                    },
+                    "hostFolder": {
+                      "anyOf": [
+                        {
+                          "const": true,
+                          "type": "boolean"
+                        },
+                        {
+                          "const": "unknown",
+                          "type": "string"
+                        }
+                      ]
                     },
                     "insideFolder": {
                       "const": true,

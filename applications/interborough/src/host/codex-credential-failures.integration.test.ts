@@ -330,7 +330,7 @@ describe('a plan sign-out while the model list starts', () => {
       const before = listed();
       const held = await harness.holdChild();
       const listing = harness.host.modelChoices();
-      await held.reached;
+      await held.reached();
       await harness.signOut();
       await held.release();
       await listing.catch(() => undefined);

@@ -18,8 +18,9 @@ import {
   type ExternalTurnInput,
   type JSONValue,
 } from '@lostgradient/operative';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { Conversation } from 'conversationalist';
-import { readdirSync, readFileSync, statSync, watch } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -131,7 +132,8 @@ async function createCodexHarness(harness: CodexHarnessOptions = {}) {
   const searchPath = processEnvironment()['PATH'];
   process.env['PATH'] = '/usr/bin:/bin';
   const home = await realpath(await mkdtemp(join(tmpdir(), 'cx-')));
-  const workspace = join(home, 'work');
+  // A person's project folder lies outside the home.
+  const workspace = `${home}-work`;
   const codexHome = join(home, 'codex', 'sessions');
   await mkdir(workspace, { recursive: true });
   await mkdir(codexHome, { recursive: true, mode: 0o700 });
@@ -577,20 +579,16 @@ async function createCodexHarness(harness: CodexHarnessOptions = {}) {
       }),
     childMethods: () => read(childMethods),
     /**
-     * Holds the next child before it answers anything: `reached` resolves once it is waiting, and
+     * Holds the next child before it answers anything: `reached` waits until it is held, and
      * `release` lets it go.
      */
     async holdChild() {
-      const reached = Promise.withResolvers<void>();
-      // The watcher is in place before the gate is armed, so no child can be missed.
-      const watcher = watch(home, (_event, name) => {
-        if (name === 'reached') reached.resolve();
-      });
       await writeFile(gate.armed, '');
       return {
-        reached: reached.promise,
+        // The held child writes this file, and it is looked for until it is there.
+        reached: () =>
+          waitUntil(() => existsSync(gate.reached), { message: 'the child to be held' }),
         release: async () => {
-          watcher.close();
           // The write waits for the child's reader, so the child is let go once it listens.
           await writeFile(gate.release, 'go');
           await rm(gate.release, { force: true });
@@ -643,6 +641,7 @@ async function createCodexHarness(harness: CodexHarnessOptions = {}) {
       }
       await daemon.stop(true);
       await rm(home, { recursive: true, force: true });
+      await rm(workspace, { recursive: true, force: true });
     },
   };
 }

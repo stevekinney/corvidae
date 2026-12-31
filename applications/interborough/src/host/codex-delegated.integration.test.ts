@@ -223,7 +223,7 @@ describe('a change while the host waits (AC14)', () => {
       scenario(change.home, async (harness) => {
         const held = await harness.holdChild();
         const call = harness.delegate('hello');
-        await held.reached;
+        await held.reached();
         const changed = change.apply(harness);
         await held.release();
         await changed;

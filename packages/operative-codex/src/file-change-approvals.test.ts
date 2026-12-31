@@ -12,7 +12,7 @@ import {
 import type { ChildApprovalRequest, ExternalTurnInput, JSONValue } from '@lostgradient/operative';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
-import { link, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { link, mkdir, mkdtemp, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 
@@ -20,6 +20,7 @@ import {
   createCodexSessionRunner,
   type CodexSessionRunnerOptions,
 } from './create-codex-session-runner.ts';
+import { createOwnFolders } from './own-folders.ts';
 
 interface PreviewedFile {
   readonly path: string;
@@ -96,6 +97,9 @@ const FINISHED: CodexTurnResult = {
   },
 };
 
+type CommandRequest = Parameters<
+  NonNullable<NonNullable<CodexAppServerOptions['approvals']>['commandExecution']>
+>[0];
 type Question = Omit<ChildApprovalRequest, 'parentRunId' | 'childRunId'>;
 interface Asked {
   /** What Codex is told. */
@@ -109,6 +113,7 @@ interface Asked {
 /** One host: a runner whose Codex asks about one file change in each turn. */
 function host(options: Partial<CodexSessionRunnerOptions> = {}) {
   let ask: (options: CodexAppServerOptions) => Promise<void> = async () => {};
+  const allowedByCodex = new Set<string>();
   const turnOf = (configuration: CodexAppServerOptions) => {
     const done = Promise.withResolvers<CodexTurnResult>();
     return {
@@ -158,7 +163,10 @@ function host(options: Partial<CodexSessionRunnerOptions> = {}) {
       grantRoot = null,
       restore,
       again,
+      command,
     }: {
+      /** Codex asks to run a command instead of changing files, with these parts of the request. */
+      command?: Partial<CommandRequest>;
       /** `null` for a run outside a chat. */
       chat?: string | null;
       remember?: boolean;
@@ -175,6 +183,36 @@ function host(options: Partial<CodexSessionRunnerOptions> = {}) {
     let question: Question | undefined;
     const checkpoints: JSONValue[] = [];
     ask = async (configuration) => {
+      if (command !== undefined) {
+        const { networkApprovalContext, ...request } = {
+          command: 'rm -rf build',
+          cwd: folder,
+          kind: 'command' as const,
+          environmentId: null,
+          networkApprovalContext: null,
+          proposedExecpolicyAmendment: ['rm', '-rf', 'build'],
+          ...command,
+        };
+        // Codex runs a command it was told to accept for the session without asking again.
+        const allowed = JSON.stringify([request.command, request.cwd]);
+        if (allowedByCodex.has(allowed)) {
+          answer = 'accept';
+          return;
+        }
+        answer = await configuration.approvals?.commandExecution?.(
+          {
+            threadId: 'thread-1',
+            turnId: 'turn-1',
+            itemId: 'item-1',
+            startedAtMs: 1,
+            networkApprovalContext,
+            ...request,
+          },
+          { requestId: 7 },
+        );
+        if (answer === 'acceptForSession') allowedByCodex.add(allowed);
+        return;
+      }
       answer = await configuration.approvals?.fileChange?.(
         { threadId: 'thread-1', turnId: 'turn-1', itemId: 'item-1', startedAtMs: 1, grantRoot },
         { requestId: 7, ...(fileChange === undefined ? {} : { fileChange }) },
@@ -481,14 +519,348 @@ describe('commands and file changes', () => {
   });
 
   test('a remembered answer lasts when the agent is resolved again, for its folder alone', async () => {
-    const rememberedFileChanges = new Set<string>();
-    const change = host({ ...both, rememberedFileChanges });
+    const rememberedAnswers = new Set<string>();
+    const change = host({ ...both, rememberedAnswers });
     await change(files('first.md'), { remember: true });
     expect(await change(files('second.md'), { again: {} })).toMatchObject(unasked);
     const elsewhere = await change(files('new.md'), {
       again: { directory: join(root, 'outside') },
     });
     expect(elsewhere.question).toBeDefined();
+  });
+});
+
+describe("the host's own folders", () => {
+  /** A host whose own folder is `<root>/<name>`, with an agent that works in `directory`. */
+  async function besideOwn(name: string, directory: string, more = {}) {
+    const own = join(root, name);
+    await mkdir(join(own, 'agents'), { recursive: true });
+    return {
+      own,
+      change: host({ directory, ownFolders: createOwnFolders(async () => [own]), ...more }),
+    };
+  }
+  const modes = ['commands-only', 'commands-and-file-changes'] as const;
+
+  for (const approvals of modes) {
+    test(`${approvals}: a change in one is asked about each time, and never remembered`, async () => {
+      const directory = join(root, `around-${approvals}`);
+      const { own, change } = await besideOwn(`around-${approvals}/home`, directory, { approvals });
+      // A remembered answer for the folder around it covers the rest of the folder alone.
+      await change(files('notes.md'), { remember: true });
+      expect(await change(files('notes.md'))).toMatchObject(unasked);
+      for (const preview of [
+        files('home/agents/new.md'),
+        files(join(own, 'plugins', 'new', 'plugin.ts')),
+        files('notes.md', 'home/configuration.json'),
+        files(['notes.md', 'home/agents/notes.md']),
+      ]) {
+        const { question } = await change(preview, { remember: true });
+        expect(question).toMatchObject({
+          action: 'file-change',
+          insideFolder: true,
+          hostFolder: true,
+        });
+        expect(question?.rememberScope).toBeUndefined();
+      }
+      expect(await change(files('home/agents/new.md'))).toMatchObject(askedAbout);
+      // Any other file it asks about is not one of the host's.
+      const { question } = await change(files('.git/config'));
+      expect(question).toMatchObject({ insideFolder: true });
+      expect(question?.hostFolder).toBeUndefined();
+    });
+
+    test(`${approvals}: an agent that works in one is asked about every change`, async () => {
+      const name = `inside-${approvals}`;
+      const { change } = await besideOwn(name, join(root, name, 'agents'), { approvals });
+      expect(await change(files('new.md'), { remember: true })).toMatchObject(askedAbout);
+      expect(await change(files('new.md'))).toMatchObject(askedAbout);
+    });
+  }
+
+  test('a link to one made after the start is asked about', async () => {
+    const directory = join(root, 'linked-later');
+    await mkdir(directory);
+    const { own, change } = await besideOwn('linked-later-home', directory);
+    expect(await change(files('later/new.md'))).toMatchObject(unasked);
+    await symlink(join(own, 'agents'), join(directory, 'later'));
+    expect(await change(files('later/new.md'))).toMatchObject(askedAbout);
+  });
+
+  test('a folder that leads to one since the start is asked about', async () => {
+    const directory = join(root, 'repointed');
+    await symlink(folder, directory);
+    const { own, change } = await besideOwn('repointed-home', directory);
+    expect(await change(files('new.md'))).toMatchObject(unasked);
+    await rm(directory);
+    await symlink(own, directory);
+    expect(await change(files('new.md'))).toMatchObject(askedAbout);
+  });
+
+  test('one that moved into the folder since the start is asked about', async () => {
+    const directory = join(root, 'moved-into');
+    await mkdir(directory);
+    const { own, change } = await besideOwn('moving-home', directory);
+    await rename(own, join(directory, 'home'));
+    await symlink(join(directory, 'home'), own);
+    expect(await change(files('home/agents/new.md'))).toMatchObject(askedAbout);
+    expect(await change(files('beside.md'))).toMatchObject(unasked);
+  });
+
+  test('a change that makes the missing folder a link leads to is asked about', async () => {
+    const directory = join(root, 'builds-a-plugin');
+    await mkdir(join(directory, 'dist'), { recursive: true });
+    const { own, change } = await besideOwn('linking-home', directory);
+    await symlink(join(directory, 'dist'), join(own, 'mine'));
+    expect(await change(files('dist/plugin.ts'))).toMatchObject(askedAbout);
+    await rm(join(directory, 'dist'), { recursive: true });
+    for (const _again of [1, 2]) {
+      const { question } = await change(files('dist/plugin.ts'), { remember: true });
+      expect(question).toMatchObject({ action: 'file-change', hostFolder: true });
+      expect(question?.rememberScope).toBeUndefined();
+    }
+    expect(await change(files('source.ts'))).toMatchObject(unasked);
+  });
+
+  describe('a command in, around or beside one', () => {
+    const run = (change: ReturnType<typeof host>, more: Partial<CommandRequest> = {}) =>
+      change(undefined, { command: { command: 'sh build.sh', ...more }, remember: true });
+    const offered = { rememberScope: { kind: 'command' } };
+
+    for (const [where, directoryOf, cwdOf] of [
+      ['in one', (own: string) => join(own, 'agents'), undefined],
+      ['around one', () => root, undefined],
+      ['that runs in one', () => folder, (own: string) => join(own, 'agents')],
+      ['whose agent works around one', () => root, () => folder],
+    ] as const) {
+      test(`${where} is asked about each time, and says why`, async () => {
+        const name = `commands-${where.replaceAll(' ', '-')}`;
+        const { own, change } = await besideOwn(name, directoryOf(join(root, name)));
+        for (const _again of [1, 2]) {
+          const { question } = await run(change, { cwd: cwdOf?.(own) ?? directoryOf(own) });
+          expect(question).toMatchObject({ action: 'command', hostFolder: true });
+          expect(question?.rememberScope).toBeUndefined();
+        }
+      });
+    }
+
+    test('beside one is offered for the rest of the chat, until a link in one leads there', async () => {
+      const directory = join(root, 'commands-beside');
+      await mkdir(directory);
+      const { own, change } = await besideOwn('commands-beside-home', directory);
+      const { question } = await run(change, { cwd: directory });
+      expect(question).toMatchObject(offered);
+      expect(question?.hostFolder).toBeUndefined();
+      expect(await run(change, { cwd: directory })).toMatchObject(unasked);
+      await symlink(join(directory, 'dist'), join(own, 'mine'));
+      const asked = await run(change, { cwd: directory });
+      expect(asked.question).toMatchObject({ hostFolder: true });
+      expect(asked.question?.rememberScope).toBeUndefined();
+    });
+
+    test('is asked about each time while the folders cannot be read', async () => {
+      let readable = true;
+      const change = host({
+        ownFolders: createOwnFolders(async () => {
+          if (!readable) throw new Error('The list cannot be read.');
+          return [];
+        }),
+      });
+      await run(change);
+      expect(await run(change)).toMatchObject(unasked);
+      readable = false;
+      const { question } = await run(change);
+      expect(question).toMatchObject({ action: 'command', hostFolder: 'unknown' });
+      expect(question?.rememberScope).toBeUndefined();
+    });
+  });
+
+  test('every change is asked about while the folders cannot be read', async () => {
+    const change = host({
+      ownFolders: createOwnFolders(async () => {
+        throw new Error('The list cannot be read.');
+      }),
+    });
+    const { question } = await change(files('new.md'));
+    expect(question).toMatchObject({ insideFolder: true, hostFolder: 'unknown' });
+    expect(question?.rememberScope).toBeUndefined();
+  });
+
+  test('a change of several files counts as the one nearest to the host, in any order', async () => {
+    const directory = join(root, 'several-files');
+    const { change } = await besideOwn('several-files/home', directory);
+    const paths = ['notes.md', 'home/agents/new.md', '.git/config'];
+    for (const first of paths) {
+      const { question } = await change(files(first, ...paths.filter((path) => path !== first)));
+      expect(question).toMatchObject({ insideFolder: true, hostFolder: true });
+    }
+  });
+
+  test('a link deeper in one is asked about, though it leads into the agent’s folder', async () => {
+    const directory = join(root, 'linked-from-deep');
+    await mkdir(directory);
+    await writeFile(join(directory, 'index.ts'), '');
+    const { own, change } = await besideOwn('deep-home', directory);
+    const deeper = join(own, 'agents', 'index.ts');
+    await symlink(join(directory, 'index.ts'), deeper);
+    const { question } = await change(files(deeper));
+    expect(question).toMatchObject({ hostFolder: true });
+    expect(await change(files('index.ts'))).toMatchObject(unasked);
+  });
+
+  // Another system has no second spelling of this kind, so there is nothing to compare there.
+  test.skipIf(process.platform !== 'darwin')(
+    'a command in one, spelled as only macOS opens it, is asked about each time',
+    async () => {
+      const { own, change } = await besideOwn('spelled-home', folder);
+      const { dev, ino } = await stat(join(own, 'agents'), { bigint: true });
+      const cwd = `/.vol/${dev}/${ino}`;
+      for (const again of [{ directory: cwd }, {}]) {
+        const { question } = await change(undefined, { command: { cwd }, again, remember: true });
+        expect(question).toMatchObject({ action: 'command', hostFolder: true });
+        expect(question?.rememberScope).toBeUndefined();
+      }
+    },
+  );
+
+  test('a link in one that cannot be followed: each change and command says that nobody can tell', async () => {
+    const directory = join(root, 'beside-unfollowed');
+    await mkdir(directory);
+    const { own, change } = await besideOwn('unfollowed-home', directory);
+    await symlink('x'.repeat(300), join(own, 'mine'));
+    const changed = await change(files('new.md'), { remember: true });
+    const ran = await change(undefined, { command: { cwd: directory }, remember: true });
+    for (const { question } of [changed, ran]) {
+      expect(question).toMatchObject({ hostFolder: 'unknown' });
+      expect(question?.rememberScope).toBeUndefined();
+    }
+  });
+
+  describe('a folder with a link on the way to one', () => {
+    const layouts: [name: string, make: (own: string, directory: string) => Promise<string>][] = [
+      [
+        'that a link in one passes through',
+        async (own, directory) => {
+          await symlink(join(directory, 'current'), join(own, 'mine'));
+          return own;
+        },
+      ],
+      ['that is one itself', async (_own, directory) => join(directory, 'current')],
+    ];
+    test.each(layouts)('%s: a command is never remembered', async (name, make) => {
+      const base = join(root, name.replaceAll(' ', '-'));
+      const directory = join(base, 'project');
+      for (const path of ['project', 'home', 'store']) {
+        await mkdir(join(base, path), { recursive: true });
+      }
+      await symlink('../store', join(directory, 'current'));
+      const listed = await make(join(base, 'home'), directory);
+      const change = host({ directory, ownFolders: createOwnFolders(async () => [listed]) });
+      for (const _again of [1, 2]) {
+        const { question } = await change(undefined, {
+          command: { command: 'sh build.sh', cwd: directory },
+          remember: true,
+        });
+        expect(question).toMatchObject({ action: 'command', hostFolder: true });
+        expect(question?.rememberScope).toBeUndefined();
+      }
+      expect(await change(files('notes.md'))).toMatchObject(unasked);
+    });
+
+    test('a change of the link is asked about, though it leads elsewhere in the folder', async () => {
+      const base = join(root, 'replaces-a-link');
+      const directory = join(base, 'project');
+      await mkdir(join(directory, 'store'), { recursive: true });
+      await writeFile(join(directory, 'store', 'mode.txt'), '');
+      await symlink('store/mode.txt', join(directory, 'current'));
+      const ownFolders = createOwnFolders(async () => [`${directory}/current/../later`]);
+      const change = host({ directory, ownFolders });
+      const { question } = await change(files('current'));
+      expect(question).toMatchObject({ hostFolder: true });
+      expect(await change(files('notes.md'))).toMatchObject(unasked);
+    });
+  });
+});
+
+describe('a command allowed for the rest of the chat', () => {
+  const run = (change: ReturnType<typeof host>, more: Parameters<typeof change>[1] = {}) =>
+    change(undefined, { command: {}, ...more });
+  const offered = { kind: 'command', program: 'rm' };
+
+  test('is kept by the host, so Codex is told to accept the one command', async () => {
+    const change = host();
+    const first = await run(change, { remember: true });
+    expect(first).toMatchObject({ answer: 'accept', question: { rememberScope: offered } });
+    expect(await run(change)).toMatchObject(unasked);
+  });
+
+  test('asks again when a run may use no remembered answer, and offers none', async () => {
+    const change = host();
+    await run(change, { remember: true });
+    for (const mayRemember of [
+      async () => false,
+      async () => {
+        throw new Error('The host cannot tell.');
+      },
+    ]) {
+      const { question } = await run(change, { mayRemember, remember: true });
+      expect(question).toMatchObject({ action: 'command' });
+      expect(question?.rememberScope).toBeUndefined();
+    }
+    // The answers in between changed nothing for a run that may use the first one.
+    expect(await run(change, { mayRemember: async () => true })).toMatchObject(unasked);
+  });
+
+  test('covers that command in that folder and chat, and nothing else', async () => {
+    const change = host();
+    await run(change, { remember: true });
+    for (const more of [
+      { chat: 'chat-2' },
+      { command: { command: 'rm -rf notes' } },
+      { command: { cwd: join(folder, 'notes') } },
+      { command: { environmentId: 'other' } },
+      { command: { reason: 'Run it outside the sandbox.' } },
+      { command: { approvalId: 'part-of-it' } },
+      { command: { networkApprovalContext: { host: 'example.com', protocol: 'https' as const } } },
+      { command: { kind: 'writeStdin' as const } },
+      { command: { command: null } },
+    ]) {
+      expect(await run(change, more)).toMatchObject({ question: { action: 'command' } });
+    }
+    expect(await run(host())).toMatchObject({ question: { rememberScope: offered } });
+    // It says nothing about file changes.
+    expect(await change(files('../outside/new.md'))).toMatchObject(askedAbout);
+  });
+
+  test('covers the reason it was asked with, and no other', async () => {
+    const change = host();
+    const cache = { command: { reason: 'Read the cache.' } };
+    await run(change, { ...cache, remember: true });
+    expect(await run(change, cache)).toMatchObject(unasked);
+    for (const reason of ['Run without the sandbox.', '', null]) {
+      expect(await run(change, { command: { reason } })).toMatchObject({
+        question: { rememberScope: offered },
+      });
+    }
+  });
+
+  test('ends when the folder leads somewhere else', async () => {
+    const directory = join(root, 'moving-command-link');
+    await symlink(folder, directory);
+    const change = host({ directory });
+    await run(change, { remember: true });
+    await rm(directory);
+    await symlink(join(root, 'folder-beside'), directory);
+    expect(await run(change)).toMatchObject({ question: { action: 'command' } });
+  });
+
+  test('lasts when the agent is resolved again, and is not offered outside a chat', async () => {
+    const change = host({ rememberedAnswers: new Set<string>() });
+    await run(change, { remember: true });
+    expect(await run(change, { again: {} })).toMatchObject(unasked);
+    const { question } = await run(host(), { chat: null });
+    expect(question).toBeDefined();
+    expect(question?.rememberScope).toBeUndefined();
   });
 });
 

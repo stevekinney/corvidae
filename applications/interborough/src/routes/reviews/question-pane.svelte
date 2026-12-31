@@ -122,6 +122,9 @@
         {/if}
       {/snippet}
       {#snippet detailPreview()}
+        {#if codex.hostFolder !== undefined}
+          <p class="ib-review-detail__host-folder">{REVIEWS_COPY.hostFolder(codex.hostFolder)}</p>
+        {/if}
         {#if codex.action !== 'command'}
           <CodexFileChangePreview
             changes={codex.changes}
