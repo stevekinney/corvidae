@@ -255,6 +255,15 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     );
   }
 
+  /** The task's continuation as the store holds it. */
+  async function storedContinuation(
+    contextId: string,
+    taskId: string,
+  ): Promise<TaskContinuation | undefined> {
+    const session = await runtime.sessionStore?.load(contextId);
+    return session === undefined ? undefined : continuationsOf(session.metadata).get(taskId);
+  }
+
   /** Whether another process is starting the task's next run and is still there to finish. */
   async function startsElsewhere(continuation: TaskContinuation): Promise<boolean> {
     const { process } = continuation;
@@ -463,8 +472,11 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       const again = triedAgain(error);
       if (!again) report(taskId, error);
       if (startedRunId !== undefined) failedStarts.set(startedRunId, error);
-      const kept = continuationsOf((await store.load(contextId))?.metadata ?? {}).get(taskId);
-      if (kept === undefined) return false;
+      const kept = await storedContinuation(contextId, taskId);
+      if (kept === undefined) {
+        if (startedRunId !== undefined) failedStarts.delete(startedRunId);
+        return false;
+      }
       // Named by what the session holds, not by the error: a run on the task may be going.
       if (startedRunId !== undefined && lastRunOf(taskId, kept) === startedRunId) {
         if (kept.state === 'canceled') {
@@ -472,7 +484,7 @@ export function createTaskContinuations<D extends AgentDefinitions>(
           return false;
         }
         await settleStart(contextId, taskId, kept);
-        const after = continuationsOf((await store.load(contextId))?.metadata ?? {}).get(taskId);
+        const after = await storedContinuation(contextId, taskId);
         return after?.state === 'starting' || after?.state === 'owed';
       }
       if (startedRunId !== undefined) failedStarts.delete(startedRunId);
@@ -659,8 +671,8 @@ export function createTaskContinuations<D extends AgentDefinitions>(
         // canceled while it was being started never began, and ends nothing.
         const last = await core.tasks.record(lastRunId);
         const settled = last?.settled;
-        const neverBegan = latest?.state === 'starting' && settled?.status === 'canceled';
-        if (settled !== undefined && !neverBegan) {
+        const stoppedAtStart = latest?.state === 'starting' && settled?.status === 'canceled';
+        if (settled !== undefined && !stoppedAtStart) {
           canceled = false;
           return undefined;
         }

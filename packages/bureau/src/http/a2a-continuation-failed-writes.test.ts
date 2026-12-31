@@ -124,7 +124,10 @@ describe('a run that launched before the store refused to record its start', () 
     store.refuse(recordsTheStart, Number.POSITIVE_INFINITY);
     await settle(served, review, 'approved');
     await waitUntil(
-      async () => seen.length === 1 && (await goingIn(served, contextId)).length === 0,
+      async () => {
+        const going = await goingIn(served, contextId);
+        return seen.length === 1 && going.length === 0;
+      },
       { message: 'the next run to end' },
     );
     const session = await served.bureau.internals.sessionStore!.load(contextId);
@@ -158,9 +161,13 @@ describe('a run that launched before the store refused to record its start', () 
     await start.reached;
     await served.rpc('CancelTask', { id });
     start.refuse();
-    await waitUntil(async () => (await goingIn(served, contextId)).length === 0, {
-      message: 'the run to be stopped',
-    });
+    await waitUntil(
+      async () => {
+        const going = await goingIn(served, contextId);
+        return going.length === 0;
+      },
+      { message: 'the run to be stopped' },
+    );
     turn.open();
     await served.bureau.maintain();
     await quietFor(100);
@@ -241,7 +248,8 @@ describe('a store that refuses one write while the next run starts', () => {
       const task = await readTask(served, id);
       ends.push(`${turnedDown} ${refused} ${task.status.state}`);
       expect(seen.length).toBeLessThan(2);
-      const next = (await runsOf(served, contextId)).filter((runId) => runId !== id);
+      const runs = await runsOf(served, contextId);
+      const next = runs.filter((runId) => runId !== id);
       const records = await Promise.all(
         next.map((runId) => served.bureau.internals.taskRegistry.record(runId)),
       );
