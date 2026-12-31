@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3732",
+  "branch": "steve/cor-3732-forget-arrives",
+  "checkedAt": "e7d1b8367b8e5e146d1e4242da23d4900359756b",
+  "briefVersion": "336668ac6ca3",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "27-agent-memory.spec.ts: the three 'sends a forget whose toast has closed' cases, 'sends a held forget when a reload cuts a read that is still unanswered' and 'sends both forgets when a second is made and the page is left at once by a link'. write-guard.test.ts 'refuses no write once the page is going'. agent-memory.test.ts: Undo of an add and removal of a held copy are sent to outlive the page."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "agent-memory.test.ts: the existing Undo and pagehide-once tests, and 'sends the forget of a closed toast to outlive the page, and not again as the page goes'."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "agent-memory.test.ts 'says so when a forget still on its way as the page was left' (refused, held) and 'puts the memory back on a restored page'."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Workers Clear all and the Try it delete repaired with tests; the write guard repair covers every send made from pagehide. The ChatQuestion answer hold in run-wait.svelte is named as not repaired: it is a timer, not a toast, and the repair is in Cinder."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "The CI failure's cause is inferred: at 0db5c88f95 on a Sprite 'forgets a memory and no longer lists it' failed 2 of 2 in WebKit with the memory still listed; with the guard repair the memory assertion held. The 50 repeats on the pushed head are in a comment on the pull request. No timeout changed."
+    }
+  ]
+}

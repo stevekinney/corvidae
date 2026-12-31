@@ -4,10 +4,11 @@
  * and keeps the controls the server drew.
  */
 import { expect, mock, test } from 'bun:test';
-import { tick } from 'svelte';
+import { mount, tick, unmount } from 'svelte';
 
 import {
   hydrateServerHtml,
+  quietFor,
   renderSvelteOnServer,
   requiredInstance,
   setupHappyDom,
@@ -44,6 +45,124 @@ const typedHtml = await renderSvelteOnServer(
   new URL('./sign-in-form.svelte', import.meta.url).pathname,
   typedProps,
 );
+
+const refusedProps = { methods, attempt: { ...attempt, error: 'refused' as const } };
+const refusedHtml = await renderSvelteOnServer(
+  new URL('./sign-in-form.svelte', import.meta.url).pathname,
+  refusedProps,
+);
+
+const codeProps = {
+  methods,
+  attempt: { ...attempt, step: 'email-code' as const, email: 'ada@example.com' },
+};
+const codeHtml = await renderSvelteOnServer(
+  new URL('./sign-in-form.svelte', import.meta.url).pathname,
+  codeProps,
+);
+
+/** Past the form's own `tick()`, after which it moves focus: microtasks only, so one turn is enough. */
+const settled = () => quietFor(0);
+
+test('hydration keeps the served alert and puts focus on it', async () => {
+  let served: Element | null = null;
+  const hydrated = hydrateServerHtml(SignInForm, refusedHtml, refusedProps, (container) => {
+    served = container.querySelector('[role="alert"].cinder-alert');
+  });
+  await settled();
+  try {
+    const alert = requiredInstance(served, HTMLElement);
+    expect(alert.getAttribute('tabindex')).toBe('-1');
+    expect(alert.isConnected).toBe(true);
+    expect(document.activeElement === alert).toBe(true);
+    expect(hydrated.warnings).toEqual([]);
+  } finally {
+    await hydrated.cleanup();
+  }
+});
+
+/** A field of the page's own, focused, as while a person types in its search. */
+const focusedOutside = () => {
+  const field = document.createElement('input');
+  field.name = 'search';
+  document.body.append(field);
+  field.focus();
+  return field;
+};
+const focusedName = () => document.activeElement?.getAttribute('name') ?? null;
+
+test('hydration leaves focus with what else on the page has it', async () => {
+  const outside = focusedOutside();
+  const hydrated = hydrateServerHtml(SignInForm, refusedHtml, refusedProps);
+  await settled();
+  try {
+    expect(focusedName()).toBe('search');
+  } finally {
+    await hydrated.cleanup();
+    outside.remove();
+  }
+});
+
+test('hydration of a plain code step takes focus only when nothing else has it', async () => {
+  const outside = focusedOutside();
+  const beside = hydrateServerHtml(SignInForm, codeHtml, codeProps);
+  await settled();
+  try {
+    expect(focusedName()).toBe('search');
+  } finally {
+    await beside.cleanup();
+    outside.remove();
+  }
+  const alone = hydrateServerHtml(SignInForm, codeHtml, codeProps);
+  await settled();
+  try {
+    expect(focusedName()).toBe('code');
+  } finally {
+    await alone.cleanup();
+  }
+});
+
+test('of two served forms that share an id, the second leaves the first its focus', async () => {
+  // Two separate server renders, as of two islands, hand out the same ids.
+  const first = hydrateServerHtml(SignInForm, refusedHtml, refusedProps);
+  await settled();
+  const second = hydrateServerHtml(SignInForm, refusedHtml, refusedProps);
+  await settled();
+  try {
+    expect(first.container.contains(document.activeElement)).toBe(true);
+    expect(second.container.contains(document.activeElement)).toBe(false);
+  } finally {
+    await second.cleanup();
+    await first.cleanup();
+  }
+});
+
+test('a form the page adds in place of a served one takes focus', async () => {
+  const outside = focusedOutside();
+  const hydrated = hydrateServerHtml(SignInForm, refusedHtml, refusedProps);
+  await settled();
+  await hydrated.cleanup();
+  const added = mount(SignInForm, { target: document.body, props: refusedProps });
+  await settled();
+  try {
+    expect(document.activeElement?.getAttribute('role')).toBe('alert');
+  } finally {
+    await unmount(added, { outro: false });
+    outside.remove();
+  }
+});
+
+test('hydration leaves focus in a field a person is already typing in', async () => {
+  const hydrated = hydrateServerHtml(SignInForm, refusedHtml, refusedProps, (container) => {
+    requiredInstance(container.querySelector('input[name="email"]'), HTMLInputElement).focus();
+  });
+  await settled();
+  try {
+    expect(focusedName()).toBe('email');
+  } finally {
+    await hydrated.cleanup();
+  }
+});
 
 test('hydration keeps what was typed into the server HTML, over a supplied address', async () => {
   const field = (name: string) =>

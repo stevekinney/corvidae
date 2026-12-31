@@ -86,6 +86,10 @@
       { "name": "firefox-speed-dial-fit", "device": "Desktop Firefox" },
       { "name": "webkit-speed-dial-fit", "device": "Desktop Safari" }
     ],
+    "sign-in-typed-before-hydration.playwright.ts": [
+      { "name": "firefox-sign-in", "device": "Desktop Firefox" },
+      { "name": "webkit-sign-in", "device": "Desktop Safari" }
+    ],
     "unhydrated-popover.playwright.ts": [
       { "name": "firefox-popover", "device": "Desktop Firefox" },
       { "name": "webkit-popover", "device": "Desktop Safari" }
