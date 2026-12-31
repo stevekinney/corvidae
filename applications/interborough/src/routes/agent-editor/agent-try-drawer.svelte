@@ -48,6 +48,7 @@
   import { router } from '~/src/lib/router.svelte.ts';
   import { approvalQuestion, declaredSummary } from '~/src/lib/tool-text.ts';
   import { composerStatusOf } from '~/src/routes/chat/composer-state.ts';
+  import { withoutFailedStopLine } from '~/src/routes/chat/stop-line.ts';
   import { toolDisplayName } from '~/src/routes/chat/tool-activity.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
   import { AgentTrySession, type TryPlacement } from './agent-try-session.svelte.ts';
@@ -95,7 +96,9 @@
       noProvider,
       connectHref: router.href('/settings/models'),
       newChatHref: router.href('/chats/new'),
-      reconnectAttempt: 0,
+      reconnectAttempt: trial.chat?.runDropped
+        ? trial.chat.reconnectAttempt || trial.chat.lastReconnectAttempt || 1
+        : 0,
       queuedFollowUps: 0,
       working: false,
     }),
@@ -106,6 +109,11 @@
   const tools = $derived(new Map(editor.toolChoices.map((tool) => [tool.name, tool])));
 
   /** The name a person reads for the tool a call names. */
+  /** `reason` with a full stop, for the sentence the block says after it. */
+  function asSentence(reason: string): string {
+    return /[.!?…]$/u.test(reason.trimEnd()) ? reason : `${reason.trimEnd()}.`;
+  }
+
   function toolName(name: string): string {
     return toolDisplayName(name, tools.get(name)?.title);
   }
@@ -149,8 +157,15 @@
     },
   };
 
-  /** The conversation as Try it shows it: a message the trial could not answer is not "Not sent". */
-  function answered(conversation: ConversationHistory): ConversationHistory {
+  /**
+   * The conversation as Try it shows it: a message the trial could not answer is not "Not sent", and
+   * a failure the block under it says is not said again by the transcript.
+   */
+  function answered(shown: ConversationHistory): ConversationHistory {
+    const conversation =
+      trial.chat?.failure === undefined || trial.chat.streaming
+        ? shown
+        : withoutFailedStopLine(shown);
     const failed = Object.entries(conversation.messages).filter(
       ([, row]) => row.metadata['_deliveryStatus'] === 'failed',
     );
@@ -248,7 +263,7 @@
           codeHighlighter={chatCodeHighlighter}
           conversation={answered(chat.conversation)}
           adapter={describedBy(chat.chatAdapter)}
-          streaming={chat.streaming}
+          streaming={chat.streaming || chat.runDropped}
           onStopParkedApproval={() => trial.stopParkedRun(chat)}
           surfaceMode="transparent"
           variant="transcript"
@@ -309,7 +324,7 @@
             {#if chat.failure !== undefined && !chat.streaming}
               <div class="weft-agent-try__failure" data-testid="agent-try-answer-failure">
                 <Alert variant="danger" heading={copy.failureTitle}>
-                  {chat.failure}
+                  {asSentence(chat.failure)}
                   {copy.nothingSaved}
                   {#snippet actions()}
                     <Button
