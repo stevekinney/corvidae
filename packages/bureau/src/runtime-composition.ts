@@ -1119,6 +1119,14 @@ async function buildRuntimeComposition(
     }
     // COR-1527: an instance of a workflow file runs the interpreter, which reads no services.
     if (dependencies.isWorkflowFileType?.(info.workflowType) === true) {
+      try {
+        await dependencies.recordWorkflowFileFire?.(info);
+      } catch (error) {
+        return {
+          status: 'unavailable',
+          reason: `run ${info.workflowId}: could not record who it belongs to: ${serializeUnknownError(error)}`,
+        };
+      }
       return { status: 'available', services: undefined };
     }
     if (!sessionStore) {
