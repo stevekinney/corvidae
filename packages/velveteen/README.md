@@ -150,12 +150,12 @@ export default {
 };
 ```
 
-A string in `public` that starts with `/` is a route id, such as `/blog/[slug]`, or a path, such as `/blog/hello`, both without the base path. Any other string is the name of a remote query, command or form, and opens all of them that share it: listing `subscribe` for a form also opens a query and a command called `subscribe`. A path names the address a request is served from after [`reroute`](#the-handle-hook), so a public address rerouted to a private route stays private. The `signIn` page is always public.
+A string in `public` that starts with `/` is a route id, such as `/blog/[slug]`, or a path, such as `/blog/hello`, both without the base path. Any other string is the name of a remote query, command or form, and opens all of them that share it: listing `subscribe` for a form also opens a query and a command called `subscribe`. A path names the address a request is served from after [`reroute`](#the-handle-hook), so a public address rerouted to a private route stays private. Listing a page or an endpoint also opens its actions and its writing methods, such as `POST` and `DELETE`. The `signIn` page is always public.
 
 Everything else calls `allow`, which passes a caller only by answering `true`; any other answer, or a throw, refuses. A refused `GET` or `HEAD` for a page or its data is redirected to `signIn` with `returnTo`. Anything else, such as an action, an endpoint, a mount or a remote function, is answered 401. No load, action or handler runs first. An address no route matches is answered the same way as a private page, so the answer does not say which exists. An endpoint or a mount is answered 401 even to a browser asking for HTML, which an unknown address redirects, so a caller can tell that one exists there.
 
 - An address no route matches is private, and so is one that cannot be routed.
-- A remote request passes only when every function it names is listed. A batch with one private query is refused whole.
+- A remote request passes only when every function it names is listed. A batch with one private query is refused whole. The body is read first to learn those names, so the host's own body limit is what bounds the body a signed-out caller can send.
 - A remote form runs on its page's address, so both the form and the page must pass.
 - A public command's `refresh` skips a private query for a caller `allow` refuses.
 - A mount is private, whatever `public` lists, unless it declares [`checksOwnCallers`](#mounts). That includes a `signIn` page that a mount serves.
