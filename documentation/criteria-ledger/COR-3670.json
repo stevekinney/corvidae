@@ -1,7 +1,7 @@
 {
   "issue": "COR-3670",
   "branch": "steve/cor-3670-agent-file-worker",
-  "checkedAt": "47dd4043fa23221f61b559767357e239c94044f9",
+  "checkedAt": "7dab4ff87df5ec7c8b89ceb34016b9d22b02c1ba",
   "briefVersion": "fdb389ede989",
   "status": "READY",
   "criteria": [
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "worker-agent.test.ts, 'a write that chooses a Worker (AC5)': every row for create, update, duplicate, a restore and try, with the reason code, and a refused write leaves the file byte-identical. A tried agent is by whoever tries it: it runs on their own Worker and is refused before anything starts on another's or for an API key. A save records its author for the file and the documents they read: agent-file-worker.test.ts, 'is saved over the documents its author read, and refused over any other', and the same through the editor, the Settings and Access tabs and a restore in worker-agent-pages.test.ts."
+      "evidence": "worker-agent.test.ts, 'a write that chooses a Worker (AC5)': every row for create, update, duplicate, a restore and try, with the reason code, and a refused write leaves the file byte-identical. A tried agent is by whoever tries it: it runs on their own Worker and is refused before anything starts on another's or for an API key. A save records its author for the file and the documents they read: agent-file-worker.test.ts, 'is saved over the documents its author read, and refused over any other', and the same through the editor, the Settings and Access tabs and a restore in worker-agent-pages.test.ts. Copying an agent on a Worker needs no provider on the host, and copying an ordinary one does: worker-agent-pages.test.ts, 'a copy where no provider is connected and none of its models can be called'."
     },
     {
       "id": "AC6",
