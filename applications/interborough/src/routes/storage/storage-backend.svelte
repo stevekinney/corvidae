@@ -30,7 +30,7 @@
 <span class="ib-storage-backend" data-testid="storage-backend">
   <span class="ib-storage-backend__line">{line}</span>
   <span class="ib-storage-backend__details">
-    <Popover bind:open label={HEALTH_FRAME_COPY.popoverLabel} placement="bottom-start">
+    <Popover lazy bind:open label={HEALTH_FRAME_COPY.popoverLabel} placement="bottom-start">
       {#snippet trigger()}
         {#snippet chevron()}
           {#if open}<ChevronUp aria-hidden="true" size={12} />{:else}<ChevronDown

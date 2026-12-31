@@ -1,5 +1,14 @@
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
+import type { BrowserContext } from '@playwright/test';
 import { join } from 'node:path';
+import { classifyRequest, isReadOperation } from '~/src/lib/write-guard.ts';
+
+/**
+ * Names the document that sent a request. The browser mints one for each document it loads, so two
+ * documents at one address never share it, and a change of address inside one document keeps it.
+ */
+const DOCUMENT_HEADER = 'x-refund-fixture-document';
+const DOCUMENT_PROPERTY = 'refundFixtureDocument';
 
 type DecisionCall = {
   readonly host: number;
@@ -40,6 +49,8 @@ export async function startRefundProxy(directory: string) {
   const reads: DecisionCall[] = [];
   const failures: unknown[] = [];
   const cancellations: Error[] = [];
+  const departed: Error[] = [];
+  const contexts: BrowserContext[] = [];
   let phase = 'setup';
   let oldIdentity: string | undefined;
   let sequence = 0;
@@ -47,6 +58,18 @@ export async function startRefundProxy(directory: string) {
   const ingressAbort = Promise.withResolvers<void>();
   let targets: readonly string[] = [];
   let hostScript = '';
+  // The browser answers for its documents: one that was left or closed can no longer name itself.
+  async function isStillLoaded(token: string) {
+    const frames = contexts.flatMap((context) => context.pages()).flatMap((page) => page.frames());
+    const tokens = await Promise.all(
+      frames.map((frame) =>
+        frame
+          .evaluate((property) => Reflect.get(window, property) as unknown, DOCUMENT_PROPERTY)
+          .catch(() => undefined),
+      ),
+    );
+    return tokens.includes(token);
+  }
   const proxy = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
@@ -62,11 +85,20 @@ export async function startRefundProxy(directory: string) {
       const path = new URL(request.url).pathname;
       const host = request.headers.get('x-refund-fixture-host');
       const ingressPhase = phase;
-      if (request.signal.aborted) ingressAbort.resolve();
-      else request.signal.addEventListener('abort', () => ingressAbort.resolve(), { once: true });
+      const sender = request.headers.get(DOCUMENT_HEADER);
+      let senderLoaded: Promise<boolean> | undefined;
+      // Asked as soon as the drop is seen, so a document that cancels its own read and then leaves
+      // is still asked while it is there.
+      const dropped = () => {
+        if (sender !== null) senderLoaded = isStillLoaded(sender);
+        ingressAbort.resolve();
+      };
+      if (request.signal.aborted) dropped();
+      else request.signal.addEventListener('abort', dropped, { once: true });
       const requestIdentity = request.headers.get('x-interborough-expected-identity');
       let procedure: string | undefined;
       let started: number | undefined;
+      let reading = false;
       const work = (async () => {
         const selection = request.headers.get('x-refund-fixture-host');
         if (selection !== '0' && selection !== '1')
@@ -83,9 +115,11 @@ export async function startRefundProxy(directory: string) {
           request.method === 'GET' || request.method === 'HEAD'
             ? undefined
             : await request.arrayBuffer();
+        const text = body && new TextDecoder().decode(body);
+        reading = classifyRequest(request.url, request.method, text) === 'read';
         let call: DecisionCall | undefined;
         if (body && (url.pathname.endsWith('/jsonrpc') || url.pathname.endsWith('/tool-calls'))) {
-          const payload = JSON.parse(new TextDecoder().decode(body)) as {
+          const payload = JSON.parse(text!) as {
             method?: string;
             name?: string;
             params?: Record<string, unknown>;
@@ -93,6 +127,8 @@ export async function startRefundProxy(directory: string) {
           };
           const name = payload.method ?? payload.name;
           procedure = name;
+          // A panel's tool call names its operation outside the JSON-RPC shape.
+          if (name !== undefined) reading = isReadOperation(name);
           if (
             name === 'bureau.reviews.resolve' ||
             name === 'bureau.reviews.get' ||
@@ -110,6 +146,7 @@ export async function startRefundProxy(directory: string) {
         }
         const headers = new Headers(request.headers);
         headers.delete('x-refund-fixture-host');
+        headers.delete(DOCUMENT_HEADER);
         headers.set('host', url.host);
         const target = new URL(url.pathname + url.search, targets[index]);
         const response = await fetch(target, {
@@ -135,11 +172,9 @@ export async function startRefundProxy(directory: string) {
         }
         return response;
       })();
-      active.add(work);
-      void work.then(
-        () => active.delete(work),
-        (error) => {
-          active.delete(work);
+      const settled = work.then(
+        () => undefined,
+        async (error: unknown) => {
           const diagnostic = new Error(
             JSON.stringify({
               host,
@@ -173,9 +208,15 @@ export async function startRefundProxy(directory: string) {
                 (phase === 'waiting-for-claims' || phase === 'warning-decision')))
           )
             cancellations.push(diagnostic);
-          else failures.push(diagnostic);
+          else if (aborted && reading && senderLoaded && !(await senderLoaded)) {
+            departed.push(diagnostic);
+            // Printed so a run shows which reads its left and closed pages dropped.
+            console.log(`Refund proxy forgave a read with its document: ${diagnostic.message}`);
+          } else failures.push(diagnostic);
         },
       );
+      active.add(settled);
+      void settled.finally(() => active.delete(settled));
       return work;
     },
   });
@@ -184,6 +225,29 @@ export async function startRefundProxy(directory: string) {
     calls,
     reads,
     cancellations,
+    /** Reads dropped because their document was left or their page was closed. */
+    departed,
+    /** Has every document of the context name itself on its own `fetch` calls to this origin. */
+    async watch(context: BrowserContext) {
+      contexts.push(context);
+      await context.addInitScript(
+        ({ origin, header, property }) => {
+          const token = crypto.randomUUID();
+          const send = window.fetch;
+          Reflect.set(window, property, token);
+          Reflect.set(window, 'fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+            const request = new Request(input, init);
+            if (new URL(request.url).origin === origin) request.headers.set(header, token);
+            return send.call(window, request);
+          });
+        },
+        {
+          origin: `https://localhost:${proxy.port}`,
+          header: DOCUMENT_HEADER,
+          property: DOCUMENT_PROPERTY,
+        },
+      );
+    },
     /** Settles once the proxy has observed a client abort on an ingress request. */
     ingressAborted: ingressAbort.promise,
     allowOldIdentityContextCancellation(identity: string) {

@@ -6,10 +6,7 @@ import {
 } from './http/workspace-principal.ts';
 import { reviewedProvenanceOf } from './reviewed-provenance.ts';
 import { isTaskOrigin } from './task-origin.ts';
-import {
-  recoveredReservedSessionOrListed,
-  reservedStartCapability,
-} from './reserved-review-recovery.ts';
+import { endedReviewSessionOrListed, reservedStartCapability } from './reserved-review-recovery.ts';
 import {
   CompletableEventTarget,
   createDefaultRuntimeServices,
@@ -434,7 +431,11 @@ import {
   composeHooks,
   resumeHooks,
 } from './bureau-construction-support';
-import { createPendingApprovalPersistHook, NotifyingReviewIdSet } from './approval-state-records';
+import {
+  createPendingApprovalPersistHook,
+  isJsonObject,
+  NotifyingReviewIdSet,
+} from './approval-state-records';
 import { NO_RUN_TOOLS, runToolsField } from './run-request-context';
 import { validateAgentRunInput, createTasksRespondLedger } from './run-request-validation';
 import {
@@ -4661,6 +4662,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     isDurablyRecorded: async (taskId) =>
       runtime.durable !== undefined && (await runtime.durable.engine.get(taskId)) !== null,
     recoverExternal: recoverExternalRun,
+    continuationStateOf: (record) => taskContinuations.stateOfRun(record),
     settleAbandoned: (taskId, ownerProcess, lease, settlement) =>
       tasks.settleAbandoned(taskId, ownerProcess, lease, settlement),
     diagnose: (message, cause) =>
@@ -6660,6 +6662,55 @@ async function constructBureau<const D extends AgentDefinitions>(
     }
   });
 
+  /**
+   * Lists again what an ended run still waits on, from its session. False when nothing of it may be
+   * restored.
+   */
+  async function restoreEndedRunApprovals(
+    session: Pick<AgentSession, 'id' | 'agentName' | 'metadata' | 'updatedAt'>,
+    runId: string,
+  ): Promise<boolean> {
+    const before = pendingApprovalOverrides.size;
+    // COR-1596: a fire's session holds approvals its run may not have committed, and for a
+    // fire the engine canceled, approvals nothing may run.
+    const restorable = await restorableBootApprovals(session.metadata, runId, session.id);
+    if (restorable === 'none') return false;
+    const committed = restorable === 'not-a-fire' ? undefined : restorable;
+    restorePendingApprovalOverrides(session.metadata, runId, committed);
+    if (pendingApprovalOverrides.size > before) {
+      terminalReviewSessions.set(runId, {
+        sessionId: session.id,
+        agentName: session.agentName,
+        requestedAt: savedAsks.askedAt(session),
+      });
+      await restoreTerminalReviewSession(session, runId, committed);
+    }
+    return true;
+  }
+
+  /**
+   * A fire taken over from a host that stopped can end without running a step that asked: the
+   * engine had the step's result, and this process never saw it. What its session still holds then
+   * is listed here, now that the checkpoint says the fire committed it. An approval held here
+   * already, of another step, stays as it is.
+   */
+  async function restoreUnheldFireApprovals(runId: string): Promise<void> {
+    const task = await tasks.record(runId);
+    const session =
+      task === undefined ? undefined : await runtime.sessionStore?.load(task.contextId);
+    if (session === undefined || !persistedApprovalRunIds(session.metadata).has(runId)) return;
+    const waiting = session.metadata['pendingApprovalOverrides'];
+    const unheld = Object.entries(isJsonObject(waiting) ? waiting : {}).filter(
+      ([id]) => id.startsWith(`approval:${runId}:`) && !pendingApprovalOverrides.has(id),
+    );
+    if (unheld.length === 0) return;
+    const metadata = {
+      ...session.metadata,
+      pendingApprovalOverrides: Object.fromEntries(unheld),
+    };
+    await restoreEndedRunApprovals({ ...session, metadata }, runId);
+  }
+
   // COR-1482: how a fire's task ends, from the engine's own terminal event for its run, and which
   // session incarnation it ran in.
   scheduledFireSettledHandler.resolve(async (settlement) => {
@@ -6685,10 +6736,11 @@ async function constructBureau<const D extends AgentDefinitions>(
     // any other fire's checkpoint is complete now, so what its session holds is checked against
     // it, once, and nothing stale outlives the fire.
     try {
-      await releaseScheduledFire(
+      const asked = await releaseScheduledFire(
         settlement.runId,
         settlement.status === 'canceled' ? 'canceled' : 'settled',
       );
+      if (asked) await restoreUnheldFireApprovals(settlement.runId);
     } catch (error) {
       diagnose({
         level: 'error',
@@ -6847,13 +6899,13 @@ async function constructBureau<const D extends AgentDefinitions>(
       for (const listedSession of sessions) {
         const durableSession = await runtime.sessionStore.load(listedSession.id);
         await recoverDeletionReleases(core, durableSession);
-        const session = await recoveredReservedSessionOrListed(
-          listedSession,
-          runtime.sessionStore,
-          runtime.durable.engine,
-          runtime.durable.checkpointStore,
-          runtimeServices,
-        );
+        const session = await endedReviewSessionOrListed(listedSession, {
+          sessions: runtime.sessionStore,
+          engine: runtime.durable.engine,
+          checkpoints: runtime.durable.checkpointStore,
+          runtime: runtimeServices,
+          diagnose,
+        });
         const runId = session.metadata['lastRunId'];
         const status = session.metadata['lastRunStatus'];
         const metadata = session.metadata;
@@ -6885,21 +6937,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         const restoredRunIds = persistedApprovalRunIds(metadata);
         if (typeof runId === 'string' && status === 'running') restoredRunIds.delete(runId);
         for (const restoredRunId of restoredRunIds) {
-          const before = pendingApprovalOverrides.size;
-          // COR-1596: a fire's session holds approvals its run may not have committed, and for a
-          // fire the engine canceled, approvals nothing may run.
-          const restorable = await restorableBootApprovals(metadata, restoredRunId, session.id);
-          if (restorable === 'none') continue;
-          const committed = restorable === 'not-a-fire' ? undefined : restorable;
-          restorePendingApprovalOverrides(metadata, restoredRunId, committed);
-          if (pendingApprovalOverrides.size > before) {
-            terminalReviewSessions.set(restoredRunId, {
-              sessionId: session.id,
-              agentName: session.agentName,
-              requestedAt: savedAsks.askedAt(session),
-            });
-            await restoreTerminalReviewSession(session, restoredRunId, committed);
-          }
+          if (!(await restoreEndedRunApprovals(session, restoredRunId))) continue;
           await recoverPeerApproval(session.id, restoredRunId, metadata);
           await recoverReviewedApproval(session.id, restoredRunId);
         }

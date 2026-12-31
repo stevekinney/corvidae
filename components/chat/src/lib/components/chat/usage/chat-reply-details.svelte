@@ -36,7 +36,7 @@
   let glyph = $state(false);
 </script>
 
-<Popover bind:open placement="bottom-start" label={labels.action} focusManagement="preserve">
+<Popover lazy bind:open placement="bottom-start" label={labels.action} focusManagement="preserve">
   {#snippet trigger()}
     <!-- A line that would wrap draws the chevron alone (`fitLineLabels` hides the words), and only
          then does the tooltip say what it opens; the accessible name stays the words. -->

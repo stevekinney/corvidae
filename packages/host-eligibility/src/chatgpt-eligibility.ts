@@ -12,11 +12,8 @@ import type {
   ProviderFailureCode,
 } from '@lostgradient/model-connections';
 
-import {
-  createHostEligibility,
-  type EligibilityStateStore,
-  type HostEligibility,
-} from './host-eligibility.ts';
+import { createHostEligibility, type EligibilityStateStore } from './host-eligibility.ts';
+import type { HostEligibility } from './port.ts';
 
 /** The ChatGPT plan's declaration: a user's own installation only (the COR-3128 boundary). */
 export const CHATGPT_PLAN_CAPABILITY: ProviderCapability = {

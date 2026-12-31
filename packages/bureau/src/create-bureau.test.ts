@@ -1063,6 +1063,7 @@ describe('createBureau', () => {
                 .some((message) => message.content === 'Redact concurrent bureau message')
             ) {
               context.conversation.redactMessageAtPosition(0, 'redacted bureau original');
+              context.conversation.redactMessageAtPosition(1, 'redacted bureau opening');
             }
             return { content: 'Done.', toolCalls: [] };
           },
@@ -1089,6 +1090,8 @@ describe('createBureau', () => {
     );
     expect(contents).toContain('redacted bureau original');
     expect(contents).not.toContain('sensitive bureau original');
+    expect(contents).toContain('redacted bureau opening');
+    expect(contents).not.toContain('Redact concurrent bureau message');
     expect(contents).toContain('Append concurrent bureau message');
   });
 

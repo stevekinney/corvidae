@@ -100,6 +100,8 @@ export async function openPushBureau(
     durableHistory?: boolean;
     /** The Bureau's own storage, for a test that fails its appends; the push store stays in memory. */
     bureauStorage?: Storage;
+    /** Another fixture's push store and receiver, for a host that starts after that one's stopped. */
+    after?: Pick<PushFixture, 'storage' | 'receiver'>;
     push?: boolean;
     sweepIntervalMs?: number;
     /** The agent's other options, such as a toolbox whose calls ask first. */
@@ -107,8 +109,8 @@ export async function openPushBureau(
     bureauOptions?: NonNullable<Parameters<typeof openBureau>[0]>['bureauOptions'];
   } = {},
 ): Promise<PushFixture> {
-  const storage = new MemoryStorage();
-  const receiver = new Receiver();
+  const storage = options.after?.storage ?? new MemoryStorage();
+  const receiver = options.after?.receiver ?? new Receiver();
   const pushStore = createWeftPushNotificationStore({ storage, namespace: 'bureau-push' });
   const adapter = createHttpDeliveryAdapter({
     ...pushNotificationResolvers(pushStore),
@@ -161,10 +163,10 @@ export async function openPushBureau(
     stopDelivery,
     async dispose() {
       stopDelivery();
-      receiver.close();
+      if (options.after === undefined) receiver.close();
       await opened.dispose();
       outbox.dispose();
-      storage[Symbol.dispose]();
+      if (options.after === undefined) storage[Symbol.dispose]();
     },
   };
 }

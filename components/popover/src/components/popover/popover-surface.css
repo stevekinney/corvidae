@@ -24,10 +24,6 @@
     margin: 0;
   }
 
-  .cinder-popover[popover] {
-    inset: unset;
-  }
-
   /* Fallback positioning for browsers without the popover API. The platform
  * popover API takes care of positioning when supported, so these rules apply only where
  * `:popover-open` does not exist: elsewhere they outrank `.cinder-popover` and

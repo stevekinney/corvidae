@@ -442,36 +442,53 @@ function comparable(answer: unknown): string {
 }
 
 describe('an agent on somebody else’s Worker (AC8)', () => {
-  uses('shared');
+  // Definition reads and writes inspect the host's catalog. Keep unrelated agents out of it.
+  let comparisonHost: AgentWorld;
+  beforeAll(async () => {
+    comparisonHost = await agentWorld();
+    world = comparisonHost;
+  });
+  afterAll(async () => {
+    await comparisonHost?.dispose();
+  });
 
   /** The file of an agent whose only child is `child`, which the host's own key runs. */
   const parentOf = (child: string) =>
     `---\nname: Parent\nmodel: openai/${MODEL}\nchildren: [${child}]\n---\nLead.\n`;
-  const AGENTS = ['filed', 'control'] as const;
   /** Chats that `actor` had with each agent before it named a Worker. */
   const chats = new Map<string, { contextId: string; throughMessageId: string }>();
 
   /** Everything `actor` can ask about `agent` and `installation`, and the whole of each answer. */
-  async function asked(actor: string, agent: string, installation: string) {
+  async function asked(
+    actor: string,
+    agent: string,
+    installation: string,
+    plainId: string,
+    holderId: string,
+  ) {
     const answers: Record<string, unknown> = {};
     const chat = chats.get(`${actor} ${agent}`)!;
     const definition = onWorker(installation);
-    const { hash } = await world.read('plain');
-    const holder = await world.read('holder');
+    // Read a single state before any of the attempted writes. The writes stay ordered.
+    const [plain, holder, get, revisions, versions, parent, models] = await Promise.all([
+      world.read(plainId),
+      world.read(holderId),
+      world.call(actor, 'bureau.agents.definitions.get', { id: agent }),
+      world.call(actor, 'bureau.agents.definitions.revisions', { id: agent }),
+      world.call(actor, 'bureau.agents.versions.list', { id: agent }),
+      world.call(actor, 'bureau.agents.definitions.get', { id: `parent-${agent}` }),
+      world.call(actor, 'bureau.agents.models', { agentName: agent }),
+    ]);
+    Object.assign(answers, { get, revisions, versions, 'parent’s get': parent, models });
     const calls: Record<string, [string, object]> = {
-      get: ['bureau.agents.definitions.get', { id: agent }],
-      revisions: ['bureau.agents.definitions.revisions', { id: agent }],
-      versions: ['bureau.agents.versions.list', { id: agent }],
-      'parent’s get': ['bureau.agents.definitions.get', { id: `parent-${agent}` }],
-      models: ['bureau.agents.models', { agentName: agent }],
       create: ['bureau.agents.definitions.create', { id: fresh('new'), definition }],
       'create with it as a child': [
         'bureau.agents.definitions.update',
-        { id: 'holder', expectedHash: holder.hash, definition: onHost({ children: [agent] }) },
+        { id: holderId, expectedHash: holder.hash, definition: onHost({ children: [agent] }) },
       ],
       repoint: [
         'bureau.agents.definitions.update',
-        { id: 'plain', expectedHash: hash, definition },
+        { id: plainId, expectedHash: plain.hash, definition },
       ],
       try: ['bureau.agents.try', { definition, message: 'go' }],
       duplicate: ['bureau.agents.definitions.duplicate', { id: `shipper:shipped-${agent}` }],
@@ -509,65 +526,79 @@ describe('an agent on somebody else’s Worker (AC8)', () => {
     );
   }
 
-  test('is told apart from no installation by nobody who didn’t pair it, in any of its states', async () => {
-    const own = await pair();
-    const { installationId } = own;
-    for (const id of ['plain', 'holder']) await accepted(world.create('admin', id, onHost()));
-    for (const agent of AGENTS) {
-      await world.put(agent, `---\nname: Agent\nmodel: openai/${MODEL}\n---\nAnswer.\n`);
-      await world.put(`parent-${agent}`, parentOf(agent));
-      for (const actor of ['other-admin', 'bob', 'key:other-admin']) {
-        const contextId = fresh('chat');
-        const text = await world.chat(actor, agent, contextId);
+  test.each(['other-admin', 'bob', 'key:other-admin'])(
+    '%s cannot distinguish a Worker they did not pair from no installation in any state',
+    async (actor) => {
+      const prefix = fresh('case');
+      const filed = `${prefix}-filed`;
+      const control = `${prefix}-control`;
+      const holderId = `${prefix}-holder`;
+      const plainId = `${prefix}-plain`;
+      const own = await pair();
+      const { installationId } = own;
+      for (const id of [plainId, holderId]) await accepted(world.create('admin', id, onHost()));
+      const agents = [filed, control];
+      for (const agent of agents) {
+        await world.put(agent, `---\nname: Agent\nmodel: openai/${MODEL}\n---\nAnswer.\n`);
+        await world.put(`parent-${agent}`, parentOf(agent));
+      }
+      // Both chats must have a reply from the host before either agent moves to a Worker.
+      const replies = await Promise.all(
+        agents.map(async (agent) => {
+          const contextId = fresh('chat');
+          const text = await world.chat(actor, agent, contextId);
+          return { agent, contextId, text };
+        }),
+      );
+      for (const { agent, contextId, text } of replies) {
         expect(text).toContain('from the host');
         const throughMessageId = /"messageId":"([^"]+)"/u.exec(text)![1]!;
         chats.set(`${actor} ${agent}`, { contextId, throughMessageId });
+        const file = fileOnWorker(agent === filed ? installationId : NOWHERE);
+        await world.put(agent, file);
+        // Saved as it is, so that whoever paired the Worker is its author.
+        const choice = onWorker(agent === filed ? installationId : NOWHERE);
+        await accepted(world.update('admin', agent, choice));
+        expect(await world.bytes(agent)).toBe(file);
+        await world.ship(`shipped-${agent}`, file);
       }
-      const file = fileOnWorker(agent === 'filed' ? installationId : NOWHERE);
-      await world.put(agent, file);
-      // Saved as it is, so that whoever paired the Worker is its author.
-      const choice = onWorker(agent === 'filed' ? installationId : NOWHERE);
-      await accepted(world.update('admin', agent, choice));
-      expect(await world.bytes(agent)).toBe(file);
-      await world.ship(`shipped-${agent}`, file);
-    }
-    world.hostAsked.length = 0;
-    const plain = await world.bytes('plain');
+      world.hostAsked.length = 0;
+      const plain = await world.bytes(plainId);
 
-    const calls: unknown[][] = [];
-    const compare = async (state: string) => {
-      for (const actor of ['other-admin', 'bob', 'key:other-admin']) {
-        const theirs = await asked(actor, 'filed', installationId);
-        const none = await asked(actor, 'control', NOWHERE);
+      const calls: unknown[][] = [];
+      const compare = async (state: string) => {
+        const theirs = await asked(actor, filed, installationId, plainId, holderId);
+        const none = await asked(actor, control, NOWHERE, plainId, holderId);
         for (const way of Object.keys(none))
           expect(theirs[way], `${state}, ${actor}, ${way}`).toBe(none[way]);
         expect(JSON.stringify(theirs)).not.toContain('Studio desktop');
-        if (actor !== 'other-admin') continue;
-        for (const way of ['create', 'repoint', 'try', 'duplicate'])
-          expect(theirs[way], way).toContain('worker-not-paired');
-        for (const way of ['chat', 'the old chat', 'the fork', 'delegation'])
-          expect(theirs[way], way).toContain('THREAD_NOT_FOUND');
-      }
-      expect(await world.bytes('plain')).toBe(plain);
-    };
-    await compare('never connected');
-    let worker = await connect(own);
-    calls.push(worker.calls);
-    // The control: whoever paired it does tell the two apart.
-    expect(await world.standing('filed')).toBe('ready');
-    expect(await world.standing('control')).toBe(waits(NOT_PAIRED));
-    await compare('offered');
-    await worker.leave();
-    await compare('offline');
-    worker = await connect(own, { models: ['another'] });
-    calls.push(worker.calls);
-    await compare('not offered');
-    await world.revoke(installationId);
-    await compare('removed');
+        if (actor === 'other-admin') {
+          for (const way of ['create', 'repoint', 'try', 'duplicate'])
+            expect(theirs[way], way).toContain('worker-not-paired');
+          for (const way of ['chat', 'the old chat', 'the fork', 'delegation'])
+            expect(theirs[way], way).toContain('THREAD_NOT_FOUND');
+        }
+        expect(await world.bytes(plainId)).toBe(plain);
+      };
+      await compare('never connected');
+      let worker = await connect(own);
+      calls.push(worker.calls);
+      // The control: whoever paired it does tell the two apart.
+      expect(await world.standing(filed)).toBe('ready');
+      expect(await world.standing(control)).toBe(waits(NOT_PAIRED));
+      await compare('offered');
+      await worker.leave();
+      await compare('offline');
+      worker = await connect(own, { models: ['another'] });
+      calls.push(worker.calls);
+      await compare('not offered');
+      await world.revoke(installationId);
+      await compare('removed');
 
-    expect(calls).toEqual([[], []]);
-    expect(world.hostAsked).toEqual([]);
-  });
+      expect(calls).toEqual([[], []]);
+      expect(world.hostAsked).toEqual([]);
+    },
+  );
 
   test('can’t be chosen by an API key of whoever paired it', async () => {
     const own = await pair();

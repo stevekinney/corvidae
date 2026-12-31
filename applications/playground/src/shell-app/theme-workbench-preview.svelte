@@ -316,6 +316,7 @@
     {#if phone}
       <div class="preview__phone">
         <Popover
+          lazy
           bind:open={settingsOpen}
           label="Preview settings"
           placement="bottom-end"
