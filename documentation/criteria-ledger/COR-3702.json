@@ -1,9 +1,9 @@
 {
   "issue": "COR-3702",
   "branch": "steve/cor-3702-retry-answers",
-  "checkedAt": "c984555e88d67043ab07ef8c09d2bf17b5a20182",
+  "checkedAt": "010a3cd586d4889c99946107ce77df19e2b0d865",
   "briefVersion": "74ad2050252e",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -17,8 +17,8 @@
     },
     {
       "id": "AC3",
-      "status": "needs-decision",
-      "evidence": "Three lost writes in a row, or a host that dies after the new run's task is stored, make Retry refuse for good: measured at ecf95e92d7, table in the matrix."
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/session-retry.test.ts: \"is answered after two retries failed too, with one hidden row for each\" and \"is answered when it continued a partial reply\"; one failed store write while a Retry starts: packages/bureau/src/session-retry-lost-store.test.ts and packages/bureau/src/http/a2a-continuation-lost-store.integration.test.ts; the page: chat-session-answer-again.svelte.test.ts and chat-conversation-retry.test.ts. Writes lost up to three times in a row, a host that dies at each write, a start that is only slow, and a press that dies during the take-back are in the same two lost-store files (packages/bureau/src/testing/lost-store-retry.test-support.ts)"
     },
     {
       "id": "AC4",
@@ -27,13 +27,13 @@
     },
     {
       "id": "AC5",
-      "status": "not-met",
-      "evidence": "An accepted Retry whose run cannot be read may say that the agent finished without an answer (amendment 3, point 1); not repaired yet."
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/chat/chat-session-answer-again.svelte.test.ts, \"a Retry whose answer did not arrive\" and \"Retry in a second tab\"; the focus when the link drops: chat-conversation-retry.test.ts; applications/interborough/tests/e2e/21-chat.spec.ts, \"joins the run when its answer is lost, and when a second tab presses too\". An accepted Retry whose run cannot be read: chat-conversation-retry.test.ts, \"keeps the focus and the turn when the Bureau took the Retry and then ...\" and 21-chat.spec.ts, \"keeps the focus on its button when the link drops after the Bureau took it\""
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/routes/chat/chat-session-answer-again.svelte.test.ts, \"a turn the Bureau does not go on with\", two tabs included; packages/bureau/src/http/ag-ui-mount-retry.test.ts, \"a message sent again after the run that failed on it\"; applications/interborough/src/host/worker-model-step.test.ts, \"a retry of a turn whose call failed (COR-3702)\""
+      "evidence": "applications/interborough/src/routes/chat/chat-session-answer-again.svelte.test.ts, \"a turn the Bureau does not go on with\", two tabs included; packages/bureau/src/http/ag-ui-mount-retry.test.ts, \"a message sent again after the run that failed on it\"; applications/interborough/src/host/worker-model-step.test.ts, \"a retry of a turn whose call failed (COR-3702)\"; a second host whose clock is 2 s behind: packages/bureau/src/session-retry-lost-store.test.ts, \"is refused to a second tab\""
     },
     {
       "id": "AC7",
