@@ -88,6 +88,7 @@
         "@lostgradient/storage-bun-sqlite": "workspace:*",
         "@lostgradient/storage-indexeddb": "workspace:*",
         "@lostgradient/storage-postgres": "workspace:*",
+        "@lostgradient/terminal-prompt": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/velveteen": "workspace:*",
         "@lostgradient/weft": "workspace:*",
@@ -154,6 +155,7 @@
         "@lostgradient/process-lease": "workspace:*",
         "@lostgradient/storage": "workspace:*",
         "@lostgradient/storage-bun-sqlite": "workspace:*",
+        "@lostgradient/terminal-prompt": "workspace:*",
         "@lostgradient/weft": "workspace:*",
         "@lostgradient/worker-host": "workspace:*",
         "armorer": "workspace:*",
@@ -6240,6 +6242,17 @@
         "typescript": "catalog:",
       },
     },
+    "packages/terminal-prompt": {
+      "name": "@lostgradient/terminal-prompt",
+      "devDependencies": {
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/velveteen": {
       "name": "@lostgradient/velveteen",
       "version": "0.0.0",
@@ -7704,6 +7717,8 @@
     "@lostgradient/terminal-frame": ["@lostgradient/terminal-frame@workspace:components/terminal-frame"],
 
     "@lostgradient/terminal-output": ["@lostgradient/terminal-output@workspace:components/terminal-output"],
+
+    "@lostgradient/terminal-prompt": ["@lostgradient/terminal-prompt@workspace:packages/terminal-prompt"],
 
     "@lostgradient/terminal-testing": ["@lostgradient/terminal-testing@workspace:testing/terminal"],
 

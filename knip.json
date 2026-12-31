@@ -250,6 +250,10 @@
         "!src/owned-process-gate.ts!"
       ]
     },
+    "packages/terminal-prompt": {
+      "entry": ["**/*.test.ts", "**/*.integration.test.ts"],
+      "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "!src/**/*.test-support.ts!"]
+    },
     "packages/weft": {
       "ignoreDependencies": ["ws"],
       "entry": [

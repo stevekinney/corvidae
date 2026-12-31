@@ -7,8 +7,7 @@
  */
 import { existsSync, writeSync } from 'node:fs';
 
-import { createCredentialInput } from './credential-input.ts';
-import { openTypedInput } from './typed-input.ts';
+import { createTerminalPrompt, openTypedInput } from './index.ts';
 
 const [way, typedPath] = Bun.argv.slice(2) as [string, string];
 const deadline = new AbortController();
@@ -24,7 +23,7 @@ const ways: Readonly<Record<string, () => void>> = {
   'an answer': () => void stdin.emit('data', Buffer.from('answer\r')),
 };
 
-const input = createCredentialInput({
+const prompt = createTerminalPrompt({
   terminal: stdin,
   signalSource: process,
   write(text) {
@@ -38,12 +37,12 @@ const input = createCredentialInput({
     });
   },
   openTyped: () => openTypedInput(0),
-  open: () => new Blob([]).stream(),
+  maximumCharacters: 4096,
 });
 
-const outcome = await input.readTerminal('Key: ', false, deadline.signal).then(
+const outcome = await prompt.readLine('Key: ', false, deadline.signal).then(
   () => 'answered',
   (error: { reason?: string }) => error.reason,
 );
-input.end();
+prompt.end();
 writeSync(2, `Outcome: ${outcome}.\n`);

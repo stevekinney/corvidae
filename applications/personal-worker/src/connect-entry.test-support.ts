@@ -8,9 +8,10 @@
  */
 import { homedir } from 'node:os';
 
+import { openTypedInput } from '@lostgradient/terminal-prompt';
+
 import { runCommandLine } from './command-line.ts';
 import { createCredentialInput, startDeadline } from './credential-input.ts';
-import { openTypedInput } from './typed-input.ts';
 import { personalMachine } from './worker.test-support.ts';
 
 const [server, dieAfter, ...argumentList] = Bun.argv.slice(2);

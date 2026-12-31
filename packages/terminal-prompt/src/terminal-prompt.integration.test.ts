@@ -14,7 +14,7 @@ import { afterAll, expect, test } from 'bun:test';
 
 const MARKER = 'MARKER-half-typed';
 const entry = fileURLToPath(import.meta.resolve('./prompt-entry.test-support.ts'));
-const root = mkdtempSync(join(tmpdir(), 'worker-prompt-'));
+const root = mkdtempSync(join(tmpdir(), 'terminal-prompt-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 /** Runs the prompt, then reads the terminal as the next program on it would, between `<` and `>`. */
