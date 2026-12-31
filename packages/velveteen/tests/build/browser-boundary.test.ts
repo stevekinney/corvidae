@@ -1,14 +1,14 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { mkdir, rm, symlink } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { createBrowserBoundary } from "../../src/build/browser-boundary.ts";
 import { createSveltePlugin } from "../../src/compiler/index.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 const parent = join(import.meta.dir, "../../.velveteen/build");
 test("D04: resolved browser boundary rejects private imports and preserves type-only/public inputs", async () => {
-  await mkdir(parent, { recursive: true });
-  const project = await mkdtemp(join(parent, "boundary-"));
-  const sibling = await mkdtemp(join(parent, "sibling-"));
+  const project = await makeTemporaryDirectory(join(parent, "boundary-"));
+  const sibling = await makeTemporaryDirectory(join(parent, "sibling-"));
   const siblingName = basename(sibling);
   const routes = join(project, "routes");
   await mkdir(routes);

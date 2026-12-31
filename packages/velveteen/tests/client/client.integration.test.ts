@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { stringify } from "devalue";
@@ -8,6 +8,7 @@ import type {
   ClientApplication,
   ClientOptions,
 } from "../../src/client/types.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 declare global {
   var client: {
@@ -65,8 +66,7 @@ let releaseSlow: (() => void) | undefined;
 let requests: string[] = [];
 beforeAll(async () => {
   const parent = join(process.cwd(), ".velveteen/build");
-  await mkdir(parent, { recursive: true });
-  temporary = await mkdtemp(join(parent, "client-test-"));
+  temporary = await makeTemporaryDirectory(join(parent, "client-test-"));
   await mkdir(join(temporary, "src"), { recursive: true });
   await Bun.write(
     join(temporary, "src/Page.svelte"),

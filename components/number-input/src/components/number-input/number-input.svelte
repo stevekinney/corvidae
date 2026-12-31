@@ -7,14 +7,19 @@
   import Minus from '@lucide/svelte/icons/minus';
   import Plus from '@lucide/svelte/icons/plus';
   import type { NumberInputProps } from './number-input.types.ts';
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
 
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import {
     getLocaleContext,
     resolveLocale,
   } from '@lostgradient/foundation/_internal/locale-context.ts';
-  import { isEdited, serverField } from '@lostgradient/foundation/_internal/server-field.ts';
+  import {
+    isEdited,
+    reportsEarlyAnswers,
+    serverField,
+    TAKE_TEXT_EVENT,
+  } from '@lostgradient/foundation/_internal/server-field.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { formatNumber } from '@lostgradient/foundation/utilities/format-number.ts';
   import {
@@ -105,9 +110,12 @@
 
   // Text typed into the server's HTML before this hydrated stays, and becomes the value. A named
   // field showed the plain number there, so it is read as one, whatever the locale or format. Nobody
-  // committed anything, so `onValueChange` is not called. A field that still has focus is still being
-  // typed in: its text stays character for character, and `draftLocale` says to go on reading it as
-  // the server's HTML showed it until the field is left.
+  // committed anything, so `onValueChange` is not called, unless a form around the field keeps its
+  // own model and asked for it. A field that still has focus is still being typed in: its text stays
+  // character for character, and `draftLocale` says to go on reading it as the server's HTML showed
+  // it until the field is left.
+  const reports = reportsEarlyAnswers();
+  let taken: 'number' | 'unreadable' | undefined;
   let draftLocale: string | null = $state(null);
   const served = serverField(fieldKey)?.querySelector<HTMLInputElement>(
     'input.cinder-number-input__input',
@@ -125,12 +133,37 @@
       const number =
         text.trim() === '' ? null : untrack(() => readServedNumber(text.trim(), servedLocale));
       value = number ?? null;
+      taken = number === undefined ? 'unreadable' : 'number';
       if (!focused && number === undefined) {
         editorBuffer = text;
         malformedError = true;
       }
     }
   }
+
+  onMount(() => {
+    if (!reports || taken === undefined) return;
+    if (taken === 'number') {
+      onValueChange?.(value ?? null);
+      return;
+    }
+    // There is no number to report. The text is announced, so the form holds it and refuses it.
+    // A field still being typed in is not judged until it is left.
+    const typing = document.activeElement === inputElement;
+    inputElement?.dispatchEvent(new Event('input', { bubbles: true }));
+    malformedError = !typing;
+  });
+
+  $effect(() => {
+    const input = inputElement;
+    if (!input) return;
+    const take = (): void => {
+      editorBuffer = input.value;
+      commitLeftText(editorBuffer);
+    };
+    input.addEventListener(TAKE_TEXT_EVENT, take);
+    return () => input.removeEventListener(TAKE_TEXT_EVENT, take);
+  });
 
   /** `undefined` when the text is not a number. */
   function readServedNumber(text: string, shownIn: string): number | undefined {
@@ -584,6 +617,7 @@
     {...quietBorder === undefined ? {} : { quietBorder }}
     {...rest}
     name={hasMounted ? undefined : name}
+    {...{ 'data-cinder-takes-early-input': reports ? '' : undefined }}
     type="text"
     role="spinbutton"
     inputmode={min !== undefined && min < 0 ? 'text' : 'decimal'}

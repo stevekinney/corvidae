@@ -53,7 +53,10 @@
     "unhydrated-relative-time.playwright.ts": "@lostgradient/cinder",
     "unhydrated-side-navigation.playwright.ts": "@lostgradient/cinder",
     "unhydrated-table-of-contents.playwright.ts": "@lostgradient/cinder",
-    "unhydrated-tabs.playwright.ts": "@lostgradient/cinder"
+    "unhydrated-tabs.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-carousel-and-segments.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-segmented-control.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-schema-form.playwright.ts": "@lostgradient/cinder"
   },
   "engines": {
     "unhydrated-disclosure-order.playwright.ts": [

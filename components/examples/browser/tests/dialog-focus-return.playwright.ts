@@ -265,8 +265,20 @@ for (const query of ['dialog=modal', 'dialog=drawer-nonmodal', 'dialog=drawer-no
     await opener.click();
     const dialog = page.getByRole(role, { name: 'Delete row' });
     await expect(dialog).toBeVisible();
+    // A modal is done with its press when `close` runs, which is after it is hidden. A non-modal
+    // drawer is no <dialog>, and is done as it hides.
+    if (role === 'dialog') {
+      await dialog.evaluate((element) => {
+        element.addEventListener('close', () => (document.body.dataset['closed'] = ''), {
+          once: true,
+        });
+      });
+    }
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    if (role === 'dialog') {
+      await expect(page.locator('body')).toHaveAttribute('data-closed', '');
+    }
     // The row goes on its own, as when another person removes it.
     await opener.evaluate((button) => button.closest('li')?.remove());
     await openAndCloseThePalette(page);

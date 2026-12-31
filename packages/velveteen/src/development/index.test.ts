@@ -1,13 +1,13 @@
 import { quietFor, waitUntil } from "@lostgradient/testing/wait-until";
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { prepareGeneratedGraph } from "./index.ts";
+import { makeTemporaryDirectory } from "../../tests/temporary-directory.ts";
 
 test("a source edit the watcher drops still republishes, and stops after close", async () => {
   const parent = join(import.meta.dir, "../../.velveteen/development-test");
-  await mkdir(parent, { recursive: true });
-  const directory = await mkdtemp(join(parent, "graph-"));
+  const directory = await makeTemporaryDirectory(join(parent, "graph-"));
   const sourceDirectory = join(directory, "source");
   const outputDirectory = join(directory, "output");
   await mkdir(sourceDirectory);

@@ -8,8 +8,9 @@ import { awakeTurns } from "@lostgradient/testing/wait-until";
 import { expect } from "bun:test";
 import { compile } from "svelte/compiler";
 import { chromium } from "@playwright/test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 const hotEvidencePath = join(
   import.meta.dir,
@@ -48,7 +49,7 @@ const startFixture = async (directory: string) => {
 };
 
 async function probeNativeHot() {
-  const directory = await mkdtemp(join(probeRoot, "fixture-"));
+  const directory = await makeTemporaryDirectory(join(probeRoot, "fixture-"));
   await mkdir(join(directory, "components"));
   const component = compile(
     `<script>import { value } from "../value.ts";</script><p id="proof">Original: {value}</p>`,
@@ -183,7 +184,7 @@ console.log(JSON.stringify({ url: server.url.href }));
 
 async function probeModuleGraph() {
   expect(typeof Bun.ModuleGraph).toBe("function");
-  const directory = await mkdtemp(join(probeRoot, "graph-"));
+  const directory = await makeTemporaryDirectory(join(probeRoot, "graph-"));
   await Bun.write(join(directory, "value.ts"), `export const value = "A";\n`);
   await Bun.write(
     join(directory, "entry.ts"),
@@ -232,6 +233,5 @@ async function probeModuleGraph() {
 }
 
 const probeRoot = join(import.meta.dir, "../../.velveteen/lifecycle");
-await mkdir(probeRoot, { recursive: true });
 await probeModuleGraph();
 await probeNativeHot();

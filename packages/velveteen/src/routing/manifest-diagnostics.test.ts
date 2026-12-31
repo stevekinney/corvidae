@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { RouteDiagnostic } from "./grammar.ts";
 import { buildRouteManifest } from "./index.ts";
+import { makeTemporaryDirectory } from "../../tests/temporary-directory.ts";
 
 test("a matcher parameter on a directory with no route files raises a diagnostic naming that directory", async () => {
   const parent = join(import.meta.dir, "../../.velveteen/routing");
-  await mkdir(parent, { recursive: true });
-  const directory = await mkdtemp(join(parent, "diagnostics-"));
+  const directory = await makeTemporaryDirectory(join(parent, "diagnostics-"));
   try {
     const routesDirectory = join(directory, "routes");
     await mkdir(join(routesDirectory, "[id=int]", "detail"), {

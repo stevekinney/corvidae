@@ -694,8 +694,14 @@
     --_cinder-segmented-control-pill: color-mix(in oklch, var(--cinder-surface-raised), white 13%);
   }
 
+  /* A named choice before mount reads the choice from its native input. */
   .cinder-segmented-control-option[data-cinder-selected],
-  .cinder-segmented-control-option[data-cinder-current] {
+  .cinder-segmented-control-option[data-cinder-current],
+  .cinder-segmented-control-container
+    .cinder-segmented-control[data-cinder-variant]
+    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+      > .cinder-segmented-control-native:checked
+    ) {
     background: var(--_cinder-segmented-control-pill);
     color: var(--_cinder-segmented-control-pill-label, var(--cinder-text-default));
     box-shadow: 0 0 0 var(--cinder-border-width)
@@ -730,7 +736,17 @@
     .cinder-segmented-control-option[data-cinder-selected],
   .cinder-segmented-control[data-cinder-detached]
     .cinder-segmented-control-option[data-cinder-current],
-  .cinder-segmented-control-option[data-cinder-pressed] {
+  .cinder-segmented-control-option[data-cinder-pressed],
+  .cinder-segmented-control-container
+    .cinder-segmented-control[data-cinder-detached]
+    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+      > .cinder-segmented-control-native:checked
+    ),
+  .cinder-segmented-control-container
+    .cinder-segmented-control[data-cinder-selection-mode='multiple']
+    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+      > .cinder-segmented-control-native:checked
+    ) {
     background: var(--_cinder-segmented-control-pill);
     color: var(--_cinder-segmented-control-pill-label, var(--cinder-text-default));
     box-shadow:
@@ -768,7 +784,13 @@
   @media (forced-colors: active) {
     .cinder-segmented-control:not([data-cinder-variant='tablist'])
       .cinder-segmented-control-option:where(
-        :not([data-cinder-selected], [data-cinder-pressed], [data-cinder-current])
+        :not(
+          [data-cinder-selected],
+          [data-cinder-pressed],
+          [data-cinder-current],
+          :has(> .cinder-segmented-control-native:checked),
+          :focus-visible
+        )
       ) {
       outline: 1px solid ButtonText;
       outline-offset: -1px;
@@ -1101,6 +1123,15 @@
       background: Canvas;
     }
 
+    /* A tab is a link to its panel, and reads as the control it is, not in the link colour. The
+       selector outranks the hover rules, which would otherwise turn a tab link-coloured. */
+    .cinder-segmented-control[data-cinder-selection-mode='single'][data-cinder-variant='tablist']
+      .cinder-segmented-control-option[data-cinder-segment-value][role='tab']:not(
+        [aria-disabled='true']
+      ) {
+      color: ButtonText;
+    }
+
     /* A chosen tab keeps its bar, which the forced background would erase. */
     .cinder-segmented-control[data-cinder-selection-mode='single'][data-cinder-variant='tablist']
       .cinder-segmented-control-option[data-cinder-selected]::after {
@@ -1113,6 +1144,119 @@
         [aria-disabled='true']
       )::after {
       background: GrayText;
+    }
+  }
+
+  /* ── A named choice before mount ────────────────────────────────────────── */
+
+  /* A named choice is a label over a native input. Until mount the input holds the choice and takes
+     the focus, so the selected and focused looks are read from it; a mounted label carries the
+     attributes every rule above reads. The extra classes and attributes outrank the hover rules. */
+
+  .cinder-segmented-control-option:is(label) {
+    user-select: none;
+  }
+
+  .cinder-segmented-control-container
+    .cinder-segmented-control[data-cinder-variant]
+    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated][aria-disabled='true']:has(
+      > .cinder-segmented-control-native:checked
+    ) {
+    background: var(--_cinder-segmented-control-disabled-pill, var(--cinder-fill-disabled));
+    color: var(--_cinder-segmented-control-disabled-pill-label, var(--cinder-text-disabled));
+    box-shadow: var(--_cinder-segmented-control-disabled-edge);
+  }
+
+  .cinder-segmented-control-container
+    .cinder-segmented-control[data-cinder-variant]
+    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated][data-cinder-unhydrated]:has(
+      > .cinder-segmented-control-native:focus-visible
+    ) {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow:
+      0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+        var(--_cinder-segmented-control-ring, var(--cinder-ring-color));
+    z-index: 1;
+  }
+
+  /* The attribute is repeated so that the ring outranks the look of a chosen disabled option. */
+
+  /* WebKit does not count the arrow keys moving between radios as visible focus. Safari gives a
+     radio no focus from a click, so there any focus on one is the keyboard's. */
+  @supports (hanging-punctuation: first) {
+    .cinder-segmented-control-container
+      .cinder-segmented-control[data-cinder-variant]
+      .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated][data-cinder-unhydrated][data-cinder-unhydrated]:has(
+        > .cinder-segmented-control-native[type='radio']:focus
+      ) {
+      outline: var(--cinder-ring-width) solid transparent;
+      box-shadow:
+        0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+        0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+          var(--_cinder-segmented-control-ring, var(--cinder-ring-color));
+      z-index: 1;
+    }
+
+    @media (forced-colors: active) {
+      .cinder-segmented-control-container
+        .cinder-segmented-control[data-cinder-variant]
+        .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated][data-cinder-unhydrated][data-cinder-unhydrated]:has(
+          > .cinder-segmented-control-native[type='radio']:focus
+        ) {
+        outline: var(--cinder-ring-width) solid Highlight;
+        outline-offset: 1px;
+      }
+    }
+  }
+
+  /* A disabled option cannot be chosen. A label would hand its click to the input behind it, which
+     stays enabled when it is the chosen one, so that it is sent. */
+  .cinder-segmented-control-option[data-cinder-unhydrated][aria-disabled='true'] {
+    pointer-events: none;
+  }
+
+  .cinder-segmented-control:not([data-cinder-detached])
+    .cinder-segmented-control-option[data-cinder-unhydrated]:has(
+      > .cinder-segmented-control-native:checked
+    )::before,
+  .cinder-segmented-control:not([data-cinder-detached])
+    .cinder-segmented-control-option[data-cinder-unhydrated]:has(
+      > .cinder-segmented-control-native:checked
+    )
+    + .cinder-segmented-control-option::before {
+    opacity: 0;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-segmented-control-container
+      .cinder-segmented-control[data-cinder-variant]
+      .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:not(
+        [aria-disabled='true']
+      ):has(> .cinder-segmented-control-native:checked) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+
+    .cinder-segmented-control-container
+      .cinder-segmented-control[data-cinder-variant]
+      .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated][aria-disabled='true']:has(
+        > .cinder-segmented-control-native:checked
+      ) {
+      outline: var(--cinder-ring-width) solid GrayText;
+      outline-offset: -2px;
+      background: Canvas;
+      color: GrayText;
+    }
+
+    .cinder-segmented-control-container
+      .cinder-segmented-control[data-cinder-variant]
+      .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated][data-cinder-unhydrated]:has(
+        > .cinder-segmented-control-native:focus-visible
+      ) {
+      outline: var(--cinder-ring-width) solid Highlight;
+      outline-offset: 1px;
     }
   }
 }

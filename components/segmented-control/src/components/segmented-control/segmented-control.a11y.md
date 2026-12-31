@@ -17,6 +17,10 @@
 | Labelled group root | `radiogroup` | `aria-labelledby`, `aria-disabled`, `aria-orientation` |
 | Each option | `radio` (via `role="radio"` on `<button>`) | `aria-checked` (`true`/`false`), `disabled` |
 
+### Tablist variant
+
+Each option is `<a role="tab">` with `aria-selected`, `aria-controls` and, when it is enabled and has `controls`, an `href` to that panel. `Space` activates it as `Enter` does, with or without an `href`; after mount there is one Tab stop, and before mount each tab with an `href` is one.
+
 ### Multiple mode
 
 | Element             | Role             | State attributes                            |

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { stringify, parse } from "devalue";
 import { buildProduction } from "../../src/build/index.ts";
@@ -13,6 +13,7 @@ import { defineRemoteForm, remoteFormAction } from "../../src/remote/forms.ts";
 import { dataMediaType } from "../../src/data/contract.ts";
 import { readDataResponse } from "../../src/data/transport.ts";
 import type { ApplicationOptions } from "../../src/server/types.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 const origin = "https://mutation.test";
 // These cases throw on purpose, which an application without handleError logs.
 let logged: { mockRestore(): void };
@@ -22,8 +23,7 @@ beforeAll(() => {
 afterAll(() => logged.mockRestore());
 async function fixture(options: Partial<ApplicationOptions> = {}) {
   const parent = resolve(".velveteen/mutations");
-  await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(join(parent, "integration-"));
+  const root = await makeTemporaryDirectory(join(parent, "integration-"));
   const routes = join(root, "routes");
   await mkdir(routes);
   await Bun.write(
