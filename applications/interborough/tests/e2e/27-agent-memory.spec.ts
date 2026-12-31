@@ -28,7 +28,7 @@ import {
 } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
-import { holdFirstForget } from './held-forget.ts';
+import { holdCallsTo } from './held-call.ts';
 import { readBoxes } from './read-boxes.ts';
 import { TEXT_ECHO_AGENT_NAME, TEXT_ECHO_SOLO_AGENT_NAME } from './text-echo-agent.ts';
 
@@ -626,7 +626,8 @@ test.describe('the memory page /agents/:agent/memory', () => {
       const keep = uniqueLabel('Stays put');
       await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-leave-keep'), keep);
       // Holds the first forget on its way to the host until the page has been left.
-      const held = await holdFirstForget(context);
+      const held = await holdCallsTo(context, 'bureau.memory.forget');
+      held.hold();
       await page.goto(MEMORY_PATH);
 
       await forgetFromDetails(page, label);
@@ -663,6 +664,79 @@ test.describe('the memory page /agents/:agent/memory', () => {
       await held.close();
     });
   }
+
+  // A navigation cuts the reads in flight, which the page takes for a server that stopped
+  // answering, just before `pagehide` sends the forget it held back.
+  test('sends a held forget when a reload cuts a read that is still unanswered', async ({
+    context,
+    page,
+    request,
+  }) => {
+    const label = uniqueLabel('Read cut');
+    await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-cut'), label);
+    const keep = uniqueLabel('Stays read');
+    await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-cut-keep'), keep);
+    const reads = await holdCallsTo(context, 'bureau.memory.get');
+    await page.goto(MEMORY_PATH);
+    await openDetails(page, label);
+    // The memory that opens in its place is read, and that read is not answered.
+    reads.hold();
+    await detailOf(page).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }).click();
+    await reads.arrived;
+    await expect(page.locator('.cinder-toast[data-cinder-undo]')).toContainText('Forgot');
+
+    await page.reload();
+
+    await expect
+      .poll(async () => {
+        await page.goto(MEMORY_PATH);
+        await expect(rowOf(page, keep)).toHaveCount(1);
+        return rowOf(page, label).count();
+      })
+      .toBe(0);
+    await reads.release();
+    await reads.close();
+  });
+
+  test('sends both forgets when a second is made and the page is left at once by a link', async ({
+    context,
+    page,
+    request,
+  }) => {
+    const first = uniqueLabel('First gone');
+    await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-pair-first'), first);
+    const second = uniqueLabel('Second gone');
+    await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-pair-second'), second);
+    const keep = uniqueLabel('Stays paired');
+    await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-pair-keep'), keep);
+    const reads = await holdCallsTo(context, 'bureau.memory.list');
+    await page.goto(MEMORY_PATH);
+    await forgetFromDetails(page, first);
+    await openDetails(page, second);
+    // Forgetting the second sends the first, whose answer asks for the list again: that read waits.
+    reads.hold();
+    await detailOf(page).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }).click();
+    await reads.arrived;
+
+    await page.evaluate(() => {
+      const link = document.createElement('a');
+      link.href = 'about:blank';
+      link.textContent = 'Leave';
+      document.body.prepend(link);
+      link.click();
+    });
+    await page.waitForURL('about:blank');
+
+    await expect
+      .poll(async () => {
+        await page.goto(MEMORY_PATH);
+        await expect(rowOf(page, keep)).toHaveCount(1);
+        return (await rowOf(page, first).count()) + (await rowOf(page, second).count());
+      })
+      .toBe(0);
+    await reads.release();
+    await reads.close();
+  });
 
   test('says nothing is left at once when the agent’s only memory is forgotten', async ({
     page,

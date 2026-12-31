@@ -358,10 +358,10 @@
       "reason": "The guard wraps and forwards the original fetch for catalog and host traffic.",
       "expressions": [
         "armWriteGuard previousFetch(input, requestInit)",
-        "armWriteGuard sha256:bcc05274480290acbec995501b02b3ceecdadf7b417c01639aec0dda7f00c12c",
-        "armWriteGuard sha256:bcc05274480290acbec995501b02b3ceecdadf7b417c01639aec0dda7f00c12c",
-        "armWriteGuard sha256:bcc05274480290acbec995501b02b3ceecdadf7b417c01639aec0dda7f00c12c",
-        "armWriteGuard sha256:bcc05274480290acbec995501b02b3ceecdadf7b417c01639aec0dda7f00c12c"
+        "armWriteGuard sha256:937d7be6fd617ca1c0157f1c7084edd7ec9c48bfed8132c68636fa528231e919",
+        "armWriteGuard sha256:937d7be6fd617ca1c0157f1c7084edd7ec9c48bfed8132c68636fa528231e919",
+        "armWriteGuard sha256:937d7be6fd617ca1c0157f1c7084edd7ec9c48bfed8132c68636fa528231e919",
+        "armWriteGuard sha256:937d7be6fd617ca1c0157f1c7084edd7ec9c48bfed8132c68636fa528231e919"
       ]
     },
     {

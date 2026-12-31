@@ -17,6 +17,7 @@ import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { recordDeletes } from './held-call.ts';
 import { expectTabOpen } from './workflow-support.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
@@ -134,6 +135,9 @@ interface Fleet {
   /** Retry requests are held until `release` is called, for the moment the buttons read "Retrying 2…". */
   holdRetries: boolean;
   releases: (() => void)[];
+  /** Reads of the tasks list are left unanswered, and counted. */
+  holdTaskReads: boolean;
+  heldTaskReads: number;
   cleared: string[];
   retried: string[];
 }
@@ -146,6 +150,8 @@ function newFleet(overrides: Partial<Fleet> = {}): Fleet {
     pageSize: 25,
     holdRetries: false,
     releases: [],
+    holdTaskReads: false,
+    heldTaskReads: 0,
     cleared: [],
     retried: [],
     ...overrides,
@@ -280,6 +286,10 @@ async function answerFleet(page: Page, fleet: Fleet): Promise<void> {
       await new Promise<void>((resolve) => {
         fleet.releases.push(resolve);
       });
+    }
+    if (method === 'weft.task.queues.tasks' && fleet.holdTaskReads) {
+      fleet.heldTaskReads += 1;
+      return;
     }
     const result = answer(fleet, method, body.params ?? {});
     if (result === undefined) {
@@ -479,6 +489,30 @@ test('Clear all holds the tasks for an Undo toast, and sends nothing until the p
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(tasks.locator('[data-task="collect-merged-changes"]')).toBeVisible();
   expect(fleet.cleared).toEqual([]);
+});
+
+// A reload cuts the unanswered read, which reads as a server gone, just before `pagehide`.
+test('a held Clear all is sent when a reload cuts a read that is still unanswered', async ({
+  context,
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  const fleet = newFleet();
+  await answerFleet(page, fleet);
+  const deletes = await recordDeletes(context, '/v1/tasks/diagnostics/dead-letter/');
+  await page.goto('/health/workers?worker=reports-worker');
+  await page.getByRole('button', { name: 'Clear all (2)' }).click();
+  fleet.holdTaskReads = true;
+  await page.getByRole('radio', { name: /^Waiting/ }).click();
+  await expect.poll(() => fleet.heldTaskReads).toBeGreaterThan(0);
+  fleet.holdTaskReads = false;
+
+  await page.reload();
+
+  await expect
+    .poll(() => deletes.deleted.toSorted())
+    .toEqual(['collect-merged-changes', 'notify-on-failure']);
+  await deletes.close();
 });
 
 test('Retry all needs no confirmation: the tasks wait again at once and a toast says so', async ({
