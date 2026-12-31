@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3744",
+  "branch": "steve/cor-3744-application-gaps",
+  "checkedAt": "50ca5a8ed8424bb4158e4afac9fcc947d75eefb1",
+  "briefVersion": "d0c0f9e20084",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/editor/browser/tests/markdown-field-caret.playwright.ts (paragraph, empty, list, code, wrapped, MarkdownEditor, late value, start, Modal, focus moved elsewhere) and markdown-field.focus.test.ts. Three engines, three repeats at fe257e503b: 144 of 144 with the AC7 spec."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The same spec, End, Home, click and tap on a busy page. On unchanged source click and tap at the end failed 4 of 4 in Firefox and End in some runs of each engine; click and tap never failed there in Chromium or WebKit."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/unhydrated-segmented-control.playwright.ts in three engines: axe with default rules as served, at the takeover and after; 40 elements kept with their roles; keys, submission, reset and a choice the browser restores. A narrow control with overflow=\"select\" still becomes a select when it mounts, as before. No screen reader was run: the roles, names and states were read."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/named-controls-axe.playwright.ts: 24 controls, plain, disabled and in error, before and after the script, and opened where one opens. Only SegmentedControl had the violation. The table is in the pull request."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "components/examples/browser/tests/type-properties.playwright.ts, 'a SettingRow draws its error at the size of its description, and an ancestor sets it': 12px on unchanged source, 13px now, 18px with --cinder-setting-row-message-font-size set. Three engines."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Pictures in tmp/chef/review of the worktree at 320, 390 and 1280 in light, dark and forced colors, looked at by the implementer. Chromium only."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "components/editor/browser/tests/link-popover-title-weight.playwright.ts: --cinder-markdown-editor-link-panel-title-font-weight set on the field, the dialog, body and html, on a page and in a Modal, three engines. Documented in the MarkdownField README. Pictures at 390 and 1280, light and dark."
+    }
+  ]
+}
