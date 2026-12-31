@@ -76,6 +76,10 @@
       { "name": "firefox-speed-dial", "device": "Desktop Firefox" },
       { "name": "webkit-speed-dial", "device": "Desktop Safari" }
     ],
+    "speed-dial-fit.playwright.ts": [
+      { "name": "firefox-speed-dial-fit", "device": "Desktop Firefox" },
+      { "name": "webkit-speed-dial-fit", "device": "Desktop Safari" }
+    ],
     "keyboard-scroll.playwright.ts": [
       { "name": "firefox-keyboard", "device": "Desktop Firefox" },
       { "name": "webkit-keyboard", "device": "Desktop Safari" }

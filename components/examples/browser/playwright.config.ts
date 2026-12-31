@@ -15,5 +15,15 @@ export default packageSuiteConfiguration({
       testMatch: '**/keyboard-scroll.playwright.ts',
       use: { ...devices['Desktop Safari'] },
     },
+    {
+      name: 'firefox-speed-dial-fit',
+      testMatch: '**/speed-dial-fit.playwright.ts',
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit-speed-dial-fit',
+      testMatch: '**/speed-dial-fit.playwright.ts',
+      use: { ...devices['Desktop Safari'] },
+    },
   ],
 });
