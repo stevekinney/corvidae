@@ -36,7 +36,7 @@ The `trigger` snippet is given the attributes its button needs to open the panel
 </Popover>
 ```
 
-Until the popover mounts they hold `popovertarget`, which names the panel; afterwards they are empty, so one press does not toggle twice. Keep your own `onclick`: it opens and closes the popover once the page has hydrated. A button that ignores the argument works once hydrated and does nothing before.
+Until the popover mounts they hold `popovertarget`, which names the panel; it goes afterwards, so one press does not toggle twice. A `data-cinder-popover-opener` mark stays, so only that button is tinted while the panel is open. Keep your own `onclick`: it opens and closes the popover once the page has hydrated. A button that ignores the argument works once hydrated and does nothing before.
 
 ## What a page without a script shows
 

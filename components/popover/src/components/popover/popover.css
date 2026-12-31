@@ -248,12 +248,15 @@
   }
 
   /* With no script nothing sets `aria-expanded`, so the open panel itself tints its button, as the
-     rule above does, and no box a caller put around it. A rule of its own, since a browser without
+     rule above does: the one that spread the snippet's argument, however it is wrapped, and not
+     that of a popover inside the same trigger. A rule of its own, since a browser without
      `:popover-open` drops a whole selector list that names it. */
   .cinder-popover__trigger[data-cinder-served]:has(
       + .cinder-popover:popover-open:not([data-cinder-closing])
     )
-    :is([popovertarget], [aria-expanded='true']) {
+    [data-cinder-popover-opener]:not(
+      .cinder-popover__trigger:has(+ .cinder-popover:popover-open) .cinder-popover__trigger *
+    ) {
     background-image: linear-gradient(
       color-mix(in oklch, currentColor, transparent 88%),
       color-mix(in oklch, currentColor, transparent 88%)

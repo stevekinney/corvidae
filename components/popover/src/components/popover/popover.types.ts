@@ -26,6 +26,8 @@ export type PopoverWidthMode = 'content' | 'match-anchor' | 'menu' | 'none';
 export type PopoverTriggerAttributes = {
   /** Names the served panel, so the button opens it before any script. Gone once mounted. */
   popovertarget?: string | undefined;
+  /** Marks this popover's own button, so the stylesheet tints it and no other while open. */
+  'data-cinder-popover-opener'?: string | undefined;
 };
 export type PopoverProps = {
   /** Optional panel id. Defaults to a generated `cinder-popover-*` id. */

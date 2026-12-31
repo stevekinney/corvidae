@@ -767,7 +767,10 @@
     data-cinder-anchor={stylesheetPlaced ? '' : undefined}
     data-cinder-portal-owner={open ? `${panelId}-scope` : undefined}
   >
-    {@render trigger({ popovertarget: served && !mounted ? panelId : undefined })}
+    {@render trigger({
+      popovertarget: served && !mounted ? panelId : undefined,
+      'data-cinder-popover-opener': served ? '' : undefined,
+    })}
   </span>
 {/if}
 
