@@ -154,6 +154,40 @@ describe('a run that launched before the store refused to record its start', () 
     expect(statesOf(read).filter((state) => state !== WORKING)).toEqual([COMPLETED]);
   });
 
+  it('fails the task once when it fails before its start is recorded', async () => {
+    const store = stoppingStore();
+    const reports = chargesThenReports([]);
+    let turns = 0;
+    const served = await openServed({
+      storage: store.storage,
+      generate: async (context) => {
+        turns += 1;
+        if (turns === 2) throw new Error('The model is gone.');
+        return reports(context);
+      },
+    });
+    const { id, contextId, review } = await heldTask(served);
+    const read = await served.follow('SubscribeToTask', { id });
+    store.refuse(recordsTheStart, Number.POSITIVE_INFINITY);
+    await settle(served, review, 'approved');
+    await waitUntil(
+      async () => {
+        const going = await goingIn(served, contextId);
+        return turns === 2 && going.length === 0;
+      },
+      { message: 'the next run to fail' },
+    );
+
+    store.refuse(() => false);
+    await served.bureau.maintain();
+    await taskIn(served, id, FAILED);
+    await waitUntil(() => statesOf(read).includes(FAILED), { message: 'the end to be read' });
+    expect(statesOf(read).filter((state) => state !== WORKING)).toEqual([FAILED]);
+    expect(await runsOf(served, contextId)).toHaveLength(2);
+    expect(turns).toBe(2);
+    expect(served.world.charges).toHaveLength(1);
+  });
+
   it('is stopped when the caller cancels the task meanwhile', async () => {
     const store = stoppingStore();
     const turn = gate();

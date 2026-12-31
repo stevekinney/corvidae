@@ -17,6 +17,7 @@ import { describe, expect, it } from 'bun:test';
 import { TASK_RECORD_KEY_PREFIX } from '../task-registry.ts';
 import { createSqliteStorageFixture } from '../test/storage-fixtures.ts';
 import {
+  CANCELED,
   chargesThenReports,
   cleanups,
   COMPLETED,
@@ -434,5 +435,20 @@ export function describeLostStoreAtTaskStart(
         await expectOneAnswer(task);
       },
     );
+
+    it('is canceled by its caller while nothing has decided what became of the start', async () => {
+      const task = await approved((store, id) =>
+        store.leave(startWrite('workflow', namesTheNextRun, id)),
+      );
+      const { served, store } = task;
+      await served.bureau.maintain().catch(() => undefined);
+      await store.comeBack();
+      const canceled = await served.rpc('CancelTask', { id: task.id });
+      expect(canceled.result.status.state).toBe(CANCELED);
+      for (let pass = 0; pass < 3; pass += 1) await served.bureau.maintain();
+      expect(await readTask(served, task.id)).toMatchObject({ status: { state: CANCELED } });
+      expect(task.seen).toEqual([]);
+      expect(served.world.charges).toHaveLength(1);
+    });
   });
 }
