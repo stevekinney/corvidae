@@ -142,7 +142,7 @@
         <MultiSelect
           id="type-row-multiple"
           label="Watching"
-          options={[{ value: 'one', label: 'One' }]}
+          items={[{ value: 'one', label: 'One' }]}
         />
       {/snippet}
     </SettingRow>
@@ -154,7 +154,7 @@
   </div>
   <!-- A field joined to a button in one border. -->
   <div data-testid="button-group">
-    <ButtonGroup ariaLabel="Key">
+    <ButtonGroup label="Key">
       <Input id="type-group" aria-label="API key" value="key" />
       <Button variant="secondary">Test a key</Button>
     </ButtonGroup>
