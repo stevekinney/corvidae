@@ -1,14 +1,14 @@
 {
   "issue": "COR-3692",
   "branch": "steve/cor-3692-type-properties",
-  "checkedAt": "b8710b64e0aa66861344ebcd24be5b63ff34a744",
+  "checkedAt": "adaece5424c22f6610345bcf09504317dc6d69f6",
   "briefVersion": "52582c095e57",
   "status": "READY",
   "criteria": [
     {
       "id": "AC-1",
       "status": "met-on-branch",
-      "evidence": "type-properties.playwright.ts field and touch cases; phone-input-sizing.playwright.ts and the joined-button case hold the joined control's height at a larger size; \"joined buttons\" cases, with a mouse and by touch, hold a Tooltip-wrapped button level with the field and a button off a NumberInput's error; \"joined buttons\" cases, with a mouse and by touch, hold a Tooltip-wrapped button level with the field and a button off a NumberInput's error"
+      "evidence": "type-properties.playwright.ts field and touch cases; phone-input-sizing.playwright.ts and the joined-button case hold the joined control's height at a larger size; \"joined buttons\" cases, with a mouse and by touch, hold a Tooltip-wrapped button level with the field and a button off a NumberInput's error; \"joined buttons\" cases, with a mouse and by touch, hold a Tooltip-wrapped button level with the field and a button off a NumberInput's error; \"joined buttons\" cases, with a mouse and by touch, hold a Tooltip-wrapped button level with the field and a button off a NumberInput's error"
     },
     {
       "id": "AC-2",
@@ -28,7 +28,7 @@
     {
       "id": "AC-5",
       "status": "met-on-branch",
-      "evidence": "unset cases recorded from main's component source, now with Select, Combobox, MultiSelect and DatePicker labels in a SettingRow and a joined button; 56 of 56 unset captures byte-identical to main at 327c59b031; two joined controls change in height on touch with nothing set, said in the CHANGELOG and pull request; two joined controls change in height on touch with nothing set, said in the CHANGELOG and pull request"
+      "evidence": "unset cases recorded from main's component source, now with Select, Combobox, MultiSelect and DatePicker labels in a SettingRow and a joined button; 56 of 56 unset captures byte-identical to main at 327c59b031; two joined controls change in height on touch with nothing set, said in the CHANGELOG and pull request; two joined controls change in height on touch with nothing set, said in the CHANGELOG and pull request; two joined controls change in height on touch with nothing set, said in the CHANGELOG and pull request"
     },
     {
       "id": "AC-6",
