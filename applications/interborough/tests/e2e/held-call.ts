@@ -1,11 +1,11 @@
 /**
- * Small servers here that see what a page sends as it goes, which a route cannot stand in for:
- * Chromium lets a request a route holds go on when its tab closes, and a request made from
- * `pagehide` reaches no route. `holdCallsTo` keeps one call of an operation on its way, and passes
- * it to the host unless the browser dropped it, as a request that never arrived is lost;
- * `recordDeletes` keeps what was deleted.
+ * What a page sends as it goes, which a route cannot stand in for: Chromium lets a request a route
+ * holds go on when its tab closes, and a request made from `pagehide` reaches no route.
+ * `holdCallsTo` keeps one call of an operation on its way on a small server here, and passes it to
+ * the host unless the browser dropped it, as a request that never arrived is lost; `noteDeletes`
+ * notes in the tab what was deleted.
  */
-import type { BrowserContext } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 
 import { E2E_BASE_URL } from './e2e-constants.ts';
@@ -46,42 +46,39 @@ async function listen(server: Server): Promise<{ url: string; close: () => Promi
   };
 }
 
+const SENT_DELETES = 'e2e-sent-deletes';
+
 /**
- * Sends `context`'s deletes under `path` to a server here, which keeps their last path segments. A
- * request a page makes from `pagehide` is one Playwright's routes and events never see.
+ * Notes, in the tab's session storage, each delete under `path` that was sent to outlive the page,
+ * by its last path segment, and answers the call that reads them back after a reload. A route sees
+ * no request made from `pagehide`, and a guard over `fetch` that refuses one stops it before this.
  */
-export async function recordDeletes(
+export async function noteDeletes(
   context: BrowserContext,
   path: string,
-): Promise<{ readonly deleted: string[]; close(): Promise<void> }> {
-  const deleted: string[] = [];
-  const server = await listen(
-    createServer((request, response) => {
-      if (request.method === 'OPTIONS') {
-        response.writeHead(204, preflight(request.headers, 'DELETE')).end();
-        return;
-      }
-      deleted.push(request.url?.split('/').at(-1) ?? '');
-      response.writeHead(204, CROSS_ORIGIN).end();
-    }),
-  );
+): Promise<(page: Page) => Promise<string[]>> {
   await context.addInitScript(
-    ({ recorder, marker }) => {
+    ({ key, marker }) => {
       const send = window.fetch.bind(window);
       window.fetch = Object.assign(
         (input: RequestInfo | URL, init?: RequestInit) => {
           const url = input instanceof Request ? input.url : String(input);
-          const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
-          if (method !== 'DELETE' || !url.includes(marker)) return send(input, init);
-          const target = `${recorder}${url.slice(url.indexOf(marker))}`;
-          return send(input instanceof Request ? new Request(target, input) : target, init);
+          if (init?.method === 'DELETE' && init.keepalive === true && url.includes(marker)) {
+            const noted = JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[];
+            sessionStorage.setItem(key, JSON.stringify([...noted, url.split('/').at(-1)]));
+          }
+          return send(input, init);
         },
         { preconnect: window.fetch.preconnect },
       );
     },
-    { recorder: server.url, marker: path },
+    { key: SENT_DELETES, marker: path },
   );
-  return { deleted, close: server.close };
+  return (page) =>
+    page.evaluate(
+      (key) => JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[],
+      SENT_DELETES,
+    );
 }
 
 export type HeldCall = {

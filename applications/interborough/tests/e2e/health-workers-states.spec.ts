@@ -17,7 +17,7 @@ import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
-import { recordDeletes } from './held-call.ts';
+import { noteDeletes } from './held-call.ts';
 import { expectTabOpen } from './workflow-support.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
@@ -499,7 +499,7 @@ test('a held Clear all is sent when a reload cuts a read that is still unanswere
   await resizeAndSettle(page, { width: 1280, height: 900 });
   const fleet = newFleet();
   await answerFleet(page, fleet);
-  const deletes = await recordDeletes(context, '/v1/tasks/diagnostics/dead-letter/');
+  const sentDeletes = await noteDeletes(context, '/v1/tasks/diagnostics/dead-letter/');
   await page.goto('/health/workers?worker=reports-worker');
   await page.getByRole('button', { name: 'Clear all (2)' }).click();
   fleet.holdTaskReads = true;
@@ -510,9 +510,8 @@ test('a held Clear all is sent when a reload cuts a read that is still unanswere
   await page.reload();
 
   await expect
-    .poll(() => deletes.deleted.toSorted())
+    .poll(async () => (await sentDeletes(page)).toSorted())
     .toEqual(['collect-merged-changes', 'notify-on-failure']);
-  await deletes.close();
 });
 
 test('Retry all needs no confirmation: the tasks wait again at once and a toast says so', async ({
