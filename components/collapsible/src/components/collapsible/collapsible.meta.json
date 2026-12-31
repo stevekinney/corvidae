@@ -13,5 +13,11 @@
       "reason": "Coordinating multiple sections where opening one may close others — use accordion."
     }
   ],
-  "related": ["accordion", "accordion-item"]
+  "related": ["accordion", "accordion-item"],
+  "settableVariables": [
+    {
+      "name": "--cinder-collapsible-label-font-weight",
+      "description": "The trigger label's weight in every variant (default: semibold). Set it on the collapsible or an ancestor."
+    }
+  ]
 }

@@ -78,9 +78,11 @@ export type StartTransientState = {
    * Resolves the run's services once its create batch has committed (COR-1925), for a caller whose
    * resolution has side effects that a start which never commits must not leave behind (a task
    * admission, an audit entry). Resolves `undefined` when there are none to hold. A launch that is
-   * rejected never calls it, and its result is held as `services` is.
+   * rejected never calls it, and its result is held as `services` is. Resolves `'unavailable'` for
+   * a run that must not begin: the caller fails the run before it answers, and the start queues no
+   * launch, so no step runs, also when that failure could not be stored.
    */
-  readonly resolveServices?: () => Promise<{ readonly value: unknown } | undefined>;
+  readonly resolveServices?: () => Promise<{ readonly value: unknown } | 'unavailable' | undefined>;
 };
 
 /** What {@link installRunTransientState} installs a run's services and cleanup membership from. */
@@ -143,14 +145,19 @@ export function installRunTransientState(
  * Resolve the services a start deferred (`transientState.resolveServices`) and hold them as the
  * run's `ctx.services`. Runs after the create batch has committed and before the run begins, so a
  * start that lost its batch never resolves them. A disposed engine holds nothing, as at adoption.
+ *
+ * @returns Whether the run may begin: `false` when its services are unavailable.
  */
 export async function installDeferredRunServices(
   internals: EngineInternals,
   workflowId: string,
   transientState: StartTransientState | undefined,
-): Promise<void> {
-  if (transientState?.resolveServices === undefined) return;
+): Promise<boolean> {
+  if (transientState?.resolveServices === undefined) return true;
   const services = await transientState.resolveServices();
-  if (services === undefined || internals.disposed) return;
-  internals.workflowServices.set(workflowId, services.value);
+  if (services === 'unavailable') return false;
+  if (services !== undefined && !internals.disposed) {
+    internals.workflowServices.set(workflowId, services.value);
+  }
+  return true;
 }

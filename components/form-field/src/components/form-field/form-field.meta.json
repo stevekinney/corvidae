@@ -14,5 +14,11 @@
     }
   ],
   "related": ["form-section", "label", "input"],
-  "exampleOrder": ["basic", "composed-input", "with-error", "optional-labels", "errors", "note"]
+  "exampleOrder": ["basic", "composed-input", "with-error", "optional-labels", "errors", "note"],
+  "settableVariables": [
+    {
+      "name": "--cinder-form-field-label-font-weight",
+      "description": "A visible label's weight (default medium; semibold in a SettingRow). Set it on the field or an ancestor. Checkbox, Select and others with their own label rule keep theirs, but in a SettingRow Select, Combobox, MultiSelect and DatePicker labels follow."
+    }
+  ]
 }

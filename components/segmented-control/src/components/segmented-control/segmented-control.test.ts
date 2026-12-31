@@ -1615,8 +1615,8 @@ describe('SegmentedControl — the stacked rows keep RadioGroup’s rhythm', () 
   test('a stacked row is as tall as its label line, with RadioGroup’s gap, and a 44px hit area on a coarse pointer', () => {
     const block = css.slice(css.indexOf('A stacked row is drawn at RadioGroup'));
     expect(block).toContain('gap: var(--cinder-space-2);');
-    expect(block).toContain(
-      'min-block-size: calc(var(--cinder-text-sm) * var(--cinder-leading-normal));',
+    expect(block).toMatch(
+      /min-block-size: calc\(\s*var\(--cinder-segmented-control-font-size, var\(--cinder-text-sm\)\) \*\s*var\(--cinder-leading-normal\)\s*\);/,
     );
     expect(block).toContain('@media (pointer: coarse)');
     expect(block).toContain('block-size: max(100%, 44px);');
