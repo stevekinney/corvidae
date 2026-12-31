@@ -33,13 +33,8 @@ import { detachBestEffortPromise } from '../bureau-construction-support';
 import { isPlainAuthorityRecord } from '../session-authority';
 import { isTerminalApprovalBindingError } from '../recovered-run-classification';
 import { ownEntry } from '../own-entry';
-import {
-  APPROVAL_CANCELED_OUTCOME,
-  approvalsHeldOf,
-  type ClosedApprovals,
-  hasLapsedIn,
-  isSettledIn,
-} from '../canceled-approvals';
+import { APPROVAL_CANCELED_OUTCOME, type ClosedApprovals } from '../canceled-approvals';
+import type { CancelScope } from './approval-persistence';
 import type { ParkedApprovalCancel, TaskRecord } from '../task-registry';
 import { purgeModelWorkflows } from '../model-workflow';
 import { resolveCancelDurableRun, resolveWaitForDurableRun } from '../durable-run-waits';
@@ -51,8 +46,8 @@ export interface RunOperationsPeers {
   readonly closeCanceledApprovals: (
     sessionId: string,
     runId: string,
-    listed: readonly string[],
-    options?: { onlyWaiting?: boolean; endsRun?: boolean },
+    listed: readonly ToolApprovalReview[],
+    scope?: CancelScope,
   ) => Promise<ClosedApprovals>;
   /** Records that the A2A task of a run whose approvals close goes no further. */
   readonly endA2ATaskOf: (runId: string) => Promise<void>;
@@ -403,12 +398,12 @@ export function createRunOperations<D extends AgentDefinitions>(
 
   /**
    * Closes the tool approvals `runId` waits on because it is canceled. The update of its session is
-   * what decides between the cancel and an answer; what this process holds of the approvals goes
-   * after it, for those the update closed. Rejects when the session could not be written.
+   * what decides between the cancel and an answer, and it ends the A2A task of the run; what this
+   * process holds of either goes after it. Rejects when the session could not be written.
    */
   function closeApprovalsInSession(
     runId: string,
-    scope: { readonly onlyWaiting?: boolean; readonly endsRun?: boolean },
+    scope: Omit<CancelScope, 'a2aTask'>,
   ): Promise<ParkedApprovalCancel> {
     return inTurn(runId, async () => {
       const listed = toolApprovalsListedOf(runId);
@@ -417,8 +412,12 @@ export function createRunOperations<D extends AgentDefinitions>(
         for (const review of listed) await closeLocally(review, true);
         return listed.length > 0 ? 'closed' : 'none';
       }
-      const listedIds = listed.map((review) => review.id);
-      const outcome = await peers.closeCanceledApprovals(sessionId, runId, listedIds, scope);
+      const task = await core.tasks.record(runId);
+      const a2aTask = task?.a2aTask;
+      const outcome = await peers.closeCanceledApprovals(sessionId, runId, listed, {
+        ...scope,
+        a2aTask,
+      });
       const byId = new Map(listed.map((review) => [review.id, review]));
       for (const { id, approval, round } of outcome.closed) {
         const review = byId.get(id);
@@ -447,8 +446,10 @@ export function createRunOperations<D extends AgentDefinitions>(
       for (const review of byId.values()) {
         if (!outcome.deciding.includes(review.id)) await closeLocally(review, false);
       }
-      if (outcome.deciding.length > 0) return 'deciding';
-      return outcome.closed.length > 0 ? 'closed' : 'none';
+      if (outcome.deciding.length === 0 && outcome.closed.length === 0) return 'none';
+      // The session says so by now. This process lets go of the task and tells who follows it.
+      if (a2aTask !== undefined) await peers.endA2ATaskOf(runId);
+      return outcome.deciding.length > 0 ? 'deciding' : 'closed';
     });
   }
 
@@ -510,24 +511,7 @@ export function createRunOperations<D extends AgentDefinitions>(
    */
   async function cancelParkedToolApproval(runId: string): Promise<ParkedApprovalCancel> {
     if (scheduledFireApprovalRuns.has(runId)) return cancelParkedFireApproval(runId);
-    // Before the approvals go: a task none holds, and that nothing says was canceled, reads done.
-    if (await waitsOnApproval(runId)) await peers.endA2ATaskOf(runId);
     return closeApprovalsInSession(runId, { onlyWaiting: true });
-  }
-
-  /** Whether `runId` holds, here or in its session, an approval that has not run out. */
-  async function waitsOnApproval(runId: string): Promise<boolean> {
-    const listed = toolApprovalsListedOf(runId);
-    const sessionId = await sessionIdOf(runId, listed);
-    const session =
-      sessionId === undefined ? undefined : await runtime.sessionStore?.load(sessionId);
-    if (session === undefined) return listed.length > 0;
-    const { metadata } = session;
-    const now = core.shownClock.now();
-    return [
-      ...approvalsHeldOf(metadata, runId),
-      ...listed.map((review) => review.id).filter((id) => !isSettledIn(metadata, id)),
-    ].some((id) => !hasLapsedIn(metadata, id, now));
   }
 
   function cancelParkedFireApproval(runId: string): Promise<ParkedApprovalCancel> {

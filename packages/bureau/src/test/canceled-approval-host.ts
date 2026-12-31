@@ -18,7 +18,7 @@ import { createMemoryAssetStorage } from '../assets/storage';
 import { createBureau } from '../create-bureau';
 import { createBureauHandler } from '../http/create-bureau-handler';
 import type { EndedRunStore } from './ended-run-host';
-import { deferred, seamStorage } from './session-input-fixtures';
+import { deferred, seamStorage, textOf } from './session-input-fixtures';
 
 const OWNER = 'anonymous:local';
 const AGENT = 'payer';
@@ -45,6 +45,16 @@ export const nothingHeldBut = (review: string) => ({
   authorities: [],
   resolved: [review],
 });
+
+/** The write that `field` of a chat's session first holds something in. */
+export const writesOf =
+  (field: string) =>
+  (operations: readonly Parameters<typeof textOf>[0][]): boolean =>
+    operations.some(
+      (operation) =>
+        operation.key.startsWith('agent-session') &&
+        new RegExp(`"${field}":[\\[{]+"`).test(textOf(operation)),
+    );
 
 export interface CanceledApprovalHostOptions {
   /** The agent asks the model again after the question, and waits there until the host closes. */
@@ -123,7 +133,7 @@ export async function openCanceledApprovalHost(
     agents: {
       [AGENT]: createAgent({
         name: AGENT,
-        generate: async ({ conversation }) => {
+        generate: async ({ conversation, signal }) => {
           const last = conversation.getMessages().at(-1);
           requests.push(last?.content);
           if (last?.role === 'user') {
@@ -137,7 +147,10 @@ export async function openCanceledApprovalHost(
           }
           if (options.goesOn === true) {
             modelWaits.resolve();
-            await modelReleased.promise;
+            const stopped = deferred();
+            signal?.addEventListener('abort', () => stopped.resolve(), { once: true });
+            await Promise.race([modelReleased.promise, stopped.promise]);
+            signal?.throwIfAborted();
           }
           return { content: 'Done.', toolCalls: [] };
         },
@@ -355,8 +368,9 @@ export async function openCanceledApprovalHost(
       return [...ids];
     },
     async close() {
-      modelReleased.resolve();
+      // A model that still waits is stopped by the closing host. It does not finish first.
       await bureau.dispose();
+      modelReleased.resolve();
       await close();
     },
   };

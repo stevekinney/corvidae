@@ -25,6 +25,7 @@ import {
   nothingHeldBut,
   openCanceledApprovalHost,
   RUNS,
+  writesOf,
 } from './test/canceled-approval-host.ts';
 import { deferred, savesSessionAs, textOf } from './test/session-input-fixtures.ts';
 
@@ -79,15 +80,6 @@ function deployment(shared: CanceledApprovalHostOptions = {}) {
   };
 }
 
-/** The write that `field` of a chat's session first holds something in. */
-const writesOf =
-  (field: string) =>
-  (operations: readonly Parameters<typeof textOf>[0][]): boolean =>
-    operations.some(
-      (operation) =>
-        operation.key.startsWith('agent-session') &&
-        new RegExp(`"${field}":[\\[{]+"`).test(textOf(operation)),
-    );
 const startsDeciding = writesOf('approvalResolutionStartedIds');
 const savesDecision = writesOf('resolvedReviewDecisions');
 
@@ -155,6 +147,152 @@ describe('the cancel of a run that waits for an approval', () => {
     expect(await first.statusOf(runId)).toBe('input-required');
     expect(await first.bureau.tasks.cancel(runId)).toEqual({ receipt: 'canceled' });
     expect(await first.held(contextId)).toMatchObject({ approvals: [], resolved: [review] });
+    expect(charges).toEqual([]);
+  });
+
+  it('is finished by the next one when it stopped a run and the session could not be written', async () => {
+    const { host, charges } = deployment({ goesOn: true });
+    const first = await host();
+    const { runId, contextId, review } = await first.ask('page');
+    await first.modelWaits;
+    const failing = first.seam.failWrites(
+      (operations) => operations.some(({ key }) => key.startsWith('agent-session')),
+      new Error('The disk is full.'),
+    );
+    expect(await first.stop(runId)).toMatchObject({ status: 500 });
+    failing.stop();
+
+    expect(await first.stop(runId)).toEqual({ status: 200, body: { runId, status: 'aborted' } });
+
+    expect(await first.held(contextId)).toMatchObject({ approvals: [], resolved: [review] });
+    expect(await first.listed()).toEqual([]);
+    expect(await first.decide(review)).toMatch(CANCELED);
+    expect(await first.say(contextId, 'next-run', 'Just talk.')).toContain('Talking.');
+    expect(charges).toEqual([]);
+  });
+
+  it('is not reported by a host that does not hold the run either', async () => {
+    const { host, charges } = deployment({ goesOn: true });
+    const first = await host();
+    const { runId, contextId, review } = await first.ask();
+    await first.modelWaits;
+    const canceler = await host();
+    const failing = canceler.seam.failWrites(
+      (operations) => operations.some(({ key }) => key.startsWith('agent-session')),
+      new Error('The disk is full.'),
+    );
+
+    expect(await throwingRejectionOf(canceler.bureau.tasks.cancel(runId))).toThrow(
+      'The disk is full.',
+    );
+
+    failing.stop();
+    // Nothing says that the task was canceled while its approval may still wait.
+    expect(await canceler.bureau.internals.taskRegistry.record(runId)).not.toHaveProperty(
+      'cleanup',
+      'canceled',
+    );
+    expect(await canceler.cancel('tasks.cancel', runId)).toBe('canceled');
+    expect(await canceler.held(contextId)).toEqual(nothingHeldBut(review));
+    expect(await canceler.statusOf(runId)).toBe('canceled');
+    expect(await canceler.say(contextId, 'next-run', 'Just talk.')).toContain('Talking.');
+    expect(charges).toEqual([]);
+  });
+
+  for (const [run, goesOn] of [
+    ['ended on the approval', false],
+    ['is still going', true],
+  ] as const) {
+    it(`ends an A2A task and closes it in one write, when the run ${run}`, async () => {
+      const { host, charges } = deployment({ goesOn });
+      const first = await host();
+      const { runId, contextId, review } = await first.ask('a2a');
+      await (goesOn ? first.modelWaits : first.bureau.internals.whenTaskRecorded(runId));
+      const failing = first.seam.failWrites(
+        writesOf('resolvedReviewIds'),
+        new Error('The disk is full.'),
+      );
+
+      const failed = await first.a2a('CancelTask', { id: runId });
+      expect(failed.error).toBeDefined();
+
+      const { metadata } = await first.sessionOf(contextId);
+      expect(metadata['taskContinuations'] ?? {}).toEqual({});
+      failing.stop();
+      // A run that is still going has stopped by now, so its task is over for the caller.
+      expect(await first.cancel('an A2A caller', runId)).toMatch(
+        goesOn ? /is canceled/ : 'canceled',
+      );
+      expect(await first.held(contextId)).toMatchObject({ approvals: [], resolved: [review] });
+      const second = await host();
+      for (const each of [first, second]) {
+        expect(await each.listed()).toEqual([]);
+        expect(await each.decide(review)).toMatch(CANCELED);
+        expect(await each.statusOf(runId)).toBe('canceled');
+      }
+      expect(charges).toEqual([]);
+    });
+  }
+
+  it('leaves an A2A task to an answer that another host finished first', async () => {
+    const { host, charges } = deployment();
+    const first = await host();
+    const { runId, contextId, review } = await first.ask('a2a');
+    await first.bureau.internals.whenTaskRecorded(runId);
+    const second = await host();
+    const closing = holdWrite(first, writesOf('resolvedReviewIds'));
+
+    const canceled = first.bureau.tasks.cancel(runId);
+    await closing.reached;
+    expect(await second.decide(review)).toBe('accepted');
+    closing.release();
+
+    expect(await canceled).toMatchObject({ receipt: 'rejected' });
+    expect(charges).toEqual([500]);
+    // Not canceled, so the agent goes on from the result.
+    await waitUntil(async () => {
+      const { result } = await second.a2a('GetTask', { id: runId });
+      return (result as { status?: { state?: string } }).status?.state === 'TASK_STATE_COMPLETED';
+    });
+    expect(await second.runsOf(contextId)).toHaveLength(2);
+  });
+
+  it('closes it by Stop on a host that never listed it', async () => {
+    const { host, charges } = deployment();
+    const second = await host();
+    const first = await host();
+    const { runId, contextId, review } = await first.ask();
+    await first.bureau.internals.whenTaskRecorded(runId);
+    expect(await second.statusOf(runId)).toBe('completed');
+
+    expect(await second.cancel('Stop on the page', runId)).toBe('canceled');
+
+    expect(await first.held(contextId)).toEqual(nothingHeldBut(review));
+    expect(await first.decide(review)).toMatch(CANCELED);
+    expect(charges).toEqual([]);
+  });
+
+  it('gives an answer on the page and in Reviews the reason, on every host', async () => {
+    const { host, charges } = deployment();
+    const first = await host();
+    const { runId, contextId, review } = await first.ask('page');
+    await first.bureau.internals.whenTaskRecorded(runId);
+    const second = await host();
+    expect(await second.listed()).toEqual([review]);
+
+    await first.stop(runId);
+
+    // The host that listed it finds out as it answers.
+    const late = await second.approveInChat(contextId, 'late-second', review);
+    expect(late).toContain('INTERRUPT_NOT_FOUND');
+    expect(late).toContain('was closed when its run was canceled');
+    for (const [index, each] of [first, second, await host()].entries()) {
+      const answer = await each.approveInChat(contextId, `late-${index}`, review);
+      expect(answer).toContain('was closed when its run was canceled');
+      expect(await each.approveInReviews(review)).toEqual({
+        refused: expect.stringMatching(CANCELED),
+      });
+    }
     expect(charges).toEqual([]);
   });
 
@@ -479,6 +617,62 @@ describe('a cancel and an answer at the same time', () => {
       expect(charges).toEqual([]);
     });
   }
+
+  for (const goesOn of [false, true]) {
+    const run = goesOn ? 'is still going' : 'ended on the approval';
+    it(`closes a call asked about again before the cancel is on the task, when the run ${run}`, async () => {
+      const gating = deferred();
+      const mayGate = gate();
+      const { host, charges } = deployment({
+        goesOn,
+        beforeGate: async () => {
+          gating.resolve();
+          await mayGate.promise;
+        },
+      });
+      const first = await host();
+      const { runId, contextId, review } = await first.ask();
+      await (goesOn ? first.modelWaits : first.bureau.internals.whenTaskRecorded(runId));
+      const canceler = await host();
+      const recorded = holdWrite(canceler, (operations) =>
+        operations.some(
+          (operation) =>
+            operation.key.includes(runId) && textOf(operation).includes('"cleanup":"canceled"'),
+        ),
+      );
+
+      const decided = first.decide(review, 'approve', { arguments: { cents: CHANGED_CENTS } });
+      await gating.promise;
+      const canceled = canceler.cancel('tasks.cancel', runId);
+      await recorded.reached;
+      mayGate.resolve();
+      await decided;
+      recorded.release();
+      expect(await canceled).toBe('canceled');
+
+      const third = await host();
+      for (const each of [first, canceler, third]) {
+        expect(await each.listed()).toEqual([]);
+        expect(await each.decide(review)).toMatch(CANCELED);
+      }
+      expect(await third.held(contextId)).toMatchObject({ approvals: [], authorities: [] });
+      expect(charges).toEqual([]);
+    });
+  }
+
+  it('keeps the result of a call an A2A task finished before the cancel, while its run goes on', async () => {
+    const { host, charges } = deployment({ goesOn: true });
+    const first = await host();
+    const { runId, contextId, review } = await first.ask('a2a');
+    await first.modelWaits;
+    expect(await first.decide(review)).toBe('accepted');
+
+    expect(await first.cancel('an A2A caller', runId)).toBe('canceled');
+
+    await first.bureau.internals.whenTaskRecorded(runId);
+    expect(await first.outcomes(contextId)).toEqual(['success']);
+    expect(charges).toEqual([500]);
+  });
 
   for (const decision of ['approve', 'deny'] as const) {
     it(`leaves nothing waiting when another host was given ${decision} while the run is going`, async () => {

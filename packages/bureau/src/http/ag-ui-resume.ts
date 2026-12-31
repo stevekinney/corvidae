@@ -1066,10 +1066,11 @@ export function createResume(context: ResumeContext) {
       // A cancelled answer to what is no longer pending is a no-op; a resolved one is not an answer to anything,
       // unless an earlier attempt at this very resume is what resolved it.
       if (!takeover && !pendingIds.has(entry.interruptId) && entry.status === 'resolved') {
-        const canceled = reviews.get(entry.interruptId)?.status === 'canceled';
         return refuse(
           'INTERRUPT_NOT_FOUND',
-          `Interrupt "${entry.interruptId}" was ${canceled ? 'closed when its run was canceled' : 'not found'}`,
+          reviews.get(entry.interruptId)?.status === 'canceled'
+            ? closedByCancelMessage(entry.interruptId)
+            : `Interrupt "${entry.interruptId}" was not found`,
         );
       }
     }
@@ -1103,6 +1104,8 @@ export function createResume(context: ResumeContext) {
     let leaseLost = false;
     let notWritten: ApprovalOutcomeNotWrittenError | undefined;
     let roundChanged = false;
+    /** The approval a cancel closed on another host before this one could answer it. */
+    let closed: string | undefined;
     for (const entry of entries) {
       const review = reviews.get(entry.interruptId)!;
       if (!pendingIds.has(entry.interruptId)) {
@@ -1140,6 +1143,10 @@ export function createResume(context: ResumeContext) {
         if (error instanceof ApprovalOutcomeNotWrittenError) notWritten = error;
         // Gated again between the read above and this decision: the fence refused it.
         if (error instanceof ReviewRoundChangedError) roundChanged = true;
+        if (entry.status === 'resolved') {
+          const now = await bureau.reviews.get(entry.interruptId);
+          if (now?.status === 'canceled') closed = entry.interruptId;
+        }
         outcomes.push({
           interruptId: entry.interruptId,
           outcome: error instanceof Error ? error.name : 'failed',
@@ -1157,6 +1164,9 @@ export function createResume(context: ResumeContext) {
       return refuse('RUN_FAILED', OUTCOME_NOT_WRITTEN.message);
     }
     const appliedAny = continued || executed || superseded;
+    if (closed !== undefined && !appliedAny) {
+      return refuse('INTERRUPT_NOT_FOUND', closedByCancelMessage(closed));
+    }
     if (failures > 0) {
       // A review that could not be resolved is still pending: continuing, or
       // recording the command as done, would strand it. Nothing applied means
@@ -1216,6 +1226,8 @@ export function createResume(context: ResumeContext) {
 
 const CONTINUATION_UNAVAILABLE_MESSAGE =
   'No run can continue from this thread’s conversation as it stands (it does not end in a user or tool-result message), so this approval cannot be approved. Deny or cancel it, which frees the thread; a new message is refused while it is pending';
+const closedByCancelMessage = (interruptId: string): string =>
+  `Interrupt "${interruptId}" was closed when its run was canceled`;
 const LEASE_LOST: Refusal = {
   code: 'RUN_FAILED',
   message: RESUME_ATTEMPT_STILL_GOING_MESSAGES.leaseLost,

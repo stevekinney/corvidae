@@ -29,7 +29,6 @@ import {
   SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS,
   detachBestEffortPromise,
 } from '../bureau-construction-support';
-import { SESSION_END_REASON_HOST_STOPPED } from '../bureau-session-persistence';
 import type { BureauCore, ChatRunSpend } from './core';
 import type { BureauSteeringGate } from '../steering';
 import type { BureauToolbox } from '../runtime-composition-types';
@@ -181,7 +180,6 @@ export function createRecoveredRuns<D extends AgentDefinitions>(
     sessionPersistenceRetryDelayMilliseconds,
     sessionPersistenceSleep,
     humanWaitParkBaseline,
-    runsStoppedByShutdown,
   } = core;
 
   /**
@@ -585,9 +583,8 @@ export function createRecoveredRuns<D extends AgentDefinitions>(
             lastRunId: runId,
             lastRunStatus: 'aborted',
             lastFinishReason: 'aborted',
-            lastRunEndReason: runsStoppedByShutdown.has(recoveredRun)
-              ? SESSION_END_REASON_HOST_STOPPED
-              : null,
+            // A closing host leaves a recovered run to the next one, so it never stops this one.
+            lastRunEndReason: null,
             lastError: serializeUnknownError(event.error),
           }),
         {

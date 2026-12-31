@@ -10,6 +10,7 @@ import {
   APPROVAL_EXPIRED_OUTCOME,
   APPROVAL_INTERRUPTED_OUTCOME,
   settleCall,
+  withCanceledTask,
 } from '../a2a-continuation';
 import type { AgentDefinitions } from '../agent-catalog';
 import type {
@@ -52,12 +53,22 @@ import {
 } from '../canceled-approvals';
 import { committedFireApprovalIds, withoutFireApprovals } from '../scheduled-fire-review-state';
 import { ownEntry } from '../own-entry';
+import { releaseOfCanceled } from '../deletion-release';
 import { serializeUnknownError } from '../serialization';
 
 /** The callables approval persistence reads from elsewhere in `constructBureau`. */
 export interface ApprovalPersistencePeers {
   /** Lists the reviews that are pending. */
   readonly listPendingReviews: () => SessionPendingReview[];
+}
+
+type ToolApprovalReview = Extract<PendingReview, { kind: 'tool-approval' }>;
+
+/** What the cancel of a run closes and records besides its approvals. */
+export interface CancelScope {
+  readonly onlyWaiting?: boolean;
+  readonly endsRun?: boolean;
+  readonly a2aTask?: string | undefined;
 }
 
 /** Builds the approval persistence of one Bureau. Synchronous, and registers nothing. */
@@ -108,6 +119,39 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
   }
 
   /**
+   * One update of a session that closes the approvals of a canceled run, with the release of what
+   * their calls reserved. `change` puts those releases in the array it is given. The store takes
+   * them ahead of the update, and only the update knows them, so one that finds others runs again.
+   */
+  async function updateClosing(
+    sessionId: string,
+    change: (
+      session: AgentSession | undefined,
+      releases: ReviewAuditAttachment[],
+    ) => AgentSession | undefined | Promise<AgentSession | undefined>,
+  ): Promise<void> {
+    const attempt = async (
+      sent: readonly ReviewAuditAttachment[],
+    ): Promise<readonly ReviewAuditAttachment[] | undefined> => {
+      let others: ReviewAuditAttachment[] | undefined;
+      await runtime.sessionStore?.update(
+        sessionId,
+        async (session) => {
+          const releases: ReviewAuditAttachment[] = [];
+          const next = await change(session, releases);
+          const differs = JSON.stringify(releases) !== JSON.stringify(sent);
+          others = next !== undefined && differs ? releases : undefined;
+          return others === undefined ? next : undefined;
+        },
+        { outbox: sent.flatMap(reviewAuditOutboxAttachment) },
+      );
+      return others;
+    };
+    let others = await attempt([]);
+    while (others !== undefined) others = await attempt(others);
+  }
+
+  /**
    * Keeps an approval that waits, with its round. Resolves false, and keeps nothing, for a review
    * the session holds as settled: whoever settled it has the last word, and the agent went on. A
    * question that comes after the cancel of its run is settled by the same write, unasked.
@@ -115,8 +159,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
   async function persistPendingApprovalOverride(
     sessionId: string,
     reviewId: string,
-    approval: Extract<PendingReview, { kind: 'tool-approval' }>['approval'],
-    runCanceled = false,
+    approval: ToolApprovalReview['approval'],
   ): Promise<boolean> {
     if (!runtime.sessionStore) return true;
     const serializedApproval = JSON.parse(JSON.stringify(approval)) as JSONValue;
@@ -129,20 +172,26 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     const round = pendingApprovalRounds.get(reviewId) ?? 0;
     let settled = false;
     let canceled = false;
-    await runtime.sessionStore.update(sessionId, (session) => {
+    await updateClosing(sessionId, (session, releases) => {
       canceled = false;
       settled = isSettledIn(session!.metadata, reviewId);
       if (settled) return undefined;
       if (
         runId !== undefined &&
         !scheduledFireApprovalRuns.has(runId) &&
-        (runCanceled ||
-          canceledWhileDeciding.has(reviewId) ||
-          core.abortingRunIds.has(runId) ||
-          wasCanceled(session!.metadata, runId, task))
+        (canceledWhileDeciding.has(reviewId) || wasCanceled(session!.metadata, runId, task))
       ) {
         canceled = true;
         settled = true;
+        const { agentName } = session!;
+        const release = releaseOfCanceled(core, {
+          id: reviewId,
+          runId,
+          agentName,
+          round,
+          approval,
+        });
+        if (release !== undefined) releases.push(release);
         return withoutCanceledApprovals(session!, runId, [{ id: reviewId, interrupted: false }]);
       }
       return {
@@ -190,20 +239,25 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
    * and `listed`, the ones this process lists. One update of the session, retried as every write of
    * a session is. An approval whose answer is being carried out is left to it, on any host. With
    * `onlyWaiting`, for a run that has ended, nothing changes unless it waits on an approval that has
-   * not run out. `endsRun` also records the end of a run that no host saves, in the same write.
+   * not run out. The same write records the end of a run that no host saves, for `endsRun`, and that
+   * the A2A task `a2aTask` of a run that waited goes no further.
    */
   async function closeCanceledApprovals(
     sessionId: string,
     runId: string,
-    listed: readonly string[],
-    { onlyWaiting = false, endsRun = false }: { onlyWaiting?: boolean; endsRun?: boolean } = {},
+    listed: readonly ToolApprovalReview[],
+    { onlyWaiting = false, endsRun = false, a2aTask }: CancelScope = {},
   ): Promise<ClosedApprovals> {
     const nothing = { closed: [], deciding: [], waited: false };
     let outcome: ClosedApprovals = { ...nothing, agentName: undefined };
-    const close = async (session: AgentSession | undefined): Promise<AgentSession | undefined> => {
+    const listedHere = new Map(listed.map((review) => [review.id, review]));
+    const close = async (
+      session: AgentSession | undefined,
+      releases: ReviewAuditAttachment[],
+    ): Promise<AgentSession | undefined> => {
       if (session === undefined) {
         // A run with no chat has its approvals in this process only.
-        const closed = listed.map((id) => ({ id, approval: undefined, round: 0 }));
+        const closed = listed.map(({ id }) => ({ id, approval: undefined, round: 0 }));
         outcome = { ...nothing, closed, waited: closed.length > 0, agentName: undefined };
         return undefined;
       }
@@ -213,7 +267,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
       const now = core.shownClock.now();
       const open = new Set([
         ...approvalsHeldOf(metadata, runId),
-        ...listed.filter((id) => !isSettledIn(metadata, id)),
+        ...[...listedHere.keys()].filter((id) => !isSettledIn(metadata, id)),
       ]);
       const waited = [...open].some((id) => !hasLapsedIn(metadata, id, now));
       const started = readApprovalResolutionStarted(metadata['approvalResolutionStartedIds']);
@@ -237,8 +291,23 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
         waited,
       };
       const ends = endsRun && metadata['lastRunId'] === runId;
-      if (closing.length === 0 && !ends) return undefined;
-      const next = withoutCanceledApprovals(session, runId, closing);
+      const endsTask = a2aTask !== undefined && open.size > 0;
+      if (closing.length === 0 && !ends && !endsTask) return undefined;
+      const { agentName } = session;
+      for (const { id, interrupted } of closing) {
+        // A call that may have run keeps what it reserved.
+        if (interrupted) continue;
+        const saved = isJsonObject(held) ? getOwn(held, id) : undefined;
+        const approval =
+          (saved as unknown as ToolApprovalReview['approval'] | undefined) ??
+          listedHere.get(id)?.approval;
+        if (approval === undefined) continue;
+        const round = storedRoundOf(metadata, id);
+        const release = releaseOfCanceled(core, { id, runId, agentName, round, approval });
+        if (release !== undefined) releases.push(release);
+      }
+      const closed = withoutCanceledApprovals(session, runId, closing);
+      const next = endsTask ? withCanceledTask(closed, a2aTask) : closed;
       if (!ends) return next;
       return {
         ...next,
@@ -253,7 +322,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     let lastError: unknown;
     for (let attempt = 1; attempt <= SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS; attempt += 1) {
       try {
-        await runtime.sessionStore?.update(sessionId, close);
+        await updateClosing(sessionId, close);
         for (const id of outcome.deciding) canceledWhileDeciding.add(id);
         return outcome;
       } catch (error) {
@@ -507,7 +576,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
         const kept = await persistPendingApprovalOverride(sessionId, reviewId, approval);
         if (!kept || runId === undefined || !isTaskCanceled(await core.tasks.record(runId)))
           return kept;
-        return await persistPendingApprovalOverride(sessionId, reviewId, approval, true);
+        return await persistPendingApprovalOverride(sessionId, reviewId, approval);
       } catch (error) {
         lastError = error;
         if (attempt < SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS) {

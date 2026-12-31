@@ -607,6 +607,15 @@ export function createAgUiMount(
     );
   }
 
+  /**
+   * Answers Stop on a task that is canceled already. The cancel before this one may have failed
+   * before it closed the approvals, or have left one to an answer whose host then died.
+   */
+  async function finishCancel(runId: string): Promise<Response> {
+    await bureau.tasks.cancel(runId);
+    return json({ runId, status: cancelStatusOfTask('canceled') }, 200);
+  }
+
   async function cancel(runId: string, principal: Principal): Promise<Response> {
     const owner = await authorization.ownerOf({ kind: 'run', id: runId });
     if (owner === undefined || !may(principal, owner, 'bureau.tasks:write')) {
@@ -627,6 +636,7 @@ export function createAgUiMount(
       (task === undefined ||
         (task.status !== 'input-required' && !isTryAgentName(task.agentName ?? '')))
     ) {
+      if (task?.status === 'canceled') return finishCancel(runId);
       return json({ runId, status: held.status }, 200);
     }
     // A child run is a task now (COR-1868), but it is still stopped through the topology that
@@ -636,6 +646,7 @@ export function createAgUiMount(
     }
     task ??= await bureau.tasks.get(runId);
     if (task === undefined) return notFound('run', runId);
+    if (task.status === 'canceled') return finishCancel(runId);
     if (!isTryAgentName(task.agentName ?? '')) {
       // One that reads completed here can wait on an approval that only its chat holds.
       if (

@@ -28,6 +28,7 @@ import {
   type TaskContinuation,
   unplacedOutcomesOf,
   waitingTasksOf,
+  withCanceledTask,
   withContinuation,
   withoutContinuation,
 } from '../a2a-continuation';
@@ -835,15 +836,7 @@ export function createTaskContinuations<D extends AgentDefinitions>(
           return undefined;
         }
       }
-      const { runs = [], neverBegan, outcomes } = latest ?? {};
-      return withContinuation(current, taskId, {
-        runs,
-        state: 'canceled',
-        // A record that this run still has ends as the task does.
-        ...(neverBegan === undefined ? {} : { neverBegan }),
-        // What a call came to while its run was going belongs in the chat once its row is there.
-        ...(outcomes === undefined ? {} : { outcomes }),
-      });
+      return withCanceledTask(current, taskId);
     });
     forget(contextId, taskId);
     announce(taskId);

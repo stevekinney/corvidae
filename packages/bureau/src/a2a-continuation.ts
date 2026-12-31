@@ -193,6 +193,19 @@ export function withContinuation(
   };
 }
 
+/** The session with the task recorded as canceled, so no run starts for it. */
+export function withCanceledTask(session: AgentSession, taskId: string): AgentSession {
+  const { runs = [], neverBegan, outcomes } = continuationsOf(session.metadata).get(taskId) ?? {};
+  return withContinuation(session, taskId, {
+    runs,
+    state: 'canceled',
+    // A record that this run still has ends as the task does.
+    ...(neverBegan === undefined ? {} : { neverBegan }),
+    // What a call came to while its run was going belongs in the chat once its row is there.
+    ...(outcomes === undefined ? {} : { outcomes }),
+  });
+}
+
 /** Puts `outcome` in the row that shows `callId` as waiting. `undefined` when there is none. */
 function placeOutcome(
   history: ConversationHistory,

@@ -16,13 +16,22 @@ import {
   continuationsOf,
   placeWaitingOutcomes,
 } from './a2a-continuation';
-import { isJsonObject, omitKey, omitStartedRecord } from './approval-state-records';
+import {
+  isJsonObject,
+  omitKey,
+  omitStartedRecord,
+  readApprovalResolutionStarted,
+} from './approval-state-records';
 import type { TaskRecord } from './task-registry';
 
 type Metadata = Readonly<Record<string, JSONValue>>;
 
 /** What the chat says of a call whose approval the cancel of its run closed. */
 export const APPROVAL_CANCELED_OUTCOME = 'Tool approval was canceled because the run was stopped.';
+
+/** What an answer to an approval that the cancel of `runId` closed is told. */
+export const canceledReason = (runId: string, reviewId: string): string =>
+  `Run "${runId}" was canceled, so review "${reviewId}" is closed`;
 
 /** An approval the cancel of its run closes. */
 export interface ApprovalToClose {
@@ -122,10 +131,7 @@ export function isClosedByCancelIn(
   if (!isClosedUnansweredIn(session.metadata, reviewId)) return false;
   if (isRunCanceledIn(session.metadata, runId)) return true;
   const callId = reviewId.slice(`approval:${runId}:`.length);
-  const { ids, messages } = session.conversationHistory;
-  const row = ids
-    .map((id) => getOwn(messages, id)?.toolResult)
-    .find((result) => result?.callId === callId);
+  const row = resultOf(session.conversationHistory, callId);
   if (row !== undefined && row.outcome !== 'action_required')
     return row.content === APPROVAL_CANCELED_OUTCOME;
   return ![...continuationsOf(session.metadata).values()].some(
@@ -151,26 +157,31 @@ export function wasCanceled(
   runId: string,
   task: Pick<TaskRecord, 'settled' | 'cleanup'> | undefined,
 ): boolean {
-  if (isRunCanceledIn(metadata, runId) || isTaskCanceled(task)) return true;
-  return task?.settled?.status === 'canceled' && wasStoppedIn(metadata, runId);
+  return isRunCanceledIn(metadata, runId) || isTaskCanceled(task);
+}
+
+/** The result `history` holds of the call, `undefined` before its run has stored one. */
+function resultOf(history: ConversationHistory, callId: string) {
+  return history.ids
+    .map((id) => getOwn(history.messages, id)?.toolResult)
+    .find((result) => result?.callId === callId);
 }
 
 function withRowSaying(
   history: ConversationHistory,
   callId: string,
-  content: string,
+  interrupted: boolean,
 ): ConversationHistory {
-  const row = history.ids
-    .map((id) => getOwn(history.messages, id))
-    .find((candidate) => candidate?.toolResult?.callId === callId);
   // A decision that reached the chat first stays.
-  if (row?.toolResult?.outcome !== 'action_required') return history;
+  if (resultOf(history, callId)?.outcome !== 'action_required') return history;
+  const content = interrupted ? APPROVAL_INTERRUPTED_OUTCOME : APPROVAL_CANCELED_OUTCOME;
   return resolveToolResult(history, callId, { callId, outcome: 'error', content });
 }
 
 /**
  * `session` with the approvals `closing` of `runId` closed. The run's saved authority goes with the
- * last approval it holds.
+ * last approval it holds. The started record of an answer that nobody saved stays until the row of
+ * its call is here to say so ({@link withClosedRowsOf}).
  */
 export function withoutCanceledApprovals(
   session: AgentSession,
@@ -189,17 +200,12 @@ export function withoutCanceledApprovals(
       const held = getOwn(metadata, key);
       if (isJsonObject(held)) metadata[key] = omitKey(held, id);
     }
-    if (metadata['approvalResolutionStartedIds'] !== undefined) {
-      metadata['approvalResolutionStartedIds'] = omitStartedRecord(
-        metadata['approvalResolutionStartedIds'],
-        id,
-      );
-    }
-    conversationHistory = withRowSaying(
-      conversationHistory,
-      id.slice(prefix.length),
-      interrupted ? APPROVAL_INTERRUPTED_OUTCOME : APPROVAL_CANCELED_OUTCOME,
-    );
+    const callId = id.slice(prefix.length);
+    const started = metadata['approvalResolutionStartedIds'];
+    const isSaid = !interrupted || resultOf(conversationHistory, callId) !== undefined;
+    if (started !== undefined && isSaid)
+      metadata['approvalResolutionStartedIds'] = omitStartedRecord(started, id);
+    conversationHistory = withRowSaying(conversationHistory, callId, interrupted);
   }
   if (closing.length > 0) {
     const resolved = metadata['resolvedReviewIds'];
@@ -229,13 +235,25 @@ export function withClosedRowsOf(session: AgentSession, runId: string): AgentSes
     else for (const callId of Object.keys(outcomes)) toBeTold.add(callId);
   }
   let history = placed.conversationHistory;
+  let started = placed.metadata['approvalResolutionStartedIds'];
   for (const id of history.ids) {
     const result = getOwn(history.messages, id)?.toolResult;
     if (result?.outcome !== 'action_required' || toBeTold.has(result.callId)) continue;
-    if (!isClosedUnansweredIn(placed.metadata, `approval:${runId}:${result.callId}`)) continue;
-    history = withRowSaying(history, result.callId, APPROVAL_CANCELED_OUTCOME);
+    const reviewId = `approval:${runId}:${result.callId}`;
+    if (!isClosedUnansweredIn(placed.metadata, reviewId)) continue;
+    const interrupted = readApprovalResolutionStarted(started).some(
+      (record) => record.id === reviewId,
+    );
+    if (interrupted && started !== undefined) started = omitStartedRecord(started, reviewId);
+    history = withRowSaying(history, result.callId, interrupted);
   }
-  return history === placed.conversationHistory
-    ? placed
-    : { ...placed, conversationHistory: history };
+  if (history === placed.conversationHistory) return placed;
+  return {
+    ...placed,
+    conversationHistory: history,
+    metadata:
+      started === undefined
+        ? placed.metadata
+        : { ...placed.metadata, approvalResolutionStartedIds: started },
+  };
 }

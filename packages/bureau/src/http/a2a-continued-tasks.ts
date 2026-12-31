@@ -297,10 +297,16 @@ export function withContinuedTasks<B extends ContinuedBureau>(
     if (record === undefined) return runs.cancel(taskId, waitMilliseconds);
     const view = await get(taskId);
     if (view === undefined) return undefined;
-    if (isTerminal(view.status)) return { receipt: 'rejected', reason: 'already-terminal' };
-    // Said first, so that nothing decided from here on continues the task.
+    const { lastRunId: asking } = await continuations!.standingOf(record.contextId, taskId);
+    if (isTerminal(view.status)) {
+      // The cancel before this one may have failed, or stopped, before it closed the approvals.
+      if (view.status === 'canceled') await continuations!.closeApprovals(asking);
+      return { receipt: 'rejected', reason: 'already-terminal' };
+    }
+    // The write that closes them ends the task, so nothing decided from here on continues it.
+    const closed = await continuations!.closeApprovals(asking);
     const { lastRunId, canceled } = await continuations!.cancel(record.contextId, taskId);
-    if (await continuations!.closeApprovals(lastRunId)) return { receipt: 'canceled' };
+    if (closed && canceled && lastRunId === asking) return { receipt: 'canceled' };
     const outcome = await runs.cancel(lastRunId, waitMilliseconds);
     return canceled && (outcome === undefined || outcome.receipt === 'rejected')
       ? { receipt: 'canceled' }

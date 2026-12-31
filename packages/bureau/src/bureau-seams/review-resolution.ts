@@ -20,7 +20,12 @@ import {
   ReviewAlreadyResolvedError,
   ReviewRoundChangedError,
 } from '../bureau-errors';
-import { isClosedByCancelIn, isClosedUnansweredIn, wasCanceled } from '../canceled-approvals';
+import {
+  canceledReason,
+  isClosedByCancelIn,
+  isClosedUnansweredIn,
+  wasCanceled,
+} from '../canceled-approvals';
 import { chatIncarnationFrom } from '../run-contributors';
 import { settleCall } from '../a2a-continuation';
 import {
@@ -63,6 +68,7 @@ import {
   resumeRefusedBeforeExecution,
 } from '../bureau-construction-support';
 import type { SecretAnswerAuditEntry } from '../secret-answers';
+import { terminalReleaseOf } from '../deletion-release';
 import { type SignedPendingToolApproval, type ToolExecutionResult, formatToolName } from 'armorer';
 import { createAssetGeneratedMediaAdmitter } from '../assets/generated-media-admitter';
 import { findRunAgentName, serializeUnknownError } from '../serialization';
@@ -1222,9 +1228,6 @@ export function createReviewResolution<D extends AgentDefinitions>(
       throw new BureauError(canceledReason(runId, reviewId), 'NOT_FOUND');
   }
 
-  const canceledReason = (runId: string, reviewId: string): string =>
-    `Run "${runId}" was canceled, so review "${reviewId}" is closed`;
-
   /**
    * COR-1942: a review this process no longer lists may be one someone decided. The peer's
    * follower drops its copy once it reads the decision from the shared history, so whether a late,
@@ -1292,27 +1295,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
     decision: ResolveReviewInput['decision'],
   ): void {
     if (!verified || review.kind !== 'tool-approval' || decision === 'approve') return;
-    for (const [handler, contribution] of core.terminalReviewReleases ?? []) {
-      const release = contribution.release;
-      const revision = review.approval.approvalBinding?.toolDefinitionRevision;
-      if (
-        review.agentName !== `${contribution.plugin}:${release.agent}` ||
-        review.approval.toolName !== release.tool ||
-        revision !== release.toolRevision
-      )
-        continue;
-      const identifier = release.identifier(review.approval.arguments);
-      if (typeof identifier !== 'string' || identifier.length === 0)
-        throw new Error('Invalid terminal review release identifier');
-      attachment.terminalRelease = {
-        handler,
-        identifier,
-        runId: review.runId,
-        reviewId: review.id,
-        round: review.round,
-        toolRevision: revision,
-      };
-    }
+    Object.assign(attachment, terminalReleaseField(terminalReleaseOf(core, review)));
   }
 
   function assertTerminalReleaseRecorded(
