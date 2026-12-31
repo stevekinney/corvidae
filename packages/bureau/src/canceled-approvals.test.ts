@@ -10,6 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterAll, afterEach, describe, expect, it } from 'bun:test';
 
@@ -118,7 +119,9 @@ describe('the cancel of a run that waits for an approval', () => {
       new Error('The disk is full.'),
     );
 
-    await expect(first.bureau.tasks.cancel(runId)).rejects.toThrow('The disk is full.');
+    expect(await throwingRejectionOf(first.bureau.tasks.cancel(runId))).toThrow(
+      'The disk is full.',
+    );
 
     failing.stop();
     expect(await first.listed()).toEqual([review]);
