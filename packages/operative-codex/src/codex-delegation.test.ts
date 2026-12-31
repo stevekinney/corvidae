@@ -41,6 +41,7 @@ const OPERATION_KEY = 'run-1:step-0:tool-0:codex';
 function harness(
   fakeOptions: FakeCodexOptions = {},
   startOverride?: (fakeStart: StartCodexClient) => StartCodexClient,
+  directories: Readonly<Record<string, string>> = DIRECTORIES,
 ) {
   const fake = createFakeCodex(fakeOptions);
   const approvals = createFakeApprovals();
@@ -62,7 +63,7 @@ function harness(
   const interruptWaits: Array<{ milliseconds: number; fire: () => void }> = [];
   const tool = createCodexDelegationTool({
     name: 'codex',
-    directories: DIRECTORIES,
+    directories,
     approvals,
     journal,
     start: startOverride === undefined ? fake.start : startOverride(fake.start),
@@ -378,6 +379,50 @@ describe('createCodexDelegationTool: what Codex does becomes what Bureau holds',
 
     h.approvals.answer(0, 'deny');
     expect(await decision).toBe('decline');
+    turn.complete('completed');
+    await result;
+  });
+
+  it('asks about a change inside its folder, and names both ends of a move', async () => {
+    const h = harness();
+    const { result, client, turn } = await runningCall(h);
+    const changes = [
+      { path: 'notes.md', diff: '+new' },
+      { path: 'draft.md', diff: '+new', movePath: 'final.md' },
+    ];
+
+    const decision = client.askFileChange('req-1', {}, { fileCount: 2, complete: true, changes });
+    const request = await h.approvals.requestAt(0);
+
+    expect(request).toMatchObject({ action: 'file-change', fileCount: 2, changes });
+    expect(request.rememberScope).toBeUndefined();
+
+    h.approvals.answer(0, 'approve');
+    expect(await decision).toBe('accept');
+    turn.complete('completed');
+    await result;
+  });
+
+  it('says that the files are in its folder only when they are', async () => {
+    const h = harness({}, undefined, { ...DIRECTORIES, app: import.meta.dir });
+    const { result, client, turn } = await runningCall(h);
+    for (const [index, [path, inside, extra]] of (
+      [
+        ['new.md', true, {}],
+        ['../new.md', undefined, {}],
+        ['../new.md', undefined, { grantRoot: '/elsewhere' }],
+      ] as const
+    ).entries()) {
+      const changes = [{ path, diff: '+new' }];
+      const preview = { fileCount: 1, complete: true, changes };
+      const decision = client.askFileChange(`req-${index}`, extra, preview);
+      const request = await h.approvals.requestAt(index);
+      expect(request.insideFolder).toBe(inside);
+      expect(request.cwd).toBe(import.meta.dir);
+      expect(request.grantRoot).toBe('grantRoot' in extra ? extra.grantRoot : undefined);
+      h.approvals.answer(index, 'approve');
+      expect(await decision).toBe('accept');
+    }
     turn.complete('completed');
     await result;
   });

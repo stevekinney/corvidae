@@ -1,6 +1,5 @@
 import {
   CODEX_WORKSPACE_SANDBOX_POLICY,
-  type ApprovalContext,
   type CodexAppServerClient,
   type CodexAppServerOptions,
   type CodexApprovalHandlers,
@@ -14,11 +13,13 @@ import type {
   ExternalTurnInput,
   JSONValue,
 } from '@lostgradient/operative';
+import { realpath } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 
 import { sessionToolOf, sessionToolStartOf } from './codex-items.ts';
 import { codexBillingSource, type CodexClientPort } from './codex-ports.ts';
+import { fileChangeScope } from './file-change-scope.ts';
 
 type SessionClient = Pick<
   CodexAppServerClient,
@@ -46,7 +47,18 @@ export interface CodexSessionRunnerOptions {
   readonly directory: string;
   readonly model: string;
   readonly instructions?: string;
+  /**
+   * What is put to a person. `commands-only` accepts a file change unasked when every file it
+   * touches is inside `directory` and not in `.git`, `.codex`, `.agents` or `.aws`, and asks about
+   * the rest.
+   */
   readonly approvals?: 'commands-and-file-changes' | 'commands-only';
+  /**
+   * The chats in which a person allowed file changes inside the folder for the rest of the chat. A
+   * host that makes a new runner for the same agent passes the same set to each, and keeps it in
+   * memory only, so a new host asks again. Left out, the runner keeps its own.
+   */
+  readonly rememberedFileChanges?: Set<string>;
   /** Use a persistent, host-owned Codex home so a new process can reopen the thread. */
   readonly client: Omit<CodexAppServerOptions, 'approvals' | 'cwd'> & {
     readonly codexHome: string;
@@ -81,12 +93,25 @@ function savedBilling(state: JSONValue | undefined): CodexClientPort['billing'] 
 
 type ApprovalInput = Parameters<ExternalTurnInput['approvals']['request']>[0];
 type ReviewReceipt = { outcome: 'approve' | 'deny'; surface: 'chat' | 'reviews'; at: number };
-type FilePreview = NonNullable<ApprovalContext['fileChange']>;
+/** What a person is shown of a file change. It never says whether every file is known. */
+interface FilePreview {
+  readonly fileCount: number;
+  readonly changes: NonNullable<ApprovalInput['changes']>;
+}
 
 const savedFilePreview = z.object({
   requestId: z.string(),
   fileCount: z.number().int().nonnegative(),
-  changes: z.array(z.object({ path: z.string(), diff: z.string() })).max(32),
+  changes: z
+    .array(
+      z.object({
+        path: z.string(),
+        diff: z.string(),
+        movePath: z.string().optional(),
+        kind: z.enum(['add', 'delete']).optional(),
+      }),
+    )
+    .max(32),
 });
 
 function recoverFilePreviews(state: JSONValue | undefined): Map<string, FilePreview> {
@@ -98,6 +123,23 @@ function recoverFilePreviews(state: JSONValue | undefined): Map<string, FilePrev
   );
 }
 
+/**
+ * The key a remembered answer is kept under: the chat, and the folder `directory` leads to now.
+ * `undefined` for a turn that has no chat, or whose run may use no remembered answer.
+ */
+async function rememberingChat(
+  { sessionId, approvals }: ExternalTurnInput,
+  directory: string,
+): Promise<string | undefined> {
+  if (sessionId === undefined) return undefined;
+  try {
+    if ((await approvals.mayRemember?.()) === false) return undefined;
+    return JSON.stringify([sessionId, await realpath(directory)]);
+  } catch {
+    return undefined;
+  }
+}
+
 function approvalsFor(
   input: ExternalTurnInput,
   {
@@ -105,6 +147,7 @@ function approvalsFor(
     directory,
     connectTurn,
   }: Pick<CodexSessionRunnerOptions, 'approvals' | 'directory' | 'connectTurn'>,
+  rememberedFileChanges: Set<string>,
   forwardDenial: (reason: string) => Promise<void>,
   beforeReview: (request: ApprovalInput) => Promise<void>,
   restoreFile: (id: string) => FilePreview | undefined,
@@ -161,24 +204,36 @@ function approvalsFor(
       );
     },
     async fileChange(request, { requestId, fileChange }) {
-      // Extra write access still needs an explicit decision.
-      if (mode === 'commands-only' && request.grantRoot == null) return 'accept';
-      return decide(
+      // Only the live preview decides; a stored one is shown to the person.
+      const scope = await fileChangeScope(directory, fileChange);
+      const free = scope === 'free' && request.grantRoot == null;
+      if (free && mode === 'commands-only') return 'accept';
+      const chat = free ? await rememberingChat(input, directory) : undefined;
+      if (chat !== undefined && rememberedFileChanges.has(chat)) return 'accept';
+      const shown = fileChange ?? restoreFile(String(requestId));
+      const answer = await decide(
         {
           protocol: 'codex',
           requestId: String(requestId),
           requestedAt: request.startedAtMs,
           action: 'file-change',
-          rememberScope:
-            mayRemember && request.grantRoot == null ? { kind: 'file-change' } : undefined,
-          cwd: request.grantRoot ?? directory,
-          ...(fileChange ?? restoreFile(String(requestId))),
+          rememberScope: chat === undefined ? undefined : { kind: 'file-change' },
+          cwd: directory,
+          changes: shown?.changes,
+          fileCount: shown?.fileCount,
+          insideFolder: scope === 'unknown' ? undefined : true,
+          grantRoot: request.grantRoot ?? undefined,
           reason: request.reason ?? undefined,
           prompt: 'Codex asks to change files',
           signal: input.signal,
         },
         request.itemId,
       );
+      if (answer !== 'acceptForSession') return answer;
+      // The host keeps the answer for the chat and looks at each later change itself, so Codex is
+      // told to accept this one.
+      if (chat !== undefined) rememberedFileChanges.add(chat);
+      return 'accept';
     },
   };
 }
@@ -209,6 +264,7 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
     client: configuration,
     start,
     connectTurn = start,
+    rememberedFileChanges = new Set<string>(),
   } = options;
 
   const threadOptions = {
@@ -256,6 +312,7 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
       approvals: approvalsFor(
         input,
         options,
+        rememberedFileChanges,
         async (reason) => {
           try {
             const active = await activeTurn.promise;
@@ -291,7 +348,12 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
                 files: [...filePreviews].map(([requestId, preview]) => ({
                   requestId,
                   fileCount: preview.fileCount,
-                  changes: preview.changes.map(({ path, diff }) => ({ path, diff })),
+                  changes: preview.changes.map(({ path, diff, movePath, kind }) => ({
+                    path,
+                    diff,
+                    ...(movePath === undefined ? {} : { movePath }),
+                    ...(kind === undefined ? {} : { kind }),
+                  })),
                 })),
               });
             });

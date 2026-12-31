@@ -289,17 +289,24 @@ export type SharedAgeMillisecondsAgentName_3244363e = {
     | 'canceled'
     | 'superseded';
 };
-export type SharedAgeMillisecondsAgentName_5cbdb584 = {
+export type SharedAgeMillisecondsAgentName_f721bc96 = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
   readonly caller?: { readonly chat?: true };
   readonly child?: {
     readonly action: 'command' | 'file-change';
-    readonly changes?: ReadonlyArray<{ readonly diff: string; readonly path: string }>;
+    readonly changes?: ReadonlyArray<{
+      readonly diff: string;
+      readonly kind?: 'add' | 'delete';
+      readonly movePath?: string;
+      readonly path: string;
+    }>;
     readonly childRunId: string;
     readonly command?: string;
     readonly cwd?: string;
     readonly fileCount?: number;
+    readonly grantRoot?: string;
+    readonly insideFolder?: true;
     readonly protocol: string;
     readonly reason?: string;
     readonly rememberScope?:

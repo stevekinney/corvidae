@@ -46,6 +46,7 @@ import {
   CodexDelegationMismatchError,
   CodexTurnFailedError,
 } from './errors.ts';
+import { fileChangeScope } from './file-change-scope.ts';
 
 export interface CreateCodexDelegationToolOptions {
   /** The tool's name. It is also the child's agent name in the registry and in child events. */
@@ -382,16 +383,21 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
                 reason: request.reason ?? undefined,
               }),
             ),
-          fileChange: async (request, { requestId, fileChange }) =>
-            decisionOf(
+          fileChange: async (request, { requestId, fileChange }) => {
+            const scope = await fileChangeScope(directory, fileChange);
+            return decisionOf(
               await ask({
                 requestId: String(requestId),
                 action: 'file-change',
-                cwd: request.grantRoot ?? directory,
-                ...fileChange,
+                cwd: directory,
+                changes: fileChange?.changes,
+                fileCount: fileChange?.fileCount,
+                insideFolder: scope === 'unknown' ? undefined : true,
+                grantRoot: request.grantRoot ?? undefined,
                 reason: request.reason ?? undefined,
               }),
-            ),
+            );
+          },
         };
 
         let client: CodexClientPort | undefined;

@@ -312,6 +312,7 @@ for (const decision of fileDecisions) {
       expect(seen).toMatchObject({ reason: 'write outside the workspace' });
       expect(preview).toEqual({
         fileCount: 1,
+        complete: true,
         changes: [{ path: 'notes.txt', diff: '@@ -1 +1 @@\n-old\n+new' }],
       });
       expect(answer).toEqual({ decision });
