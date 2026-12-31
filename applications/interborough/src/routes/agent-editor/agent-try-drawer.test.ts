@@ -167,6 +167,8 @@ describe('Try it', () => {
         { method: 'bureau.contexts.delete', params: { contextId: 'ctx-1' } },
       ]),
     );
+    // The page may be left again before the answer, so this request outlives it too.
+    expect(calls.keptAlive('bureau.contexts.delete')).toEqual([true]);
   });
 
   test('ends the chat with a request that outlives the page when the page is hidden', async () => {

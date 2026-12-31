@@ -787,22 +787,15 @@
       ]
     },
     {
-      "path": "routes/agent-editor/agent-try-session.svelte.ts",
-      "classification": "generated",
-      "operation": "bureau.contexts.delete",
-      "transport": "POST /jsonrpc with keepalive fetch",
-      "owner": "Bureau catalog client",
-      "reason": "The page supplies a fetch override to the generated delete call.",
-      "expressions": ["outlivingFetch fetch(input, { ...init, keepalive: true })"]
-    },
-    {
-      "path": "routes/agents/memory-changes.svelte",
-      "classification": "generated",
-      "operation": "bureau.memory.forget",
-      "transport": "POST /jsonrpc with keepalive fetch",
-      "owner": "Bureau catalog client",
-      "reason": "The page supplies a fetch override to the generated forget call.",
-      "expressions": ["sendAsPageGoes fetch(input, { ...init, keepalive: true })"]
+      "path": "lib/outliving-fetch.ts",
+      "classification": "boundary",
+      "transport": "Guarded browser fetch with keepalive",
+      "owner": "Interborough outliving requests",
+      "reason": "Generated catalog calls that must outlive the page take this as their fetch override.",
+      "expressions": [
+        "outlivingFetch fetch(input, init)",
+        "outlivingFetch fetch(input, { ...init, keepalive: true })"
+      ]
     },
     {
       "path": "routes/chat/run-wiring.ts",

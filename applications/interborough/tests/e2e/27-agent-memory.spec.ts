@@ -28,6 +28,7 @@ import {
 } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { holdFirstForget } from './held-forget.ts';
 import { readBoxes } from './read-boxes.ts';
 import { TEXT_ECHO_AGENT_NAME, TEXT_ECHO_SOLO_AGENT_NAME } from './text-echo-agent.ts';
 
@@ -610,6 +611,58 @@ test.describe('the memory page /agents/:agent/memory', () => {
     await page.goto(MEMORY_PATH);
     await expect(rowOf(page, label)).toHaveCount(1);
   });
+
+  // Each way takes the document, and every ordinary request it was waiting on, with it.
+  for (const way of ['a link', 'a reload', 'a closed tab'] as const) {
+    test(`sends a forget whose toast has closed, though the page is left by ${way} before its answer`, async ({
+      context,
+      page,
+      request,
+    }) => {
+      const label = uniqueLabel('Gone anyway');
+      await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-leave'), label);
+      const next = uniqueLabel('Gone after');
+      await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-leave-next'), next);
+      const keep = uniqueLabel('Stays put');
+      await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-leave-keep'), keep);
+      // Holds the first forget on its way to the host until the page has been left.
+      const held = await holdFirstForget(context);
+      await page.goto(MEMORY_PATH);
+
+      await forgetFromDetails(page, label);
+      // An Undo toast has no close button: forgetting a second memory closes the first one's.
+      await openDetails(page, next);
+      await detailOf(page).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }).click();
+      await held.arrived;
+      if (way === 'a link') {
+        await page.evaluate(() => {
+          const link = document.createElement('a');
+          link.href = 'about:blank';
+          link.textContent = 'Leave';
+          document.body.prepend(link);
+          link.click();
+        });
+        await page.waitForURL('about:blank');
+      } else if (way === 'a reload') {
+        await page.reload();
+      } else {
+        await page.close();
+      }
+      // A page that has loaded since: the browser has by now dropped whatever it was going to drop.
+      const returned = await context.newPage();
+      await returned.goto(MEMORY_PATH);
+      await expect(rowOf(returned, keep)).toHaveCount(1);
+      expect(await held.release()).toBe('passed on');
+      await expect
+        .poll(async () => {
+          await returned.goto(MEMORY_PATH);
+          await expect(rowOf(returned, keep)).toHaveCount(1);
+          return rowOf(returned, label).count();
+        })
+        .toBe(0);
+      await held.close();
+    });
+  }
 
   test('says nothing is left at once when the agent’s only memory is forgotten', async ({
     page,
