@@ -2,6 +2,7 @@ import {
   type AgentSession,
   createAgentSession,
   type JSONValue,
+  type RunState,
   type SessionStore,
 } from '@lostgradient/operative';
 import { describe, expect, it } from 'bun:test';
@@ -102,5 +103,53 @@ describe('createSessionPersistence', () => {
 
     await save('incarnation-2');
     expect(storedSession.metadata['lastRunStatus']).toBe('completed');
+  });
+
+  it('keeps an ended run’s approvals its steps ask for, and drops one no step does', async () => {
+    let storedSession: AgentSession | undefined = createAgentSession({
+      id: 'session-asked',
+      agentName: 'default',
+      conversationHistory: createConversationHistory({ id: 'session-asked' }),
+      metadata: {
+        lastRunId: 'run-1',
+        lastRunStatus: 'running',
+        lastRequestAuthorities: { 'run-1': 'authority' },
+        pendingApprovalOverrides: {
+          'approval:run-1:asked': {},
+          'approval:run-1:abandoned': {},
+          'approval:run-2:other': {},
+        },
+      },
+    });
+    const results = [{ outcome: 'action_required', pendingApproval: { callId: 'asked' } }];
+    const persistence = createSessionPersistence({
+      sessionStore: {
+        load: async () => storedSession,
+        update: async (_id, updater) => {
+          storedSession = (await updater(storedSession)) ?? storedSession;
+          return storedSession;
+        },
+      },
+      orphanedRunIds: new Set(),
+      store: { getRun: () => ({ steps: [{ results }] }) as unknown as RunState },
+      retryDelayMilliseconds: 1,
+      sleep: async () => {},
+      diagnose: () => {},
+      serializeError: String,
+    });
+
+    await persistence.saveSession(
+      'session-asked',
+      new Conversation(createConversationHistory({ id: 'session-asked' })),
+      { lastRunId: 'run-1', lastRunStatus: 'completed' },
+    );
+
+    expect(storedSession?.metadata).toMatchObject({
+      lastRequestAuthorities: { 'run-1': 'authority' },
+    });
+    expect(storedSession?.metadata['pendingApprovalOverrides']).toEqual({
+      'approval:run-1:asked': {},
+      'approval:run-2:other': {},
+    });
   });
 });

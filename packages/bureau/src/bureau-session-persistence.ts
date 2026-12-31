@@ -28,6 +28,7 @@ import type { DiagnosticSink } from './bureau-types/options';
 import { ContextArchivedError } from './bureau-errors';
 import { displayedConversation } from './display-clock';
 import { RUNNER_STATE_METADATA_KEY } from './external-runner-agent';
+import { committedFireApprovalIds } from './scheduled-fire-review-state';
 
 const BUREAU_AGENT_NAME = 'bureau';
 const SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS = 3;
@@ -96,17 +97,6 @@ function appendConversationMessages(
   };
 }
 
-function omitKeysWithPrefix(
-  record: Record<string, JSONValue>,
-  prefix: string,
-): Record<string, JSONValue> {
-  const remaining: Record<string, JSONValue> = {};
-  for (const [key, value] of Object.entries(record)) {
-    if (!key.startsWith(prefix)) remaining[key] = value;
-  }
-  return remaining;
-}
-
 function enumerableRecord(
   value: JSONValue | undefined,
   includeArrays: boolean,
@@ -167,20 +157,24 @@ function mergeMetadata(
 function clearTerminalApprovalMetadata(
   metadata: Record<string, JSONValue>,
   runId: string,
-  hasPendingApproval: boolean,
+  asked: ReadonlySet<string>,
 ): void {
+  // The session records an approval before its step is saved, so a step that ran again under
+  // another call leaves one behind that no step of the run asks for.
+  const overrides = metadata['pendingApprovalOverrides'];
+  if (isPlainAuthorityRecord(overrides)) {
+    metadata['pendingApprovalOverrides'] = Object.fromEntries(
+      Object.entries(overrides).filter(
+        ([id]) => !id.startsWith(`approval:${runId}:`) || asked.has(id),
+      ),
+    );
+  }
   // A terminal action-required run can still have a live approval review.
-  // Retain its authority and approval descriptor until that review resolves.
-  if (hasPendingApproval) return;
+  // Retain its authority until that review resolves.
+  if (asked.size > 0) return;
   if (isPlainAuthorityRecord(metadata['lastRequestAuthorities'])) {
     const { [runId]: _removed, ...remainingAuthorities } = metadata['lastRequestAuthorities'];
     metadata['lastRequestAuthorities'] = remainingAuthorities;
-  }
-  if (isPlainAuthorityRecord(metadata['pendingApprovalOverrides'])) {
-    metadata['pendingApprovalOverrides'] = omitKeysWithPrefix(
-      metadata['pendingApprovalOverrides'],
-      `approval:${runId}:`,
-    );
   }
 }
 
@@ -245,14 +239,11 @@ function clearCompletedRunMetadata(
   ) {
     return;
   }
-  const hasPendingApproval = store
-    .getRun(runId)
-    ?.steps.some((step) =>
-      step.results.some(
-        (result) => result.outcome === 'action_required' && result.pendingApproval !== undefined,
-      ),
-    );
-  clearTerminalApprovalMetadata(metadata, runId, hasPendingApproval ?? false);
+  clearTerminalApprovalMetadata(
+    metadata,
+    runId,
+    committedFireApprovalIds(runId, store.getRun(runId)?.steps ?? []),
+  );
   // An ended run is no longer starting. Copied, never edited in place: the
   // map may still be the stored session's own object.
   const starting = metadata['steeringStartingRuns'];

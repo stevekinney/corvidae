@@ -1,14 +1,19 @@
 import type { RuntimeServices } from '@lostgradient/lifecycle';
-import type {
-  AgentSession,
-  CheckpointStore,
-  SessionStore,
-  SessionSummary,
+import {
+  type AgentSession,
+  type CheckpointStore,
+  isFailureFinishReason,
+  type SessionStore,
+  type SessionSummary,
 } from '@lostgradient/operative';
 import type { RegistryAgnosticEngine } from '@lostgradient/weft';
 import { Conversation, createConversationHistory } from 'conversationalist';
 import { appendConversationMessages } from './provider-resolution.ts';
+import type { DiagnosticSink } from './bureau-types/options';
 import { BureauError } from './bureau-errors.ts';
+import { isJsonObject } from './approval-state-records';
+import { committedFireApprovalIds } from './scheduled-fire-review-state';
+import { serializeUnknownError } from './serialization';
 
 export function reservedStartCapability(
   durable: { engine: RegistryAgnosticEngine } | undefined,
@@ -29,43 +34,56 @@ export function reservedStartCapability(
   };
 }
 
-export async function recoveredReservedSessionOrListed(
+/** What {@link endedReviewSessionOrListed} reads and writes. */
+interface EndedReviewStores {
+  readonly sessions: SessionStore;
+  readonly engine: RegistryAgnosticEngine;
+  readonly checkpoints: CheckpointStore;
+  readonly runtime: RuntimeServices;
+  readonly diagnose: DiagnosticSink;
+}
+
+/**
+ * The session a boot reads its approvals from. A run ends in the engine before its session says so,
+ * and a host can stop between the two: the session still reads `running`, no recovery takes an
+ * ended run up, and the approval it asked for is listed nowhere. The end is written here, so the
+ * boot restores the approval as any ended run's. One session that cannot be read is reported and
+ * left as it was listed, and the others are still restored.
+ */
+export async function endedReviewSessionOrListed(
   listed: SessionSummary,
-  store: SessionStore,
-  engine: RegistryAgnosticEngine,
-  checkpoints: CheckpointStore,
-  runtime: RuntimeServices,
+  stores: EndedReviewStores,
 ): Promise<AgentSession | SessionSummary> {
+  try {
+    return (await recordEndOfReviewSession(listed, stores)) ?? listed;
+  } catch (error) {
+    stores.diagnose({
+      level: 'error',
+      scope: 'approval-recovery',
+      message: `[bureau] Could not record the end of the run session "${listed.id}" waits on, so its tool approvals are not restored this boot: ${serializeUnknownError(error)}`,
+      cause: error,
+    });
+    return listed;
+  }
+}
+
+/** Whether the session says its run `runId` is going on while it holds an approval of it. */
+function waitsOnRunningRun(metadata: SessionSummary['metadata'], runId: string): boolean {
+  const overrides = metadata['pendingApprovalOverrides'];
   return (
-    (await recoverReservedReviewSession(listed, store, engine, checkpoints, runtime)) ?? listed
+    metadata['lastRunId'] === runId &&
+    metadata['lastRunStatus'] === 'running' &&
+    isJsonObject(overrides) &&
+    Object.keys(overrides).some((id) => id.startsWith(`approval:${runId}:`))
   );
 }
 
-/** Repair a reserved run whose approval and transcript committed before its terminal session save. */
-async function recoverReservedReviewSession(
+async function recordEndOfReviewSession(
   listed: SessionSummary,
-  store: SessionStore,
-  engine: RegistryAgnosticEngine,
-  checkpoints: CheckpointStore,
-  runtime: RuntimeServices,
+  { sessions, engine, checkpoints, runtime }: EndedReviewStores,
 ): Promise<AgentSession | undefined> {
   const runId = listed.metadata['lastRunId'];
-  if (
-    typeof runId !== 'string' ||
-    listed.metadata['lastRunStatus'] !== 'running' ||
-    listed.metadata['reservedStartRunId'] !== runId
-  )
-    return undefined;
-  const overrides = listed.metadata['pendingApprovalOverrides'];
-  if (
-    !overrides ||
-    typeof overrides !== 'object' ||
-    Array.isArray(overrides) ||
-    !Object.keys(overrides).some((id) => id.startsWith(`approval:${runId}:`))
-  )
-    return undefined;
-  const original = await store.load(listed.id);
-  if (!original) return undefined;
+  if (typeof runId !== 'string' || !waitsOnRunningRun(listed.metadata, runId)) return undefined;
   const workflow = await engine.get(runId);
   if (
     !workflow ||
@@ -79,53 +97,73 @@ async function recoverReservedReviewSession(
     (workflow.input as { runId?: unknown }).runId !== runId
   )
     return undefined;
+  const original = await sessions.load(listed.id);
+  if (!original || original.metadata['lastRunId'] !== runId) return undefined;
+  // The host that ran it may still be closing, and its own save has landed since the listing.
+  if (!waitsOnRunningRun(original.metadata, runId)) return original;
   const snapshot = await checkpoints.loadConversation(runId, { strict: true });
   if (!snapshot) return undefined;
   const conversationHistory = Conversation.from(snapshot, { runtime }).current;
-  const update = () =>
-    store.update(listed.id, (session) => {
-      if (
-        !session ||
-        session.incarnation !== original.incarnation ||
-        session.metadata['lastRunId'] !== runId ||
-        session.metadata['reservedStartRunId'] !== runId ||
-        session.metadata['lastRunStatus'] !== 'running' ||
-        JSON.stringify(session.metadata['pendingApprovalOverrides']) !== JSON.stringify(overrides)
-      )
-        return undefined;
-      return {
-        ...session,
-        conversationHistory: appendConversationMessages(
-          session.conversationHistory,
-          conversationHistory,
-          createConversationHistory({ id: session.id }),
-        ),
-        metadata: { ...session.metadata, lastRunStatus: 'completed' },
-      };
-    });
+  // Strict: a step skipped as unreadable is an approval taken for one no step asks for.
+  const asked = committedFireApprovalIds(
+    runId,
+    await checkpoints.loadSteps(runId, { strict: true }),
+  );
+  const result = workflow.result as { finishReason?: unknown } | null | undefined;
+  const finishReason = typeof result?.finishReason === 'string' ? result.finishReason : undefined;
+  const lastRunStatus =
+    finishReason === 'aborted'
+      ? 'aborted'
+      : isFailureFinishReason(finishReason)
+        ? 'error'
+        : 'completed';
+  const record = () =>
+    sessions.update(
+      listed.id,
+      (session) => {
+        if (
+          !session ||
+          session.incarnation !== original.incarnation ||
+          !waitsOnRunningRun(session.metadata, runId)
+        )
+          return undefined;
+        const overrides = session.metadata['pendingApprovalOverrides'];
+        return {
+          ...session,
+          conversationHistory: appendConversationMessages(
+            session.conversationHistory,
+            conversationHistory,
+            createConversationHistory({ id: session.id }),
+          ),
+          metadata: {
+            ...session.metadata,
+            pendingApprovalOverrides: Object.fromEntries(
+              Object.entries(isJsonObject(overrides) ? overrides : {}).filter(
+                ([id]) => !id.startsWith(`approval:${runId}:`) || asked.has(id),
+              ),
+            ),
+            lastRunStatus,
+            ...(finishReason === undefined ? {} : { lastFinishReason: finishReason }),
+          },
+        };
+      },
+      // The approval was asked when the session was last saved, not at this boot.
+      { refreshActivity: false },
+    );
+  let failure: { readonly error: unknown } | undefined;
   try {
-    const restored = await update();
-    if (restored) return restored;
+    await record();
   } catch (error) {
-    const recorded = await store.load(listed.id);
-    if (
-      recorded &&
-      recorded.incarnation === original.incarnation &&
-      recorded.metadata['lastRunId'] === runId &&
-      recorded.metadata['lastRunStatus'] === 'completed' &&
-      JSON.stringify(recorded.metadata['pendingApprovalOverrides']) === JSON.stringify(overrides) &&
-      conversationHistory.ids.every((id) => recorded.conversationHistory.ids.includes(id))
-    )
-      return recorded;
-    throw error;
+    failure = { error };
   }
-  const recorded = await store.load(listed.id);
-  return recorded &&
-    recorded.incarnation === original.incarnation &&
+  // Read back: the write may have landed though it failed, or lost to the closing host's own save.
+  const recorded = await sessions.load(listed.id);
+  if (
+    recorded?.incarnation === original.incarnation &&
     recorded.metadata['lastRunId'] === runId &&
-    recorded.metadata['lastRunStatus'] === 'completed' &&
-    JSON.stringify(recorded.metadata['pendingApprovalOverrides']) === JSON.stringify(overrides) &&
-    conversationHistory.ids.every((id) => recorded.conversationHistory.ids.includes(id))
-    ? recorded
-    : undefined;
+    recorded.metadata['lastRunStatus'] !== 'running'
+  )
+    return recorded;
+  if (failure !== undefined) throw failure.error;
+  return undefined;
 }
