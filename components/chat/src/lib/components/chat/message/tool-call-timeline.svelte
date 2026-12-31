@@ -11,7 +11,14 @@
 </script>
 
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
+  import {
+    drawsWhenFolded,
+    hydratedHiddenAttribute,
+    mountedDisclosureContent,
+    nativeDisclosure,
+    servedDisclosureAttributes,
+  } from '@lostgradient/foundation/_internal/native-disclosure.svelte.ts';
   import {
     Brain,
     Ban,
@@ -237,11 +244,15 @@
   );
   type TimelineRow = (typeof rows)[number];
 
+  /** What the reader chose for a row, by key; a row nobody pressed has no entry. */
+  let callOverrides = $state(new Map<string, boolean>());
+
   // Identical consecutive calls fold into one row. Two calls are identical when they name the same
   // tool and the host words them the same way; only a call that succeeded can fold, so a failure,
-  // a denial or a call waiting on a person always keeps its own row.
+  // a denial or a call waiting on a person always keeps its own row. So does a row the reader
+  // opened or closed: folding it into a later identical call would take away what they are reading.
   function repeatKey(row: TimelineRow): string | undefined {
-    return row.status === 'succeeded' && !row.inlineOutput
+    return row.status === 'succeeded' && !row.inlineOutput && !callOverrides.has(row.key)
       ? `${row.pair.call.name}\u0000${row.prose ?? ''}`
       : undefined;
   }
@@ -485,11 +496,11 @@
   const groupOpen = $derived(
     groupOverride ?? (expanded || hasProblem || hasPinnedContent || hasWaitingCall),
   );
-  let callOverrides = $state(new Map<string, boolean>());
 
-  function toggleGroup(): void {
-    groupOverride = !groupOpen;
-    onToggle?.(groupOverride);
+  function setGroupOpen(open: boolean | undefined): void {
+    if (open === undefined || open === groupOpen) return;
+    groupOverride = open;
+    onToggle?.(open);
   }
 
   // A row starts open only for a failure or a denial; the reader's own toggle wins after that. A
@@ -498,9 +509,67 @@
     return callOverrides.get(key) ?? startsOpen;
   }
 
-  function toggleStep(key: string, startsOpen: boolean): void {
-    callOverrides = new Map(callOverrides).set(key, !isStepOpen(key, startsOpen));
+  function setStepOpen(key: string, open: boolean): void {
+    callOverrides = new Map(callOverrides).set(key, open);
   }
+
+  function toggleStep(key: string, startsOpen: boolean): void {
+    setStepOpen(key, !isStepOpen(key, startsOpen));
+  }
+
+  /** A `<details>` for one row, which a page with no script opens (COR-3685). */
+  function stepDisclosure(key: () => string, startsOpen: () => boolean) {
+    return nativeDisclosure({
+      open: () => isStepOpen(key(), startsOpen()),
+      onBrowserToggle: (open) => setStepOpen(key(), open),
+    });
+  }
+
+  /** A `<summary>` press: the state drives the element, so the browser's own toggle never runs. */
+  function pressStep(event: MouseEvent, key: string, startsOpen: boolean): void {
+    event.preventDefault();
+    toggleStep(key, startsOpen);
+  }
+
+  /** Whether a row's details are drawn: a closed row draws nothing in the browser until it opens. */
+  const drawsDetails = mountedDisclosureContent(
+    untrack(() => rows).flatMap((row) => [row.detailsId, `${row.detailsId}-repeated`]),
+  );
+
+  // A `<details>` opened before this script ran says so only once its attachment reads it. Until
+  // then the state may be stale: `hidden` written from it would collapse what is on screen, and the
+  // browser would move the transcript to make up the height.
+  let stateRead = $state(false);
+  $effect(() => {
+    stateRead = true;
+  });
+  const hiddenWhenClosed = (open: boolean): true | undefined =>
+    stateRead ? hydratedHiddenAttribute(open) : undefined;
+
+  // A call that fails into an inspector changes its row from a `<summary>` to a `<button>`, a new
+  // element: the focus that was on the row goes to it. Read before the rows are drawn again.
+  let timeline = $state<HTMLElement>();
+  let focusedRow: HTMLElement | null = null;
+  $effect.pre(() => {
+    void rows.map((row) => row.inspects);
+    focusedRow =
+      untrack(() => timeline)?.querySelector<HTMLElement>('[data-cinder-tool-call-row]:focus') ??
+      null;
+  });
+  // Once the rows are drawn, and before the chat rescues a lost focus onto its transcript. Only a
+  // lost focus is taken back: the page may have put it somewhere else.
+  $effect(() => {
+    void rows.map((row) => row.inspects);
+    const lost = focusedRow;
+    focusedRow = null;
+    if (lost === null || lost.isConnected) return;
+    const focused = document.activeElement;
+    if (focused !== null && focused !== document.body && focused !== lost) return;
+    const drawn = timeline?.querySelectorAll<HTMLElement>('[data-cinder-tool-call-row]') ?? [];
+    [...drawn]
+      .find((row) => row.dataset['cinderToolCallRow'] === lost.dataset['cinderToolCallRow'])
+      ?.focus({ preventScroll: true });
+  });
 
   function isStructured(value: unknown): boolean {
     return value === null || typeof value === 'object';
@@ -677,9 +746,10 @@
     {const rowBadged = $derived(
       restrained && waitingStatuses.has(summary.problemStatuses[problemIndex]!),
     )}
-    {#if !(rowBadged && groupOpen)}
+    {#if drawsWhenFolded(rowBadged && groupOpen)}
       <span
         class="chat-tool-call-summary-segment"
+        data-folded-only={rowBadged || undefined}
         data-problem
         data-tone={rowBadged
           ? 'muted'
@@ -710,6 +780,7 @@
 {/snippet}
 
 <section
+  bind:this={timeline}
   id={`${instanceId}-tool-call-timeline`}
   data-message-id={navigationMessageId}
   class="chat-tool-call-timeline chat-navigation-row"
@@ -723,92 +794,179 @@
   tabindex="-1"
 >
   <span class="cinder-sr-only" aria-live="polite" aria-atomic="true">{announcerText}</span>
-  <h3 id={headingId} class="chat-tool-call-heading">
-    <DisclosureTrigger
-      class="chat-tool-call-toggle"
-      open={groupOpen}
-      controls={listId}
-      onclick={toggleGroup}
-    >
-      <!-- The compact summary keeps its text-height box. This child owns the larger coarse-pointer
-           hit area: generated content outside a button's border is not consistently hit-tested by
-           browsers, while an overflowing descendant is. -->
-      <span class="chat-tool-call-hit-target" aria-hidden="true"></span>
-      <span class="chat-tool-call-summary">
-        {#if runningRow?.presentation}
-          <!-- The step under way (R1): a spinner, its present-tense title ending in an ellipsis,
+  <DisclosureTrigger
+    class="chat-tool-call-toggle"
+    bind:open={() => groupOpen, setGroupOpen}
+    heading={{ level: 3, id: headingId, class: 'chat-tool-call-heading' }}
+  >
+    <!-- The compact summary keeps its text-height box. This child owns the larger coarse-pointer
+         hit area: generated content outside a control's border is not consistently hit-tested by
+         browsers, while an overflowing descendant is. -->
+    <span class="chat-tool-call-hit-target" aria-hidden="true"></span>
+    <span class="chat-tool-call-summary">
+      {#if runningRow?.presentation}
+        <!-- The step under way (R1): a spinner, its present-tense title ending in an ellipsis,
                where it falls among the steps so far, and how long it has run. -->
-          {#if runningLive}
-            <span class="chat-tool-call-spinner" aria-hidden="true">
-              <Spinner size="sm" variant="arc" label="" />
-            </span>
-          {:else if runningRow.icon}
-            {@render runningRow.icon()}
-          {/if}
-          {#if restrained}
-            <!-- A restrained header keeps its one form while a step runs: the count, what did not
+        {#if runningLive}
+          <span class="chat-tool-call-spinner" aria-hidden="true">
+            <Spinner size="sm" variant="arc" label="" />
+          </span>
+        {:else if runningRow.icon}
+          {@render runningRow.icon()}
+        {/if}
+        {#if restrained}
+          <!-- A restrained header keeps its one form while a step runs: the count, what did not
                  work, then the time, which is the running step's own. -->
-            <span class="chat-tool-call-summary-count">{countText}</span>
-            {@render outcomes()}
-          {/if}
-          <!-- Open, the row says what is running: a restrained header never says the same sentence
-               twice. -->
-          {#if !(restrained && groupOpen)}
-            <span class="chat-tool-call-running" dir="auto"
-              >{runningLive ? runningStepTitle(runningRow.prose ?? '') : runningRow.prose}</span
-            >
-          {/if}
-          <!-- One step has no position to give: the count would only be said again. -->
-          {#if runningLive && pairs.length > 1}
-            <span class="chat-tool-call-summary-segment" data-step-position
-              >{words.stepPosition(runningPosition, pairs.length)}</span
-            >
-          {/if}
-          {#if runningElapsed !== undefined && !(groupOpen && runningRow.inlineDuration)}
-            <span class="chat-tool-call-summary-duration" data-elapsed
-              >{formatToolCallElapsed(runningElapsed)}</span
-            >
-          {/if}
-        {:else}
-          <!-- Counts, status and duration are separate facts. The flex gap supplies their reading
-               space without punctuation that makes the status look like part of the count. -->
           <span class="chat-tool-call-summary-count">{countText}</span>
           {@render outcomes()}
-          {#if summary.description && showDescription && !(restrained && groupOpen && failedCount === 0)}
-            <span class="chat-tool-call-summary-description" dir="auto">{summary.description}</span>
-          {/if}
-          {#if restrained && !groupOpen && foldedResult}
-            <span class="chat-tool-call-summary-result" dir="auto">→ {foldedResult}</span>
-          {/if}
-          <!-- The tool name is run machinery: the collapsed summary shows it only as the repeated
-               rollup's identity ("lookup_order ×20"); the expanded row keeps the name. -->
-          {#if rollupLine && !groupOpen}
-            <code class="chat-tool-call-summary-tools">{summary.tools}</code>
-          {/if}
-          {#if restrained && !groupOpen && foldedStatus}
-            <Badge variant="neutral" size="sm">{foldedStatus}</Badge>
-          {/if}
-          {#if summaryDuration && !(groupOpen && (rollupLine || (timedRows.length === 1 && timedRows[0]?.inlineDuration)))}
-            <span class="chat-tool-call-summary-duration"
-              >{whollyRepeatedSummary ? repeatedSummaryDuration : summaryDuration}</span
-            >
-          {/if}
         {/if}
-      </span>
-    </DisclosureTrigger>
-  </h3>
-  <!-- Cinder's Timeline draws the list and its items; each row draws its own status mark inside its
-       button, so every entry is plain (no marker column, no connector). -->
-  <Timeline
-    id={listId}
-    class="chat-tool-call-list"
-    variant="rows"
-    entries={timelineEntries}
-    aria-label={callsLabel}
-    hidden={!groupOpen}
-    children={entryContent}
-  />
+        <!-- Open, the row says what is running: a restrained header never says the same sentence
+               twice. -->
+        {#if drawsWhenFolded(restrained && groupOpen)}
+          <span class="chat-tool-call-running" data-folded-only={restrained || undefined} dir="auto"
+            >{runningLive ? runningStepTitle(runningRow.prose ?? '') : runningRow.prose}</span
+          >
+        {/if}
+        <!-- One step has no position to give: the count would only be said again. -->
+        {#if runningLive && pairs.length > 1}
+          <span class="chat-tool-call-summary-segment" data-step-position
+            >{words.stepPosition(runningPosition, pairs.length)}</span
+          >
+        {/if}
+        {#if runningElapsed !== undefined && drawsWhenFolded(groupOpen && runningRow.inlineDuration)}
+          <span
+            class="chat-tool-call-summary-duration"
+            data-folded-only={runningRow.inlineDuration || undefined}
+            data-elapsed>{formatToolCallElapsed(runningElapsed)}</span
+          >
+        {/if}
+      {:else}
+        <!-- Counts, status and duration are separate facts. The flex gap supplies their reading
+               space without punctuation that makes the status look like part of the count. -->
+        <span class="chat-tool-call-summary-count">{countText}</span>
+        {@render outcomes()}
+        {const descriptionFolds = $derived(restrained && failedCount === 0)}
+        {#if summary.description && showDescription && drawsWhenFolded(descriptionFolds && groupOpen)}
+          <span
+            class="chat-tool-call-summary-description"
+            data-folded-only={descriptionFolds || undefined}
+            dir="auto">{summary.description}</span
+          >
+        {/if}
+        {#if restrained && drawsWhenFolded(groupOpen) && foldedResult}
+          <span class="chat-tool-call-summary-result" data-folded-only dir="auto"
+            >→ {foldedResult}</span
+          >
+        {/if}
+        <!-- The tool name is run machinery: the collapsed summary shows it only as the repeated
+               rollup's identity ("lookup_order ×20"); the expanded row keeps the name. -->
+        {#if rollupLine && drawsWhenFolded(groupOpen)}
+          <code class="chat-tool-call-summary-tools" data-folded-only>{summary.tools}</code>
+        {/if}
+        {#if restrained && drawsWhenFolded(groupOpen) && foldedStatus}
+          <Badge variant="neutral" size="sm" data-folded-only>{foldedStatus}</Badge>
+        {/if}
+        {const durationFolds = $derived(
+          rollupLine || (timedRows.length === 1 && Boolean(timedRows[0]?.inlineDuration)),
+        )}
+        {#if summaryDuration && drawsWhenFolded(durationFolds && groupOpen)}
+          <span
+            class="chat-tool-call-summary-duration"
+            data-folded-only={durationFolds || undefined}
+            >{whollyRepeatedSummary ? repeatedSummaryDuration : summaryDuration}</span
+          >
+        {/if}
+      {/if}
+    </span>
+    {#snippet region()}
+      <!-- Cinder's Timeline draws the list and its items; each row draws its own status mark inside
+           its own control, so every entry is plain (no marker column, no connector). -->
+      <Timeline
+        id={listId}
+        class="chat-tool-call-list"
+        variant="rows"
+        entries={timelineEntries}
+        aria-label={callsLabel}
+        hidden={hiddenWhenClosed(groupOpen)}
+        children={entryContent}
+      />
+    {/snippet}
+  </DisclosureTrigger>
 </section>
+
+<!-- A step row's face: the same words in a `<summary>` and in an inspector's button. -->
+{#snippet rowFace(row: TimelineRow)}
+  {#snippet stepText()}
+    {#if row.presentation}
+      <!-- The sentence names the tool for a person: its connector slug is run
+           machinery, kept for the title and the accessible name only. -->
+      <span class="chat-tool-call-label">{row.prose}</span>
+      <!-- A restrained timeline names the tool once, in the sentence: the connector's
+           own name stays in the row's text for a search, never drawn and never read,
+           so the row's accessible name is the human sentence alone. -->
+      <code
+        class={['chat-tool-call-name', { 'cinder-sr-only': restrained }]}
+        aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
+      >
+    {:else}
+      <!-- No sentence from the host: the page words one for a step still to run, waiting
+           or denied, so the glyph shares its line; the tool stays in code. -->
+      {#if row.title}<span class="chat-tool-call-label">{row.title}</span>{/if}
+      <!-- A title that names the tool says it once: the id stays in the row's text for a
+           search, never drawn and never read, as a restrained timeline's does. -->
+      <code
+        class={['chat-tool-call-name', { 'cinder-sr-only': row.title !== undefined }]}
+        aria-hidden={row.title !== undefined ? 'true' : undefined}>{row.pair.call.name}</code
+      >
+      {#if row.keyArgument}
+        <!-- One line that ends in an ellipsis, so it never runs under the status beside
+             it and never leaves a stray piece of a word on a line of its own. -->
+        <span class="chat-tool-call-argument">{row.keyArgument}</span>
+      {/if}
+    {/if}
+    <span class="chat-tool-call-result">
+      {#if row.resultLine && row.resultHref === undefined && (row.status !== 'failed' || row.inlineOutput)}
+        {`→ ${row.resultLine}`}
+      {/if}
+    </span>
+  {/snippet}
+  {@render statusIcon(row.status, row.active)}
+  {#if restrained}
+    <span class="chat-tool-call-words">{@render stepText()}</span>
+  {:else}
+    {@render stepText()}
+  {/if}
+  <!-- A row worded in the present tense says the step is under way, spinner or not:
+       a "Pending" badge beside it would say the opposite. -->
+  {#if row.status !== 'succeeded' && row.status !== 'failed' && !(row.status === 'pending' && row.presentation?.tense === 'present')}
+    <span class="chat-tool-call-status"
+      >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
+          >{row.statusLabel ?? words.toolStatus(row.status)}</Badge
+        >{:else}{words.toolStatus(row.status)}{/if}</span
+    >
+  {/if}
+  <!-- The only timed step of an open group: the header says its time, the row does not.
+       A step still waiting has run for no time to say. -->
+  {#if row.inlineDuration && runningRow === row && runningElapsed !== undefined}
+    <span class="chat-tool-call-duration" data-elapsed>{formatToolCallElapsed(runningElapsed)}</span
+    >
+  {:else if isShownDuration(row.duration) && (row.inlineDuration || row.key !== rowTimedByHeader) && !(restrained && waitingStatuses.has(row.status))}
+    <span class="chat-tool-call-duration">{writeDuration(row.duration)}</span>
+  {/if}
+{/snippet}
+
+{#snippet stepOutput(row: TimelineRow)}
+  {#if row.inlineOutput && toolCallHost?.panel !== undefined}
+    {@render toolCallHost.panel(row.pair)}
+  {:else}
+    <!-- A call the host opens in a panel shows its input there: the row keeps only
+         what went wrong, so the input is not drawn twice. -->
+    {#if !row.inspects}
+      {@render payload(words.input, row.pair.call.arguments)}
+    {/if}
+    {@render output(row.pair, row.status)}
+  {/if}
+{/snippet}
 
 {#snippet entryContent(timelineEntry: TimelineEntry)}
   <!-- Looked up as a list of none or one, which an each block reads in step with the entries. -->
@@ -870,94 +1028,54 @@
             {/if}
           </div>
         {:else}
-          <button
-            type="button"
-            class="chat-tool-call-row"
-            aria-expanded={row.inspects ? undefined : open}
-            aria-controls={row.inspects ? undefined : row.detailsId}
-            aria-pressed={row.inspects ? toolCallHost?.inspectedId === row.pair.call.id : undefined}
-            data-cinder-tool-call-row={row.pair.call.id}
-            data-inline-duration={row.inlineDuration || undefined}
-            onclick={() =>
-              row.inspects
-                ? toolCallHost?.onInspect?.(row.pair.call.id)
-                : toggleStep(row.key, startsOpen)}
-          >
-            {#snippet stepText()}
-              {#if row.presentation}
-                <!-- The sentence names the tool for a person: its connector slug is run
-                     machinery, kept for the title and the accessible name only. -->
-                <span class="chat-tool-call-label">{row.prose}</span>
-                <!-- A restrained timeline names the tool once, in the sentence: the connector's
-                     own name stays in the row's text for a search, never drawn and never read,
-                     so the row's accessible name is the human sentence alone. -->
-                <code
-                  class={['chat-tool-call-name', { 'cinder-sr-only': restrained }]}
-                  aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
-                >
-              {:else}
-                <!-- No sentence from the host: the page words one for a step still to run, waiting
-                     or denied, so the glyph shares its line; the tool stays in code. -->
-                {#if row.title}<span class="chat-tool-call-label">{row.title}</span>{/if}
-                <!-- A title that names the tool says it once: the id stays in the row's text for a
-                     search, never drawn and never read, as a restrained timeline's does. -->
-                <code
-                  class={['chat-tool-call-name', { 'cinder-sr-only': row.title !== undefined }]}
-                  aria-hidden={row.title !== undefined ? 'true' : undefined}
-                  >{row.pair.call.name}</code
-                >
-                {#if row.keyArgument}
-                  <!-- One line that ends in an ellipsis, so it never runs under the status beside
-                       it and never leaves a stray piece of a word on a line of its own. -->
-                  <span class="chat-tool-call-argument">{row.keyArgument}</span>
-                {/if}
-              {/if}
-              <span class="chat-tool-call-result">
-                {#if row.resultLine && row.resultHref === undefined && (row.status !== 'failed' || row.inlineOutput)}
-                  {`→ ${row.resultLine}`}
-                {/if}
-              </span>
-            {/snippet}
-            {@render statusIcon(row.status, row.active)}
-            {#if restrained}
-              <span class="chat-tool-call-words">{@render stepText()}</span>
-            {:else}
-              {@render stepText()}
-            {/if}
-            <!-- A row worded in the present tense says the step is under way, spinner or not:
-                 a "Pending" badge beside it would say the opposite. -->
-            {#if row.status !== 'succeeded' && row.status !== 'failed' && !(row.status === 'pending' && row.presentation?.tense === 'present')}
-              <span class="chat-tool-call-status"
-                >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
-                    >{row.statusLabel ?? words.toolStatus(row.status)}</Badge
-                  >{:else}{words.toolStatus(row.status)}{/if}</span
+          {#if row.inspects}
+            <!-- The panel it opens needs a script, so it stays a button. -->
+            <button
+              type="button"
+              class="chat-tool-call-row"
+              aria-pressed={toolCallHost?.inspectedId === row.pair.call.id}
+              data-cinder-tool-call-row={row.pair.call.id}
+              data-inline-duration={row.inlineDuration || undefined}
+              onclick={() => toolCallHost?.onInspect?.(row.pair.call.id)}
+            >
+              {@render rowFace(row)}
+            </button>
+            <div id={row.detailsId} class="chat-tool-call-details" hidden={!open}>
+              {#if open}{@render stepOutput(row)}{/if}
+            </div>
+          {:else}
+            <!-- One attachment for the element's life: with a spread beside it, an inline call
+                 would be attached again at every change of `open`. -->
+            {const disclosure = stepDisclosure(
+              () => row.key,
+              () => startsOpen,
+            )}
+            <details
+              class="chat-tool-call-fold"
+              {...servedDisclosureAttributes(open)}
+              {@attach disclosure}
+            >
+              <summary
+                class="chat-tool-call-row"
+                aria-controls={row.detailsId}
+                data-cinder-tool-call-row={row.pair.call.id}
+                data-inline-duration={row.inlineDuration || undefined}
+                onclickcapture={(event) => pressStep(event, row.key, startsOpen)}
               >
-            {/if}
-            <!-- The only timed step of an open group: the header says its time, the row does not.
-                 A step still waiting has run for no time to say. -->
-            {#if row.inlineDuration && runningRow === row && runningElapsed !== undefined}
-              <span class="chat-tool-call-duration" data-elapsed
-                >{formatToolCallElapsed(runningElapsed)}</span
+                {@render rowFace(row)}
+              </summary>
+              <div
+                id={row.detailsId}
+                class="chat-tool-call-details"
+                hidden={hiddenWhenClosed(open)}
               >
-            {:else if isShownDuration(row.duration) && (row.inlineDuration || row.key !== rowTimedByHeader) && !(restrained && waitingStatuses.has(row.status))}
-              <span class="chat-tool-call-duration">{writeDuration(row.duration)}</span>
-            {/if}
-          </button>
-          <div id={row.detailsId} class="chat-tool-call-details" hidden={!open}>
-            {#if open && row.inlineOutput && toolCallHost?.panel !== undefined}
-              {@render toolCallHost.panel(row.pair)}
-            {:else if open}
-              <!-- A call the host opens in a panel shows its input there: the row keeps only
-                   what went wrong, so the input is not drawn twice. -->
-              {#if !row.inspects}
-                {@render payload(words.input, row.pair.call.arguments)}
-              {/if}
-              {@render output(row.pair, row.status)}
-            {/if}
-          </div>
+                {#if drawsDetails(row.detailsId, open)}{@render stepOutput(row)}{/if}
+              </div>
+            </details>
+          {/if}
           {#if row.resultHref !== undefined}
             <!-- A call whose answer is a page: the row's own line leads there. It sits beside the
-                 row's button, since a link cannot be inside one. -->
+                 row's own control, since a link cannot be inside one. -->
             <a class="chat-tool-call-result-link" href={row.resultHref} dir="auto"
               >{row.resultLine ?? row.resultHref}</a
             >
@@ -971,35 +1089,47 @@
         {const key = $derived(stepKey(step))}
         {const open = $derived(isStepOpen(key, false))}
         {const total = $derived(totalToolCallDuration(step.rows.map((row) => row.duration)))}
-        <button
-          type="button"
-          class="chat-tool-call-row"
-          aria-expanded={open}
-          aria-controls={`${first.detailsId}-repeated`}
-          onclick={() => toggleStep(key, false)}
+        {const disclosure = stepDisclosure(
+          () => key,
+          () => false,
+        )}
+        <details
+          class="chat-tool-call-fold"
+          {...servedDisclosureAttributes(open)}
+          {@attach disclosure}
         >
-          {@render statusIcon('succeeded', false)}
-          {#if first.prose}<span class="chat-tool-call-label">{first.prose}</span>{/if}
-          <code class="chat-tool-call-name">{first.pair.call.name} ×{step.rows.length}</code>
-          <span class="chat-tool-call-result"></span>
-          {#if total !== undefined}
-            <span class="chat-tool-call-duration">{formatRepeatedToolCallDuration(total)}</span>
-          {/if}
-        </button>
-        <div id={`${first.detailsId}-repeated`} class="chat-tool-call-details" hidden={!open}>
-          {#if open}
-            {#each step.rows as member, memberIndex (member.key)}
-              <div class="chat-tool-call-repeated-call">
-                <span class="chat-tool-call-repeated-heading">
-                  {memberIndex + 1} of {step.rows.length}{#if member.keyArgument}
-                    {' '}{member.keyArgument}{/if}
-                </span>
-                {@render payload(words.input, member.pair.call.arguments)}
-                {@render output(member.pair, member.status)}
-              </div>
-            {/each}
-          {/if}
-        </div>
+          <summary
+            class="chat-tool-call-row"
+            aria-controls={`${first.detailsId}-repeated`}
+            onclickcapture={(event) => pressStep(event, key, false)}
+          >
+            {@render statusIcon('succeeded', false)}
+            {#if first.prose}<span class="chat-tool-call-label">{first.prose}</span>{/if}
+            <code class="chat-tool-call-name">{first.pair.call.name} ×{step.rows.length}</code>
+            <span class="chat-tool-call-result"></span>
+            {#if total !== undefined}
+              <span class="chat-tool-call-duration">{formatRepeatedToolCallDuration(total)}</span>
+            {/if}
+          </summary>
+          <div
+            id={`${first.detailsId}-repeated`}
+            class="chat-tool-call-details"
+            hidden={hiddenWhenClosed(open)}
+          >
+            {#if drawsDetails(`${first.detailsId}-repeated`, open)}
+              {#each step.rows as member, memberIndex (member.key)}
+                <div class="chat-tool-call-repeated-call">
+                  <span class="chat-tool-call-repeated-heading">
+                    {memberIndex + 1} of {step.rows.length}{#if member.keyArgument}
+                      {' '}{member.keyArgument}{/if}
+                  </span>
+                  {@render payload(words.input, member.pair.call.arguments)}
+                  {@render output(member.pair, member.status)}
+                </div>
+              {/each}
+            {/if}
+          </div>
+        </details>
       {/if}
     {/if}
   {/each}
@@ -1044,14 +1174,9 @@
     }
   }
 
-  .chat-tool-call-heading {
-    margin: 0;
-    font: inherit;
-  }
-
-  /* The summary's real child hit target is positioned from its button. Keep that containing block
+  /* The summary's real child hit target is positioned from the summary. Keep that containing block
      scoped to the header: without it every collapsed timeline targets the message wrapper instead. */
-  .chat-tool-call-heading > :global(.chat-tool-call-toggle) {
+  .chat-tool-call-timeline :global(summary.chat-tool-call-toggle) {
     display: flex;
     position: relative;
     z-index: 1;
@@ -1062,7 +1187,8 @@
     align-items: center;
   }
 
-  .chat-tool-call-heading > :global(.chat-tool-call-toggle .cinder-disclosure-trigger__chevron) {
+  .chat-tool-call-timeline
+    :global(summary.chat-tool-call-toggle .cinder-disclosure-trigger__chevron) {
     margin-block-start: 0;
   }
 
@@ -1089,6 +1215,44 @@
     cursor: pointer;
   }
 
+  /* A row that opens is a `<summary>`, drawn as the button it was: no marker, no selection on a
+     double press. Its `<details>` adds no box of its own, as `DisclosureTrigger`'s adds none; a
+     browser without `::details-content` keeps the box, which holds the two in the same order. */
+  summary.chat-tool-call-row {
+    list-style: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  summary.chat-tool-call-row::-webkit-details-marker {
+    display: none;
+  }
+
+  /* A `<summary>` is painted as a link in forced colors; these read as buttons do. Chromium paints
+     each part with a color of its own as a link too, so each part takes the summary's. An icon
+     keeps its own color in forced colors, in a button and here alike. */
+  @media (forced-colors: active) {
+    summary.chat-tool-call-row {
+      color: ButtonText;
+    }
+
+    summary.chat-tool-call-row :global(*:not(svg, svg *)),
+    .chat-tool-call-timeline :global(summary.chat-tool-call-toggle *:not(svg, svg *)) {
+      color: inherit !important;
+    }
+  }
+
+  @supports selector(::details-content) {
+    .chat-tool-call-fold {
+      display: contents;
+    }
+
+    /* A closed row's details take no room in the list. */
+    .chat-tool-call-fold:not([open])::details-content {
+      position: absolute;
+    }
+  }
+
   .chat-tool-call-row:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
@@ -1106,7 +1270,7 @@
   @media (any-pointer: coarse) {
     /* The summary paints at its text height; its explicit child owns the 44px reachable region.
        A shared minimum height here would add a blank line before the answer. */
-    .chat-tool-call-heading > :global(.chat-tool-call-toggle) {
+    .chat-tool-call-timeline :global(summary.chat-tool-call-toggle) {
       min-block-size: auto;
     }
 
@@ -1241,6 +1405,11 @@
 
   /* Short repeated-work metadata stays intrinsic, while an unusually long connector identifier
    * can yield and ellipsize instead of forcing the summary beyond its container. */
+  /* Only the server draws these in an open run, so a run closed with no script still says them. */
+  .chat-tool-call-timeline :global(details[open] > summary [data-folded-only]) {
+    display: none;
+  }
+
   .chat-tool-call-summary-tools {
     flex: 1 1 0;
     margin-inline-start: var(--cinder-space-1);
