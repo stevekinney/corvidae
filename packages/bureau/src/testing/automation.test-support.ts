@@ -150,7 +150,7 @@ function keysOf(operations: unknown): readonly string[] {
     : [];
 }
 
-export function tampered(target: Storage): TamperedStorage {
+function tampered(target: Storage): TamperedStorage {
   const view: TamperedStorage = {
     refuses: undefined,
     holds: undefined,
