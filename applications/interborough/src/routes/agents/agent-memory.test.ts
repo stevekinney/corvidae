@@ -1807,11 +1807,16 @@ describe('adding a memory', () => {
     return { served, view, dialog, field, submit };
   }
 
-  test('names the agent in the dialog, hints how it is saved, and offers Fact and How-to with Fact chosen', async () => {
-    const { dialog, submit } = await formWith(() => ({ outcome: 'added', memory: ADDED }), '');
+  test('names the agent in the dialog, marks its field required, and offers Fact and How-to with Fact chosen', async () => {
+    const { dialog, field, submit } = await formWith(
+      () => ({ outcome: 'added', memory: ADDED }),
+      '',
+    );
 
     expect(textOf(dialog)).toContain(MEMORY_COPY.add.dialog.description(AGENT_NAME));
-    expect(textOf(dialog)).toContain(MEMORY_COPY.add.dialog.hint);
+    expect(field.required).toBe(true);
+    // The field says what is missing, so the browser's own bubble must not stop the submit first.
+    expect(submit.form?.noValidate).toBe(true);
     expect(
       within(dialog).getByRole<HTMLInputElement>('radio', {
         name: MEMORY_COPY.add.dialog.kind.fact,
@@ -2323,16 +2328,12 @@ describe('sharing a memory', () => {
     expect(dialog.textContent).toContain(
       MEMORY_COPY.govern.share.dialog.description(AISLE.content),
     );
-    const submit = within(dialog).getByRole('button', {
-      name: MEMORY_COPY.govern.share.dialog.submit,
-    });
-    // Nothing is sent for no one.
-    expect(submit.hasAttribute('disabled')).toBe(true);
-
     await fireEvent.input(within(dialog).getByLabelText(MEMORY_COPY.govern.share.dialog.label), {
       target: { value: ' owner-two ' },
     });
-    await fireEvent.click(submit);
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: MEMORY_COPY.govern.share.dialog.submit }),
+    );
 
     const title = await view.findByText(MEMORY_COPY.govern.share.outcome.granted.title);
     expect(title.hasAttribute('data-governance-outcome')).toBe(true);
@@ -2343,6 +2344,29 @@ describe('sharing a memory', () => {
       granteeOwnerId: 'owner-two',
     });
   });
+
+  for (const press of ['submit', 'revoke'] as const) {
+    test(`with no owner typed, ${MEMORY_COPY.govern.share.dialog[press]} sends nothing and says so at the field`, async () => {
+      const { served, dialog } = await shareDialog();
+      const field = within(dialog).getByLabelText<HTMLInputElement>(
+        MEMORY_COPY.govern.share.dialog.label,
+      );
+      const button = within(dialog).getByRole<HTMLButtonElement>('button', {
+        name: MEMORY_COPY.govern.share.dialog[press],
+      });
+      expect(field.required).toBe(true);
+      expect(field.form?.noValidate).toBe(true);
+      expect(button.disabled).toBe(false);
+
+      await fireEvent.click(button);
+
+      expect(await within(dialog).findByText(MEMORY_COPY.govern.share.dialog.empty)).not.toBeNull();
+      await waitFor(() => expect(field.getAttribute('aria-invalid')).toBe('true'));
+      await waitFor(() => expect(document.activeElement === field).toBe(true));
+      expect(served.callsTo('bureau.memory.share')).toEqual([]);
+      expect(served.callsTo('bureau.memory.share.revoke')).toEqual([]);
+    });
+  }
 
   test('stops sharing with an owner', async () => {
     const { served, view, dialog } = await shareDialog();
@@ -2537,21 +2561,64 @@ describe('quarantining a memory', () => {
     return { served, view, detail, dialog };
   }
 
-  test('names the memory, says what releasing it does, and needs a reason', async () => {
+  test('names the memory and says that releasing it does not bring back what was derived from it', async () => {
     const { served, dialog } = await quarantineDialog();
 
     expect(dialog.textContent).toContain(AISLE.content.slice(0, 20));
     expect(dialog.textContent).not.toContain('cannot be undone');
-    expect(dialog.textContent).toContain('It stays stored, and you can forget it.');
-    expect(dialog.textContent).toContain(
-      'Release brings this memory back, not ones derived from it, if it passes the checks a new memory passes.',
-    );
-    const confirm = within(dialog).getByRole('button', {
-      name: MEMORY_COPY.govern.quarantine.dialog.confirm,
-    });
-    expect(confirm.hasAttribute('disabled')).toBe(true);
+    expect(dialog.textContent).toContain('anything derived from it stays out of use');
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(served.callsTo('bureau.memory.quarantine')).toEqual([]);
+  });
+
+  test('sends nothing with no reason written, and says what to write at the field', async () => {
+    const { served, dialog } = await quarantineDialog();
+    const field = within(dialog).getByLabelText<HTMLTextAreaElement>(
+      MEMORY_COPY.govern.quarantine.dialog.reasonLabel,
+    );
+    const confirm = within(dialog).getByRole<HTMLButtonElement>('button', {
+      name: MEMORY_COPY.govern.quarantine.dialog.confirm,
+    });
+    expect(field.required).toBe(true);
+    expect(field.form?.noValidate).toBe(true);
+    expect(confirm.disabled).toBe(false);
+
+    await fireEvent.click(confirm);
+
+    expect(
+      await within(dialog).findByText(MEMORY_COPY.govern.quarantine.dialog.empty),
+    ).not.toBeNull();
+    await waitFor(() => expect(field.getAttribute('aria-invalid')).toBe('true'));
+    await waitFor(() => expect(document.activeElement === field).toBe(true));
+    expect(served.callsTo('bureau.memory.quarantine')).toEqual([]);
+
+    await fireEvent.input(field, { target: { value: 'It is wrong.' } });
+    await waitFor(() =>
+      expect(within(dialog).queryByText(MEMORY_COPY.govern.quarantine.dialog.empty)).toBeNull(),
+    );
+  });
+
+  test('keeps the reason typed for a memory when its dialog is closed and opened again', async () => {
+    const { view, detail, dialog } = await quarantineDialog();
+    await fireEvent.input(
+      within(dialog).getByLabelText(MEMORY_COPY.govern.quarantine.dialog.reasonLabel),
+      { target: { value: 'Half a reas' } },
+    );
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+
+    await fireEvent.click(
+      within(detail).getByRole('button', { name: MEMORY_COPY.govern.quarantine.action }),
+    );
+
+    const again = await view.findByRole('dialog', {
+      name: MEMORY_COPY.govern.quarantine.dialog.title,
+    });
+    expect(
+      within(again).getByLabelText<HTMLTextAreaElement>(
+        MEMORY_COPY.govern.quarantine.dialog.reasonLabel,
+      ).value,
+    ).toBe('Half a reas');
   });
 
   test('quarantines with the reason, closes the details, and says how many records were reached', async () => {

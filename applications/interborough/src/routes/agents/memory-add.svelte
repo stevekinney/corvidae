@@ -190,8 +190,9 @@
 </script>
 
 <Modal bind:open title={words.dialog.title}>
-  <form id={formId} class="ib-memory-add__form" onsubmit={submit}>
-    <p class="ib-memory-add__body">{words.dialog.description(agentName)}</p>
+  <!-- `novalidate`: the form says what is missing at the field itself, so the browser's own bubble never stops a submit. -->
+  <form id={formId} class="ib-memory-add__form" novalidate onsubmit={submit}>
+    <p>{words.dialog.description(agentName)}</p>
     {#if heldId !== undefined}
       <Alert variant="warning" data-add-held>
         <p class="ib-memory-add__title">{words.held.title}</p>
@@ -214,7 +215,7 @@
     <Textarea
       id="ib-memory-add"
       label={words.dialog.label(agentName)}
-      description={words.dialog.hint}
+      required
       error={missing ? words.dialog.empty(agentName) : ''}
       rows={6}
       bind:value={draft}
@@ -248,7 +249,7 @@
   .ib-memory-add__form {
     display: flex;
     flex-direction: column;
-    gap: var(--cinder-space-3);
+    gap: var(--cinder-space-4);
   }
 
   .ib-memory-add__title {

@@ -276,6 +276,8 @@ describe('excerpt', () => {
   test('collapses whitespace and cuts a long memory short', () => {
     expect(excerpt('  one\n two  ')).toBe('one two');
     expect(excerpt('x'.repeat(60))).toBe(`${'x'.repeat(48)}…`);
+    // A cut that lands after a space leaves none before the ellipsis.
+    expect(excerpt(`${'x'.repeat(47)} ${'y'.repeat(20)}`)).toBe(`${'x'.repeat(47)}…`);
   });
 });
 

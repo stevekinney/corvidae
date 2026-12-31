@@ -196,7 +196,7 @@ export function quarantineWhy(quarantine: Memory['quarantine']): string {
 /** A short excerpt of a memory, to name the actions of its row. */
 export function excerpt(content: string): string {
   const text = content.trim().replace(/\s+/g, ' ');
-  return text.length > 48 ? `${text.slice(0, 48)}…` : text;
+  return text.length > 48 ? `${text.slice(0, 48).trimEnd()}…` : text;
 }
 
 /** The kinds the list can be narrowed to. `all` shows every memory. */

@@ -102,6 +102,10 @@
   let quarantining = $state<Pick<Memory, 'id' | 'content'> | undefined>(undefined);
   let quarantineOpen = $state(false);
   let reason = $state('');
+  /** Whether the open dialog was submitted with its field empty, which says at the field what to write. */
+  let attempted = $state(false);
+  const GRANTEE_FIELD = 'ib-memory-grantee';
+  const REASON_FIELD = 'ib-memory-quarantine-reason';
 
   /** Says what a change came to; the ledger line is only true of a change that was made. */
   function done(
@@ -130,6 +134,7 @@
     }) => changeMemoryShare(agentId, change.id, change.owner, change.change),
     onSuccess: (result, change) => {
       shareOpen = false;
+      grantee = '';
       const outcome = words.share.outcome;
       const text =
         change.change === 'granted'
@@ -195,6 +200,7 @@
     }) => quarantineMemory(agentId, change.id, change.reason),
     onSuccess: (result, change) => {
       quarantineOpen = false;
+      reason = '';
       const outcome = result.changed
         ? words.quarantine.outcome.done
         : words.quarantine.outcome.already;
@@ -260,11 +266,15 @@
     exporting = exportation.isPending;
   });
 
-  /** Opens the question of who to share `memory` with. */
+  /**
+   * Opens the question of who to share `memory` with. An owner typed for the same memory before the
+   * dialog was closed is still there.
+   */
   export function askToShare(memory: Pick<Memory, 'id' | 'content'>): void {
     if (readOnly || busy()) return;
+    if (sharing?.id !== memory.id) grantee = '';
     sharing = memory;
-    grantee = '';
+    attempted = false;
     notice = undefined;
     shareOpen = true;
   }
@@ -276,11 +286,15 @@
     hold.mutate({ id, change });
   }
 
-  /** Opens the question of whether, and why, to quarantine `memory`. */
+  /**
+   * Opens the question of whether, and why, to quarantine `memory`. A reason typed for the same
+   * memory before the dialog was closed is still there.
+   */
   export function askToQuarantine(memory: Pick<Memory, 'id' | 'content'>): void {
     if (readOnly || busy()) return;
+    if (quarantining?.id !== memory.id) reason = '';
     quarantining = memory;
-    reason = '';
+    attempted = false;
     notice = undefined;
     quarantineOpen = true;
   }
@@ -316,16 +330,30 @@
     exportation.mutate(agentId);
   }
 
+  /** Says at an empty field what to write, and moves focus to it once the message is on the page. */
+  async function askForField(id: string): Promise<void> {
+    attempted = true;
+    await tick();
+    document.getElementById(id)?.focus();
+  }
+
   function submitShare(change: 'granted' | 'revoked'): void {
-    if (readOnly || sharing === undefined || share.isPending || grantee.trim() === '') return;
+    if (readOnly || sharing === undefined || share.isPending) return;
+    if (grantee.trim() === '') {
+      void askForField(GRANTEE_FIELD);
+      return;
+    }
     notice = undefined;
     share.mutate({ id: sharing.id, owner: grantee.trim(), change });
   }
 
   function confirmQuarantine(event: SubmitEvent): void {
     event.preventDefault();
-    if (readOnly || quarantining === undefined || quarantine.isPending || reason.trim() === '')
+    if (readOnly || quarantining === undefined || quarantine.isPending) return;
+    if (reason.trim() === '') {
+      void askForField(REASON_FIELD);
       return;
+    }
     notice = undefined;
     quarantine.mutate({
       id: quarantining.id,
@@ -376,22 +404,28 @@
   </Alert>
 {/snippet}
 
+<!-- `novalidate` on both forms: each says what is missing at its field itself, so the browser's own bubble never stops a submit. -->
 <Modal bind:open={shareOpen} title={words.share.dialog.title}>
   <form
     id={shareFormId}
     class="ib-memory-governance__form"
+    novalidate
     onsubmit={(event) => {
       event.preventDefault();
       submitShare('granted');
     }}
   >
-    <p class="ib-memory-governance__body">
-      {words.share.dialog.description(excerpt(sharing?.content ?? ''))}
-    </p>
+    <p>{words.share.dialog.description(excerpt(sharing?.content ?? ''))}</p>
     {#if notice?.kind === 'failed'}
       {@render refused(notice.fault)}
     {/if}
-    <Input id="ib-memory-grantee" label={words.share.dialog.label} bind:value={grantee} />
+    <Input
+      id={GRANTEE_FIELD}
+      label={words.share.dialog.label}
+      required
+      error={attempted && grantee.trim() === '' ? words.share.dialog.empty : ''}
+      bind:value={grantee}
+    />
   </form>
   {#snippet footer()}
     <Button variant="secondary" onclick={() => (shareOpen = false)}
@@ -400,29 +434,31 @@
     <Button
       data-changes
       variant="secondary"
-      disabled={share.isPending || grantee.trim() === ''}
+      disabled={share.isPending}
       onclick={() => submitShare('revoked')}>{words.share.dialog.revoke}</Button
     >
-    <Button
-      type="submit"
-      form={shareFormId}
-      variant="primary"
-      disabled={share.isPending || grantee.trim() === ''}>{words.share.dialog.submit}</Button
+    <Button type="submit" form={shareFormId} variant="primary" disabled={share.isPending}
+      >{words.share.dialog.submit}</Button
     >
   {/snippet}
 </Modal>
 
 <Modal bind:open={quarantineOpen} title={words.quarantine.dialog.title}>
-  <form id={quarantineFormId} class="ib-memory-governance__form" onsubmit={confirmQuarantine}>
-    <p class="ib-memory-governance__body">
-      {words.quarantine.dialog.description(excerpt(quarantining?.content ?? ''))}
-    </p>
+  <form
+    id={quarantineFormId}
+    class="ib-memory-governance__form"
+    novalidate
+    onsubmit={confirmQuarantine}
+  >
+    <p>{words.quarantine.dialog.description(excerpt(quarantining?.content ?? ''))}</p>
     {#if notice?.kind === 'failed'}
       {@render refused(notice.fault)}
     {/if}
     <Textarea
-      id="ib-memory-quarantine-reason"
+      id={REASON_FIELD}
       label={words.quarantine.dialog.reasonLabel}
+      required
+      error={attempted && reason.trim() === '' ? words.quarantine.dialog.empty : ''}
       rows={3}
       bind:value={reason}
     />
@@ -431,11 +467,7 @@
     <Button variant="secondary" onclick={() => (quarantineOpen = false)}
       >{words.quarantine.dialog.cancel}</Button
     >
-    <Button
-      type="submit"
-      form={quarantineFormId}
-      variant="danger"
-      disabled={quarantine.isPending || reason.trim() === ''}
+    <Button type="submit" form={quarantineFormId} variant="danger" disabled={quarantine.isPending}
       >{words.quarantine.dialog.confirm}</Button
     >
   {/snippet}
@@ -445,7 +477,7 @@
   .ib-memory-governance__form {
     display: flex;
     flex-direction: column;
-    gap: var(--cinder-space-3);
+    gap: var(--cinder-space-4);
   }
 
   .ib-memory-governance__title {
