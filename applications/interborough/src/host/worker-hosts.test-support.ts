@@ -14,8 +14,11 @@ import { announcement, itself, program } from './worker-presence.test-support.ts
 /** Longer than a Bureau's process lease, and than the lease of a task. */
 export const PAST_A_LEASE = 45_000;
 
-/** The host `open` starts, whose periodic work a test can start by the interval it runs at. */
-export async function withTicks<Opened extends World>(open: () => Promise<Opened>) {
+/**
+ * What `open` answers, and the periodic work begun meanwhile, which a test can start by the interval
+ * it runs at: all that of a host `open` starts, or what a host begins for a run `open` starts.
+ */
+export async function withTicks<Opened extends object>(open: () => Promise<Opened>) {
   const periodic: { every: number; run: () => void }[] = [];
   const schedule = globalThis.setInterval;
   const intervals = spyOn(globalThis, 'setInterval').mockImplementation(((
@@ -28,7 +31,7 @@ export async function withTicks<Opened extends World>(open: () => Promise<Opened
   }) as typeof setInterval);
   try {
     return Object.assign(await open(), {
-      /** Runs what this host does every `every` milliseconds. */
+      /** Runs what is done every `every` milliseconds. */
       tick: (every: number) => {
         for (const entry of periodic) if (entry.every === every) entry.run();
       },
@@ -37,6 +40,13 @@ export async function withTicks<Opened extends World>(open: () => Promise<Opened
     intervals.mockRestore();
   }
 }
+
+/** Starts the host again, whose periodic work the test then drives in place of the old one's. */
+export const again = (world: World, whileClosed?: () => Promise<void>): Promise<unknown> =>
+  withTicks(async () => {
+    await world.restart(undefined, whileClosed);
+    return world;
+  });
 
 export async function changeRow(
   storage: SharedStorage,
