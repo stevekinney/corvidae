@@ -110,7 +110,7 @@ export function startApprovalHost(options: ApprovalHostOptions): Promise<Host> {
     name: AGENT,
     description: 'Charges a card once a person approves.',
     generate: async ({ conversation }) => {
-      if (conversation.getMessages().at(-1)?.toolResult === undefined) {
+      if (!conversation.getMessages().some((message) => message.toolResult !== undefined)) {
         calls += 1;
         // A call of its own each time, as a provider makes: a step that runs again asks anew.
         const id = `call-${name}-${calls}`;

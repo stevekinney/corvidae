@@ -142,18 +142,29 @@ function runtimeAfterLeases() {
   return { ...runtime, clock: { now, nowISO: () => new Date(now()).toISOString() } };
 }
 
-/** The one task of a host, with the approvals it waits on. */
-async function readTask(host: Host) {
+/** What a host lists: its tasks' states and the approvals they wait on. */
+async function listed(host: Host) {
   const { tasks } = await host.bureau.tasks.list({
     principal: 'anonymous:local',
     engineRuns: false,
     limit: 10,
   });
   return {
-    count: tasks.length,
-    status: tasks[0]?.status,
+    tasks: tasks.map((task) => task.status),
     approvals: (await host.bureau.reviews.listPending()).map((review) => review.id),
   };
+}
+
+/** What a host lists once it has taken up the run it found: nothing of it is still going on. */
+async function settledList(host: Host) {
+  await waitUntil(
+    async () => {
+      const { tasks, approvals } = await listed(host);
+      return approvals.length > 0 || (tasks.length > 0 && !tasks.includes('working'));
+    },
+    { message: 'the host to take the run up' },
+  );
+  return listed(host);
 }
 
 async function approve(host: Host, id: string): Promise<void> {
@@ -165,8 +176,8 @@ async function approve(host: Host, id: string): Promise<void> {
   });
   await waitUntil(
     async () => {
-      const { status, approvals } = await readTask(host);
-      return status === 'completed' && approvals.length === 0;
+      const { tasks, approvals } = await listed(host);
+      return tasks.every((status) => status === 'completed') && approvals.length === 0;
     },
     { message: 'the approved run to complete' },
   );
@@ -199,15 +210,8 @@ for (const mode of MODES) {
               ...(ending === 'closes' ? {} : { runtime: runtimeAfterLeases() }),
             };
             const second = await start(next);
-            await waitUntil(
-              async () => {
-                const { status, approvals } = await readTask(second);
-                return approvals.length > 0 || (status !== undefined && status !== 'working');
-              },
-              { message: 'the next host to take the run up' },
-            );
-            const waiting = await readTask(second);
-            expect(waiting).toMatchObject({ count: 1, status: 'input-required' });
+            const waiting = await settledList(second);
+            expect(waiting.tasks).toEqual(['input-required']);
             // The step that asked is saved, or it ran again and asked under a call of its own.
             const call = stop.point === 'approval' ? /:call-(first|next)-1$/ : /:call-first-1$/;
             expect(waiting.approvals).toEqual([expect.stringMatching(call)]);
@@ -218,8 +222,9 @@ for (const mode of MODES) {
 
             // Nothing of the question is left for a third host to ask again.
             await close(second);
-            const third = await start(next);
-            expect(await readTask(third)).toMatchObject({ status: 'completed', approvals: [] });
+            const left = await settledList(await start(next));
+            expect(left.approvals).toEqual([]);
+            expect(new Set(left.tasks)).toEqual(new Set(['completed']));
             expect(charges).toEqual([kind]);
           });
         }
@@ -229,16 +234,16 @@ for (const mode of MODES) {
         const environment = await environmentOf(mode);
         const first = await start({ environment, name: 'first', goesOn: false });
         await requestCharge(first, kind);
-        await waitUntil(async () => (await readTask(first)).status === 'input-required', {
+        await waitUntil(async () => (await listed(first)).approvals.length === 1, {
           message: 'the task to wait on its approval',
         });
-        const { approvals } = await readTask(first);
-        expect(approvals).toHaveLength(1);
 
         await close(first);
 
-        const next = await start({ environment, name: 'next', goesOn: false });
-        expect(await readTask(next)).toMatchObject({ status: 'input-required', approvals });
+        // No write is held, so the close lands wherever the run has got to.
+        const next = await settledList(await start({ environment, name: 'next', goesOn: false }));
+        expect(next.tasks).toEqual(['input-required']);
+        expect(next.approvals).toHaveLength(1);
       });
     }
   });
