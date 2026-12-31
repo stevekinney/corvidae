@@ -1,8 +1,9 @@
 /**
  * What a page sends as it goes, which a route cannot stand in for: Chromium lets a request a route
  * holds go on when its tab closes, and a request made from `pagehide` reaches no route.
- * `holdCallsTo` keeps one call of an operation on its way on a small server here, and passes it to
- * the host unless the browser dropped it, as a request that never arrived is lost; `noteDeletes`
+ * `holdCallsTo` keeps one call of an operation, or one request to an address, on its way on a small
+ * server here, and passes it to the host unless the browser dropped it, as a request that never
+ * arrived is lost; `leaveBy` leaves the page each way that takes its document with it; `noteDeletes`
  * notes in the tab what was deleted.
  */
 import type { BrowserContext, Page } from '@playwright/test';
@@ -81,6 +82,41 @@ export async function noteDeletes(
     );
 }
 
+/** The ways of leaving a page that take its document, and every ordinary request of it, with them. */
+export const WAYS_TO_LEAVE = ['a link', 'a reload', 'a closed tab'] as const;
+export type WayToLeave = (typeof WAYS_TO_LEAVE)[number];
+
+/** Starts leaving `page` by `way`, as a person does: a page that asks first is asked, and may stay. */
+export async function startLeavingBy(page: Page, way: WayToLeave): Promise<void> {
+  switch (way) {
+    case 'a link':
+      await page.evaluate(() => {
+        const link = document.createElement('a');
+        link.href = 'about:blank';
+        link.textContent = 'Leave';
+        document.body.prepend(link);
+        // After this call has answered, so a page that asks first does not hold it.
+        setTimeout(() => link.click());
+      });
+      return;
+    case 'a reload':
+      await page.evaluate(() => void setTimeout(() => location.reload()));
+      return;
+    case 'a closed tab':
+      await page.close({ runBeforeUnload: true });
+  }
+}
+
+/** Leaves `page` by `way`, and waits until its document is gone. */
+export async function leaveBy(page: Page, way: WayToLeave): Promise<void> {
+  const gone =
+    way === 'a link'
+      ? page.waitForURL('about:blank')
+      : page.waitForEvent(way === 'a reload' ? 'load' : 'close');
+  await startLeavingBy(page, way);
+  await gone;
+}
+
 export type HeldCall = {
   /** Keeps the next call that reaches the server. */
   hold(): void;
@@ -88,14 +124,25 @@ export type HeldCall = {
   readonly arrived: Promise<void>;
   /** Passes the waiting call on, and says whether the browser was still there to send it. */
   release(): Promise<'passed on' | 'dropped'>;
+  /** The body of every call that has reached the server so far, in the order they came. */
+  readonly bodies: readonly string[];
   close(): Promise<void>;
 };
 
-/** Sends `context`'s calls to `operation` by way of a server that can keep one of them. */
-export async function holdCallsTo(context: BrowserContext, operation: string): Promise<HeldCall> {
+/**
+ * Sends `context`'s calls to `target` by way of a server that can keep one of them. The target is an
+ * operation's name (`bureau.memory.forget`), or, when it starts with a slash, the end of an address
+ * (`/unskip`). `origin` is the host the calls are for.
+ */
+export async function holdCallsTo(
+  context: BrowserContext,
+  target: string,
+  origin: string = E2E_BASE_URL,
+): Promise<HeldCall> {
   const arrived = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
   const settled = Promise.withResolvers<'passed on' | 'dropped'>();
+  const bodies: string[] = [];
   let holding = false;
   const holder = createServer(async (request, response) => {
     if (request.method === 'OPTIONS') {
@@ -104,6 +151,8 @@ export async function holdCallsTo(context: BrowserContext, operation: string): P
     }
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(chunk as Buffer);
+    const sent = Buffer.concat(chunks).toString('utf8');
+    bodies.push(sent);
     const kept = holding;
     holding = false;
     if (kept) {
@@ -118,10 +167,10 @@ export async function holdCallsTo(context: BrowserContext, operation: string): P
         return;
       }
     }
-    const answer = await fetch(`${E2E_BASE_URL}/jsonrpc`, {
+    const answer = await fetch(`${origin}${request.url ?? ''}`, {
       method: 'POST',
       headers: forwardedHeaders(request.headers),
-      body: Buffer.concat(chunks).toString('utf8'),
+      body: sent,
     });
     const body = await answer.text();
     if (kept) settled.resolve('passed on');
@@ -130,17 +179,20 @@ export async function holdCallsTo(context: BrowserContext, operation: string): P
   });
   const server = await listen(holder);
   await context.addInitScript(
-    ({ url, marker }) => {
+    ({ to, isAddress, wanted }) => {
       const send = window.fetch.bind(window);
       window.fetch = Object.assign(
         (input: RequestInfo | URL, init?: RequestInit) => {
-          const matches = typeof init?.body === 'string' && init.body.includes(marker);
-          return send(matches ? url : input, init);
+          const address = new URL(input instanceof Request ? input.url : input, location.href);
+          const matches = isAddress
+            ? address.pathname.endsWith(wanted)
+            : typeof init?.body === 'string' && init.body.includes(`"${wanted}"`);
+          return send(matches ? `${to}${address.pathname}` : input, init);
         },
         { preconnect: window.fetch.preconnect },
       );
     },
-    { url: `${server.url}/jsonrpc`, marker: `"${operation}"` },
+    { to: server.url, isAddress: target.startsWith('/'), wanted: target },
   );
   return {
     hold: () => {
@@ -151,6 +203,7 @@ export async function holdCallsTo(context: BrowserContext, operation: string): P
       released.resolve();
       return settled.promise;
     },
+    bodies,
     close: server.close,
   };
 }
