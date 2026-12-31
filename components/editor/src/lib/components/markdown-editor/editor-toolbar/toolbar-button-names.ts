@@ -14,6 +14,9 @@ export type MarkdownToolbarButton =
   | 'ordered-list'
   | 'blockquote';
 
+/** Names that replace the toolbar buttons' own. */
+export type ToolbarButtonLabels = Partial<Record<MarkdownToolbarButton, string>>;
+
 const NAMES: Record<MarkdownToolbarButton, true> = {
   undo: true,
   redo: true,
