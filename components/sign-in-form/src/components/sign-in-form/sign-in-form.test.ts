@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 
-import { quietFor, setupHappyDom } from '@lostgradient/testing';
+import { quietFor, setupHappyDom, waitUntil } from '@lostgradient/testing';
 
 import type {
   SignInAttempt,
@@ -302,8 +302,9 @@ describe('the code step (AC9, AC14)', () => {
   test('puts focus in the code field when the form moves to it', async () => {
     const { container, rerender } = render(SignInForm, { methods: ALL, attempt: START });
     await rerender({ attempt: CODE });
-    await quietFor(0);
-    expect(document.activeElement === container.querySelector('input[name="code"]')).toBe(true);
+    const field = container.querySelector('input[name="code"]');
+    expect(field?.localName).toBe('input');
+    await waitUntil(() => document.activeElement === field, { message: 'focus on the code field' });
   });
 });
 
