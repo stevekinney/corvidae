@@ -4,6 +4,7 @@
  * reconciliation (`reconcileTaskRecords`). Built by `constructBureau` and reached only through
  * `createBureau`. The order of its steps is a contract.
  */
+import { NEXT_RUN_DID_NOT_START_MESSAGE } from '../a2a-continuation';
 import type { AgentDefinitions } from '../agent-catalog';
 import {
   type AgentSession,
@@ -885,7 +886,8 @@ export function createDurableRecovery<D extends AgentDefinitions>(
                       ...session.metadata,
                       lastRunStatus: 'aborted',
                       lastFinishReason: 'aborted',
-                      lastError: `Run "${handle.id}" was prepared but never launched before its process stopped.`,
+                      // Read by callers. The recovery event names the run and why it was canceled.
+                      lastError: NEXT_RUN_DID_NOT_START_MESSAGE,
                     },
                   }
                 : undefined,

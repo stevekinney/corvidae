@@ -20,6 +20,7 @@ import {
   cleanups,
   COMPLETED,
   FAILED,
+  gate,
   heldTask,
   type Json,
   keptOf,
@@ -59,7 +60,7 @@ const DID_NOT_START = 'The agent did not start. You can send the message again.'
 
 /** What an engine or a store says of a launch, none of which a caller reads. */
 const INTERNAL =
-  /could not be reached|could not reach|Connection terminated|ECONNRE|STORAGE_UNAVAILABLE|deposed|lost ownership|Cannot launch workflow|no longer pending/i;
+  /could not be reached|could not reach|Connection terminated|ECONNRE|STORAGE_UNAVAILABLE|deposed|lost ownership|Cannot launch workflow|no longer pending|prepared but never launched/i;
 
 type Host = Pick<Served, 'bureau' | 'rpc' | 'world' | 'follow'>;
 
@@ -168,6 +169,12 @@ export function describeLostLaunch(
     expect(said[0]!.cause).toBeInstanceOf(Error);
     expect(said[0]!.message).toMatch(INTERNAL);
   }
+
+  /** Waits until the host has heard that its launch failed. */
+  const launchFailed = ({ log }: { readonly log: readonly BureauDiagnostic[] }): Promise<void> =>
+    waitUntil(() => log.some(({ scope }) => scope === 'run-launch'), {
+      message: 'the launch to fail',
+    });
 
   describe(`the launch of the run that goes on after an approval, on ${name}`, () => {
     /** A task held by its approval, and a stream that follows it. */
@@ -393,6 +400,7 @@ export function describeLostLaunch(
       expect(await stateOf(other, task.id)).toBe(WORKING);
       const stream = await task.first.follow('SubscribeToTask', { id: task.id });
       task.launch.release();
+      await launchFailed(task);
       await quietFor(100);
       expect(await stateOf(task.first, task.id)).toBe(WORKING);
       taking.release();
@@ -421,10 +429,12 @@ export function describeLostLaunch(
   describe(`the launch of the run a first message starts, on ${name}`, () => {
     async function sent(
       prepare: (host: Awaited<ReturnType<typeof firstHost>>) => Promise<unknown>,
+      answering: Promise<void> = Promise.resolve(),
     ) {
       let calls = 0;
       const host = await firstHost(async () => {
         calls += 1;
+        await answering;
         return { content: 'Hello back.', toolCalls: [] };
       });
       await prepare(host);
@@ -447,11 +457,12 @@ export function describeLostLaunch(
     async function cutOff(
       how: Loss,
       before?: (host: Awaited<ReturnType<typeof firstHost>>) => Promise<void>,
+      answering?: Promise<void>,
     ) {
       const task = await sent(async (host) => {
         await before?.(host);
         host.store.leave(launchesTheRun, how);
-      });
+      }, answering);
       await waitUntil(() => task.store.away(), { message: 'the store to go' });
       return task;
     }
@@ -533,6 +544,29 @@ export function describeLostLaunch(
       await endOf(other, task.id);
       await task.store.comeBack();
       await answered(task, [other, task.first]);
+    });
+
+    it('is canceled through the host that launched it while another host runs it', async () => {
+      const turn = gate();
+      const task = await cutOff('landed', undefined, turn.opened);
+      const other = await task.other();
+      await waitUntil(() => task.calls() === 1, { message: 'the other host to run it' });
+      await task.store.comeBack();
+      // The first host has nothing left of the run once a pass has looked at its launch.
+      await waitUntil(
+        async () => {
+          await maintain([task.first]);
+          return task.first.bureau.internals.diagnostics().runningRunCount === 0;
+        },
+        { message: 'the first host to leave the run to the other one' },
+      );
+      expect(await stateOf(task.first, task.id)).toBe(WORKING);
+      const answer = await task.first.rpc('CancelTask', { id: task.id });
+      expect(answer.result.status.state).toBe(CANCELED);
+      turn.open();
+      await maintain([other, task.first]);
+      for (const host of [task.first, other]) expect(await stateOf(host, task.id)).toBe(CANCELED);
+      expect(task.calls()).toBe(1);
     });
 
     it.each(['started', 'open'] as const)(

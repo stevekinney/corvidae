@@ -35,7 +35,7 @@ export const CONTINUATION_FAILED_MESSAGE = 'The agent could not continue this ta
 export const FIRST_RUN_DID_NOT_START_MESSAGE =
   'The agent did not start. You can send the message again.';
 
-/** What a run that goes on with a task, and never began, leaves in its own record. */
+/** What a run that never began leaves for whoever reads it or its session, sender or not. */
 export const NEXT_RUN_DID_NOT_START_MESSAGE = 'The agent did not start.';
 
 /**
