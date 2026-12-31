@@ -59,22 +59,27 @@ async function clickAndFlush(element: HTMLElement): Promise<void> {
   await tick();
 }
 
-function groupToggle(container: HTMLElement): HTMLButtonElement {
-  const toggle = container.querySelector<HTMLButtonElement>('.chat-tool-call-toggle');
+function groupToggle(container: HTMLElement): HTMLElement {
+  const toggle = container.querySelector<HTMLElement>('.chat-tool-call-toggle');
   expect(toggle).not.toBeNull();
   return toggle!;
 }
 
-function callRows(container: HTMLElement): HTMLButtonElement[] {
-  return Array.from(container.querySelectorAll<HTMLButtonElement>('.chat-tool-call-row'));
+function callRows(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>('.chat-tool-call-row'));
+}
+
+/** Whether the `<details>` a summary opens is open. */
+function isOpen(summary: Element): boolean {
+  return summary.closest('details')!.open;
 }
 
 /** Opens the group, then the call at `index`, unless either is already open. */
 async function openCall(container: HTMLElement, index = 0): Promise<void> {
   const toggle = groupToggle(container);
-  if (toggle.getAttribute('aria-expanded') !== 'true') await clickAndFlush(toggle);
+  if (!isOpen(toggle)) await clickAndFlush(toggle);
   const row = callRows(container)[index]!;
-  if (row.getAttribute('aria-expanded') !== 'true') await clickAndFlush(row);
+  if (!isOpen(row)) await clickAndFlush(row);
 }
 
 afterEach(() => {
@@ -478,8 +483,8 @@ describe('ChatMessage — tool-call rendering', () => {
     const rows = callRows(container);
     expect(rows).toHaveLength(2);
     // A failure keeps the group and its own call open.
-    expect(groupToggle(container).getAttribute('aria-expanded')).toBe('true');
-    expect(rows.map((row) => row.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
+    expect(isOpen(groupToggle(container))).toBe(true);
+    expect(rows.map(isOpen)).toEqual([false, true]);
     const controls = rows.map((row) => row.getAttribute('aria-controls'));
     expect(new Set(controls).size).toBe(rows.length);
     expect(controls).toEqual(
@@ -625,7 +630,7 @@ describe('ChatMessage — tool-call rendering', () => {
     expect(container.querySelector('.chat-tool-call-timeline')).not.toBeNull();
     expect(container.querySelector<HTMLElement>('.chat-tool-call-list')?.hidden).toBe(true);
     expect(container.querySelector('.chat-tool-call-details .cinder-code-block')).toBeNull();
-    expect(groupToggle(container).getAttribute('aria-expanded')).toBe('false');
+    expect(isOpen(groupToggle(container))).toBe(false);
   });
 
   test('tool-call timelines and their headings have distinct IDs across message occurrences', () => {
@@ -705,9 +710,9 @@ describe('ChatMessage — tool-call rendering', () => {
       },
     });
     const button = groupToggle(container);
-    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(isOpen(button)).toBe(false);
     await clickAndFlush(button);
-    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(isOpen(button)).toBe(true);
     expect(container.querySelector<HTMLElement>('.chat-tool-call-list')?.hidden).toBe(false);
   });
 
@@ -786,12 +791,12 @@ describe('ChatMessage — tool-call rendering', () => {
           field.textContent?.trim(),
         ),
       ).toEqual(['2 steps', '700ms']);
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(isOpen(toggle)).toBe(false);
       expect(list.hidden).toBe(true);
 
       await clickAndFlush(toggle);
 
-      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(isOpen(toggle)).toBe(true);
       expect(list.hidden).toBe(false);
       const rows = callRows(container);
       expect(rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
@@ -918,13 +923,13 @@ describe('ChatMessage — tool-call rendering', () => {
         },
       });
       await tick();
-      const toggle = container.querySelector<HTMLButtonElement>('.chat-tool-call-toggle')!;
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      const toggle = container.querySelector<HTMLElement>('.chat-tool-call-toggle')!;
+      expect(isOpen(toggle)).toBe(false);
       expect(summaryOf(container)).toContain('1 denied');
 
       toggle.click();
       await tick();
-      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(isOpen(toggle)).toBe(true);
       expect(container.textContent).toContain('Denied');
       expect(container.querySelector('.chat-tool-call-details')).toBeNull();
     });
@@ -1125,7 +1130,7 @@ describe('ChatMessage — tool-call rendering', () => {
       // shared disclosure trigger supplies a coarse 44px minimum by default, so the timeline
       // explicitly opts the compact summary back out before its child owns the hit region.
       expect(source).toMatch(
-        /\.chat-tool-call-heading > :global\(\.chat-tool-call-toggle\)\s*\{[^}]*min-block-size: auto;/s,
+        /\.chat-tool-call-timeline :global\(summary\.chat-tool-call-toggle\)\s*\{[^}]*min-block-size: auto;/s,
       );
       expect(source).toMatch(
         /\.chat-tool-call-row\s*\{[^}]*min-block-size: var\(--cinder-control-height-xs\);/s,
@@ -1231,7 +1236,7 @@ describe('ChatMessage — tool-call rendering', () => {
       ).toBe('20');
 
       // Nothing of the twenty calls is drawn until the row is opened.
-      expect(rows[0]!.getAttribute('aria-expanded')).toBe('false');
+      expect(isOpen(rows[0]!)).toBe(false);
       expect(container.querySelectorAll('.chat-tool-call-repeated-call')).toHaveLength(0);
     });
 
@@ -1243,7 +1248,7 @@ describe('ChatMessage — tool-call rendering', () => {
       const row = callRows(container)[0]!;
       expect(callRows(container)).toHaveLength(1);
       await clickAndFlush(row);
-      expect(row.getAttribute('aria-expanded')).toBe('true');
+      expect(isOpen(row)).toBe(true);
       const calls = container.querySelectorAll('.chat-tool-call-repeated-call');
       expect(calls).toHaveLength(3);
       expect(calls[0]!.textContent).toContain('1 of 3');

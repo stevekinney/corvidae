@@ -115,6 +115,13 @@
   .cinder-disclosure-trigger__label {
     min-inline-size: 0;
   }
+  /* A heading label reads as the trigger's own words: the trigger sets their type. */
+  .cinder-disclosure-trigger__label:is(h1, h2, h3, h4, h5, h6) {
+    margin: 0;
+    font: inherit;
+    letter-spacing: inherit;
+    text-wrap: inherit;
+  }
   /* Keep the same compact layout on touch. The overlay reaches the 44px target about the line. */
   @media (any-pointer: coarse) {
     .cinder-disclosure-trigger {

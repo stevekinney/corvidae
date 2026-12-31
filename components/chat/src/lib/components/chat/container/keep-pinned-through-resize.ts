@@ -19,6 +19,7 @@
  * where the transcript rests: every rest the page makes is reported here (`rested`).
  */
 
+import { takeEarlyToggles } from '@lostgradient/foundation/_internal/native-disclosure.svelte.ts';
 import { transcriptReadingBox } from './command-failure-reveal.ts';
 
 /** How far apart, in CSS pixels, two positions still count as the same (sub-pixel rounding). */
@@ -52,6 +53,11 @@ export interface PinnedThroughResize {
    * something later to jump to then, however near the true end is.
    */
   latestHidden(): boolean;
+  /**
+   * True once, when a person opened or closed a disclosure before the script started: the
+   * correction at takeover is not to move them (COR-3685).
+   */
+  takeHold(): boolean;
   /** Stops looking. */
   stop(): void;
 }
@@ -141,6 +147,7 @@ export function keepPinnedThroughResize(
       pageScrolled: () => {},
       following: () => false,
       latestHidden: () => false,
+      takeHold: () => false,
       stop: () => {},
     };
   }
@@ -186,6 +193,10 @@ export function keepPinnedThroughResize(
     const layout = layoutNow();
     const browsers = !touched && leftIn !== undefined && layout !== leftIn && top > restingTop;
     leftIn = layout;
+    // A move back toward the start since the last one heard, by a key that moves focus too, leaves
+    // the press behind: its output is not to be brought into view after that. Jump to latest still
+    // has the press to go by.
+    if (top < restingTop - REST_TOLERANCE) revealing = false;
     if (fitsWhole()) following = true;
     else if (Math.abs(top - restingTop) > REST_TOLERANCE && !(browsers && following)) {
       following = atRest();
@@ -210,6 +221,18 @@ export function keepPinnedThroughResize(
   let toEnd = false;
   // The disclosure a person pressed, until they scroll or the page rests the transcript again.
   let opened: Element | null = null;
+  // Whether the pressed row's output is still to be brought into view. A press made before the
+  // script brings nothing: that would be a move at takeover.
+  let revealing = false;
+  // A press before the script started was never heard: the server's markup tells of it. It leaves
+  // the transcript as the same press leaves it after takeover, and nothing moves at takeover.
+  // From here on a press made early is not told apart from one made late.
+  const early = takeEarlyToggles(transcript);
+  let holding = early.length > 0;
+  if (holding) {
+    following = fitsWhole();
+    opened = early.at(-1)?.querySelector(':scope > summary') ?? null;
+  }
   let revealFrame = 0;
   const personInput = (event: Event): void => {
     touched = true;
@@ -233,6 +256,7 @@ export function keepPinnedThroughResize(
     following = false;
     toEnd = false;
     opened = control;
+    revealing = true;
     cancelAnimationFrame(revealFrame);
     if (control.matches('.chat-tool-call-row[aria-controls]')) {
       revealFrame = requestAnimationFrame(() => {
@@ -245,10 +269,14 @@ export function keepPinnedThroughResize(
   // its output clear of the new edge until the reader scrolls or the page takes over.
   const revealOutput = (): void => {
     const control = opened;
-    if (!control?.matches('.chat-tool-call-row[aria-expanded="true"][aria-controls]')) return;
+    if (!revealing || !control?.matches('.chat-tool-call-row[aria-controls]')) return;
+    if (control.closest('details')?.open !== true) return;
     const id = control.getAttribute('aria-controls');
     const details = id === null ? null : transcript.ownerDocument.getElementById(id);
-    const code = details?.querySelector('.cinder-code-block__pre code');
+    // Plain code, or the highlighted markup that takes its place.
+    const code = details?.querySelector(
+      '.cinder-code-block__pre code, .cinder-code-block__highlighted code',
+    );
     if (!code || !transcript.contains(code)) return;
     const range = transcript.ownerDocument.createRange();
     range.selectNodeContents(code);
@@ -354,6 +382,11 @@ export function keepPinnedThroughResize(
       touched = false;
       toEnd = false;
       opened = null;
+    },
+    takeHold: () => {
+      const wasHolding = holding;
+      holding = false;
+      return wasHolding;
     },
     stop: () => {
       cancelAnimationFrame(revealFrame);
