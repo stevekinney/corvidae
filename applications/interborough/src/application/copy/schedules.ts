@@ -89,9 +89,13 @@ export const SCHEDULE_COPY = {
     'This schedule is the trigger in a workflow’s file, so its cadence, overlap, and the rest are edited in the workflow, and it ends when the workflow is deleted.',
   /** A write that named the revision of the schedule, or the hash of the file, that the caller read. */
   stale: STALE_COPY,
+  /** Why a stale write did nothing, for a person who has left the schedule's page. */
+  changedFirst: 'Someone or something changed it first, so nothing was changed.',
   /** The Bureau changed the workflow’s file, and the engine could not follow yet. */
   unapplied: {
     title: 'Saved, but the server could not apply it yet',
+    /** The same, for a person who has left the page. */
+    later: 'The server applies the workflow’s file again by itself.',
     description:
       'The workflow’s file has the change. The server did not follow it, and applies the file again by itself. This page shows what is on disk.',
   },

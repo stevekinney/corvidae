@@ -190,6 +190,26 @@ describe('a schedule that can’t go on in its chat', () => {
     await waitFor(() => expect(queryAllByText(refused).length).toBe(0));
   });
 
+  test('a write refused as stale after the person left names its schedule', async () => {
+    render(ToastHost);
+    const { findByTestId, findByText, queryByTestId } = open({ chat: 'chat-deleted' });
+    const answered = Promise.withResolvers<void>();
+    stub?.on('bureau.schedules.update', async () => {
+      await answered.promise;
+      throw workflowFaults.staleSchedule(3, 4);
+    });
+
+    await fireEvent.click(within(await findByTestId('schedule-blockers')).getByRole('button'));
+    await waitFor(() => expect(stub?.callsTo('bureau.schedules.update')).toHaveLength(1));
+    router.navigate('/schedules');
+    await waitFor(() => expect(queryByTestId('schedule-blockers') === null).toBe(true));
+    answered.resolve();
+
+    expect(
+      await findByText(/yet \(Daily summary\)\. Someone or something changed it first/),
+    ).not.toBeNull();
+  });
+
   test.each([
     { when: 'while the page is open', late: false },
     { when: 'after the person left, naming its schedule', late: true },

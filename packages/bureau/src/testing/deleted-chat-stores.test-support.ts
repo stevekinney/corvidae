@@ -160,6 +160,8 @@ async function weft(host: Host, method: string, path: string, body?: unknown): P
     host: bunServerHost,
     engine: host.bureau.durableEngine()!,
     port: 0,
+    unauthenticatedAccess: 'allow',
+    trustedHosts: ['localhost'],
   });
   const response = await fetch(new URL(path, server.url), {
     method,
@@ -230,7 +232,9 @@ const WAYS: ReadonlyArray<{
   {
     way: 'bureau.schedules.resume over JSON-RPC, the page’s',
     change: async (host, id) =>
-      expect(await bureauRpc(host, 'bureau.schedules.resume', { scheduleId: id })).toBeDefined(),
+      expect(await bureauRpc(host, 'bureau.schedules.resume', { scheduleId: id })).toMatchObject({
+        data: { reason: 'chat-archived' },
+      }),
     after: 'active',
   },
   {

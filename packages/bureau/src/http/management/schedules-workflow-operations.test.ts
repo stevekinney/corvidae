@@ -500,6 +500,9 @@ describe('a fire on cadence of a schedule whose workflow can no longer be starte
     // owner's pause, and the file's resume does not undo it.
     const ownerPause = await call(served, 'pause', { scheduleId: id });
     expect(ownerPause.error).toBeUndefined();
+    // Nothing was written for it: the revision and the audit trail are the hold's.
+    expect(await served.bureau.schedules.get(id)).toMatchObject({ revision: 2 });
+    expect(await transitionsOf(served, id)).toEqual(['schedule.created', 'schedule.paused']);
 
     const paused = await served.bureau.workflows!.get('digest');
     await served.bureau.workflows!.resume('digest', { expectedHash: paused!.hash! });

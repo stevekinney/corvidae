@@ -16,7 +16,7 @@ import { dismissToast, showFault } from '~/src/application/toast-host.svelte';
 import { agentFaultOf } from '~/src/lib/agent-definitions.ts';
 import type { RunNowOutcome } from '~/src/lib/bureau-schedules.ts';
 import { getClient } from '~/src/lib/client.ts';
-import { faultTreatment } from '~/src/lib/faults.ts';
+import { faultTreatment, type FaultTreatment } from '~/src/lib/faults.ts';
 import { isApplyFailure } from '~/src/lib/workflow-files.ts';
 import {
   cancelTarget,
@@ -50,6 +50,12 @@ function dismissRefusal(scheduleId: string): void {
   refusals.delete(scheduleId);
   dismissToast(toast);
 }
+
+const conflict = (message: string): FaultTreatment => ({
+  kind: 'conflict',
+  message,
+  isSpentIdempotencyKey: false,
+});
 
 export function createScheduleActions(
   options: {
@@ -96,21 +102,27 @@ export function createScheduleActions(
 
   function answer(error: unknown, target: ScheduleTarget, title: string): void {
     if (isApplyFailure(error)) {
-      notice = { kind: 'unapplied', scheduleId: target.schedule.id };
       reload();
+      if (left) {
+        const { title: saved, later } = SCHEDULE_COPY.unapplied;
+        say(target, saved, conflict(later));
+      } else notice = { kind: 'unapplied', scheduleId: target.schedule.id };
       return;
     }
     if (error instanceof StaleScheduleError || agentFaultOf(error).kind === 'stale') {
-      notice = { kind: 'stale', scheduleId: target.schedule.id };
       reload();
+      if (left) say(target, title, conflict(SCHEDULE_COPY.changedFirst));
+      else notice = { kind: 'stale', scheduleId: target.schedule.id };
       return;
     }
+    say(target, title, faultTreatment(error));
+  }
+
+  /** Says a refusal in a toast, which names the schedule once its page is gone. */
+  function say(target: ScheduleTarget, title: string, treatment: FaultTreatment): void {
     const name = left ? (written?.name ?? '') : '';
     const failed = name === '' ? title : SCHEDULE_COPY.failedFor(title, name);
-    const toast = showFault({
-      ...faultTreatment(error),
-      message: `${failed}. ${faultTreatment(error).message}`,
-    });
+    const toast = showFault({ ...treatment, message: `${failed}. ${treatment.message}` });
     dismissRefusal(target.schedule.id);
     if (toast !== undefined) refusals.set(target.schedule.id, toast);
   }
