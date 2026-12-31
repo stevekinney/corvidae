@@ -67,6 +67,7 @@ test('hydrates private Reviews without repeating its opening reads', async ({ br
       viewport: { width: 1280, height: 900 },
       colorScheme: designReviewColorScheme() ?? 'light',
     });
+    await fixture.proxy.watch(context);
     const [name, ...value] = cookie.split('=');
     await context.addCookies([
       {
@@ -199,6 +200,7 @@ test('private Reviews uses the phone viewport and reaches Status at 320px and 37
       colorScheme: designReviewColorScheme() ?? 'light',
     });
     try {
+      await fixture.proxy.watch(context);
       await context.addCookies([
         {
           name: name!,
@@ -277,6 +279,7 @@ for (const distinctOwners of [false, true]) {
             extraHTTPHeaders: { 'x-refund-fixture-host': String(index) },
           });
           contexts.push(context);
+          await fixture.proxy.watch(context);
           const [name, ...value] = cookies[index]!.split('=');
           await context.addCookies([
             {
@@ -563,9 +566,12 @@ for (const distinctOwners of [false, true]) {
             panel.getByRole('heading', { name: 'Nothing is waiting for a decision.' }),
           ).toBeVisible();
           fixture.proxy.setPhase('reviews-done-navigation');
-          await reviews.goto(
+          // Whatever the old page still had under way is superseded by this document, which the
+          // host renders with the review's saved decision.
+          const done = await reviews.goto(
             `${fixture.origin}/reviews?tab=done&review=${encodeURIComponent(`bureau:${refund.reviewId}`)}`,
           );
+          expect(done?.status()).toBe(200);
           await expect(reviews.locator('.ib-reviews__detail')).toContainText(
             scenario === 'deny' ? 'Denied' : 'Approved',
           );
@@ -683,6 +689,7 @@ for (const surface of ['reviews', 'panel'] as const) {
         ignoreHTTPSErrors: true,
         extraHTTPHeaders: { 'x-refund-fixture-host': String(index) },
       });
+      await fixture.proxy.watch(context);
       const [name, ...value] = cookie.split('=');
       await context.addCookies([
         {
@@ -861,6 +868,7 @@ test('replaces private refund details when the signed-in actor changes', async (
       ignoreHTTPSErrors: true,
       extraHTTPHeaders: { 'x-refund-fixture-host': '0' },
     });
+    await fixture.proxy.watch(context);
     await setCookie(alice);
     const page = await context.newPage();
     const alicePrincipal = await fixture.send(host, '/api/v1/principal', {
