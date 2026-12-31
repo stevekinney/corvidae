@@ -27,9 +27,9 @@ import {
   approvalGrantsOf,
   isJsonObject,
   readApprovalResolutionStarted,
+  type TaskApprovalExpiry,
   wasAskedAgain,
 } from '../approval-state-records';
-import type { TaskApprovalExpiry } from './approval-persistence';
 import type { BureauChildChat } from '../child-topology-store';
 import type {
   BureauCore,
@@ -1611,30 +1611,38 @@ export function createReviewRecords<D extends AgentDefinitions>(
           round,
         } as const;
         const read = { round, expiredAt: expiryNow };
+        // The question is past its time in the session too when the store refuses to let it go. It has
+        // expired then: it is recorded and refused here, the pass reports the failure, and the next
+        // release, or the next boot, ends what the session holds.
+        const refusals: unknown[] = [];
         const end = async (): Promise<boolean> => {
-          if (scheduledFireApprovalRuns.has(runId)) {
-            return peers.releaseScheduledFireApproval(runId, id, 'expired', { read });
+          const ofFire = scheduledFireApprovalRuns.has(runId);
+          try {
+            if (ofFire) {
+              return await peers.releaseScheduledFireApproval(runId, id, 'expired', { read });
+            }
+            const ended = await peers.prunePersistedInvalidApprovalReviewStateWithRetry(
+              terminalReview.sessionId,
+              runId,
+              id,
+              read,
+            );
+            if (ended) core.dropPendingApprovalOverride(id);
+            return ended;
+          } catch (error) {
+            if (!ofFire) core.dropPendingApprovalOverride(id);
+            refusals.push(error);
+            return true;
           }
-          const ended = await peers.prunePersistedInvalidApprovalReviewStateWithRetry(
-            terminalReview.sessionId,
-            runId,
-            id,
-            read,
-          );
-          if (ended) core.dropPendingApprovalOverride(id);
-          return ended;
         };
         const expired = await expireReview(review, expiryNow, end);
         if (expired) sweptCount += 1;
+        if (refusals.length > 0) throw refusals[0];
         // A task's is settled in its session, here or elsewhere, and what is left of it goes too. One
         // that is not marked is still held: decided elsewhere, asked again, or its expiry not kept.
         if (!resolvedReviewIds.has(id) || !pendingApprovalOverrides.has(id)) continue;
-        try {
-          if (!(await end())) await takeOverNewerQuestion(review);
-        } catch (error) {
-          core.dropPendingApprovalOverride(id);
-          throw error;
-        }
+        if (!(await end())) await takeOverNewerQuestion(review);
+        if (refusals.length > 0) throw refusals[0];
       }
       if (
         !Array.from(pendingApprovalOverrides.keys()).some((id) =>

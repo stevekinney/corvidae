@@ -44,6 +44,9 @@ export function omitKey(
   return remaining;
 }
 
+/** What became of an A2A task's approval that ran out. */
+export type TaskApprovalExpiry = 'expired' | 'settled' | 'asked-again' | 'deciding';
+
 /** What a write that ends an approval read of it: its round and, for one that ran out, when. */
 export interface ApprovalAsRead {
   readonly round: number;

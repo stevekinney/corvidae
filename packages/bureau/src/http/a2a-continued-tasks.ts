@@ -147,9 +147,9 @@ export function withContinuedTasks<B extends ContinuedBureau>(
 
   /** The task as its caller sees it, given its first run's own view. */
   async function shown(own: TaskView, record: TaskRecord): Promise<TaskView | undefined> {
-    // A run recorded as failed or canceled is not continued. One with no end recorded may have ended
-    // all the same, in a write the store refused, so where its task stands is the session's to say.
-    if (record.settled !== undefined && record.settled.status !== 'completed') return own;
+    // Only a run that finished can have been continued. One with no end recorded may have finished
+    // all the same, in a write the store refused: its own view says so then.
+    if ((record.settled?.status ?? own.status) !== 'completed') return own;
     const { standing, last } = await readChain(own.id, own.contextId);
     const { continuation } = standing;
     const working = {

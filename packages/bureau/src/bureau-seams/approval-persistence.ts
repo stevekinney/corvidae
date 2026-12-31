@@ -33,6 +33,7 @@ import {
   omitStartedRecord,
   omitStartedRecordsWithPrefix,
   readApprovalResolutionStarted,
+  type TaskApprovalExpiry,
   wasAskedAgain,
   writeApprovalResolutionStarted,
 } from '../approval-state-records';
@@ -45,9 +46,6 @@ export interface ApprovalPersistencePeers {
   /** Lists the reviews that are pending. */
   readonly listPendingReviews: () => SessionPendingReview[];
 }
-
-/** What became of an A2A task's approval that ran out. */
-export type TaskApprovalExpiry = 'expired' | 'settled' | 'asked-again' | 'deciding';
 
 /** Builds the approval persistence of one Bureau. Synchronous, and registers nothing. */
 export function createApprovalPersistence<D extends AgentDefinitions>(
