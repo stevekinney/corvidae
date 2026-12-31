@@ -11,7 +11,7 @@
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
 import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
-import { showFault } from '~/src/application/toast-host.svelte';
+import { dismissToast, showFault } from '~/src/application/toast-host.svelte';
 import { agentFaultOf } from '~/src/lib/agent-definitions.ts';
 import type { RunNowOutcome } from '~/src/lib/bureau-schedules.ts';
 import { getClient } from '~/src/lib/client.ts';
@@ -40,11 +40,16 @@ export function createScheduleActions(
   options: {
     /** Told what a run now did, so the page can say so and link to the run. */
     readonly onRunNow?: (outcome: RunNowOutcome, target: ScheduleTarget) => void;
+    /** Told once a schedule goes on in a new chat and the page has read it again. */
+    readonly onNewChat?: () => void;
   } = {},
 ) {
   const client = getClient();
   const queryClient = useQueryClient();
   let notice = $state<ScheduleNotice | null>(null);
+
+  /** The toast that said the last write was refused, which stays on screen until it is dismissed. */
+  let refusal: string | undefined;
 
   /** Reads every schedule query again: the list, the page, its runs, and what the Bureau knows. */
   function reload(): void {
@@ -62,7 +67,10 @@ export function createScheduleActions(
       reload();
       return;
     }
-    showFault({ ...faultTreatment(error), message: `${title}. ${faultTreatment(error).message}` });
+    refusal = showFault({
+      ...faultTreatment(error),
+      message: `${title}. ${faultTreatment(error).message}`,
+    });
   }
 
   function writer(write: typeof pauseTarget, title: string) {
@@ -84,7 +92,14 @@ export function createScheduleActions(
     onMutate: () => {
       notice = null;
     },
-    onSuccess: reload,
+    // It is pending until the page has read the schedule again, so its button stays as it is until
+    // the reason it stands beside goes.
+    onSuccess: async () => {
+      if (refusal !== undefined) dismissToast(refusal);
+      refusal = undefined;
+      await queryClient.invalidateQueries({ queryKey: ['schedules'] });
+      options.onNewChat?.();
+    },
     onError: (error: unknown, target: ContinuingTarget) =>
       answer(error, target, SCHEDULE_COPY.newChatFailed),
   }));

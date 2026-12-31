@@ -118,13 +118,15 @@ describe('a schedule that can’t go on in its chat', () => {
     expect(stub?.callsTo('bureau.schedules.update')).toHaveLength(0);
   });
 
-  test('goes on in a new chat from its action, under the revision the page read', async () => {
-    const { findByTestId, queryByTestId } = open({ chat: 'chat-deleted' });
+  test('goes on in a new chat from its action, under the revision the page read, and says so', async () => {
+    render(ToastHost);
+    const { findByTestId, findByText, queryByTestId } = open({ chat: 'chat-deleted' });
     const action = within(await findByTestId('schedule-blockers')).getByRole('button', {
       name: 'Continue in a new chat',
     });
     expect(action.hasAttribute('data-changes')).toBe(true);
 
+    action.focus();
     await fireEvent.click(action);
 
     await waitFor(() => expect(stub?.callsTo('bureau.schedules.update')).toHaveLength(1));
@@ -135,6 +137,8 @@ describe('a schedule that can’t go on in its chat', () => {
       expectedRevision: 3,
     });
     await waitFor(() => expect(queryByTestId('schedule-blockers') === null).toBe(true));
+    expect(await findByText(/The next run starts a new chat\./)).not.toBeNull();
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('H1'));
   });
 
   test('says the schedule changed when it did since the page read it', async () => {
@@ -149,34 +153,85 @@ describe('a schedule that can’t go on in its chat', () => {
     expect(await findByText(/changed since/)).not.toBeNull();
   });
 
-  test('says it was not changed when the Bureau refuses, with the reason', async () => {
+  test('says that it can’t yet when the Bureau refuses, keeps the focus, and takes that back once it can', async () => {
     render(ToastHost);
-    const { findByTestId, findByText } = open({ chat: 'chat-deleted' });
+    const { findByTestId, findByText, queryByText } = open({ chat: 'chat-deleted' });
     const action = within(await findByTestId('schedule-blockers')).getByRole('button');
-    stub?.on('bureau.schedules.update', () => {
-      throw workflowFaults.unavailable();
+    const refuses = { now: true };
+    const saved = Promise.withResolvers<void>();
+    stub?.on('bureau.schedules.update', async () => {
+      if (refuses.now) throw workflowFaults.unavailable();
+      await saved.promise;
+      delete stub?.world.scheduleBlockers[DAILY];
+      return { id: DAILY, status: 'active', revision: 4 };
     });
+    const refused = /The schedule can’t continue in a new chat yet/;
 
+    action.focus();
     await fireEvent.click(action);
+    expect(await findByText(refused)).not.toBeNull();
+    await waitFor(() => expect(action.getAttribute('aria-busy')).not.toBe('true'));
+    expect(document.activeElement).toBe(action);
 
-    expect(await findByText(/The schedule was not moved to a new chat/)).not.toBeNull();
+    refuses.now = false;
+    await fireEvent.click(action);
+    // While it is saved the button is busy and keeps the focus too.
+    await waitFor(() => expect(action.getAttribute('aria-busy')).toBe('true'));
+    expect(action).toHaveProperty('disabled', false);
+    expect(document.activeElement).toBe(action);
+    saved.resolve();
+    expect(await findByText(/The next run starts a new chat\./)).not.toBeNull();
+    await waitFor(() => expect(queryByText(refused) === null).toBe(true));
   });
 
-  test('has its action off for someone who may only read schedules', async () => {
+  test('says why its action is off to someone who may only read schedules', async () => {
     const { findByTestId } = open({ chat: 'chat-deleted', scopes: ['schedules:read'] });
 
     const action = within(await findByTestId('schedule-blockers')).getByRole('button');
 
-    expect(action).toHaveProperty('disabled', true);
+    // It keeps its place in the tab order, so the reason is read where it is felt.
+    expect(action).toHaveProperty('disabled', false);
+    expect(action.getAttribute('aria-disabled')).toBe('true');
+    const says = 'You don’t have permission to change schedules.';
+    expect(action.getAttribute('title')).toBe(says);
+    const described = action.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(described)?.textContent).toBe(says);
+    await fireEvent.click(action);
+    expect(stub?.callsTo('bureau.schedules.update')).toHaveLength(0);
   });
 
-  test('says why for a paused schedule too, which stays Paused', async () => {
-    const { findByTestId } = open({ chat: 'chat-archived', paused: true });
+  test('says why for a paused schedule too, whose switch stays off and says the same', async () => {
+    const { findByTestId, findByRole, queryByText } = open({ chat: 'chat-archived', paused: true });
 
     const reasons = within(await findByTestId('schedule-blockers'));
 
     expect(reasons.getByText('Its chat is archived')).not.toBeNull();
     expect(headerStatus()).toBe('Paused');
+    const toggle = await findByRole('switch');
+    expect(toggle.getAttribute('aria-readonly')).toBe('true');
+    const described = toggle.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(described)?.textContent).toBe('Its chat is archived.');
+    await fireEvent.click(toggle);
+    expect(stub?.callsTo('bureau.schedules.resume')).toHaveLength(0);
+    // Turning it on is not what makes it run again.
+    expect(queryByText(/It runs again when/)).toBeNull();
+  });
+
+  test('has no next runs in its edit form, which says why, unless the edit gives it a new chat', async () => {
+    const { findByTestId, findByRole } = open({
+      chat: 'chat-deleted',
+      path: `/schedules/${DAILY}/edit`,
+    });
+    const when = await findByTestId('schedule-when');
+    const listed = () =>
+      [...when.querySelectorAll('.cinder-schedule-builder__preview-item')].map((item) =>
+        item.textContent?.trim(),
+      );
+    await waitFor(() => expect(listed()).toEqual(['Its chat was deleted.']));
+
+    // Each run in a chat of its own needs no chat to go on in.
+    await fireEvent.click(await findByRole('switch', { name: /Continue one chat/ }));
+    await waitFor(() => expect(listed()).toHaveLength(3));
   });
 
   test('has no reason and Run now on while its chat is fine', async () => {

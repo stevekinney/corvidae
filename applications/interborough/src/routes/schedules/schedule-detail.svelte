@@ -39,6 +39,7 @@
   import { CirclePause, Ellipsis, ExternalLink, Pencil, Play, Trash2 } from '@lucide/svelte';
 
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { tick } from 'svelte';
 
   import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
   import { RETRY_LABEL } from '~/src/application/copy/views.ts';
@@ -208,7 +209,26 @@
         },
       );
     },
+    onNewChat() {
+      showToast(copy.runs.blockers.newChatDone, { variant: 'success', showIcon: true });
+      void focusHeading();
+    },
   });
+
+  let page = $state<HTMLElement>();
+
+  /**
+   * Puts the focus on the schedule's name once the button that was pressed has gone with its reason.
+   * A person who moved on meanwhile stays where they are.
+   */
+  async function focusHeading(): Promise<void> {
+    await tick();
+    const focused = document.activeElement;
+    if (focused !== null && focused !== document.body) return;
+    const heading = page?.querySelector<HTMLElement>('h1');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus();
+  }
 
   /** Resumes the workflow whose file is paused, which a paused schedule on it is waiting for. */
   const resumeWorkflow = createMutation(() => ({
@@ -245,7 +265,12 @@
   }
 </script>
 
-<section class="ib-records ib-schedule" aria-label={SCHEDULE_COPY.title} data-page="schedule">
+<section
+  class="ib-records ib-schedule"
+  aria-label={SCHEDULE_COPY.title}
+  data-page="schedule"
+  bind:this={page}
+>
   {#if readGate.disabled}
     <EmptyState kind="first-use" title={copy.locked.title} description={readGate.title ?? ''}>
       {#snippet action()}
@@ -291,8 +316,12 @@
     {@const statusWord = held ? 'Needs attention' : row.statusWord}
     {@const workflowPaused = row.status === 'paused' && file?.paused === true}
     {@const fileDefinition = fileDefined ? copy.setInFileSwitch : undefined}
-    {@const switchDescription =
-      fileDefinition === undefined
+    <!-- Turning on a schedule that can't go on in its chat is refused, so the switch says why, as Run
+         now does, and does not flip. -->
+    {@const switchHeld = row.stoppedForChat && row.status === 'paused' && blockedReason !== null}
+    {@const switchDescription = switchHeld
+      ? blockedReason
+      : fileDefinition === undefined
         ? workflowPaused
           ? copy.pausedWorkflowSwitch(row.workflowLabel)
           : undefined
@@ -334,7 +363,7 @@
             nameDetail={copy.onSwitchName(name)}
             checked={row.status === 'active'}
             disabled={!fileDefined && (writeGate.disabled || actions.busy)}
-            readonly={!switchWritable}
+            readonly={!switchWritable || switchHeld}
             {...switchDescription === undefined
               ? {}
               : {
@@ -507,8 +536,9 @@
         {problems}
         id="ib-schedule-blockers"
         onNewChat={() => actions.newChat.mutate(target)}
-        newChatDisabled={!writable}
-        newChatTitle={writeGate.title}
+        newChatPending={actions.newChat.isPending}
+        newChatWaits={actions.busy && !actions.newChat.isPending}
+        readOnly={writeGate.disabled}
       />
     {/if}
 

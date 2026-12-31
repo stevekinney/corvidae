@@ -4,6 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import { scheduleFixture } from '~/src/lib/workflow-world.test-support.ts';
 import {
   countRows,
   filtersFromSearch,
@@ -12,7 +13,7 @@ import {
   narrowByView,
   noMatchDescription,
 } from './schedule-list-filters.ts';
-import type { ScheduleRow } from './schedule-row-model.ts';
+import { scheduleRowOf, type ScheduleRow } from './schedule-row-model.ts';
 
 function row(
   id: string,
@@ -61,6 +62,32 @@ describe('filtersFromSearch', () => {
 describe('the counts', () => {
   test('partition the list into Active and Paused, and count the schedules that missed runs apart', () => {
     expect(countRows(ROWS)).toEqual({ all: 4, active: 3, paused: 1, missed: 1 });
+  });
+
+  test('count a schedule that missed runs and is held for its chat, and the chip keeps it', () => {
+    const held = scheduleRowOf(scheduleFixture('held', 'agentRun', { status: 'paused' }), {
+      overlay: {
+        agents: new Map([['held', 'assistant']]),
+        inputs: undefined,
+        statuses: new Map([['held', 'active']]),
+        blockers: new Map([['held', { kind: 'chat-deleted' }]]),
+        fileSchedules: undefined,
+        files: undefined,
+        origins: undefined,
+        failed: false,
+      },
+      agents: undefined,
+      attention: {
+        missedRuns: new Map([['held', { count: 4, since: 0 }]]),
+        noProvider: false,
+      },
+      definitionNames: undefined,
+      workflowAgents: new Map(),
+      now: 0,
+    });
+    expect(held.statusKey).toBe('active');
+    expect(countRows([held])).toEqual({ all: 1, active: 1, paused: 0, missed: 1 });
+    expect(narrowByView([held], { status: 'all', missed: true })).toEqual([held]);
   });
 
   test('are those of the rows the agent and workflow chips leave', () => {

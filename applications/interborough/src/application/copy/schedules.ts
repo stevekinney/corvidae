@@ -103,7 +103,7 @@ export const SCHEDULE_COPY = {
   pauseFailed: 'The schedule was not paused',
   resumeFailed: 'The schedule was not resumed',
   cancelFailed: 'The schedule was not cancelled',
-  newChatFailed: 'The schedule was not moved to a new chat',
+  newChatFailed: 'The schedule can’t continue in a new chat yet',
   /** Why a schedule can't go on in its chat, by the cause the Bureau names. */
   chatCauses: {
     'chat-deleted': 'Its chat was deleted',
@@ -213,6 +213,11 @@ export const SCHEDULE_COPY = {
         deleted: (workflow: string): string => `${workflow} was deleted`,
         openWorkflow: 'Open workflow',
         newChat: 'Continue in a new chat',
+        /** What is announced while the schedule is given its new chat, and once it has been. */
+        newChatPending: 'Saving',
+        newChatDone: 'The next run starts a new chat.',
+        /** Why the button is off for a person who may only read schedules. */
+        newChatReadOnly: 'You don’t have permission to change schedules.',
         provider: 'No model provider is connected.',
         connectProvider: 'Connect a provider',
         providersPath: '/settings/models',

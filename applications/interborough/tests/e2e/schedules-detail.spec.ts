@@ -1295,7 +1295,11 @@ const CHAT_CAUSES = [
 ] as const;
 
 /** Serves Daily summary as a schedule the Bureau holds for its chat; the world itself is unchanged. */
-async function holdDailySummary(page: Page, kind: string): Promise<void> {
+async function holdDailySummary(
+  page: Page,
+  kind: string,
+  status: 'active' | 'paused' = 'active',
+): Promise<void> {
   await page.route('**/jsonrpc', async (route: Route) => {
     const body = route.request().postDataJSON() as { method?: string };
     if (body.method !== 'bureau.schedules.list') {
@@ -1308,7 +1312,7 @@ async function holdDailySummary(page: Page, kind: string): Promise<void> {
     };
     const schedules = json.result.schedules.map((schedule) =>
       schedule.description === 'Daily summary'
-        ? { ...schedule, status: 'active', blocker: { kind } }
+        ? { ...schedule, status, continuesChat: true, blocker: { kind } }
         : schedule,
     );
     await route.fulfill({ response, json: { ...json, result: { ...json.result, schedules } } });
@@ -1327,6 +1331,7 @@ for (const width of assertedWidths([1280, 390] as const, { phone: true })) {
       const row = page.getByRole('listitem').filter({ hasText: 'Daily summary' });
       await expect(row).toContainText('Needs attention');
       await expect(row).toContainText(says);
+      await expect(row).toContainText('No next run');
       await captureForDesignReview(page, {
         route: '/schedules',
         state: kind,
@@ -1359,7 +1364,12 @@ for (const width of assertedWidths([1280, 390] as const, { phone: true })) {
       });
       expect(button.x + button.width).toBeLessThanOrEqual(card.x + card.width + 0.5);
       if (width < 640) expect(button.y).toBeGreaterThanOrEqual(text.y + text.height);
-      else expect(button.x).toBeGreaterThanOrEqual(text.x + text.width);
+      else {
+        expect(button.x).toBeGreaterThanOrEqual(text.x + text.width);
+        // One line of text sits on the button's middle.
+        const middles = [text, button].map((box) => box.y + box.height / 2);
+        expect(Math.abs(middles[0]! - middles[1]!)).toBeLessThanOrEqual(1);
+      }
 
       await captureForDesignReview(page, {
         route: '/schedules/:schedule',
@@ -1369,6 +1379,35 @@ for (const width of assertedWidths([1280, 390] as const, { phone: true })) {
       await checkA11y(`schedule detail, ${kind} at ${width}px`);
     });
   }
+
+  test(`Daily summary, paused, says why its switch stays off and why its edit form lists no runs, and offers a new chat, at ${width} pixels`, async ({
+    page,
+    checkA11y,
+  }) => {
+    await resizeAndSettle(page, { width, height: 1000 });
+    await holdDailySummary(page, 'chat-deleted', 'paused');
+    await openSchedule(page, 'Daily summary');
+    const main = page.locator('main');
+    const toggle = main.getByRole('switch');
+    await expect(toggle).toHaveAttribute('aria-readonly', 'true');
+    await expect(toggle).toHaveAccessibleDescription('Its chat was deleted.');
+    await captureForDesignReview(page, {
+      route: '/schedules/:schedule',
+      state: 'chat-deleted-paused',
+      source: SOURCE,
+    });
+    await checkA11y(`schedule detail, paused with its chat deleted at ${width}px`);
+
+    await main.getByRole('button', { name: 'Edit', exact: true }).click();
+    const preview = main.getByTestId('schedule-when').locator('.cinder-schedule-builder__preview');
+    await expect(preview.getByRole('listitem')).toHaveText(['Its chat was deleted.']);
+    await preview.scrollIntoViewIfNeeded();
+    await captureForDesignReview(page, {
+      route: '/schedules/:schedule/edit',
+      state: 'chat-deleted',
+      source: SOURCE,
+    });
+  });
 }
 
 test('Daily summary shown stale: the header and the runs are as they were, and Skip is inert (73p)', async ({

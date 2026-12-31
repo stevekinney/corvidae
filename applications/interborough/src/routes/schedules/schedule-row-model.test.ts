@@ -144,6 +144,29 @@ describe('a schedule that can’t go on in its chat (COR-3729)', () => {
     expect(row.next).toEqual({ text: 'No next run' });
     expect(row.nextPhone).toBeUndefined();
   });
+
+  test('is the one reason for an agent on a paired computer, which needs no provider here', () => {
+    const { summary, attention, overlay: bureau } = dailySummary();
+    const media = { modalities: ['text'], mimeTypes: [], limits: [] };
+    const paired = (worker: boolean) =>
+      scheduleRowOf(
+        summary,
+        context({
+          attention,
+          agents: [
+            { name: 'assistant', displayName: 'Assistant', media, ...(worker ? { worker } : {}) },
+          ] as unknown as AgentSummary[],
+          modelAgents: undefined,
+          overlay: { ...bureau, blockers: new Map([['daily', { kind: 'chat-deleted' }]]) },
+        }),
+      ).reasons.map(({ text }) => text);
+    expect(paired(true)).toEqual(['Its chat was deleted']);
+    // The same agent on this host is held back by both.
+    expect(paired(false)).toEqual([
+      'Its chat was deleted',
+      'Won’t run until a provider is connected',
+    ]);
+  });
 });
 
 describe('a schedule that runs an agent', () => {
