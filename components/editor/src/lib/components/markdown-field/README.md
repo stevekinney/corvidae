@@ -146,7 +146,7 @@ The field draws the frame other Cinder text fields draw: the control edge, one f
 
 `rows` is the least height of the editable surface, in lines of its text (`4` by default, as `Textarea`). The surface grows with its content. No placeholder shows unless `placeholder` is given.
 
-`--cinder-form-field-label-font-weight`, on the field or an ancestor, sets the weight of the label (medium by default). Bold text and headings a person writes stay semibold. The heading of the link panel is semibold too; `--cinder-link-popover-title-font-weight`, on the field or an ancestor, sets its weight.
+`--cinder-form-field-label-font-weight`, on the field or an ancestor, sets the weight of the label (medium by default). Bold text and headings a person writes stay semibold. The heading of the link panel is semibold too; `--cinder-markdown-editor-link-panel-title-font-weight`, on the field or an ancestor, sets its weight.
 
 ## The formatting toolbar
 

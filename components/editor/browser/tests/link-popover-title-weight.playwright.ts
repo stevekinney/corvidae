@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
- * COR-3744: `--cinder-link-popover-title-font-weight` sets the weight of the link panel's heading,
- * from the field or an ancestor of it, also where the field is in a `Modal`.
+ * COR-3744: `--cinder-markdown-editor-link-panel-title-font-weight` sets the weight of the link
+ * panel's heading, from the field or an ancestor of it, also where the field is in a `Modal`.
  */
 import { fixtureEntry } from '@lostgradient/testing/playwright/editor-fixture';
 import { expect, test, type Page } from '@playwright/test';
@@ -12,9 +12,10 @@ const entry = fixtureEntry('markdown-field-caret');
 const weightFrom = (page: Page, ancestor: string) =>
   page.getByRole('heading', { name: 'Insert Link' }).evaluate((heading, selector) => {
     const holder = heading.closest<HTMLElement>(selector)!;
-    holder.style.setProperty('--cinder-link-popover-title-font-weight', '500');
+    const property = '--cinder-markdown-editor-link-panel-title-font-weight';
+    holder.style.setProperty(property, '500');
     const { fontWeight } = getComputedStyle(heading);
-    holder.style.removeProperty('--cinder-link-popover-title-font-weight');
+    holder.style.removeProperty(property);
     return fontWeight;
   }, ancestor);
 
