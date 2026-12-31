@@ -16,7 +16,7 @@
   Every popover writes what it reports to `data-reports` on the body.
 -->
 <script lang="ts">
-  import { Button, Modal, Popover } from '@lostgradient/cinder';
+  import { Button, Modal, Popover, Tooltip } from '@lostgradient/cinder';
 
   type Scenario =
     | 'pair'
@@ -204,9 +204,11 @@
     </Popover>
     <Popover bind:open={split} label="Split">
       {#snippet trigger(attributes)}
-        <!-- Each in a box of its own, as a Tooltip around each would put them. -->
-        <span><Button {...attributes} label="Split" onclick={() => (split = !split)} /></span>
-        <span><Button label="More" /></span>
+        <!-- Each in a box of its own, its Tooltip's. -->
+        <Tooltip text="Split the view">
+          <Button {...attributes} label="Split" onclick={() => (split = !split)} />
+        </Tooltip>
+        <Tooltip text="More of it"><Button label="More" /></Tooltip>
       {/snippet}
       <p style="margin: 0">Beside the first button.</p>
     </Popover>

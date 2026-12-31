@@ -737,6 +737,27 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
     await expect(trigger(page, 'Help')).toHaveCSS('background-image', 'none');
   });
 
+  for (const state of ['served', 'hydrated'] as const) {
+    test(`a ${state} panel tints the button that opened it, not the boxes around it`, async ({
+      page,
+    }) => {
+      const served = await openForHydration(page, { scenario: 'anchors' });
+      if (state === 'hydrated') await served.hydrate();
+      await trigger(page, 'Split').click();
+      await expect(panel(page, 'Split')).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expect(trigger(page, 'Split')).not.toHaveCSS('background-image', 'none');
+      // Each Tooltip's wrapper, and the button beside it that opens nothing.
+      const tinted = await trigger(page, 'Split').evaluate((button) =>
+        [...button.closest('.cinder-popover__trigger')!.querySelectorAll('*')]
+          .filter((element) => element !== button && !button.contains(element))
+          .filter((element) => getComputedStyle(element).backgroundImage !== 'none')
+          .map((element) => element.outerHTML.slice(0, 80)),
+      );
+      expect(tinted).toEqual([]);
+    });
+  }
+
   test("a caller's display does not show a closed panel", async ({ page }) => {
     const served = await openForHydration(page, {
       callerCss: "[aria-label='Account settings'] { display: flex }",
