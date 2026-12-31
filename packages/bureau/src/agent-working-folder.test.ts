@@ -397,7 +397,8 @@ describe('starting an agent that works in a folder of the host’s own', () => {
       async ({ bureau }: World) => {
         const action = { type: 'start-workflow', workflowId: 'notes' } as const;
         await bureau.hooks!.create({ action, events: ['run.settled'] });
-        await (await bureau.tasks.start('alpha', 'Go.', { principal: owned.owner })).result();
+        const run = await bureau.tasks.start('alpha', 'Go.', { principal: owned.owner });
+        await run.result();
       },
     ],
   ] as const) {

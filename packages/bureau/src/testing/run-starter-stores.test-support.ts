@@ -284,7 +284,8 @@ export function describeRunStarterOn(name: string, openStore: () => () => Storag
       await byKey.arrives;
       await saveFile(one.automation, 'administrator', 'made', WANTED);
       byKey.release();
-      expect((await refused).error?.data?.httpStatus).toBe(409);
+      const { error } = await refused;
+      expect(error?.data?.httpStatus).toBe(409);
       await switchFile(one.automation, 'administrator', 'made', 'pause');
       await switchFile(one.automation, 'administrator', 'made', 'resume');
 
