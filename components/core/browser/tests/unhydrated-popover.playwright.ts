@@ -824,12 +824,13 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
     expect(drawn.height).toBeLessThanOrEqual(218.5);
   });
 
-  test("with no script, `end` follows the page's direction", async ({ page }) => {
-    await open(page, { scenario: 'anchored', direction: 'rtl' });
-    await trigger(page, 'Help').click();
-    const drawn = await box(panel(page, 'Help'));
-    const at = await box(trigger(page, 'Help'));
-    expect(Math.abs(drawn.x - at.x)).toBeLessThanOrEqual(1);
+  // The trigger has room on both sides: near an edge a fallback would mend a missing rule.
+  test("with no script, `start` follows the page's direction", async ({ page }) => {
+    await open(page, { scenario: 'anchors', direction: 'rtl' });
+    await trigger(page, 'Named').click();
+    const drawn = await box(panel(page, 'Named'));
+    const at = await box(trigger(page, 'Named'));
+    expect(Math.abs(drawn.x + drawn.width - (at.x + at.width))).toBeLessThanOrEqual(1);
   });
 
   for (const [name, button] of [
