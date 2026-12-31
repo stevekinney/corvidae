@@ -10,8 +10,11 @@
  *
  * Two hosts can save the same content at once, and either can stop at any point. So a key's record
  * is written before its file and is never taken back, which at most leaves a content a key's until a
- * person saves it. A person's save takes a record away only once their file is written, and only the
- * one they marked: every write puts a `mark` of its own on the record, so a key's in between stays.
+ * person changes the file to it or switches it on: pausing and resuming clears a record, and so does
+ * saving something else and going back, but saving the same content again does not. A person's save
+ * takes a record away only once their file is written, and only the one they marked: every write puts
+ * a `mark` of its own on the record, and a key's puts one before its file and another after it, so a
+ * key's in between stays. A person's save that ends in that moment can count as the key's.
  *
  * @module workflow-file-starter
  */
@@ -143,9 +146,19 @@ export function createWorkflowFileStarters(options: {
         const mark = marked({ startedBy: until, at });
         // Another write came first: what it left is what this one goes on from.
         if (!(await replace(key, current, mark))) continue;
-        if (until === startedBy) return async () => {};
         return async () => {
-          await replace(key, mark, startedBy && marked({ startedBy, at }));
+          if (await replace(key, mark, startedBy && marked({ startedBy, at }))) return;
+          // Another write put its mark on the record since, which a person's save leaves alone.
+          if (startedBy === undefined) return;
+          for (;;) {
+            const latest = await store.get(key);
+            const other = latest === null ? undefined : foundStarter(latest);
+            const next = marked({
+              startedBy: nearerToAKey(other?.startedBy, startedBy) ?? startedBy,
+              at: Math.min(other?.at ?? at, at),
+            });
+            if (await replace(key, latest, next)) return;
+          }
         };
       }
     },

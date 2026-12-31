@@ -6,6 +6,8 @@
  */
 import type { Storage } from '@lostgradient/storage';
 import { afterEach, describe, expect, it } from 'bun:test';
+import { readFile as readDiskFile, writeFile as writeDiskFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import type { RunStarter } from '../run-starter.ts';
 import { cleanUp } from './expired-reviews.test-support.ts';
@@ -116,6 +118,9 @@ export function describeRunStarterOn(name: string, openStore: () => () => Storag
       return {
         one,
         other,
+        /** The bytes of the file `made`, read and written past both hosts. */
+        readDisk: () => readDiskFile(join(workflows, 'made.json'), 'utf8'),
+        writeDisk: (text: string) => writeDiskFile(join(workflows, 'made.json'), text),
         /** Who a run of the file belongs to on a host that opens once both have stopped. */
         async runBelongsTo(): Promise<RunStarter | undefined> {
           await one.automation.stop();
@@ -218,6 +223,34 @@ export function describeRunStarterOn(name: string, openStore: () => () => Storag
       await switchFile(other.automation, 'key', 'made', 'resume');
       resumed.resolve();
       await saved;
+
+      expect(await hosts.runBelongsTo()).toBe('api-key');
+    });
+
+    it('belongs to the key whose file is written after a person’s, though the person’s save ends last', async () => {
+      const hosts = await twoHosts();
+      const { one, other } = hosts;
+      await saveFile(one.automation, 'administrator', 'made', { ...WANTED, paused: true });
+      const paused = await hosts.readDisk();
+      // The key has said it is about to resume the file, and its write waits.
+      const byKey = other.hold();
+      const resumedByKey = switchFile(other.automation, 'key', 'made', 'resume');
+      await byKey.arrives;
+      // A person resumes the file and puts it back by hand. The record of the resume waits.
+      const written = Promise.withResolvers<void>();
+      const ended = Promise.withResolvers<void>();
+      one.whenWritten = () => {
+        one.whenWritten = undefined;
+        one.automation.store.holds = { fragment: FILE_RECORD, until: ended.promise };
+        written.resolve();
+      };
+      const resumedByPerson = switchFile(one.automation, 'administrator', 'made', 'resume');
+      await written.promise;
+      await hosts.writeDisk(paused);
+      byKey.release();
+      await resumedByKey;
+      ended.resolve();
+      await resumedByPerson;
 
       expect(await hosts.runBelongsTo()).toBe('api-key');
     });
