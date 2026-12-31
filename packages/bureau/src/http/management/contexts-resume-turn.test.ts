@@ -9,7 +9,7 @@ import { MemoryStorage } from '@lostgradient/storage';
 import { createOperationHandler, unauthenticatedLocalAuthContext } from '@lostgradient/backchannel';
 import { describe, expect, it } from 'bun:test';
 
-import { BureauShuttingDownError } from '../../bureau-errors.ts';
+import { BureauError, BureauShuttingDownError, ContextDeletedError } from '../../bureau-errors.ts';
 import { createControlledRunner } from '../../external-runner.test-support';
 import {
   SessionResumeRefusedError,
@@ -290,89 +290,71 @@ describe('bureau.contexts.resumeturn refusals', () => {
   ] satisfies SessionResumeRefusalReason[])(
     'answers %s as a Conflict with that reason',
     async (reason) => {
-      await withBureau(async (opened) => {
-        const run = await finishedTurn(opened, 'anonymous:local');
-        const host = buildBureauHandlerHost(opened.bureau, []);
-        const handler = createOperationHandler({
-          operations: BUREAU_HANDLER_OPERATIONS,
-          host: {
-            ...host,
-            contexts: {
-              get: opened.bureau.contexts.get,
-              internals: { sessionStore: opened.bureau.internals.sessionStore },
-              resumeTurn: async () => {
-                throw new SessionResumeRefusedError(reason, 'refused');
-              },
-            } as never,
-          },
-          authenticate: async () => ({
-            method: 'unauthenticated-local' as const,
-            principal: unauthenticatedLocalAuthContext().principal!,
-          }),
-          publicPaths: [],
-          faultPolicy: bureauFaultPolicy,
-        });
-
-        const response = await handler(
-          new Request('http://localhost/jsonrpc', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              jsonrpc: '2.0',
-              id: 1,
-              method: 'bureau.contexts.resumeturn',
-              params: { contextId: run.contextId, commandId: 'c', runId: 'r' },
-            }),
-          }),
-        );
-        const body = (await response.json()) as RpcBody;
-
-        expect(body.error?.data).toMatchObject({ weftCode: 'Conflict', reason });
-      });
+      const { body } = await answerTo(new SessionResumeRefusedError(reason, 'refused'));
+      expect(body.error?.data).toMatchObject({ weftCode: 'Conflict', reason });
     },
   );
 
-  it('answers a shutting-down Bureau as Unavailable', async () => {
-    await withBureau(async (opened) => {
-      const run = await finishedTurn(opened, 'anonymous:local');
-      const host = buildBureauHandlerHost(opened.bureau, []);
-      const handler = createOperationHandler({
-        operations: BUREAU_HANDLER_OPERATIONS,
-        host: {
-          ...host,
-          contexts: {
-            get: opened.bureau.contexts.get,
-            internals: { sessionStore: opened.bureau.internals.sessionStore },
-            resumeTurn: async () => {
-              throw new BureauShuttingDownError(
-                'Cannot resume a turn: Bureau is shutting down.',
-                '2026-11-18T00:00:00.000Z',
-              );
-            },
-          } as never,
-        },
-        authenticate: async () => ({
-          method: 'unauthenticated-local' as const,
-          principal: unauthenticatedLocalAuthContext().principal!,
-        }),
-        publicPaths: [],
-        faultPolicy: bureauFaultPolicy,
-      });
-      const response = await handler(
-        new Request('http://localhost/jsonrpc', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            jsonrpc: '2.0',
-            id: 1,
-            method: 'bureau.contexts.resumeturn',
-            params: { contextId: run.contextId, commandId: 'c', runId: 'r' },
-          }),
-        }),
-      );
-      const body = (await response.json()) as RpcBody;
-
-      expect(body.error?.data).toMatchObject({ weftCode: 'Unavailable', reason: 'shutting-down' });
+  // COR-3729 — the owner of a deleted chat is told so inside Bureau, and anyone else is not.
+  it.each([
+    new ContextDeletedError('deleted'),
+    new BureauError('Session "deleted" not found', 'NOT_FOUND'),
+  ])('answers a chat deleted since the press as one that is not there (%p)', async (error) => {
+    const { body, contextId } = await answerTo(error);
+    expect(body.error?.message).toBe(`No context with id "${contextId}"`);
+    expect(body.error?.data).toMatchObject({
+      weftCode: 'NotFound',
+      resource: 'context',
+      identifier: contextId,
     });
   });
+
+  it('answers a shutting-down Bureau as Unavailable', async () => {
+    const { body } = await answerTo(
+      new BureauShuttingDownError(
+        'Cannot resume a turn: Bureau is shutting down.',
+        '2026-11-18T00:00:00.000Z',
+      ),
+    );
+    expect(body.error?.data).toMatchObject({ weftCode: 'Unavailable', reason: 'shutting-down' });
+  });
 });
+
+/** What a call is answered on the wire when the Bureau refuses it with `error`. */
+async function answerTo(error: Error): Promise<{ body: RpcBody; contextId: string }> {
+  return withBureau(async (opened) => {
+    const { contextId } = await finishedTurn(opened, 'anonymous:local');
+    const handler = createOperationHandler({
+      operations: BUREAU_HANDLER_OPERATIONS,
+      host: {
+        ...buildBureauHandlerHost(opened.bureau, []),
+        contexts: {
+          get: opened.bureau.contexts.get,
+          internals: { sessionStore: opened.bureau.internals.sessionStore },
+          resumeTurn: async () => {
+            throw error;
+          },
+        } as never,
+      },
+      authenticate: async () => ({
+        method: 'unauthenticated-local' as const,
+        principal: unauthenticatedLocalAuthContext().principal!,
+      }),
+      publicPaths: [],
+      faultPolicy: bureauFaultPolicy,
+    });
+    const response = await handler(
+      new Request('http://localhost/jsonrpc', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'bureau.contexts.resumeturn',
+          params: { contextId, commandId: 'c', runId: 'r' },
+        }),
+      }),
+    );
+    return { body: (await response.json()) as RpcBody, contextId };
+  });
+}
