@@ -52,13 +52,16 @@ test("a title, a script string and styles cannot close the element that holds th
   const { html } = await buildInlinePage({
     entry: join(directory, "page.ts"),
     title: "</title><script>alert(1)</script> & more",
-    styles: "a::after { content: '</style><u>'; } b::after { content: '</STYLE>'; }",
+    styles:
+      "a::after { content: '</style><u>'; } b::after { content: '</STYLE>'; }",
   });
   expect(html.match(/<\/script/gi)).toHaveLength(1);
   expect(html.match(/<\/style/gi)).toHaveLength(1);
   expect(html.match(/<\/title/gi)).toHaveLength(1);
   expect(html).not.toContain("<!--");
-  expect(html).toContain("&lt;/title>&lt;script>alert(1)&lt;/script> &amp; more");
+  expect(html).toContain(
+    "&lt;/title>&lt;script>alert(1)&lt;/script> &amp; more",
+  );
 });
 
 test("refuses a build with a file the document would have to load", async () => {
@@ -74,9 +77,19 @@ test("refuses a build with a file the document would have to load", async () => 
 for (const [name, files, styles, reference] of [
   [
     "a script imports a remote module",
-    { "page.ts": `import x from "https://example.test/x.js";\nconsole.log(x);\n` },
+    {
+      "page.ts": `import x from "https://example.test/x.js";\nconsole.log(x);\n`,
+    },
     "",
     "https://example.test/x.js",
+  ],
+  [
+    "a script loads a remote module later",
+    {
+      "page.ts": `document.body.onclick = () => import("https://example.test/y.js");\n`,
+    },
+    "",
+    "https://example.test/y.js",
   ],
   [
     "a stylesheet imports a remote one",
@@ -163,6 +176,27 @@ test("an escaped comment opener keeps the script valid", async () => {
   const scope: { found?: unknown } = {};
   new Function("globalThis", script)(scope);
   expect(scope.found).toEqual([true, "<!--"]);
+});
+
+test("accepts a re-export the bundler dropped, which the page never loads", async () => {
+  const directory = await fixture({
+    "page.ts": `import { used } from "kit";\ndocument.title = used;\n`,
+    "node_modules/kit/package.json": JSON.stringify({
+      name: "kit",
+      type: "module",
+      exports: "./index.ts",
+      sideEffects: false,
+    }),
+    "node_modules/kit/index.ts": `export { used } from "./used.ts";\nexport { unused } from "./unused.ts";\n`,
+    "node_modules/kit/used.ts": `export const used = "kept";\n`,
+    "node_modules/kit/unused.ts": `export const unused = "dropped";\n`,
+  });
+  const { html } = await buildInlinePage({
+    entry: join(directory, "page.ts"),
+    title: "Fixture",
+  });
+  expect(html).toContain("kept");
+  expect(html).not.toContain("dropped");
 });
 
 test("lists a file that was removed while the build ran", async () => {

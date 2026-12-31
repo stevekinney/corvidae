@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { routerTakesClick } from "./link-click.ts";
+import { linkSettings, routerTakesClick } from "./link-click.ts";
 
 type LinkClick = Parameters<typeof routerTakesClick>[0];
 type LinkAnchor = Parameters<typeof routerTakesClick>[1];
@@ -63,5 +63,44 @@ describe("routerTakesClick", () => {
     expect(
       routerTakesClick(plain, anchor({ "data-velveteen-reload": "" })),
     ).toBe(false);
+  });
+});
+
+describe("linkSettings", () => {
+  /** A link inside elements with these attributes, the nearest first. */
+  function linkInside(...ancestry: Record<string, string>[]) {
+    return {
+      closest: (selector: string) => {
+        const name = selector.slice(1, -1);
+        const found = ancestry.find((attributes) => name in attributes);
+        return found && { getAttribute: () => found[name] ?? null };
+      },
+    } as unknown as Parameters<typeof linkSettings>[0];
+  }
+  const noScroll = "data-velveteen-noscroll";
+  const keepFocus = "data-velveteen-keepfocus";
+
+  test("asks for nothing by default", () => {
+    expect(linkSettings(linkInside({}))).toEqual({
+      noScroll: false,
+      keepFocus: false,
+    });
+  });
+
+  test("reads each attribute from the link or an element around it", () => {
+    expect(
+      linkSettings(linkInside({ [noScroll]: "" }, { [keepFocus]: "" })),
+    ).toEqual({ noScroll: true, keepFocus: true });
+  });
+
+  test("takes the nearest one, and `off` restores the default", () => {
+    expect(
+      linkSettings(
+        linkInside(
+          { [noScroll]: "off", [keepFocus]: "" },
+          { [noScroll]: "", [keepFocus]: "off" },
+        ),
+      ),
+    ).toEqual({ noScroll: false, keepFocus: true });
   });
 });
