@@ -19,8 +19,10 @@ export { inDocumentOrder };
  * only stores the live view that the child segment passes in.
  */
 export type SegmentRegistration = {
-  /** The option's DOM node, a button or a tab's link, used for DOM-order sorting and focus(). */
+  /** The option's DOM node: a button, a tab's link, or the label of a named choice. */
   readonly node: HTMLElement;
+  /** A named choice's native input, which takes the focus and the click in place of its label. */
+  readonly input?: HTMLInputElement | null;
   /** The value this segment represents (read live). */
   readonly value: string;
   /** Per-segment effective disabled flag (read live, includes control-level disabled). */
@@ -44,7 +46,7 @@ export type SegmentedControlContextValue = {
    * only on a named control that holds a choice.
    */
   readonly choiceName: string | undefined;
-  /** False in the server HTML and until mount, where the native inputs are the control. */
+  /** False in the server HTML and until mount. */
   readonly mounted: boolean;
   /** Register a segment when its DOM node mounts. Returns an unregister fn. */
   register(registration: SegmentRegistration): () => void;
@@ -52,6 +54,8 @@ export type SegmentedControlContextValue = {
   isSelected(value: string): boolean;
   /** True when the segment with this value should receive `tabindex="0"`. */
   isFocusable(value: string): boolean;
+  /** True when a form reset selects this value again. */
+  isInitiallySelected(value: string): boolean;
   /** Toggle a value (called by Segment on click). */
   toggle(value: string): void;
 };
@@ -221,7 +225,8 @@ export class SegmentedControlController {
     const focusedSegment =
       typeof document === 'undefined'
         ? null
-        : (segments.find((segment) => segment.node === document.activeElement) ?? null);
+        : (segments.find((segment) => (segment.input ?? segment.node) === document.activeElement) ??
+          null);
     const value = this.#options.getValue();
     const currentValue = focusedSegment?.value ?? (typeof value === 'string' ? value : null);
 
@@ -251,7 +256,20 @@ export class SegmentedControlController {
     const nextSegment = segments[nextIndex];
     if (!nextSegment) return;
 
-    this.toggle(nextSegment.value);
-    nextSegment.node.focus();
+    // A native radio takes a click, as its own arrow keys give it, so it holds the choice at once
+    // and a form hears its `input` and `change`.
+    if (nextSegment.input) nextSegment.input.click();
+    else this.toggle(nextSegment.value);
+    (nextSegment.input ?? nextSegment.node).focus();
+  }
+
+  /**
+   * Make every native input show the state again. A choice the parent refused, or a form reset,
+   * leaves the input changed while the state it renders is not.
+   */
+  restoreInputs(): void {
+    for (const { input, value } of this.segments) {
+      if (input) input.checked = this.isSelected(value);
+    }
   }
 }

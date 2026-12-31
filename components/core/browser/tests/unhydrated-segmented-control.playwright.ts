@@ -7,6 +7,7 @@
  * build afterwards, so a choice made first is still there when the script arrives.
  */
 
+import { AxeBuilder } from '@axe-core/playwright';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
@@ -36,6 +37,8 @@ const UNEDITED = [
   ['plan', 'old'],
   ['then', 'Send a webhook'],
   ['otherwise', 'Send a webhook'],
+  ['size', 'small'],
+  ['extras', 'lid'],
 ];
 
 let rendered: ServerRenderedPage;
@@ -245,6 +248,8 @@ test.describe('hydration', () => {
         ['plan', 'old'],
         ['then', 'Notify me'],
         ['otherwise', 'Start a workflow'],
+        ['size', 'small'],
+        ['extras', 'lid'],
       ]),
     );
   });
@@ -281,7 +286,56 @@ test.describe('hydration', () => {
     await hydrate();
 
     await expect(page.getByTestId('set')).toHaveText('');
-    await expect(option(page, 'view', 'list')).toBeFocused();
+    await expect(control(page, 'view').getByRole('radio', { name: 'List' })).toBeFocused();
+  });
+
+  test('has no axe violation as served, as it mounts and after, best practices included', async ({
+    page,
+  }) => {
+    const hydrate = await openHydratable(page);
+    const violations = async () => {
+      const results = await new AxeBuilder({ page }).analyze();
+      return results.violations.flatMap(({ id, nodes }) =>
+        nodes.map((node) => `${id}: ${node.html}`),
+      );
+    };
+    expect(await violations()).toEqual([]);
+
+    // At the takeover: every option and native input stays the element it was, with the role it
+    // had, at each step of mounting and not only at its end.
+    // `picked` is left out: it asks for a menu where it does not fit, so it becomes a `<select>`.
+    const watched = await page.evaluateHandle(() => {
+      const changes: string[] = [];
+      const attributeFilter = ['role', 'type', 'tabindex', 'aria-checked', 'aria-pressed'];
+      const observer = new MutationObserver((records) => {
+        for (const { attributeName, target } of records) {
+          changes.push(`${attributeName} on ${target.nodeName}`);
+        }
+      });
+      const kept = ['view', 'days', 'locked', 'plan', 'narrow', 'wrong', 'wrongs', 'shut'].flatMap(
+        (testId) => [
+          ...document.querySelectorAll(
+            `[data-testid="${testId}"] :is([data-cinder-segment-value], [type='radio'], [type='checkbox'])`,
+          ),
+        ],
+      );
+      for (const element of kept) observer.observe(element, { attributeFilter });
+      return { kept, changes };
+    });
+    await hydrate();
+    expect(await violations()).toEqual([]);
+    const takeover = await watched.evaluate(({ kept, changes }) => ({
+      kept: kept.length,
+      replaced: kept.filter((element) => !element.isConnected).length,
+      changes,
+    }));
+    // Twenty options, each a label and its input.
+    expect(takeover).toEqual({ kept: 40, replaced: 0, changes: [] });
+
+    await option(page, 'view', 'board').click();
+    await option(page, 'days', 'tue').click();
+    await expect(page.getByTestId('set')).toHaveText('mon,tue');
+    expect(await violations()).toEqual([]);
   });
 
   test('has the roles, stops and keys it had, and one click changes once', async ({ page }) => {
@@ -290,10 +344,20 @@ test.describe('hydration', () => {
     const view = control(page, 'view');
     await expect(view.getByRole('radiogroup', { name: 'View' })).toBeVisible();
     await expect(view.getByRole('radio')).toHaveCount(4);
-    await expect(view.locator('[tabindex="0"]')).toHaveCount(1);
-    await expect(view.getByRole('radio', { name: 'List' })).toHaveAttribute('tabindex', '0');
+    await page.keyboard.press('Tab');
+    await expect(view.getByRole('radio', { name: 'List' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(
+      control(page, 'days').getByRole('checkbox', { name: 'Monday' }),
+      'one stop for the group',
+    ).toBeFocused();
 
     await view.getByRole('radio', { name: 'List' }).focus();
+    await page.keyboard.press('End');
+    await expect(view.getByRole('radio', { name: 'Map' })).toBeFocused();
+    await expect(view.getByRole('radio', { name: 'Map' })).toBeChecked();
+    await page.keyboard.press('Home');
+    await expect(view.getByRole('radio', { name: 'List' })).toBeChecked();
     await page.keyboard.press('ArrowRight');
     await expect(view.getByRole('radio', { name: 'Board' })).toBeFocused();
     await expect(view.getByRole('radio', { name: 'Board' })).toBeChecked();
@@ -307,13 +371,17 @@ test.describe('hydration', () => {
     await expect(view.getByRole('radio', { name: 'Board' })).toBeChecked();
 
     const days = control(page, 'days');
-    const tuesday = days.getByRole('button', { name: 'Tuesday' });
-    await expect(tuesday).toHaveAttribute('aria-pressed', 'false');
+    await expect(days.getByRole('group', { name: 'Days' })).toBeVisible();
+    const tuesday = days.getByRole('checkbox', { name: 'Tuesday' });
+    await expect(tuesday).not.toBeChecked();
     await tuesday.click();
-    await expect(tuesday).toHaveAttribute('aria-pressed', 'true');
+    await expect(tuesday).toBeChecked();
     await expect(page.getByTestId('set')).toHaveText('mon,tue');
     await tuesday.press('Space');
-    await expect(tuesday).toHaveAttribute('aria-pressed', 'false');
+    await expect(tuesday).not.toBeChecked();
+    await expect(page.getByTestId('set')).toHaveText('mon');
+    await tuesday.press('Enter');
+    await expect(page.getByTestId('set')).toHaveText('mon,tue');
 
     await expect(page.locator('input[type="hidden"][name="panel"]')).toHaveCount(0);
   });
@@ -395,10 +463,8 @@ for (const scheme of ['light', 'dark', 'forced'] as const) {
       const last = control(page, 'days').getByRole('checkbox', { name: 'Wednesday' });
       await last.focus();
       await expectRing(page, () => page.keyboard.press('Tab'));
-      await last.focus();
       await hydrate();
-      // The mounted control's days are labels with a tab stop of their own.
-      await control(page, 'days').locator('[data-cinder-segment-value="wed"]').focus();
+      await last.focus();
       await expectRing(page, () => page.keyboard.press('Tab'));
     });
   });

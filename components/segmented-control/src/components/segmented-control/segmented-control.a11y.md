@@ -28,6 +28,12 @@ Each option is `<a role="tab">` with `aria-selected`, `aria-controls` and, when 
 | Labelled group root | `group`          | `aria-labelledby`, `aria-disabled`          |
 | Each option         | button (default) | `aria-pressed` (`true`/`false`), `disabled` |
 
+### Named controls
+
+With `name`, each option is a plain `<label>` around a native `<input type="radio">`, or `<input type="checkbox">` in multiple mode. The input is the control, before the script runs and after it: it has the role, the checked state, the name from its label and the focus, and it lies unseen over the whole option so touch exploration finds it there. The label has no role or state of its own, and nothing is replaced when the page hydrates. A multiple choice is therefore announced as checkboxes, where an unnamed one is toggle buttons.
+
+`Enter` chooses the focused option, as it does on an unnamed one, and never submits the form. A chosen option that is `disabled` stays in its group as a radio with `aria-disabled="true"`, because the chosen radio is the group's one Tab stop; the arrow keys leave it, and it cannot be chosen again. A disabled checkbox is out of the Tab order.
+
 ### Navigation variant
 
 | Element             | Role                          | State attributes                       |
