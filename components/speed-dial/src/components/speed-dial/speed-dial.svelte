@@ -216,17 +216,25 @@
       roomStyle = fitted.style;
     };
     const choose = () => fit(null);
+    const follow = () => fit(holdsSide ? chosenSide : null);
+    // A dialog that scrolls carries the list along in the dialog's own box, so the positioner writes
+    // nothing new while the room changes. The list's own scrolling moves nothing.
+    const scrolled = (event: Event) => {
+      if (!(event.target instanceof Node) || !panel.contains(event.target)) follow();
+    };
     untrack(choose);
-    refit = () => fit(holdsSide ? chosenSide : null);
+    refit = follow;
     window.addEventListener('resize', choose);
+    window.addEventListener('scroll', scrolled, { capture: true, passive: true });
     return () => {
       refit = null;
       window.removeEventListener('resize', choose);
+      window.removeEventListener('scroll', scrolled, { capture: true });
     };
   });
 
-  // The positioner follows the trigger wherever it goes: a scroll, or content above it growing.
-  // Its new place has other room.
+  // The positioner also follows a trigger that moves with no scroll or resize, as when content
+  // above it grows. Its new place has other room.
   $effect(() => {
     void anchoredActions.positionStyle;
     untrack(() => refit?.());

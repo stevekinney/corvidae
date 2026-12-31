@@ -555,7 +555,8 @@ for (const moved of ['by scrolling the page', 'by content above it'] as const) {
     await settle(page);
     expect(await sideOf(page)).toBe('down');
     expect((await panel(page).boundingBox())!.height).toBeGreaterThan(300);
-    await expect(page.locator('body')).toHaveAttribute('data-drawn', 'up,down');
+    // `over` is the frame before the positioner has moved the list after its trigger.
+    await expect(page.locator('body')).toHaveAttribute('data-drawn', /^up,(over,)?down$/);
   });
 }
 
