@@ -126,6 +126,8 @@ export type BureauStub = {
   readonly calls: BureauCall[];
   /** The calls made to one method, in order. */
   callsTo(method: string): BureauCall[];
+  /** For each call to one method, in order, whether its request was sent to outlive the page. */
+  keptAlive(method: string): boolean[];
   /** Replaces a method's handler, such as to make the next call fail. */
   on(method: string, handler: BureauHandler): void;
   restore(): void;
@@ -201,6 +203,7 @@ export function installBureauStub(
 ): BureauStub {
   const table = new Map(Object.entries(handlers));
   const calls: BureauCall[] = [];
+  const keepalives: { readonly method: string; readonly keepalive: boolean }[] = [];
   const before = globalThis.fetch;
   const restoreFetch = installFetchImplementation(async (input, init) => {
     const url = new URL(urlOf(input), 'http://localhost');
@@ -262,6 +265,7 @@ export function installBureauStub(
     const method = body['method'];
     const params = isRecord(body['params']) ? body['params'] : {};
     calls.push({ method, params });
+    keepalives.push({ method, keepalive: init.keepalive === true });
     const handler = table.get(method);
     if (handler === undefined) {
       return Response.json({ error: `The stub has no handler for ${method}.` }, { status: 500 });
@@ -284,6 +288,8 @@ export function installBureauStub(
   return {
     calls,
     callsTo: (method) => calls.filter((call) => call.method === method),
+    keptAlive: (method) =>
+      keepalives.filter((call) => call.method === method).map((call) => call.keepalive),
     on: (method, handler) => {
       table.set(method, handler);
     },

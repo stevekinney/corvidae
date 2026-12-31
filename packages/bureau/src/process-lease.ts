@@ -237,6 +237,17 @@ export interface SettleAbandonedTasksOptions {
    */
   readonly isDurablyRecorded: (taskId: string) => Promise<boolean>;
   /**
+   * What the A2A task `record` continues says of that run, asked once its process is gone.
+   * `'starting'` for a run its task names as one still being started: with no workflow it never
+   * began, and the task's own continuation takes it off, removes its record and starts another, so
+   * nothing is settled here, also when only the record is left. `'canceled'` for the last run of a
+   * canceled task, or one taken off it like that, which ends canceled. `undefined` for any other.
+   * Omitted, no record continues a task.
+   */
+  readonly continuationStateOf?: (
+    record: TaskRecord,
+  ) => Promise<'starting' | 'canceled' | undefined>;
+  /**
    * Settles the task if and only if it is still unsettled, still owned by `ownerProcess`, and the
    * owner's lease still reads exactly `lease.expected`. `'lost-race'` means the record or the lease
    * changed under the write, so the task is worth judging again soon.
@@ -266,9 +277,9 @@ export interface AbandonedTaskSweep {
   /** The tasks it settled. */
   readonly settled: readonly string[];
   /**
-   * When (epoch milliseconds) to look again: the earliest lease it left alone lapses, or a
-   * settlement it lost a race for ({@link LOST_RACE_RETRY_MILLISECONDS} from now). `undefined` when
-   * nothing is left to look at.
+   * When (epoch milliseconds) to look again: the earliest lease it left alone lapses, or
+   * {@link LOST_RACE_RETRY_MILLISECONDS} from now for a settlement it lost a race for and for a run
+   * it left to the task that is starting it. `undefined` when nothing is left to look at.
    */
   readonly lookAgainAt: number | undefined;
 }
@@ -277,7 +288,9 @@ export interface AbandonedTaskSweep {
  * Settles every unsettled task whose owning process is gone: a record that names an owner other
  * than this process, with no live run here and no durable workflow, whose owner's lease is absent
  * or expired. A record with no owner (written before the marker existed) is left as it is: nothing
- * says who owns it, and a guess could settle a live peer's task.
+ * says who owns it, and a guess could settle a live peer's task. So is a run that goes on with an
+ * A2A task and whose start was cut short: the task still goes on, and a settlement here would read as
+ * the task's own end until its continuation came to it.
  */
 export async function settleAbandonedTasks(
   options: SettleAbandonedTasksOptions,
@@ -326,12 +339,26 @@ export async function settleAbandonedTasks(
         }
         if (typeof recovered === 'object') message = recovered.refused;
       }
-      const wrote = await options.settleAbandoned(record.taskId, owner, lease, {
-        at: options.nowISO(),
-        status: 'failed',
-        finishReason: TASK_OWNER_LOST_FINISH_REASON,
-        message,
-      });
+      const continuation = await options.continuationStateOf?.(record);
+      if (continuation === 'starting') {
+        // Looked at again, in case the task is canceled before its continuation comes to it.
+        const retryAt = options.now() + LOST_RACE_RETRY_MILLISECONDS;
+        lookAgainAt = Math.min(lookAgainAt ?? retryAt, retryAt);
+        continue;
+      }
+      const wrote = await options.settleAbandoned(
+        record.taskId,
+        owner,
+        lease,
+        continuation === 'canceled'
+          ? { at: options.nowISO(), status: 'canceled', finishReason: 'aborted', message: null }
+          : {
+              at: options.nowISO(),
+              status: 'failed',
+              finishReason: TASK_OWNER_LOST_FINISH_REASON,
+              message,
+            },
+      );
       if (wrote === 'written') {
         settled.push(record.taskId);
         owing.delete(record.taskId);

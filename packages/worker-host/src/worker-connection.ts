@@ -27,7 +27,7 @@ import type {
   WorkerAdapterContext,
   WorkerConnectionReference,
 } from '@lostgradient/backchannel/worker-contracts';
-import type { HostEligibility } from '@lostgradient/host-eligibility';
+import type { HostEligibility } from '@lostgradient/host-eligibility/port';
 import {
   classifyProviderFailure,
   ProviderFailure,

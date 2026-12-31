@@ -621,6 +621,7 @@ describe('the candidate', () => {
       name: '@lostgradient/personal-worker',
       version,
       license: root.license,
+      repository: { url: 'git+https://github.com/stevekinney/corvidae.git' },
       bin: { 'corvidae-worker': 'bin/corvidae-worker' },
       engines: { bun: root.engines.bun },
       os: ['darwin', 'linux'],

@@ -74,5 +74,15 @@ export default packageSuiteConfiguration({
       grepInvert: /design review captures/u,
       use: { ...devices['Desktop Safari'] },
     },
+    {
+      name: 'firefox-sign-in',
+      testMatch: '**/sign-in-typed-before-hydration.playwright.ts',
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit-sign-in',
+      testMatch: '**/sign-in-typed-before-hydration.playwright.ts',
+      use: { ...devices['Desktop Safari'] },
+    },
   ],
 });

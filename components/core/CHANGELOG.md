@@ -36,7 +36,13 @@
 - Focus shows on a `SegmentedControl`'s chosen disabled option and, in forced colors, on an unchosen one.
 - A mouse drag in a `Carousel` goes to the slide nearest to where it is let go, and at least one on, where a drag was thrown on by its speed, often to the end of the row and back again. A drag of under 10 pixels goes back. The slide it goes to is current, and can be used, from the release on, and a second drag counts from there. A press on the row while it moves by itself, after Next or a page button, holds it there until it is let go. `ScrollArea` is thrown as before.
 - Breaking: every `Carousel` slide in view is drawn, also beside a centered or the last slide and through a drag, and a slide fully in view beside the last can be used: with `slidesPerView` above 1 the `slide` snippet's `active` is true for it. A slide out of view no longer changes the row's height at rest. A slide with `data-cinder-collapsed` is as tall as the row and painted, where it was hidden and one pixel tall.
-- The current page button of a `Carousel` names the slide at rest after a scroll by arrow key or script, and in a centered `Carousel` still on its first slide.
+- The current page button of a `Carousel` names the slide at rest after a scroll by arrow key or script, and in a centered `Carousel` still on its first slide. ||||||| f442bb4b37 =======
+- A `SignInForm` that mounts with an error puts focus on the field the error belongs to, the recovery code included, or on its alert when no field takes the error, at the code step too. A served form, with an error or without, takes focus as it hydrates only when nothing else on the page has it, the code step's field included. A form the running page adds always takes it, and an error given to a mounted form moves no focus. The alert has `tabindex="-1"`, in server HTML too.
+- A `SignInForm` given an error name outside its types draws no message, and one given such a purpose uses the words for signing in.
+- The READMEs of `SignInForm`, `PasskeyList` and `SessionList` name what the server checks: who an `id` belongs to, what a code was sent for, and which site and browser started a request.
+
+> > > > > > > 500f30f14b35698ea376c2b634407d1936b61cb3
+
 - `ApprovalCard`'s `noteDescription` sets the words under the note field in every layout. A host's `approval` facts in `Chat` accept it, and `decisionNoteCaption`.
 - With `labelsVisible`, a `KeyFacts` label and value read as one run of text, so a fact too long for its row continues from the row's edge instead of splitting into two columns. A fact with an icon is unchanged.
 - A `KeyFact` takes `monospace`, which sets its value in the code face.

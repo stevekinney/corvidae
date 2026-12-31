@@ -28,6 +28,7 @@ import {
   INPUT_REQUIRED,
   INTERRUPTED,
   type Json,
+  keptOf,
   message,
   nextHost,
   nextRunOf,
@@ -47,16 +48,6 @@ import {
 } from '../testing/expired-reviews.test-support.ts';
 
 afterEach(cleanUp);
-
-/** What the session keeps of the task's continuation. */
-async function keptOf(
-  served: Parameters<typeof runsOf>[0],
-  contextId: string,
-  id: string,
-): Promise<Json> {
-  const session = await served.bureau.internals.sessionStore!.load(contextId);
-  return (session?.metadata[TASK_CONTINUATIONS_METADATA_KEY] as Json)?.[id];
-}
 
 /** Waits until what the session keeps of the task is in `state`. */
 async function untilKept(state: string, ...of: Parameters<typeof keptOf>): Promise<void> {
