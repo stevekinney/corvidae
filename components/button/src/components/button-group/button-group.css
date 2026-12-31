@@ -210,8 +210,16 @@
 
   /* A field's text size can be set, and the field grows with it: what shares its border takes its
      height. Only where the field draws the control and nothing else. */
-  .cinder-button-group[data-cinder-orientation='horizontal']:has(
-      > .cinder-input-field > :is(.cinder-input, .cinder-input-group):only-child
+  .cinder-button-group[data-cinder-orientation='horizontal']:has(> .cinder-input-field):not(
+      :has(
+        > .cinder-input-field
+          > :is(
+            .cinder-form-field__label:not(.cinder-sr-only),
+            .cinder-form-field__label-row,
+            .cinder-form-field__description,
+            .cinder-form-field__error[data-cinder-error]
+          )
+      )
     )
     > [data-cinder-button-group-item]:not(.cinder-input-field) {
     align-self: stretch;
