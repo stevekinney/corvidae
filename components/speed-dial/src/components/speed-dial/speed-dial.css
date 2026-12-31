@@ -37,9 +37,10 @@
   }
 
   /* One size for the fade over an end with more past it and for the room a scroll to a focused
-     action leaves there: a line and a half, and never more than a quarter of a short list. Firefox
-     does not scroll to a focused action that is mostly in view, so without the room part of it
-     stays under the edge of a long dial. The attribute outranks `_scroll-edge-fade.css`. */
+     action leaves there: a line and a half for a column, and never more than a quarter of a short
+     list. Firefox does not scroll to a focused action that is mostly in view, so without the room
+     part of it stays under the edge of a long dial. The attribute outranks
+     `_scroll-edge-fade.css`. */
   .cinder-speed-dial__actions[data-cinder-direction] {
     --_cinder-edge-fade-size: min(1.5lh, 25%);
     scroll-padding: var(--_cinder-edge-fade-size);
