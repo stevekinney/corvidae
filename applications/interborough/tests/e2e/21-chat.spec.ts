@@ -20,11 +20,7 @@ import {
   untilChatLoaded,
 } from './chat-support.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
-import {
-  RETRY_AGENT_NAME,
-  RETRY_PARTIAL_REPLY,
-  RETRY_REPLY,
-} from './failure-explanation-agents.ts';
+import { RETRY_PARTIAL_REPLY, RETRY_REPLY } from './failure-explanation-agents.ts';
 import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
@@ -128,7 +124,7 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
     await expect(messages(page).getByText(message, { exact: true })).toHaveCount(1);
     await expect(retryButton(page)).toHaveCount(0);
     await expect(messages(page).getByRole('link', { name: 'Why it failed' })).toHaveCount(0);
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByTestId('chat-alerts').locator('.cinder-alert')).toHaveCount(0);
   }
 
   test('answers the message the chat has, after one more failure, and still after a reload', async ({
@@ -137,7 +133,7 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
   }) => {
     const threadId = newThreadId('retry-before-words');
     const message = 'Fail 2 times, then refund order 4471.';
-    await runToEnd(request, RETRY_AGENT_NAME, threadId, message);
+    await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
     await page.goto(`/chats/${threadId}`);
     const failedRun = messages(page).getByRole('link', { name: 'Why it failed' });
     const first = await failedRun.getAttribute('href');
@@ -159,7 +155,7 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
   }) => {
     const threadId = newThreadId('retry-partway');
     const message = 'Fail partway, then refund order 4471.';
-    await runToEnd(request, RETRY_AGENT_NAME, threadId, message);
+    await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
     await page.goto(`/chats/${threadId}`);
     const partial = messages(page).getByText(RETRY_PARTIAL_REPLY, { exact: true });
     await expect(partial).toHaveCount(1);
@@ -178,7 +174,7 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
   }) => {
     const threadId = newThreadId('retry-lost-answer');
     const message = 'Fail 1 time, then refund order 4471.';
-    await runToEnd(request, RETRY_AGENT_NAME, threadId, message);
+    await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
     const second = await context.newPage();
     // The second tab learns of nothing by itself, so its Retry is pressed on a turn already answered.
     await holdBureauFeed(second);
@@ -194,7 +190,8 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
     });
     pageErrors.expect({
       pattern: /net::ERR_CONNECTION_RESET/,
-      reason: 'the test drops the answer to the Retry',
+      reason: 'the test drops the answer to the one Retry: a failed request and its console line',
+      count: 2,
     });
 
     await retryButton(page).click();

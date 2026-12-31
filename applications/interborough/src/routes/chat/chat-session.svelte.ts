@@ -260,6 +260,7 @@ export class ChatSessionState {
   #recordUnread = false;
   /** Whether the failure is the reason of the run's own line, which a transcript may draw. */
   #failureOnLine = $state(false);
+  #failureOfRetry = $state(false);
   #failureHeading = $state<string | undefined>(undefined);
   /** Whether nothing but the alert tells the failure, so the turn that starts next leaves it. */
   #failureOutlivesTurn = false;
@@ -284,9 +285,22 @@ export class ChatSessionState {
     this.#failureRow = undefined;
     this.#busyRefusal = false;
     this.#failureOnLine = false;
+    this.#failureOfRetry = false;
     this.#failureHeading = undefined;
     this.#failureOutlivesTurn = false;
     this.#failure = failure;
+  }
+
+  /** Whether the failure is of a Retry that sent nothing, which no line in the transcript says. */
+  get failureOfRetry(): boolean {
+    return this.#failureOfRetry && this.failure !== undefined;
+  }
+
+  /** Says why a Retry sent nothing, apart from the failed turn's own line, which stays (COR-3702). */
+  #tellRetryFailure(reason: string): void {
+    this.failure = reason;
+    this.#failureOfRetry = true;
+    this.#failureHeading = CHAT_COPY.stopLine.retryNotStartedTitle;
   }
 
   /** The failure's heading, where it is not that the agent did not answer. */
@@ -1429,7 +1443,7 @@ export class ChatSessionState {
       const lostRun = error instanceof HttpClientError && error.data?.['resource'] === 'run';
       if (isNotFound(error) && !lostRun) {
         this.#onNotFound?.();
-        this.failure = CHAT_COPY.stopLine.retryNotStarted;
+        this.#tellRetryFailure(CHAT_COPY.stopLine.retryNotStarted);
         return false;
       }
       refusedOutright = lostRun || reason === 'not-latest-turn';
@@ -1450,7 +1464,7 @@ export class ChatSessionState {
     }
     // The run's record says why the thread still ends in this failure, so it has to have been read.
     if (read && refusedOutright && !this.#recordUnread) return true;
-    this.failure = CHAT_COPY.stopLine.retryNotStarted;
+    this.#tellRetryFailure(CHAT_COPY.stopLine.retryNotStarted);
     return false;
   }
 
@@ -1475,7 +1489,7 @@ export class ChatSessionState {
       } catch (error) {
         if (this.#abort.signal.aborted) return undefined;
         if (isNotFound(error)) this.#onNotFound?.();
-        this.failure = CHAT_COPY.stopLine.retryFailed;
+        this.#tellRetryFailure(CHAT_COPY.stopLine.retryFailed);
         return undefined;
       }
     }

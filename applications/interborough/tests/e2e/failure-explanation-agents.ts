@@ -1,7 +1,6 @@
 /**
- * Scripted agents for failed runs in Chat: one that fails and then answers, for Retry (COR-3702),
- * and two for the failure explanation (COR-2543): one whose run always fails, and one that asks the
- * Bureau to explain it. The failing agent's model throws, so its run settles
+ * Scripted agents for failed runs in Chat, for the failure explanation (COR-2543) and Retry
+ * (COR-3702): one whose run fails, and one that asks the Bureau to explain it. The failing agent's model throws, so its run settles
  * `failed` with a stored failure; the explainer reads the id of the run out of the person's message
  * (`Explain run <id>`), calls `bureau:tasks-explain` on it, and says it is done. Chat opens the
  * failure explanation panel inline over that call. Neither uses a provider.
@@ -12,7 +11,11 @@ import { createTool } from 'armorer';
 import { z } from 'zod';
 import { CHATGPT_RUN_FAILURE } from '~/src/lib/chatgpt-run-failure.ts';
 
-/** The agent whose run always fails. */
+/**
+ * The agent whose run always fails, unless its message says when to stop failing (COR-3702): "Fail 2
+ * times" fails that often before its first words, and "Fail partway" once after part of a reply. It
+ * answers after that, so a Retry in Chat has something to answer.
+ */
 export const FAILING_AGENT_NAME = 'e2e-failing';
 export const PLAN_LIMIT_PARTIAL_REPLY = 'The first section of your notes is ready.';
 export const PLAN_LIMIT_RETRIED_REPLY = 'The second section of your notes is ready.';
@@ -28,12 +31,6 @@ const notesTool = createTool({
   execute: async () => 'Additional notes.',
 });
 
-/**
- * The agent whose model fails, then answers (COR-3702). It fails before its first words, the number
- * of times the message says ("Fail 2 times"), or once after part of a reply ("Fail partway"), and
- * answers after that, so a Retry in Chat has something to answer.
- */
-export const RETRY_AGENT_NAME = 'e2e-fails-then-answers';
 export const RETRY_PARTIAL_REPLY = 'Order 4471 arrived damaged.';
 export const RETRY_REPLY = 'The refund for order 4471 is on its way.';
 
@@ -42,9 +39,9 @@ export function createFailingAgents() {
   /** How often the model of each chat has failed. */
   const failures = new Map<string, number>();
   return {
-    [RETRY_AGENT_NAME]: createAgent({
-      name: RETRY_AGENT_NAME,
-      description: 'Fails, then answers once it is asked again.',
+    [FAILING_AGENT_NAME]: createAgent({
+      name: FAILING_AGENT_NAME,
+      description: 'Fails every run, or as often as its message says.',
       tools: { 'look-up-notes': notesTool },
       generate: (async ({ conversation, step }) => {
         const messages = conversation.getMessages();
@@ -54,7 +51,8 @@ export function createFailingAgents() {
           .map(({ content }) => (typeof content === 'string' ? content : ''))
           .join('\n');
         const partway = asked.includes('Fail partway');
-        const times = partway ? 1 : Number(/Fail (\d+) times?/.exec(asked)?.[1] ?? 1);
+        const said = /Fail (\d+) times?/.exec(asked)?.[1];
+        const times = partway ? 1 : Number(said ?? Infinity);
         if (failed >= times) return { content: RETRY_REPLY, toolCalls: [] };
         if (partway && step === 0) {
           return {
@@ -99,13 +97,6 @@ export function createFailingAgents() {
         )
           throw new Error(CHATGPT_RUN_FAILURE['sign-in-again']);
         throw new Error(CHATGPT_RUN_FAILURE['usage-limit']);
-      }) satisfies GenerateFunction,
-    }),
-    [FAILING_AGENT_NAME]: createAgent({
-      name: FAILING_AGENT_NAME,
-      description: 'Fails every run, for the failure explanation specs.',
-      generate: (async () => {
-        throw new Error('The scripted model failed.');
       }) satisfies GenerateFunction,
     }),
   };

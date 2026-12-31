@@ -9,6 +9,7 @@ import { quietFor } from '@lostgradient/testing/wait-until';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import { bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
@@ -135,6 +136,8 @@ function open(
   options: {
     readonly permissionMode?: string;
     readonly steer?: 'accepted' | 'rejected' | 'held';
+    readonly resumeRefusal?: string;
+    readonly grantsKept?: boolean;
     readonly served?: Partial<Served>;
     readonly thread?: Served['thread'];
     readonly lookup?: boolean;
@@ -174,11 +177,14 @@ function open(
       'bureau.agents.catalog': () => catalog(tier, options.lookup === true),
       // A turn stopped inside a call is never answered as it stands (COR-3702).
       'bureau.contexts.resumeturn': () => {
-        throw new StubFault('Conflict', 409, 'stopped inside a call', {
-          reason: 'turn-interrupted-call',
+        throw new StubFault('Conflict', 409, 'refused', {
+          reason: options.resumeRefusal ?? 'turn-interrupted-call',
         });
       },
-      'bureau.contexts.forgetgrants': () => ({ forgotten: ['default:issue-refund@1.0.0'] }),
+      'bureau.contexts.forgetgrants': () => {
+        if (options.grantsKept === true) throw new StubFault('Unavailable', 503, 'not now');
+        return { forgotten: ['default:issue-refund@1.0.0'] };
+      },
       'bureau.contexts.steer': () =>
         options.steer === 'held'
           ? new Promise((resolve) => {
@@ -348,6 +354,35 @@ describe('a chat whose run failed on a call', () => {
       'Failed',
     );
   });
+
+  test.each([
+    [
+      'the Bureau may still go on with the run',
+      { resumeRefusal: 'turn-recovering' },
+      CHAT_COPY.stopLine.retryNotStarted,
+    ],
+    [
+      'the tool’s permission cannot be taken back',
+      { grantsKept: true },
+      CHAT_COPY.stopLine.retryFailed,
+    ],
+  ])(
+    'a Retry that sent nothing because %s says so, and the line still offers Retry (COR-3702)',
+    async (_label, options, reason) => {
+      const { served, view } = open('dangerous', options);
+      const { findByRole, findByText, getByTestId } = view;
+
+      await fireEvent.click(await findByRole('button', { name: 'Retry' }));
+
+      await findByText(reason);
+      const alerts = getByTestId('chat-alerts');
+      expect(alerts.textContent).toContain(CHAT_COPY.stopLine.retryNotStartedTitle);
+      expect(alerts.textContent).toContain(reason);
+      expect(served.started).toEqual([]);
+      await findByRole('button', { name: 'Retry' });
+      await findByText(/The reply stopped while Issue refund was running/);
+    },
+  );
 
   test('Retry on a chat set to Allow all sets it to On changes first, so the call asks again', async () => {
     const { served, view } = open('dangerous', { permissionMode: 'allow-all' });

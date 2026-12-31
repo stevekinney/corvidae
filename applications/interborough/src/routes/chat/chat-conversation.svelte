@@ -2186,9 +2186,10 @@
   }
   // A call with no answer that nothing is working on any more was interrupted.
   // A failure the transcript already says, on the row it belongs to, is not said again above it: a
-  // message that never got an answer is marked "Not sent".
+  // message that never got an answer is marked "Not sent". A Retry that sent nothing is a failure of
+  // its own, which the failed turn's line does not say.
   const failureShownInTranscript = $derived(
-    retryNoteId !== undefined ||
+    (retryNoteId !== undefined && !session.failureOfRetry) ||
       reconnectOnTurn() ||
       session.failureSaidByRow ||
       (session.failureOnLine && lastStop?.state.kind === 'failed') ||
