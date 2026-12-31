@@ -29,6 +29,7 @@ import {
 } from './ag-ui-fixtures.test-support.ts';
 import { AG_UI_LEASE_KEY_PREFIX } from './ag-ui-lease.ts';
 import { FrameReader, readAgUiStream } from './ag-ui-stream.test-support.ts';
+import { AFTER_RUN_FORWARDED_PROP } from './ag-ui-vocabulary.ts';
 
 const THREAD = 'thread-1';
 const OWNER = 'anonymous:local';
@@ -191,6 +192,115 @@ describe('a retry the moment the stream says the run failed', () => {
       expect(await endOf(harness, 'completed')).toBe(runId);
       expect(harness.generate.callCount).toBe(2);
       expect(await said(harness)).toEqual(['hello']);
+    });
+  });
+});
+
+describe('a message sent again after the run that failed on it', () => {
+  /** What the page sends when Retry sends the message again: the message, and the run that failed. */
+  const sendAgain = (harness: Harness, id: string, afterRunId: unknown) =>
+    harness.handler(
+      startRequest(
+        runAgentInput({
+          runId: `run-${id}`,
+          messages: [{ id, role: 'user', content: id }],
+          forwardedProps: { [AFTER_RUN_FORWARDED_PROP]: afterRunId },
+        }),
+      ),
+    );
+  const ADVANCED = { type: EventType.RUN_ERROR, code: 'THREAD_ADVANCED' };
+
+  it.each(['this Bureau', 'another Bureau on the store'])(
+    'is refused once a second page has had it answered through %s, and nothing is stored',
+    async (which) => {
+      await withHarness(
+        { script: [fails, say('Answered.')], storage: 'sqlite' },
+        async (harness) => {
+          const failed = await failedRun(harness);
+          await readAgUiStream(await sendAgain(harness, 'again', failed));
+          await endOf(harness, 'completed');
+          const other = which === 'this Bureau' ? harness : await harness.peer([]);
+
+          const [first, ...rest] = await readAgUiStream(
+            await sendAgain(other, 'once more', failed),
+          );
+
+          expect(first!.event).toMatchObject(ADVANCED);
+          expect(rest).toEqual([]);
+          expect(await said(harness)).toEqual(['hello', 'again']);
+          expect(harness.generate.callCount).toBe(2);
+          if (other !== harness) await other.dispose();
+        },
+      );
+    },
+  );
+
+  it('is refused while the answer is still being written, and by a Retry that went on', async () => {
+    await withHarness(
+      { script: [fails, { kind: 'block', barrier: 'writing' }, say('Answered.')] },
+      async (harness) => {
+        const failed = await failedRun(harness);
+        await retry(harness, failed);
+        await harness.generate.reached('writing');
+
+        const refused = await readAgUiStream(await sendAgain(harness, 'again', failed));
+        harness.generate.release('writing');
+        await endOf(harness, 'completed');
+        const later = await readAgUiStream(await sendAgain(harness, 'again', failed));
+
+        expect(refused[0]!.event).toMatchObject(ADVANCED);
+        expect(later[0]!.event).toMatchObject(ADVANCED);
+        expect(await said(harness)).toEqual(['hello']);
+        expect(harness.generate.callCount).toBe(2);
+      },
+    );
+  });
+
+  it('starts one run when two pages send it at once', async () => {
+    await withHarness({ script: [fails, say('Answered.')] }, async (harness) => {
+      const failed = await failedRun(harness);
+
+      const answers = await Promise.all(
+        ['again', 'once more'].map(async (id) =>
+          readAgUiStream(await sendAgain(harness, id, failed)),
+        ),
+      );
+      await endOf(harness, 'completed');
+
+      const refused = answers.filter((frames) => frames[0]!.event.type === EventType.RUN_ERROR);
+      expect(refused).toHaveLength(1);
+      expect(await said(harness)).toHaveLength(2);
+      expect(harness.generate.callCount).toBe(2);
+    });
+  });
+
+  it('joins the run it started when its answer was lost, though that run is a later one', async () => {
+    await withHarness({ script: [fails, say('Answered.')] }, async (harness) => {
+      const failed = await failedRun(harness);
+      await readAgUiStream(await sendAgain(harness, 'again', failed));
+      await endOf(harness, 'completed');
+
+      const repeated = await readAgUiStream(await sendAgain(harness, 'again', failed));
+
+      expect(repeated[0]!.event.type).toBe(EventType.RUN_STARTED);
+      expect(harness.generate.callCount).toBe(2);
+    });
+  });
+
+  it('is refused when it names no run, and is not checked when it says nothing', async () => {
+    await withHarness({ script: [fails, say('Answered.')] }, async (harness) => {
+      await failedRun(harness);
+
+      for (const afterRunId of ['', 7, null]) {
+        const frames = await readAgUiStream(await sendAgain(harness, 'again', afterRunId));
+        expect(frames[0]!.event).toMatchObject({
+          type: EventType.RUN_ERROR,
+          code: 'INVALID_INPUT',
+        });
+      }
+      const older = await readAgUiStream(await sendAgain(harness, 'again', undefined));
+
+      expect(older[0]!.event.type).toBe(EventType.RUN_STARTED);
     });
   });
 });
