@@ -146,6 +146,7 @@ import { publishWorkflowScheduleOutcomes } from './workflow-schedule-outcomes';
 import { announceTransitions } from './steering-transition-events';
 import { auditMemoryCorrections } from './memory-correction-audit.ts';
 import { createSessionPersistence } from './bureau-session-persistence';
+import { createEndedRunRows } from './ended-run-rows';
 import { createChildBillingLedger } from './child-billing-ledger';
 import { type BureauChildren, type ChildTopology, createChildTopology } from './child-topology';
 import { announceChildOnParent } from './child-announcement';
@@ -6018,6 +6019,11 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
       abortingTasks: listAbortingRuns,
       whenTaskRecorded: whenRunRecorded,
+      saveEndedRunRows: createEndedRunRows({
+        durable: runtime.durable,
+        saveSession,
+        runtime: runtimeServices,
+      }),
       workflowRevisionSteps: async (type, workflowVersion) =>
         workflowRuntime?.revisionSteps(type, workflowVersion),
       // COR-3188: the management operations read and cancel an engine's runs through it too.
