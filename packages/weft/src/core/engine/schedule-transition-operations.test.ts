@@ -21,6 +21,7 @@ import { KEYS } from '../../storage/keys.ts';
 import { Engine } from '../engine.ts';
 import { workflow as defineWorkflow } from '../types.ts';
 import { ScheduleReservedKeyError } from './schedule-reserved-key-error.ts';
+import { ScheduleStaleRevisionError } from './schedule-stale-revision-error.ts';
 
 const START = Date.UTC(2026, 0, 1, 0, 0, 0);
 const encoder = new TextEncoder();
@@ -172,30 +173,44 @@ describe('COR-67: schedule transition atomicity', () => {
       const engine = newEngine(storage);
       try {
         const key = 'app:cor-3729-test:projection:update';
-        await storage.batch([{ type: 'put', key, value: encodeText('v1') }]);
         const handle = await engine.schedule('cor-67-noop', null, '0 9 * * *', { id: 'updated' });
-        const update = (value: string, lost?: () => Error) =>
+        const update = (value: string) =>
           engine.updateSchedule('updated', '0 10 * * *', {
             revisionPolicy,
+            expectedRevision: 1,
             additionalOperations: [{ type: 'put', key, value: encodeText(value) }],
-            extraConditions: [{ key, expectedValue: encodeText('v1') }],
-            ...(lost !== undefined && { onExtraConditionsLost: lost }),
           });
 
-        await update('v2');
+        await update('v1');
         expect(await handle.describe()).toMatchObject({ revision: 2, revisionPolicy });
-        expect(decodeText(await storage.get(key))).toBe('v2');
+        expect(decodeText(await storage.get(key))).toBe('v1');
 
-        const typed = await throwingRejectionOf(update('v3', () => new RangeError('stale')));
-        expect(typed).toThrow(RangeError);
-        expect(await throwingRejectionOf(update('v3'))).toThrow(/lost its precondition/);
-        expect(await handle.describe()).toMatchObject({ revision: 2 });
-        expect(decodeText(await storage.get(key))).toBe('v2');
+        expect(await throwingRejectionOf(update('v2'))).toThrow(ScheduleStaleRevisionError);
+        expect(decodeText(await storage.get(key))).toBe('v1');
       } finally {
         engine[Symbol.dispose]();
       }
     },
   );
+
+  it('pauseSchedule commits the caller’s operations on a paused schedule too', async () => {
+    const storage = new MemoryStorage();
+    const engine = newEngine(storage);
+    try {
+      const key = 'app:cor-3729-test:projection:pause';
+      const handle = await engine.schedule('cor-67-noop', null, '0 9 * * *', { id: 'twice' });
+      await engine.pauseSchedule('twice');
+
+      await engine.pauseSchedule('twice', {
+        additionalOperations: [{ type: 'put', key, value: encodeText('paused') }],
+      });
+
+      expect(await handle.describe()).toMatchObject({ status: 'paused', revision: 3 });
+      expect(decodeText(await storage.get(key))).toBe('paused');
+    } finally {
+      engine[Symbol.dispose]();
+    }
+  });
 
   it('updateSchedule refuses an operation on a key of Weft’s own', async () => {
     const engine = newEngine(new MemoryStorage());

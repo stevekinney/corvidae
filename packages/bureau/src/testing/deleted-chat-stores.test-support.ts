@@ -7,7 +7,8 @@ import { createAgent } from '@lostgradient/operative';
 import type { Storage } from '@lostgradient/storage';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { ScheduleStaleRevisionError } from '@lostgradient/weft';
+import { ScheduleStaleRevisionError, serve } from '@lostgradient/weft';
+import { bunServerHost } from '@lostgradient/weft/bun';
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 
 import { ContextDeletedError } from '../bureau-errors.ts';
@@ -17,6 +18,7 @@ import {
   createStorageGate,
   openBureau,
   OWNER,
+  rpc,
 } from '../http/management/management-fixtures.test-support.ts';
 import { cleanUp, cleanups, HOUR } from './expired-reviews.test-support.ts';
 
@@ -34,9 +36,9 @@ const NOT_FOUND = { code: 'NOT_FOUND', message: `Session "${CHAT}" not found` };
 const writesTheChat = (verb: string, args: readonly unknown[]) =>
   verb === 'conditionalBatch' && JSON.stringify(args).includes(CHAT_BODY_KEY);
 
-/** Whether a storage call writes or removes the record that a schedule is held for its chat. */
-const writesTheHold = (verb: string, args: readonly unknown[]) =>
-  verb === 'conditionalBatch' && JSON.stringify(args).includes('schedule-chat-hold:v1:');
+/** Whether a storage call reads the record that a schedule is held for its chat. */
+const readsTheHold = (verb: string, args: readonly unknown[]) =>
+  verb === 'get' && String(args[0]).startsWith('schedule-chat-hold:v1:');
 
 async function openHost(storage: Storage) {
   let calls = 0;
@@ -133,6 +135,149 @@ async function keysOf(storage: Storage): Promise<string[]> {
   for await (const [key] of storage.scan('')) keys.push(key);
   return keys;
 }
+
+/**
+ * Holds the next pause between its read of the schedule and its write, before the engine queues it:
+ * a write held in the engine's queue would hold every other change of the schedule too.
+ */
+function holdNextPause(host: Host) {
+  const engine = host.bureau.durableEngine()!;
+  const write = engine.pauseSchedule.bind(engine);
+  const reached = Promise.withResolvers<void>();
+  const open = Promise.withResolvers<void>();
+  const spy = spyOn(engine, 'pauseSchedule').mockImplementationOnce(async (...arguments_) => {
+    spy.mockRestore();
+    reached.resolve();
+    await open.promise;
+    return write(...arguments_);
+  });
+  return { reached: reached.promise, release: () => open.resolve() };
+}
+
+/** One of Weft's own operations on the host's engine, over REST or JSON-RPC, from its own server. */
+async function weft(host: Host, method: string, path: string, body?: unknown): Promise<void> {
+  await using server = serve({
+    host: bunServerHost,
+    engine: host.bureau.durableEngine()!,
+    port: 0,
+  });
+  const response = await fetch(new URL(path, server.url), {
+    method,
+    headers: { 'content-type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  expect(response.status).toBeLessThan(300);
+  if (response.status !== 204) expect(await response.text()).not.toContain('"error"');
+}
+
+const weftRpc = (host: Host, method: string, params: unknown) =>
+  weft(host, 'POST', '/jsonrpc', { jsonrpc: '2.0', id: 1, method, params });
+
+/** One of Bureau's operations as the schedule's owner calls it, which is what the page does. */
+async function bureauRpc(host: Host, method: string, params: unknown): Promise<unknown> {
+  const { error } = await rpc(host.handler, method, params, 'alice-key');
+  return error;
+}
+
+/**
+ * Every way to pause, resume or update a schedule, and what a held one is once its chat can take it
+ * again. A pause is a person's and stays, whichever way it came in. A resume is refused while the
+ * hold lasts, or is Weft's own, which knows of no chat. Bureau's update carries the hold along;
+ * Weft's doesn't know it, so the schedule stays paused until a person resumes it. Neither a pause,
+ * a resume nor an update of a schedule has an MCP tool.
+ */
+const WAYS: ReadonlyArray<{
+  readonly way: string;
+  readonly change: (host: Host, id: string) => Promise<unknown>;
+  readonly after: 'active' | 'paused';
+}> = [
+  {
+    way: 'bureau.schedules.pause()',
+    change: (host, id) => host.bureau.schedules.pause(id),
+    after: 'paused',
+  },
+  {
+    way: 'bureau.schedules.pause over JSON-RPC, the page’s',
+    change: async (host, id) =>
+      expect(
+        await bureauRpc(host, 'bureau.schedules.pause', { scheduleId: id, expectedRevision: 2 }),
+      ).toBeUndefined(),
+    after: 'paused',
+  },
+  {
+    way: 'the engine’s pause, the command line’s',
+    change: (host, id) => host.bureau.durableEngine()!.pauseSchedule(id),
+    after: 'paused',
+  },
+  {
+    way: 'Weft’s POST …/pause',
+    change: (host, id) => weft(host, 'POST', `/v1/schedules/${encodeURIComponent(id)}/pause`),
+    after: 'paused',
+  },
+  {
+    way: 'weft.schedules.pause over JSON-RPC',
+    change: (host, id) => weftRpc(host, 'weft.schedules.pause', { scheduleId: id }),
+    after: 'paused',
+  },
+  {
+    way: 'bureau.schedules.resume()',
+    change: async (host, id) =>
+      expect(await rejectionOf(host.bureau.schedules.resume(id))).toMatchObject({
+        reason: 'chat-archived',
+      }),
+    after: 'active',
+  },
+  {
+    way: 'bureau.schedules.resume over JSON-RPC, the page’s',
+    change: async (host, id) =>
+      expect(await bureauRpc(host, 'bureau.schedules.resume', { scheduleId: id })).toBeDefined(),
+    after: 'active',
+  },
+  {
+    way: 'the engine’s resume, the command line’s',
+    change: (host, id) => host.bureau.durableEngine()!.resumeSchedule(id),
+    after: 'active',
+  },
+  {
+    way: 'Weft’s POST …/resume',
+    change: (host, id) => weft(host, 'POST', `/v1/schedules/${encodeURIComponent(id)}/resume`),
+    after: 'active',
+  },
+  {
+    way: 'weft.schedules.resume over JSON-RPC',
+    change: (host, id) => weftRpc(host, 'weft.schedules.resume', { scheduleId: id }),
+    after: 'active',
+  },
+  {
+    way: 'bureau.schedules.update()',
+    change: (host, id) => host.bureau.schedules.update(id, { spec: '2h' }),
+    after: 'active',
+  },
+  {
+    way: 'bureau.schedules.update over JSON-RPC, the page’s',
+    change: async (host, id) =>
+      expect(
+        await bureauRpc(host, 'bureau.schedules.update', { scheduleId: id, spec: '2h' }),
+      ).toBeUndefined(),
+    after: 'active',
+  },
+  {
+    way: 'the engine’s update',
+    change: (host, id) => host.bureau.durableEngine()!.updateSchedule(id, { every: '2h' }),
+    after: 'paused',
+  },
+  {
+    way: 'Weft’s PATCH',
+    change: (host, id) =>
+      weft(host, 'PATCH', `/v1/schedules/${encodeURIComponent(id)}`, { every: '2h' }),
+    after: 'paused',
+  },
+  {
+    way: 'weft.schedules.update over JSON-RPC',
+    change: (host, id) => weftRpc(host, 'weft.schedules.update', { scheduleId: id, every: '2h' }),
+    after: 'paused',
+  },
+];
 
 /** Declares the tests on a store. `openStore` opens a new, empty one that `cleanUp` closes. */
 export function describeDeletedChatsOn(name: string, openStore: () => Storage): void {
@@ -248,14 +393,13 @@ export function describeDeletedChatsOn(name: string, openStore: () => Storage): 
     ])(
       'leaves its schedule $status when a pause $asked meets an update to a new chat',
       async ({ guarded, status }) => {
-        const gate = createStorageGate(writesTheHold);
-        const host = await openHost(gate.wrap(openStore()));
+        const host = await openHost(openStore());
         await host.chat();
         const { schedules } = host.bureau;
         const { id } = (await host.schedule())!;
         await host.bureau.contexts.delete(CHAT);
         const revision = await host.heldRevisionOf(id);
-        gate.arm();
+        const gate = holdNextPause(host);
 
         // The pause has read the held schedule, the update commits, and the pause writes before the
         // update lets the schedule go.
@@ -285,14 +429,13 @@ export function describeDeletedChatsOn(name: string, openStore: () => Storage): 
     );
 
     it('lets a pause under the revision it read end the hold when only a skip came in between', async () => {
-      const gate = createStorageGate(writesTheHold);
-      const host = await openHost(gate.wrap(openStore()));
+      const host = await openHost(openStore());
       await host.chat();
       const { schedules } = host.bureau;
       const { id } = (await host.schedule())!;
       await host.bureau.contexts.archive(CHAT);
       const revision = await host.heldRevisionOf(id);
-      gate.arm();
+      const gate = holdNextPause(host);
 
       const pausing = schedules.pause(id, { expectedRevision: revision });
       await gate.reached;
@@ -304,6 +447,50 @@ export function describeDeletedChatsOn(name: string, openStore: () => Storage): 
       await host.bureau.contexts.unarchive(CHAT);
       await host.bureau.maintain();
       expect(await host.statusOf(id)).toBe('paused');
+    });
+
+    it('ends the hold with a pause that reads it while an update moves it on', async () => {
+      const gate = createStorageGate(readsTheHold);
+      const host = await openHost(gate.wrap(openStore()));
+      await host.chat();
+      const { schedules } = host.bureau;
+      const { id } = (await host.schedule())!;
+      await host.bureau.contexts.archive(CHAT);
+      await host.heldRevisionOf(id);
+      gate.arm();
+
+      // The pause has read the schedule, and reads the record once the update moved both on.
+      const pausing = schedules.pause(id);
+      await gate.reached;
+      await schedules.update(id, { spec: '2h' });
+      gate.release();
+
+      expect(await pausing).toBe(true);
+      await host.bureau.contexts.unarchive(CHAT);
+      await host.bureau.maintain();
+      expect(await host.statusOf(id)).toBe('paused');
+    });
+
+    describe.each(WAYS)('a held schedule that $way changes', ({ change, after }) => {
+      it(`is ${after} once its chat is unarchived`, async () => {
+        const storage = openStore();
+        const host = await openHost(storage);
+        await host.chat();
+        const { id } = (await host.schedule())!;
+        await host.bureau.contexts.archive(CHAT);
+        await host.heldRevisionOf(id);
+
+        await change(host, id);
+        await host.bureau.contexts.unarchive(CHAT);
+        await host.bureau.maintain();
+
+        expect(await host.statusOf(id)).toBe(after);
+        const keys = await keysOf(storage);
+        expect(keys.filter((key) => key.startsWith('schedule-chat-hold:v1:'))).toEqual([]);
+        if (after === 'active') return;
+        await host.bureau.schedules.resume(id);
+        expect(await host.statusOf(id)).toBe('active');
+      });
     });
 
     describe('beside a host that doesn’t know the record of a hold', () => {

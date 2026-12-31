@@ -106,7 +106,7 @@ describe('a transition with no expectedRevision', () => {
     expect(state.cronExpression).toBe('*/5 * * * *');
   });
 
-  it('pause: finds the schedule paused after the retry and changes nothing', async () => {
+  it('pause: finds the schedule paused after the retry and counts as a pause of its own', async () => {
     const { shared, a, engineA, engineB } = await openEngines();
     const hold = a.holdScheduleWrite();
 
@@ -118,7 +118,7 @@ describe('a transition with no expectedRevision', () => {
 
     const state = await stateOf(shared);
     expect(state.status).toBe('paused');
-    expect(state.revision).toBe(2);
+    expect(state.revision).toBe(3);
   });
 });
 

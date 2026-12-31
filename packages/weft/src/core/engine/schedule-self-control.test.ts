@@ -80,7 +80,7 @@ for (const overlap of ['skip', 'queue', 'cancel-running', 'allow'] as const) {
             await engine.pauseSchedule(id);
             const paused = await engine.getSchedule(id);
             expect(paused?.status).toBe('paused');
-            if (overlap !== 'allow') expect(paused?.revision).toBe(what === 'pause' ? 2 : 3);
+            if (overlap !== 'allow') expect(paused?.revision).toBe(3);
           }
         } finally {
           engine[Symbol.dispose]();

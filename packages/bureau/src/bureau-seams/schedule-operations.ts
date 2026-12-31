@@ -34,7 +34,7 @@ import {
   createAgentScheduler,
   isScheduledAgentRunInput,
 } from '@lostgradient/operative';
-import { type BatchOperation, storageConditionalBatch } from '@lostgradient/storage';
+import type { BatchOperation } from '@lostgradient/storage';
 import {
   type Engine,
   KEYS,
@@ -104,7 +104,6 @@ import {
   removeEndedChatHolds,
   removesChatHold,
   ScheduleChatUnavailableError,
-  whileHeldForChat,
   writesChatHold,
 } from '../schedule-chat';
 import { startScheduleTick } from '../schedule-tick';
@@ -222,14 +221,9 @@ export function createScheduleOperations<D extends AgentDefinitions>(
           engine.pauseSchedule(scheduleId, alsoWriting(transition, hold)),
         );
       } else if (cause === undefined && held) {
+        // Any pause since raised the revision, so this ends the hold and never a person's pause.
         await transitionSchedule('schedule.resumed', scheduleId, guard, (transition) =>
-          engine.resumeSchedule(scheduleId, {
-            ...alsoWriting(transition, removesChatHold(scheduleId)),
-            // A person's pause of a held schedule removes the record and leaves the revision.
-            extraConditions: [whileHeldForChat(scheduleId, revision)],
-            onExtraConditionsLost: () =>
-              new ScheduleStaleRevisionError(scheduleId, revision, revision),
-          }),
+          engine.resumeSchedule(scheduleId, alsoWriting(transition, removesChatHold(scheduleId))),
         );
       }
     });
@@ -238,8 +232,8 @@ export function createScheduleOperations<D extends AgentDefinitions>(
   /**
    * COR-3729 — the engine's update of a schedule, which carries the hold for its chat along: an
    * update raises the revision, and the record names the one the schedule is paused at. It is fenced
-   * by the revision and the record the hold was read at, so it reads again when either changed: a
-   * person's pause ends the hold and leaves the revision, and the update then carries nothing.
+   * by the revision the hold was read at, held or not, and reads again when that changed: a hold
+   * that came since is carried along, and one that a person's pause ended is not.
    */
   function updateEngineSchedule(
     engine: Pick<Engine, 'storage' | 'updateSchedule'>,
@@ -255,13 +249,10 @@ export function createScheduleOperations<D extends AgentDefinitions>(
         return engine.updateSchedule(scheduleId, spec, options);
       }
       const { revision } = hold;
-      const current = { ...options, expectedRevision: revision };
-      if (!hold.held) return engine.updateSchedule(scheduleId, spec, current);
       return engine.updateSchedule(scheduleId, spec, {
-        ...current,
-        additionalOperations: [writesChatHold(scheduleId, revision + 1)],
-        extraConditions: [whileHeldForChat(scheduleId, revision)],
-        onExtraConditionsLost: () => new ScheduleStaleRevisionError(scheduleId, revision, revision),
+        ...options,
+        expectedRevision: revision,
+        ...(hold.held && { additionalOperations: [writesChatHold(scheduleId, revision + 1)] }),
       });
     }, named);
   }
@@ -810,9 +801,8 @@ export function createScheduleOperations<D extends AgentDefinitions>(
 
   /**
    * A pause its owner asked for. A schedule a caller made for a workflow is paused as one step of the
-   * workflow runtime's apply, which drops the hold that may have paused it already (COR-2546): the
-   * engine's pause of a paused schedule writes nothing, so the revision the hold recorded would
-   * stay, and the release would resume a schedule whose owner was told it is paused.
+   * workflow runtime's apply, which drops the hold that may have paused it already (COR-2546), so the
+   * release never resumes a schedule whose owner was told it is paused.
    */
   async function pauseSchedule(
     scheduleId: string,
@@ -838,10 +828,10 @@ export function createScheduleOperations<D extends AgentDefinitions>(
 
   /**
    * COR-3729 — a person's pause, which ends a hold for the schedule's chat, so nothing resumes the
-   * schedule later. The engine's pause of a paused schedule writes nothing, so a held one is paused
-   * by removing the record of the hold. Both are fenced by the state that was read, and read again
-   * when it changed in between, so a pause that is answered as done stays done. One that names a
-   * revision is refused once the schedule is at another.
+   * schedule later. The engine pauses a held schedule as it does an active one: it raises the
+   * revision, and the record goes in the same batch. So it holds whatever became of the schedule
+   * since it was read, a hold or a resume. One that names a revision is refused once the schedule is
+   * at another. A schedule a person paused already is left as it is, its history too.
    */
   async function pauseScheduleOfPerson(
     scheduleId: string,
@@ -849,32 +839,17 @@ export function createScheduleOperations<D extends AgentDefinitions>(
   ): Promise<true | undefined> {
     const engine = runtime.durable?.engine;
     if (engine === undefined) return undefined;
-    const pause = async () => {
-      const hold = await readScheduleChatHold(engine, scheduleId);
-      const expectedRevision = guard?.expectedRevision ?? hold?.revision;
-      if (hold?.held !== true) {
-        const current = {
-          ...guard,
-          ...(expectedRevision === undefined ? {} : { expectedRevision }),
-        };
-        await transitionSchedule('schedule.paused', scheduleId, current, (transition) =>
-          engine.pauseSchedule(scheduleId, alsoWriting(transition, removesChatHold(scheduleId))),
-        );
-        return;
+    const hold = await readScheduleChatHold(engine, scheduleId);
+    if (hold?.status === 'paused' && !hold.held) {
+      const named = guard?.expectedRevision;
+      if (named !== undefined && named !== hold.revision) {
+        throw new ScheduleStaleRevisionError(scheduleId, named, hold.revision);
       }
-      const stale = () =>
-        new ScheduleStaleRevisionError(scheduleId, expectedRevision!, hold.revision);
-      if (expectedRevision !== hold.revision) throw stale();
-      await transitionSchedule('schedule.paused', scheduleId, guard, async (transition) => {
-        const written = await storageConditionalBatch(
-          engine.storage,
-          [hold.unchanged, whileHeldForChat(scheduleId, hold.revision)],
-          [...(transition.additionalOperations ?? []), removesChatHold(scheduleId)],
-        );
-        if (!written) throw stale();
-      });
-    };
-    await onCurrentSchedule(pause, guard?.expectedRevision);
+      return true;
+    }
+    await transitionSchedule('schedule.paused', scheduleId, guard, (transition) =>
+      engine.pauseSchedule(scheduleId, alsoWriting(transition, removesChatHold(scheduleId))),
+    );
     return true;
   }
 
@@ -986,7 +961,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
   /**
    * COR-194 — commits a schedule transition with its pending record in the same storage write
    * (`schedule-transition-outbox.ts`), then records it. A transition Weft finds nothing to do for
-   * (pausing a schedule that is not active, resuming an active one) writes nothing, the pending
+   * (pausing a cancelled schedule, resuming an active one) writes nothing, the pending
    * record included, so it is neither recorded nor dispatched. A record that cannot be written
    * now stays pending for the boot pass, and the transition itself still succeeds: it committed.
    */

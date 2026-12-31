@@ -9,11 +9,15 @@
  *
  * What says that Bureau, and no person, paused the schedule is a record of its own
  * ({@link scheduleChatHoldKey}), written in the same batch as the pause. It names the revision the
- * pause gave the schedule. Every resume, pause and cancel of a schedule raises its revision, in any
- * version of Bureau, so the record speaks for that one pause: a host that doesn't know it can end
- * the pause and leave the record, and it says nothing of a pause that comes later. An update raises
- * the revision too and carries the record along. A schedule whose record names another revision
- * stays paused until a person resumes it, and maintenance removes the record.
+ * pause gave the schedule. Whatever pauses, resumes, updates or cancels a schedule raises its
+ * revision in the engine, a pause of a paused one included, so the record speaks for that one pause
+ * whichever way the next change comes in: through Bureau, or through Weft's own operations and
+ * engine, which don't know the record. Bureau's update carries the record to the revision it
+ * writes. A schedule whose record names another revision stays paused until a person resumes it, and
+ * maintenance removes the record.
+ *
+ * A host of an earlier version writes nothing when it pauses a schedule that is paused, so such a
+ * pause of a held schedule can't be told from the hold.
  */
 import {
   type AgentSession,
@@ -23,7 +27,6 @@ import {
 } from '@lostgradient/operative';
 import {
   type BatchOperation,
-  type ConditionalBatchCondition,
   type ConditionalTextValueStore,
   decodeStorageKeyComponent,
   encodeStorageKeyComponent,
@@ -117,11 +120,6 @@ export function removesChatHold(scheduleId: string): BatchOperation {
   return { type: 'delete', key: scheduleChatHoldKey(scheduleId) };
 }
 
-/** The condition that the record of the hold at `revision` is there as the write lands. */
-export function whileHeldForChat(scheduleId: string, revision: number): ConditionalBatchCondition {
-  return { key: scheduleChatHoldKey(scheduleId), expectedValue: heldAt(revision) };
-}
-
 /**
  * Removes every record that speaks for no pause: its schedule isn't paused at the revision it
  * names. A record is kept when it or its schedule changes meanwhile.
@@ -200,8 +198,6 @@ export interface ScheduleChatHold {
   readonly status: 'active' | 'paused';
   readonly revision: number;
   readonly held: boolean;
-  /** The condition that the engine's state of the schedule is the one read as a write lands. */
-  readonly unchanged: ConditionalBatchCondition;
   /** `undefined` for a schedule that runs a workflow, which has no chat. */
   readonly input: ScheduledAgentRunInput | undefined;
 }
@@ -217,31 +213,37 @@ export interface ScheduleChatReading extends ScheduleChatHold {
 
 /**
  * Reads schedule `scheduleId` without its chat, so it answers whatever became of the chat;
- * `undefined` when it isn't there or is cancelled. The state is read before the record: a write
- * that names the revision read, and lands, was decided on the record as it was at that revision.
+ * `undefined` when it isn't there or is cancelled. The state and the record are two reads, so a
+ * paused schedule without a matching record is read again until both are of one moment: an update
+ * between them moves a hold on, which must not read as a person's pause.
  */
 export async function readScheduleChatHold(
   engine: Pick<Engine, 'storage'>,
   scheduleId: string,
 ): Promise<ScheduleChatHold | undefined> {
-  const key = KEYS.schedule(scheduleId);
-  const bytes = await engine.storage.get(key);
-  const state = bytes === null ? undefined : storedScheduleStateOf(bytes);
-  if (bytes === null || state === undefined) return undefined;
-  const { status, revision } = state;
-  if (typeof revision !== 'number' || (status !== 'active' && status !== 'paused')) {
-    return undefined;
+  const { storage } = engine;
+  let bytes = await storage.get(KEYS.schedule(scheduleId));
+  for (;;) {
+    const state = bytes === null ? undefined : storedScheduleStateOf(bytes);
+    if (state === undefined) return undefined;
+    const { status, revision } = state;
+    if (typeof revision !== 'number' || (status !== 'active' && status !== 'paused')) {
+      return undefined;
+    }
+    // Only a paused schedule can be held, so an active one costs no second read.
+    const held =
+      status === 'paused' && isHeldAt(state, await storage.get(scheduleChatHoldKey(scheduleId)));
+    if (status === 'paused' && !held) {
+      const after = await storage.get(KEYS.schedule(scheduleId));
+      if (!storageValuesEqual(after, bytes)) {
+        bytes = after;
+        continue;
+      }
+    }
+    const input =
+      workflowScheduleOwnerOf(state) === undefined ? storedAgentInputOf(state) : undefined;
+    return { status, revision, held, input };
   }
-  // Only a paused schedule can be held, so an active one costs no second read.
-  const record =
-    status === 'paused' ? await engine.storage.get(scheduleChatHoldKey(scheduleId)) : null;
-  return {
-    status,
-    revision,
-    held: isHeldAt(state, record),
-    unchanged: { key, expectedValue: bytes },
-    input: workflowScheduleOwnerOf(state) === undefined ? storedAgentInputOf(state) : undefined,
-  };
 }
 
 /** Reads schedule `scheduleId` and its chat; `undefined` when it isn't there or is cancelled. */

@@ -262,7 +262,7 @@ export const BUREAU_RESERVED_KEY_FAMILIES: readonly ReservedKeyFamily[] = [
   purged('review-decision:v1'),
   contentFree(
     'schedule-chat-hold:v1:',
-    'the record that a schedule is held for its chat: the schedule’s id and nothing else',
+    'the record that a schedule is held for its chat: the schedule’s id and the revision it is held at, nothing else',
   ),
   contentFree('session-deletion-owner:v1:', 'who deleted a session, by principal'),
   contentFree(

@@ -343,10 +343,11 @@ export interface ScheduleMetadata {
   /**
    * How many times the schedule itself has changed: `1` when it is created, then one more for
    * every update, pause (a caller's, or the automatic pause after a timer failure), resume, and
-   * cancel that changes the schedule. A call that changes nothing (pausing a paused schedule,
-   * resuming an active one, cancelling a cancelled one) and the engine's bookkeeping (timer
-   * ticks, fires, skips, missed fires, timer recovery at boot) leave it as it is. A stored
-   * schedule that predates the field reads as `0`.
+   * cancel. A pause of a paused schedule counts too, so whoever paused it before can tell that
+   * another pause came after theirs. A call that changes nothing (resuming an active schedule,
+   * pausing or cancelling a cancelled one) and the engine's bookkeeping (timer ticks, fires,
+   * skips, missed fires, timer recovery at boot) leave it as it is. A stored schedule that
+   * predates the field reads as `0`.
    *
    * This is not a workflow revision: it counts changes to the schedule's own status and
    * definition, and {@link ScheduleMetadata.pinnedRevision} is the workflow revision a pinned

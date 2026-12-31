@@ -496,8 +496,8 @@ describe('a fire on cadence of a schedule whose workflow can no longer be starte
     const detail = await served.bureau.workflows!.get('digest');
     await served.bureau.workflows!.pause('digest', { expectedHash: detail!.hash! });
     expect(await statusOf(served, id)).toBe('paused');
-    // The schedule is paused already, so the owner's pause changes nothing in the engine and is
-    // answered as done: it is still the owner's pause, and the file's resume does not undo it.
+    // The schedule is paused already, and the owner's pause is answered as done: it is still the
+    // owner's pause, and the file's resume does not undo it.
     const ownerPause = await call(served, 'pause', { scheduleId: id });
     expect(ownerPause.error).toBeUndefined();
 
@@ -513,6 +513,21 @@ describe('a fire on cadence of a schedule whose workflow can no longer be starte
     const ownerResume = await call(served, 'resume', { scheduleId: id });
     expect(ownerResume.error).toBeUndefined();
     expect(await statusOf(served, id)).toBe('active');
+  });
+
+  it('leaves a schedule paused through the engine’s own pause while its workflow was held (COR-3729)', async () => {
+    const served = await serve({ maintenance: 'manual' });
+    const id = await created(served, { workflowType: 'digest' });
+    const detail = await served.bureau.workflows!.get('digest');
+    await served.bureau.workflows!.pause('digest', { expectedHash: detail!.hash! });
+    expect(await statusOf(served, id)).toBe('paused');
+
+    // What Weft's operations and the command line call: it knows of no hold.
+    await served.bureau.durableEngine()!.pauseSchedule(id);
+
+    const paused = await served.bureau.workflows!.get('digest');
+    await served.bureau.workflows!.resume('digest', { expectedHash: paused!.hash! });
+    expect(await statusOf(served, id)).toBe('paused');
   });
 
   it('does not release a hold the owner changed the schedule after, even when the change lands before the hold reads back what it committed', async () => {

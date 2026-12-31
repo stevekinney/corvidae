@@ -443,6 +443,7 @@ describe('a hold for a schedule’s chat', () => {
     // Held for a chat that is fine again: the resume comes before the review that would end it.
     await host.hold(id);
     await host.bureau.schedules.resume(id);
+    expect(await host.isMarked(id)).toBe(false);
 
     await host.engine.pauseSchedule(id);
     await host.bureau.maintain();
@@ -481,6 +482,49 @@ describe('a hold for a schedule’s chat', () => {
     expect(await host.isMarked(id)).toBe(false);
   });
 
+  it('is carried along by an update that read the schedule before it was held', async () => {
+    const host = await openHost();
+    await host.chat();
+    const id = await host.schedule();
+    const { engine, bureau } = host;
+    const write = engine.updateSchedule.bind(engine);
+    const raced = spyOn(engine, 'updateSchedule').mockImplementationOnce(async (...arguments_) => {
+      await bureau.contexts.archive(CHAT);
+      await host.held(id);
+      return write(...arguments_);
+    });
+
+    await bureau.schedules.update(id, { spec: '2h' });
+
+    raced.mockRestore();
+    expect(await host.isMarked(id)).toBe(true);
+    await bureau.contexts.unarchive(CHAT);
+    await bureau.maintain();
+    expect(await host.status(id)).toBe('active');
+    expect((await bureau.schedules.get(id))!.intervalMs).toBe(2 * HOUR);
+  });
+
+  it('ends with a person’s pause that meets a resume by another host, which the pause outlasts', async () => {
+    const host = await openHost();
+    await host.chat();
+    const id = await host.schedule();
+    await host.hold(id);
+    const { engine } = host;
+    const write = engine.pauseSchedule.bind(engine);
+    const raced = spyOn(engine, 'pauseSchedule').mockImplementationOnce(async (...arguments_) => {
+      await engine.resumeSchedule(id);
+      return write(...arguments_);
+    });
+
+    expect(await host.bureau.schedules.pause(id)).toBe(true);
+
+    raced.mockRestore();
+    expect(await host.status(id)).toBe('paused');
+    expect(await host.isMarked(id)).toBe(false);
+    await host.bureau.maintain();
+    expect(await host.status(id)).toBe('paused');
+  });
+
   it.each([
     { meets: 'the end of the hold', method: 'resumeSchedule' },
     { meets: 'an update', method: 'updateSchedule' },
@@ -490,7 +534,7 @@ describe('a hold for a schedule’s chat', () => {
     const id = await host.schedule();
     await host.hold(id);
     const { engine, bureau } = host;
-    // The pause comes after the other one read the held schedule, and leaves the revision.
+    // The pause comes after the other one read the held schedule, and raises the revision.
     const write = engine[method].bind(engine) as (...given: unknown[]) => Promise<void>;
     const raced = spyOn(engine, method).mockImplementationOnce(async (...arguments_: unknown[]) => {
       expect(await bureau.schedules.pause(id)).toBe(true);

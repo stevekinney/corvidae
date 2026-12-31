@@ -2,8 +2,8 @@ import type { BatchOperation, ConditionalBatchCondition } from '@lostgradient/st
 
 /**
  * Options accepted by {@link Engine.pauseSchedule}, {@link Engine.resumeSchedule},
- * and {@link Engine.cancelSchedule} (COR-67), and beside its own by
- * {@link Engine.updateSchedule} (COR-3729). A consumer that keeps its own
+ * and {@link Engine.cancelSchedule} (COR-67). {@link Engine.updateSchedule} takes
+ * `additionalOperations` beside its own options. A consumer that keeps its own
  * durable projection in step with the engine's schedule state uses these to
  * fold that projection's write into the SAME storage commit that persists the
  * schedule's status transition, so the two are atomic — both land, or neither
