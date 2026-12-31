@@ -17,7 +17,7 @@ import {
   ToolboxSettledEvent,
 } from 'armorer';
 import { createTestToolbox } from 'armorer/testing';
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { Conversation, createConversationHistory } from 'conversationalist';
 import { z } from 'zod';
 
@@ -62,7 +62,7 @@ import { createDurableActiveRun } from './active-run-create';
 import { createRecoveredRunEventSurface } from './active-run-event-surface';
 import { reattachDurableActiveRun } from './active-run-reattach';
 import { startDurableRunResult } from './active-run-result-entrypoints';
-import { createCheckpointStore } from './checkpoint-store';
+import { type CheckpointStore, createCheckpointStore } from './checkpoint-store';
 import type { RegistryAgnosticEngine } from './create-run-engine';
 import { createRunEngine } from './create-run-engine';
 import { createRunWorkflow } from './run-workflow';
@@ -2087,6 +2087,117 @@ describe('createRun with durable routing', () => {
     // Falls back gracefully — no throw, result still reflects the abort
     expect(result.finishReason).toBe('aborted');
     expect(result.steps).toHaveLength(0);
+  });
+
+  // COR-3705 — a host reads a row missing from the settled conversation as one the run removed, so
+  // a run with no readable transcript settles from the conversation it was launched with.
+  describe('settling with no readable transcript', () => {
+    const textsOf = (conversation: Conversation) =>
+      conversation.getMessages().map(({ content }) => content);
+
+    /** A run launched with one earlier turn and a new message, on an engine the test settles. */
+    async function launch(checkpointStore: CheckpointStore) {
+      const manual = createManualDurableEngine();
+      const conversation = new Conversation();
+      conversation.appendUserMessage('First question.');
+      conversation.appendAssistantMessage('First answer.');
+      conversation.appendUserMessage('Second question.');
+      const activeRun = createDurableActiveRun(
+        { engine: manual.engine, checkpointStore },
+        {
+          runId: 'settled',
+          sessionId: 'settled',
+          options: {
+            ...runOptions(async () => ({ content: 'unused', toolCalls: [] })),
+            conversation,
+          },
+        },
+      );
+      await activeRun.durablyStarted;
+      return { ...manual, activeRun };
+    }
+
+    const launched = ['First question.', 'First answer.', 'Second question.'];
+
+    function watchWarnings() {
+      const warnings: string[] = [];
+      const watched = spyOn(console, 'warn').mockImplementation((message: unknown) => {
+        warnings.push(String(message));
+      });
+      return { warnings, [Symbol.dispose]: () => watched.mockRestore() };
+    }
+
+    const storeOver = (storage: MemoryStorage) =>
+      createCheckpointStore(textValueStore(storage, { disposeUnderlyingStorage: false }));
+
+    it('keeps the launch conversation of a run canceled before its first checkpoint', async () => {
+      using watched = watchWarnings();
+      const { activeRun, rejectResult } = await launch(storeOver(new MemoryStorage()));
+      rejectResult(new Error('Workflow cancelled'));
+      const result = await activeRun.result;
+      expect(result.finishReason).toBe('aborted');
+      expect(textsOf(result.conversation)).toEqual(launched);
+      // A run that committed nothing is not a checkpoint that could not be read.
+      expect(watched.warnings).toEqual([]);
+    });
+
+    for (const ending of ['finished', 'canceled', 'failed'] as const) {
+      it(`keeps the launch conversation of a ${ending} run, and warns once`, async () => {
+        using watched = watchWarnings();
+        const storage = new MemoryStorage();
+        await storage.put('durable-run:settled:transcript', new TextEncoder().encode('{"torn'));
+        const { activeRun, resolveResult, rejectResult } = await launch(storeOver(storage));
+        if (ending === 'finished') resolveResult();
+        else {
+          rejectResult(new Error(ending === 'canceled' ? 'Workflow cancelled' : 'It broke.'));
+        }
+        const result = await activeRun.result;
+        expect(textsOf(result.conversation)).toEqual(launched);
+        expect(watched.warnings).toEqual([
+          expect.stringContaining('settling from the conversation it was launched with'),
+        ]);
+      });
+
+      it(`keeps the transcript of a ${ending} run whose step record is damaged`, async () => {
+        using watched = watchWarnings();
+        const storage = new MemoryStorage();
+        const checkpointStore = storeOver(storage);
+        const committed = new Conversation();
+        committed.appendSystemMessage('A summary of the earlier rows.');
+        committed.appendAssistantMessage('The reply.');
+        await checkpointStore.saveConversation('settled', committed.snapshot());
+        await storage.put(
+          'durable-run:settled:step:0000000000',
+          new TextEncoder().encode('{"torn'),
+        );
+        const { activeRun, resolveResult, rejectResult } = await launch(checkpointStore);
+        if (ending === 'finished') resolveResult();
+        else {
+          rejectResult(new Error(ending === 'canceled' ? 'Workflow cancelled' : 'It broke.'));
+        }
+        const result = await activeRun.result;
+        expect(textsOf(result.conversation)).toEqual([
+          'A summary of the earlier rows.',
+          'The reply.',
+        ]);
+        expect(watched.warnings).toEqual([
+          expect.stringContaining('settling from its transcript alone'),
+        ]);
+      });
+    }
+
+    it('still refuses to finish from a record an older build wrote (COR-713)', async () => {
+      const storage = new MemoryStorage();
+      await storage.put(
+        'durable-run:settled:cursor',
+        new TextEncoder().encode(JSON.stringify({ step: 1 })),
+      );
+      const { activeRun, resolveResult } = await launch(storeOver(storage));
+      resolveResult();
+      expect(await throwingRejectionOf(activeRun.result)).toThrow(
+        'Unsupported durable cursor record version',
+      );
+    });
   });
 });
 
