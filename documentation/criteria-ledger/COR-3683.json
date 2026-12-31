@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3683",
+  "branch": "steve/cor-3683-repeated-start",
+  "checkedAt": "322e0ff4e036043450c60b838ccb342fd2eed5e7",
+  "briefVersion": "fb76f966c2c8",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "ag-ui-mount-ended-run.test.ts, 'waits for the save, then refuses a follow-up the run already took' and '... attaches a repeat under the same runId to the run': real Bureau on SQLite, save held at a barrier. Both fail with the change switched off."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "ended-run-crash-recovery.slow.test.ts kills a host by SIGKILL after the run's final commit and before the chat's save, and opens a second host while the first holds its save, on SQLite and PostgreSQL 18. 4 pass on a Sprite at 322e0ff4e0; with the change switched off the file fails, and in the killed-host SQLite case, the one whose output was kept, the repeat starts a run."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "ag-ui-mount-ended-run.test.ts, 'runs a new message once, after the ended run's rows, with them in its request' and 'has startIdleTurn wait, and answer after the ended run's rows'. Both fail with the change switched off."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "The held-save tests assert the start stays pending until the release; the change adds no timer. 'answers as busy while the transcript cannot be read', 'admits a new message when the transcript is gone' (also passes without the change, as it should), and 'takes the rows from the transcript after a save that failed every time', in ag-ui-mount-ended-run.test.ts."
+    }
+  ]
+}
