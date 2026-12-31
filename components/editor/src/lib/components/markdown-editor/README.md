@@ -77,7 +77,7 @@ Add `@lostgradient/editor` as a dependency. The Editor package owns its Milkdown
 
 ### Focus
 
-`focus` on the instance focuses the surface that is showing: with the caret where it was, or before the first character for `'start'` and after the last for `'end'`. Called before the rich editor has loaded, the focus and the caret come once it has, unless focus has moved to another element or the mode has changed by then. In preview the preview region takes the focus.
+`focus` on the instance focuses the surface that is showing: with the caret where it was, or before the first character for `'start'` and after the last for `'end'`. Called before the rich editor has loaded, the focus and the caret come once it has, unless focus has moved to another element, the person has pressed elsewhere or the mode has changed by then. In preview the preview region takes the focus.
 
 ### Preview
 

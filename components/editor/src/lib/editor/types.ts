@@ -104,7 +104,7 @@ export interface EditorHandle {
   /**
    * Focus the editor, with the caret where it was, or before the first character for `start` and
    * after the last for `end`. Before the editor is ready the focus waits for it, and is dropped
-   * once focus moves to another element.
+   * once focus moves to another element or the person presses elsewhere.
    */
   focus(caret?: 'start' | 'end'): void;
 

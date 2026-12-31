@@ -86,7 +86,7 @@ An edited value writes no empty paragraph, never as a `<br />` line, and starts 
 
 ## Focus
 
-`focus` on the instance focuses the surface: with the caret where it was, or before the first character for `'start'` and after the last for `'end'`. It can be called as soon as the field is mounted. The focus and the caret then come once the editor has loaded, unless focus has moved to another element by then.
+`focus` on the instance focuses the surface: with the caret where it was, or before the first character for `'start'` and after the last for `'end'`. It can be called as soon as the field is mounted. The focus and the caret then come once the editor has loaded, unless focus has moved to another element, or the person has pressed elsewhere, by then.
 
 ```svelte
 <script lang="ts">
@@ -102,7 +102,7 @@ An edited value writes no empty paragraph, never as a `<br />` line, and starts 
 <MarkdownField bind:this={field} id="notes" label="Notes" bind:value={notes} />
 ```
 
-A new `value` that arrives before the editor has loaded counts: `'end'` is its end. One set later replaces the text, and the caret goes to its end. A `disabled` field takes no focus. Focusing the `role="textbox"` element yourself starts at the start of the text.
+A new `value` that arrives before the editor has loaded counts: `'end'` is its end. One set later replaces the text, and the caret goes to its end. A `disabled` or `readonly` field takes no focus. Focusing the `role="textbox"` element yourself starts at the start of the text.
 
 ## Keys
 

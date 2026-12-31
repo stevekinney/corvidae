@@ -1,7 +1,7 @@
 /**
  * A focus asked for before the rich editor exists, kept until it does. The engine loads after the
  * component mounts, and by then the person may be somewhere else: focus that has moved to another
- * element in between ends the request, so the editor never takes it back.
+ * element in between, or a press elsewhere, ends the request, so the editor never takes it back.
  *
  * What the page itself focuses in the same turn does not count as the person: a dialog opened
  * together with the request focuses its own body, and the field still gets the focus asked for.
@@ -50,8 +50,12 @@ export function createEditorFocusRequest(surface: () => HTMLElement | null): Edi
       else holder = path[0] ?? null;
     };
     const options = { capture: true, signal: listening.signal };
-    // A press or a key is a person's, however soon it comes.
-    document.addEventListener('pointerdown', endTurn, options);
+    // A press or a key is a person's, however soon it comes. A press elsewhere ends the request even
+    // where nothing takes the focus, such as an empty part of the page.
+    const onPress = (event: Event): void => {
+      if (!event.composedPath().includes(element)) cancel();
+    };
+    document.addEventListener('pointerdown', onPress, options);
     document.addEventListener('keydown', endTurn, options);
     // Focus that moves inside one shadow tree is not reported outside it.
     for (const target of new Set<EventTarget>([document, root])) {

@@ -158,7 +158,8 @@
   /**
    * Focus the editing surface, with the caret where it was, or before the first character for
    * `start` and after the last for `end`. Called before the editor is ready, the focus comes once
-   * it is, unless focus has moved to another element by then. A disabled field takes no focus.
+   * it is, unless focus has moved to another element or the person has pressed elsewhere by then. A
+   * disabled or readonly field takes no focus.
    */
   export function focus(caret?: 'start' | 'end'): void {
     // Untracked, so an effect that asks once does not ask again when the field changes.

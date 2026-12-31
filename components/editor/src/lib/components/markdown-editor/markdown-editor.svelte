@@ -732,7 +732,8 @@
   /**
    * Focus the editing surface, with the caret where it was, or before the first character for
    * `start` and after the last for `end`. Before the rich editor is ready the focus waits for it,
-   * unless focus moves to another element first. In preview the preview region takes it.
+   * unless focus moves to another element or the person presses elsewhere first. In preview the
+   * preview region takes it.
    */
   export function focus(caret?: 'start' | 'end'): void {
     // Untracked: an effect that asks before the editor is ready would run again once it is, and
@@ -741,6 +742,8 @@
   }
 
   function focusNow(caret: 'start' | 'end' | undefined): void {
+    // The newest request counts, also over one that waits while `onReady` runs.
+    focusRequest.cancel();
     if (currentMode === 'wysiwyg') {
       if (editorState) editorState.focus(caret);
       else focusRequest.ask(caret);

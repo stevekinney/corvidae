@@ -719,12 +719,12 @@ export async function createEditor(
     },
 
     focus(caret) {
-      if (caret !== undefined) {
-        const { doc, tr } = view.state;
-        const selection = caret === 'end' ? Selection.atEnd(doc) : Selection.atStart(doc);
-        view.dispatch(tr.setSelection(selection).scrollIntoView());
-      }
+      // First, because ProseMirror scrolls only to a caret the browser has in the surface.
       view.focus();
+      if (caret === undefined) return;
+      const { doc, tr } = view.state;
+      const selection = caret === 'end' ? Selection.atEnd(doc) : Selection.atStart(doc);
+      view.dispatch(tr.setSelection(selection).scrollIntoView());
     },
 
     getMarkdown() {
