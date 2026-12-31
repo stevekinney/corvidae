@@ -679,6 +679,8 @@ for (const [screen, viewport] of [
       }) => {
         await open(page);
         await hydrate(page);
+        // Room under the last field too, so no list opens over the label's words.
+        await page.evaluate(() => (document.body.style.paddingBlockEnd = '100vh'));
         const parts: Record<string, (id: string) => Locator> = {
           'an option': (id) => row(page, id, 4),
           'a disabled option': (id) => row(page, id, 2),
@@ -692,6 +694,9 @@ for (const [screen, viewport] of [
         for (const [part, locate] of Object.entries(parts)) {
           const after: Awaited<ReturnType<typeof state>>[] = [];
           for (const id of [`${component}-wrapped`, `${component}-wrapped-unnamed`]) {
+            await page
+              .getByText(`Words of ${id}`, { exact: true })
+              .evaluate((words) => words.scrollIntoView());
             await trigger(page, id).click();
             await expect(focusOwner(page, id)).toBeFocused();
             await expect(panel(page, id)).toBeVisible();

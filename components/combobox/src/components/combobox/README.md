@@ -134,14 +134,20 @@ A disabled field sends nothing. Unhydrated, the options are offered by a `datali
 
 A `presentation="picker"` sends one entry, `name`, with the chosen option's value, unhydrated and mounted alike, and never sends `name.text`. Its list is in the server HTML as native radio buttons, so a person can open it, choose and submit with no script. The list stays open after a choice and shows it, because the closed field can't change its words until the script arrives. At mount the choice is kept, shown in the field and reported once through `onValueChange`. These parts of a picker need the script:
 
-- The search field, which is drawn at mount. Until then the list shows every option, up to `maxVisibleOptions`.
+- The search field, which is drawn at mount. Until then the list shows every option, up to `maxVisibleOptions`. A list that is open at mount gains the search field then, so its options move down.
 - Options past `maxVisibleOptions`. A served value among them is still sent.
-- Options loaded from a server after the page, and `onRetry`.
+- Options loaded from a server after the page, and `onRetry`, whose button is hidden until mount.
 - A picker with no `name`: its list isn't in the server HTML.
 
 `customValueAllowed` belongs to the typed field and needs the script as well: without it the server reads the custom text from `name.text`.
 
-Until mount, two pickers in one form can't share a `name`: their options are one group of radio buttons, so choosing in one clears the other.
+Name a picker with the `label` prop rather than a `<label>` around it. The list of a picker with a `name` is inside the field, so a `<label>` around both would add the open list's words to the field's name.
+
+The footer of a picker with a `name` is part of the form around it: its named fields are submitted while the list is closed, an empty `required` one makes the form invalid, and Enter in one submits it. Don't put a `<form>` in it. Keys typed in the search reach the elements around the field, but Enter there submits nothing.
+
+Until mount, two pickers with one `name` in one form are one group of radio buttons: an untouched form sends only the last one's value, choosing in one clears the other, and a choice in the second is lost at mount. Once mounted, both are sent. Give each its own `name`.
+
+Before the script arrives, a long list opens at its top rather than at the chosen option, and it stays open when Tab leaves it; Escape closes it. In Firefox the first Tab into a list that scrolls stops on the list, and the next one reaches the options.
 
 ## Props
 

@@ -16,6 +16,17 @@
 
 - Breaking: a named `SegmentedControl` option is a `<label>` around a native radio button or checkbox, no longer a `button` element, so the control works with no script: a form submits what a person chose, and a choice made before hydration is kept. The input has the role, the state and the focus before mount and after it, and mounting replaces no element. With `selectionMode="multiple"` a named option is a `checkbox`, no longer a button with `aria-pressed`; read `checked` where you read `aria-checked` or `aria-pressed`. A named `Segment`'s `aria-*` attributes, `title`, `onfocus` and `onblur` are on the input, the rest on the label. Single-choice controls that share a `name` in one form, or outside any form on one page, are now one radio group: give each its own name. A `[role="radio"]` selector no longer matches a named option, because a native input carries no `role` attribute (select `input[type="radio"]`); the hidden `input[name]` is gone, except for a chosen disabled option with `selectionMode="multiple"`; several values submit in the order the options are drawn; a disabled `fieldset` around the control disables it; and Tab reaches a chosen disabled option of a single-choice control, which cannot be chosen again.
 
+- Breaking: a `Select` with `presentation="listbox"` and a `Combobox` with `presentation="picker"` that have a `name` serve their list, so a page that never hydrates opens it, and a form submits what a person chose. A choice made before hydration is kept, shown and reported once, and a list left open stays open. What an application can notice:
+  - The panel is no longer portaled: it stays inside the field, in the server HTML and in the page while closed. A lookup of `[role="option"]` or of the panel finds closed lists too, and the server HTML grows with every option.
+  - The footer is part of the form around the field. Its named fields are submitted while the list is closed, an empty `required` one makes the form invalid, Enter in one submits the form, and so does a `<button>` with no `type`. A `<form>` in a footer is then invalid HTML.
+  - Clicks on `Select`'s options, and keys and `input` events of `Combobox`'s search and of a footer, reach the elements around the field.
+  - Two of these fields with one `name` in one form are one group of radio buttons until mount: an untouched form sends only the last field's value, and a choice in the second field is lost at mount. Once mounted, both are sent as before.
+  - Without a `name` the list is still portaled and waits for the script. The trigger now sits in a `span.cinder-popover__trigger`, so a child selector from the field to its trigger no longer matches.
+
+- A press on the panel of a `Popover` with a `trigger`, inside a `<label>`, no longer presses the trigger.
+
+- A `Combobox` whose options failed to load no longer shows "Try again" before the script that answers it.
+
 - A `SignInForm`'s `wait` error without a `retryAt` says "Wait a while, then try again.", with no claim of too many tries, because a server also sends it for other reasons. With a time the message is unchanged.
 
 ## 0.44.1
@@ -58,7 +69,6 @@
 - `ApprovalCard`'s `noteDescription` sets the words under the note field in every layout. A host's `approval` facts in `Chat` accept it, and `decisionNoteCaption`.
 - With `labelsVisible`, a `KeyFacts` label and value read as one run of text, so a fact too long for its row continues from the row's edge instead of splitting into two columns. A fact with an icon is unchanged.
 - A `KeyFact` takes `monospace`, which sets its value in the code face.
-- Breaking: a `Select` with `presentation="listbox"` and a `Combobox` with `presentation="picker"` that have a `name` serve their list, so a page that never hydrates opens it, and a form submits what a person chose. A choice made before hydration is kept, shown and reported once, and a list left open stays open. The panel is no longer portaled: it stays inside the field, in the server HTML and in the page while closed, so a lookup of `[role="option"]` or of the panel finds closed lists too, a search field's `input` events and a footer's reach the form around the field, and a footer `<button>` with no `type` submits it. The server HTML grows with every option. Until mount, two of these fields in one form can't share a `name`. Without a `name`, nothing changes.
 - A page that loads `@lostgradient/cinder/panel` is as tall as its content: its `body` no longer keeps the foundation's `min-height: 100dvh`, so a host that sizes the frame to its content can shrink it.
 
 ## 0.44.0
