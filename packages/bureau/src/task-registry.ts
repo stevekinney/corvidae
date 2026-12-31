@@ -3446,9 +3446,13 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
           const parked = isFire ? undefined : await cancelParked();
           return parked ?? { receipt: 'rejected', reason: 'already-terminal' };
         }
-        // Read from the chat, not from the reviews listed here: another host may have asked. A task
-        // that failed is over, whatever it asked before.
-        if (!isFire && record.settled?.status !== 'failed') {
+        if (live?.phase === 'aborted') {
+          // It was stopped here, so what it still waits on is listed here.
+          const closing = host.approvalsClosed?.(taskId);
+          if (closing !== undefined) await closing;
+        } else if (!isFire && record.settled?.status !== 'failed') {
+          // Read from the chat, not from the reviews listed here: another host may have asked. A
+          // task that failed is over, whatever it asked before.
           const parked = await cancelParked();
           if (parked !== undefined) return parked;
         }

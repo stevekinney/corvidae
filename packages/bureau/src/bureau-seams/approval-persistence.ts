@@ -72,7 +72,6 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     diagnose,
     resolvedReviewIds,
     resolvingReviewIds,
-    reviewResolutionCleanupPending,
     interruptedApprovals,
     pendingApprovalRounds,
     scheduledFireApprovalRuns,
@@ -189,8 +188,13 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     const nothing = { closed: [], deciding: [], waited: false };
     let outcome: ClosedApprovals = { ...nothing, agentName: undefined };
     const close = async (session: AgentSession | undefined): Promise<AgentSession | undefined> => {
-      outcome = { ...nothing, agentName: session?.agentName };
-      if (session === undefined) return undefined;
+      if (session === undefined) {
+        // A run with no chat has its approvals in this process only.
+        const closed = listed.map((id) => ({ id, approval: undefined, round: 0 }));
+        outcome = { ...nothing, closed, waited: closed.length > 0, agentName: undefined };
+        return undefined;
+      }
+      outcome = { ...nothing, agentName: session.agentName };
       const { metadata } = session;
       const held = metadata['pendingApprovalOverrides'];
       const now = core.shownClock.now();
@@ -949,9 +953,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
    */
   async function isDecisionUnderWay(reviewId: string, decider: string | undefined) {
     const mine = core.processLease.processId;
-    // One whose outcome this process could not save yet has been made all the same.
-    if (mine === undefined || decider === mine)
-      return resolvingReviewIds.has(reviewId) || reviewResolutionCleanupPending.has(reviewId);
+    if (mine === undefined || decider === mine) return resolvingReviewIds.has(reviewId);
     if (decider !== undefined) return core.processLease.isLive(decider);
     return !interruptedApprovals.has(reviewId);
   }

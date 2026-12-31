@@ -28,13 +28,34 @@ import { deferred, savesSessionAs, textOf } from './test/session-input-fixtures.
 
 const directory = mkdtempSync(join(tmpdir(), 'corvidae-canceled-approval-'));
 const open = new Set<CanceledApprovalHost>();
+/** Lets go of everything a test holds, so that a test that failed still closes its hosts. */
+const held = new Set<() => void>();
 let files = 0;
 
 afterEach(async () => {
+  for (const release of held) release();
+  held.clear();
   for (const host of open) await host.close();
   open.clear();
 });
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
+
+/** What a tool, a model or a policy waits for until the test goes on. */
+function gate() {
+  const opened = deferred();
+  held.add(() => opened.resolve());
+  return opened;
+}
+
+/** Holds the next write of `host` that `matches` accepts. */
+function holdWrite(
+  host: CanceledApprovalHost,
+  matches: Parameters<CanceledApprovalHost['seam']['holdWrite']>[0],
+) {
+  const write = host.seam.holdWrite(matches);
+  held.add(write.release);
+  return write;
+}
 
 /** One store, the hosts opened on it, and every charge any of them makes. */
 function deployment(shared: CanceledApprovalHostOptions = {}) {
@@ -136,7 +157,7 @@ describe('the cancel of a run that waits for an approval', () => {
     const first = await host();
     const { runId, review, contextId } = await first.ask();
     await first.modelWaits;
-    const save = first.seam.holdWrite(savesSessionAs('aborted'));
+    const save = holdWrite(first, savesSessionAs('aborted'));
 
     const canceled = first.bureau.tasks.cancel(runId);
     await save.reached;
@@ -155,7 +176,7 @@ describe('the cancel of a run that waits for an approval', () => {
   for (const elsewhere of [false, true]) {
     it(`closes a question the run asks after it${elsewhere ? ', when another host canceled' : ''}`, async () => {
       const asking = deferred();
-      const mayAsk = deferred();
+      const mayAsk = gate();
       const { host, charges } = deployment({ goesOn: true });
       const first = await host({
         beforeAsk: async () => {
@@ -188,7 +209,7 @@ describe('a cancel and an answer at the same time', () => {
     const { runId, contextId, review } = await first.ask();
     await first.bureau.internals.whenTaskRecorded(runId);
     const second = await host();
-    const answer = second.seam.holdWrite(startsDeciding);
+    const answer = holdWrite(second, startsDeciding);
 
     const decided = second.decide(review);
     await answer.reached;
@@ -206,7 +227,7 @@ describe('a cancel and an answer at the same time', () => {
 
     it(`lets the tool finish when the answer came first, and nothing goes on, ${where}`, async () => {
       const charging = deferred<AbortSignal | undefined>();
-      const mayCharge = deferred();
+      const mayCharge = gate();
       const { host, charges } = deployment({
         beforeCharge: async (signal) => {
           charging.resolve(signal);
@@ -239,7 +260,7 @@ describe('a cancel and an answer at the same time', () => {
 
     it(`keeps the result of a run that was still going, ${where}`, async () => {
       const charging = deferred();
-      const mayCharge = deferred();
+      const mayCharge = gate();
       const { host, charges } = deployment({
         goesOn: true,
         beforeCharge: async () => {
@@ -272,7 +293,7 @@ describe('a cancel and an answer at the same time', () => {
       const run = goesOn ? 'is still going' : 'ended on the approval';
       it(`keeps the result of an A2A task whose run ${run}, ${where}`, async () => {
         const charging = deferred();
-        const mayCharge = deferred();
+        const mayCharge = gate();
         const { host, charges } = deployment({
           goesOn,
           beforeCharge: async () => {
@@ -304,7 +325,7 @@ describe('a cancel and an answer at the same time', () => {
 
   it('starts nothing from the chat when the run is canceled while its answer is carried out', async () => {
     const charging = deferred();
-    const mayCharge = deferred();
+    const mayCharge = gate();
     const { host, charges } = deployment({
       beforeCharge: async () => {
         charging.resolve();
@@ -332,7 +353,7 @@ describe('a cancel and an answer at the same time', () => {
     const first = await host();
     const { runId, contextId, review } = await first.ask();
     await first.bureau.internals.whenTaskRecorded(runId);
-    const saved = first.seam.holdWrite(savesDecision);
+    const saved = holdWrite(first, savesDecision);
 
     const decided = first.decide(review);
     await saved.reached;
@@ -348,7 +369,7 @@ describe('a cancel and an answer at the same time', () => {
 
   it('closes a call the policy asks about again after the cancel', async () => {
     const gating = deferred();
-    const mayGate = deferred();
+    const mayGate = gate();
     const { host, charges } = deployment({
       beforeGate: async () => {
         gating.resolve();

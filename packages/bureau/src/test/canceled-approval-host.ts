@@ -14,7 +14,6 @@ import { createTool, createToolbox } from 'armorer';
 import { z } from 'zod';
 
 import type { AgentDefinitions } from '../agent-catalog';
-import type { ApprovalAuthority } from '../approval-authority';
 import { createMemoryAssetStorage } from '../assets/storage';
 import { createBureau } from '../create-bureau';
 import { createBureauHandler } from '../http/create-bureau-handler';
@@ -48,7 +47,7 @@ export const nothingHeldBut = (review: string) => ({
 });
 
 export interface CanceledApprovalHostOptions {
-  /** The agent asks the model again after the question, and waits there until {@link answerModel}. */
+  /** The agent asks the model again after the question, and waits there until the host closes. */
   readonly goesOn?: boolean;
   /** The charges the tool makes, across every host that is given the array. */
   readonly charges?: number[];
@@ -58,7 +57,6 @@ export interface CanceledApprovalHostOptions {
   readonly beforeAsk?: () => Promise<void>;
   /** Awaited by the policy that gates a charge of {@link CHANGED_CENTS} again. */
   readonly beforeGate?: () => Promise<void>;
-  readonly authority?: ApprovalAuthority;
   /** Whole milliseconds this host's clock runs ahead, past the claims a killed host still holds. */
   readonly ahead?: number;
 }
@@ -154,7 +152,6 @@ export async function openCanceledApprovalHost(
     runtime,
     assets: { storage: createMemoryAssetStorage() },
     durable: true,
-    ...(options.authority === undefined ? {} : { approvalAuthority: options.authority }),
   });
   const handler = createBureauHandler(bureau, {
     unauthenticatedAccess: 'allow',
@@ -243,7 +240,6 @@ export async function openCanceledApprovalHost(
     a2a,
     /** Resolves once an agent that goes on waits in its second model call. */
     modelWaits: modelWaits.promise,
-    answerModel: () => modelReleased.resolve(),
     say,
     /** Answers an approval on the page the chat is on, and answers with the event stream's text. */
     approveInChat: (contextId: string, runId: string, review: string): Promise<string> =>
@@ -326,10 +322,6 @@ export async function openCanceledApprovalHost(
         authorities: keys('lastRequestAuthorities'),
         resolved: (metadata['resolvedReviewIds'] ?? []) as string[],
       };
-    },
-    metadata: async (contextId: string) => {
-      const { metadata } = await sessionOf(contextId);
-      return metadata;
     },
     /** How each tool call of the chat came out, in the order of its rows. */
     outcomes: async (contextId: string) => {
