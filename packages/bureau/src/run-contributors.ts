@@ -545,7 +545,7 @@ export function createRunContributorStore(
   };
 
   /** The keys of records that could not be brought up to date, nor marked so. */
-  const unwritten = new Set<string>();
+  const unwritten = new Map<string, unknown>();
 
   /** Whether the record at `key` is behind, marking it so in storage if storage answers now. */
   async function behind(key: string): Promise<boolean> {
@@ -685,7 +685,7 @@ export function createRunContributorStore(
       await work();
     } catch (error) {
       report('Could not record who shaped a run; it reads as not fully known.', error);
-      unwritten.add(key);
+      unwritten.set(key, error);
       await behind(key);
     }
   }
@@ -780,7 +780,7 @@ export function createRunContributorStore(
     const text = await store.get(key);
     const left = text === null ? undefined : parseChatContributors(text);
     if (left !== undefined && left.state !== 'unknown') {
-      throw new Error('Who shaped the chat could not be recorded.');
+      throw new Error('Who shaped the chat could not be recorded.', { cause: unwritten.get(key) });
     }
   }
 

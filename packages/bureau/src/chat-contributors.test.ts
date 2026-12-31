@@ -293,6 +293,8 @@ describe('writes that race', () => {
     failing.state.down = true;
     expect(await rejectionOf(add(['bob']))).toMatchObject({
       message: 'Who shaped the chat could not be recorded.',
+      // A start that this refuses is told by it whether to try again.
+      cause: { message: 'storage is down' },
     });
     expect(await read()).toEqual(UNKNOWN);
     failing.state.down = false;

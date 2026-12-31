@@ -1,0 +1,405 @@
+/**
+ * A store whose connection drops at the write a test names, and the cases of an A2A task's next run
+ * over it.
+ *
+ * `refused` loses the connection before the write commits, `landed` after it did and before its
+ * answer came back. SQLite has no connection, so there the error is made up. PostgreSQL is reached
+ * through a socket that is closed for real, with the adapter's own pool and `pg` on this side of it.
+ */
+import { connect, createServer, type Socket } from 'node:net';
+
+import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
+import { type BatchOperation, type Storage } from '@lostgradient/storage';
+import { PostgresStorage } from '@lostgradient/storage-postgres';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { describe, expect, it } from 'bun:test';
+
+import { TASK_RECORD_KEY_PREFIX } from '../task-registry.ts';
+import { createSqliteStorageFixture } from '../test/storage-fixtures.ts';
+import {
+  chargesThenReports,
+  cleanups,
+  COMPLETED,
+  heldTask,
+  openServed,
+  readTask,
+  runsOf,
+  type Seen,
+  type Served,
+  settle,
+  TASK_CONTINUATIONS_METADATA_KEY,
+  textOf,
+} from './expired-reviews.test-support.ts';
+
+export type Loss = 'refused' | 'landed';
+export const LOSSES: readonly Loss[] = ['refused', 'landed'];
+
+/** Whether a write, as `key value` lines, is the one to lose. Asked of each write in turn. */
+type Picks = (written: string) => boolean;
+
+export interface LosingStore {
+  readonly storage: Storage;
+  /** Loses the next write `picks` names, once. */
+  lose(how: Loss, picks: Picks): void;
+  /** From the next write `picks` names on, that one included, nothing is answered. */
+  leave(picks: Picks): void;
+  /** Answers again. */
+  comeBack(): void;
+  /** The first key of each write that was lost. */
+  readonly lost: readonly string[];
+  /** Whether the store has gone since {@link leave}. */
+  readonly away: () => boolean;
+}
+
+/** What loses a write for one kind of store. */
+interface Connection {
+  /** Runs `write`, which changes `key` first, and loses it. */
+  lose<T>(how: Loss, key: string, write: () => Promise<T>): Promise<T>;
+  /** Whether the server can be reached. */
+  reachable(now: boolean): void;
+}
+
+const decoder = new TextDecoder();
+const writtenBy = (operations: readonly BatchOperation[]): string =>
+  operations
+    .map((operation) =>
+      operation.type === 'put'
+        ? `${operation.key} ${decoder.decode(operation.value)}`
+        : `-${operation.key}`,
+    )
+    .join('\n');
+
+function losing(target: Storage, connection: Connection): LosingStore {
+  const lost: string[] = [];
+  let next: { readonly how: Loss | 'away'; readonly picks: Picks } | undefined;
+  let away = false;
+  async function watched<T>(
+    operations: readonly BatchOperation[],
+    write: () => Promise<T>,
+  ): Promise<T> {
+    const first = operations[0]?.key;
+    const loss = next;
+    if (loss === undefined || first === undefined || !loss.picks(writtenBy(operations))) {
+      return write();
+    }
+    next = undefined;
+    lost.push(first);
+    if (loss.how !== 'away') return connection.lose(loss.how, first, write);
+    away = true;
+    connection.reachable(false);
+    return write();
+  }
+  const storage = new Proxy(target, {
+    get(base, property) {
+      // A scoped view would write past this one.
+      if (property === 'scoped') return undefined;
+      if (property === 'put') {
+        return (key: string, value: Uint8Array) =>
+          watched([{ type: 'put', key, value }], () => base.put(key, value));
+      }
+      if (property === 'delete') {
+        return (key: string) => watched([{ type: 'delete', key }], () => base.delete(key));
+      }
+      if (property === 'batch') {
+        return (operations: BatchOperation[]) => watched(operations, () => base.batch(operations));
+      }
+      if (property === 'conditionalBatch') {
+        return (...values: Parameters<NonNullable<Storage['conditionalBatch']>>) =>
+          watched(values[1], () => base.conditionalBatch!(...values));
+      }
+      const member = Reflect.get(base, property) as unknown;
+      return typeof member === 'function' ? (member.bind(base) as unknown) : member;
+    },
+  });
+  return {
+    storage,
+    lost,
+    away: () => away,
+    lose(how, picks) {
+      next = { how, picks };
+    },
+    leave(picks) {
+      next = { how: 'away', picks };
+    },
+    comeBack() {
+      away = false;
+      connection.reachable(true);
+    },
+  };
+}
+
+const unreachable = () =>
+  Object.assign(new Error('The store could not be reached'), { code: 'STORAGE_UNAVAILABLE' });
+
+/** SQLite, with the error an adapter reports for a lost connection. */
+export function openLosingSqlite(): LosingStore {
+  const fixture = createSqliteStorageFixture({ runtime: createDefaultRuntimeServices() });
+  cleanups.push(() => fixture.dispose());
+  let reachable = true;
+  const target = new Proxy(fixture.storage, {
+    get(base, property) {
+      const member = Reflect.get(base, property) as unknown;
+      if (typeof member !== 'function') return member;
+      const bound = member.bind(base) as (...values: unknown[]) => unknown;
+      if (property === 'capabilities' || typeof property === 'symbol') return bound;
+      return (...values: unknown[]) => {
+        if (reachable) return bound(...values);
+        if (property !== 'scan' && property !== 'keys' && property !== 'scanWithMetadata') {
+          return Promise.reject(unreachable());
+        }
+        return {
+          [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(unreachable()) }),
+        };
+      };
+    },
+  });
+  return losing(target, {
+    async lose(how, _key, write) {
+      if (how === 'landed') await write();
+      throw unreachable();
+    },
+    reachable(now) {
+      reachable = now;
+    },
+  });
+}
+
+/** What one connection to the server is in the middle of. */
+interface Wire {
+  /** What the client has sent since the server last answered: one statement and its values. */
+  sent: string;
+  inTransaction: boolean;
+  /** Holds the write whose answer is to be lost. */
+  holds: boolean;
+}
+
+/** A socket between the adapter and the server at `url`, which closes at the write it is told of. */
+async function cuttingProxy(url: string) {
+  const server = new URL(url);
+  const clients = new Set<Socket>();
+  let reachable = true;
+  let cut: { readonly how: Loss; readonly key: string } | undefined;
+
+  const listener = createServer((client) => {
+    if (!reachable) {
+      client.destroy();
+      return;
+    }
+    clients.add(client);
+    const upstream = connect(Number(server.port || 5432), server.hostname);
+    const wire: Wire = { sent: '', inTransaction: false, holds: false };
+    const close = (): void => {
+      client.destroy();
+      upstream.destroy();
+    };
+    client.on('data', (chunk) => {
+      wire.sent += chunk.toString('latin1');
+      if (wire.sent.includes('BEGIN') && !wire.sent.includes('READ ONLY')) {
+        wire.inTransaction = true;
+      }
+      const writes = wire.inTransaction || /INSERT INTO|DELETE FROM/.test(wire.sent);
+      if (cut !== undefined && writes && wire.sent.includes(cut.key)) {
+        const { how } = cut;
+        cut = undefined;
+        if (how === 'refused') {
+          close();
+          return;
+        }
+        wire.holds = true;
+      }
+      upstream.write(chunk);
+    });
+    upstream.on('data', (chunk) => {
+      const ends = /COMMIT|ROLLBACK/.test(wire.sent);
+      if (wire.holds && (ends || !wire.inTransaction)) {
+        close();
+        return;
+      }
+      if (ends) wire.inTransaction = false;
+      wire.sent = '';
+      client.write(chunk);
+    });
+    for (const [socket, other] of [
+      [client, upstream],
+      [upstream, client],
+    ] as const) {
+      socket.on('error', () => other.destroy());
+      socket.on('close', () => other.destroy());
+    }
+    client.on('close', () => clients.delete(client));
+  });
+  await new Promise<void>((resolve) => {
+    listener.listen(0, '127.0.0.1', resolve);
+  });
+  const address = listener.address();
+  if (address === null || typeof address === 'string') throw new Error('The proxy has no port.');
+  const through = new URL(url);
+  through.hostname = '127.0.0.1';
+  through.port = String(address.port);
+  return {
+    url: through.href,
+    cutAt(how: Loss, key: string) {
+      cut = { how, key };
+    },
+    reachable(now: boolean) {
+      reachable = now;
+      if (!now) for (const client of clients) client.destroy();
+    },
+    close: () =>
+      new Promise<void>((resolve) => {
+        listener.close(() => resolve());
+        for (const client of clients) client.destroy();
+      }),
+  };
+}
+
+/** PostgreSQL behind a socket that closes. */
+export async function openLosingPostgres(url: string, table: string): Promise<LosingStore> {
+  const proxy = await cuttingProxy(url);
+  const storage = new PostgresStorage({ url: proxy.url, table });
+  cleanups.push(async () => {
+    proxy.reachable(true);
+    await storage[Symbol.asyncDispose]();
+    await proxy.close();
+  });
+  return losing(storage, {
+    lose(how, key, write) {
+      proxy.cutAt(how, key);
+      return write();
+    },
+    reachable: (now) => proxy.reachable(now),
+  });
+}
+
+/** The writes of the start of a run that a start cannot do without, in their order. */
+export const START_WRITES = ['claim', 'session', 'steering', 'admission', 'workflow'] as const;
+export type StartWrite = (typeof START_WRITES)[number];
+
+/**
+ * Picks `write` of the next run's start. `session` is the save that names the run, and whatever
+ * comes after it is judged by key; `not` is the run that is over.
+ */
+export function startWrite(
+  write: StartWrite,
+  names: (written: string) => boolean,
+  not = '',
+): Picks {
+  let named = false;
+  const isKeyOf = (written: string, prefix: string): boolean =>
+    written.startsWith(prefix) && (not === '' || !written.startsWith(`${prefix}${not}`));
+  return (written) => {
+    const naming = written.startsWith('agent-session-v2:body:') && names(written);
+    const later = named;
+    named ||= naming;
+    switch (write) {
+      case 'claim':
+        return written.startsWith('command-ledger:v1:entry:');
+      case 'session':
+        return naming;
+      case 'steering':
+        return later && written.startsWith('steering-log:v1:');
+      case 'admission':
+        return later && isKeyOf(written, TASK_RECORD_KEY_PREFIX);
+      case 'workflow':
+        return later && isKeyOf(written, 'wf:');
+    }
+  };
+}
+
+const namesTheNextRun = (written: string): boolean => written.includes('"state":"starting"');
+
+async function entriesUnder(storage: Storage, prefix: string): Promise<string[]> {
+  const keys: string[] = [];
+  for await (const [key] of storage.scan(prefix)) keys.push(key);
+  return keys;
+}
+
+/** The task once it has ended, with the pass that looks at owed tasks run until then. */
+async function ended(served: Served, id: string) {
+  let task: Awaited<ReturnType<typeof readTask>>;
+  await waitUntil(
+    async () => {
+      await served.bureau.maintain();
+      task = await readTask(served, id);
+      return task.status.state !== 'TASK_STATE_WORKING';
+    },
+    { message: 'the task to end' },
+  );
+  return task;
+}
+
+/** What becomes of an A2A task when the connection drops while the run that goes on starts. */
+export function describeLostStoreAtTaskStart(
+  name: string,
+  open: () => LosingStore | Promise<LosingStore>,
+): void {
+  async function approved(prepare: (store: LosingStore, id: string) => void) {
+    const store = await open();
+    const seen: Seen = [];
+    const served = await openServed({
+      storage: store.storage,
+      generate: chargesThenReports(seen),
+      bureauOptions: { onDiagnostic: () => undefined },
+    });
+    const held = await heldTask(served);
+    const claimsBefore = await entriesUnder(store.storage, 'command-ledger:v1:entry:');
+    prepare(store, held.id);
+    await settle(served, held.review, 'approved');
+    await waitUntil(() => store.lost.length === 1, { message: 'the connection to drop' });
+    return { store, seen, served, claimsBefore, ...held };
+  }
+
+  async function expectOneAnswer(task: Awaited<ReturnType<typeof approved>>): Promise<void> {
+    const { served, store, contextId } = task;
+    const read = await ended(served, task.id);
+    expect(read.status.state).toBe(COMPLETED);
+    expect(textOf(read)).toBe('It ended as success.');
+    expect(task.seen).toHaveLength(1);
+    expect(served.world.charges).toHaveLength(1);
+    // The run that asked and the one that went on: whatever else was named is off the task.
+    expect(await runsOf(served, contextId)).toHaveLength(2);
+    const claims = await entriesUnder(store.storage, 'command-ledger:v1:entry:');
+    expect(claims).toHaveLength(task.claimsBefore.length + 1);
+    const session = await served.bureau.internals.sessionStore!.load(contextId);
+    const { messages, ids } = session!.conversationHistory;
+    expect(ids.map((id) => messages[id]!.role)).toEqual([
+      'user',
+      'assistant',
+      'tool-call',
+      'tool-result',
+      'assistant',
+    ]);
+  }
+
+  describe(`an A2A task whose next run loses its store once, on ${name}`, () => {
+    for (const how of LOSSES) {
+      it.each([...START_WRITES])(
+        `ends with its answer when the ${how === 'landed' ? 'answer to the ' : ''}%s write is ${how === 'landed' ? 'lost' : 'refused'}`,
+        async (write) => {
+          const task = await approved((store, id) =>
+            store.lose(how, startWrite(write, namesTheNextRun, id)),
+          );
+          await expectOneAnswer(task);
+        },
+      );
+    }
+
+    it('makes no call while its store stays away, and goes on once it is back', async () => {
+      const task = await approved((store, id) =>
+        store.leave(startWrite('claim', namesTheNextRun, id)),
+      );
+      const { served, store } = task;
+      for (let pass = 0; pass < 3; pass += 1) await served.bureau.maintain().catch(() => undefined);
+      expect(store.away()).toBe(true);
+      expect(task.seen).toEqual([]);
+      expect(served.world.charges).toHaveLength(1);
+
+      store.comeBack();
+      const session = await served.bureau.internals.sessionStore!.load(task.contextId);
+      expect(session!.metadata[TASK_CONTINUATIONS_METADATA_KEY]).toMatchObject({
+        [task.id]: { state: 'owed', runs: [] },
+      });
+      await expectOneAnswer(task);
+    });
+  });
+}
