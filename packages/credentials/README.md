@@ -316,6 +316,317 @@ console.log(added?.changedRows, added?.rows);
 - **Lost connections**: a batch whose connection is lost is never run again. A connection lost during the commit, or a client timeout during it, can report a failure although the batch was applied.
 - **Migrations**: `migrate` creates `credentials_migrations`, its record, and `credentials_guard`, which stays empty. Each migration is applied once and atomically, even when several processes start together. Its `id` starts with its module's name, and a released migration never changes.
 
+## Passkeys and codes
+
+`@lostgradient/credentials/passkeys` lets a person join with an invite code, sign in with a passkey, and get back in with a recovery code. It keeps its tables in the application's own database, on Cloudflare D1 or on Postgres, and uses the sessions above.
+
+Install `@simplewebauthn/server` beside this package. It is an optional peer dependency, loaded on the first passkey request. A server that Bun bundles, `--compile` included, needs `splitting`. Without it, Bun runs parts of that library in the wrong order, and the first passkey request fails with "tsyringe requires a reflect polyfill".
+
+On Cloudflare, one D1 database is enough for everything: these tables, the application's own and the shared storage.
+
+```ts
+import type { D1Database } from '@cloudflare/workers-types';
+import {
+  migrations,
+  passkeys,
+  startVerifiedSession,
+  type PasskeyRoute,
+} from '@lostgradient/credentials/passkeys';
+import { createSessions, storageSessions } from '@lostgradient/credentials/sessions';
+import { migrate, type SqlMigration } from '@lostgradient/credentials/sql';
+import { d1Database } from '@lostgradient/credentials/sql/d1';
+import { D1Storage, migrate as migrateStorage } from '@lostgradient/storage-d1';
+
+const origin = 'https://app.example';
+const mount = '/auth';
+
+// The application's own table.
+const members: SqlMigration = {
+  id: 'members-001',
+  statements: [
+    { sql: 'CREATE TABLE members (id text PRIMARY KEY, deleted_at integer)', parameters: [] },
+  ],
+};
+
+async function start(binding: D1Database) {
+  await migrateStorage(binding);
+  const storage = new D1Storage(binding);
+  const database = d1Database(binding);
+  await migrate(database, [...migrations('sqlite'), members]);
+  const sessions = createSessions({
+    publicOrigin: origin,
+    cookieName: 'my_app',
+    store: storageSessions(storage),
+  });
+  const startSession = startVerifiedSession(sessions);
+  const service = passkeys({
+    database,
+    storage,
+    sessions,
+    origin,
+    relyingParty: { id: 'app.example', name: 'My app' },
+    passkeyName: ({ synced }) => (synced ? 'Synced passkey' : 'Security key'),
+    onJoin: (personId) => [{ sql: 'INSERT INTO members (id) VALUES (?)', parameters: [personId] }],
+    // Only a member who isn't deleted gets a session.
+    async startSession(verified) {
+      const [found] = await database.batch([
+        { sql: 'SELECT deleted_at FROM members WHERE id = ?', parameters: [verified.personId] },
+      ]);
+      if (found?.rows[0]?.['deleted_at'] !== null) return { refused: 'refused' };
+      return startSession(verified);
+    },
+  });
+  return { database, sessions, service };
+}
+
+// Once for each start of the Worker, not on every request.
+let started: ReturnType<typeof start> | undefined;
+const application = (binding: D1Database) =>
+  (started ??= start(binding).catch((error: unknown) => {
+    started = undefined;
+    throw error;
+  }));
+
+export async function handle(request: Request, binding: D1Database): Promise<Response> {
+  const { handlers } = (await application(binding)).service;
+  const { pathname } = new URL(request.url);
+  const route = pathname.slice(mount.length);
+  if (request.method !== 'POST' || !pathname.startsWith(mount) || !Object.hasOwn(handlers, route))
+    return new Response('Not found', { status: 404 });
+  // Limit requests here, before the handler: the package has no limiter.
+  return handlers[route as PasskeyRoute](request);
+}
+
+// An invite for a week. Send its `code`, and keep its `id` to take it back with `revokeInvite`.
+export async function invite(binding: D1Database): Promise<{ id: string; code: string }> {
+  const { service } = await application(binding);
+  return service.createInvite({ expiresAt: Date.now() + 7 * 86_400_000 });
+}
+
+// Deletes a member who may be sending requests right now. The order matters.
+export async function deleteMember(binding: D1Database, personId: string): Promise<void> {
+  const { database, sessions, service } = await application(binding);
+  await database.batch([
+    { sql: 'UPDATE members SET deleted_at = ? WHERE id = ?', parameters: [Date.now(), personId] },
+  ]);
+  await sessions.endAll(personId);
+  await service.deleteAll(personId);
+  await sessions.endAll(personId);
+  await service.deleteAll(personId);
+}
+```
+
+On Postgres the adapters, the dialect and the application's own SQL differ. The routes and `deleteMember` stay as above, with `$1` and `$2` for the parameters.
+
+```ts
+import { migrations, passkeys, startVerifiedSession } from '@lostgradient/credentials/passkeys';
+import { createSessions, storageSessions } from '@lostgradient/credentials/sessions';
+import { migrate } from '@lostgradient/credentials/sql';
+import { postgresDatabase } from '@lostgradient/credentials/sql/postgres';
+import { PostgresStorage } from '@lostgradient/storage-postgres';
+import { Pool } from 'pg';
+
+declare const connectionString: string;
+
+const origin = 'https://app.example';
+const database = postgresDatabase(new Pool({ connectionString }));
+const storage = new PostgresStorage({ url: connectionString }); // It creates its own tables.
+await migrate(database, [
+  ...migrations('postgres'),
+  {
+    id: 'members-001',
+    statements: [
+      { sql: 'CREATE TABLE members (id text PRIMARY KEY, deleted_at bigint)', parameters: [] },
+    ],
+  },
+]);
+
+const sessions = createSessions({
+  publicOrigin: origin,
+  cookieName: 'my_app',
+  store: storageSessions(storage),
+});
+const startSession = startVerifiedSession(sessions);
+const service = passkeys({
+  database,
+  storage,
+  sessions,
+  origin,
+  relyingParty: { id: 'app.example', name: 'My app' },
+  passkeyName: ({ synced }) => (synced ? 'Synced passkey' : 'Security key'),
+  onJoin: (personId) => [{ sql: 'INSERT INTO members (id) VALUES ($1)', parameters: [personId] }],
+  // Only a member who isn't deleted gets a session.
+  async startSession(verified) {
+    const [found] = await database.batch([
+      { sql: 'SELECT deleted_at FROM members WHERE id = $1', parameters: [verified.personId] },
+    ]);
+    if (found?.rows[0]?.['deleted_at'] !== null) return { refused: 'refused' };
+    return startSession(verified);
+  },
+});
+
+const { id, code } = await service.createInvite({ expiresAt: Date.now() + 7 * 86_400_000 });
+console.log(`Send ${code}. To take it back: revokeInvite('${id}')`);
+```
+
+A passkey belongs to one domain. One made for a `relyingParty.id` never works for another, so choose the domain before anyone joins. The `id` is the origin's host or a parent domain of it. A page on any subdomain of the `id` can ask for the same passkeys, also when the `id` is the origin's own host. The service accepts only answers from `origin`, but give no subdomain to anyone you don't trust, and use a parent domain only when you control everything below it. The browser labels a passkey with `relyingParty.name` alone, so two accounts of one site look alike on one device.
+
+### What the application does itself
+
+- **Limits**: limit how often one address may try, before the handler, on every route.
+- **Codes**: send an invite code privately, because whoever has it can join. Show a recovery code once, only to its person, and never log either.
+- **Transport**: serve every page and route over HTTPS. Browsers offer passkeys only there, and on `localhost`.
+- **Framing**: forbid other sites to frame the pages with these forms, with `Content-Security-Policy: frame-ancestors 'none'`.
+- **Other sessions**: removing a passkey or using a recovery code leaves the person's other sessions signed in. Call `sessions.endOthers` when the person wants them ended, for example because a device was lost.
+- **A lost answer**: when the answer to a join never arrives, the person has joined but never saw their recovery code. Tell them to sign in with the new passkey and make a new code.
+- **Kinds of authenticator**: `authenticator_id` is what the device says about itself, and nothing proves it. Use it for a name and never for a decision.
+- **Shared storage**: two applications that share the storage and use the same person ids also share `ways-in:<person>`. Give each application a storage of its own.
+
+### The routes
+
+`handlers` holds a function for each address, which the application mounts where it likes. All take `POST`, and all answer 403 to a write from another site.
+
+| Address | Takes | Answers with |
+| --- | --- | --- |
+| `/passkey/options`, `/passkey/verify` | JSON: `purpose`, then `credential` | A session, or a new proof for the present one when `purpose` is `confirm`. |
+| `/passkey/join/options`, `/passkey/join/verify` | JSON: `inviteCode`, `credential` | A new person, their `recoveryCode` and a session. |
+| `/passkey/add/options`, `/passkey/add/verify` | JSON: `credential` | Another passkey for the signed-in person. |
+| `/passkeys/remove` | A form: `id`, `returnTo` | 303 to `returnTo`. |
+| `/recovery` | A form: `code`, `returnTo` | A session and 303 to `returnTo`. |
+
+A JSON route answers 200 with `status: 'ok'`, or 400 with `error`. A form route puts `error` in the query of `returnTo`, takes an old one out when it worked, and goes to `/` when `returnTo` isn't a path on this site. The errors:
+
+- `invalid-code`: the invite or recovery code is unknown, used or revoked.
+- `expired`: the invite expired, or the attempt took over five minutes, was already used, or began in another browser.
+- `passkey-failed`: the passkey didn't verify, or was removed. On Postgres it also covers a database too busy to finish, so ask the person to try again or to choose another way.
+- `wait`: another request is using the recovery code, or Postgres was too busy to finish. The code may still be good, so ask the person to try again in a minute, and never tell them that it is wrong. A code that was replaced while it was in use, or whose person was deleted, answers this once, too. The next try says `invalid-code`.
+- `recent-sign-in-required`: adding, removing and making a recovery code need a sign-in in the last ten minutes. Send the person through `/passkey/verify` with the `purpose` `confirm`. An addition answers this, too, when the session ended before it was done.
+- `last-way-in`: nothing else would let the person in.
+- `refused`: the request was malformed, or `startSession` refused.
+
+`/passkeys/remove` takes the `id` that `listPasskeys` returns:
+
+```ts
+import type { Passkeys } from '@lostgradient/credentials/passkeys';
+import type { Session } from '@lostgradient/credentials/sessions';
+
+declare const service: Passkeys;
+declare const session: Session; // From `sessions.lookup(request)`.
+
+for (const { id, name, lastUsedAt } of await service.listPasskeys(session.personId))
+  console.log(`${name}, last used ${lastUsedAt}: a form with the hidden field id=${id}`);
+```
+
+### Joining and getting back in
+
+`createInvite` returns a code once. Joining marks it used, stores the passkey and a first recovery code, and runs the statements from `onJoin`, all in one batch. The package makes the person's id, a random UUID. If a statement of the application's fails, its error reaches the caller, nobody joined, and the invite still works.
+
+Show the person their `recoveryCode` when they join, because nothing returns it again. When the person joined but no session could be started, the answer carries the code with `signedIn: false`.
+
+A recovery code signs a person in once. It is held while the session starts, marked used once it has, and given back when it didn't. If the process stops in between, the code works again after a minute. `makeRecoveryCode` replaces it and `recoveryCodeStatus` says when it was made and used.
+
+`startSession` decides who gets a session, for all four ways of proving oneself. An application that deletes people needs one that refuses them, as both examples show: check first, then call `startVerifiedSession(sessions)`. Only an application that never deletes anyone can leave it out.
+
+Run `purge()` now and then to clear out attempts that nobody finished.
+
+### Deleting a person
+
+`deleteAll(personId)` deletes a person's passkeys, codes and used invite. That alone doesn't keep someone out who is signed in and sending requests at that moment. These five steps do, in this order, as `deleteMember` above shows:
+
+1. Record in the application's own table that the person is deleted. `startSession` refuses them from then on, for good, so keep that record.
+2. `sessions.endAll(personId)` ends the sessions they have.
+3. `deleteAll(personId)` deletes what they could sign in with. A route that starts a session at that moment looks for the passkey or the code again, and sends no cookie without it.
+4. `sessions.endAll(personId)` again ends a session that started since the first time.
+5. `deleteAll(personId)` again deletes a passkey that such a session added.
+
+If a step fails, run all of them again. `deleteAll` can fail with "changed too often at once" when the person sends many requests. A request that was still on its way can leave a row behind even then, most often a recovery code. It lets nobody in: the refusal in `startSession` is what keeps the person out. Calling `deleteAll` once more later deletes the row.
+
+### Ways in
+
+Each person has one record of the ways they can sign in: passkeys, and any email address or OAuth identity that the application adds with `addWayIn`. `removeWayIn` and removing a passkey refuse to take the last one, however many removals run at once. A recovery code isn't a way in.
+
+That holds only between calls of this package. An application that deletes a way in through a transaction of its own, or without `removeWayIn`, can still leave a person with none. Call `removeWayIn` first and delete what it stands for afterwards.
+
+A removed passkey stays in the record, marked, so it can never sign in or be added again. The same goes for one whose addition was undone because its session ended. When the person's other ways in were removed in the meantime, that passkey is their last one, so it stays and the addition succeeds.
+
+### The tables
+
+`migrations(dialect)` returns them for `migrate`. The names and columns are the same on both databases. Times are whole milliseconds since 1970, and codes are stored only as hashes. An application may join on `person_id` or point a foreign key at it, but writes to these tables only through this package.
+
+| Table | Column | Meaning |
+| --- | --- | --- |
+| `credentials_passkeys` | `credential_id` | Primary key. The passkey's id as base64url. |
+|  | `person_id` | Whose it is. |
+|  | `user_handle` | 32 random bytes as base64url, the same for all of a person's. |
+|  | `public_key` | The COSE key as base64url. |
+|  | `sign_count` | The authenticator's count, or 0 when it doesn't count. |
+|  | `transports` | A JSON list of how the browser can reach it. |
+|  | `synced` | `1` when it is backed up, otherwise `0`. |
+|  | `authenticator_id` | Which kind of authenticator the device says it is (its AAGUID). |
+|  | `created_at` | When it was added. |
+|  | `last_used_at` | When it last signed in. Equal to `created_at` until then. |
+| `credentials_invites` | `id` | Primary key. What `revokeInvite` takes. |
+|  | `code_hash` | Unique. |
+|  | `person_id` | Who joined with it, or null. |
+|  | `created_at` | When it was made. Only for the application, to list its invites in order. |
+|  | `expires_at` | When it stops working. |
+|  | `used_at` | When somebody joined with it, or null. |
+| `credentials_recovery_codes` | `person_id` | Primary key. One code for each person. |
+|  | `code_hash` | Unique. |
+|  | `created_at` | When it was made. |
+|  | `claimed_at` | When a use took hold of it, or null. |
+|  | `used_at` | When it signed somebody in, or null. |
+| `credentials_migrations` | `id` | Primary key. `migrate` owns this table, the record of migrations. |
+|  | `applied_at` | When it was applied. |
+| `credentials_guard` | `passed` | `migrate` owns this table too, and it stays empty. |
+
+A code is four groups of four characters from Crockford's base 32 alphabet, which has no `I`, `L`, `O` or `U`. It may be typed in any case, with spaces, hyphens or other dashes, with `O` for `0`, and with `I` or `L` for `1`. The hash is the SHA-256 of the sixteen characters, in hexadecimal.
+
+In the shared storage, `ways-in:<person>` holds `{ version: 1, waysIn: [{ kind, id, label, removed }] }` as JSON, where `<person>` is the person's id as base64url. A reader that finds another version throws instead of signing the person in, because the record may say that a passkey was removed. So release the code that reads a new version before the code that writes it. `passkeys:challenges:<challenge>` holds an attempt for five minutes.
+
+### In the browser
+
+`@lostgradient/credentials/browser` has a function for each ceremony. Each takes the addresses the application mounted, and none changes the page.
+
+```ts
+import {
+  addPasskey,
+  joinWithPasskey,
+  passkeyRemoved,
+  signInWithPasskey,
+} from '@lostgradient/credentials/browser';
+
+const signIn = { optionsAction: '/auth/passkey/options', verifyAction: '/auth/passkey/verify' };
+
+// Offer passkeys in the autofill of `<input autocomplete="username webauthn">` when the page opens.
+export const offered = signInWithPasskey({ ...signIn, autofill: true });
+
+// The button takes over from the autofill, which then answers `cancelled`.
+export async function pressed(): Promise<string> {
+  const result = await signInWithPasskey(signIn);
+  if ('error' in result) return result.error;
+  return result.status;
+}
+
+export const join = (inviteCode: string) =>
+  joinWithPasskey({
+    optionsAction: '/auth/passkey/join/options',
+    verifyAction: '/auth/passkey/join/verify',
+    inviteCode,
+  });
+
+export const add = () =>
+  addPasskey({
+    optionsAction: '/auth/passkey/add/options',
+    verifyAction: '/auth/passkey/add/verify',
+  });
+
+// After a passkey was removed, so that the browser stops offering it.
+export const forget = (id: string) => passkeyRemoved({ relyingPartyId: 'app.example', id });
+```
+
+A result is `{ status: 'ok' }`, `{ status: 'cancelled' }` or `{ error }`. `cancelled` covers a closed prompt, a browser without passkey autofill, and an attempt that another one replaced, so it needs no message. A result that joined has the `recoveryCode`.
+
 ## Outbound provider credentials
 
 `@lostgradient/credentials/outbound` holds the secrets a trusted provider adapter uses to call a provider for an owner. It is separate from `api-keys`, which issues keys to callers. Call `createOutboundCredentials` with a conditional `store`, a `resolveGrant` authority, and the adapter's `refresh`.
