@@ -16,6 +16,7 @@ import {
   type OperativeHookMap,
 } from '@lostgradient/operative';
 import type { BatchOperation, Storage } from '@lostgradient/storage';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createTool } from 'armorer';
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { z } from 'zod';
@@ -191,10 +192,20 @@ async function openChat(store: HistoryStore, turns: Turn[]) {
     const reader = new FrameReader(await handler(startRequest(input, {}, agent)));
     const started = await reader.until(EventType.RUN_STARTED);
     const runId = String(bureauMetadata(started.at(-1)!.event)['runId']);
-    /** Reads the stream to its end, and waits until the thread records the end of the run. */
+    /**
+     * Reads the stream to its end, and waits until the thread and the run's own record both say that
+     * the run has ended. Each has a write of its own, and a discard reads the run's record.
+     */
     async function ended() {
       const frames = await reader.rest();
       await bureau.internals.whenTaskRecorded(runId);
+      await waitUntil(
+        async () => {
+          const record = await bureau.internals.taskRegistry.record(runId);
+          return record?.settled !== undefined;
+        },
+        { message: 'the end of the run to be on its record' },
+      );
       return frames.map(({ event }) => event.type);
     }
     /** What the page's Stop does once the run has an identifier. */
