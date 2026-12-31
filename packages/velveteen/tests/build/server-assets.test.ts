@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createServerAssetPlugin } from "../../src/build/server-assets.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 test("D03: server asset URLs correspond to browser file-loader artifacts", async () => {
-  await mkdir(join(process.cwd(), ".velveteen/build"), { recursive: true });
-  const root = await mkdtemp(
+  const root = await makeTemporaryDirectory(
     join(process.cwd(), ".velveteen/build/server-assets-"),
   );
   const source = join(root, "src");

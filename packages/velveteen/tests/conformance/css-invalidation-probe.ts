@@ -1,14 +1,16 @@
 import { spawnWithHangGuard } from "@lostgradient/testing/hang-guard";
-import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 const root = resolve(import.meta.dir, "../..");
-await mkdir(join(root, ".velveteen/probes"), { recursive: true });
 const compiler = await Bun.file(join(root, "src/compiler/index.ts")).text();
 const observations = [];
 for (const sourceMaps of [true, false]) {
-  const directory = await mkdtemp(join(root, ".velveteen/probes/css-"));
+  const directory = await makeTemporaryDirectory(
+    join(root, ".velveteen/probes/css-"),
+  );
   const source = `<script lang="ts">let count: number = $state(0);</script>\n<button onclick={() => count++}>Original: {count}</button>\n<style>button { color: rgb(1, 2, 3); }</style>`;
   const compiledSource = sourceMaps
     ? compiler

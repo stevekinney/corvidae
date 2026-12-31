@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3666",
+  "branch": "steve/cinder-submit-and-segments",
+  "checkedAt": "e522f2cc9ed5d0d480de7c897525af6fd0c0e8ad",
+  "briefVersion": "28b613247c72",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "schema-form.playwright.ts reads the posted request for method+action, method only, action only; red on unchanged main."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Same spec: real Enter in a text field, and an outside submit button with form, name and value in the request."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Same spec: a cancelling submit listener runs once per valid submit and reads the new value after an edit."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Same spec: invalid Enter sends nothing, shows errors, focuses the first; one request after correction."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Same spec: onSubmit runs once and nothing is sent, with and without action."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Same spec reads one entry, name, holding the validated JSON; name and format code unchanged."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "Existing SchemaForm unit and browser tests pass with no SchemaForm assertion edited. Elsewhere on this branch, four existing tests changed (three carousel, one chat focus ring), listed on the pull request."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "At c147a8778e, schema-form.playwright.ts: 84 runs, 28 in each of Chromium 153.0.8010.12, Firefox 155.0 and WebKit 26.6, all pass."
+    }
+  ]
+}

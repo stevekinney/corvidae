@@ -19,8 +19,8 @@ export { inDocumentOrder };
  * only stores the live view that the child segment passes in.
  */
 export type SegmentRegistration = {
-  /** The button DOM node — used for DOM-order sorting and focus(). */
-  readonly node: HTMLButtonElement;
+  /** The option's DOM node, a button or a tab's link, used for DOM-order sorting and focus(). */
+  readonly node: HTMLElement;
   /** The value this segment represents (read live). */
   readonly value: string;
   /** Per-segment effective disabled flag (read live, includes control-level disabled). */
@@ -39,6 +39,13 @@ export type SegmentedControlContextValue = {
   readonly controlDisabled: boolean;
   /** True while the options do not fit and are drawn one per row, as a radio list. */
   readonly stacked: boolean;
+  /**
+   * The field name each option's native input holds, so a choice can be made with no script; set
+   * only on a named control that holds a choice.
+   */
+  readonly choiceName: string | undefined;
+  /** False in the server HTML and until mount, where the native inputs are the control. */
+  readonly mounted: boolean;
   /** Register a segment when its DOM node mounts. Returns an unregister fn. */
   register(registration: SegmentRegistration): () => void;
   /** True when a given value is currently selected. */

@@ -330,6 +330,7 @@
         aria-describedby={describedBy}
         aria-invalid={ariaInvalid}
         data-cinder-server={isServer ? '' : undefined}
+        data-cinder-takes-early-input
         oninput={(event) => commit(event.currentTarget.value)}
         onfocus={() => editorHandle?.focus()}
         oninvalid={(event) => {

@@ -61,21 +61,6 @@
         "$TURBO_ROOT$/scripts/process-group.ts"
       ]
     },
-    "@lostgradient/velveteen#test:browser": {
-      "dependsOn": ["transit", "^metadata"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
-        "$TURBO_ROOT$/scripts/environment-configuration.ts",
-        "$TURBO_ROOT$/packages/process-lease/src/*.ts",
-        "$TURBO_ROOT$/scripts/bun-test.ts",
-        "$TURBO_ROOT$/scripts/process-group.ts",
-        "$TURBO_ROOT$/scripts/process-table.ts",
-        "$TURBO_ROOT$/scripts/run-bun-test.ts",
-        "$TURBO_ROOT$/scripts/test-deadlines.ts",
-        "$TURBO_ROOT$/scripts/test-watchdog.ts"
-      ]
-    },
     "@lostgradient/weft#test:browser": {
       "dependsOn": ["transit", "^metadata"],
       "inputs": [

@@ -29594,6 +29594,16 @@
                                 "diff": {
                                   "type": "string"
                                 },
+                                "kind": {
+                                  "enum": [
+                                    "add",
+                                    "delete"
+                                  ],
+                                  "type": "string"
+                                },
+                                "movePath": {
+                                  "type": "string"
+                                },
                                 "path": {
                                   "type": "string"
                                 }
@@ -29619,6 +29629,13 @@
                             "maximum": 9007199254740991,
                             "minimum": 0,
                             "type": "integer"
+                          },
+                          "grantRoot": {
+                            "type": "string"
+                          },
+                          "insideFolder": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "protocol": {
                             "type": "string"
@@ -30391,6 +30408,16 @@
                           "diff": {
                             "type": "string"
                           },
+                          "kind": {
+                            "enum": [
+                              "add",
+                              "delete"
+                            ],
+                            "type": "string"
+                          },
+                          "movePath": {
+                            "type": "string"
+                          },
                           "path": {
                             "type": "string"
                           }
@@ -30416,6 +30443,13 @@
                       "maximum": 9007199254740991,
                       "minimum": 0,
                       "type": "integer"
+                    },
+                    "grantRoot": {
+                      "type": "string"
+                    },
+                    "insideFolder": {
+                      "const": true,
+                      "type": "boolean"
                     },
                     "protocol": {
                       "type": "string"

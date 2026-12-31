@@ -10,10 +10,14 @@
     getLocaleContext,
     resolveLocale,
   } from '@lostgradient/foundation/_internal/locale-context.ts';
-  import { isEdited, serverField } from '@lostgradient/foundation/_internal/server-field.ts';
+  import {
+    isEdited,
+    reportsEarlyAnswers,
+    serverField,
+  } from '@lostgradient/foundation/_internal/server-field.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { parseLocaleNumber } from '@lostgradient/foundation/utilities/parse-locale-number.ts';
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import NumberInput from '@lostgradient/number-input/components/number-input/number-input.svelte';
   import Select from '@lostgradient/select/components/select/select.svelte';
   import type { DurationFieldProps } from './duration-field.types.ts';
@@ -52,7 +56,12 @@
   let shownUnit = $state(unit ?? durationUnitFor(value, units));
 
   // A number typed or a unit chosen in the server's HTML, before this hydrated, becomes `value` and
-  // `unit`. Nobody committed anything, so `onValueChange` is not called.
+  // `unit`. Nobody committed anything, so `onValueChange` is not called, unless a form around the
+  // field keeps its own model and asked for it.
+  const reports = reportsEarlyAnswers();
+  let taken = false;
+  /** Text entered since the last report. */
+  let typed = false;
   const fieldKey = $props.id();
   const localeContext = getLocaleContext();
   const served = serverField(fieldKey);
@@ -72,8 +81,13 @@
         unit = shownUnit;
       }
       value = number === null ? null : toMilliseconds(number, shownUnit, integer, units);
+      taken = true;
     });
   }
+
+  onMount(() => {
+    if (reports && taken) onValueChange?.(value ?? null);
+  });
 
   function readServedNumber(text: string): number | null {
     if (text === '') return null;
@@ -129,6 +143,8 @@
   class={classNames('cinder-duration-field', className)}
   data-cinder-fixed-unit={unitSelectable ? undefined : ''}
   data-cinder-adopt={fieldKey}
+  data-cinder-takes-early-input={reports ? '' : undefined}
+  oninputcapture={() => (typed = true)}
 >
   <NumberInput
     {id}
@@ -146,7 +162,10 @@
     value={shown}
     onValueChange={(next) => {
       const milliseconds = next === null ? null : toMilliseconds(next, shownUnit, integer, units);
-      if (milliseconds === value) return;
+      // A form around the field keeps what was typed as its draft until it hears a number back,
+      // the same time or not. Elsewhere, the same time is no news.
+      if (milliseconds === value && !(reports && typed)) return;
+      typed = false;
       lastSent = milliseconds;
       value = milliseconds;
       onValueChange?.(milliseconds);

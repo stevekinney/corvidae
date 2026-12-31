@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { createSveltePlugin } from "../../src/compiler/index.ts";
 import { encodePayload } from "../../src/data/codec.ts";
 import { fetchKey, loadRequest } from "../../src/data/fetch.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 const pagePayload = {
   version: 1,
@@ -41,7 +42,7 @@ let server: ReturnType<typeof Bun.serve>;
 let temporary: string;
 let settlementFrame: unknown;
 beforeAll(async () => {
-  temporary = await mkdtemp(
+  temporary = await makeTemporaryDirectory(
     join(process.cwd(), ".velveteen/build/document-test-"),
   );
   const first = Promise.withResolvers<string>();

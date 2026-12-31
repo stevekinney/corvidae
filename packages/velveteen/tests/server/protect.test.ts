@@ -11,7 +11,7 @@ import {
   expect,
   test,
 } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { stringify, parse } from "devalue";
 import { buildProduction } from "../../src/build/index.ts";
@@ -30,6 +30,7 @@ import type {
   ApplicationOptions,
   RequestEvent,
 } from "../../src/server/types.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 const probe = globalThis as typeof globalThis & { protectRuns?: string[] };
 const ran = (name: string) => probe.protectRuns?.push(name);
@@ -122,8 +123,7 @@ const cache = new Map<string, ReturnType<typeof createApplication>>();
 
 beforeAll(async () => {
   const parent = resolve(".velveteen/protect");
-  await mkdir(parent, { recursive: true });
-  directory = await mkdtemp(join(parent, "integration-"));
+  directory = await makeTemporaryDirectory(join(parent, "integration-"));
   routes = join(directory, "routes");
   for (const [file, content] of Object.entries(files)) {
     await mkdir(dirname(join(routes, file)), { recursive: true });

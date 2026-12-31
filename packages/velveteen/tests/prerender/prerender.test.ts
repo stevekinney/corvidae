@@ -1,6 +1,6 @@
 import { throwingRejectionOf } from "@lostgradient/testing/promise-outcome";
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { buildProduction } from "../../src/build/index.ts";
 import { prerender } from "../../src/prerender/index.ts";
@@ -10,9 +10,10 @@ import {
   buildServiceWorker,
   serviceWorkerVersion,
 } from "../../src/prerender/service-worker.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 test("prerenders a real production generation and preserves the static manifest", async () => {
-  const root = await mkdtemp(
+  const root = await makeTemporaryDirectory(
     join(process.cwd(), ".velveteen/build/prerender-"),
   );
   try {
@@ -64,7 +65,7 @@ test("prerenders a real production generation and preserves the static manifest"
 });
 
 test("dynamic prerender entries are explicit", async () => {
-  const root = await mkdtemp(
+  const root = await makeTemporaryDirectory(
     join(process.cwd(), ".velveteen/build/prerender-dynamic-"),
   );
   try {
@@ -123,7 +124,9 @@ test("service-worker versions use sorted public identities", async () => {
   expect(
     serviceWorkerVersion([{ ...files[0], sha256: "changed" }, files[1]]),
   ).not.toBe(serviceWorkerVersion(files));
-  const root = await mkdtemp(join(process.cwd(), ".velveteen/build/sw-"));
+  const root = await makeTemporaryDirectory(
+    join(process.cwd(), ".velveteen/build/sw-"),
+  );
   try {
     const install = join(root, "worker.ts");
     await Bun.write(
@@ -188,7 +191,7 @@ test("page options use server then universal precedence and endpoint exports", a
 });
 
 test("published static responses are portable through the native handler", async () => {
-  const root = await mkdtemp(
+  const root = await makeTemporaryDirectory(
     join(process.cwd(), ".velveteen/build/static-handler-"),
   );
   try {
@@ -218,7 +221,7 @@ test("published static responses are portable through the native handler", async
 });
 
 test("H02: a failed service-worker build preserves the prior worker bytes", async () => {
-  const root = await mkdtemp(
+  const root = await makeTemporaryDirectory(
     join(process.cwd(), ".velveteen/build/sw-failed-"),
   );
   try {
