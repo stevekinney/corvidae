@@ -10,7 +10,7 @@
  * opening (rows 43z, 44b). A chat that is still being
  * started when it is ended is deleted as soon as it exists, so no start leaves one behind. Leaving
  * the page altogether (closing the tab, following an outside link) cannot wait for an answer, so
- * `pagehide` sends the same delete as a request that outlives the page.
+ * `pagehide` sends the same delete. Every delete is sent as a request that outlives the page.
  *
  * The chat itself is the application's chat session (`../chat/chat-session.svelte.ts`) over the
  * tried context, joined to the run the first message started, so follow-ups, stopping and
@@ -22,7 +22,8 @@ import type { ApprovalResolution } from '@lostgradient/cinder';
 
 import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
 import { agentFaultOf, tryAgent, type AgentDefinitionInput } from '~/src/lib/agent-definitions.ts';
-import { deleteContext, wireCodeOf, type Fetcher } from '~/src/lib/bureau-client.ts';
+import { deleteContext, wireCodeOf } from '~/src/lib/bureau-client.ts';
+import { outlivingFetch } from '~/src/lib/outliving-fetch.ts';
 import { ChatSessionState } from '~/src/routes/chat/chat-session.svelte.ts';
 
 /** Where the trial is: waiting for a first message, starting the chat, or in the chat. */
@@ -64,9 +65,6 @@ function startFailureOf(error: unknown): string {
       return copy.failed;
   }
 }
-
-/** A `fetch` whose request outlives the page, for the delete that `pagehide` sends. */
-const outlivingFetch: Fetcher = (input, init) => fetch(input, { ...init, keepalive: true });
 
 export class AgentTrySession {
   phase = $state<TryPhase>('idle');
@@ -178,7 +176,8 @@ export class AgentTrySession {
 
   async #remove(contextId: string): Promise<void> {
     try {
-      await deleteContext(contextId);
+      // Leaving the page may follow at once, so this delete outlives it too.
+      await deleteContext(contextId, { fetch: outlivingFetch });
     } catch (error) {
       // A chat that is already gone is the outcome that was wanted.
       if (wireCodeOf(error) !== 'NotFound') this.removalFailed = true;
