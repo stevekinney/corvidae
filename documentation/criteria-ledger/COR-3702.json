@@ -1,7 +1,7 @@
 {
   "issue": "COR-3702",
   "branch": "steve/cor-3702-retry-answers",
-  "checkedAt": "dfafb7b0cc992146f6ff7f7fdb26c577ea218942",
+  "checkedAt": "dfc41c141de909136f3de9021dd6b27eb602e3dd",
   "briefVersion": "74ad2050252e",
   "status": "READY",
   "criteria": [
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/session-retry.test.ts: \"is answered after two retries failed too, with one hidden row for each\" and \"is answered when it continued a partial reply\"; a run the page watches fail: applications/interborough/src/routes/chat/chat-session-answer-again.svelte.test.ts, \"is offered again when the page watched the retry go and then fail\", and chat-conversation-retry.test.ts"
+      "evidence": "packages/bureau/src/session-retry.test.ts: \"is answered after two retries failed too, with one hidden row for each\" and \"is answered when it continued a partial reply\"; one failed store write while a Retry starts: packages/bureau/src/session-retry-lost-store.test.ts and packages/bureau/src/http/a2a-continuation-lost-store.integration.test.ts; the page: chat-session-answer-again.svelte.test.ts and chat-conversation-retry.test.ts"
     },
     {
       "id": "AC4",
@@ -28,17 +28,17 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/routes/chat/chat-session-answer-again.svelte.test.ts, \"a Retry whose answer did not arrive\" and \"Retry in a second tab\"; applications/interborough/tests/e2e/21-chat.spec.ts, \"joins the run when its answer is lost, and when a second tab presses too\""
+      "evidence": "applications/interborough/src/routes/chat/chat-session-answer-again.svelte.test.ts, \"a Retry whose answer did not arrive\" and \"Retry in a second tab\"; the focus when the link drops: chat-conversation-retry.test.ts; applications/interborough/tests/e2e/21-chat.spec.ts, \"joins the run when its answer is lost, and when a second tab presses too\""
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/routes/chat/chat-session-answer-again.svelte.test.ts, \"a turn the Bureau does not go on with\"; applications/interborough/src/host/worker-model-step.test.ts, \"a retry of a turn whose call failed (COR-3702)\", shows that paired computers are served by resumeturn; a newer message sent while Retry waits: \"sends nothing after a newer message\" in the same file and chat-conversation-stopped.test.ts"
+      "evidence": "applications/interborough/src/routes/chat/chat-session-answer-again.svelte.test.ts, \"a turn the Bureau does not go on with\", two tabs included; packages/bureau/src/http/ag-ui-mount-retry.test.ts, \"a message sent again after the run that failed on it\"; applications/interborough/src/host/worker-model-step.test.ts, \"a retry of a turn whose call failed (COR-3702)\""
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "The Continue, Discard and Try again tests in applications/interborough/src/routes/chat/chat-conversation-states.test.ts and chat-states-board.test.ts pass unedited; event-notes.test.ts, \"stay for a run the person stopped, which Continue went on from\""
+      "evidence": "The Continue, Discard and Try again tests in applications/interborough/src/routes/chat/chat-conversation-states.test.ts and chat-states-board.test.ts pass unedited; \"says a turn with no answer once, and not again when Try again is pressed\" in chat-conversation-retry.test.ts"
     }
   ]
 }
