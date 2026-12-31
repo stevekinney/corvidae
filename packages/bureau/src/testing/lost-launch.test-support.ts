@@ -563,7 +563,7 @@ export function describeLostLaunch(
       expect(await stateOf(task.first, task.id)).toBe(WORKING);
       const canceling = task.first.rpc('CancelTask', { id: task.id });
       await waitUntil(
-        async () => (await task.first.bureau.getDurableRun(task.id))?.status === 'cancelled',
+        async () => (await task.first.bureau.durableEngine()!.get(task.id))?.status === 'cancelled',
         { message: 'the run to be canceled' },
       );
       turn.open();
