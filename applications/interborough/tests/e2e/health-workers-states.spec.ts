@@ -17,6 +17,7 @@ import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { noteDeletes } from './held-call.ts';
 import { expectTabOpen } from './workflow-support.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
@@ -479,6 +480,34 @@ test('Clear all holds the tasks for an Undo toast, and sends nothing until the p
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(tasks.locator('[data-task="collect-merged-changes"]')).toBeVisible();
   expect(fleet.cleared).toEqual([]);
+});
+
+// A navigation cuts the reads in flight, so a page can believe the server gone as it leaves.
+test('a held Clear all is sent by a page that leaves while it believes the server is gone', async ({
+  context,
+  page,
+  pageErrors,
+}) => {
+  // The health probe the test refuses, however often the page asks before and after the reload.
+  pageErrors.expectEvery({
+    pattern: /\/v1\/health|ERR_CONNECTION_REFUSED/,
+    reason: 'the test refuses the health probe so that the server stays gone',
+  });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  const fleet = newFleet();
+  await answerFleet(page, fleet);
+  const sentDeletes = await noteDeletes(context, '/v1/tasks/diagnostics/dead-letter/');
+  await page.goto('/health/workers?worker=reports-worker');
+  await page.getByRole('button', { name: 'Clear all (2)' }).click();
+  await page.route('**/v1/health', (route) => route.abort('connectionrefused'));
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await expect(page.getByText('You’re offline.').first()).toBeVisible();
+
+  await page.reload();
+
+  await expect
+    .poll(() => sentDeletes(page))
+    .toEqual(['collect-merged-changes', 'notify-on-failure']);
 });
 
 test('Retry all needs no confirmation: the tasks wait again at once and a toast says so', async ({

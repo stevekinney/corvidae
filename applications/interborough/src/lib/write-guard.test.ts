@@ -118,6 +118,42 @@ describe('armWriteGuard', () => {
     expect(state.sent).toHaveLength(3);
   });
 
+  // A navigation cuts the reads in flight, which reads as a server that stopped answering, and the
+  // page sends what it held back from `pagehide` right after (COR-3732).
+  test('refuses no write once the page is going, and refuses again when it is shown again', async () => {
+    let sentAsPageGoes: Promise<unknown> | undefined;
+    let bureauCalls = 0;
+    // Registered before the guard, as any page's own listener may be: the guard still hears first.
+    const leave = () => {
+      sentAsPageGoes = bureauClient['bureau.tasks.cancel'](
+        { taskId: 't' },
+        {
+          fetch: async () => {
+            bureauCalls += 1;
+            return Response.json({ jsonrpc: '2.0', id: 'x', result: { ok: true } });
+          },
+        },
+      );
+    };
+    window.addEventListener('pagehide', leave);
+    const { state, target } = arm(true);
+
+    window.dispatchEvent(new window.Event('pagehide'));
+    window.removeEventListener('pagehide', leave);
+    await sentAsPageGoes;
+    await target.fetch('http://localhost/v1/workflows/w-1/cancel', { method: 'POST' });
+    expect(bureauCalls).toBe(1);
+    expect(state.sent).toEqual(['POST http://localhost/v1/workflows/w-1/cancel']);
+
+    // The back and forward cache shows the page again, and the server is still gone.
+    window.dispatchEvent(new window.Event('pageshow'));
+    const refused = await rejectionOf(
+      target.fetch('http://localhost/v1/workflows/w-1/cancel', { method: 'POST' }),
+    );
+    expect(refused).toBeInstanceOf(ServerUnreachableError);
+    expect(state.sent).toHaveLength(1);
+  });
+
   test('lets a write to another origin through', async () => {
     const { state, target } = arm(true);
     await target.fetch('http://elsewhere.example/hook', { method: 'POST' });
