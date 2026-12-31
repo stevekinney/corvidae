@@ -270,24 +270,20 @@ export function createSessionResume<D extends AgentDefinitions>(
     const replay = await replayOf(session, runId, owner, commandId);
     if (replay !== undefined) return replay;
     if (sessionArchivedAtOf(session.metadata) !== null) throw new ContextArchivedError(sessionId);
+    if (await retireUnlaunched(sessions, session, runId)) {
+      return refuse('nothing-to-resume', 'The start of the run failed and was taken back.');
+    }
     await assertLastResumableRun(session, runId);
     const judged = judgeResumableTurn(session, runId);
     if (!judged.ok) {
-      // COR-3702 — a start that failed is taken back in the chat, which names the run before it
-      // again, but its run stays the context's newest, failed and with no row. Its end never comes
-      // to the chat, so the turn is not told to wait for it.
+      // COR-3702 — as above, for a run whose record does not say which one it went on from: its
+      // start was taken back when it is the newest, has ended, and the chat names an earlier one.
       const recorded = session.metadata['lastRunStatus'];
       if (
         session.metadata['lastRunId'] !== runId &&
         (recorded === 'error' || recorded === 'aborted')
       ) {
-        const record = await core.tasks.record(runId);
-        if (
-          record?.settled?.status === 'failed' &&
-          continuationMarker(session, runId) === undefined
-        ) {
-          return refuse('nothing-to-resume', 'The start of the run failed and was taken back.');
-        }
+        return refuse('nothing-to-resume', 'The start of the run failed and was taken back.');
       }
       return refuse(judged.reason, judged.message);
     }
@@ -463,7 +459,7 @@ export function createSessionResume<D extends AgentDefinitions>(
   ): Promise<boolean> {
     const marker = continuationMarker(session, resumedRunId);
     if (marker === undefined || marker.owner !== owner || runtime.kv === undefined) return false;
-    const { commandId: storedCommandId, continuationRunId, processId } = marker;
+    const { continuationRunId, processId } = marker;
     if (processId === undefined || processId === '') return false;
     const lease = await readProcessLease(runtime.kv, processId, runtimeServices.clock.now());
     if (lease.state !== 'absent' && lease.state !== 'expired') return false;
@@ -512,16 +508,65 @@ export function createSessionResume<D extends AgentDefinitions>(
     // The fence makes a late prepared holder abandon before any lifecycle work. Its task record
     // is now a pre-launch admission only, so remove it before the replacement continuation starts.
     if (observedTask !== null) await core.tasks.remove(continuationRunId);
+    return removeContinuation(sessions, session, resumedRunId, continuationRunId);
+  }
+
+  /**
+   * Whether `runId` was started to go on with an earlier turn and never launches (COR-3702). A start
+   * that lost its store, or whose host died, leaves its run on record in one of many states, and
+   * none of them says whether it still goes on. Its admission receipt does: a run launches only over
+   * an empty one, so a caller that turns the empty receipt into `retired` has settled that it never
+   * will, also for a host that is only slow. The chat is then put back to the run before, when it
+   * still names this one. Only that and the receipt decide, so a caller that dies between the two is
+   * repeated by the next. The caller holds the thread's lease.
+   */
+  async function retireUnlaunched(
+    sessions: SessionStore,
+    session: AgentSession,
+    runId: string,
+  ): Promise<boolean> {
+    if (runtime.kv === undefined) return false;
+    const record = await core.tasks.record(runId);
+    const before = record?.continuesRunId;
+    // A run that goes on from no other has no receipt, and an empty one says nothing of it.
+    if (
+      before === undefined ||
+      record?.contextId !== session.id ||
+      record.incarnation !== session.incarnation
+    ) {
+      return false;
+    }
+    // The chat went on, so the run is not its last turn's any more.
+    const named = session.metadata['lastRunId'];
+    if (named !== runId && named !== before) return false;
+    const key = continuationAdmissionFenceKey(runId);
+    const retired =
+      (await runtime.kv.get(key)) === null &&
+      (await runtime.kv.conditionalBatch(
+        [{ key, expectedValue: null }],
+        [{ type: 'set', key, value: continuationReceiptValue('retired', runId) }],
+      ));
+    const state = retired ? 'retired' : continuationReceipt(await runtime.kv.get(key), runId);
+    if (state !== 'retired' && state !== 'rejected') return false;
+    await removeContinuation(sessions, session, before, runId);
+    return true;
+  }
+
+  /**
+   * Takes the row of the continuation `continuationRunId` out of the chat, which then names the run
+   * it went on from again. Changes nothing once the chat holds another continuation, or none.
+   */
+  async function removeContinuation(
+    sessions: SessionStore,
+    session: AgentSession,
+    resumedRunId: string,
+    continuationRunId: string,
+  ): Promise<boolean> {
     let removed = false;
     await sessions.update(session.id, (current) => {
       if (current === undefined || current.incarnation !== session.incarnation) return undefined;
       const recorded = continuationMarker(current, resumedRunId);
-      if (
-        recorded?.commandId !== storedCommandId ||
-        recorded.owner !== owner ||
-        recorded.continuationRunId !== continuationRunId
-      )
-        return undefined;
+      if (recorded?.continuationRunId !== continuationRunId) return undefined;
       const projection = projectionOf(
         getOwn(current.conversationHistory.messages, `${resumedRunId}:continuation`)?.metadata?.[
           CONTINUATION_PREVIOUS_PROJECTION_METADATA_KEY

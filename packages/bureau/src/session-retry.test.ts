@@ -346,6 +346,31 @@ describe('retries that race', () => {
   }
 });
 
+describe('a retry whose start fails', () => {
+  it('tells its own failure, not that the store went away as it was taken back', async () => {
+    const { agent } = scripted('fails');
+    const bureau = await open(agent);
+    const { run } = await failedTurn(bureau);
+    const sessions = bureau.internals.sessionStore!;
+    const registry = bureau.internals.taskRegistry;
+    Object.defineProperty(registry, 'recordAdmission', {
+      configurable: true,
+      value: async () => {
+        Object.defineProperty(sessions, 'update', {
+          configurable: true,
+          value: () =>
+            Promise.reject(Object.assign(new Error('gone'), { code: 'STORAGE_UNAVAILABLE' })),
+        });
+        throw new Error('the task was not admitted');
+      },
+    });
+
+    const told = await retry(bureau, run.contextId, run.id).catch((error: unknown) => error);
+
+    expect((told as Error).message).toBe('the task was not admitted');
+  });
+});
+
 describe('the lease on the thread', () => {
   async function heldThread() {
     const { agent, asked } = scripted('fails', 'answers');

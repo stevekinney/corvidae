@@ -56,6 +56,8 @@ export interface LosingStore {
   readonly lost: readonly Loss[];
   /** Whether the store has gone since {@link leave}. */
   readonly away: () => boolean;
+  /** The same data as another host reaches it, whatever this one has lost. */
+  readonly elsewhere: () => Storage;
 }
 
 /** What loses a write for one kind of store. */
@@ -77,7 +79,11 @@ const writtenBy = (operations: readonly BatchOperation[]): string =>
     )
     .join('\n');
 
-function losing(target: Storage, connection: Connection): LosingStore {
+function losing(
+  target: Storage,
+  connection: Connection,
+  elsewhere: LosingStore['elsewhere'],
+): LosingStore {
   const lost: Loss[] = [];
   const losses: Array<{
     readonly how: Loss | 'away';
@@ -136,6 +142,7 @@ function losing(target: Storage, connection: Connection): LosingStore {
   return {
     storage,
     lost,
+    elsewhere,
     away: () => away,
     lose(how, picks, heard) {
       losses.push({ how, picks, heard });
@@ -175,18 +182,22 @@ export function openLosingSqlite(): LosingStore {
       };
     },
   });
-  return losing(target, {
-    async lose(how, _key, write) {
-      if (how === 'landed') await write();
-      throw unreachable();
+  return losing(
+    target,
+    {
+      async lose(how, _key, write) {
+        if (how === 'landed') await write();
+        throw unreachable();
+      },
+      leave() {
+        reachable = false;
+      },
+      async comeBack() {
+        reachable = true;
+      },
     },
-    leave() {
-      reachable = false;
-    },
-    async comeBack() {
-      reachable = true;
-    },
-  });
+    () => fixture.storage,
+  );
 }
 
 /** What one connection to the server is in the middle of. */
@@ -297,14 +308,22 @@ export async function openLosingPostgres(url: string, table: string): Promise<Lo
     await storage[Symbol.asyncDispose]();
     await proxy.close();
   });
-  return losing(storage, {
-    lose(how, key, write) {
-      proxy.cutAt(how, key);
-      return write();
+  return losing(
+    storage,
+    {
+      lose(how, key, write) {
+        proxy.cutAt(how, key);
+        return write();
+      },
+      leave: proxy.leave,
+      comeBack: proxy.comeBack,
     },
-    leave: proxy.leave,
-    comeBack: proxy.comeBack,
-  });
+    () => {
+      const direct = new PostgresStorage({ url, table });
+      cleanups.push(() => direct[Symbol.asyncDispose]());
+      return direct;
+    },
+  );
 }
 
 /** The writes of the start of a run that a start cannot do without, in their order. */

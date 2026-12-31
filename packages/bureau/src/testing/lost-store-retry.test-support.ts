@@ -1,6 +1,8 @@
 /** The cases of a Retry on a failed turn whose store cannot be reached while its run starts. */
+import { EventType } from '@ag-ui/core';
+import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import { createAgent, stopWhen } from '@lostgradient/operative';
-import type { BatchOperation, Storage } from '@lostgradient/storage';
+import { type BatchOperation, type Storage, textValueStore } from '@lostgradient/storage';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { describe, expect, it } from 'bun:test';
 
@@ -11,48 +13,109 @@ import { runAgentInput, startRequest } from '../http/ag-ui-fixtures.test-support
 import { readAgUiStream } from '../http/ag-ui-stream.test-support.ts';
 import { AFTER_RUN_FORWARDED_PROP } from '../http/ag-ui-vocabulary.ts';
 import { createBureauHandler } from '../http/create-bureau-handler.ts';
-import { SessionResumeRefusedError } from '../session-resume.ts';
+import { continuationAdmissionFenceKey, SessionResumeRefusedError } from '../session-resume.ts';
+import { TASK_RECORD_KEY_PREFIX } from '../task-registry.ts';
 import { cleanups } from './expired-reviews.test-support.ts';
 import { LOSSES, type LosingStore, startWrite } from './lost-store.test-support.ts';
 
 const THREAD = 'thread';
 const OWNER = 'anonymous:local';
 const AGENT = 'greeter';
-/** A Retry has no claim of its own: its row in the chat is its receipt. */
-const WRITES = ['session', 'steering', 'admission', 'workflow'] as const;
+/** Past every claim and lease a host that stopped can have left. */
+const MUCH_LATER = 60 * 60 * 1000;
 
 const namesTheRun = (written: string): boolean => written.includes(':continuation');
 
+type Picks = (written: string) => boolean;
+
+/** The first write `picks` names after the chat's save of the hidden row. */
+function afterTheRow(picks: Picks): () => Picks {
+  return () => {
+    let named = false;
+    return (written) => {
+      const later = named;
+      named ||= written.startsWith('agent-session-v2:body:') && namesTheRun(written);
+      return later && picks(written);
+    };
+  };
+}
+
 /**
- * `storage`, slow to save the end of a Retry's run whose start failed: a store over a network can
- * have that save land after whatever the start's caller wrote meanwhile.
+ * The writes of a Retry's start, in their order. It has no claim of its own: its row in the chat is
+ * its receipt. The run may launch once `receipt` has landed, and `launch` says that it did.
  */
-function slowToSaveTheEnd(storage: Storage): Storage {
-  const decoder = new TextDecoder();
-  let slowed = false;
-  const isTheEnd = (operations: readonly BatchOperation[]): boolean =>
-    operations.some((operation) => {
-      if (operation.type !== 'put' || !operation.key.startsWith('agent-session-v2:body:')) {
-        return false;
-      }
-      const written = decoder.decode(operation.value);
-      return namesTheRun(written) && written.includes('"lastRunStatus":"error"');
-    });
+const WRITES = {
+  session: () => startWrite('session', namesTheRun),
+  steering: () => startWrite('steering', namesTheRun),
+  admission: () => startWrite('admission', namesTheRun),
+  events: afterTheRow((written) => written.startsWith('outbox-dedupe:')),
+  workflow: () => startWrite('workflow', namesTheRun),
+  receipt: afterTheRow((written) => written.startsWith(continuationAdmissionFenceKey(''))),
+  launch: afterTheRow(
+    (written) => written.startsWith('wf:') && written.includes('\nwf-idx-status:running:'),
+  ),
+} satisfies Record<string, () => Picks>;
+type Write = keyof typeof WRITES;
+const EACH_WRITE = Object.keys(WRITES) as Write[];
+
+const decoder = new TextDecoder();
+
+/** `storage`, with `before` awaited ahead of each conditional write. */
+function pausing(storage: Storage, before: (written: string) => Promise<void>): Storage {
+  const text = (operations: readonly BatchOperation[]): string =>
+    operations
+      .map((operation) =>
+        operation.type === 'put'
+          ? `${operation.key} ${decoder.decode(operation.value)}`
+          : `-${operation.key}`,
+      )
+      .join('\n');
   return new Proxy(storage, {
     get(base, property) {
+      // A scoped view would write past this one.
+      if (property === 'scoped') return undefined;
       if (property === 'conditionalBatch') {
         return async (...values: Parameters<NonNullable<Storage['conditionalBatch']>>) => {
-          if (!slowed && isTheEnd(values[1])) {
-            slowed = true;
-            await quietFor(50);
-          }
+          await before(text(values[1]));
           return base.conditionalBatch!(...values);
+        };
+      }
+      if (property === 'batch') {
+        return async (operations: BatchOperation[]) => {
+          await before(text(operations));
+          return base.batch(operations);
         };
       }
       const member = Reflect.get(base, property) as unknown;
       return typeof member === 'function' ? (member.bind(base) as unknown) : member;
     },
   });
+}
+
+/**
+ * `storage`, slow to save the end of a Retry's run whose start failed: a store over a network can
+ * have that save land after whatever the start's caller wrote meanwhile.
+ */
+function slowToSaveTheEnd(storage: Storage): Storage {
+  let slowed = false;
+  return pausing(storage, async (written) => {
+    if (slowed || !written.startsWith('agent-session-v2:body:')) return;
+    if (!namesTheRun(written) || !written.includes('"lastRunStatus":"error"')) return;
+    slowed = true;
+    await quietFor(50);
+  });
+}
+
+/** This machine's services, with a clock `offset` milliseconds away from its own. */
+function clockAt(offset: number) {
+  const runtime = createDefaultRuntimeServices();
+  return {
+    ...runtime,
+    clock: {
+      now: () => runtime.clock.now() + offset,
+      nowISO: () => new Date(runtime.clock.now() + offset).toISOString(),
+    },
+  };
 }
 
 /** The next press of Retry gets the message answered, whatever the press before it lost. */
@@ -63,7 +126,7 @@ export function describeLostStoreAtRetry(
   async function failedTurn(slowly: (storage: Storage) => Storage = (storage) => storage) {
     const store = await open();
     let calls = 0;
-    const start = async () => {
+    const host = async (storage: Storage, offset = 0) => {
       const opened = await createBureau({
         id: 'lost-store-retry',
         agents: {
@@ -76,16 +139,24 @@ export function describeLostStoreAtRetry(
             stopWhen: stopWhen.noToolCalls(),
           }),
         },
-        storage: slowly(store.storage),
+        storage,
+        runtime: clockAt(offset),
         durable: true,
         maintenance: 'manual',
         assets: { storage: createMemoryAssetStorage() },
         onDiagnostic: () => undefined,
       });
-      cleanups.push(() => opened.dispose());
+      // A host whose store is gone cannot leave in order.
+      cleanups.push(() =>
+        opened.dispose().catch((error: unknown) => {
+          if (!store.away()) throw error;
+        }),
+      );
       return opened;
     };
-    let bureau = await start();
+    const first = await host(slowly(store.storage));
+    let bureau = first;
+    let again = () => host(store.storage);
     const chat = async () => (await bureau.contexts.get(THREAD))!;
     /** The run the page offers Retry beside: the chat's newest. */
     const newest = async () => {
@@ -104,6 +175,27 @@ export function describeLostStoreAtRetry(
         },
         { message: `the chat's newest run to be ${status}` },
       );
+    const press = (runId: string, on = bureau) =>
+      on.contexts.resumeTurn(THREAD, { owner: OWNER, commandId: `retry:${runId}`, runId });
+    let sent = 0;
+    /** What the page does after a refusal that says the turn cannot go on. */
+    const sendAgain = async (afterRunId: string, on = bureau) => {
+      sent += 1;
+      const handler = createBureauHandler(on, {
+        unauthenticatedAccess: 'allow',
+        a2aAgents: [AGENT],
+        agUi: {},
+      });
+      const input = runAgentInput({
+        threadId: THREAD,
+        runId: `sent-again-${sent}`,
+        messages: [{ id: `again-${sent}`, role: 'user', content: 'Hello' }],
+        forwardedProps: { [AFTER_RUN_FORWARDED_PROP]: afterRunId },
+      });
+      const frames = await readAgUiStream(await handler(startRequest(input, {}, AGENT)));
+      const refusal = frames.find(({ event }) => event.type === EventType.RUN_ERROR)?.event;
+      return refusal === undefined ? 'started' : (refusal as { code?: string }).code;
+    };
     const run = await bureau.tasks.start(AGENT, 'Hello', {
       contextId: THREAD,
       principal: OWNER,
@@ -115,27 +207,39 @@ export function describeLostStoreAtRetry(
       store,
       first: run.id,
       calls: () => calls,
+      chat,
       newest,
       ended,
+      press,
+      sendAgain,
+      /** The records as they lie in the store, for this test's own hand. */
+      kv: textValueStore(store.elsewhere()),
       async restart() {
         await bureau.dispose();
-        bureau = await start();
+        bureau = await again();
       },
-      press: (runId: string) =>
-        bureau.contexts.resumeTurn(THREAD, { owner: OWNER, commandId: `retry:${runId}`, runId }),
-      /** What the page does after a refusal that says the turn cannot go on. */
-      sendAgain: async (afterRunId: string) => {
-        const handler = createBureauHandler(bureau, {
-          unauthenticatedAccess: 'allow',
-          a2aAgents: [AGENT],
-          agUi: {},
-        });
-        const input = runAgentInput({
-          threadId: THREAD,
-          messages: [{ id: 'again', role: 'user', content: 'Hello' }],
-          forwardedProps: { [AFTER_RUN_FORWARDED_PROP]: afterRunId },
-        });
-        return readAgUiStream(await handler(startRequest(input, {}, AGENT)));
+      /** Another host on the store, whose clock is `offset` away, which everything after asks. */
+      async another(offset = 0) {
+        again = () => host(store.elsewhere(), offset);
+        bureau = await again();
+        return bureau;
+      },
+      firstHost: first,
+      /** Presses Retry as the page does, on the run it shows as failed. */
+      async pressAsThePage() {
+        const { id } = await newest();
+        const refused = await press(id).then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+        if (refused === undefined) return 'started';
+        expect(refused).toBeInstanceOf(SessionResumeRefusedError);
+        const { reason } = refused as SessionResumeRefusedError;
+        return reason === 'nothing-to-resume' ? sendAgain(id) : reason;
+      },
+      async activity() {
+        const found = await bureau.internals.taskRegistry.activityOf([THREAD]);
+        return found.get(THREAD) ?? 'idle';
       },
       async rows() {
         const { conversationHistory: history } = await chat();
@@ -146,37 +250,49 @@ export function describeLostStoreAtRetry(
 
   type Turn = Awaited<ReturnType<typeof failedTurn>>;
 
-  /** The chat holds `words` and the model was asked for one answer, after a restart too. */
-  async function expectOneAnswer(turn: Turn, words: readonly string[], hidden: number) {
-    await turn.ended('completed');
+  /** The model answered once, below the message, which is there `times`, after a restart too. */
+  async function expectOneAnswer(turn: Turn, times: readonly number[] = [1, 2]) {
+    const check = async () => {
+      await turn.ended('completed');
+      const rows = await turn.rows();
+      const said = rows.filter((row) => !row.hidden).map((row) => row.content);
+      expect(said.at(-1)).toBe('Hi.');
+      expect(times).toContain(said.length - 1);
+      expect(new Set(said.slice(0, -1))).toEqual(new Set(['Hello']));
+      expect(turn.calls()).toBe(2);
+    };
+    await check();
+    expect(await turn.activity()).toBe('idle');
     await turn.restart();
-    await turn.ended('completed');
-    const rows = await turn.rows();
-    expect(rows.filter((row) => !row.hidden).map((row) => row.content)).toEqual([...words]);
-    expect(rows.filter((row) => row.hidden)).toHaveLength(hidden);
-    expect(turn.calls()).toBe(2);
+    await check();
   }
 
+  /** Loses `count` writes in a row, from `write` on. */
   async function lostPress(
-    write: (typeof WRITES)[number],
+    write: Write,
     how: (typeof LOSSES)[number],
+    count = 1,
     slowly?: (storage: Storage) => Storage,
   ) {
     const turn = await failedTurn(slowly);
-    turn.store.lose(how, startWrite(write, namesTheRun));
+    turn.store.lose(how, WRITES[write]());
+    for (let index = 1; index < count; index += 1) turn.store.lose(how, () => true);
     const told = await turn.press(turn.first).catch((error: unknown) => error);
+    await waitUntil(() => turn.store.lost.length === count, { message: 'every loss to be met' });
+    return { ...turn, told };
+  }
+
+  function expectUnreachable(told: unknown): void {
     expect(told).toBeInstanceOf(BureauError);
     expect(told).toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
-    expect(turn.store.lost).toEqual([how]);
-    // The chat holds the failed turn as it was, and nothing of the start that failed.
-    expect(await turn.rows()).toHaveLength(1);
-    return turn;
   }
 
   it.each([...LOSSES])(
     `a Retry on ${name} leaves no row of a start whose workflow write was %s, however late its end is saved`,
     async (how) => {
-      const turn = await lostPress('workflow', how, slowToSaveTheEnd);
+      const turn = await lostPress('workflow', how, 1, slowToSaveTheEnd);
+      expectUnreachable(turn.told);
+      expect(await turn.rows()).toHaveLength(1);
       // Nothing puts the row back after the caller was told.
       await quietFor(100);
       expect(await turn.rows()).toHaveLength(1);
@@ -187,19 +303,22 @@ export function describeLostStoreAtRetry(
     ['', false],
     [' and the Bureau restarts', true],
   ] as const)(`a Retry whose run loses its store, on ${name}%s`, (_label, restarts) => {
-    const cases = LOSSES.flatMap((how) => WRITES.map((write) => [write, how] as const));
-
-    it.each(cases.filter(([write]) => write !== 'workflow'))(
+    const withoutARun = LOSSES.flatMap((how) =>
+      (['session', 'steering', 'admission'] as const).map((write) => [write, how] as const),
+    );
+    it.each(withoutARun)(
       'is started by the next press, over the message the chat has, when the %s write is %s',
       async (write, how) => {
         const turn = await lostPress(write, how);
+        expectUnreachable(turn.told);
+        // The chat holds the failed turn as it was, and nothing of the start that failed.
+        expect(await turn.rows()).toHaveLength(1);
         if (restarts) await turn.restart();
-        const newest = await turn.newest();
-        expect(newest.id).toBe(turn.first);
+        expect(await turn.newest()).toMatchObject({ id: turn.first });
 
-        await turn.press(newest.id);
+        expect(await turn.pressAsThePage()).toBe('started');
 
-        await expectOneAnswer(turn, ['Hello', 'Hi.'], 1);
+        await expectOneAnswer(turn, [1]);
       },
     );
 
@@ -207,21 +326,186 @@ export function describeLostStoreAtRetry(
       'has the message sent again by the next press when the workflow write is %s',
       async (how) => {
         const turn = await lostPress('workflow', how);
+        expectUnreachable(turn.told);
+        expect(await turn.rows()).toHaveLength(1);
         if (restarts) await turn.restart();
         // The run was admitted before its workflow, so it stays on record as one that failed.
-        const newest = await turn.newest();
-        expect(newest.id).not.toBe(turn.first);
+        expect(await turn.newest()).not.toMatchObject({ id: turn.first });
 
-        const refused = await turn.press(newest.id).catch((error: unknown) => error);
-        expect(refused).toBeInstanceOf(SessionResumeRefusedError);
-        expect((refused as SessionResumeRefusedError).reason).toBe('nothing-to-resume');
-        const frames = await turn.sendAgain(newest.id);
+        expect(await turn.pressAsThePage()).toBe('started');
 
-        expect(frames.map((frame) => frame.event)).not.toContainEqual(
-          expect.objectContaining({ type: 'RUN_ERROR' }),
-        );
-        await expectOneAnswer(turn, ['Hello', 'Hello', 'Hi.'], 0);
+        await expectOneAnswer(turn, [2]);
       },
     );
+
+    const inARow = [
+      ...(['events', 'receipt', 'launch'] as const).flatMap((write) =>
+        LOSSES.map((how) => [write, how, 1] as const),
+      ),
+      ...EACH_WRITE.flatMap((write) => [2, 3].map((count) => [write, 'refused', count] as const)),
+    ].filter(([write, , count]) =>
+      restarts
+        ? // That run goes on, and is not a start to press again for.
+          write !== 'events' || count > 1
+        : // Only a restart frees it: below.
+          write !== 'launch' || count < 3,
+    );
+    it.each(inARow)(
+      'is answered by the next press when, from the %s write on, a write is %s %i times in a row',
+      async (write, how, count) => {
+        const turn = await lostPress(write, how, count);
+        // A start is told before its launch, which fails after it.
+        if (write === 'launch' && !restarts) await turn.ended('failed');
+        if (restarts) await turn.restart();
+
+        // One lost event does not stop a start, so there the first press was enough.
+        if (write !== 'events' || count > 1) {
+          expect(await turn.pressAsThePage()).toBe('started');
+        }
+
+        await expectOneAnswer(turn);
+      },
+    );
+  });
+
+  it(`a Retry on ${name} that may have launched is answered after a restart, and pays once`, async () => {
+    const turn = await lostPress('launch', 'refused', 3);
+
+    expect(await turn.pressAsThePage()).toBe('turn-running');
+    expect(turn.calls()).toBe(1);
+    await turn.restart();
+
+    expect(await turn.pressAsThePage()).toBe('started');
+    await expectOneAnswer(turn);
+  });
+
+  describe(`a Retry on ${name} whose host dies while its run starts`, () => {
+    it.each([...EACH_WRITE])(
+      'is answered by the first press on the next host, when it dies at the %s write',
+      async (write) => {
+        const turn = await failedTurn();
+        turn.store.leave(WRITES[write]());
+        // A host that is gone answers nobody.
+        void turn.press(turn.first).catch(() => undefined);
+        await waitUntil(turn.store.away, { message: 'the host to go' });
+        await turn.another(MUCH_LATER);
+
+        expect(await turn.pressAsThePage()).toBe('started');
+
+        await expectOneAnswer(turn);
+      },
+    );
+
+    it('is answered when a press took it back and died before the chat said so', async () => {
+      const turn = await failedTurn();
+      turn.store.leave(WRITES.workflow());
+      void turn.press(turn.first).catch(() => undefined);
+      await waitUntil(turn.store.away, { message: 'the host to go' });
+      await turn.another(MUCH_LATER);
+      const { id } = await turn.newest();
+      await turn.kv.set(
+        continuationAdmissionFenceKey(id),
+        JSON.stringify({ state: 'retired', runId: id }),
+      );
+      expect(await turn.chat()).toMatchObject({ metadata: { lastRunId: id } });
+
+      expect(await turn.pressAsThePage()).toBe('started');
+
+      await expectOneAnswer(turn, [2]);
+    });
+  });
+
+  describe.each([
+    ['the same host', false],
+    ['another host', true],
+  ] as const)(`a Retry on ${name} that is only slow, pressed again on %s`, (_label, elsewhere) => {
+    /** A start held at `write`, whose hold on the thread has lapsed, and the run it is starting. */
+    async function slowStart(write: Write) {
+      const reached = Promise.withResolvers<void>();
+      const released = Promise.withResolvers<void>();
+      const picks = WRITES[write]();
+      let held = false;
+      const turn = await failedTurn((storage) =>
+        pausing(storage, async (written) => {
+          if (held || !picks(written)) return;
+          held = true;
+          reached.resolve();
+          await released.promise;
+        }),
+      );
+      const slow = turn.press(turn.first).catch((error: unknown) => error);
+      await reached.promise;
+      for (const key of await turn.kv.list('ag-ui-lease:')) await turn.kv.delete(key);
+      if (elsewhere) await turn.another();
+      return { ...turn, slow, release: released.resolve };
+    }
+
+    it('loses its launch to the press, tells its caller so, and pays once', async () => {
+      const turn = await slowStart('receipt');
+      const { id } = await turn.newest();
+      expect(id).not.toBe(turn.first);
+
+      expect(await turn.pressAsThePage()).toBe('started');
+      turn.release();
+
+      const told = await turn.slow;
+      expect(told).toBeInstanceOf(Error);
+      expect((told as Error).message).toContain('was retired');
+      await expectOneAnswer(turn, [2]);
+      const rows = await turn.rows();
+      expect(rows.filter((row) => row.hidden)).toEqual([]);
+    });
+
+    it('is left alone once it may launch, and pays once', async () => {
+      const turn = await slowStart('launch');
+
+      expect(await turn.pressAsThePage()).toBe('turn-running');
+      turn.release();
+
+      expect(await turn.slow).toMatchObject({ resumedRunId: turn.first });
+      await expectOneAnswer(turn, [1]);
+    });
+  });
+
+  describe(`a message sent again on ${name} after a Retry whose start was taken back`, () => {
+    it('is refused to a second tab, though the host of the first has a clock 2 s behind', async () => {
+      const turn = await lostPress('workflow', 'refused');
+      const { id } = await turn.newest();
+      const behind = await turn.another(-2_000);
+
+      expect(await turn.sendAgain(id, behind)).toBe('started');
+      expect(await turn.sendAgain(id, turn.firstHost)).toBe('THREAD_ADVANCED');
+
+      // Asked of the chat: by the two clocks, the run that answers is not its newest.
+      const answered = async () => {
+        const { metadata } = await turn.chat();
+        return metadata['lastRunStatus'] === 'completed';
+      };
+      await waitUntil(answered, { message: 'the message to be answered' });
+      expect(turn.calls()).toBe(2);
+      const rows = await turn.rows();
+      expect(rows.map((row) => row.content)).toEqual(['Hello', 'Hello', 'Hi.']);
+    });
+
+    /** The run of the lost start, as a release before the field wrote its record. */
+    async function forgetWhatItContinues(turn: Turn): Promise<void> {
+      const { id } = await turn.newest();
+      const key = `${TASK_RECORD_KEY_PREFIX}${id}`;
+      const { continuesRunId, ...record } = JSON.parse((await turn.kv.get(key))!) as Record<
+        string,
+        unknown
+      >;
+      expect(continuesRunId).toBe(turn.first);
+      await turn.kv.set(key, JSON.stringify(record));
+    }
+
+    it('goes out for a run whose record names no run before it, once that run failed', async () => {
+      const turn = await lostPress('workflow', 'refused');
+      await forgetWhatItContinues(turn);
+
+      expect(await turn.pressAsThePage()).toBe('started');
+
+      await expectOneAnswer(turn, [2]);
+    });
   });
 }

@@ -1156,8 +1156,8 @@ function afterRunOf(forwardedProps: unknown): string | null | undefined {
 
 /**
  * Whether the thread holds a run after `runId`. The thread names its last run, except where the
- * start of a Retry's run failed: the thread names the run before it again, and that run, which the
- * client saw fail, is still the thread's newest.
+ * start of a Retry's run failed: the thread then names the run before it again, which the record of
+ * the Retry's run says too. A record from before it did is judged by being the thread's newest.
  */
 async function threadWentOnFrom(
   bureau: AgUiBureau,
@@ -1166,6 +1166,10 @@ async function threadWentOnFrom(
 ): Promise<boolean> {
   if (session === undefined) return true;
   if (session.metadata['lastRunId'] === runId) return false;
+  const record = await bureau.internals.taskRegistry.record(runId);
+  if (record?.continuesRunId !== undefined && record.contextId === session.id) {
+    return session.metadata['lastRunId'] !== record.continuesRunId;
+  }
   const newest = await bureau.internals.taskRegistry.enumerate({
     contextId: session.id,
     limit: 1,

@@ -1535,6 +1535,7 @@ export function createRunCreation<D extends AgentDefinitions>(
           owner,
           ...startedByField(request.startedBy),
           a2aTask: request.a2aTask?.(runId),
+          continuesRunId: request.continuesRunId,
           origin: taskOrigin,
           // The text the run began with, whether it came as `message` or as an appended user row.
           message: request.message ?? (requestText === '' ? undefined : requestText),
