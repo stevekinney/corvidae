@@ -926,6 +926,8 @@ export class Engine<
           [],
           () => new Error('Timer cleanup lost its fenced CAS race'),
         ),
+      onPollFailed: (error) =>
+        this.#createTerminationCallbacks().handleCleanupError('timerPoll', error),
     });
     getInternals(this).strategy = strategyBundle.strategy;
     getInternals(this).inlineStrategy = strategyBundle.inlineStrategy;

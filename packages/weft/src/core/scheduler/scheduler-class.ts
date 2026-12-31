@@ -42,6 +42,11 @@ export interface SchedulerOptions {
    * held this commits exactly as the unfenced default would.
    */
   commitTimerCleanup?: (operations: BatchOperation[]) => Promise<void>;
+  /**
+   * Told of each poll that failed, such as one that could not reach its storage. The timers it did
+   * not deliver are still stored, and the next poll reads them again. Defaults to `console.error`.
+   */
+  onPollFailed?: (error: unknown) => void;
 }
 
 type TimerScanIterators = {
@@ -105,6 +110,7 @@ export class Scheduler implements Disposable {
   #pollIntervalMs: number;
   readonly #getNow: () => number;
   readonly #commitTimerCleanup: (operations: BatchOperation[]) => Promise<void>;
+  readonly #onPollFailed: (error: unknown) => void;
   #intervalHandle: ReturnType<typeof setInterval> | null = null;
   #stopped = false;
   /**
@@ -128,6 +134,8 @@ export class Scheduler implements Disposable {
     this.#getNow = options.getNow ?? Date.now;
     this.#commitTimerCleanup =
       options.commitTimerCleanup ?? ((operations) => this.#storage.batch(operations));
+    this.#onPollFailed =
+      options.onPollFailed ?? ((error) => console.error('[weft] A timer poll failed:', error));
   }
 
   /** Start the polling loop. */
@@ -158,7 +166,11 @@ export class Scheduler implements Disposable {
 
   #armPollInterval(): void {
     this.#intervalHandle = setInterval(() => {
-      void this.tick();
+      // Nobody awaits a poll, and an unhandled rejection would end the process. One that fails
+      // once the scheduler has stopped may have lost its storage to the host's own close.
+      this.tick().catch((error: unknown) => {
+        if (!this.#stopped) this.#onPollFailed(error);
+      });
     }, this.#pollIntervalMs);
   }
 
