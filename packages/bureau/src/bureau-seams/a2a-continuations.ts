@@ -50,7 +50,7 @@ import { TASK_OWNER_LOST_FINISH_REASON, type TaskRecord } from '../task-registry
 import { RunCreationReceiptUnrecordedError } from '../command-ledger';
 import type { WeftTaskStart } from '../tasks/engine-tasks';
 import type { BureauCore } from './core';
-import { createRunLaunches, type RunLaunches } from './run-launches';
+import { createRunLaunches, type RunLaunches } from '../run-launches';
 
 /** The callables the continuations read from elsewhere in `constructBureau`. */
 export interface TaskContinuationPeers {

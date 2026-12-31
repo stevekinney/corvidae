@@ -17,15 +17,15 @@ import {
   lostAnswerMessage,
   type LostAnswer,
   NEXT_RUN_DID_NOT_START_MESSAGE,
-} from '../a2a-continuation';
-import type { AgentDefinitions } from '../agent-catalog';
-import { isStoreUnavailable } from '../bureau-errors';
-import { RunLaunchFailedError } from '../run-launch-error';
-import { serializeUnknownError } from '../serialization';
-import type { BureauCore } from './core';
+} from './a2a-continuation';
+import type { AgentDefinitions } from './agent-catalog';
+import { isStoreUnavailable } from './bureau-errors';
+import type { BureauCore } from './bureau-seams/core';
+import { RunLaunchFailedError } from './run-launch-error';
+import { serializeUnknownError } from './serialization';
 
 /** A run whose launch is watched. */
-export interface LaunchedRun {
+interface LaunchedRun {
   readonly runId: string;
   readonly contextId: string;
   /** The A2A task the run is of, which has the id of its first run. */
@@ -33,7 +33,7 @@ export interface LaunchedRun {
 }
 
 /** How this process came to know that a run of it did not launch. */
-export interface LaunchFailure {
+interface LaunchFailure {
   readonly error: unknown;
   /** Whether what stopped the launch passes, so another run may launch. */
   readonly passes: boolean;

@@ -46,7 +46,7 @@ import { owedRunsOf } from '../a2a-continuation';
 import { continuedRunOf } from '../disabled-agent-admission';
 import { BUREAU_AGENT_NAME, detachBestEffortPromise } from '../bureau-construction-support';
 import type { BureauCore, ChatRunSpend } from './core';
-import type { RunLaunches } from './run-launches';
+import type { RunLaunches } from '../run-launches';
 import {
   BureauError,
   ContextArchivedError,
