@@ -130,9 +130,15 @@ export function revealAction(panel: HTMLElement, focused: EventTarget | null): v
   });
 }
 
+const isRow = (side: SpeedDialDirection) => side === 'left' || side === 'right';
+
 /**
  * The side of the trigger the actions go on, and the style that keeps them to the room there, so
- * that a list longer than its side scrolls. `held` keeps a side already chosen.
+ * that a list longer than its side scrolls. This alone picks the side: the positioner is told none.
+ *
+ * `held` is the side a `left` or `right` dial is on, which it keeps while that is still a row with
+ * room for one action, unless the side it would take now shows at least twice as much of the list.
+ * Twice, so that no two sides can each be that much better than the other, and it never swaps back.
  */
 export function fitSpeedDial(options: {
   panel: HTMLElement;
@@ -152,20 +158,28 @@ export function fitSpeedDial(options: {
     up: around.top - bounds.top - spent,
     down: bounds.bottom - around.bottom - spent,
   };
-  const direction =
-    held ??
-    measureUncapped(panel, () =>
-      chooseSpeedDialDirection(
-        requested,
-        (side) => {
-          panel.setAttribute('data-cinder-direction', side);
-          return { width: panel.offsetWidth, height: panel.offsetHeight };
-        },
-        room,
-      ),
-    );
-  const sideways = direction === 'left' || direction === 'right';
+  const { direction, floor } = measureUncapped(panel, () => {
+    const sizeAs = (side: SpeedDialDirection) => {
+      panel.setAttribute('data-cinder-direction', side);
+      return { width: panel.offsetWidth, height: panel.offsetHeight };
+    };
+    const floorOn = (side: SpeedDialDirection) => {
+      panel.setAttribute('data-cinder-direction', side);
+      return oneAction(panel, isRow(side));
+    };
+    /** How much of the list a side shows. */
+    const shown = (side: SpeedDialDirection) => {
+      const size = sizeAs(side);
+      const needed = isRow(side) ? size.width : size.height;
+      return needed > 0 ? Math.min(1, room[side] / needed) : 1;
+    };
+    let side = chooseSpeedDialDirection(requested, sizeAs, room);
+    if (held !== null && isRow(held) && room[held] >= floorOn(held)) {
+      if (shown(side) < 2 * shown(held)) side = held;
+    }
+    return { direction: side, floor: floorOn(side) };
+  });
   // Never less than one action, where neither side holds that much.
-  const cap = Math.max(room[direction], oneAction(panel, sideways));
-  return { direction, style: `${sideways ? ROOM_INLINE : ROOM_BLOCK}: ${cap}px;` };
+  const cap = Math.max(room[direction], floor);
+  return { direction, style: `${isRow(direction) ? ROOM_INLINE : ROOM_BLOCK}: ${cap}px;` };
 }

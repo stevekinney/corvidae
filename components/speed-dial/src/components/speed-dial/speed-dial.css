@@ -45,6 +45,12 @@
     scroll-padding: var(--_cinder-edge-fade-size);
   }
 
+  /* A row's fade is longer: the gap between two actions and a label's padding show nothing, and
+     together they are most of a line and a half. */
+  .cinder-speed-dial__actions:is([data-cinder-direction='left'], [data-cinder-direction='right']) {
+    --_cinder-edge-fade-size: min(3lh, 25%);
+  }
+
   /* A list that fits is not masked: a mask would cut its rings and shadows at the list's box. */
   .cinder-speed-dial__actions[data-cinder-edge-fade]:not(
       [data-cinder-overflows],

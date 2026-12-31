@@ -406,10 +406,12 @@ test('a plain wheel over a row that overflows scrolls the page', async ({ page }
   await resizeAndSettle(page, { width: 1280, height: 400 });
   await start(page, { direction: 'left', count: 10, spot: 'flow' });
   await pointAtFirst(page);
+  // Not zero in every engine: opening focuses the first action, and Chromium may spend the one
+  // pixel its rounding leaves before a row's start on the room the list keeps for focus.
+  const opened = (await scrolled(page)).list;
   await page.mouse.wheel(0, 120);
   await expect.poll(() => pageOffset(page)).toBeGreaterThan(0);
-  const { list } = await scrolled(page);
-  expect(list).toBe(0);
+  expect((await scrolled(page)).list).toBe(opened);
 });
 
 // Content above the trigger grows or shrinks: nothing scrolls and nothing changes size.
@@ -469,6 +471,146 @@ test('inside a dialog that clips, each can be reached', async ({ page }) => {
   await resizeAndSettle(page, { width: 640, height: 600 });
   await start(page, { direction: 'down', count: 10, spot: 'middle', surface: 'dialog' });
   await expectAllReached(page, 10);
+});
+
+/** The sides the open list is on over the next 60 frames, each run of the same side once. */
+const sidesOverFrames = (page: Page) =>
+  page.evaluate(async (selector) => {
+    const seen: string[] = [];
+    for (let frame = 0; frame < 60; frame += 1) {
+      await new Promise((done) => requestAnimationFrame(done));
+      const side =
+        document.querySelector<HTMLElement>(selector)!.dataset['cinderDirection'] ?? 'none';
+      if (side !== seen.at(-1)) seen.push(side);
+    }
+    return seen;
+  }, PANEL);
+
+// A positioner that may flip answers a clipping dialog with the other side, which gives the list
+// another cap, which flips it back.
+for (const [width, height] of [
+  [568, 320],
+  [768, 500],
+] as const) {
+  test(`left: in a dialog that clips, it keeps one side, ${width}x${height}`, async ({ page }) => {
+    await resizeAndSettle(page, { width, height });
+    await load(page, { direction: 'left', count: 4, spot: 'middle', surface: 'dialog' });
+    await trigger(page).click();
+    await expect(panel(page)).toHaveAttribute('data-cinder-position-ready', 'true');
+    expect(await sidesOverFrames(page)).toHaveLength(1);
+  });
+}
+
+for (const direction of ['left', 'right'] as const) {
+  test(`${direction}: in a corner of a phone, it keeps one side`, async ({ page }) => {
+    await resizeAndSettle(page, { width: 320, height: 568 });
+    for (const spot of ['top-left', 'bottom-right'] as const) {
+      await load(page, { direction, count: 10, spot });
+      await trigger(page).click();
+      await expect(panel(page)).toHaveAttribute('data-cinder-position-ready', 'true');
+      expect(await sidesOverFrames(page)).toHaveLength(1);
+    }
+  });
+}
+
+// A `left` dial that found no room for a row is a column, which has no side to hold to.
+for (const moved of ['by scrolling the page', 'by content above it'] as const) {
+  test(`left: a column whose trigger is moved ${moved} takes the roomy side`, async ({ page }) => {
+    await resizeAndSettle(page, { width: 390, height: 664 });
+    await load(page, { direction: 'left', count: 10, spot: 'inflow' });
+    const contentAbove = (size: string) =>
+      page.evaluate((size) => {
+        document.querySelector<HTMLElement>('.fit-above')!.style.blockSize = size;
+      }, size);
+    await contentAbove('900px');
+    await page.evaluate(() => window.scrollTo(0, 340));
+    await open(page);
+    expect(await sideOf(page)).toBe('up');
+    // Which side of the trigger the list is drawn on, on every frame from before the move.
+    await page.evaluate((selector) => {
+      const drawn: string[] = [];
+      const read = () => {
+        const list = document.querySelector<HTMLElement>(selector)!.getBoundingClientRect();
+        const button = document
+          .querySelector('.cinder-speed-dial__trigger button')!
+          .getBoundingClientRect();
+        const side =
+          list.bottom <= button.top + 1
+            ? 'up'
+            : list.top >= button.bottom - 1
+              ? 'down'
+              : list.right <= button.left + 1
+                ? 'left'
+                : list.left >= button.right - 1
+                  ? 'right'
+                  : 'over';
+        if (side !== drawn.at(-1)) drawn.push(side);
+        document.body.dataset['drawn'] = drawn.join();
+        requestAnimationFrame(read);
+      };
+      read();
+    }, PANEL);
+    if (moved === 'by scrolling the page') await page.evaluate(() => window.scrollBy(0, 400));
+    else await contentAbove('500px');
+    await settle(page);
+    expect(await sideOf(page)).toBe('down');
+    expect((await panel(page).boundingBox())!.height).toBeGreaterThan(300);
+    await expect(page.locator('body')).toHaveAttribute('data-drawn', 'up,down');
+  });
+}
+
+// Inside a dialog the list is placed in the dialog's own box, so a dialog that scrolls carries it
+// along without moving it there, while its room changes.
+test('down: in a dialog that scrolls, the room follows the trigger', async ({ page }) => {
+  await resizeAndSettle(page, { width: 640, height: 600 });
+  await load(page, { direction: 'down', count: 10, spot: 'middle', surface: 'dialog' });
+  await page.evaluate(() => {
+    const dialog = document.querySelector('dialog')!;
+    dialog.style.overflow = 'auto';
+    const tall = document.createElement('div');
+    tall.style.height = '900px';
+    dialog.append(tall);
+  });
+  await open(page);
+  const height = async () => (await panel(page).boundingBox())!.height;
+  const before = await height();
+  await page.evaluate(() => (document.querySelector('dialog')!.scrollTop = 120));
+  await settle(page);
+  expect(Math.abs((await height()) - before - 120)).toBeLessThanOrEqual(2);
+});
+
+// The gap between two actions shows nothing, so a fade no wider than it can leave a row looking
+// complete. At every width, part of a button or a label's words is under the fade.
+test('right: at rest, a row with more shows something fading away', async ({ page }) => {
+  const bare: string[] = [];
+  for (let width = 1180; width <= 1436; width += 8) {
+    await resizeAndSettle(page, { width, height: 400 });
+    await start(page, { direction: 'right', count: 10, spot: 'middle' });
+    const shown = await page.evaluate((selector) => {
+      const list = document.querySelector<HTMLElement>(selector)!;
+      const around = list.getBoundingClientRect();
+      const [, most, share] = /min\(([\d.]+)px, ([\d.]+)%\)/.exec(
+        getComputedStyle(list).scrollPaddingRight,
+      )!;
+      const fade = Math.min(Number(most), (around.width * Number(share)) / 100);
+      const drawn = [...list.querySelectorAll<HTMLElement>('.cinder-speed-dial-action')].flatMap(
+        (action) => {
+          const words = document.createRange();
+          words.selectNodeContents(action.querySelector('.cinder-speed-dial-action__label')!);
+          return [words, action.querySelector('button')!].map((part) =>
+            part.getBoundingClientRect(),
+          );
+        },
+      );
+      return Math.max(
+        ...drawn.map(
+          (part) => Math.min(part.right, around.right) - Math.max(part.left, around.right - fade),
+        ),
+      );
+    }, PANEL);
+    if (shown < 16) bare.push(`${width}: ${shown.toFixed(1)}`);
+  }
+  expect(bare).toEqual([]);
 });
 
 /** Which ends of the list are faded, by the side of the screen they are on. */
@@ -538,7 +680,11 @@ for (const { direction, screen, atRest } of [
         const around = list.getBoundingClientRect();
         const style = getComputedStyle(list);
         const size = row ? around.width : around.height;
-        const fade = Math.min(1.5 * Number.parseFloat(style.lineHeight), size / 4);
+        // The fade's size, which the list also takes as its scroll padding: `min(Apx, B%)`.
+        const [, most, share] = /min\(([\d.]+)px, ([\d.]+)%\)/.exec(
+          row ? style.scrollPaddingLeft : style.scrollPaddingTop,
+        )!;
+        const fade = Math.min(Number(most), (size * Number(share)) / 100);
         const has = (name: string) => list.hasAttribute(`data-cinder-overflows${name}`);
         const before = row ? box.left - around.left : box.top - around.top;
         const after = row ? around.right - box.right : around.bottom - box.bottom;

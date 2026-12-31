@@ -84,9 +84,9 @@
   const reducedMotion = useReducedMotion();
   const accessibleLabel = $derived(normalizeAriaLabel(ariaLabel));
   const sideways = $derived(direction === 'left' || direction === 'right');
-  // The side the open actions are on, and the style that keeps them to the room there. A sideways
-  // dial holds the side it opened on until the window changes size; an `up` or `down` one follows
-  // its room, as the page scrolls too.
+  // The side the open actions are on, and the style that keeps them to the room there. An `up` or
+  // `down` dial chooses again wherever its trigger goes; a `left` or `right` one holds its row's
+  // side by `fitSpeedDial`'s rule, and chooses afresh when the window changes size.
   let chosenSide = $state<SpeedDialDirection | null>(null);
   let roomStyle = $state('');
   // Measures the open actions' room again, keeping a sideways dial's side.
@@ -112,6 +112,9 @@
     anchor: () => getTriggerElement(),
     panel: () => actionsElement,
     placement: () => placement,
+    // The side is already chosen. A positioner that flipped it would be answered with another cap,
+    // and flip again, on every frame in a dialog that clips.
+    fallbackPlacements: () => [],
     offset: () => {
       void spacingVersion;
       return getSpacingOffset();
@@ -212,25 +215,18 @@
       chosenSide = fitted.direction;
       roomStyle = fitted.style;
     };
-    const follow = () => fit(holdsSide ? chosenSide : null);
     const choose = () => fit(null);
-    // The list's own scrolling moves nothing that decides its room.
-    const scrolled = (event: Event) => {
-      if (!(event.target instanceof Node) || !panel.contains(event.target)) follow();
-    };
     untrack(choose);
-    refit = follow;
+    refit = () => fit(holdsSide ? chosenSide : null);
     window.addEventListener('resize', choose);
-    window.addEventListener('scroll', scrolled, { capture: true, passive: true });
     return () => {
       refit = null;
       window.removeEventListener('resize', choose);
-      window.removeEventListener('scroll', scrolled, { capture: true });
     };
   });
 
-  // The positioner also follows a trigger that moves with no scroll or resize, as when content
-  // above it grows. Its new place has other room.
+  // The positioner follows the trigger wherever it goes: a scroll, or content above it growing.
+  // Its new place has other room.
   $effect(() => {
     void anchoredActions.positionStyle;
     untrack(() => refit?.());

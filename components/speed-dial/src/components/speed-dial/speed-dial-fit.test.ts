@@ -61,6 +61,43 @@ describe('the room a speed dial is given', () => {
   });
 });
 
+/**
+ * A `left` dial on a screen 1000px wide: a 40px trigger with `left` px of room before it once the
+ * offset and the edge are taken, a row 600px long and a 60px action.
+ */
+function sidewaysFit(left: number, held: 'left' | null) {
+  Object.defineProperties(document.documentElement, {
+    clientWidth: { configurable: true, value: 1000 },
+    clientHeight: { configurable: true, value: 300 },
+  });
+  const panel = document.createElement('div');
+  const action = document.createElement('div');
+  action.className = 'cinder-speed-dial-action';
+  Object.defineProperties(action, { offsetWidth: { value: 60 }, offsetHeight: { value: 40 } });
+  panel.append(action);
+  const row = () => ['left', 'right'].includes(panel.getAttribute('data-cinder-direction')!);
+  Object.defineProperties(panel, {
+    offsetWidth: { get: () => (row() ? 600 : 100) },
+    offsetHeight: { get: () => (row() ? 40 : 600) },
+  });
+  const trigger = document.createElement('button');
+  trigger.getBoundingClientRect = () => new DOMRect(left + 12, 130, 40, 40);
+  return fitSpeedDial({ panel, trigger, layer: null, requested: 'left', held, offset: 4 })
+    .direction;
+}
+
+describe('the side a sideways speed dial holds', () => {
+  // With 250px before the trigger, 674px are left after it, which holds the whole row.
+  test.each([
+    ['is chosen afresh while none is held', 400, null, 'right'],
+    ['is kept while no other side shows twice as much of the list', 400, 'left', 'left'],
+    ['is let go for one that shows at least twice as much', 250, 'left', 'right'],
+    ['is let go when it has no room for one action', 40, 'left', 'right'],
+  ] as const)('%s', (_name, left, held, expected) => {
+    expect(sidewaysFit(left, held)).toBe(expected);
+  });
+});
+
 function turn(
   sizes: { width?: number; height?: number },
   wheel: Partial<WheelEvent>,
