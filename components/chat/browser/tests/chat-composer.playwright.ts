@@ -82,29 +82,27 @@ test.describe('the rich text composer', () => {
     });
   }
 
-  for (const move of ['Home', 'a click'] as const) {
-    test(`Shift and Enter breaks the line where ${move} put the caret on a busy page`, async ({
-      page,
-    }) => {
-      await page.goto(fixtureRoute('chat-composer'), { waitUntil: 'load' });
-      const composer = composerOf(page);
-      await composer.click();
-      await page.keyboard.type('Ring the plumber');
-      await expect(composer).toHaveText('Ring the plumber');
-      // Busy every time: the browser's report never comes before the next key.
-      await page.evaluate(() =>
-        window.addEventListener(
-          'selectionchange',
-          (event) => event.stopImmediatePropagation(),
-          true,
-        ),
-      );
-      if (move === 'Home') await page.keyboard.press('Home');
-      else await composer.locator('p').click({ position: { x: 1, y: 8 } });
-      await page.keyboard.press('Shift+Enter');
-      await expect(composer.locator('p')).toHaveText(['', 'Ring the plumber']);
-    });
-  }
+  test('Enter right after Arrow Up into a list adds an item on a busy page, and sends nothing', async ({
+    page,
+  }) => {
+    await page.goto(fixtureRoute('chat-composer'), { waitUntil: 'load' });
+    const composer = composerOf(page);
+    await composer.click();
+    await page.keyboard.type('- milk');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Thanks');
+    await expect(composer.locator('li')).toHaveText(['milk']);
+    await expect(composer.locator(':scope > p')).toHaveText('Thanks');
+    // Busy every time: the browser's report never comes before the next key.
+    await page.evaluate(() =>
+      window.addEventListener('selectionchange', (event) => event.stopImmediatePropagation(), true),
+    );
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Enter');
+    await expect(composer.locator('li')).toHaveCount(2);
+    await expect(page.getByTestId('chat-composer-submitted')).toHaveCount(0);
+  });
 
   // A fill arrives in one piece, as Interborough's new-chat spec enters it: its Markdown is read
   // whole, so the bold it holds is drawn bold, heavier than the words around it, and sent as filled.

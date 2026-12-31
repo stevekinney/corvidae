@@ -344,6 +344,12 @@ function endFocusReset(view: EditorState['view']): void {
 }
 
 /**
+ * How long after a focus ProseMirror writes the caret it knows over the browser's. In Firefox a tap
+ * on a busy page is not reported by then, and typing would land at the old caret.
+ */
+const FOCUS_CHECK_MILLISECONDS = 20;
+
+/**
  * Offer Escape to the plugins as ProseMirror would, and leave it alone when none takes it.
  * ProseMirror prevents the default action of every Escape that reaches its own handling, which
  * keeps a `<dialog>` around the editor from ever hearing it (COR-3597). Returning `true` from here
@@ -373,6 +379,13 @@ function installKeyHook(
   view.setProps({
     handleDOMEvents: {
       ...view.props.handleDOMEvents,
+      focus: (editorView) => {
+        // Set before ProseMirror sets its own, so it runs first and leaves that nothing to undo.
+        setTimeout(() => {
+          if (!isDestroyed() && !editorView.composing) readCaret(editorView);
+        }, FOCUS_CHECK_MILLISECONDS);
+        return false;
+      },
       keydown: (editorView, event) => {
         if (isDestroyed()) return false;
         // An input method's keys are left alone, as ProseMirror leaves them.
