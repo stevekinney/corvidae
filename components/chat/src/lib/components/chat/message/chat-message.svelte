@@ -955,6 +955,7 @@
   >
     {#if isFailed}
       <Popover
+        lazy
         bind:open={notSentOpen}
         placement="bottom-end"
         label="Not sent"

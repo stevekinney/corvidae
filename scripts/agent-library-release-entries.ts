@@ -16,6 +16,8 @@ import hoard from '../packages/hoard/package.json';
 import mcp from '../packages/mcp/package.json';
 import modelConnections from '../packages/model-connections/package.json';
 import operativeAnthropic from '../packages/operative-anthropic/package.json';
+import operativeCodex from '../packages/operative-codex/package.json';
+import operativeGemini from '../packages/operative-gemini/package.json';
 import operativeOpenai from '../packages/operative-openai/package.json';
 import operativeOpenrouter from '../packages/operative-openrouter/package.json';
 import operative from '../packages/operative/package.json';
@@ -25,6 +27,7 @@ import storagePostgres from '../packages/storage-postgres/package.json';
 import storage from '../packages/storage/package.json';
 import velveteen from '../packages/velveteen/package.json';
 import webPush from '../packages/web-push/package.json';
+import workerHost from '../packages/worker-host/package.json';
 import workerdTesting from '../testing/workerd/package.json';
 
 export const libraryManifests = {
@@ -47,6 +50,8 @@ export const libraryManifests = {
   'model-connections': modelConnections,
   operative,
   'operative-anthropic': operativeAnthropic,
+  'operative-codex': operativeCodex,
+  'operative-gemini': operativeGemini,
   'operative-openai': operativeOpenai,
   'operative-openrouter': operativeOpenrouter,
   storage,
@@ -55,6 +60,7 @@ export const libraryManifests = {
   'storage-postgres': storagePostgres,
   velveteen,
   'web-push': webPush,
+  'worker-host': workerHost,
   'workerd-testing': workerdTesting,
 };
 
@@ -72,12 +78,16 @@ export const releaseEntries = {
   'codex-app-server': codexAppServer.exports,
   operative: operative.exports,
   'operative-anthropic': operativeAnthropic.exports,
+  'operative-codex': operativeCodex.exports,
+  'operative-gemini': operativeGemini.exports,
   'operative-openai': operativeOpenai.exports,
   'operative-openrouter': operativeOpenrouter.exports,
   'workerd-testing': workerdTesting.exports,
   credentials: credentials.exports,
   cryptography: cryptography.exports,
   'web-push': webPush.exports,
+  // `./weft` needs the optional Weft peer; the root entry never reaches it.
+  'worker-host': workerHost.exports,
   billing: billing.exports,
   // `./testing` stays in the workspace: it imports bun:test and the private testing workspace.
   // `./worker-testing` imports neither, so a consumer can run it against its own host.
