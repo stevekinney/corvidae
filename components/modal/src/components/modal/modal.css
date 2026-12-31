@@ -417,7 +417,9 @@
    * body would give the scroll fades, which are in-flow pseudo-elements, a gap of their own, and
    * would put each piece of a sentence with inline elements in it on its own line. What draws
    * nothing in the column (an empty announcement region, screen reader text, a popover, a nested
-   * dialog) neither takes the step nor counts as something to step away from. */
+   * dialog) neither takes the step nor counts as something to step away from. The `:empty` selectors
+   * are written out because Bun 1.4 also emits an `:is()` as `:-webkit-any()`, which `:where()`
+   * silently drops, and the empty regions then take the step. */
   .cinder-modal__body:not([data-cinder-chrome='none'])
     > :not(
       :where(
@@ -425,7 +427,10 @@
         [popover],
         dialog,
         .cinder-sr-only,
-        :is([role='status'], [role='alert'], [aria-live], output):empty
+        [role='status']:empty,
+        [role='alert']:empty,
+        [aria-live]:empty,
+        output:empty
       )
     )
     ~ :not(
@@ -434,7 +439,10 @@
         [popover],
         dialog,
         .cinder-sr-only,
-        :is([role='status'], [role='alert'], [aria-live], output):empty
+        [role='status']:empty,
+        [role='alert']:empty,
+        [aria-live]:empty,
+        output:empty
       )
     ) {
     margin-block-start: var(--cinder-space-4);
