@@ -1,44 +1,44 @@
 {
   "issue": "COR-3722",
   "branch": "steve/cor-3722-agent-folders",
-  "checkedAt": "f80994cc06eb2caf46525534b19b76d6f338eaff",
+  "checkedAt": "9087e86e2892cad34f549b9a27c8fe6b8511462f",
   "briefVersion": "4ce0dd35b19a",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/host/codex-own-folders.integration.test.ts, \"...: a person is asked about each change, and a key neither saves nor starts an agent there\", for agents, workflows, validators, guardrails and plugins"
+      "evidence": "applications/interborough/src/host/codex-own-folders.integration.test.ts, \"...: a person is asked about each change and command, and a key neither saves nor starts an agent there\", for the home, agents, workflows, validators, guardrails and plugins"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/agent-working-folder.test.ts, \"is refused to a key and an app when ..., and works for a person\" (seven ways to save), \"is refused to a key that tries one, and leaves no chat\", \"is refused to a key before anything is stored, and names the folder\", \"is refused to a key that calls over AG-UI, and works for a person who does\", \"works for a person, whose file stays as it is\"; packages/operative-codex/src/own-folders.test.ts"
+      "evidence": "packages/bureau/src/agent-working-folder.test.ts, \"is refused to a key and an app when ..., and works for a person\" (seven ways to save), \"is refused to a key that tries one, and leaves no chat\", \"is refused to ... before anything is stored, and names the folder\" for a key, an A2A caller and a connected app, \"is refused to a key and an app that call over AG-UI, and works for a person who does\", \"works for a person, whose file stays as it is\"; packages/operative-codex/src/own-folders.test.ts"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "packages/operative-codex/src/file-change-approvals.test.ts, \"the host's own folders\": \"a change in one is asked about each time, and never remembered\" in both modes, \"a link to one made after the start is asked about\", \"a folder that leads to one since the start is asked about\", \"one that moved into the folder since the start is asked about\""
+      "evidence": "packages/operative-codex/src/file-change-approvals.test.ts, \"the host's own folders\": \"a change in one is asked about each time, and never remembered\" in both modes, \"a change that makes the missing folder a link leads to is asked about\", \"a link to one made after the start is asked about\", \"a folder that leads to one since the start is asked about\", \"one that moved into the folder since the start is asked about\""
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/host/codex-own-folders.integration.test.ts, \"a key's run asks again for a command a person allowed for the rest of the chat\"; packages/operative-codex/src/file-change-approvals.test.ts, \"a command allowed for the rest of the chat\", \"asks again when a run may use no remembered answer, and offers none\""
+      "evidence": "applications/interborough/src/host/codex-own-folders.integration.test.ts, \"a key's run asks again for a command a person allowed for the rest of the chat\"; packages/operative-codex/src/file-change-approvals.test.ts, \"a command allowed for the rest of the chat\" and \"a command in, around or beside one\""
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/run-starter.test.ts, \"belongs to a person once a file a key wrote is edited by hand\"; applications/interborough/src/host/codex-own-folders.integration.test.ts, \"the Codex tool still works in its own folder in the home\""
+      "evidence": "packages/bureau/src/run-starter.test.ts, \"belongs to a person once a file a key wrote is edited by hand\"; applications/interborough/src/host/codex-own-folders.integration.test.ts, \"a turn with the Codex tool ends once a person approves the change it makes in the home\""
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/testing/run-starter-stores.test-support.ts, run by run-starter-stores.test.ts, \"belongs to the key whose file is written after a person's, though the person's save ends last\"; packages/bureau/README.md, Who answers approvals"
+      "evidence": "packages/bureau/src/testing/run-starter-stores.test-support.ts, run by run-starter-stores.test.ts, \"belongs to the key whose file is written after a person's, though the person's save ends last\" and \"belongs to the key whose file is written after a person's save has ended, though its host stops there\"; packages/bureau/src/workflow-file-starter.test.ts; packages/bureau/README.md, Who answers approvals"
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/host/codex-own-folders.integration.test.ts, the rows development, skills and linked, each a folder outside the home"
+      "evidence": "applications/interborough/src/host/codex-own-folders.integration.test.ts, the rows development, skills, linked and awaited, each a folder outside the home"
     }
   ]
 }
