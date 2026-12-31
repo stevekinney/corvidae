@@ -33,12 +33,16 @@ async function facts(page: Page) {
   await openServerRenderedPage(page, rendered, { path: '/server-rendered/key-facts' });
   return page.locator('.cinder-key-facts__item').evaluateAll((elements) =>
     elements.map((element) => {
-      const lines = (selector: string) =>
-        [...(element.querySelector(selector)?.getClientRects() ?? [])].map((line) => ({
+      // The words, not their element: a link's box is wider than its words, for its focus ring.
+      const lines = (selector: string) => {
+        const words = document.createRange();
+        words.selectNodeContents(element.querySelector(selector)!);
+        return [...words.getClientRects()].map((line) => ({
           left: line.left,
           right: line.right,
           middle: (line.top + line.bottom) / 2,
         }));
+      };
       const { left, right } = element.getBoundingClientRect();
       return {
         left,

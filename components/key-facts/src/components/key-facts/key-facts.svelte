@@ -16,6 +16,9 @@
     items.filter((fact) => !fact.icon && !(labelsVisible && fact.label)).length,
   );
 
+  const valueClass = (fact: KeyFact) =>
+    classNames('cinder-key-facts__value', fact.monospace && 'cinder-key-facts__monospace');
+
   $effect(() => {
     if (unexplained > 0) {
       devWarn(
@@ -26,15 +29,11 @@
 </script>
 
 {#snippet value(fact: KeyFact)}
-  {@const valueClass = classNames(
-    'cinder-key-facts__value',
-    fact.monospace && 'cinder-key-facts__monospace',
-  )}
   {#if fact.href}
     <!-- A link in a row of muted text is marked by more than its hue, so it keeps an underline. -->
-    <Link href={fact.href} underline="always" class={valueClass}>{fact.value}</Link>
+    <Link href={fact.href} underline="always" class={valueClass(fact)}>{fact.value}</Link>
   {:else}
-    <span class={valueClass}>{fact.value}</span>
+    <span class={valueClass(fact)}>{fact.value}</span>
   {/if}
 {/snippet}
 

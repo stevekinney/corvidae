@@ -5,6 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -13,7 +14,7 @@ const foundation = `@layer cinder.foundation {${read('../../../foundation/src/st
 const panel = read('../../src/panel/panel.css');
 
 async function bodyHeight(page: Page, styles: string): Promise<number> {
-  await page.setViewportSize({ width: 400, height: 900 });
+  await resizeAndSettle(page, { width: 400, height: 900 });
   await page.setContent(
     `<!doctype html><style>${styles}</style><body style="margin: 0"><div style="block-size: 120px"></div>`,
   );
