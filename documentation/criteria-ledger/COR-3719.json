@@ -1,14 +1,14 @@
 {
   "issue": "COR-3719",
   "branch": "steve/cor-3719-speed-dial-fits",
-  "checkedAt": "5b66e74d901e87622559f1ee7390d1118eaf8477",
+  "checkedAt": "6c634724dd8e04f6b474d8bf0e2753694d5c0fe7",
   "briefVersion": "8a9c1d1ca32e",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "speed-dial-fit.playwright.ts, 'each can be reached' and 'by a swipe': 371 passed in Chromium, Firefox and WebKit on a Sprite at e242765a43 (swipe in Chromium); 91 failed and 36 passed in Chromium against the component source of 2f5895898e, swipe cases among the failures"
+      "evidence": "full matrix of the first round on a Sprite: 371 passed at 3b25975707 and again against the product code at 6de5071f59; the committed spec (127 cases in three engines, swipe in Chromium) passed at f35c6f194a; with the old component source the first-round matrix failed 91 of 127 in Chromium"
     },
     {
       "id": "AC2",
@@ -18,22 +18,22 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "speed-dial-fit.playwright.ts, 'fit, and do not scroll'; every box of 3 actions at 1280x800 and 4 at 390x664 differed by 0.000px from the old source in three engines"
+      "evidence": "speed-dial-fit.playwright.ts, 'fit, and do not scroll' and 'a dial that fits is not masked'; the first round's box comparison differed by 0.000px"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "mounted: speed-dial-fit.playwright.ts, 'each focused action is whole'; served: unhydrated-speed-dial.playwright.ts, 'a short list on a phone on its side', 358 passed; on the old source the 200% served cases failed in Chromium and Firefox, while 100%, 150% and all WebKit served cases passed"
+      "evidence": "mounted: 'each focused action is whole' and 'a focused action stands clear of the fade'; served: unhydrated-speed-dial.playwright.ts, 'a short list on a phone on its side', 358 passed"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "speed-dial-fit.playwright.ts, 'arrows reach the last action of a long list, then it closes'; the existing dial unit tests and the overlay, containment and geometry specs passed unchanged (350 passed)"
+      "evidence": "speed-dial-fit.playwright.ts, 'arrows reach the last action of a long list, then it closes'; speed-dial unit tests 38 and 72 passed"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "speed-dial README 'When the actions do not fit' and the 0.45.0 entry in components/core/CHANGELOG.md"
+      "evidence": "speed-dial README 'When the actions do not fit' and the 0.45.0 entries in components/core/CHANGELOG.md"
     }
   ]
 }
