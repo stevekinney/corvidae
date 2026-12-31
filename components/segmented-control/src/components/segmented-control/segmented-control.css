@@ -968,6 +968,17 @@
       outline-offset: 1px;
     }
 
+    /* A detached option has a border under its ring. Browsers color a focused button's border, each
+       its own way, and a label's not at all, so both kinds of option take the ring's color. */
+    .cinder-segmented-control[data-cinder-detached]
+      .cinder-segmented-control-option:is(:focus-visible, :has(> :focus-visible)):not(
+        [data-cinder-selected],
+        [data-cinder-pressed],
+        [data-cinder-current]
+      ) {
+      border-color: Highlight;
+    }
+
     /* Forced-colors: selected+focused tab in tablist → selection semantics → Highlight. */
     .cinder-segmented-control[data-cinder-selection-mode='single'][data-cinder-variant='tablist']
       .cinder-segmented-control-option[data-cinder-selected]:focus-visible {
@@ -1200,6 +1211,8 @@
      touch exploration all meet the control where the option is drawn. */
   .cinder-segmented-control-option:is(label) {
     user-select: none;
+    /* A label that wraps is centered line by line, as a button's is. */
+    text-align: center;
   }
 
   .cinder-segmented-control-native {

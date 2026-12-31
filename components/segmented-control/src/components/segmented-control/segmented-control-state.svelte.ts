@@ -249,7 +249,12 @@ export class SegmentedControlController {
       horizontal: orientation !== 'vertical',
     });
 
-    if (nextIndex === null) return;
+    if (nextIndex === null) {
+      // Left and Right do nothing in a vertical control, where the browser would move native radios.
+      const sideways = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+      if (sideways && focusedSegment?.input) event.preventDefault();
+      return;
+    }
     event.preventDefault();
     if (nextIndex === safeCurrentIndex) return;
 
