@@ -20,7 +20,7 @@ import {
   SharedStorage,
   type Peer,
 } from './worker-enrollment.test-support.ts';
-import { movedTo, PAST_A_LEASE, withTicks } from './worker-hosts.test-support.ts';
+import { again, movedTo, PAST_A_LEASE, withTicks } from './worker-hosts.test-support.ts';
 import {
   completed,
   modelWorker,
@@ -566,21 +566,19 @@ describe('after a dispatch', () => {
     );
   });
 
-  test('each message ends the step as its row says, after one call', async () => {
-    const own = await pairedAt(solo);
-    let message = '';
-    const { calls } = await connected(solo, own, async () => {
-      throw new Error(message);
-    });
-    for (message of [...NOTHING_SENT, ...NO_PROOF]) {
-      solo.codes.length = 0;
-      calls.length = 0;
+  test.each([...NOTHING_SENT, ...NO_PROOF])(
+    'the message `%s` ends the step as its row says, after one call',
+    async (message) => {
+      const own = await pairedAt(solo);
+      const { calls } = await connected(solo, own, async () => {
+        throw new Error(message);
+      });
       const run = await solo.ask('Hello?', { agent: 'retrying' });
       if (NO_PROOF.includes(message)) await ended(solo, run, 'ambiguous', LOST);
       else await ended(solo, run, 'worker-refused', REFUSED);
-      expect([message, calls.length]).toEqual([message, 1]);
-    }
-  });
+      expect(calls).toHaveLength(1);
+    },
+  );
 });
 
 describe('races', () => {
@@ -672,6 +670,8 @@ describe('races', () => {
     });
     const run = await solo.ask();
     await waitUntil(async () => {
+      // The engine's timers, as they are once the second before another try is over.
+      await solo.host().engine.runMaintenance(Date.now() + 1_000);
       const tasks = await tasksOf(solo, run);
       return tasks.some((task) => task.state === 'queued' && task.operationId.endsWith(':2'));
     });
@@ -783,7 +783,7 @@ describe('races', () => {
   );
 
   test('the host stops while a step waits, and while its task is queued', async () => {
-    const world = await modelWorld();
+    const world = await withTicks(() => modelWorld());
     cleanups.push(world.close);
     const offered: number[] = [];
     world.around((context, step) => {
@@ -799,13 +799,29 @@ describe('races', () => {
     const before = await modelWorker(world, own);
     await claim.entered;
     await taskIn(world, run, 'queued');
-    const restarted = world.restart();
+    const restarted = again(world);
     claim.release();
     before.worker[Symbol.dispose]();
     await restarted;
     expect(await stepOf(world, run)).toMatchObject({ status: 'running' });
 
+    // The host leased the task to a Worker that left without it. The next start can't tell that from
+    // a Worker that holds the call, so it offers the task to nobody until the lease, of 30 seconds,
+    // has run out: the call could be paid for twice otherwise. The Worker is back long before.
+    const { leaseDeadline } = await taskIn(world, run, 'leased');
     const after = await connected(world, own);
+    const realNow = Date.now.bind(Date);
+    const now = spyOn(Date, 'now').mockImplementation(() => leaseDeadline! - 1);
+    cleanups.push(() => now.mockRestore());
+    world.tick(5_000);
+    world.tick(60_000);
+    await quietFor(100);
+    expect([before.calls, after.calls]).toEqual([[], []]);
+    expect(await tasksOf(world, run)).toMatchObject([{ state: 'leased' }]);
+    expect(await world.host().bureau.tasks.get(run)).toMatchObject({ status: 'working' });
+
+    now.mockImplementation(() => realNow() + PAST_A_LEASE);
+    world.tick(5_000);
     expect(await world.ending(run)).toEqual({ status: 'completed', content: 'Four.' });
     expect(before.calls.length + after.calls.length).toBe(1);
     // The run was granted none of its own tools, at its start and each time it was recovered.
@@ -1073,24 +1089,29 @@ describe('two hosts on one storage, with the Worker at A and the run at B', () =
     return own;
   }
 
-  /** What each host does by itself: A offers waiting tasks again, and B looks at its steps. */
+  /**
+   * What each host does by itself: A offers waiting tasks again, and B looks at its steps, and in
+   * storage for an answer another host accepted.
+   */
   function look(): void {
     a.tick(60_000);
     b.tick(10_000);
+    b.tick(5_000);
   }
 
-  /** How a run at B ends, while both hosts go on looking. */
-  async function endingAtB(run: string) {
+  /** How a run ends at `world`, while the hosts go on looking. */
+  async function endingAt(world: ModelWorld, run: string, looks: () => void) {
     await waitUntil(
       async () => {
-        look();
-        const task = await b.host().bureau.tasks.get(run);
+        looks();
+        const task = await world.host().bureau.tasks.get(run);
         return ['completed', 'failed', 'canceled'].includes(task!.status);
       },
-      { message: 'the run at B to end' },
+      { message: 'the run to end' },
     );
-    return b.ending(run);
+    return world.ending(run);
   }
+  const endingAtB = (run: string) => endingAt(b, run, look);
 
   const weftAtA = async (method: string, own: Peer) => {
     const response = await fetch(new URL('/jsonrpc', a.host().url), {
@@ -1275,17 +1296,19 @@ describe('two hosts on one storage, with the Worker at A and the run at B', () =
     const { answer, calls, run } = await heldAtA();
     await b.host().close();
     answer.release();
-    expect(await a.ending(run)).toEqual({ status: 'completed', content: 'the late answer' });
+    // A looks for runs that no host holds any more.
+    const ending = await endingAt(a, run, () => a.tick(5_000));
+    expect(ending).toEqual({ status: 'completed', content: 'the late answer' });
     expect(calls).toHaveLength(1);
-    await b.restart();
+    await again(b);
   });
 
   test('A stops during the call, and the Worker answers once it is back', async () => {
     const { answer, calls, worker, run } = await heldAtA();
-    await a.restart();
+    await again(a);
     await back(worker);
     answer.release();
-    expect(await b.ending(run)).toEqual({ status: 'completed', content: 'the late answer' });
+    expect(await endingAtB(run)).toEqual({ status: 'completed', content: 'the late answer' });
     expect(calls).toHaveLength(1);
   });
 });
