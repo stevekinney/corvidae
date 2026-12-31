@@ -245,6 +245,14 @@
         </Tooltip>
       </ButtonGroup>
     </div>
+    <div data-testid="joined-tooltip-icon">
+      <ButtonGroup label="Secret">
+        <Input id="type-joined-tooltip-icon" aria-label="Secret" value="secret" />
+        <Tooltip text="Copies the secret">
+          <Button variant="secondary" iconOnly label="Copy">C</Button>
+        </Tooltip>
+      </ButtonGroup>
+    </div>
     <div data-testid="joined-number">
       <ButtonGroup label="Count">
         <NumberInput id="type-joined-number" aria-label="Count" value={3} />

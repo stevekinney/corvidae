@@ -542,6 +542,13 @@ for (const touch of [false, true]) {
         expect(button.y).toBe(field.y);
       });
 
+      test(`an icon-only button in a Tooltip is as tall as the field, ${at}`, async ({ page }) => {
+        await openJoined(page);
+        const { field, button } = await pair(page, 'joined-tooltip-icon');
+        expect(button.height).toBe(field.height);
+        expect(button.y).toBe(field.y);
+      });
+
       test(`a button keeps off what a NumberInput draws around itself, ${at}`, async ({ page }) => {
         await openJoined(page);
         for (const testId of ['joined-number', 'joined-hidden']) {
