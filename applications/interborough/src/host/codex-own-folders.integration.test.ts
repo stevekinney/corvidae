@@ -52,42 +52,58 @@ async function makeFolders({ root, home }: Home) {
   return { ...folders, ...outside };
 }
 
+/** The reviews a person has answered, so that none is taken for a new question. */
+const answered = new Set<string>();
+
+/**
+ * Whether a person is asked during a turn of `chat` that `begin` starts, and whether the turn then
+ * ended with the change or the command accepted. A person approves what is asked.
+ */
+async function askedDuring(
+  home: Home,
+  chat: string,
+  begin: () => Promise<string>,
+  remember = false,
+): Promise<boolean> {
+  let over = false;
+  const turn = begin().finally(() => {
+    over = true;
+  });
+  const pending = async () => {
+    const { result } = await home.operation<{ reviews: { id: string; sessionId?: string }[] }>(
+      'member',
+      'bureau.reviews.list',
+    );
+    return result?.reviews.find(({ id, sessionId }) => sessionId === chat && !answered.has(id));
+  };
+  let review: Awaited<ReturnType<typeof pending>>;
+  await waitUntil(async () => (review = await pending()) !== undefined || over, {
+    message: `the turn of ${chat} to ask or to end`,
+  });
+  if (review !== undefined) {
+    answered.add(review.id);
+    const resolved = await home.operation('member', 'bureau.reviews.resolve', {
+      id: review.id,
+      decision: 'approve',
+      ...(remember ? { remember } : {}),
+    });
+    if (resolved.error !== undefined) throw new Error(JSON.stringify(resolved.error));
+  }
+  const text = await turn;
+  if (!text.replaceAll('\\', '').includes('{"decision":"accept"}'))
+    throw new Error(`The turn of ${chat} was not accepted: ${text}`);
+  return review !== undefined;
+}
+
 /** Sends `prompt` twice in one chat, and says for each whether a person was asked. */
 async function askedTwice(home: Home, agent: string, prompt: string, remember: boolean) {
   const chat = `${agent}-${prompt}`;
-  const asked: boolean[] = [];
-  let earlier: string | undefined;
-  for (let turn = 0; turn < 2; turn += 1) {
-    let over = false;
-    const answer = home.send('member', agent, chat, prompt).finally(() => {
-      over = true;
-    });
-    const pending = async () => {
-      const { result } = await home.operation<{ reviews: { id: string; sessionId?: string }[] }>(
-        'member',
-        'bureau.reviews.list',
-      );
-      return result?.reviews.find(({ id, sessionId }) => sessionId === chat && id !== earlier);
-    };
-    let review: Awaited<ReturnType<typeof pending>>;
-    await waitUntil(async () => (review = await pending()) !== undefined || over, {
-      message: `the turn of ${chat} to ask or to end`,
-    });
-    asked.push(review !== undefined);
-    if (review !== undefined) {
-      earlier = review.id;
-      const resolved = await home.operation('member', 'bureau.reviews.resolve', {
-        id: review.id,
-        decision: 'approve',
-        ...(remember ? { remember } : {}),
-      });
-      if (resolved.error !== undefined) throw new Error(JSON.stringify(resolved.error));
-    }
-    const { text } = await answer;
-    if (!text.includes(String.raw`{\"decision\":\"accept\"}`))
-      throw new Error(`The turn of ${chat} was not accepted: ${text}`);
-  }
-  return asked;
+  const begin = async () => {
+    const { text } = await home.send('member', agent, chat, prompt);
+    return text;
+  };
+  const first = await askedDuring(home, chat, begin, remember);
+  return [first, await askedDuring(home, chat, begin, remember)];
 }
 
 const recorded = await withEmptyHome(async () => {
@@ -140,10 +156,14 @@ const recorded = await withEmptyHome(async () => {
 
     // A key's run in the chat where a person allowed the command for the rest of it.
     const contextId = `${DIRECT_AGENT}-approve-command`;
-    const task = await bureau.tasks.start(DIRECT_AGENT, 'approve-command', { ...byKey, contextId });
-    const review = await home.pendingReview(contextId);
-    await home.approve(review);
-    await task.result();
+    const keyAsked = await askedDuring(home, contextId, async () => {
+      const task = await bureau.tasks.start(DIRECT_AGENT, 'approve-command', {
+        ...byKey,
+        contextId,
+      });
+      const { content } = await task.result();
+      return content;
+    });
 
     // A person answers the call of the tool, and then the change Codex makes inside it.
     const { call, answer } = await home.chat(DELEGATE_AGENT, 'delegated', 'approve-file');
@@ -163,7 +183,7 @@ const recorded = await withEmptyHome(async () => {
       folders,
       own,
       elsewhere,
-      keyAsked: review !== '',
+      keyAsked,
       delegated,
     };
   } finally {

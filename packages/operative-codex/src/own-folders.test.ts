@@ -1,4 +1,5 @@
 /** Which paths are in a folder of the host's own, with real folders and links. */
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -90,8 +91,9 @@ describe('holds', () => {
     const unknown = createOwnFolders(async () => {
       throw new Error('The list cannot be read.');
     });
-    await expect(unknown.holds(join(root, 'new.md'))).rejects.toThrow('cannot be read');
-    await expect(unknown.overlaps(root)).rejects.toThrow('cannot be read');
+    const unread = { message: 'The list cannot be read.' };
+    expect(await rejectionOf(unknown.holds(join(root, 'new.md')))).toMatchObject(unread);
+    expect(await rejectionOf(unknown.overlaps(root))).toMatchObject(unread);
   });
 });
 

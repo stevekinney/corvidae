@@ -565,9 +565,9 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
   codexFileAgent?: CodexFileAgentResolver;
   /**
    * Says whether a Codex agent that works in `directory` works in a folder this host keeps its own
-   * files in: one that is it, contains it or lies inside it. Only a person may save or start such
-   * an agent; anybody else is refused, and the refusal names the folder. A rejection counts as
-   * yes. Left out, a key may have an agent work in any folder.
+   * files in: one that is it, contains it or lies inside it. Only a signed-in person may save or
+   * try such an agent, and an API key may not start one; the refusal names the folder. A rejection
+   * counts as yes. Left out, a key may have an agent work in any folder.
    */
   overlapsOwnFolder?: OverlapsOwnFolder;
   /**

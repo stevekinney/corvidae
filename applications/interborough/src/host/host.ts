@@ -1995,7 +1995,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       },
       recoverableStartedApprovals,
       codexFileAgent: codex.resolveFileAgent,
-      overlapsOwnFolder: (directory) => codex.ownFolders.overlaps(directory),
+      overlapsOwnFolder: (folder) => codex.ownFolders.overlaps(folder),
       workerFileAgents: workerAgents.workerFileAgents,
       unsupportedTools: codex.unsupportedTools,
       savedToolApprovals: () => toolSources.savedToolApprovals(),

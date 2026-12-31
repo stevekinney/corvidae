@@ -65,7 +65,7 @@ async function world() {
   });
   harnesses.push(harness);
   const { bureau, directory } = harness;
-  const { rpc } = serveCallers(bureau, CALLERS);
+  const { rpc, post } = serveCallers(bureau, CALLERS);
   const files = async () => {
     const names = await readdir(directory);
     const agents = names.filter((name) => name.endsWith('.md')).toSorted();
@@ -77,6 +77,7 @@ async function world() {
     bureau,
     turns,
     files,
+    post,
     call: (who: Caller, method: string, params: object) => rpc(who, `bureau.${method}`, params),
     async saved(folder: string, id = 'writer') {
       const { hash } = await bureau.agents.create(id, definitionIn(folder));
@@ -236,6 +237,33 @@ describe('starting an agent that works in a folder of the host’s own', () => {
     expect(await made.bureau.contexts.list()).toEqual([]);
     const listed = await made.call('person', 'tasks.list', {});
     expect(listed.result).toMatchObject({ tasks: [] });
+  });
+
+  it('is refused to a key that calls over AG-UI, and works for a person who does', async () => {
+    const made = await world();
+    await made.saved(OWN);
+    for (const [who, turns] of [
+      ['key', 0],
+      ['person', 1],
+    ] as const) {
+      const response = await made.post(
+        who,
+        '/ag-ui/agents/writer/run',
+        {
+          threadId: `thread-${who}`,
+          runId: `run-${who}`,
+          messages: [{ id: `user-${who}`, role: 'user', content: 'Go.' }],
+          tools: [],
+          context: [],
+          state: {},
+          forwardedProps: {},
+        },
+        { accept: 'text/event-stream' },
+      );
+      const text = await response.text();
+      expect(text.includes(`\\"${OWN}\\"`)).toBe(who === 'key');
+      expect(made.turns).toHaveLength(turns);
+    }
   });
 
   it('is refused to an owner only a key can be', async () => {
