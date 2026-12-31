@@ -762,7 +762,8 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
 
   for (const state of ['served', 'hydrated'] as const) {
     test(`a long ${state} phone sheet keeps its title and Close in view`, async ({ page }) => {
-      await page.setViewportSize({ width: PHONE_WIDTH, height: 640 });
+      // Short enough that the rows overflow the sheet.
+      await page.setViewportSize({ width: PHONE_WIDTH, height: 360 });
       const served = await openForHydration(page, { scenario: 'long' });
       if (state === 'hydrated') await served.hydrate();
       await trigger(page, 'Rows').click();
@@ -771,6 +772,7 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
       await long.evaluate((element) => {
         element.scrollTop = element.scrollHeight;
       });
+      expect(await long.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
       const drawn = await box(long);
       for (const part of ['close', 'title']) {
         const own = long.locator(`.cinder-popover__sheet-${part}`);

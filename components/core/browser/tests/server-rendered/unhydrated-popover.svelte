@@ -143,7 +143,7 @@
     <button type="button">Inside kept</button>
   </Popover>
   <div style="block-size: 10rem"></div>
-  <button type="button" bind:this={elsewhere} onclick={() => (ignoring = true)}>Elsewhere</button>
+  <button type="button" bind:this={elsewhere}>Elsewhere</button>
   <Popover
     bind:open={ignoring}
     label="Ignoring"
