@@ -422,6 +422,7 @@
     <Input
       id={GRANTEE_FIELD}
       label={words.share.dialog.label}
+      autofocus
       required
       error={attempted && grantee.trim() === '' ? words.share.dialog.empty : ''}
       bind:value={grantee}
@@ -457,6 +458,7 @@
     <Textarea
       id={REASON_FIELD}
       label={words.quarantine.dialog.reasonLabel}
+      autofocus
       required
       error={attempted && reason.trim() === '' ? words.quarantine.dialog.empty : ''}
       rows={3}

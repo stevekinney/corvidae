@@ -4,7 +4,7 @@
 
 `ToolPicker` is a dialog for choosing tools and skills from a list grouped by source. Each row carries the human name, the identifier once in monospace, a one-line description and two trailing facts: a short word such as how risky the tool is (`meta`) and the level it starts at (`detail`). The level is read-only here; changing it happens wherever the chosen tools are listed once they are added. A skill follows the tools it uses, so it is listed with no checkbox (`selectable: false`) and says so in the trailing column.
 
-The title's line carries a counter ("3 of 9 tools chosen"), a search field sits under it, and the list scrolls inside the dialog under sticky group headers ("Built in, 6", "GitHub, 3, none chosen", "Skills, 2, they follow the tools they use"). The picker edits a copy: Done writes the choices back to `selected` and calls `onDone`; Cancel, Escape and a click outside leave `selected` alone.
+The title's line carries a counter ("3 of 9 tools chosen"), a search field sits under it, and the list scrolls inside the dialog under sticky group headers ("Built in 6 tools", "GitHub 3 tools, none chosen", "Skills they follow the tools they use"). The picker edits a copy: Done writes the choices back to `selected` and calls `onDone`; Cancel, Escape and a click outside leave `selected` alone.
 
 The headings follow Cinder’s [group label pattern](../../../../core/documentation/interface-guide.md#group-labels).
 

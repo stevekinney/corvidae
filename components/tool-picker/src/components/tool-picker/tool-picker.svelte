@@ -136,10 +136,11 @@
   function groupSummary(section: (typeof visibleSections)[number]): string {
     const count = searching ? section.items.length : section.total;
     if (longList) return counted(count);
-    const parts = [counted(count)];
     const selectable = section.items.some(isSelectable);
-    if (!selectable && section.note) parts.push(section.note);
-    else if (selectable && chosenTotal > 0 && chosenCount(section, chosen) === 0) {
+    // The counter leaves out what cannot be chosen, so its group says why instead of counting it.
+    if (!selectable && section.note) return section.note;
+    const parts = [counted(count)];
+    if (selectable && chosenTotal > 0 && chosenCount(section, chosen) === 0) {
       parts.push(noneChosenLabel);
     }
     return parts.join(', ');

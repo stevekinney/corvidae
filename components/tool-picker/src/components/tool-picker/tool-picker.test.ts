@@ -220,7 +220,7 @@ describe('ToolPicker', () => {
     expect(headings()).toEqual([
       'Built in 6 tools',
       'GitHub 3 tools, none chosen',
-      'Skills 2 tools, they follow the tools they use',
+      'Skills they follow the tools they use',
     ]);
   });
 
@@ -229,7 +229,7 @@ describe('ToolPicker', () => {
     expect(headings()).toEqual([
       'Built in 6 tools',
       'GitHub 3 tools',
-      'Skills 2 tools, they follow the tools they use',
+      'Skills they follow the tools they use',
     ]);
     expect(counter()).toBe('0 of 9 tools chosen');
   });

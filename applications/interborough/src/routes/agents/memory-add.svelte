@@ -215,6 +215,7 @@
     <Textarea
       id="ib-memory-add"
       label={words.dialog.label(agentName)}
+      autofocus
       required
       error={missing ? words.dialog.empty(agentName) : ''}
       rows={6}

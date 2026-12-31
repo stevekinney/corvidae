@@ -135,12 +135,12 @@ test('a ToolPicker starts its title and its rows, and ends its search field, on 
     const lastButton = [...panel.querySelectorAll('.cinder-modal__footer button')].at(-1)!;
     return {
       title: rectangle('.cinder-modal__title').left - edge.left,
-      row: rectangle('.cinder-tool-picker__control').left - edge.left,
+      row: rectangle('.cinder-tool-picker__control input').left - edge.left,
       search: edge.right - rectangle('.cinder-tool-picker__search > *').right,
       button: edge.right - lastButton.getBoundingClientRect().right,
     };
   });
   for (const measured of [inset.title, inset.row, inset.search]) {
-    expect(Math.abs(measured - inset.button)).toBeLessThanOrEqual(1);
+    expect(Math.abs(measured - inset.button)).toBeLessThanOrEqual(0.5);
   }
 });

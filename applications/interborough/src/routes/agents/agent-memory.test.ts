@@ -1814,6 +1814,8 @@ describe('adding a memory', () => {
     );
 
     expect(textOf(dialog)).toContain(MEMORY_COPY.add.dialog.description(AGENT_NAME));
+    // The dialog was opened to type in, so it opens with the field focused.
+    expect(field.autofocus).toBe(true);
     expect(field.required).toBe(true);
     // The field says what is missing, so the browser's own bubble must not stop the submit first.
     expect(submit.form?.noValidate).toBe(true);
@@ -2354,6 +2356,7 @@ describe('sharing a memory', () => {
       const button = within(dialog).getByRole<HTMLButtonElement>('button', {
         name: MEMORY_COPY.govern.share.dialog[press],
       });
+      expect(field.autofocus).toBe(true);
       expect(field.required).toBe(true);
       expect(field.form?.noValidate).toBe(true);
       expect(button.disabled).toBe(false);
@@ -2579,6 +2582,7 @@ describe('quarantining a memory', () => {
     const confirm = within(dialog).getByRole<HTMLButtonElement>('button', {
       name: MEMORY_COPY.govern.quarantine.dialog.confirm,
     });
+    expect(field.autofocus).toBe(true);
     expect(field.required).toBe(true);
     expect(field.form?.noValidate).toBe(true);
     expect(confirm.disabled).toBe(false);

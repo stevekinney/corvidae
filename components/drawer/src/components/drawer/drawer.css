@@ -428,6 +428,12 @@
     margin-inline-end: 0;
   }
 
+  /* On a non-modal drawer the group's edge shows, so it stays on the body's edge and its room is the
+   * same at both sides. */
+  .cinder-drawer[data-cinder-modal='false'] .cinder-drawer__body > .cinder-grouped-list {
+    margin-inline-start: 0;
+  }
+
   .cinder-drawer__body[data-cinder-fit-content] {
     flex: 0 1 auto;
   }
