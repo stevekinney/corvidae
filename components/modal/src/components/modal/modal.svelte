@@ -312,6 +312,18 @@
    * unset: the browser counts the keys left to it, and in time closes the dialog.
    */
   let searchesKeepWords = false;
+  /** The search input the last Escape was left to, until the browser's answer is read. */
+  let offeredSearch: HTMLInputElement | null = null;
+
+  /**
+   * Read at the first event after the key. Chromium and Firefox empty the input and report it
+   * before any other, so one still holding its words then was never emptied. A timer would not do:
+   * Chromium runs one after keys typed in the next 30ms.
+   */
+  function readSearchAnswer(): void {
+    if (offeredSearch) searchesKeepWords ||= offeredSearch.value !== '';
+    offeredSearch = null;
+  }
 
   function browserUsesEscape(target: EventTarget | null): boolean {
     const layers = dialogElement?.querySelectorAll(
@@ -322,8 +334,7 @@
     if (target instanceof HTMLInputElement) {
       if (searchesKeepWords || target.type !== 'search' || target.value === '') return false;
       if (target.readOnly) return false;
-      // The browser has emptied it by the next task, or it never will.
-      setTimeout(() => (searchesKeepWords ||= target.value !== ''));
+      offeredSearch = target;
       return true;
     }
     const select = target.closest('select');
@@ -333,6 +344,8 @@
   }
 
   function handleKeydown(event: KeyboardEvent) {
+    // A held key repeats with no release between.
+    readSearchAnswer();
     if (dismissOnEscape || event.key !== 'Escape' || event.isComposing) return;
     // A key something inside has canceled asks the browser for nothing.
     if (event.defaultPrevented) return;
@@ -374,6 +387,8 @@
     onclick={handleBackdropClick}
     oncancel={handleNativeCancel}
     onkeydown={handleKeydown}
+    onkeyup={readSearchAnswer}
+    oninput={readSearchAnswer}
   >
     {#if dialogState.renderPanel}
       <!--

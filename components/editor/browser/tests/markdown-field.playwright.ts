@@ -949,19 +949,17 @@ test('a page that adds a final newline to each report keeps the caret', async ({
   componentPage,
 }) => {
   const page = await openLoading(componentPage);
-  await surface(page, 'newlined').focus();
-  // A first edit before the caret is moved: Home as the first key after focus has sometimes left
-  // the caret at the end.
-  await page.keyboard.type('x');
-  await expect.poll(() => loaded(page, 'newlined', 'value')).toMatch(/x.*\n$/);
+  await surface(page, 'newlined').getByText('word').click();
+  // ProseMirror writes its own caret back 20ms after the surface takes focus, which would undo a
+  // Home pressed before then.
   await page.waitForTimeout(SETTLED_MILLISECONDS);
   // At the start, where a caret sent to the end would show.
   await page.keyboard.press('Home');
   await page.keyboard.type('a');
-  await expect.poll(() => loaded(page, 'newlined', 'value')).toMatch(/^a.*\n$/);
+  await expect.poll(() => loaded(page, 'newlined', 'value')).toBe('aword\n');
   await page.waitForTimeout(SETTLED_MILLISECONDS);
   await page.keyboard.type('b');
-  await expect.poll(() => loaded(page, 'newlined', 'value')).toMatch(/^ab.*\n$/);
+  await expect.poll(() => loaded(page, 'newlined', 'value')).toBe('abword\n');
 });
 
 for (const [opener, name] of [
@@ -1021,9 +1019,12 @@ const PRESSED_AGAIN: readonly (readonly [
         `a letter and Escape, three times, in ${field}`,
         async (dialog: Locator) => {
           const search = dialog.getByRole('searchbox', { name: field });
+          const webkit = search.page().context().browser()?.browserType().name() === 'webkit';
           for (let time = 0; time < 3; time += 1) {
             await search.pressSequentially('a');
             await search.press('Escape');
+            // WebKit clears no search input; the others clear it every time.
+            if (!webkit) await expect(search).toHaveValue('');
           }
         },
       ] as const,
