@@ -2,16 +2,14 @@
  * Hydrates the server render of `unhydrated-popover.svelte` in place, when the spec asks: it calls
  * `hydratePopovers()` after a person has already acted on the page, or in the same task.
  */
-import { hydrate } from 'svelte';
+import { hydrate, type ComponentProps } from 'svelte';
 
 import Popovers from './unhydrated-popover.svelte';
 
 declare global {
   interface Window {
     /** `scenario` is the one the server rendered; see the fixture. */
-    hydratePopovers?: (
-      scenario?: 'pair' | 'anchored' | 'glyph' | 'long' | 'options' | 'modal' | 'deferred',
-    ) => void;
+    hydratePopovers?: (scenario?: ComponentProps<typeof Popovers>['scenario']) => void;
   }
 }
 

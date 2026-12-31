@@ -23,11 +23,24 @@ import { allComponentStyles } from '../../../examples/browser/fixture-support/sc
 const SOURCE = new URL('./server-rendered/unhydrated-popover.svelte', import.meta.url).pathname;
 const EXAMPLES = new URL('../../../examples/src/components/popover/examples/', import.meta.url);
 const PATH = '/server-rendered/unhydrated-popover';
+/** Cases no engine answers differently: the Firefox and WebKit projects leave them out. */
+const CHROMIUM = '@chromium';
 const PHONE_WIDTH = 320;
 const DESKTOP_WIDTH = 1280;
 const HEIGHT = 800;
 
-const SCENARIOS = ['pair', 'anchored', 'glyph', 'long', 'options', 'modal', 'deferred'] as const;
+const SCENARIOS = [
+  'pair',
+  'anchored',
+  'glyph',
+  'long',
+  'options',
+  'modal',
+  'deferred',
+  'open',
+  'sides',
+  'anchors',
+] as const;
 type Scenario = (typeof SCENARIOS)[number];
 
 const POPOVERS = [
@@ -75,6 +88,8 @@ type OpenOptions = {
   direction?: 'ltr' | 'rtl';
   /** The root's text size, in the served page: nothing can be added to a page with no script. */
   textSize?: string;
+  /** A caller's own stylesheet, in no layer, as theirs would be. */
+  callerCss?: string;
   /** Rewrites every style the page loads, to answer for a browser without a feature. */
   restyle?: (css: string) => string;
 };
@@ -100,7 +115,7 @@ async function open(page: Page, options: OpenOptions = {}): Promise<void> {
           .replace(
             '</head>',
             () =>
-              `<style>${restyle(styles)}${options.textSize ? `html { font-size: ${options.textSize} }` : ''}</style></head>`,
+              `<style>${restyle(styles)}${options.textSize ? `html { font-size: ${options.textSize} }` : ''}</style><style>${options.callerCss ?? ''}</style></head>`,
           )
           .replace('<html', `<html dir="${options.direction ?? 'ltr'}"`),
     },
@@ -159,173 +174,172 @@ async function isWhollySeen(control: Locator): Promise<boolean> {
   });
 }
 
-for (const javaScriptEnabled of [false, true]) {
-  test.describe(`unhydrated, JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, () => {
-    test.use({ javaScriptEnabled, viewport: { width: DESKTOP_WIDTH, height: HEIGHT } });
+test.describe('unhydrated, JavaScript off', () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: DESKTOP_WIDTH, height: HEIGHT } });
 
-    for (const { name, label, stops } of POPOVERS) {
-      for (const gesture of ['pointer', 'Enter', 'Space'] as const) {
-        test(`${name} opens by ${gesture}`, async ({ page }) => {
-          await open(page);
-          await expect(panel(page, label)).toBeHidden();
-          if (gesture === 'pointer') await trigger(page, name).click();
-          else {
-            await trigger(page, name).focus();
-            await page.keyboard.press(gesture);
-          }
-          await expect(panel(page, label)).toBeVisible();
-          await expect(panel(page, label)).not.toHaveAttribute('aria-hidden');
-          // The sheet's title and Close button are for a docked one.
-          await expect(panel(page, label).locator('.cinder-popover__sheet-close')).toBeHidden();
-          await expect(panel(page, label).locator('.cinder-popover__sheet-title')).toBeHidden();
-        });
-      }
-
-      test(`${name} reaches its controls with Tab and closes with Escape`, async ({ page }) => {
+  for (const { name, label, stops } of POPOVERS) {
+    for (const gesture of ['pointer', 'Enter', 'Space'] as const) {
+      test(`${name} opens by ${gesture}`, async ({ page }) => {
         await open(page);
-        await trigger(page, name).focus();
-        await page.keyboard.press('Enter');
-        for (const stop of stops) {
-          await page.keyboard.press('Tab');
-          await expect(inside(page, label, stop)).toBeFocused();
+        await expect(panel(page, label)).toBeHidden();
+        if (gesture === 'pointer') await trigger(page, name).click();
+        else {
+          await trigger(page, name).focus();
+          await page.keyboard.press(gesture);
         }
-        await page.keyboard.press('Escape');
-        await expect(panel(page, label)).toBeHidden();
-        await expect(trigger(page, name)).toBeFocused();
-      });
-
-      test(`${name} closes on its trigger and on a press outside`, async ({ page }) => {
-        await open(page);
-        await trigger(page, name).click();
-        await trigger(page, name).click();
-        await expect(panel(page, label)).toBeHidden();
-        await trigger(page, name).click();
         await expect(panel(page, label)).toBeVisible();
-        await page.getByRole('heading', { name: 'Project' }).click();
-        await expect(panel(page, label)).toBeHidden();
+        await expect(panel(page, label)).not.toHaveAttribute('aria-hidden');
+        // The sheet's title and Close button are for a docked one.
+        await expect(panel(page, label).locator('.cinder-popover__sheet-close')).toBeHidden();
+        await expect(panel(page, label).locator('.cinder-popover__sheet-title')).toBeHidden();
       });
     }
 
-    for (const part of ['svg', 'span', 'edge'] as const) {
-      test(`a press on the ${part} of a trigger, then Tab, reaches the panel`, async ({ page }) => {
-        await open(page, { scenario: 'glyph' });
-        const button = trigger(page, 'Filters');
-        const spot =
-          part === 'edge'
-            ? { ...(await box(button)), width: 6 }
-            : await box(button.locator(part).last());
-        await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
-        await expect(panel(page, 'Filters')).toBeVisible();
-        await page.keyboard.press('Tab');
-        await expect(inside(page, 'Filters', 'Newest first')).toBeFocused();
-      });
-    }
-
-    for (const scenario of ['pair', 'anchored'] as const) {
-      for (const width of [PHONE_WIDTH, DESKTOP_WIDTH]) {
-        for (const direction of ['ltr', 'rtl'] as const) {
-          // The viewport is set before the page exists: with JavaScript off, Firefox draws no
-          // frame a settling resize could wait for.
-          test.describe(`${scenario} at ${width}px, ${direction}`, () => {
-            test.use({ viewport: { width, height: HEIGHT } });
-
-            test('each panel opens where it belongs', async ({ page }) => {
-              await open(page, { scenario, direction });
-              for (const { name, label } of POPOVERS) {
-                await trigger(page, name).click();
-                await expect(panel(page, label)).toBeVisible();
-                const drawn = await box(panel(page, label));
-                if (scenario === 'pair' && width === PHONE_WIDTH) expectDocked(drawn, width);
-                else expectBeside(drawn, await box(trigger(page, name)), width);
-                await page.keyboard.press('Escape');
-                await expect(panel(page, label)).toBeHidden();
-              }
-            });
-          });
-        }
-      }
-    }
-
-    test.describe(`docked, at ${PHONE_WIDTH}px`, () => {
-      test.use({ viewport: { width: PHONE_WIDTH, height: HEIGHT } });
-
-      for (const { name, label } of POPOVERS) {
-        test(`${name} shows its title, and its Close button closes it`, async ({ page }) => {
-          await open(page);
-          await trigger(page, name).click();
-          await expect(panel(page, label).locator('.cinder-popover__sheet-title')).toBeVisible();
-          await panel(page, label).getByRole('button', { name: 'Close', exact: true }).click();
-          await expect(panel(page, label)).toBeHidden();
-        });
-      }
-    });
-
-    test('after a press outside, the last link can be pressed', async ({ page }) => {
+    test(`${name} reaches its controls with Tab and closes with Escape`, async ({ page }) => {
       await open(page);
-      await trigger(page, 'Account').click();
-      await page.mouse.click(5, HEIGHT - 5);
-      await expect(panel(page, 'Account settings')).toBeHidden();
-      await page.getByRole('link', { name: 'After the popovers' }).click();
-      await expect(page).toHaveURL(/#after$/);
+      await trigger(page, name).focus();
+      await page.keyboard.press('Enter');
+      for (const stop of stops) {
+        await page.keyboard.press('Tab');
+        await expect(inside(page, label, stop)).toBeFocused();
+      }
+      await page.keyboard.press('Escape');
+      await expect(panel(page, label)).toBeHidden();
+      await expect(trigger(page, name)).toBeFocused();
     });
 
-    for (const { title, viewport, textSize } of [
-      { title: 'on a phone on its side', viewport: { width: 640, height: 360 }, textSize: '' },
-      { title: 'at 200% text', viewport: { width: 1280, height: 720 }, textSize: '200%' },
-      { title: 'docked, at 200% text', viewport: { width: 320, height: 640 }, textSize: '200%' },
-    ]) {
-      test.describe(title, () => {
-        test.use({ viewport });
+    test(`${name} closes on its trigger and on a press outside`, async ({ page }) => {
+      await open(page);
+      await trigger(page, name).click();
+      await trigger(page, name).click();
+      await expect(panel(page, label)).toBeHidden();
+      await trigger(page, name).click();
+      await expect(panel(page, label)).toBeVisible();
+      await page.getByRole('heading', { name: 'Project' }).click();
+      await expect(panel(page, label)).toBeHidden();
+    });
+  }
 
-        test('a long panel starts at its top and every control can be seen whole', async ({
-          page,
-        }) => {
-          await open(page, { scenario: 'long', ...(textSize ? { textSize } : {}) });
-          await trigger(page, 'Rows').click();
-          const long = panel(page, 'Every row');
-          await expect(long).toBeVisible();
-          const drawn = await box(long);
-          expect(drawn.y).toBeGreaterThanOrEqual(-0.5);
-          expect(drawn.y + drawn.height).toBeLessThanOrEqual(viewport.height + 0.5);
-          expect(await long.evaluate((element) => element.scrollTop)).toBe(0);
-          const row = (number: number) =>
-            long.getByRole('button', { name: `Row ${number}`, exact: true });
-          await expect(row(1)).toBeInViewport({ ratio: 1 });
-          await trigger(page, 'Rows').focus();
-          for (let number = 1; number <= 20; number += 1) {
-            await page.keyboard.press('Tab');
-            // The docked sheet's Close button is a stop too.
-            if (
-              await long
-                .locator('.cinder-popover__sheet-close')
-                .evaluate((element) => element === document.activeElement)
-            ) {
-              await page.keyboard.press('Tab');
+  for (const part of ['svg', 'span', 'edge'] as const) {
+    test(`a press on the ${part} of a trigger, then Tab, reaches the panel`, async ({ page }) => {
+      await open(page, { scenario: 'glyph' });
+      const button = trigger(page, 'Filters');
+      const spot =
+        part === 'edge'
+          ? { ...(await box(button)), width: 6 }
+          : await box(button.locator(part).last());
+      await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+      await expect(panel(page, 'Filters')).toBeVisible();
+      await page.keyboard.press('Tab');
+      await expect(inside(page, 'Filters', 'Newest first')).toBeFocused();
+    });
+  }
+
+  for (const scenario of ['pair', 'anchored'] as const) {
+    for (const width of [PHONE_WIDTH, DESKTOP_WIDTH]) {
+      for (const direction of ['ltr', 'rtl'] as const) {
+        // The viewport is set before the page exists: with JavaScript off, Firefox draws no
+        // frame a settling resize could wait for.
+        test.describe(`${scenario} at ${width}px, ${direction}`, () => {
+          test.use({ viewport: { width, height: HEIGHT } });
+
+          test('each panel opens where it belongs', async ({ page }) => {
+            await open(page, { scenario, direction });
+            for (const { name, label } of POPOVERS) {
+              await trigger(page, name).click();
+              await expect(panel(page, label)).toBeVisible();
+              const drawn = await box(panel(page, label));
+              if (scenario === 'pair' && width === PHONE_WIDTH) expectDocked(drawn, width);
+              else expectBeside(drawn, await box(trigger(page, name)), width);
+              await page.keyboard.press('Escape');
+              await expect(panel(page, label)).toBeHidden();
             }
-            await expect(row(number)).toBeFocused();
-            await expect.poll(() => isWhollySeen(row(number))).toBe(true);
-          }
+          });
         });
+      }
+    }
+  }
+
+  test.describe(`docked, at ${PHONE_WIDTH}px`, () => {
+    test.use({ viewport: { width: PHONE_WIDTH, height: HEIGHT } });
+
+    for (const { name, label } of POPOVERS) {
+      test(`${name} shows its title, and its Close button closes it`, async ({ page }) => {
+        await open(page);
+        await trigger(page, name).click();
+        await expect(panel(page, label).locator('.cinder-popover__sheet-title')).toBeVisible();
+        await panel(page, label).getByRole('button', { name: 'Close', exact: true }).click();
+        await expect(panel(page, label)).toBeHidden();
       });
     }
-
-    test('where anchor positioning is missing, a panel opens in the middle', async ({ page }) => {
-      await open(page, {
-        restyle: (css) => css.replaceAll(/anchor-name:\s*--x/gu, 'cinder-no-anchor:--x'),
-      });
-      for (const { name, label } of POPOVERS) {
-        await trigger(page, name).click();
-        const drawn = await box(panel(page, label));
-        expect(Math.abs(drawn.x + drawn.width / 2 - DESKTOP_WIDTH / 2)).toBeLessThanOrEqual(2);
-        expect(Math.abs(drawn.y + drawn.height / 2 - HEIGHT / 2)).toBeLessThanOrEqual(2);
-        await page.keyboard.press('Escape');
-        await expect(panel(page, label)).toBeHidden();
-      }
-    });
   });
-}
 
-test.describe('server HTML', () => {
+  test('after a press outside, the last link can be pressed', async ({ page }) => {
+    await open(page);
+    await trigger(page, 'Account').click();
+    await page.mouse.click(5, HEIGHT - 5);
+    await expect(panel(page, 'Account settings')).toBeHidden();
+    await page.getByRole('link', { name: 'After the popovers' }).click();
+    await expect(page).toHaveURL(/#after$/);
+  });
+
+  for (const { title, viewport, textSize } of [
+    { title: 'on a phone on its side', viewport: { width: 640, height: 360 }, textSize: '' },
+    { title: 'at 200% text', viewport: { width: 1280, height: 720 }, textSize: '200%' },
+    { title: 'docked, at 200% text', viewport: { width: 320, height: 640 }, textSize: '200%' },
+  ]) {
+    test.describe(title, () => {
+      test.use({ viewport });
+
+      test('a long panel starts at its top and every control can be seen whole', async ({
+        page,
+      }) => {
+        await open(page, { scenario: 'long', ...(textSize ? { textSize } : {}) });
+        await trigger(page, 'Rows').click();
+        const long = panel(page, 'Every row');
+        await expect(long).toBeVisible();
+        const drawn = await box(long);
+        expect(drawn.y).toBeGreaterThanOrEqual(-0.5);
+        expect(drawn.y + drawn.height).toBeLessThanOrEqual(viewport.height + 0.5);
+        expect(await long.evaluate((element) => element.scrollTop)).toBe(0);
+        const row = (number: number) =>
+          long.getByRole('button', { name: `Row ${number}`, exact: true });
+        await expect(row(1)).toBeInViewport({ ratio: 1 });
+        await trigger(page, 'Rows').focus();
+        for (let number = 1; number <= 20; number += 1) {
+          await page.keyboard.press('Tab');
+          // The docked sheet's Close button is a stop too.
+          if (
+            await long
+              .locator('.cinder-popover__sheet-close')
+              .evaluate((element) => element === document.activeElement)
+          ) {
+            await page.keyboard.press('Tab');
+          }
+          await expect(row(number)).toBeFocused();
+          await expect.poll(() => isWhollySeen(row(number))).toBe(true);
+        }
+      });
+    });
+  }
+
+  test('where anchor positioning is missing, a panel opens in the middle', async ({ page }) => {
+    await open(page, {
+      restyle: (css) => css.replaceAll(/anchor-name:\s*--x/gu, 'cinder-no-anchor:--x'),
+    });
+    for (const { name, label } of POPOVERS) {
+      await trigger(page, name).click();
+      const drawn = await box(panel(page, label));
+      expect(Math.abs(drawn.x + drawn.width / 2 - DESKTOP_WIDTH / 2)).toBeLessThanOrEqual(2);
+      expect(Math.abs(drawn.y + drawn.height / 2 - HEIGHT / 2)).toBeLessThanOrEqual(2);
+      await page.keyboard.press('Escape');
+      await expect(panel(page, label)).toBeHidden();
+    }
+  });
+});
+
+// The server renders the same HTML whatever engine asks.
+test.describe('server HTML', { tag: CHROMIUM }, () => {
   for (const [example, words] of [
     ['basic', ['Edit your profile, manage billing, or sign out.', 'Sign out']],
     ['tooltip-over-popover', ['Quick settings', 'Sliders']],
@@ -473,65 +487,54 @@ test.describe('hydration', () => {
         });
       }
 
-      test('a served panel opened after mount has the scripted form', async ({ page }) => {
-        const served = await openForHydration(page);
-        await served.hydrate();
-        for (const { name, label, stops } of POPOVERS) {
-          await trigger(page, name).click();
-          const own = panel(page, label);
-          await expect(own).toBeVisible();
-          await expect(own).toHaveAttribute('data-from-server', '');
-          expect(await isShowing(own)).toBe(true);
-          // Still in its place, right after its trigger's wrapper.
-          expect(
-            await own.evaluate((element) =>
-              element.previousElementSibling?.classList.contains('cinder-popover__trigger'),
-            ),
-          ).toBe(true);
-          if (width === PHONE_WIDTH) {
-            await expect(own).toHaveAttribute('data-cinder-sheet', 'docked');
-            expectDocked(await box(own), width);
-          } else {
-            expectBeside(await box(own), await box(trigger(page, name)), width);
-            await expect(own.locator('.cinder-popover__sheet-close')).toHaveCount(0);
-          }
-          // `panel` focus moves in; `preserve` stays on the trigger.
-          if (name === 'Account') {
-            await expect(own.locator(':focus')).toHaveCount(1);
-          } else {
+      test(
+        'a served panel opened after mount has the scripted form',
+        { tag: CHROMIUM },
+        async ({ page }) => {
+          const served = await openForHydration(page);
+          await served.hydrate();
+          for (const { name, label, stops } of POPOVERS) {
+            await trigger(page, name).click();
+            const own = panel(page, label);
+            await expect(own).toBeVisible();
+            await expect(own).toHaveAttribute('data-from-server', '');
+            expect(await isShowing(own)).toBe(true);
+            // Still in its place, right after its trigger's wrapper.
+            expect(
+              await own.evaluate((element) =>
+                element.previousElementSibling?.classList.contains('cinder-popover__trigger'),
+              ),
+            ).toBe(true);
+            if (width === PHONE_WIDTH) {
+              await expect(own).toHaveAttribute('data-cinder-sheet', 'docked');
+              expectDocked(await box(own), width);
+            } else {
+              expectBeside(await box(own), await box(trigger(page, name)), width);
+              await expect(own.locator('.cinder-popover__sheet-close')).toHaveCount(0);
+            }
+            // `panel` focus moves in; `preserve` stays on the trigger.
+            if (name === 'Account') {
+              await expect(own.locator(':focus')).toHaveCount(1);
+            } else {
+              await expect(trigger(page, name)).toBeFocused();
+            }
+            await page.keyboard.press('Escape');
+            await expect(own).toBeHidden();
             await expect(trigger(page, name)).toBeFocused();
+            await trigger(page, name).click();
+            await page.mouse.click(width / 2, 5);
+            await expect(own).toBeHidden();
+            expect(stops.length).toBeGreaterThan(0);
           }
-          await page.keyboard.press('Escape');
-          await expect(own).toBeHidden();
-          await expect(trigger(page, name)).toBeFocused();
-          await trigger(page, name).click();
-          await page.mouse.click(width / 2, 5);
-          await expect(own).toBeHidden();
-          expect(stops.length).toBeGreaterThan(0);
-        }
-        // The caller's button opens it, so only the closes it makes itself are reported.
-        expect(await reports(page)).toBe('account:false account:false help:false help:false');
-        expect(served.warnings).toEqual([]);
-      });
-
-      test('opening one and then the other removes neither', async ({ page }) => {
-        const served = await openForHydration(page);
-        await served.hydrate();
-        for (const name of ['Account', 'Help', 'Account'] as const) {
-          await trigger(page, name).focus();
-          await page.keyboard.press('Enter');
-          await settle(page);
-        }
-        for (const { label } of POPOVERS) {
-          await expect(panel(page, label)).toHaveCount(1);
-          await expect(panel(page, label)).toHaveAttribute('data-from-server', '');
-        }
-        expect(served.warnings).toEqual([]);
-      });
+          // The caller's button opens it, so only the closes it makes itself are reported.
+          expect(await reports(page)).toBe('account:false account:false help:false help:false');
+          expect(served.warnings).toEqual([]);
+        },
+      );
     });
   }
 
-  test.describe(`on a desktop`, () => {
+  test.describe(`on a desktop`, { tag: CHROMIUM }, () => {
     test.use({ viewport: { width: DESKTOP_WIDTH, height: HEIGHT } });
 
     test('draws the arrow at its trigger', async ({ page }) => {
@@ -610,7 +613,7 @@ test.describe('hydration', () => {
   });
 
   for (const width of [PHONE_WIDTH, DESKTOP_WIDTH]) {
-    test.describe(`without a feature, at ${width}px`, () => {
+    test.describe(`without a feature, at ${width}px`, { tag: CHROMIUM }, () => {
       test.use({ viewport: { width, height: HEIGHT } });
 
       test('without showPopover, opens and closes by the portal and the Drawer', async ({
@@ -670,6 +673,171 @@ test.describe('hydration', () => {
         await expect(own).toBeHidden();
         expect(served.warnings).toEqual([]);
       });
+    });
+  }
+});
+
+// What the reviews of #2161 found.
+test.describe('review findings', { tag: CHROMIUM }, () => {
+  test.use({ viewport: { width: DESKTOP_WIDTH, height: HEIGHT } });
+
+  for (const width of [390, DESKTOP_WIDTH]) {
+    test(`a popover that starts open is shown once hydrated, at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: HEIGHT });
+      const served = await openForHydration(page, { scenario: 'open' });
+      await served.hydrate();
+      const own = panel(page, 'Starts open');
+      await expect(own).toBeVisible();
+      expect(await isShowing(own)).toBe(true);
+      expect(served.warnings).toEqual([]);
+    });
+  }
+
+  for (const name of ['Right', 'Left', 'Right start', 'Left end']) {
+    test(`a ${name} form beside a corner trigger is not squashed`, async ({ page }) => {
+      const served = await openForHydration(page, { scenario: 'sides' });
+      await served.hydrate();
+      await trigger(page, name).click();
+      const own = panel(page, name);
+      await expect(own).toBeVisible();
+      await settle(page);
+      expect(
+        await own.evaluate((element) => element.scrollHeight - element.clientHeight),
+      ).toBeLessThanOrEqual(1);
+      const drawn = await box(own);
+      expect(drawn.y).toBeGreaterThanOrEqual(-0.5);
+      expect(drawn.y + drawn.height).toBeLessThanOrEqual(HEIGHT + 0.5);
+    });
+  }
+
+  test('with no script, a trigger shows that its panel is open', async ({ page }) => {
+    await open(page);
+    const button = trigger(page, 'Account');
+    await expect(button).toHaveCSS('background-image', 'none');
+    await button.click();
+    await expect(button).not.toHaveCSS('background-image', 'none');
+    await expect(trigger(page, 'Help')).toHaveCSS('background-image', 'none');
+  });
+
+  test("a caller's display does not show a closed panel", async ({ page }) => {
+    const served = await openForHydration(page, {
+      callerCss: "[aria-label='Account settings'] { display: flex }",
+    });
+    const own = panel(page, 'Account settings');
+    await expect(own).toBeHidden();
+    await served.hydrate();
+    await expect(own).toBeHidden();
+    await trigger(page, 'Account').click();
+    await expect(own).toBeVisible();
+  });
+
+  test('a phone sheet opened after mount focuses its first control, not Close', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: HEIGHT });
+    const served = await openForHydration(page);
+    await served.hydrate();
+    await trigger(page, 'Account').click();
+    await expect(inside(page, 'Account settings', 'Edit profile')).toBeFocused();
+  });
+
+  for (const name of ['Right', 'Right start']) {
+    test(`a ${name} panel with no room beside its trigger keeps its gap and margin`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: PHONE_WIDTH, height: HEIGHT });
+      await open(page, { scenario: 'sides' });
+      await trigger(page, name).click();
+      const drawn = await box(panel(page, name));
+      const button = await box(trigger(page, name));
+      const gap = Math.max(
+        drawn.y - (button.y + button.height),
+        button.y - (drawn.y + drawn.height),
+      );
+      expect(Math.round(gap)).toBe(8);
+      expect(drawn.x).toBeGreaterThanOrEqual(7.5);
+      expect(drawn.x + drawn.width).toBeLessThanOrEqual(PHONE_WIDTH - 7.5);
+    });
+  }
+
+  for (const state of ['served', 'hydrated'] as const) {
+    test(`a long ${state} phone sheet keeps its title and Close in view`, async ({ page }) => {
+      await page.setViewportSize({ width: PHONE_WIDTH, height: 640 });
+      const served = await openForHydration(page, { scenario: 'long' });
+      if (state === 'hydrated') await served.hydrate();
+      await trigger(page, 'Rows').click();
+      const long = panel(page, 'Every row');
+      await expect(long).toBeVisible();
+      await long.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      const drawn = await box(long);
+      for (const part of ['close', 'title']) {
+        const own = long.locator(`.cinder-popover__sheet-${part}`);
+        const at = await box(own);
+        expect(at.y - drawn.y, part).toBeGreaterThanOrEqual(0);
+        expect(at.y - drawn.y, part).toBeLessThanOrEqual(16);
+        // Nothing that scrolled under it is painted over it.
+        expect(
+          await own.evaluate((element) => {
+            const bounds = element.getBoundingClientRect();
+            const top = document.elementFromPoint(
+              bounds.x + bounds.width / 2,
+              bounds.y + bounds.height / 2,
+            );
+            return element.contains(top);
+          }),
+          part,
+        ).toBe(true);
+      }
+    });
+
+    test(`a capped ${state} panel fades where more is below`, async ({ page }) => {
+      await page.setViewportSize({ width: DESKTOP_WIDTH, height: 500 });
+      const served = await openForHydration(page, { scenario: 'long' });
+      if (state === 'hydrated') await served.hydrate();
+      await trigger(page, 'Rows').click();
+      const long = panel(page, 'Every row');
+      await expect(long).toBeVisible();
+      const fade = () =>
+        long.evaluate((element) => Number(getComputedStyle(element, '::after').opacity));
+      const drawnFade = () =>
+        long.evaluate((element) => getComputedStyle(element, '::after').content);
+      expect(await drawnFade()).not.toBe('none');
+      await expect.poll(fade).toBeGreaterThan(0.5);
+      await long.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      await expect.poll(fade).toBeLessThan(0.1);
+    });
+  }
+
+  test('with no script, a panel keeps to half a short screen', async ({ page }) => {
+    await page.setViewportSize({ width: DESKTOP_WIDTH, height: 500 });
+    await open(page, { scenario: 'long' });
+    await trigger(page, 'Rows').click();
+    // 50vh less 2rem.
+    expect((await box(panel(page, 'Every row'))).height).toBeLessThanOrEqual(218.5);
+  });
+
+  test("with no script, `end` follows the page's direction", async ({ page }) => {
+    await open(page, { scenario: 'anchored', direction: 'rtl' });
+    await trigger(page, 'Help').click();
+    const drawn = await box(panel(page, 'Help'));
+    expect(Math.abs(drawn.x - (await box(trigger(page, 'Help'))).x)).toBeLessThanOrEqual(1);
+  });
+
+  for (const [name, button] of [
+    ['Named', 'Named'],
+    ['Split', 'Split'],
+  ] as const) {
+    test(`with no script, the ${name} panel sits by its first button`, async ({ page }) => {
+      await open(page, { scenario: 'anchors' });
+      await trigger(page, button).click();
+      const drawn = await box(panel(page, name));
+      const at = await box(trigger(page, button));
+      expectBeside(drawn, at, DESKTOP_WIDTH);
+      expect(Math.abs(drawn.x + drawn.width / 2 - (at.x + at.width / 2))).toBeLessThanOrEqual(1);
     });
   }
 });

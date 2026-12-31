@@ -43,11 +43,13 @@ export default packageSuiteConfiguration({
     {
       name: 'firefox-popover',
       testMatch: '**/unhydrated-popover.playwright.ts',
+      grepInvert: /@chromium/u,
       use: { ...devices['Desktop Firefox'] },
     },
     {
       name: 'webkit-popover',
       testMatch: '**/unhydrated-popover.playwright.ts',
+      grepInvert: /@chromium/u,
       use: { ...devices['Desktop Safari'] },
     },
     {

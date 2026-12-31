@@ -9,15 +9,41 @@
   - `options`: one that Escape leaves open and one that ignores presses on another element.
   - `modal`: popovers inside a Modal, which only a script opens.
   - `deferred`: a `lazy` popover and one without a `trigger`, which the server leaves out.
+  - `open`: one that starts open.
+  - `sides`: forms beside triggers in the four corners of the screen.
+  - `anchors`: a trigger with an `anchor-name` of its own, and one holding two buttons.
 
   Every popover writes what it reports to `data-reports` on the body.
 -->
 <script lang="ts">
   import { Button, Modal, Popover } from '@lostgradient/cinder';
 
-  type Scenario = 'pair' | 'anchored' | 'glyph' | 'long' | 'options' | 'modal' | 'deferred';
+  type Scenario =
+    | 'pair'
+    | 'anchored'
+    | 'glyph'
+    | 'long'
+    | 'options'
+    | 'modal'
+    | 'deferred'
+    | 'open'
+    | 'sides'
+    | 'anchors';
 
   let { scenario = 'pair' }: { scenario?: Scenario } = $props();
+
+  const SIDES = [
+    { name: 'Right', placement: 'right', corner: 'top: 1rem; left: 1rem' },
+    { name: 'Left', placement: 'left', corner: 'top: 1rem; right: 1rem' },
+    { name: 'Right start', placement: 'right-start', corner: 'bottom: 1rem; left: 1rem' },
+    { name: 'Left end', placement: 'left-end', corner: 'bottom: 1rem; right: 1rem' },
+  ] as const;
+  const FIELDS = ['Name', 'Email', 'Team', 'Role', 'City'];
+
+  let sides = $state(SIDES.map(() => false));
+  let starting = $state(true);
+  let named = $state(false);
+  let split = $state(false);
 
   let account = $state(false);
   let help = $state(false);
@@ -135,6 +161,52 @@
     {@render pair('640px')}
     <div style="block-size: 12rem"></div>
   </Modal>
+{:else if scenario === 'open'}
+  <Popover bind:open={starting} label="Starts open">
+    {#snippet trigger(attributes)}
+      <Button {...attributes} label="Starting" onclick={() => (starting = !starting)} />
+    {/snippet}
+    <button type="button">Inside starting</button>
+  </Popover>
+{:else if scenario === 'sides'}
+  {#each SIDES as { name, placement, corner }, index (name)}
+    <div style="position: fixed; {corner}">
+      <Popover
+        bind:open={() => sides[index]!, (open) => (sides[index] = open)}
+        label={name}
+        {placement}
+        sheetBelow={false}
+      >
+        {#snippet trigger(attributes)}
+          <Button {...attributes} label={name} onclick={() => (sides[index] = !sides[index])} />
+        {/snippet}
+        {#each FIELDS as field (field)}
+          <label style="display: block; inline-size: 18rem">{field} <input /></label>
+        {/each}
+      </Popover>
+    </div>
+  {/each}
+{:else if scenario === 'anchors'}
+  <div style="display: grid; justify-content: center; gap: 12rem; padding-block-start: 4rem">
+    <Popover bind:open={named} label="Named">
+      {#snippet trigger(attributes)}
+        <Button
+          {...attributes}
+          label="Named"
+          style="anchor-name: --a-caller-s-own"
+          onclick={() => (named = !named)}
+        />
+      {/snippet}
+      <p style="margin: 0">Beside its button.</p>
+    </Popover>
+    <Popover bind:open={split} label="Split">
+      {#snippet trigger(attributes)}
+        <Button {...attributes} label="Split" onclick={() => (split = !split)} />
+        <Button label="More" />
+      {/snippet}
+      <p style="margin: 0">Beside the first button.</p>
+    </Popover>
+  </div>
 {:else}
   <Popover bind:open={lazy} lazy label="Deferred">
     {#snippet trigger(attributes)}
