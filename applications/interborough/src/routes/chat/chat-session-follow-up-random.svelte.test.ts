@@ -19,12 +19,7 @@ import { ChatSessionState } from './chat-session.svelte.ts';
 const THREAD = 'thread-1';
 let session: ChatSessionState | undefined;
 let restore: (() => void) | undefined;
-afterEach(() => {
-  session?.dispose();
-  session = undefined;
-  restore?.();
-  restore = undefined;
-});
+afterEach(reset);
 
 const REFUSAL = 'A start must add a user message as its last message';
 
@@ -1234,13 +1229,9 @@ describe('messages sent during a run, in random orders with faults', () => {
     expect(result.uncheckedAtRest).toBe(true);
   });
 
-  test('are never lost or drawn twice, say whether they were sent, and keep the thread’s order', async () => {
-    const failures: unknown[] = [];
-    for (let seed = 1; seed <= 500 && failures.length < 3; seed += 1) {
-      const wrong = wrongIn(await play(seed));
-      reset();
-      if (wrong !== undefined) failures.push({ seed, ...wrong });
-    }
-    expect(failures).toEqual([]);
-  });
+  for (let seed = 1; seed <= 500; seed += 1) {
+    test(`seed ${seed}: are never lost or drawn twice, say whether they were sent, and keep the thread’s order`, async () => {
+      expect(wrongIn(await play(seed))).toBeUndefined();
+    });
+  }
 });
