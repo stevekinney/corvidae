@@ -19,6 +19,7 @@ import type {
 import type { GovernedMemory } from '@lostgradient/memory';
 import type {
   AgentRunEventRegistry,
+  AgentSession,
   ChildApprovalGate,
   SessionStore,
   Store,
@@ -412,6 +413,15 @@ export interface BureauInternals {
    * it reads the session.
    */
   whenTaskRecorded(runId: string): Promise<void>;
+
+  /**
+   * COR-3683 — adds to the chat `session` the rows its settled run `runId` left in its transcript
+   * and never saved there, by row ID: the follow-ups the run took and its replies. It writes rows
+   * only, never how the run ended, and nothing when the chat has them all or the transcript is
+   * gone. It rejects when the transcript cannot be read. A start uses it where
+   * {@link BureauInternals.whenTaskRecorded} had no save of this process to wait for.
+   */
+  saveEndedRunRows(session: AgentSession, runId: string): Promise<void>;
 
   /**
    * COR-1481 — the task registry behind `bureau.tasks.*`: the durable record of
