@@ -428,12 +428,23 @@ export class AgentEditorState {
     const listed = canonicalModel(this.#writtenModel, catalog);
     this.#writtenModelOption = listed === '' ? this.#writtenModel : listed;
     this.#catalogHasModels = hasAvailableModel(catalog);
-    this.modelGroups = modelGroups(
+    const groups = modelGroups(
       catalog,
       context.hostProviders,
       context.restrictions ?? NO_RESTRICTIONS,
       keptModel(this.#writtenModel, catalog, context.hostProviders),
     );
+    // No catalog lists the model of a paired Worker, and nothing is wrong with it: it can be chosen
+    // again after another was.
+    this.modelGroups =
+      this.#writtenWorker === undefined
+        ? groups
+        : groups.map((group) => ({
+            ...group,
+            choices: group.choices.map((choice) =>
+              choice.value === this.#writtenModel ? { ...choice, unavailable: undefined } : choice,
+            ),
+          }));
     if (definition === null) {
       // A fresh agent must make an explicit model choice. A copied scripted agent keeps the
       // established fallback below, because its source already supplies the rest of a definition.
@@ -676,7 +687,6 @@ export class AgentEditorState {
    * focuses the field whose notice says so (row 43s).
    */
   get modelRefused(): boolean {
-    if (this.onWorker) return false;
     const unavailable = this.chosenModel?.unavailable;
     return unavailable !== undefined && REFUSED_MODEL_REASONS.has(unavailable);
   }

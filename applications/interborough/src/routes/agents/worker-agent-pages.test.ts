@@ -43,6 +43,7 @@ import { createQueryClient } from '~/src/lib/query.ts';
 import { landAt, typeInComposer } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { copySeedOf } from '~/src/routes/agent-editor/agent-copy.ts';
+import { chooseModel } from '~/src/routes/agent-editor/agent-editor-model-support.test-support.ts';
 import { AgentEditorState } from '~/src/routes/agent-editor/agent-editor-state.svelte.ts';
 import EditorPage from '~/src/routes/agent-editor/agent-editor-test-harness.test-harness.svelte';
 import { AgentAccessState } from './agent-access-state.svelte.ts';
@@ -236,8 +237,8 @@ describe('the editor', () => {
     await byHand();
     const view = open();
     await type(await view.findByRole('textbox', { name: /^Instructions/ }), 'Rest.');
-    // Nothing is missing from this host for it.
-    expect(view.queryByTestId('agent-model-notice')).toBeNull();
+    const notice = view.queryByTestId('agent-model-notice');
+    const model = view.getByTestId('agent-saved-model-value').textContent?.trim();
     await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
 
     await waitFor(() => expect(router.pathname).toBe('/agents/helper'));
@@ -245,6 +246,8 @@ describe('the editor', () => {
       state: 'ready',
       definition: { ...ON_WORKER, instructions: 'Rest.' },
     });
+    // Nothing is missing from this host for it.
+    expect([notice, model]).toEqual([null, 'GPT 5, Worker']);
   });
 
   test('saves a file written by hand as it is, which is what lets its Worker run it', async () => {
@@ -281,20 +284,28 @@ describe('the editor', () => {
     ]);
   });
 
-  test('leaves the Worker out with an ordinary model, and brings it back with the file’s', async () => {
+  // A saved agent's model changes on its Settings tab; a copy chooses one here.
+  test.each([
+    ['is copied with its Worker', []],
+    ['is copied without its Worker onto an ordinary model', ['Claude Opus 5']],
+    [
+      'is copied with its Worker once its own model is chosen again',
+      ['Claude Opus 5', 'GPT 5 OpenAI'],
+    ],
+  ])('an agent on a Worker %s', async (_name, choices) => {
+    connected = true;
     await byHand();
-    const [detail, catalog] = [await getAgentDefinition('helper'), await getAgentCatalog()];
-    const form = AgentEditorState.edit(detail, catalog);
-    form.model = ORDINARY;
-    const moved = form.toDefinition();
-    form.model = ON_WORKER.model;
-    expect(form.toDefinition()).toMatchObject(ON_WORKER);
-    expect(form.toTryDefinition()).toMatchObject(ON_WORKER);
+    landAt('/agents/new?from=helper');
+    const view = render(EditorPage, { props: {} } as never);
+    const model = await view.findByRole('combobox', { name: 'Model' });
+    for (const choice of choices) await chooseModel(model, choice);
+    await fireEvent.click(view.getByRole('button', { name: edit.createAction }));
 
-    await updateAgent('helper', detail.hash!, moved);
-    const { definition } = await saved();
-    expect(definition?.model).toBe(ORDINARY);
-    expect(definition).not.toHaveProperty('worker');
+    await waitFor(() => expect(router.pathname).toBe('/agents/helper-copy'));
+    const { definition } = await saved('helper-copy');
+    expect({ model: definition?.model, worker: definition?.worker }).toEqual(
+      choices.at(-1) === 'Claude Opus 5' ? { model: ORDINARY, worker: undefined } : ON_WORKER,
+    );
   });
 });
 
@@ -312,7 +323,7 @@ describe('the Settings tab', () => {
   test('saves another setting of an agent on a Worker', async () => {
     await byHand();
     const view = await open();
-    expect(view.queryByTestId('agent-settings-no-provider')).toBeNull();
+    const notice = view.queryByTestId('agent-settings-no-provider');
     const steps = await view.findByLabelText('Step limit');
     await type(steps, '20');
     await fireEvent.blur(steps);
@@ -322,6 +333,7 @@ describe('the Settings tab', () => {
       const { definition } = await saved();
       expect(definition).toMatchObject({ ...ON_WORKER, limits: { steps: 20 } });
     });
+    expect(notice).toBeNull();
   });
 
   test('leaves the Worker out with an ordinary model, and lists its own to go back to', async () => {

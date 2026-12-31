@@ -602,6 +602,8 @@ describe('what the Settings tab words and writes', () => {
       children: ['helper'],
       guardrails: ['acme:tripwire'],
       approvals: { 'lookup-order': 'always' as const },
+      escalations: ['acme:tripwire'],
+      worker: { installation: 'one', billing: 'plan' as const },
       limits: { steps: 200, cost: null, tools: null },
     };
     const form = settingsFormOf(file);
@@ -614,6 +616,8 @@ describe('what the Settings tab words and writes', () => {
       children: ['helper'],
       guardrails: ['acme:tripwire'],
       approvals: { 'lookup-order': 'always' },
+      escalations: ['acme:tripwire'],
+      worker: { installation: 'one', billing: 'plan' },
       limits: { steps: 200 },
     });
     expect(settingsDefinition({ ...file }, { ...form, effort: '' }).effort).toBeNull();
