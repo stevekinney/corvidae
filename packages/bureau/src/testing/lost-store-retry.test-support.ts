@@ -65,9 +65,10 @@ export function describeLostStoreAtRetry(
     };
     const ended = (status: string) =>
       waitUntil(
-        async () =>
-          (await newest()).status === status &&
-          (await chat()).metadata['lastRunStatus'] !== 'running',
+        async () => {
+          const [task, session] = await Promise.all([newest(), chat()]);
+          return task.status === status && session.metadata['lastRunStatus'] !== 'running';
+        },
         { message: `the chat's newest run to be ${status}` },
       );
     const run = await bureau.tasks.start(AGENT, 'Hello', {
@@ -131,7 +132,7 @@ export function describeLostStoreAtRetry(
     expect(told).toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
     expect(turn.store.lost).toEqual([how]);
     // The chat holds the failed turn as it was, and nothing of the start that failed.
-    expect((await turn.rows()).map((row) => row.id)).toHaveLength(1);
+    expect(await turn.rows()).toHaveLength(1);
     return turn;
   }
 

@@ -269,7 +269,8 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
       await retryButton(page).click();
       await expect(messages(page).getByText(RETRY_REPLY, { exact: true })).toHaveCount(1);
       await retryButton(second).click();
-      expect(await (await refused).text()).toContain('THREAD_ADVANCED');
+      const answer = await refused;
+      expect(await answer.text()).toContain('THREAD_ADVANCED');
 
       for (const tab of [page, second]) {
         await expect(messages(tab).getByText(RETRY_REPLY, { exact: true })).toHaveCount(1);
