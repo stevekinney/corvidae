@@ -2,6 +2,7 @@ import {
   type AgentSession,
   createAgentSession,
   type JSONValue,
+  type RunState,
   type SessionStore,
 } from '@lostgradient/operative';
 import { describe, expect, it } from 'bun:test';
@@ -103,4 +104,123 @@ describe('createSessionPersistence', () => {
     await save('incarnation-2');
     expect(storedSession.metadata['lastRunStatus']).toBe('completed');
   });
+
+  it('keeps an ended run’s approvals its steps ask for, and drops one no step does', async () => {
+    let storedSession: AgentSession | undefined = createAgentSession({
+      id: 'session-asked',
+      agentName: 'default',
+      conversationHistory: createConversationHistory({ id: 'session-asked' }),
+      metadata: {
+        lastRunId: 'run-1',
+        lastRunStatus: 'running',
+        lastRequestAuthorities: { 'run-1': 'authority' },
+        pendingApprovalOverrides: {
+          'approval:run-1:asked': {},
+          'approval:run-1:abandoned': {},
+          'approval:run-2:other': {},
+        },
+      },
+    });
+    const results = [{ outcome: 'action_required', pendingApproval: { callId: 'asked' } }];
+    const persistence = createSessionPersistence({
+      sessionStore: {
+        load: async () => storedSession,
+        update: async (_id, updater) => {
+          storedSession = (await updater(storedSession)) ?? storedSession;
+          return storedSession;
+        },
+      },
+      orphanedRunIds: new Set(),
+      store: { getRun: () => ({ steps: [{ results }] }) as unknown as RunState },
+      retryDelayMilliseconds: 1,
+      sleep: async () => {},
+      diagnose: () => {},
+      serializeError: String,
+    });
+
+    await persistence.saveSession(
+      'session-asked',
+      new Conversation(createConversationHistory({ id: 'session-asked' })),
+      { lastRunId: 'run-1', lastRunStatus: 'completed' },
+    );
+
+    expect(storedSession?.metadata).toMatchObject({
+      lastRequestAuthorities: { 'run-1': 'authority' },
+    });
+    expect(storedSession?.metadata['pendingApprovalOverrides']).toEqual({
+      'approval:run-1:asked': {},
+      'approval:run-2:other': {},
+    });
+  });
+
+  for (const [when, lastRunId] of [
+    ['this run’s end', 'run-1'],
+    ['a newer run', 'run-2'],
+  ] as const) {
+    it(`keeps the run’s rows in a session that holds ${when}, and saves its edit of an earlier one`, async () => {
+      const row = (id: string, position: number, content: string) => ({
+        id,
+        position,
+        content,
+        role: 'assistant' as const,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        metadata: {},
+        hidden: false,
+      });
+      const history = (...rows: ReturnType<typeof row>[]) => ({
+        ...createConversationHistory({ id: 'session-late' }),
+        ids: rows.map(({ id }) => id),
+        messages: Object.fromEntries(rows.map((entry) => [entry.id, entry])),
+      });
+      let storedSession: AgentSession | undefined = createAgentSession({
+        id: 'session-late',
+        agentName: 'default',
+        conversationHistory: history(
+          row('opening', 0, 'secret'),
+          row('question', 1, 'charged'),
+          row('newer', 2, 'later'),
+        ),
+        metadata: { lastRunId, lastRunStatus: 'completed' },
+      });
+      const persistence = createSessionPersistence({
+        sessionStore: {
+          load: async () => storedSession,
+          update: async (_id, updater) => {
+            storedSession = (await updater(storedSession)) ?? storedSession;
+            return storedSession;
+          },
+        },
+        orphanedRunIds: new Set(),
+        store: { getRun: () => undefined },
+        retryDelayMilliseconds: 1,
+        sleep: async () => {},
+        diagnose: () => {},
+        serializeError: String,
+      });
+
+      await persistence.saveSession(
+        'session-late',
+        new Conversation(
+          history(
+            row('opening', 0, 'redacted'),
+            row('question', 1, 'waits'),
+            row('reply', 2, 'said'),
+          ),
+        ),
+        { lastRunId: 'run-1', lastRunStatus: 'completed' },
+        undefined,
+        history(row('opening', 0, 'secret')),
+        undefined,
+        'run-1',
+      );
+
+      const { ids, messages } = storedSession.conversationHistory;
+      expect(ids.map((id) => messages[id]?.content)).toEqual([
+        'redacted',
+        'charged',
+        'later',
+        'said',
+      ]);
+    });
+  }
 });
