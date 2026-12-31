@@ -1695,8 +1695,9 @@
   }
 
   /**
-   * Runs the last turn again (Retry on the status line under a reply that stopped), after the
-   * failed attempt, which stays on record. A call the run was interrupted on that may change things
+   * Runs the last turn again (Retry on the status line under a reply that stopped): a new run
+   * answers the message the thread has, or, when the Bureau cannot do that, the message is sent
+   * again (`ChatSessionState.retryTurn`). A call the run was interrupted on that may change things
    * goes back through its approval, so a chat set to Allow all is set to On changes first, and the
    * composer says so (the chat's "Allow for the rest of this chat" grant for the tool is forgotten,
    * `ChatSessionState.retryTurn`). When the setting cannot be changed, nothing is sent: the call
@@ -3675,6 +3676,7 @@
                     type="button"
                     size="sm"
                     variant="secondary"
+                    loading={session.retryPending}
                     disabled={!canRetryTurn}
                     onclick={() => void retryTurn()}
                     label={CHAT_COPY.stopLine.retry}
@@ -3720,6 +3722,7 @@
                       data-changes
                       variant="secondary"
                       size="sm"
+                      loading={session.retryPending}
                       disabled={!session.canRetryTurn}
                       onclick={() => void retryTurn()}
                     >

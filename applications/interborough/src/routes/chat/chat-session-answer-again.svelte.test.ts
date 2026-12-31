@@ -1,0 +1,403 @@
+/**
+ * COR-3702 — Retry on a turn whose run failed has the Bureau answer the message the thread already
+ * has (`bureau.contexts.resumeturn`), so the person's message stays in the thread once. A second
+ * press, another tab, an answer that got lost and a reload all ask for the same run, and the page
+ * joins it. Only a turn the Bureau says cannot go on has its message sent again.
+ *
+ * The Bureau is stubbed with a thread and runs of its own, and it answers `resumeturn` by the real
+ * one's rules: one run goes on from a failed run, its command answers that run again, and another
+ * command is refused.
+ */
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { afterEach, describe, expect, test } from 'bun:test';
+
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { ChatSessionState } from './chat-session.svelte.ts';
+import { failedStopNoteId } from './stop-line.ts';
+
+const THREAD = 'thread-1';
+const QUESTION = { id: 'u1', role: 'user', content: 'Please refund 4471' };
+const PARTIAL = { id: 'run-1:step:0', role: 'assistant', content: 'Order 4471 is' };
+
+type Row = { readonly id: string; readonly role: string; readonly content: string };
+type Run = { readonly id: string; status: 'failed' | 'running' | 'completed' };
+
+const sse = (events: readonly unknown[]) =>
+  new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''), {
+    headers: { 'content-type': 'text/event-stream' },
+  });
+
+const fault = (code: string, status: number, data: Record<string, unknown>) =>
+  Response.json(
+    {
+      jsonrpc: '2.0',
+      id: 1,
+      error: { code: -32000, message: code, data: { weftCode: code, ...data } },
+    },
+    { status },
+  );
+const refusal = (reason: string) => fault('Conflict', 409, { reason });
+
+let sessions: ChatSessionState[] = [];
+let restore: (() => void) | undefined;
+afterEach(() => {
+  for (const session of sessions) session.dispose();
+  sessions = [];
+  restore?.();
+  restore = undefined;
+});
+
+/**
+ * A Bureau whose thread ends in a failed run. `script` says how each run a retry starts goes:
+ * it answers, it fails before it writes, or it is still going when the page looks for it.
+ */
+function bureau(rows: readonly Row[], ...script: ('answers' | 'fails' | 'goes')[]) {
+  const state = {
+    thread: [...rows],
+    runs: [{ id: 'run-1', status: 'failed' }] as Run[],
+    /** The run that goes on from each failed run, and the command that started it. */
+    continued: new Map<string, { readonly runId: string; readonly commandId: string }>(),
+    commands: [] as string[],
+    /** What the page sent through the AG-UI door, which is how a message is sent again. */
+    sent: [] as string[],
+    /** Runs before the Bureau handles a call, or in place of its answer. */
+    before: undefined as (() => void) | undefined,
+    after: undefined as (() => void) | undefined,
+    refuses: undefined as Response | undefined,
+    tasksUnreadable: false,
+  };
+  const reply = (runId: string): Row => ({
+    id: `${runId}:step:0`,
+    role: 'assistant',
+    content: 'Refunded.',
+  });
+  const start = (): string => {
+    const next = script.shift();
+    if (next === undefined) throw new Error('More runs were started than the test says.');
+    const run: Run = {
+      id: `run-${state.runs.length + 1}`,
+      status: next === 'answers' ? 'completed' : next === 'fails' ? 'failed' : 'running',
+    };
+    state.runs.push(run);
+    if (next === 'answers') state.thread.push(reply(run.id));
+    return run.id;
+  };
+  const resume = ({ runId, commandId }: { runId: string; commandId: string }): Response => {
+    if (state.refuses !== undefined) return state.refuses.clone();
+    const earlier = state.continued.get(runId);
+    if (earlier !== undefined && earlier.commandId !== commandId) return refusal('not-latest-turn');
+    if (earlier === undefined && state.runs.at(-1)?.id !== runId) return refusal('not-latest-turn');
+    const started = earlier?.runId ?? start();
+    state.continued.set(runId, { runId: started, commandId });
+    return Response.json({
+      jsonrpc: '2.0',
+      id: 1,
+      result: { contextId: THREAD, runId: started, resumedRunId: runId },
+    });
+  };
+  restore = installFetchImplementation(async (_input, init) => {
+    const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+      method?: string;
+      params: { runId: string; commandId: string };
+    };
+    if (body.method !== 'bureau.contexts.resumeturn') {
+      throw new Error(`Unexpected Bureau call: ${String(body.method)}`);
+    }
+    state.commands.push(body.params.commandId);
+    state.before?.();
+    const answer = resume(body.params);
+    state.after?.();
+    return answer;
+  });
+  const task = (run: Run) => ({
+    id: run.id,
+    contextId: THREAD,
+    origin: { kind: 'chat' },
+    status: run.status,
+    finishReason: run.status === 'failed' ? 'error' : null,
+    statusMessage: run.status === 'failed' ? 'The model provider dropped the connection.' : null,
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: '2026-11-01T00:00:01.000Z',
+    openWaits: [],
+  });
+  const fetchAgUi: Fetcher = async (url, init) => {
+    const target = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+    const body = typeof init?.body === 'string' ? init.body : '{}';
+    if (target.endsWith('/jsonrpc')) {
+      if (state.tasksUnreadable) throw new TypeError('The network connection was lost.');
+      const { params } = JSON.parse(body) as { params: { contextId?: string } };
+      const tasks = params.contextId === undefined ? [] : state.runs.toReversed().map(task);
+      return Response.json({ jsonrpc: '2.0', id: 1, result: { tasks, nextPageToken: null } });
+    }
+    if (target.endsWith('/messages')) {
+      return Response.json({ threadId: THREAD, messages: state.thread });
+    }
+    if (target.includes('/threads/')) {
+      const going = state.runs.find((run) => run.status === 'running');
+      if (going === undefined) {
+        return sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }]);
+      }
+      const opened = [...state.thread];
+      const { id, content } = reply(going.id);
+      going.status = 'completed';
+      state.thread.push(reply(going.id));
+      return sse([
+        { type: 'RUN_STARTED', threadId: THREAD, runId: going.id },
+        { type: 'MESSAGES_SNAPSHOT', messages: opened },
+        { type: 'TEXT_MESSAGE_START', messageId: id, role: 'assistant' },
+        { type: 'TEXT_MESSAGE_CONTENT', messageId: id, delta: content },
+        { type: 'TEXT_MESSAGE_END', messageId: id },
+        { type: 'MESSAGES_SNAPSHOT', messages: state.thread },
+        { type: 'RUN_FINISHED', threadId: THREAD, runId: going.id, outcome: { type: 'success' } },
+      ]);
+    }
+    state.sent.push(body);
+    const held = new Set(state.thread.map((row) => row.id));
+    const { messages } = JSON.parse(body) as { messages: Row[] };
+    state.thread.push(...messages.filter((row) => !held.has(row.id) && row.role === 'user'));
+    const runId = start();
+    return sse([
+      { type: 'RUN_STARTED', threadId: THREAD, runId },
+      { type: 'MESSAGES_SNAPSHOT', messages: state.thread },
+      { type: 'RUN_FINISHED', threadId: THREAD, runId, outcome: { type: 'success' } },
+    ]);
+  };
+  /** A tab opened on the thread as the Bureau holds it now. */
+  const open = async (): Promise<ChatSessionState> => {
+    const session = new ChatSessionState({
+      sessionId: THREAD,
+      agentName: () => 'assistant',
+      fetch: fetchAgUi,
+    });
+    sessions.push(session);
+    await session.attach();
+    return session;
+  };
+  return { state, open };
+}
+
+/** What the page shows, once nothing is going. */
+async function shown(session: ChatSessionState): Promise<string[]> {
+  await waitUntil(() => !session.streaming && !session.attaching, { message: 'the run to end' });
+  return session.conversation.ids.flatMap((id) => {
+    const row = session.conversation.messages[id];
+    if (row === undefined || row.hidden) return [];
+    return [`${row.role}:${typeof row.content === 'string' ? row.content : 'not text'}`];
+  });
+}
+
+const ASKED = 'user:Please refund 4471';
+const ANSWERED = 'assistant:Refunded.';
+
+describe('Retry on a turn whose run failed', () => {
+  test.each([
+    ['before the first words (20b)', [QUESTION], [ASKED, ANSWERED]],
+    [
+      'after part of a reply (20c)',
+      [QUESTION, PARTIAL],
+      [ASKED, 'assistant:Order 4471 is', ANSWERED],
+    ],
+  ])(
+    '%s leaves the message in the thread once, and one new run answers it',
+    async (_label, rows, expected) => {
+      for (const run of ['answers', 'goes'] as const) {
+        const { state, open } = bureau(rows, run);
+        const session = await open();
+        expect(failedStopNoteId(session.conversation)).toBe('stopped:run-1');
+
+        await session.retryTurn();
+
+        expect(await shown(session)).toEqual(expected);
+        expect(state.sent).toEqual([]);
+        expect(state.commands).toEqual(['retry:run-1']);
+        expect(session.failure).toBeUndefined();
+        // The turn ended in its answer, so nothing says it failed or offers Retry.
+        expect(failedStopNoteId(session.conversation)).toBeUndefined();
+        expect(await session.refresh()).toBe(true);
+        expect(failedStopNoteId(session.conversation)).toBeUndefined();
+        restore?.();
+      }
+    },
+  );
+
+  test('is offered again when the retry fails too, for that run, until one answers', async () => {
+    const { state, open } = bureau([QUESTION], 'fails', 'fails', 'answers');
+    const session = await open();
+
+    await session.retryTurn();
+    expect(await shown(session)).toEqual([ASKED]);
+    expect(failedStopNoteId(session.conversation)).toBe('stopped:run-2');
+    await session.retryTurn();
+    expect(failedStopNoteId(session.conversation)).toBe('stopped:run-3');
+    await session.retryTurn();
+
+    expect(await shown(session)).toEqual([ASKED, ANSWERED]);
+    expect(state.commands).toEqual(['retry:run-1', 'retry:run-2', 'retry:run-3']);
+    expect(state.sent).toEqual([]);
+  });
+
+  test('is one run when it is pressed twice', async () => {
+    const { state, open } = bureau([QUESTION], 'answers');
+    const session = await open();
+
+    const first = session.retryTurn();
+    expect(session.retryPending).toBe(true);
+    await Promise.all([first, session.retryTurn()]);
+
+    expect(session.retryPending).toBe(false);
+    expect(state.commands).toHaveLength(1);
+    expect(await shown(session)).toEqual([ASKED, ANSWERED]);
+  });
+});
+
+describe('a Retry whose answer did not arrive', () => {
+  const lost = () => {
+    throw new TypeError('The network connection was lost.');
+  };
+
+  test.each(['answers', 'goes', 'fails'] as const)(
+    'joins the run it started when that run %s, and shows no error',
+    async (run) => {
+      const { state, open } = bureau([QUESTION], run);
+      const session = await open();
+      state.after = lost;
+
+      await session.retryTurn();
+
+      expect(await shown(session)).toEqual(run === 'fails' ? [ASKED] : [ASKED, ANSWERED]);
+      expect(session.failure).toBeUndefined();
+      expect(state.runs).toHaveLength(2);
+      expect(state.sent).toEqual([]);
+      expect(failedStopNoteId(session.conversation)).toBe(
+        run === 'fails' ? 'stopped:run-2' : undefined,
+      );
+    },
+  );
+
+  test('says so when no run was started, sends nothing, and asks for the same run on the next press', async () => {
+    const { state, open } = bureau([QUESTION], 'answers');
+    const session = await open();
+    state.before = lost;
+
+    await session.retryTurn();
+    expect(session.failure).toBe(CHAT_COPY.stopLine.retryNotStarted);
+    expect(state.sent).toEqual([]);
+
+    state.before = undefined;
+    await session.retryTurn();
+    expect(session.failure).toBeUndefined();
+    expect(state.commands).toEqual(['retry:run-1', 'retry:run-1']);
+    expect(await shown(session)).toEqual([ASKED, ANSWERED]);
+  });
+
+  test('joins the run after a reload too', async () => {
+    const { state, open } = bureau([QUESTION], 'goes');
+    const session = await open();
+    state.after = () => {
+      session.dispose();
+      lost();
+    };
+    await session.retryTurn();
+    state.after = undefined;
+
+    const reloaded = await open();
+
+    expect(await shown(reloaded)).toEqual([ASKED, ANSWERED]);
+    expect(state.runs).toHaveLength(2);
+    expect(state.sent).toEqual([]);
+  });
+});
+
+describe('Retry in a second tab', () => {
+  test.each(['answers', 'goes', 'fails'] as const)(
+    'joins the run the first tab started when that run %s, and shows no error',
+    async (run) => {
+      const { state, open } = bureau([QUESTION], run);
+      const first = await open();
+      const second = await open();
+
+      // Both ask at once, so the second is answered after the first tab's run exists.
+      await Promise.all([first.retryTurn(), second.retryTurn()]);
+
+      expect(state.runs).toHaveLength(2);
+      expect(state.sent).toEqual([]);
+      for (const session of [first, second]) {
+        expect(await shown(session)).toEqual(run === 'fails' ? [ASKED] : [ASKED, ANSWERED]);
+        expect(session.failure).toBeUndefined();
+        expect(failedStopNoteId(session.conversation)).toBe(
+          run === 'fails' ? 'stopped:run-2' : undefined,
+        );
+      }
+    },
+  );
+
+  test('joins a run that went on under another command, or that a newer message started', async () => {
+    const { state, open } = bureau([QUESTION], 'answers');
+    const session = await open();
+    state.runs.push({ id: 'run-2', status: 'completed' });
+    state.thread.push({ id: 'run-2:step:0', role: 'assistant', content: 'Refunded.' });
+
+    await session.retryTurn();
+
+    expect(await shown(session)).toEqual([ASKED, ANSWERED]);
+    expect(session.failure).toBeUndefined();
+    expect(state.sent).toEqual([]);
+  });
+});
+
+describe('a turn the Bureau does not go on with', () => {
+  test.each([
+    ['stopped inside a call', refusal('turn-interrupted-call')],
+    ['reached its step or cost limit, or a guardrail', refusal('run-not-resumable')],
+    ['took a follow-up', refusal('follow-up-delivered')],
+    ['has a follow-up queued', refusal('follow-ups-queued')],
+    ['finished with no answer', refusal('turn-finished')],
+    ['was discarded', refusal('nothing-to-resume')],
+    ['is an agent’s that Bureau does not run', fault('UnsupportedCapability', 422, {})],
+    ['has something after it that the Bureau did not write', refusal('not-latest-turn')],
+  ])('and that %s has its message sent again, once', async (_label, answer) => {
+    const { state, open } = bureau([QUESTION], 'answers');
+    const session = await open();
+    state.refuses = answer;
+
+    await session.retryTurn();
+
+    expect(await shown(session)).toEqual([ASKED, ASKED, ANSWERED]);
+    expect(state.sent).toHaveLength(1);
+    expect(session.failure).toBeUndefined();
+    // The failed attempt keeps its line, in a turn of its own (B06).
+    expect(failedStopNoteId(session.conversation)).toBeUndefined();
+  });
+
+  test.each([
+    ['its process stopped, and the Bureau may go on with it', refusal('turn-recovering')],
+    ['it is still going', refusal('turn-running')],
+    ['the chat is archived', refusal('context-archived')],
+    ['the Bureau is shutting down', fault('Unavailable', 503, { reason: 'shutting-down' })],
+    ['the chat is gone', fault('NotFound', 404, { resource: 'context' })],
+  ])('sends nothing when %s, and says so', async (_label, answer) => {
+    const { state, open } = bureau([QUESTION]);
+    const session = await open();
+    state.refuses = answer;
+
+    await session.retryTurn();
+
+    expect(state.sent).toEqual([]);
+    expect(state.runs).toHaveLength(1);
+    expect(session.failure).toBe(CHAT_COPY.stopLine.retryNotStarted);
+  });
+
+  test('sends nothing when it cannot read whether a newer run is there', async () => {
+    const { state, open } = bureau([QUESTION]);
+    const session = await open();
+    state.refuses = refusal('not-latest-turn');
+    state.tasksUnreadable = true;
+
+    await session.retryTurn();
+
+    expect(state.sent).toEqual([]);
+    expect(session.failure).toBe(CHAT_COPY.stopLine.retryNotStarted);
+  });
+});

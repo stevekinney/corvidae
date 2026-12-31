@@ -1,14 +1,15 @@
 /**
  * A chat opened on a run that failed (COR-2014): the status beside the title reads Failed, the
  * rail shows the call the run ended on as interrupted in words that follow what its tool may do, the
- * status line says so in danger text with a Retry beside it, and Retry runs the turn again as a new
- * turn after the failed attempt, which stays on record with its status line (row 20b), while the
- * interrupted tool goes back through its approval (row 20c).
+ * status line says so in danger text with a Retry beside it, and Retry sends the message again,
+ * because the Bureau answers no turn that stopped inside a call (COR-3702): the failed attempt stays
+ * on record with its status line, and the interrupted tool goes back through its approval.
  */
 import { quietFor } from '@lostgradient/testing/wait-until';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import { bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import ChatToasts from '~/src/lib/toast-page.test-harness.svelte';
@@ -171,6 +172,12 @@ function open(
         nextPageToken: null,
       }),
       'bureau.agents.catalog': () => catalog(tier, options.lookup === true),
+      // A turn stopped inside a call is never answered as it stands (COR-3702).
+      'bureau.contexts.resumeturn': () => {
+        throw new StubFault('Conflict', 409, 'stopped inside a call', {
+          reason: 'turn-interrupted-call',
+        });
+      },
       'bureau.contexts.forgetgrants': () => ({ forgotten: ['default:issue-refund@1.0.0'] }),
       'bureau.contexts.steer': () =>
         options.steer === 'held'

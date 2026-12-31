@@ -286,6 +286,8 @@ export const CHAT_COPY = {
      */
     retryFailed:
       'Retry could not ask for the tool’s approval again, so nothing was sent. Try again.',
+    /** Said when Retry got no clear answer and no new run is on the chat. The same run is asked for again. */
+    retryNotStarted: 'Retry didn’t start. Your message is still in the chat. Try again.',
     /**
      * Said when Stop, pressed while the page was reconnecting, could not reach the run to cancel
      * it: the run may still be going, and Reconnect shows what it is doing.

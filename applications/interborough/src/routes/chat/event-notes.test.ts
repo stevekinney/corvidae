@@ -546,6 +546,60 @@ describe('the lines of why earlier runs stopped (B06, row 20b)', () => {
 
     expect(withHeldStopLines(held, moved)).toBe(moved);
   });
+
+  describe('in the last turn, where a later run went on (COR-3702)', () => {
+    const turnOf = (...ids: string[]): ConversationHistory =>
+      appendMessages(
+        createConversationHistory({ id: THREAD }),
+        { id: 'u1', role: 'user', content: 'Do it.' },
+        ...ids.map((id) => ({ id, role: 'assistant' as const, content: id })),
+      );
+    const other = { ...line, id: 'stopped:run-2' } as const;
+
+    test('are gone once a later run wrote, from the person’s message and from a partial reply', () => {
+      const unanswered = holdStopLines(new Map(), noted(turnOf(), 'u1'));
+      expect(notesOn(withHeldStopLines(unanswered, turnOf('run-2:step:0')), 'u1')).toEqual([]);
+
+      const partial = holdStopLines(new Map(), noted(turnOf('run-1:step:0'), 'run-1:step:0'));
+      const answered = withHeldStopLines(partial, turnOf('run-1:step:0', 'run-2:step:0'));
+      expect(notesOn(answered, 'run-1:step:0')).toEqual([]);
+    });
+
+    test('are gone once the later run’s own line is in the turn', () => {
+      const held = holdStopLines(new Map(), noted(turnOf(), 'u1'));
+      const again = turnOf();
+      const failedAgain = {
+        ...again,
+        messages: {
+          ...again.messages,
+          u1: { ...again.messages['u1']!, metadata: { [CINDER_NOTES_METADATA_KEY]: [other] } },
+        },
+      };
+
+      expect(notesOn(withHeldStopLines(held, failedAgain), 'u1')).toEqual([other]);
+    });
+
+    test('are gone for a run the page knows was gone on from', () => {
+      const held = holdStopLines(new Map(), noted(turnOf(), 'u1'));
+      expect(notesOn(withHeldStopLines(held, turnOf(), new Set(['run-1'])), 'u1')).toEqual([]);
+      expect(notesOn(withHeldStopLines(held, turnOf()), 'u1')).toEqual([line]);
+    });
+
+    test('stay for a run that wrote nothing, on a row with others of the run before it after it', () => {
+      const history = noted(turnOf('run-0:step:0', 'run-0:step:1'), 'run-0:step:0');
+      expect(notesOn(withHeldStopLines(new Map(), history), 'run-0:step:0')).toEqual([line]);
+    });
+
+    test('stay in an earlier turn, whatever answered later', () => {
+      const first = noted(turnOf('run-1:step:0'), 'run-1:step:0');
+      const later = appendMessages(
+        first,
+        { id: 'u2', role: 'user', content: 'Do it.' },
+        { id: 'run-2:step:0', role: 'assistant', content: 'Done.' },
+      );
+      expect(notesOn(withHeldStopLines(new Map(), later), 'run-1:step:0')).toEqual([line]);
+    });
+  });
 });
 
 describe('carryLiveNotes', () => {

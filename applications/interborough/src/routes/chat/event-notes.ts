@@ -21,6 +21,7 @@ import {
   type ConversationHistory,
   type MessageNoteInfo,
 } from '@lostgradient/chat';
+import { parseStepRowIdentifier } from '@lostgradient/operative/message-identifiers';
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { agentMemoryPath } from '~/src/lib/agent-paths.ts';
@@ -706,16 +707,55 @@ export function holdStopLines(
  * row 20b) stays on its row only because the page holds it. A line `next` holds is `next`'s: one
  * the last run's record says again is placed where it says. `next` itself comes back when there is
  * nothing to put back.
+ *
+ * The last turn has at most one line, its last run's (COR-3702): a run that a Retry or a Continue
+ * went on from in the same turn no longer says how the turn ended. `answered` names the runs the
+ * page knows were gone on from; a later run's line in the turn, or its rows after the line, say it
+ * for the rest.
  */
 export function withHeldStopLines(
   held: ReadonlyMap<string, HeldStopLine>,
   next: ConversationHistory,
+  answered: ReadonlySet<string> = new Set(),
 ): ConversationHistory {
   let current = next;
+  const turn = new Set(lastTurnIds(next));
+  const said = [...turn].some((id) =>
+    notesOf(next.messages[id]!).some((note) => note.kind === 'stopped'),
+  );
   for (const [id, { rowId, note }] of held) {
     const row = current.messages[rowId];
     if (row === undefined || rowHolding(current, id) !== undefined) continue;
+    if (said && turn.has(rowId)) continue;
     current = withNotes(current, rowId, [...notesOf(row), note]);
+  }
+  return withoutAnsweredStopLines(current, answered);
+}
+
+/** `conversation` without the lines in its last turn of runs that a later run went on from. */
+function withoutAnsweredStopLines(
+  conversation: ConversationHistory,
+  answered: ReadonlySet<string>,
+): ConversationHistory {
+  let current = conversation;
+  const turn = lastTurnIds(conversation);
+  for (const [index, rowId] of turn.entries()) {
+    const row = conversation.messages[rowId];
+    if (row === undefined) continue;
+    const notes = notesOf(row);
+    // A run that wrote no row has its line on a row of the run before it, whose other rows may
+    // follow the line and are no answer to it.
+    const carrier = parseStepRowIdentifier(rowId)?.runId;
+    const kept = notes.filter((note) => {
+      const runId = note.kind === 'stopped' ? stoppedRunIdOf(note.id) : undefined;
+      if (runId === undefined) return true;
+      if (answered.has(runId)) return false;
+      return !turn.slice(index + 1).some((laterId) => {
+        const wrote = parseStepRowIdentifier(laterId)?.runId;
+        return wrote !== undefined && wrote !== runId && wrote !== carrier;
+      });
+    });
+    if (kept.length !== notes.length) current = withNotes(current, rowId, kept);
   }
   return current;
 }

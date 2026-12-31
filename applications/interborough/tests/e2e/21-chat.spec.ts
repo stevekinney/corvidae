@@ -20,7 +20,12 @@ import {
   untilChatLoaded,
 } from './chat-support.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
-import { expect, loggedFailedResponse, test } from './fixtures.ts';
+import {
+  RETRY_AGENT_NAME,
+  RETRY_PARTIAL_REPLY,
+  RETRY_REPLY,
+} from './failure-explanation-agents.ts';
+import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
 const BARRIER = 'barrier';
@@ -110,6 +115,93 @@ async function idleBarrierSession(
  * one read: the header's lines go as a run ends, which moves everything below them (COR-3678).
  */
 const transcript = (page: Page) => page.locator('[data-session]');
+
+test.describe('Retry on a turn whose run failed (COR-3702)', () => {
+  const retryButton = (page: Page) =>
+    conversation(page).getByRole('button', { name: 'Retry', exact: true });
+
+  /** The person's message once, the answer once, and nothing that says the turn failed. */
+  async function expectAnsweredOnce(page: Page, message: string): Promise<void> {
+    await expect(conversation(page).getByText(RETRY_REPLY, { exact: true })).toHaveCount(1);
+    await expect(conversation(page).getByText(message, { exact: true })).toHaveCount(1);
+    await expect(retryButton(page)).toHaveCount(0);
+    await expect(conversation(page).getByRole('link', { name: 'Why it failed' })).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  }
+
+  test('answers the message the chat has, after one more failure, and still after a reload', async ({
+    page,
+    request,
+  }) => {
+    const threadId = newThreadId('retry-before-words');
+    const message = 'Fail 2 times, then refund order 4471.';
+    await runToEnd(request, RETRY_AGENT_NAME, threadId, message);
+    await page.goto(`/chats/${threadId}`);
+    const failedRun = conversation(page).getByRole('link', { name: 'Why it failed' });
+    const first = await failedRun.getAttribute('href');
+
+    await retryButton(page).click();
+    // The retry failed too: the line is its own, and offers Retry again.
+    await expect(failedRun).not.toHaveAttribute('href', first ?? '');
+    await expect(conversation(page).getByText(message, { exact: true })).toHaveCount(1);
+    await retryButton(page).click();
+
+    await expectAnsweredOnce(page, message);
+    await page.reload();
+    await expectAnsweredOnce(page, message);
+  });
+
+  test('keeps the part of the reply that was written, and answers after it', async ({
+    page,
+    request,
+  }) => {
+    const threadId = newThreadId('retry-partway');
+    const message = 'Fail partway, then refund order 4471.';
+    await runToEnd(request, RETRY_AGENT_NAME, threadId, message);
+    await page.goto(`/chats/${threadId}`);
+    const partial = conversation(page).getByText(RETRY_PARTIAL_REPLY, { exact: true });
+    await expect(partial).toHaveCount(1);
+
+    await retryButton(page).click();
+
+    await expectAnsweredOnce(page, message);
+    await expect(partial).toHaveCount(1);
+  });
+
+  test('joins the run when its answer is lost, and when a second tab presses too', async ({
+    page,
+    request,
+    context,
+    pageErrors,
+  }) => {
+    const threadId = newThreadId('retry-lost-answer');
+    const message = 'Fail 1 time, then refund order 4471.';
+    await runToEnd(request, RETRY_AGENT_NAME, threadId, message);
+    const second = await context.newPage();
+    // The second tab learns of nothing by itself, so its Retry is pressed on a turn already answered.
+    await holdBureauFeed(second);
+    await second.goto(`/chats/${threadId}`);
+    await expect(retryButton(second)).toBeVisible();
+    await page.goto(`/chats/${threadId}`);
+    await page.route('**/jsonrpc', async (route) => {
+      if (!(route.request().postData() ?? '').includes('"bureau.contexts.resumeturn"')) {
+        return route.fallback();
+      }
+      await route.fetch();
+      return route.abort('connectionreset');
+    });
+    pageErrors.expect({
+      pattern: /net::ERR_CONNECTION_RESET/,
+      reason: 'the test drops the answer to the Retry',
+    });
+
+    await retryButton(page).click();
+    await expectAnsweredOnce(page, message);
+
+    if ((await retryButton(second).count()) > 0) await retryButton(second).click();
+    await expectAnsweredOnce(second, message);
+  });
+});
 
 test.describe('a session', () => {
   test('answers a message and shows the header once', async ({ page, request }) => {
