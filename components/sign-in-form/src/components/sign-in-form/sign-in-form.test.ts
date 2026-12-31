@@ -353,7 +353,7 @@ describe('where focus goes as the form mounts', () => {
       place: 'alert',
     },
   ])('$name: $place', ({ attempt, methods, place }) => {
-    render(SignInForm, { methods, attempt });
+    render(SignInForm, { methods: [...methods], attempt });
     expect(focused()).toBe(place);
   });
 
