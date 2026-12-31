@@ -605,7 +605,9 @@ export function createRunOperations<D extends AgentDefinitions>(
     const { engine } = runtime.durable;
     const claim = await engine.claimHolder(runId);
     if (claim?.heldByAnyProcess === true && !claim.heldByThisProcess) return;
-    await engine.cancel(runId);
+    // A process that only stalled may launch it still, and then has it.
+    const expected = { status: 'pending', claimEpoch: claim?.epoch ?? null } as const;
+    await engine.cancel(runId, { expected });
   }
 
   /**

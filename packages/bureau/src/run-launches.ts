@@ -5,12 +5,14 @@
  * workflow is then `pending`, and never began, or `running`, with nobody running it. A launch that
  * comes too late finds its workflow canceled, or in another host's hands. So the workflow is read,
  * and canceled first unless it has ended or another live host has it, and what it then says is how
- * the run ends. A canceled workflow that never started took no step.
+ * the run ends. A canceled workflow that never started took no step. The cancel holds only for the
+ * workflow as it was read, so a host that takes it up in between keeps it.
  *
  * An A2A task's run stays running until that is known, so nobody is told of an end that is not the
  * last one. Any other run is given one try, as its reader waits for no other host.
  */
 import type { DurableLaunchFailureOutcome, DurableLaunchObserver } from '@lostgradient/operative';
+import type { WorkflowStatus } from '@lostgradient/weft';
 
 import {
   FIRST_RUN_DID_NOT_START_MESSAGE,
@@ -44,7 +46,7 @@ export interface RunLaunchPeers {
   /** The run's durable workflow; `null` when the engine holds none. */
   readonly getDurableRun: (
     runId: string,
-  ) => Promise<{ readonly status: string; readonly startedAt?: number } | null | undefined>;
+  ) => Promise<{ readonly status: WorkflowStatus; readonly startedAt?: number } | null | undefined>;
   /**
    * What the task says of `runId`, a run that goes on with it: that somebody canceled the task, that
    * this process no longer starts the run, or, of a run that is still its to start, what is lost
@@ -114,6 +116,8 @@ export function createRunLaunches<D extends AgentDefinitions>(
   const onLanding = new Map<string, () => void>();
   /** The runs whose launch threw. */
   const tried = new Set<string>();
+  /** The first runs of tasks whose record this process marked as not launched. */
+  const marked = new Set<string>();
   /** Wakes each launch that is undecided. */
   const waiting = new Set<() => void>();
   let rounds = 0;
@@ -136,6 +140,13 @@ export function createRunLaunches<D extends AgentDefinitions>(
     return { kind: 'failed', error: new RunLaunchFailedError(message) };
   }
 
+  /** Another host has the run, so what this one said of its launch on the record goes with it. */
+  async function leave(runId: string): Promise<DurableLaunchFailureOutcome> {
+    if (marked.has(runId)) await core.tasks.recordLaunchFailed(runId, false);
+    marked.delete(runId);
+    return { kind: 'elsewhere' };
+  }
+
   /** How `run` ends, or `undefined` while that cannot be told. Throws when the store does. */
   async function decide(
     run: LaunchedRun,
@@ -154,21 +165,26 @@ export function createRunLaunches<D extends AgentDefinitions>(
     let workflow = found;
     if (workflow !== null && workflow !== undefined && !ENDED.has(workflow.status)) {
       const { engine } = runtime.durable!;
-      if (workflow.status !== 'pending') {
-        const holder = await engine.claimHolder(runId);
-        if (holder?.heldByAnyProcess === true && !holder.heldByThisProcess) {
-          return { kind: 'elsewhere' };
-        }
-      }
+      const holder = await engine.claimHolder(runId);
+      const heldElsewhere = holder?.heldByAnyProcess === true && !holder.heldByThisProcess;
+      if (workflow.status !== 'pending' && heldElsewhere) return leave(runId);
       // Said first, so whoever reads the canceled workflow knows that no caller canceled it.
-      if (claim === undefined) await core.tasks.recordLaunchFailed(runId);
-      await engine.cancel(runId);
+      if (claim === undefined) {
+        marked.add(runId);
+        await core.tasks.recordLaunchFailed(runId, true);
+      }
+      const canceled = await engine.cancel(runId, {
+        expected: { status: workflow.status, claimEpoch: holder?.epoch ?? null },
+      });
+      // What was decided on is no longer so: another host took it up or ended it, a caller canceled
+      // it, or the launch landed late.
+      if (canceled.status !== 'cancel-requested') return decide(run, a2aTask, error);
       workflow = await peers.getDurableRun(runId);
     }
     if (workflow === undefined || (workflow !== null && !ENDED.has(workflow.status))) {
       return undefined;
     }
-    if (workflow !== null && workflow.status !== 'cancelled') return { kind: 'elsewhere' };
+    if (workflow !== null && workflow.status !== 'cancelled') return leave(runId);
     const canceledByAnother = found?.status === 'cancelled';
     const failure: LaunchFailure = {
       error,
@@ -256,6 +272,7 @@ export function createRunLaunches<D extends AgentDefinitions>(
     unlaunched.delete(runId);
     landed.delete(runId);
     tried.delete(runId);
+    marked.delete(runId);
   }
 
   return {

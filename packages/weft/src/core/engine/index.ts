@@ -46,10 +46,12 @@ import {
   type BulkSignalResult,
   type BulkTagResult,
   type CancelWorkflowDryRunResult,
+  type CancelWorkflowOptions,
   type CancelWorkflowResult,
   type CheckpointState,
   type CheckpointSummary,
   type CompareOptions,
+  type ConditionalCancelWorkflowResult,
   type CoordinatedUpdateResult,
   type DefaultActivityTypes,
   type DefaultWorkflowRegistry,
@@ -3332,11 +3334,32 @@ export class Engine<
       this.#createAsyncActivityCallbacks(),
     );
   }
-  async cancel(workflowId: string): Promise<CancelWorkflowResult> {
+  /**
+   * Cancel a workflow only if it is still as `options.expected` says: in the status that
+   * {@link Engine.get} read, with the claim epoch that {@link Engine.claimHolder} read, or `null`
+   * for no claim. Both are conditions of the batch that ends the workflow, so an engine that takes
+   * it up, or launches it, after those reads is never canceled by a decision made before. The
+   * answer is then `changed`, nothing is written, and the workflow goes on.
+   */
+  async cancel(
+    workflowId: string,
+    options: CancelWorkflowOptions,
+  ): Promise<ConditionalCancelWorkflowResult>;
+  /**
+   * Cancel a workflow, whichever engine runs it. It ends as `cancelled` when it is `pending`,
+   * `running` or `suspended`; one that has ended answers `already-terminal`. Throws when no
+   * workflow has the id.
+   */
+  async cancel(workflowId: string): Promise<CancelWorkflowResult>;
+  async cancel(
+    workflowId: string,
+    options?: CancelWorkflowOptions,
+  ): Promise<ConditionalCancelWorkflowResult> {
     return await cancelWorkflowFromTermination(
       getInternals(this),
       workflowId,
       this.#createTerminationCallbacks(),
+      options?.expected,
     );
   }
   /**

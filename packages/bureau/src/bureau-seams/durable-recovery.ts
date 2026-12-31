@@ -663,6 +663,18 @@ export function createDurableRecovery<D extends AgentDefinitions>(
           return 'unknown';
         }
       };
+      // Whether it canceled a run that was prepared and left. A process that only stalled may launch
+      // the run still, and then has it, so the cancel holds only while the run waits for its launch.
+      const cancelPrepared = async (runId: string): Promise<boolean> => {
+        for (;;) {
+          const claim = await durable.engine.claimHolder(runId);
+          const expected = { status: 'pending', claimEpoch: claim?.epoch ?? null } as const;
+          const { status } = await durable.engine.cancel(runId, { expected });
+          if (status !== 'changed') return true;
+          const record = await durable.engine.get(runId);
+          if (record?.status !== 'pending') return false;
+        }
+      };
       const cancelNeverLaunched = (runId: string, cancel: Promise<void>): void => {
         orphanCancellations.push({ runId, cancel });
         preparedCancellations.push(cancel.catch(() => undefined));
@@ -709,7 +721,7 @@ export function createDurableRecovery<D extends AgentDefinitions>(
             });
             cancelNeverLaunched(
               handle.id,
-              durable.engine.cancel(handle.id).then(() => undefined),
+              cancelPrepared(handle.id).then(() => undefined),
             );
           }
           continue;
@@ -867,6 +879,8 @@ export function createDurableRecovery<D extends AgentDefinitions>(
         // The session says the run is running, and no later boot could repair that once the record
         // is cancelled, so it is settled first; the cancel is issued whether or not this write
         // lands, and a cancel that fails leaves the next boot a `session-not-running` run to cancel.
+        // It is taken back when the run turns out to have launched after all.
+        let takeBack = async (): Promise<void> => undefined;
         if (
           classification.rejection === 'prepared-not-launched' &&
           sessionStore &&
@@ -892,6 +906,21 @@ export function createDurableRecovery<D extends AgentDefinitions>(
                   }
                 : undefined,
             );
+            takeBack = async () => {
+              await sessionStore.update(ownedSessionId, (session) => {
+                if (
+                  session === undefined ||
+                  session.incarnation !== classifiedIncarnation ||
+                  session.metadata['lastRunId'] !== handle.id ||
+                  session.metadata['lastRunStatus'] !== 'aborted' ||
+                  session.metadata['lastError'] !== NEXT_RUN_DID_NOT_START_MESSAGE
+                ) {
+                  return undefined;
+                }
+                const { lastFinishReason: _reason, lastError: _error, ...kept } = session.metadata;
+                return { ...session, metadata: { ...kept, lastRunStatus: 'running' } };
+              });
+            };
           } catch (error) {
             diagnose({
               level: 'error',
@@ -1074,12 +1103,21 @@ export function createDurableRecovery<D extends AgentDefinitions>(
             // the run and rejects its waiter — covering metadata-less / read-failed /
             // foreign-input / orphaned-session residue without store.register'ing it.
             // A run that never launched is marked first: nobody canceled it.
-            const marked =
-              classification.rejection === 'prepared-not-launched'
-                ? core.tasks.recordLaunchFailed(handle.id)
-                : Promise.resolve();
-            const canceled = marked.then(() => durable.engine.cancel(handle.id));
-            const cancel = canceled.then(async () => {
+            const cancelIt = async (): Promise<boolean> => {
+              if (classification.rejection !== 'prepared-not-launched') {
+                await durable.engine.cancel(handle.id);
+                return true;
+              }
+              await core.tasks.recordLaunchFailed(handle.id, true);
+              const canceled = await cancelPrepared(handle.id);
+              if (!canceled) {
+                await core.tasks.recordLaunchFailed(handle.id, false);
+                await takeBack();
+              }
+              return canceled;
+            };
+            const cancel = cancelIt().then(async (canceled) => {
+              if (!canceled) return undefined;
               // COR-1476 — a cancelled run owes its session's input the same
               // settlement as one that ended on its own.
               if (ownedSessionId !== undefined) {

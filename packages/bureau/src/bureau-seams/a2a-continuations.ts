@@ -13,6 +13,7 @@
  * that names the run it continues, saving itself on the intent in the write that starts it.
  */
 import type { AgentSession } from '@lostgradient/operative';
+import type { WorkflowStatus } from '@lostgradient/weft';
 import { getOwn } from 'conversationalist';
 
 import {
@@ -67,7 +68,7 @@ export interface TaskContinuationPeers {
   /** The run's durable workflow; `null` when the engine holds none. */
   readonly getDurableRun: (
     runId: string,
-  ) => Promise<{ readonly status: string; readonly startedAt?: number } | null | undefined>;
+  ) => Promise<{ readonly status: WorkflowStatus; readonly startedAt?: number } | null | undefined>;
   /** Cancels a run a stopped process prepared and never launched, unless a live one holds it. */
   readonly cancelPreparedRun: (runId: string) => Promise<void>;
   /** Records how a run ended from its durable workflow, when that has ended. */

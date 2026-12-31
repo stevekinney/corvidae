@@ -311,7 +311,7 @@ describe('a run prepared and never launched, recovered at the next boot (COR-297
     ) {
       // Under `workflow-lease` ownership, the process that prepared the run still holds its claim.
       if (workflowId === run.id) {
-        return Promise.resolve({ heldByThisProcess: false, heldByAnyProcess: true });
+        return Promise.resolve({ heldByThisProcess: false, heldByAnyProcess: true, epoch: 1 });
       }
       return realClaimHolder.call(this, workflowId);
     });

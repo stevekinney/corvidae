@@ -90,6 +90,34 @@ export type CancelWorkflowResult =
     };
 
 /**
+ * What a cancel was decided on: the run's `status`, as `engine.get(workflowId)` reads it, and the
+ * `epoch` that `engine.claimHolder(workflowId)` reads, or `null` when it reads no claim.
+ */
+export type CancelWorkflowExpectation = {
+  /** The status the run has to have still. */
+  readonly status: WorkflowStatus;
+  /**
+   * The epoch the run's claim has to have still, which every engine that takes the run raises.
+   * `null` requires that no engine has a claim recorded, live or expired.
+   */
+  readonly claimEpoch: number | null;
+};
+
+/** Options of `engine.cancel(workflowId, options)`. */
+export type CancelWorkflowOptions = {
+  /** Cancels only while all of this holds, checked in the batch that ends the run. */
+  readonly expected: CancelWorkflowExpectation;
+};
+
+/**
+ * Outcome of a cancel with {@link CancelWorkflowOptions}: that of any other cancel, or `'changed'`
+ * when the run has not ended and is no longer as expected. Nothing was written then, and the run
+ * goes on.
+ */
+export type ConditionalCancelWorkflowResult =
+  CancelWorkflowResult | { readonly workflowId: string; readonly status: 'changed' };
+
+/**
  * What `engine.previewCancel(workflowId)` reports, and `weft.workflows.cancel` with `dryRun: true`
  * answers: the run's current `status` and whether a cancel would take effect (`cancellable`: the
  * run is `pending`, `running` or `suspended`). Nothing was written; a run that is already terminal

@@ -430,7 +430,6 @@
     ". Engine.addInterceptor",
     ". Engine.addTags",
     ". Engine.aggregate",
-    ". Engine.cancel",
     ". Engine.cancelAll(overload 1)",
     ". Engine.cancelAll(overload 2)",
     ". Engine.cancelSchedule",

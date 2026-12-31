@@ -126,10 +126,8 @@ export type WorkflowClaimAcquirePreparation = {
  * `heldByThisProcess` is `true` only when `heldByAnyProcess` is also `true`
  * — it never claims local ownership of an expired record.
  *
- * Read it as a point-in-time answer, not a lock. A claim can expire between
- * this read and whatever you do next, so use it for diagnostics and routing
- * decisions — which process should log, which should report health — and let
- * `takeover` itself arbitrate when correctness depends on the outcome.
+ * Read it as a point-in-time answer, not a lock, for diagnostics and routing. A cancel that must
+ * hold for what was read names the `epoch`; for the rest, let `takeover` itself arbitrate.
  *
  * @example
  * ```ts
@@ -147,6 +145,8 @@ export type WorkflowClaimHolderStatus = {
   heldByThisProcess: boolean;
   /** Whether ANY engine process currently holds a live (non-expired) claim. */
   heldByAnyProcess: boolean;
+  /** The claim's epoch, live or expired: each engine that takes the workflow raises it. */
+  epoch: number;
 };
 
 /** Result of {@link WorkflowClaimRegistry.takeover}. */
@@ -270,6 +270,7 @@ export class WorkflowClaimRegistry {
     return {
       heldByAnyProcess,
       heldByThisProcess: heldByAnyProcess && holder.engineId === this.#engineId,
+      epoch: holder.epoch,
     };
   }
 

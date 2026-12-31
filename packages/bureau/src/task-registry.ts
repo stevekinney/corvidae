@@ -1019,8 +1019,8 @@ export interface TaskRegistry {
    * announced as the first. Resolves `false`, writing nothing, when the task has no record.
    */
   recordSettled(taskId: string, settlement: TaskSettlement): Promise<boolean>;
-  /** Sets {@link TaskRecord.launchFailed} on a task that has not settled. */
-  recordLaunchFailed(taskId: string): Promise<void>;
+  /** Sets {@link TaskRecord.launchFailed} on a task that has not settled, or takes it off again. */
+  recordLaunchFailed(taskId: string, failed: boolean): Promise<void>;
   /**
    * COR-1946 — settles a task whose owning process is gone. Writes only when the task is still
    * unsettled, is still owned by `ownerProcess`, and `lease.key` still holds exactly
@@ -2953,10 +2953,10 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       await this.flush();
     },
 
-    async recordLaunchFailed(taskId) {
+    async recordLaunchFailed(taskId, failed) {
       await update(taskId, (record) =>
-        record.settled === undefined && record.launchFailed !== true
-          ? { ...record, launchFailed: true }
+        record.settled === undefined && (record.launchFailed === true) !== failed
+          ? { ...record, launchFailed: failed ? true : undefined }
           : undefined,
       );
     },

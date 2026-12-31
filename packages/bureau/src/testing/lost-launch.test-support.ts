@@ -113,6 +113,29 @@ const continues =
     });
 type Seam = ReturnType<typeof seamStorage>;
 
+/** The first read of a cancel, which follows the look at the workflow and at who holds it. */
+const readByACancel: Parameters<Seam['holdRead']>[0] = (key) => key.startsWith('attr:');
+
+/** Drives `host` until it has taken a run up, as `running` says. */
+const takesUp = (host: Host, running: () => boolean): Promise<void> =>
+  waitUntil(
+    async () => {
+      await maintain([host]);
+      return running();
+    },
+    { message: 'the other host to run it' },
+  );
+
+/** Drives `host` until nothing of the run is left in it. */
+const leftBy = (host: Host): Promise<void> =>
+  waitUntil(
+    async () => {
+      await maintain([host]);
+      return host.bureau.internals.diagnostics().runningRunCount === 0;
+    },
+    { message: 'the first host to leave the run to the other one' },
+  );
+
 /** Whether a write settles the run `id`. */
 const settles =
   (id: string): Parameters<Seam['holdWrite']>[0] =>
@@ -177,15 +200,20 @@ export function describeLostLaunch(
     });
 
   describe(`the launch of the run that goes on after an approval, on ${name}`, () => {
-    /** A task held by its approval, and a stream that follows it. */
-    async function held() {
+    /** A task held by its approval, and a stream that follows it. It answers once `answering` lets it. */
+    async function held(answering: Promise<void> = Promise.resolve()) {
       const seen: Seen = [];
       const generate = chargesThenReports(seen);
       const host = await firstHost(async (context) => {
         // Told in words to go on, it goes by the result that the conversation has.
         const rows = context.conversation.getMessages();
         const result = rows.findLast(({ toolResult }) => toolResult !== undefined)?.toolResult;
-        if (result === undefined || rows.at(-1)?.toolResult !== undefined) return generate(context);
+        if (result === undefined) return generate(context);
+        if (rows.at(-1)?.toolResult !== undefined) {
+          const answer = await generate(context);
+          await answering;
+          return answer;
+        }
         return { content: `The call was a ${result.outcome}.`, toolCalls: [] };
       });
       const task = await heldTask(host.first);
@@ -195,8 +223,8 @@ export function describeLostLaunch(
     type Held = Awaited<ReturnType<typeof held>>;
 
     /** {@link held}, answered with its store away from the launch on. */
-    async function cutOff(how: Loss) {
-      const task = await held();
+    async function cutOff(how: Loss, answering?: Promise<void>) {
+      const task = await held(answering);
       task.store.leave(launchesTheRun, how);
       await settle(task.first, task.review, 'approved');
       await waitUntil(() => task.store.away(), { message: 'the store to go' });
@@ -317,6 +345,81 @@ export function describeLostLaunch(
       });
     }
 
+    it('is left to a host that takes it up between the look at its claim and the cancel', async () => {
+      const turn = gate();
+      const task = await cutOff('landed', turn.opened);
+      const canceling = task.seam.holdRead(readByACancel);
+      cleanups.push(() => canceling.release());
+      await task.store.comeBack();
+      void maintain([task.first]);
+      await canceling.reached;
+      const other = await task.other();
+      await takesUp(other, () => task.seen.length === 1);
+      canceling.release();
+      await leftBy(task.first);
+      expect(await stateOf(task.first, task.id)).toBe(WORKING);
+      const stream = await task.first.follow('SubscribeToTask', { id: task.id });
+      turn.open();
+      await answeredOnce(task, [other, task.first]);
+      expect(await endsTold(stream)).toEqual([COMPLETED]);
+    });
+
+    it('is left to the host that stalled when that launches it before the cancel of one that was open', async () => {
+      const turn = gate();
+      let other: Host | undefined;
+      let seam: Seam | undefined;
+      const task = await stalled(async ({ shared, other: openOther }) => {
+        seam = seamStorage(shared);
+        other = await openOther(0, { bureauOptions: { maintenance: 'manual' } }, seam.storage);
+      }, turn.opened);
+      const canceling = seam!.holdRead((key) => key === `attr:${task.runs.at(-1)}`);
+      cleanups.push(() => canceling.release());
+      // Its engine cannot take the claim that has run out, so it is not the one that has the run.
+      const claim = `wf-owner-epoch:${task.runs.at(-1)}`;
+      const refused = seam!.failWrites(
+        (operations) => operations.some(({ key }) => key === claim),
+        new Error('The store refused this write.'),
+      );
+      cleanups.push(() => refused.stop());
+      other!.world.runtime.moveTo(LEASE_OVER);
+      void maintain([other!]);
+      await canceling.reached;
+      refused.stop();
+      // The first host is awake again: it renews its claim, and its launch lands.
+      task.first.world.runtime.moveTo(LEASE_OVER);
+      task.launch.release();
+      await takesUp(task.first, () => task.seen.length === 1);
+      canceling.release();
+      await maintain([other!]);
+      expect(await stateOf(other!, task.id)).toBe(WORKING);
+      turn.open();
+      await answeredOnce(task, [task.first, other!]);
+      expect(await endsTold(task.stream)).toEqual([COMPLETED]);
+    });
+
+    it('is left to the host that stalled when that launches it before the cancel of one that starts', async () => {
+      const turn = gate();
+      const task = await stalled(undefined, turn.opened);
+      const seam = seamStorage(task.shared);
+      const canceling = seam.holdRead((key) => key === `attr:${task.runs.at(-1)}`);
+      cleanups.push(() => canceling.release());
+      const opening = task.other(LEASE_OVER, {}, seam.storage);
+      await canceling.reached;
+      // The first host is awake again: it renews its claim, and its launch lands.
+      task.first.world.runtime.moveTo(LEASE_OVER);
+      task.launch.release();
+      await takesUp(task.first, () => task.seen.length === 1);
+      canceling.release();
+      const other = await opening;
+      await maintain([other]);
+      for (const host of [task.first, other]) expect(await stateOf(host, task.id)).toBe(WORKING);
+      const session = await other.bureau.internals.sessionStore!.load(task.contextId);
+      expect(session!.metadata).toMatchObject({ lastRunStatus: 'running' });
+      turn.open();
+      await answeredOnce(task, [task.first, other]);
+      expect(await endsTold(task.stream)).toEqual([COMPLETED]);
+    });
+
     it('is canceled by its caller while the launch is undecided', async () => {
       const task = await cutOff('refused');
       await task.store.comeBack();
@@ -377,8 +480,8 @@ export function describeLostLaunch(
     );
 
     /** A host that stalls at the launch until its lease has run out for whoever comes next. */
-    async function stalled(before?: (task: Held) => Promise<void>) {
-      const task = await held();
+    async function stalled(before?: (task: Held) => Promise<void>, answering?: Promise<void>) {
+      const task = await held(answering);
       await before?.(task);
       const launch = task.seam.holdWrite(launching);
       cleanups.push(() => launch.release());
@@ -546,26 +649,47 @@ export function describeLostLaunch(
       await answered(task, [other, task.first]);
     });
 
+    it.each([
+      ['answers it', COMPLETED],
+      ['is canceled through the first host', CANCELED],
+    ] as const)(
+      'is left to a host that takes it up between the look at its claim and the cancel, and %s',
+      async (_, end) => {
+        const turn = gate();
+        const task = await cutOff('landed', undefined, turn.opened);
+        const canceling = task.seam.holdRead(readByACancel);
+        cleanups.push(() => canceling.release());
+        await task.store.comeBack();
+        void maintain([task.first]);
+        await canceling.reached;
+        const other = await task.other();
+        await takesUp(other, () => task.calls() === 1);
+        canceling.release();
+        await leftBy(task.first);
+        const stream = await task.first.follow('SubscribeToTask', { id: task.id });
+        expect(await stateOf(task.first, task.id)).toBe(WORKING);
+        // A workflow that is canceled from here on was not canceled for a launch that failed.
+        const record = await other.bureau.internals.taskRegistry.record(task.id);
+        expect(record!.launchFailed).toBeUndefined();
+        if (end === CANCELED) await task.first.bureau.tasks.cancel(task.id);
+        turn.open();
+        for (const host of [other, task.first]) {
+          const read = await endOf(host, task.id, [other, task.first]);
+          expect(read.status.state).toBe(end);
+        }
+        expect(await endsTold(stream)).toEqual([end]);
+        expect(task.calls()).toBe(1);
+        expect(await everythingIn(task.shared)).not.toMatch(INTERNAL);
+      },
+    );
+
     it('is canceled through the host that launched it while another host runs it', async () => {
       const turn = gate();
       const task = await cutOff('landed', undefined, turn.opened);
       const other = await task.other();
-      await waitUntil(
-        async () => {
-          await maintain([other]);
-          return task.calls() === 1;
-        },
-        { message: 'the other host to run it' },
-      );
+      await takesUp(other, () => task.calls() === 1);
       await task.store.comeBack();
-      // The first host has nothing left of the run once a pass has looked at its launch.
-      await waitUntil(
-        async () => {
-          await maintain([task.first]);
-          return task.first.bureau.internals.diagnostics().runningRunCount === 0;
-        },
-        { message: 'the first host to leave the run to the other one' },
-      );
+      await leftBy(task.first);
       expect(await stateOf(task.first, task.id)).toBe(WORKING);
       await task.first.bureau.tasks.cancel(task.id);
       turn.open();
@@ -597,6 +721,33 @@ export function describeLostLaunch(
       await maintain([task.first]);
       expect(await stateOf(task.first, task.id)).toBe(CANCELED);
       expect(task.calls()).toBe(0);
+    });
+
+    it('is left to the host that stalled when that launches it before the cancel of one that starts', async () => {
+      const turn = gate();
+      let launch: ReturnType<Seam['holdWrite']>;
+      const task = await sent(async ({ seam }) => {
+        launch = seam.holdWrite(launching);
+        cleanups.push(() => launch.release());
+      }, turn.opened);
+      await launch!.reached;
+      const seam = seamStorage(task.shared);
+      const canceling = seam.holdRead((key) => key === `attr:${task.id}`);
+      cleanups.push(() => canceling.release());
+      const opening = task.other(LEASE_OVER, {}, seam.storage);
+      await canceling.reached;
+      // The first host is awake again: it renews its claim, and its launch lands.
+      task.first.world.runtime.moveTo(LEASE_OVER);
+      launch!.release();
+      await takesUp(task.first, () => task.calls() === 1);
+      canceling.release();
+      const other = await opening;
+      await maintain([other]);
+      for (const host of [task.first, other]) expect(await stateOf(host, task.id)).toBe(WORKING);
+      const record = await other.bureau.internals.taskRegistry.record(task.id);
+      expect(record!.launchFailed).toBeUndefined();
+      turn.open();
+      await answered(task, [task.first, other]);
     });
 
     it('fails the task once when a host that stalled finds its run canceled', async () => {
