@@ -22,9 +22,9 @@ import type { BureauCore } from './core';
 import { KEYS, decode } from '@lostgradient/weft';
 import type { OwnedResource } from '../bureau-types/facade';
 import type { PendingReview, ReviewResolutionFields } from '../bureau-types/reviews';
-import type { RunAttribution } from '../serialization';
+import { type RunAttribution, serializeUnknownError } from '../serialization';
 import { type ScheduledAgentRunInput, isScheduledAgentRunInput } from '@lostgradient/operative';
-import { isHeldForChat, readScheduleChat, type ScheduleBlocker } from '../schedule-chat';
+import { readScheduleChat, type ScheduleBlocker, type ScheduleChatReading } from '../schedule-chat';
 import { startOfRun } from '../workflow-run-start';
 import { ownerOrLocal } from '../owner-of-record';
 import type { ApprovalRun } from '../approval-authority';
@@ -342,12 +342,21 @@ export function createRunOwnership<D extends AgentDefinitions>(
   async function getScheduleBlocker(scheduleId: string): Promise<ScheduleBlocker | undefined> {
     const workflowBlocker = await core.workflowRuntime?.scheduleBlocker(scheduleId);
     if (workflowBlocker !== undefined) return workflowBlocker;
-    const reading = await readScheduleChat(runtime, scheduleId);
+    let reading: ScheduleChatReading | undefined;
+    try {
+      reading = await readScheduleChat(runtime, scheduleId);
+    } catch (error) {
+      // One chat that can't be read says nothing of its schedule, and hides no other schedule: the
+      // schedule is served without a blocker, and can still be paused.
+      core.diagnose({
+        level: 'error',
+        scope: 'schedules',
+        message: `[bureau] Could not read the chat of schedule "${scheduleId}": ${serializeUnknownError(error)}`,
+        cause: error,
+      });
+    }
     if (reading?.cause === undefined) return undefined;
-    return {
-      kind: reading.cause,
-      status: isHeldForChat(reading.input) ? 'active' : reading.status,
-    };
+    return { kind: reading.cause, status: reading.held ? 'active' : reading.status };
   }
 
   /** Whether every fire of an agent schedule continues one session; only the boolean leaves here. */

@@ -34,7 +34,13 @@ import {
   createAgentScheduler,
   isScheduledAgentRunInput,
 } from '@lostgradient/operative';
-import { KEYS, ScheduleStaleRevisionError, decode } from '@lostgradient/weft';
+import { type BatchOperation, storageConditionalBatch } from '@lostgradient/storage';
+import {
+  KEYS,
+  ScheduleStaleRevisionError,
+  type ScheduleTransitionOptions,
+  decode,
+} from '@lostgradient/weft';
 import {
   type PendingScheduleTransition,
   SCHEDULE_TRANSITION_KEY_PREFIX,
@@ -90,10 +96,12 @@ import { resolveWorkspaceOwner } from '../http/workspace-principal.ts';
 import { serializeUnknownError } from '../serialization';
 import { deletedContextRefusal, readContextTombstone } from '../context-tombstone';
 import {
-  isHeldForChat,
   readScheduleChat,
+  readScheduleChatHold,
+  removesChatHold,
   ScheduleChatUnavailableError,
-  withoutChatHold,
+  whileHeldForChat,
+  writesChatHold,
 } from '../schedule-chat';
 import { startScheduleTick } from '../schedule-tick';
 import { toScheduleSpec } from '../schedule-spec';
@@ -150,54 +158,72 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     const tombstone =
       runtime.kv === undefined ? undefined : await readContextTombstone(runtime.kv, sessionId);
     if (tombstone !== undefined) throw deletedContextRefusal(sessionId, owner, tombstone);
-    if (workspace !== undefined && (await peers.sessionOwner(sessionId)) !== owner) {
-      throw new BureauError('Session not found', 'NOT_FOUND');
+    const held = await peers.sessionOwner(sessionId);
+    // Outside a workspace a schedule may name a chat that isn't made yet: its first fire makes it.
+    if (held === undefined ? workspace !== undefined : held !== owner) {
+      throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
     }
   }
 
-  /** How often a review of a schedule's chat reads again after the schedule changed under it. */
-  const CHAT_REVIEW_ATTEMPTS = 5;
+  /** How often a change of a schedule's hold reads again after the schedule changed under it. */
+  const CHAT_HOLD_ATTEMPTS = 5;
 
   /**
-   * COR-3729 — holds schedule `scheduleId` when its fires can't go on in their chat, and lets it go
-   * when they can again. A hold pauses the schedule and marks its input, so it starts nothing and is
-   * told apart from one a person paused, which this never resumes. Each write is fenced by the
-   * revision it was decided at, and is in the schedule's history like any pause and resume.
+   * COR-3729 — runs `change`, which reads a schedule and writes on what it read, again when the
+   * schedule changed in between.
    */
-  async function reviewScheduleChat(scheduleId: string): Promise<void> {
-    const engine = runtime.durable?.engine;
-    if (engine === undefined) return;
+  async function onCurrentSchedule(change: () => Promise<void>): Promise<void> {
     for (let attempt = 1; ; attempt += 1) {
-      const reading = await readScheduleChat(runtime, scheduleId);
-      if (reading === undefined) return;
-      const { input, status, revision, cause } = reading;
-      const held = isHeldForChat(input);
-      const holds = cause !== undefined && status === 'active';
-      const releases = cause === undefined && held;
-      if (!holds && !releases) return;
-      const resumes = releases && input.authorityHold === undefined;
       try {
-        await transitionSchedule(
-          resumes ? 'schedule.resumed' : 'schedule.paused',
-          scheduleId,
-          { expectedRevision: revision },
-          (transition) =>
-            engine.replaceScheduleInput(
-              scheduleId,
-              holds ? { ...input, chatHold: true } : withoutChatHold(input),
-              {
-                ...transition,
-                expectedRevision: revision,
-                status: resumes ? 'active' : 'paused',
-              },
-            ),
-        );
-        return;
+        return await change();
       } catch (error) {
-        if (!(error instanceof ScheduleStaleRevisionError) || attempt >= CHAT_REVIEW_ATTEMPTS)
+        if (!(error instanceof ScheduleStaleRevisionError) || attempt >= CHAT_HOLD_ATTEMPTS)
           throw error;
       }
     }
+  }
+
+  /** `transition` with `operation` in the same batch. */
+  function alsoWriting(
+    transition: ScheduleTransitionOptions,
+    operation: BatchOperation,
+  ): ScheduleTransitionOptions {
+    return {
+      ...transition,
+      additionalOperations: [...(transition.additionalOperations ?? []), operation],
+    };
+  }
+
+  /**
+   * COR-3729 — holds schedule `scheduleId` when its fires can't go on in their chat, and lets it go
+   * when they can again, or when it runs in no chat. A hold is the engine's pause with a record of
+   * its own in the same batch, so the schedule starts nothing and is told apart from one a person
+   * paused, which this never resumes. Each write is fenced by the revision it was decided at, and is
+   * in the schedule's history like any pause and resume.
+   */
+  function reviewScheduleChat(scheduleId: string): Promise<void> {
+    return onCurrentSchedule(async () => {
+      const engine = runtime.durable?.engine;
+      const reading = await readScheduleChat(runtime, scheduleId);
+      if (engine === undefined || reading === undefined) return;
+      const { status, revision, held, cause } = reading;
+      const guard = { expectedRevision: revision };
+      if (cause !== undefined && status === 'active') {
+        await transitionSchedule('schedule.paused', scheduleId, guard, (transition) =>
+          engine.pauseSchedule(scheduleId, alsoWriting(transition, writesChatHold(scheduleId))),
+        );
+      } else if (cause === undefined && held) {
+        await transitionSchedule('schedule.resumed', scheduleId, guard, (transition) =>
+          engine.resumeSchedule(scheduleId, {
+            ...alsoWriting(transition, removesChatHold(scheduleId)),
+            // A person's pause of a held schedule removes the record and leaves the revision.
+            extraConditions: [whileHeldForChat(scheduleId)],
+            onExtraConditionsLost: () =>
+              new ScheduleStaleRevisionError(scheduleId, revision, revision),
+          }),
+        );
+      }
+    });
   }
 
   /**
@@ -206,17 +232,16 @@ export function createScheduleOperations<D extends AgentDefinitions>(
    * and asks again.
    */
   function reviewInBackground(review: () => Promise<void>): void {
-    runtimeServices.deferred.track(
-      review().catch((error: unknown) => {
-        diagnose({
-          level: 'error',
-          scope: 'schedules',
-          message: `[bureau] Could not review the chat of a schedule: ${serializeUnknownError(error)}`,
-          cause: error,
-        });
-      }),
-      'schedule-chat-review',
-    );
+    runtimeServices.deferred.track(review().catch(diagnoseChatReview), 'schedule-chat-review');
+  }
+
+  function diagnoseChatReview(error: unknown): void {
+    diagnose({
+      level: 'error',
+      scope: 'schedules',
+      message: `[bureau] Could not review the chat of a schedule: ${serializeUnknownError(error)}`,
+      cause: error,
+    });
   }
 
   /** COR-3729 — a fire of `scheduleId` was refused for its chat. */
@@ -244,8 +269,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
   /** COR-3729 — refuses to start a schedule whose fires can't go on in their chat. */
   async function refuseUnusableScheduleChat(scheduleId: string): Promise<void> {
     const reading = await readScheduleChat(runtime, scheduleId);
-    if (reading?.cause !== undefined)
-      throw new ScheduleChatUnavailableError(scheduleId, reading.cause);
+    if (reading?.cause !== undefined) throw new ScheduleChatUnavailableError(reading.cause);
   }
 
   /**
@@ -642,7 +666,11 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       { ...input, workspaceAuthority: next, authorityHold: 'reassigned' },
       {
         expectedRevision,
-        additionalOperations: [scheduleTransitionOperation(key, transition)],
+        // Who the schedule now runs as is a person's to resume, so a hold for its chat ends here.
+        additionalOperations: [
+          scheduleTransitionOperation(key, transition),
+          removesChatHold(scheduleId),
+        ],
       },
     );
     try {
@@ -723,9 +751,12 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     for (;;) {
       const page = await runtime.durable.engine.listSchedules({ offset, limit: 100 });
       for (const schedule of page.items) {
-        // COR-3729: a hold for a chat that is fine again ends here when the process that made it
-        // fine stopped before it could end it.
-        if (schedule.status === 'paused') await reviewScheduleChat(schedule.id);
+        // COR-3729: a hold ends here when the process that should have ended it stopped before it
+        // could. One chat that can't be read keeps no other schedule from its review.
+        if (schedule.status === 'paused')
+          await reviewScheduleChat(schedule.id).catch((error: unknown) =>
+            diagnoseChatReview(error),
+          );
         else await pauseInvalidSchedule(schedule.id);
       }
       offset += page.items.length;
@@ -755,22 +786,49 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       workflowScheduleOwnerOf(snapshot) !== undefined
     ) {
       return workflowRuntime.pauseCallerSchedule(scheduleId, () =>
-        pauseScheduleOfHold(scheduleId, guard),
+        pauseScheduleOfPerson(scheduleId, guard),
       );
     }
-    // COR-3729: a person's pause ends a hold for the schedule's chat, so nothing resumes it later.
-    const reading = await readScheduleChat(runtime, scheduleId);
-    if (reading !== undefined && isHeldForChat(reading.input)) {
-      const expectedRevision = guard?.expectedRevision ?? reading.revision;
-      await transitionSchedule('schedule.paused', scheduleId, guard, (transition) =>
-        durable.engine.replaceScheduleInput(scheduleId, withoutChatHold(reading.input), {
-          ...transition,
-          expectedRevision,
-        }),
-      );
-      return true;
-    }
-    return pauseScheduleOfHold(scheduleId, guard);
+    return pauseScheduleOfPerson(scheduleId, guard);
+  }
+
+  /**
+   * COR-3729 — a person's pause, which ends a hold for the schedule's chat, so nothing resumes the
+   * schedule later. The engine's pause of a paused schedule writes nothing, so a held one is paused
+   * by removing the record of the hold. Both are fenced by what was read, and read again when a hold
+   * or its end came in between, so a pause that is answered as done stays done.
+   */
+  async function pauseScheduleOfPerson(
+    scheduleId: string,
+    guard: ScheduleRevisionGuard | undefined,
+  ): Promise<true | undefined> {
+    const engine = runtime.durable?.engine;
+    if (engine === undefined) return undefined;
+    const pause = async () => {
+      const hold = await readScheduleChatHold(engine, scheduleId);
+      const expectedRevision = guard?.expectedRevision ?? hold?.revision;
+      if (hold?.held !== true) {
+        await pauseScheduleOfHold(scheduleId, {
+          ...guard,
+          ...(expectedRevision === undefined ? {} : { expectedRevision }),
+        });
+        return;
+      }
+      const stale = () =>
+        new ScheduleStaleRevisionError(scheduleId, expectedRevision!, hold.revision);
+      if (expectedRevision !== hold.revision) throw stale();
+      await transitionSchedule('schedule.paused', scheduleId, guard, async (transition) => {
+        const written = await storageConditionalBatch(
+          engine.storage,
+          [whileHeldForChat(scheduleId)],
+          [...(transition.additionalOperations ?? []), removesChatHold(scheduleId)],
+        );
+        if (!written) throw stale();
+      });
+    };
+    // A caller that named the revision it read is refused when the schedule changed since.
+    await (guard?.expectedRevision === undefined ? onCurrentSchedule(pause) : pause());
+    return true;
   }
 
   /**
@@ -809,8 +867,12 @@ export function createScheduleOperations<D extends AgentDefinitions>(
         guard,
         ({ status }) => status === 'paused',
       );
+      // COR-3729: a person's resume ends a hold too, so a later pause isn't taken for one.
       await transitionSchedule('schedule.resumed', scheduleId, kept, (transition) =>
-        durable.engine.resumeSchedule(scheduleId, transition),
+        durable.engine.resumeSchedule(
+          scheduleId,
+          alsoWriting(transition, removesChatHold(scheduleId)),
+        ),
       );
     } else {
       const snapshot = await durable.engine.getSchedule(scheduleId);
@@ -828,7 +890,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       ) {
         throw new BureauError('Workspace authority unavailable.', 'CONFLICT');
       }
-      const { authorityHold: _hold, ...held } = withoutChatHold(input);
+      const { authorityHold: _hold, ...held } = input;
       const resumed: ScheduledAgentRunInput = {
         ...held,
         ...startedByField(
@@ -837,7 +899,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       };
       await transitionSchedule('schedule.resumed', scheduleId, guard, (transition) =>
         durable.engine.replaceScheduleInput(scheduleId, resumed, {
-          ...transition,
+          ...alsoWriting(transition, removesChatHold(scheduleId)),
           expectedRevision: transition.expectedRevision ?? snapshot.revision,
           status: 'active',
         }),
@@ -866,7 +928,10 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       return true;
     }
     await transitionSchedule('schedule.cancelled', scheduleId, guard, (transition) =>
-      durable.engine.cancelSchedule(scheduleId, transition),
+      durable.engine.cancelSchedule(
+        scheduleId,
+        alsoWriting(transition, removesChatHold(scheduleId)),
+      ),
     );
     return true;
   }
@@ -882,7 +947,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     kind: ScheduleTransitionKind,
     scheduleId: string,
     guard: ScheduleRevisionGuard | undefined,
-    apply: (transition: import('@lostgradient/weft').ScheduleTransitionOptions) => Promise<void>,
+    apply: (transition: ScheduleTransitionOptions) => Promise<void>,
   ): Promise<void> {
     const transition: PendingScheduleTransition = {
       kind,
@@ -1608,12 +1673,9 @@ export function createScheduleOperations<D extends AgentDefinitions>(
         await peers.finishSavedAgentScheduleWrite(admittedAgent, scheduleId);
     }
     await recordScheduleUpdated(scheduleId, update, actor);
-    // COR-3729: a schedule held for its chat goes on once the update gave it another, or none.
-    if (storedAgentInput !== undefined && isHeldForChat(storedAgentInput) && changesTarget) {
-      await transitionSchedule('schedule.resumed', scheduleId, undefined, (transition) =>
-        engine.resumeSchedule(scheduleId, transition),
-      );
-    } else if (changesRun && !allowRetainedSessionAgentMismatch) {
+    // COR-3729: a schedule held for its chat goes on once the update gave it another, or none. Its
+    // hold outlives the update, so the next maintenance ends one that a stop left here.
+    if (changesTarget || (changesRun && !allowRetainedSessionAgentMismatch)) {
       await reviewScheduleChat(scheduleId);
     }
     return true;

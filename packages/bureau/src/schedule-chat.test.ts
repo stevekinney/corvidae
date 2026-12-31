@@ -6,8 +6,8 @@ import { definePlugin } from '@lostgradient/interborough-plugin';
 import { createAgent } from '@lostgradient/operative';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { decode, KEYS, workflow } from '@lostgradient/weft';
-import { afterEach, describe, expect, it } from 'bun:test';
+import { decode, KEYS, ScheduleStaleRevisionError, workflow } from '@lostgradient/weft';
+import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { z } from 'zod';
 
 import { ContextDeletedError } from './bureau-errors.ts';
@@ -18,10 +18,19 @@ import type {
   WorkspaceMembershipOptions,
 } from './http/workspace-principal.ts';
 import type { ScheduleChatCause } from './schedule-chat.ts';
-import { ScheduleChatUnavailableError } from './schedule-chat.ts';
+import {
+  scheduleChatHoldKey,
+  ScheduleChatUnavailableError,
+  writesChatHold,
+} from './schedule-chat.ts';
 import { cleanUp, cleanups, HOUR } from './testing/expired-reviews.test-support.ts';
 
 const CHAT = 'chat';
+
+/** The storage key of the chat's body: Operative's prefix, then each character in hex. */
+const CHAT_BODY_KEY = `agent-session-v2:body:${Array.from(CHAT, (character) =>
+  character.charCodeAt(0).toString(16).padStart(4, '0'),
+).join('')}`;
 
 /** Two hours out, so an hourly schedule created or resumed by then has one fire due. */
 const LATER = 2 * HOUR;
@@ -136,6 +145,12 @@ async function openHost(options: { workspace?: WorkspaceMembershipOptions } = {}
     async chats() {
       const listed = await contexts.list({ limit: 100 });
       return listed.map((item) => item.id).toSorted();
+    },
+    engine: bureau.durableEngine()!,
+    /** Whether the store holds the record that Bureau paused schedule `id` for its chat. */
+    async isMarked(id: string): Promise<boolean> {
+      const record = await bureau.durableEngine()!.storage.get(scheduleChatHoldKey(id));
+      return record !== null;
     },
     /** The input the engine holds for schedule `id`, as stored. */
     async storedInput(id: string): Promise<unknown> {
@@ -278,19 +293,117 @@ describe('a hold for a schedule’s chat', () => {
     await host.chat();
     const id = await host.schedule();
     // What a stop leaves between the write that made the chat fine and the end of the hold.
-    const { revision } = (await host.bureau.schedules.get(id))!;
-    await host.bureau
-      .durableEngine()!
-      .replaceScheduleInput(
-        id,
-        { ...((await host.storedInput(id)) as object), chatHold: true },
-        { expectedRevision: revision, status: 'paused' },
-      );
+    await host.engine.pauseSchedule(id, { additionalOperations: [writesChatHold(id)] });
 
     await host.bureau.maintain();
 
     expect(await host.status(id)).toBe('active');
-    expect(await host.storedInput(id)).not.toHaveProperty('chatHold');
+    expect(await host.isMarked(id)).toBe(false);
+  });
+
+  it('keeps the runs a person skips, before it and while it lasts', async () => {
+    const host = await openHost();
+    await host.chat();
+    const id = await host.schedule();
+    const skipped = async () => {
+      const schedule = await host.bureau.schedules.get(id);
+      return schedule?.skippedOccurrences ?? [];
+    };
+    const { nextFireAt } = (await host.bureau.schedules.get(id))!;
+    await host.bureau.schedules.skipNext(id);
+    await host.bureau.contexts.archive(CHAT);
+    await host.held(id);
+    await host.bureau.schedules.skipNext(id, undefined, nextFireAt! + HOUR);
+
+    await host.bureau.contexts.unarchive(CHAT);
+    await waitUntil(async () => (await host.status(id)) === 'active');
+
+    expect(await skipped()).toEqual([nextFireAt!, nextFireAt! + HOUR]);
+    const calls = host.calls();
+    await host.bureau.maintain(nextFireAt! + 1);
+    await host.idle(CHAT);
+    expect(host.calls()).toBe(calls);
+  });
+
+  it('keeps a skipped run when the schedule goes on in a new chat', async () => {
+    const host = await openHost();
+    await host.chat();
+    const id = await host.schedule();
+    const { nextFireAt } = (await host.bureau.schedules.get(id))!;
+    await host.bureau.schedules.skipNext(id);
+    await host.bureau.contexts.delete(CHAT);
+    await host.held(id);
+
+    await host.bureau.schedules.update(id, { spec: '1h', continueChat: true });
+
+    expect(await host.bureau.schedules.get(id)).toMatchObject({
+      status: 'active',
+      skippedOccurrences: [nextFireAt!],
+    });
+  });
+
+  it('gives way to a person’s pause that was asked for before it', async () => {
+    const host = await openHost();
+    await host.chat();
+    const id = await host.schedule();
+    // The chat is archived, and the schedule held, after the pause read the schedule.
+    const engine = host.engine;
+    const pause = spyOn(engine, 'pauseSchedule').mockImplementationOnce(async (...arguments_) => {
+      await host.bureau.contexts.archive(CHAT);
+      await host.held(id);
+      return engine.pauseSchedule(...arguments_);
+    });
+
+    await host.bureau.schedules.pause(id);
+
+    pause.mockRestore();
+    expect(await host.isMarked(id)).toBe(false);
+    await host.bureau.contexts.unarchive(CHAT);
+    await host.bureau.maintain();
+    expect(await host.status(id)).toBe('paused');
+  });
+
+  it('refuses a pause that names the revision before it', async () => {
+    const host = await openHost();
+    await host.chat();
+    const id = await host.schedule();
+    const { revision } = (await host.bureau.schedules.get(id))!;
+    await host.bureau.contexts.archive(CHAT);
+    await host.held(id);
+
+    expect(
+      await rejectionOf(host.bureau.schedules.pause(id, { expectedRevision: revision })),
+    ).toBeInstanceOf(ScheduleStaleRevisionError);
+    expect(await host.held(id)).toBe('chat-archived');
+  });
+
+  it('ends with a person’s resume, so a later pause by the engine stays', async () => {
+    const host = await openHost();
+    await host.chat();
+    const id = await host.schedule();
+    // Held for a chat that is fine again: the resume comes before the review that would end it.
+    await host.engine.pauseSchedule(id, { additionalOperations: [writesChatHold(id)] });
+    await host.bureau.schedules.resume(id);
+
+    await host.engine.pauseSchedule(id);
+    await host.bureau.maintain();
+
+    expect(await host.status(id)).toBe('paused');
+  });
+
+  it('ends when the schedule is cancelled', async () => {
+    const host = await openHost();
+    await host.chat();
+    const id = await host.schedule();
+    await host.bureau.contexts.archive(CHAT);
+    await host.held(id);
+
+    await host.bureau.schedules.cancel(id);
+
+    expect(await host.isMarked(id)).toBe(false);
+    await host.bureau.contexts.unarchive(CHAT);
+    await host.bureau.maintain();
+    expect(await host.status(id)).toBe('cancelled');
   });
 
   it('stays through a change of the cadence', async () => {
@@ -358,7 +471,7 @@ describe('a hold for a schedule’s chat', () => {
     expect(seen).toEqual(['paused', 'resumed']);
   });
 
-  it('ends when the schedule is moved to a workflow, which runs in no chat', async () => {
+  it('ends when the schedule is moved to a workflow, also after a stop halfway', async () => {
     const closing: Array<() => Promise<void>> = [];
     cleanups.push(async () => {
       for (const close of closing) await close();
@@ -389,12 +502,19 @@ describe('a hold for a schedule’s chat', () => {
     };
     await bureau.contexts.delete(chat.contextId);
     await waitUntil(async () => (await status()) === 'paused');
+    // The host stops between the write that moves the schedule and the end of the hold.
+    const engine = bureau.durableEngine()!;
+    const resume = spyOn(engine, 'resumeSchedule').mockRejectedValueOnce(new Error('stopped'));
 
-    await bureau.schedules.update(id, {
+    const moved = bureau.schedules.update(id, {
       spec: '1h',
       workflowType: 'kit:echo',
       workflowInput: null,
     });
+    expect(await rejectionOf(moved)).toMatchObject({ message: 'stopped' });
+    resume.mockRestore();
+    expect(await status()).toBe('paused');
+    await bureau.maintain();
 
     expect(await status()).toBe('active');
     expect(await bureau.schedules.blocker(id)).toBeUndefined();
@@ -409,10 +529,16 @@ describe('a hold for a schedule’s chat', () => {
 
     expect(await host.held(id)).toBe('chat-deleted');
     const stored = await host.storedInput(id);
-    expect(stored).toMatchObject({ chatHold: true });
     expect(stored).not.toHaveProperty('authorityHold');
     expect(await host.viewOf(id)).toMatchObject({ result: { blocker: { kind: 'chat-deleted' } } });
     expect(await host.viewOf(id, 'bob-key')).toMatchObject({ result: { id, blocker: null } });
+    const resumeAs = (key: string) =>
+      rpc(host.handler, 'bureau.schedules.resume', { scheduleId: id }, key);
+    const owner = await resumeAs('alice-key');
+    expect(owner.error?.data).toMatchObject({ weftCode: 'Conflict', reason: 'chat-deleted' });
+    const other = await resumeAs('bob-key');
+    expect(other.error?.data).toMatchObject({ weftCode: 'Conflict' });
+    expect(JSON.stringify(other.error)).not.toMatch(/chat|deleted/u);
 
     await host.bureau.schedules.update(
       id,
@@ -421,7 +547,30 @@ describe('a hold for a schedule’s chat', () => {
     );
     await host.bureau.maintain();
     expect(await host.status(id)).toBe('active');
-    expect(await host.storedInput(id)).not.toHaveProperty('chatHold');
+    expect(await host.isMarked(id)).toBe(false);
+  });
+
+  it('is not made for a chat that can’t be read, which keeps no schedule from its owner', async () => {
+    const host = await openHost();
+    await host.chat();
+    const id = await host.schedule();
+    const fine = await host.schedule({ continueChat: true });
+    await host.bureau.internals.kv!.set(CHAT_BODY_KEY, 'damaged');
+
+    const listed = await rpc(host.handler, 'bureau.schedules.list', {}, 'alice-key');
+    expect(listed.result).toMatchObject({
+      schedules: [
+        { id, status: 'active', blocker: null },
+        { id: fine, status: 'active', blocker: null },
+      ],
+    });
+    await host.bureau.schedules.pause(id);
+    expect(await host.status(id)).toBe('paused');
+    await host.engine.pauseSchedule(fine, { additionalOperations: [writesChatHold(fine)] });
+    await host.engine.resumeSchedule(id);
+    await host.engine.pauseSchedule(id, { additionalOperations: [writesChatHold(id)] });
+    await host.bureau.maintain();
+    expect(await host.status(fine)).toBe('active');
   });
 });
 
@@ -448,6 +597,26 @@ describe('a chat its owner deleted, given to a schedule', () => {
     expect(
       await rejectionOf(host.bureau.schedules.update(id, { spec: '1h', sessionId: CHAT })),
     ).toBeInstanceOf(ContextDeletedError);
+  });
+});
+
+describe('a chat of somebody else, given to a schedule', () => {
+  it('is not found, whether or not its owner deleted it', async () => {
+    const host = await openHost();
+    await host.chat();
+    const make = () =>
+      host.bureau.schedules.create({
+        agentName: 'asker',
+        input: 'go',
+        spec: '1h',
+        sessionId: CHAT,
+        principal: OWNER.bob,
+      });
+    const refusal = { code: 'NOT_FOUND', message: `Session "${CHAT}" not found` };
+
+    expect(await rejectionOf(make())).toMatchObject(refusal);
+    await host.bureau.contexts.delete(CHAT);
+    expect(await rejectionOf(make())).toMatchObject(refusal);
   });
 });
 

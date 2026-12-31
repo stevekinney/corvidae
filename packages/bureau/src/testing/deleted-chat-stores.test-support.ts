@@ -152,6 +152,7 @@ export function describeDeletedChatsOn(name: string, openStore: () => Storage): 
       expect(owner.body.error.message).toContain('context-deleted');
       expect(other.body.error).toMatchObject({ code: -32001 });
       expect(JSON.stringify(other.body)).not.toContain('deleted');
+      expect(other.body.error.message).toBe(`Context '${CHAT}' was not found.`);
       await expectGone(host, calls);
     });
 

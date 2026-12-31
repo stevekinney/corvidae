@@ -48,6 +48,7 @@ import { defineOperation, type OperationFault, type Principal } from '@lostgradi
 import { z } from 'zod';
 
 import {
+  BureauError,
   ContextDeletedError,
   ScheduleLocatorUnavailableError,
   UnknownScheduleAgentError,
@@ -207,6 +208,29 @@ function iso(milliseconds: number | null | undefined): string | null {
     : new Date(milliseconds).toISOString();
 }
 
+/** Whether what schedule `owner` keeps private is hidden from `principal`, another workspace member. */
+function hidesPrivateProjection(principal: Principal, owner: string): boolean {
+  return (
+    principal.method !== 'unauthenticated' &&
+    principal.workspace !== undefined &&
+    ownerOfPrincipal(principal) !== owner
+  );
+}
+
+/**
+ * COR-3729 — a refusal as `principal` may read it. What became of the owner's chat is hidden from
+ * another workspace member, as in the schedule's view, so they get the refusal any schedule that
+ * can't go on gets, or that of a chat that isn't there.
+ */
+function refusalFor(principal: Principal, owner: string, error: unknown): unknown {
+  if (!hidesPrivateProjection(principal, owner)) return error;
+  if (error instanceof ScheduleChatUnavailableError)
+    return new BureauError('Workspace authority unavailable.', 'CONFLICT');
+  if (error instanceof ContextDeletedError)
+    return new BureauError(`Session "${error.contextId}" not found`, 'NOT_FOUND');
+  return error;
+}
+
 function viewOf(
   summary: ScheduleSummary,
   owner: string,
@@ -216,10 +240,7 @@ function viewOf(
   foundBlocker: ScheduleBlocker | undefined,
   principal: Principal,
 ): z.infer<typeof scheduleViewSchema> {
-  const redactPrivateProjection =
-    principal.method !== 'unauthenticated' &&
-    principal.workspace !== undefined &&
-    ownerOfPrincipal(principal) !== owner;
+  const redactPrivateProjection = hidesPrivateProjection(principal, owner);
   // What became of the owner's chat is as private as whether the schedule continues one.
   const blocker =
     redactPrivateProjection && foundBlocker?.kind !== 'workflow-cannot-load'
@@ -832,7 +853,7 @@ function defineGuardedWrite(
     transports,
     unknownKeyPolicy,
     invoke: async ({ input, host, principal }) => {
-      await ownerFor(host, principal, input.scheduleId, 'bureau.schedules:write');
+      const owner = await ownerFor(host, principal, input.scheduleId, 'bureau.schedules:write');
       try {
         const done = await run(host.schedules, input.scheduleId, {
           expectedRevision: input.expectedRevision,
@@ -841,7 +862,7 @@ function defineGuardedWrite(
         });
         if (done === undefined) throw unsupported();
       } catch (error) {
-        return faultOf(error, input.scheduleId);
+        return faultOf(refusalFor(principal, owner, error), input.scheduleId);
       }
       // The write scope does not imply the read scope: the receipt names the status and the
       // revision the caller needs to go on, and nothing else of the schedule.
@@ -1262,7 +1283,7 @@ export const schedulesUpdateOperation = defineOperation<
   transports,
   unknownKeyPolicy,
   invoke: async ({ input, host, principal }) => {
-    await ownerFor(host, principal, input.scheduleId, 'bureau.schedules:write');
+    const owner = await ownerFor(host, principal, input.scheduleId, 'bureau.schedules:write');
     refuseMixedTarget(input, ['input', 'sessionId', 'continueChat']);
     assertKnownTimeZone(input.timeZone);
     // A workflow target is judged as `bureau.workflows.start` judges it, for the one that is named
@@ -1312,7 +1333,7 @@ export const schedulesUpdateOperation = defineOperation<
       );
       if (done === undefined) throw unsupported();
     } catch (error) {
-      return faultOf(error, input.scheduleId);
+      return faultOf(refusalFor(principal, owner, error), input.scheduleId);
     }
     return receiptOf(host, input.scheduleId);
   },

@@ -2,10 +2,14 @@
  * COR-3729 — whether an agent schedule can go on in the chat its fires continue.
  *
  * A fire is refused when the chat was deleted, is archived, belongs to another agent, or isn't the
- * schedule owner's to find. The schedule is then held: Bureau pauses it and marks its stored input
- * `chatHold`, so it starts nothing until its owner has it continue in a new chat, or the chat can
- * take it again (an unarchive), which releases it. Why is never stored: it is read from the
- * schedule, the session and the record of the chat's deletion each time, so it cannot go stale.
+ * schedule owner's to find. The schedule is then held: Bureau pauses it, so it starts nothing until
+ * its owner has it continue in a new chat, or the chat can take it again (an unarchive), which
+ * releases it. Why is never stored: it is read from the schedule, the session and the record of the
+ * chat's deletion each time, so it cannot go stale.
+ *
+ * What says that Bureau, and no person, paused the schedule is a record of its own
+ * ({@link scheduleChatHoldKey}). It is written in the same batch as the pause and removed in the
+ * same batch as whatever ends it, so a record that is there means a schedule that is paused.
  */
 import {
   type AgentSession,
@@ -13,7 +17,12 @@ import {
   type SessionStore,
   sessionArchivedAtOf,
 } from '@lostgradient/operative';
-import type { ConditionalTextValueStore } from '@lostgradient/storage';
+import {
+  type BatchOperation,
+  type ConditionalBatchCondition,
+  type ConditionalTextValueStore,
+  encodeStorageKeyComponent,
+} from '@lostgradient/storage';
 import type { Engine } from '@lostgradient/weft';
 
 import { BureauError } from './bureau-errors';
@@ -65,9 +74,9 @@ export class ScheduleChatUnavailableError extends BureauError {
   /** The stable reason a client branches on. */
   readonly reason: ScheduleChatCause;
 
-  constructor(scheduleId: string, cause: ScheduleChatCause) {
+  constructor(cause: ScheduleChatCause) {
     super(
-      `Schedule "${scheduleId}" can't run: ${CAUSE_SENTENCES[cause]}. Continue it in a new chat.`,
+      `The schedule can't run: ${CAUSE_SENTENCES[cause]}. Continue it in a new chat.`,
       'CONFLICT',
     );
     this.name = 'ScheduleChatUnavailableError';
@@ -75,15 +84,30 @@ export class ScheduleChatUnavailableError extends BureauError {
   }
 }
 
-/** Whether Bureau holds the schedule of `input` for its chat. */
-export function isHeldForChat(input: ScheduledAgentRunInput): boolean {
-  return input.chatHold === true;
+/** What the keys of every record of a hold begin with. */
+const SCHEDULE_CHAT_HOLD_PREFIX = 'schedule-chat-hold:v1:';
+
+/** The value of a record of a hold: that it is there is all it says. */
+const HELD = new TextEncoder().encode('1');
+
+/** The key of the record that Bureau holds schedule `scheduleId` for its chat. */
+export function scheduleChatHoldKey(scheduleId: string): string {
+  return `${SCHEDULE_CHAT_HOLD_PREFIX}${encodeStorageKeyComponent(scheduleId)}`;
 }
 
-/** `input` without the mark of a hold for its chat. */
-export function withoutChatHold(input: ScheduledAgentRunInput): ScheduledAgentRunInput {
-  const { chatHold: _held, ...rest } = input;
-  return rest;
+/** The operation that writes the record of a hold, with the pause that makes it. */
+export function writesChatHold(scheduleId: string): BatchOperation {
+  return { type: 'put', key: scheduleChatHoldKey(scheduleId), value: HELD };
+}
+
+/** The operation that removes the record of a hold, with whatever ends it. */
+export function removesChatHold(scheduleId: string): BatchOperation {
+  return { type: 'delete', key: scheduleChatHoldKey(scheduleId) };
+}
+
+/** The condition that schedule `scheduleId` is held for its chat as the write lands. */
+export function whileHeldForChat(scheduleId: string): ConditionalBatchCondition {
+  return { key: scheduleChatHoldKey(scheduleId), expectedValue: HELD };
 }
 
 /** The owner a schedule's fires run as, and whose chat they may continue. */
@@ -126,40 +150,64 @@ export interface ScheduleChatStores {
   readonly kv: ConditionalTextValueStore | undefined;
 }
 
-/** An agent schedule that isn't cancelled, and why it can't go on in its chat. */
-export interface ScheduleChatReading {
-  readonly input: ScheduledAgentRunInput;
+/** A schedule that isn't cancelled, and whether Bureau holds it for its chat. */
+export interface ScheduleChatHold {
   readonly status: 'active' | 'paused';
   readonly revision: number;
-  /** `undefined` when its fires can go on, and for a schedule whose every fire is a fresh chat. */
+  readonly held: boolean;
+  /** `undefined` for a schedule that runs a workflow, which has no chat. */
+  readonly input: ScheduledAgentRunInput | undefined;
+}
+
+/** {@link ScheduleChatHold}, and why the schedule can't go on in its chat. */
+export interface ScheduleChatReading extends ScheduleChatHold {
+  /**
+   * `undefined` when its fires can go on, for a schedule whose every fire is a fresh chat, and for
+   * one that runs a workflow.
+   */
   readonly cause: ScheduleChatCause | undefined;
 }
 
-/** Reads schedule `scheduleId` and its chat; `undefined` when it isn't an agent schedule that can run. */
+/**
+ * Reads schedule `scheduleId` without its chat, so it answers whatever became of the chat;
+ * `undefined` when it isn't there or is cancelled. The state is read before the record: a write
+ * that names the revision read, and lands, was decided on the record as it was at that revision.
+ */
+export async function readScheduleChatHold(
+  engine: Pick<Engine, 'storage'>,
+  scheduleId: string,
+): Promise<ScheduleChatHold | undefined> {
+  const state = await storedScheduleState(engine, scheduleId);
+  if (state === undefined) return undefined;
+  const { status, revision } = state;
+  if (typeof revision !== 'number' || (status !== 'active' && status !== 'paused')) {
+    return undefined;
+  }
+  // Only a paused schedule has a record, so an active one costs no second read.
+  const record =
+    status === 'paused' ? await engine.storage.get(scheduleChatHoldKey(scheduleId)) : null;
+  return {
+    status,
+    revision,
+    held: record !== null,
+    input: workflowScheduleOwnerOf(state) === undefined ? storedAgentInputOf(state) : undefined,
+  };
+}
+
+/** Reads schedule `scheduleId` and its chat; `undefined` when it isn't there or is cancelled. */
 export async function readScheduleChat(
   stores: ScheduleChatStores,
   scheduleId: string,
 ): Promise<ScheduleChatReading | undefined> {
   if (stores.durable === undefined) return undefined;
-  const state = await storedScheduleState(stores.durable.engine, scheduleId);
-  if (state === undefined || workflowScheduleOwnerOf(state) !== undefined) return undefined;
-  const input = storedAgentInputOf(state);
-  const { status, revision } = state;
-  if (
-    input === undefined ||
-    typeof revision !== 'number' ||
-    (status !== 'active' && status !== 'paused')
-  ) {
-    return undefined;
-  }
-  const { sessionId } = input;
-  const cause =
-    sessionId === undefined
-      ? undefined
-      : scheduleChatCause(
-          input,
-          await stores.sessionStore?.load(sessionId),
-          stores.kv === undefined ? undefined : await readContextTombstone(stores.kv, sessionId),
-        );
-  return { input, status, revision, cause };
+  const hold = await readScheduleChatHold(stores.durable.engine, scheduleId);
+  if (hold === undefined) return undefined;
+  const { input } = hold;
+  if (input?.sessionId === undefined) return { ...hold, cause: undefined };
+  const cause = scheduleChatCause(
+    input,
+    await stores.sessionStore?.load(input.sessionId),
+    stores.kv === undefined ? undefined : await readContextTombstone(stores.kv, input.sessionId),
+  );
+  return { ...hold, cause };
 }

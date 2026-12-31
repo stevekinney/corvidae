@@ -281,7 +281,7 @@ export function createTemporalSchedules(
   async function contextFor(sessionId: string, owner: string): Promise<ScheduledContext> {
     const held = await context(sessionId);
     if (held === undefined || held.principal !== owner) {
-      throw new BureauError('Session not found', 'NOT_FOUND');
+      throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
     }
     return held;
   }

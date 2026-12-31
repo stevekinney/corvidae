@@ -393,6 +393,11 @@ function taskNotFound(taskId: string): TaskNotFoundError {
   return new TaskNotFoundError(`Task '${taskId}' was not found.`);
 }
 
+/** A context the caller can't reach: another caller's, deleted or not. */
+function contextNotFound(contextId: string): TaskNotFoundError {
+  return new TaskNotFoundError(`Context '${contextId}' was not found.`);
+}
+
 /**
  * COR-2285 — a message to an archived context, refused as an operation the context does not
  * support now, not as a task that is missing. A2A errors carry no reason field, so the message
@@ -1192,7 +1197,7 @@ export function createBureauA2ARequestHandler(
       const contextOwner = await bureau.ownerOf({ kind: 'session', id: message.contextId });
       // A context another caller owns is answered as if it did not exist, before anything loads it.
       if (contextOwner !== undefined && contextOwner !== owner) {
-        throw new TaskNotFoundError(`Context '${message.contextId}' was not found.`);
+        throw contextNotFound(message.contextId);
       }
     }
     for (const referenced of message.referenceTaskIds) {
@@ -1299,7 +1304,12 @@ export function createBureauA2ARequestHandler(
       }
       if (error instanceof ContextDeletedError) throw contextDeleted(error);
       const refusal = bureauRefusalKind(error);
-      if (refusal?.kind === 'not-found') throw new TaskNotFoundError(refusal.message);
+      if (refusal?.kind === 'not-found') {
+        // Bureau words a chat the caller can't reach as a session: it reads as any such context.
+        throw refusal.message === `Session "${message.contextId}" not found`
+          ? contextNotFound(message.contextId)
+          : new TaskNotFoundError(refusal.message);
+      }
       if (error instanceof ContextArchivedError) throw contextArchived(error);
       if (refusal?.kind === 'bad-request') throw invalid(refusal.message);
       // A failure that is not a refusal may have come after the run took its row: the assets
