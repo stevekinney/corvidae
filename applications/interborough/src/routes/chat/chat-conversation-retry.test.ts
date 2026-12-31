@@ -31,15 +31,27 @@ afterEach(() => {
 /** A chat whose last run failed. The run a Retry starts is joined, and goes until `fail` settles. */
 function open(
   rows: readonly Row[],
-  options: { readonly finishReason?: string; readonly codex?: boolean } = {},
+  options: {
+    readonly finishReason?: string;
+    readonly codex?: boolean;
+    /** How the runs before the first press ended, oldest first. */
+    readonly ended?: readonly ('failed' | 'completed')[];
+  } = {},
 ) {
   const served = {
     refuses: false,
+    /** The link drops once the Bureau has answered a Retry, and the reads since then. */
+    drops: false,
+    dropped: 0,
     asked: Promise.withResolvers<void>(),
     answer: Promise.withResolvers<void>(),
     fail: Promise.withResolvers<void>(),
-    runs: [{ id: 'run-1', status: 'failed' }],
+    runs: (options.ended ?? ['failed']).map((status, index) => ({
+      id: `run-${index + 1}`,
+      status: status as string,
+    })),
   };
+  const before = served.runs.length;
   const task = (run: { readonly id: string; readonly status: string }) => ({
     id: run.id,
     contextId: 'session-1',
@@ -81,22 +93,35 @@ function open(
         if (served.refuses) {
           throw new StubFault('Unavailable', 503, 'not now', { reason: 'shutting-down' });
         }
-        served.runs.push({ id: 'run-2', status: 'running' });
-        return { contextId: 'session-1', runId: 'run-2', resumedRunId: 'run-1' };
+        const resumedRunId = served.runs.at(-1)!.id;
+        const runId = `run-${served.runs.length + 1}`;
+        served.runs.push({ id: runId, status: 'running' });
+        return { contextId: 'session-1', runId, resumedRunId };
       },
     } as never,
     (url) => {
       if (url.includes('/runs/')) return new Response(null, { status: 404 });
+      if (served.drops && served.runs.length > before && url.includes('/threads/')) {
+        served.dropped += 1;
+        throw new TypeError('The network connection was lost.');
+      }
+      // A message sent again: its run has not begun.
+      if (url.endsWith('/run') && url.includes('/agents/')) {
+        served.asked.resolve();
+        return new Response(new ReadableStream(), {
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      }
       const going = served.runs.find((run) => run.status === 'running');
       // The run the Retry started has begun its reply and written nothing yet.
       const messages =
         going === undefined
           ? rows
-          : [...rows, { id: 'run-2:step:0', role: 'assistant', content: '' }];
+          : [...rows, { id: `${going.id}:step:0`, role: 'assistant', content: '' }];
       if (url.endsWith('/messages')) return Response.json({ threadId: 'session-1', messages });
       if (!url.includes('/threads/')) return undefined;
       const metadata = {
-        '@lostgradient/bureau': { runId: 'run-2', sessionId: 'session-1', durable: false },
+        '@lostgradient/bureau': { runId: going?.id, sessionId: 'session-1', durable: false },
       };
       const line = (event: object) =>
         new TextEncoder().encode(`data: ${JSON.stringify({ ...event, metadata })}\n\n`);
@@ -107,7 +132,7 @@ function open(
       }
       const body = new ReadableStream<Uint8Array>({
         async start(controller) {
-          controller.enqueue(line({ type: 'RUN_STARTED', threadId: 'session-1', runId: 'run-2' }));
+          controller.enqueue(line({ type: 'RUN_STARTED', threadId: 'session-1', runId: going.id }));
           controller.enqueue(line({ type: 'MESSAGES_SNAPSHOT', messages }));
           await served.fail.promise;
           going.status = 'failed';
@@ -164,6 +189,35 @@ describe('the Retry button while the Bureau is asked', () => {
     expect(document.activeElement === retry).toBe(true);
   });
 
+  test.each(TURNS)(
+    'keeps the focus when the link drops after the Bureau took the Retry, %s',
+    async (_label, rows) => {
+      const { served, view } = open(rows);
+      served.drops = true;
+      const retry = await view.findByRole('button', { name: 'Retry' });
+      await waitFor(() => expect(retry.hasAttribute('disabled')).toBe(false));
+      retry.focus();
+      const lost: string[] = [];
+      const observer = new MutationObserver(() => {
+        // A browser takes the focus from a button that is disabled; this DOM leaves it there.
+        if (retry.hasAttribute('disabled')) lost.push('disabled');
+        else if (document.activeElement !== retry) lost.push('focus elsewhere');
+      });
+      observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+      await fireEvent.click(retry);
+      served.answer.resolve();
+
+      // The read after the answer, the one it is tried with again, and the page's own reconnect.
+      await waitUntil(() => served.dropped >= 3, { message: 'a reconnect to run' });
+      await waitFor(() => expect(retry.hasAttribute('disabled')).toBe(false));
+
+      observer.disconnect();
+      expect(lost).toEqual([]);
+      expect(retry.isConnected).toBe(true);
+      expect(document.activeElement === retry).toBe(true);
+    },
+  );
+
   test.each(TURNS)('has the retry icon and is held while offline, %s', async (_label, rows) => {
     const { view } = open(rows);
     const retry = await view.findByRole('button', { name: 'Retry' });
@@ -206,6 +260,60 @@ describe('a retry the page watches', () => {
       expect(view.getByTestId('chat-alerts').textContent?.trim()).toBe('');
     },
   );
+});
+
+describe('what is announced while a retry goes out', () => {
+  test.each(TURNS)(
+    'keeps "Failed again" on the line until the next retry is joined, %s',
+    async (_label, rows) => {
+      const { served, view } = open(rows);
+      await fireEvent.click(await view.findByRole('button', { name: 'Retry' }));
+      served.answer.resolve();
+      await waitUntil(() => served.runs.length === 2, { message: 'the retry to start' });
+      served.fail.resolve();
+      await view.findByText(/Failed again: The/u);
+      const retry = await view.findByRole('button', { name: 'Retry' });
+      await waitFor(() => expect(retry.hasAttribute('disabled')).toBe(false));
+      served.fail = Promise.withResolvers<void>();
+      const without: string[] = [];
+      const observer = new MutationObserver(() => {
+        const text = document.body.textContent ?? '';
+        if (text.includes('dropped the connection') && !text.includes('Failed again: ')) {
+          without.push(text);
+        }
+      });
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+
+      await fireEvent.click(retry);
+
+      await waitUntil(() => served.runs.length === 3, { message: 'the second retry to start' });
+      await waitFor(() => expect(view.queryAllByRole('button', { name: 'Retry' }).length).toBe(0));
+      observer.disconnect();
+      expect(without).toHaveLength(0);
+    },
+  );
+
+  test('says a turn with no answer once, and not again when Try again is pressed', async () => {
+    const { served, view } = open(
+      [QUESTION, { id: 'run-1:step:0', role: 'assistant', content: '' }],
+      { ended: ['completed'] },
+    );
+    const tryAgain = await view.findByRole('button', { name: 'Try again' });
+    expect(document.body.textContent).toContain(NOTHING_WRITTEN);
+    let told = 0;
+    const observer = new MutationObserver((records) => {
+      for (const { addedNodes } of records) {
+        for (const node of addedNodes) if (node.textContent?.includes(NOTHING_WRITTEN)) told += 1;
+      }
+    });
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+
+    await fireEvent.click(tryAgain);
+    await served.asked.promise;
+
+    observer.disconnect();
+    expect(told).toBe(0);
+  });
 });
 
 describe('the line of a turn Retry sends again', () => {

@@ -236,6 +236,95 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
     await retryButton(second).click();
     await expectAnsweredOnce(second, message);
   });
+
+  test('sends the message again once when two tabs press, where no run goes on with the turn', async ({
+    page,
+    request,
+    context,
+    pageErrors,
+  }) => {
+    for (const message of ['Fail 1 time, then refund.', 'Fail partway, then refund.']) {
+      const threadId = newThreadId('retry-sent-again');
+      await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
+      const second = await context.newPage();
+      await holdBureauFeed(second);
+      pageErrors.expect({
+        pattern: loggedFailedResponse(409, /\/jsonrpc/),
+        reason: 'the test has the Bureau refuse to go on with the turn, once in each tab',
+        count: 2,
+      });
+      for (const tab of [page, second]) {
+        await tab.goto(`/chats/${threadId}`);
+        await expect(retryButton(tab)).toBeEnabled();
+        await refuseMethod(tab, 'bureau.contexts.resumeturn', 409, {
+          weftCode: 'Conflict',
+          message: 'The run cannot be resumed.',
+          data: { reason: 'run-not-resumable' },
+        });
+      }
+      const refused = second.waitForResponse((response) =>
+        response.url().endsWith(`/agents/${FAILING_AGENT_NAME}/run`),
+      );
+
+      await retryButton(page).click();
+      await expect(messages(page).getByText(RETRY_REPLY, { exact: true })).toHaveCount(1);
+      await retryButton(second).click();
+      expect(await (await refused).text()).toContain('THREAD_ADVANCED');
+
+      for (const tab of [page, second]) {
+        await expect(messages(tab).getByText(RETRY_REPLY, { exact: true })).toHaveCount(1);
+        await expect(messages(tab).getByText(message, { exact: true })).toHaveCount(2);
+        await expect(tab.getByTestId('chat-alerts').locator('.cinder-alert')).toHaveCount(0);
+        await expect(tab.getByText('Not sent')).toHaveCount(0);
+        await tab.unroute('**/jsonrpc');
+      }
+      await second.close();
+    }
+  });
+
+  test('keeps the focus on its button when the link drops after the Bureau took it', async ({
+    page,
+    request,
+    pageErrors,
+  }) => {
+    for (const message of ['Fail 1 time, then refund.', 'Fail partway, then refund.']) {
+      const threadId = newThreadId('retry-link-dropped');
+      await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
+      await page.goto(`/chats/${threadId}`);
+      await expect(retryButton(page)).toBeEnabled();
+      let taken = false;
+      let dropped = 0;
+      await page.route('**/jsonrpc', async (route) => {
+        if (!(route.request().postData() ?? '').includes('"bureau.contexts.resumeturn"')) {
+          return route.fallback();
+        }
+        const response = await route.fetch();
+        taken = true;
+        return route.fulfill({ response });
+      });
+      await page.route('**/ag-ui/threads/**', (route) => {
+        if (!taken) return route.fallback();
+        dropped += 1;
+        return route.abort('connectionreset');
+      });
+      pageErrors.expect({
+        pattern: /net::ERR_CONNECTION_RESET|due to access control checks|Load failed|connection/iu,
+        reason: 'the test drops every read of the chat until it lets the page reconnect',
+        count: 1,
+        atMost: 40,
+      });
+
+      await retryButton(page).focus();
+      await page.keyboard.press('Enter');
+      // The read after the answer, the one it is tried with again, and the page's own reconnect.
+      await expect.poll(() => dropped).toBeGreaterThanOrEqual(3);
+      await expect(retryButton(page)).toBeFocused();
+
+      await page.unroute('**/ag-ui/threads/**');
+      await page.unroute('**/jsonrpc');
+      await expectAnsweredOnce(page, message);
+    }
+  });
 });
 
 test.describe('a session', () => {

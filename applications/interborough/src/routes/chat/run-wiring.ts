@@ -105,6 +105,14 @@ function isMessagesSnapshot(event: unknown): event is MessagesSnapshotEvent {
   return parsed.success && parsed.data.type === EventType.MESSAGES_SNAPSHOT;
 }
 
+/**
+ * The key of a start's `forwardedProps` that names the failed run its message is sent again after,
+ * and the refusal of a start whose thread has a later one: the Bureau's
+ * (`packages/bureau/src/http/ag-ui-vocabulary.ts`), restated as the event names are.
+ */
+export const AFTER_RUN_FORWARDED_PROP = 'bureau.afterRunId';
+export const THREAD_ADVANCED = 'THREAD_ADVANCED';
+
 /** A request the mount turned away at the door, as its `RUN_ERROR` says it. */
 export type Refusal = {
   /** The mount's code (`THREAD_BUSY`, `RUN_FAILED`, ...), when it sent one. */
@@ -252,6 +260,8 @@ export type ChatRunWiringOptions = {
   readonly onStreamUnread?: () => void;
   /** Whether the person has pressed Remove on this message and it is still being asked. */
   readonly beingRemoved?: (messageId: string) => boolean;
+  /** The failed run after which the message `messageId` is sent again, when it is (COR-3702). */
+  readonly sentAgainAfter?: (messageId: string) => string | undefined;
   /** A start is about to carry these messages: its own, and any not sent before. */
   readonly onStartCarries?: (messageIds: readonly string[]) => void;
   /** The mount took a start, so the thread holds every message of the person's it carried. */
@@ -1558,14 +1568,20 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       threadId: conversation.id,
     };
     if (resume.entries.length === 0) {
+      const opener = openingTurn(conversation)?.id;
+      const afterRunId = opener === undefined ? undefined : options.sentAgainAfter?.(opener);
       return {
         ...base,
+        // The mount refuses it once the thread went on from that run, as from another tab.
+        ...(afterRunId === undefined
+          ? {}
+          : { forwardedProps: { [AFTER_RUN_FORWARDED_PROP]: afterRunId } }),
         runId: runIdFor(conversation.id, [], conversation.ids),
         messages: withAttachmentParts(
           agUiConversationAdapter.export(
             withoutDeliveryMarks(withoutBeingRemoved(withoutUnsentFollowUps(conversation))),
           ),
-          openingTurn(conversation)?.id,
+          opener,
           attachments,
         ),
       };

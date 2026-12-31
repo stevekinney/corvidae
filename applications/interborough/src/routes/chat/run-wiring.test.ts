@@ -10,23 +10,40 @@ import type {
   ConversationHistory,
 } from '@lostgradient/chat';
 import {
-  ChatMessageAssets,
   appendMessages,
   appendToolCall,
   appendToolResult,
   appendUserMessage,
+  ChatMessageAssets,
   createConversationHistory,
   guardChatStreamEvents,
 } from '@lostgradient/chat';
 import { rejectionOf } from '@lostgradient/testing';
 import { render } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { RESUME_ROUND_CHANGED_MESSAGE } from '@lostgradient/bureau';
 import { quietFor, waitUntil, yieldEventLoopTurn } from '@lostgradient/testing/wait-until';
 import type { Fetcher } from '~/src/lib/bureau-client.ts';
 import { assetsOf, messageAssetsOf } from './chat-assets.ts';
-import { AG_UI_PATH, createChatRunWiring, openingTurn } from './run-wiring.ts';
+import {
+  AFTER_RUN_FORWARDED_PROP,
+  AG_UI_PATH,
+  createChatRunWiring,
+  openingTurn,
+  THREAD_ADVANCED,
+} from './run-wiring.ts';
+
+test('names the run a message is sent again after as the Bureau’s vocabulary does', () => {
+  const vocabulary = readFileSync(
+    join(import.meta.dir, '../../../../../packages/bureau/src/http/ag-ui-vocabulary.ts'),
+    'utf8',
+  );
+  expect(vocabulary).toContain(`AFTER_RUN_FORWARDED_PROP = '${AFTER_RUN_FORWARDED_PROP}'`);
+  expect(vocabulary).toContain(`'${THREAD_ADVANCED}'`);
+});
 
 const THREAD = 'thread-1';
 

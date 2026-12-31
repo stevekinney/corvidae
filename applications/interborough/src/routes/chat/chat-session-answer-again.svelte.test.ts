@@ -78,6 +78,10 @@ function bureau(rows: readonly Row[], ...script: ('answers' | 'fails' | 'goes' |
     refuses: undefined as Response | undefined,
     /** Answers a Retry in the Bureau's place, once the test lets it. */
     held: undefined as (() => Promise<Response>) | undefined,
+    /** Holds the forgetting of a grant until the test lets it. */
+    forgetting: undefined as (() => Promise<void>) | undefined,
+    /** The door finds the thread's lease held by another start. */
+    busy: false,
     tasksUnreadable: false,
   };
   const reply = (runId: string): Row => ({
@@ -115,6 +119,10 @@ function bureau(rows: readonly Row[], ...script: ('answers' | 'fails' | 'goes' |
       method?: string;
       params: { runId: string; commandId: string };
     };
+    if (body.method === 'bureau.contexts.forgetgrants') {
+      await state.forgetting?.();
+      return Response.json({ jsonrpc: '2.0', id: 1, result: { forgotten: [] } });
+    }
     if (body.method !== 'bureau.contexts.resumeturn') {
       throw new Error(`Unexpected Bureau call: ${String(body.method)}`);
     }
@@ -200,7 +208,20 @@ function bureau(rows: readonly Row[], ...script: ('answers' | 'fails' | 'goes' |
     if (target.includes('/runs/')) return new Response(null, { status: 404 });
     state.sent.push(body);
     const held = new Set(state.thread.map((row) => row.id));
-    const { messages } = JSON.parse(body) as { messages: Row[] };
+    const { messages, forwardedProps } = JSON.parse(body) as {
+      messages: Row[];
+      forwardedProps: Record<string, string>;
+    };
+    // The mount decides both under the thread's lease, and names the thread in its own words.
+    const after = forwardedProps['bureau.afterRunId'];
+    const code = state.busy
+      ? 'THREAD_BUSY'
+      : after !== undefined && after !== state.runs.at(-1)?.id
+        ? 'THREAD_ADVANCED'
+        : undefined;
+    if (code !== undefined) {
+      return sse([{ type: 'RUN_ERROR', message: `Thread "${THREAD}" said no`, code }]);
+    }
     state.thread.push(...messages.filter((row) => !held.has(row.id) && row.role === 'user'));
     const runId = start();
     return sse([
@@ -312,6 +333,35 @@ describe('Retry on a turn whose run failed', () => {
       expect(state.sent).toEqual([]);
     },
   );
+
+  test('still says the line failed again while the next Retry is accepted and not joined', async () => {
+    const { state, open } = bureau([QUESTION], 'fails', 'answers');
+    const session = await open();
+    await session.retryTurn();
+    await shown(session);
+    expect(session.failedAgain).toBe(true);
+    state.after = () => {
+      state.unreadable = true;
+    };
+
+    // The Bureau accepts it and the link drops before the page joins the run.
+    await session.retryTurn();
+    expect(failedStopNoteId(session.conversation)).toBe('stopped:run-2');
+    expect(session.failedAgain).toBe(true);
+    expect(session.retryPending).toBe(false);
+    const reading = session.attach({ rereading: true });
+    expect(session.attaching && session.retryHeld).toBe(true);
+    await reading;
+
+    state.unreadable = false;
+    await session.attach({ rereading: true });
+    await shown(session);
+    expect(session.failedAgain).toBe(false);
+    // Nothing is held once the chat was read.
+    const later = session.attach({ rereading: true });
+    expect(session.attaching && !session.retryHeld).toBe(true);
+    await later;
+  });
 
   test('reads the chat once for a run that failed, though the stream gives that run back', async () => {
     const { state, open } = bureau([QUESTION], 'breaks');
@@ -644,6 +694,127 @@ describe('a turn the Bureau does not go on with', () => {
     expect(session.failure).toBeUndefined();
     // The failed attempt keeps its line, in a turn of its own (B06).
     expect(failedStopNoteId(session.conversation)).toBeUndefined();
+  });
+
+  const afterRunOf = (sent: string | undefined): unknown =>
+    (JSON.parse(sent ?? '{}') as { forwardedProps?: Record<string, unknown> }).forwardedProps?.[
+      'bureau.afterRunId'
+    ];
+
+  test('names the failed run with the message it sends again, and with no other', async () => {
+    const { state, open } = bureau([QUESTION], 'answers', 'answers');
+    const session = await open();
+    state.refuses = refusal('run-not-resumable');
+
+    await session.retryTurn();
+    await shown(session);
+    await session.send('Thanks');
+    await shown(session);
+
+    expect(state.sent.map(afterRunOf)).toEqual(['run-1', undefined]);
+  });
+
+  test('names it again when the message did not go out and is sent from its own row', async () => {
+    const { state, open } = bureau([QUESTION], 'answers');
+    const session = await open();
+    state.refuses = refusal('run-not-resumable');
+    state.unreadable = true;
+    await session.retryTurn().catch(() => undefined);
+    await waitUntil(() => !session.streaming, { message: 'the send to fail' });
+    const row = session.lastQuestionId!;
+    expect(row).not.toBe(QUESTION.id);
+    expect(session.conversation.messages[row]?.metadata['_deliveryStatus']).toBe('failed');
+
+    state.unreadable = false;
+    await session.adapter.retryMessage?.(row);
+    await shown(session);
+
+    expect(state.sent.map(afterRunOf)).toEqual(['run-1']);
+  });
+
+  const FORMS = [
+    ['before the first words', [QUESTION]],
+    ['after part of a reply', [QUESTION, PARTIAL]],
+  ] as const;
+
+  test.each(
+    FORMS.flatMap(([label, rows]) =>
+      (['answers', 'goes', 'fails'] as const).map((run) => [label, run, rows] as const),
+    ),
+  )(
+    'is not sent twice by two tabs, and the second shows how the chat went on, %s, when the run %s',
+    async (_label, run, rows) => {
+      const { state, open } = bureau(rows, run);
+      const [first, second] = [await open(), await open()];
+      state.refuses = refusal('run-not-resumable');
+
+      await first.retryTurn();
+      await shown(first);
+      await second.retryTurn();
+      await quietFor(5);
+
+      expect(state.runs).toHaveLength(2);
+      expect(state.sent.map(afterRunOf)).toEqual(['run-1', 'run-1']);
+      // What the second tab drew for its own message is gone, and it shows the thread as it is.
+      expect(await shown(second)).toEqual(state.thread.map((row) => `${row.role}:${row.content}`));
+      expect(state.thread.filter((row) => row.content === QUESTION.content)).toHaveLength(2);
+      expect(second.failure).toBeUndefined();
+      expect(second.canRetryTurn).toBe(true);
+      expect(failedStopNoteId(second.conversation)).toBe(
+        run === 'fails' ? 'stopped:run-2' : undefined,
+      );
+    },
+  );
+
+  test('is taken off and said plainly when another start holds the thread and nothing went on', async () => {
+    const { state, open } = bureau([QUESTION], 'answers');
+    const session = await open();
+    state.refuses = refusal('run-not-resumable');
+    state.busy = true;
+
+    await session.retryTurn();
+    await waitUntil(() => session.failure !== undefined, { message: 'the page to say so' });
+
+    expect(await shown(session)).toEqual([ASKED]);
+    expect(session.failure).toBe(CHAT_COPY.stopLine.retryNotStarted);
+    expect(session.failureOfRetry).toBe(true);
+    // The next press sends it.
+    state.busy = false;
+    await session.retryTurn();
+    expect(await shown(session)).toEqual([ASKED, ASKED, ANSWERED]);
+  });
+
+  test('is not sent when another run of the turn failed while a grant was being forgotten', async () => {
+    const CALL = {
+      id: 'run-1:step:0',
+      role: 'assistant',
+      content: '',
+      toolCalls: [
+        { id: 'call-1', type: 'function', function: { name: 'issue-refund', arguments: '{}' } },
+      ],
+    };
+    const { state, open } = bureau([QUESTION, CALL]);
+    const session = await open();
+    state.refuses = refusal('turn-interrupted-call');
+    const asked = Promise.withResolvers<void>();
+    const forgotten = Promise.withResolvers<void>();
+    state.forgetting = () => {
+      asked.resolve();
+      return forgotten.promise;
+    };
+    const tools = new Map([['issue-refund', { name: 'issue-refund', tier: 'external' as const }]]);
+    const retried = session.retryTurn({ tools: tools as never });
+    await asked.promise;
+
+    // Another tab's Retry of the same message failed, and this page has read it.
+    state.runs.push({ id: 'run-2', status: 'failed' });
+    await session.refresh();
+    expect(failedStopNoteId(session.conversation)).toBe('stopped:run-2');
+    expect(session.lastQuestionId).toBe(QUESTION.id);
+    forgotten.resolve();
+    await retried;
+
+    expect(state.sent).toEqual([]);
   });
 
   // The composer stays open while Retry asks, so the chat may go on before the answer comes.

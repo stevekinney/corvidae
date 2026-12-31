@@ -844,10 +844,11 @@
       noNewRun === undefined,
   );
   const canRetryTurn = $derived(session.canRetryTurn && noNewRun === undefined);
-  // A Retry that is asking, or that is being checked, keeps its button, and the focus on it, while
-  // the chat is read (COR-3702). The button is busy meanwhile, and a press then is the same Retry.
-  const retryHeld = $derived(session.retryPending || (session.attaching && session.failureOfRetry));
-  const offersRetry = $derived(noNewRun === undefined && (session.canRetryTurn || retryHeld));
+  // A Retry keeps its button, and the focus on it, while the chat is read for what became of it
+  // (COR-3702). The button is busy while it asks, and a press then is the same Retry.
+  const offersRetry = $derived(
+    noNewRun === undefined && (session.canRetryTurn || session.retryHeld),
+  );
   let archiving = $state(false);
   /**
    * Archives the chat or unarchives it (`chat-archive.ts`). Unarchived from the bar, the composer
@@ -2236,7 +2237,7 @@
     // an agent that finished without an answer (COR-3702).
     return (
       runGoing ||
-      session.retryPending ||
+      session.retryAsking ||
       approvals.length > 0 ||
       shownRequests.length > 0 ||
       session.failure !== undefined
