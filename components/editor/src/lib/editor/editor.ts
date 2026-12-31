@@ -636,10 +636,15 @@ export async function createEditor(
     view,
 
     writesAsLiveDocument(content: string) {
+      // Newlines at either end are no part of a document, so a value that differs only there
+      // needs no parsing, which a long text would feel.
+      const bare = (text: string): string => text.replace(/^\n+|\n+$/g, '');
+      const live = writtenMarkdown();
+      if (bare(content) === bare(live)) return true;
       // A parser that cannot read it leaves the answer to `setMarkdown`.
       try {
         const document = editor.ctx.get(parserCtx)(content);
-        return !!document && written(document) === writtenMarkdown();
+        return !!document && written(document) === live;
       } catch {
         return false;
       }
