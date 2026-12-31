@@ -1,6 +1,7 @@
 /** The cases of a Retry on a failed turn whose store cannot be reached while its run starts. */
 import { createAgent, stopWhen } from '@lostgradient/operative';
-import { waitUntil } from '@lostgradient/testing/wait-until';
+import type { BatchOperation, Storage } from '@lostgradient/storage';
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { describe, expect, it } from 'bun:test';
 
 import { createMemoryAssetStorage } from '../assets/storage';
@@ -22,12 +23,44 @@ const WRITES = ['session', 'steering', 'admission', 'workflow'] as const;
 
 const namesTheRun = (written: string): boolean => written.includes(':continuation');
 
+/**
+ * `storage`, slow to save the end of a Retry's run whose start failed: a store over a network can
+ * have that save land after whatever the start's caller wrote meanwhile.
+ */
+function slowToSaveTheEnd(storage: Storage): Storage {
+  const decoder = new TextDecoder();
+  let slowed = false;
+  const isTheEnd = (operations: readonly BatchOperation[]): boolean =>
+    operations.some((operation) => {
+      if (operation.type !== 'put' || !operation.key.startsWith('agent-session-v2:body:')) {
+        return false;
+      }
+      const written = decoder.decode(operation.value);
+      return namesTheRun(written) && written.includes('"lastRunStatus":"error"');
+    });
+  return new Proxy(storage, {
+    get(base, property) {
+      if (property === 'conditionalBatch') {
+        return async (...values: Parameters<NonNullable<Storage['conditionalBatch']>>) => {
+          if (!slowed && isTheEnd(values[1])) {
+            slowed = true;
+            await quietFor(50);
+          }
+          return base.conditionalBatch!(...values);
+        };
+      }
+      const member = Reflect.get(base, property) as unknown;
+      return typeof member === 'function' ? (member.bind(base) as unknown) : member;
+    },
+  });
+}
+
 /** The next press of Retry gets the message answered, whatever the press before it lost. */
 export function describeLostStoreAtRetry(
   name: string,
   open: () => LosingStore | Promise<LosingStore>,
 ): void {
-  async function failedTurn() {
+  async function failedTurn(slowly: (storage: Storage) => Storage = (storage) => storage) {
     const store = await open();
     let calls = 0;
     const start = async () => {
@@ -43,7 +76,7 @@ export function describeLostStoreAtRetry(
             stopWhen: stopWhen.noToolCalls(),
           }),
         },
-        storage: store.storage,
+        storage: slowly(store.storage),
         durable: true,
         maintenance: 'manual',
         assets: { storage: createMemoryAssetStorage() },
@@ -124,8 +157,12 @@ export function describeLostStoreAtRetry(
     expect(turn.calls()).toBe(2);
   }
 
-  async function lostPress(write: (typeof WRITES)[number], how: (typeof LOSSES)[number]) {
-    const turn = await failedTurn();
+  async function lostPress(
+    write: (typeof WRITES)[number],
+    how: (typeof LOSSES)[number],
+    slowly?: (storage: Storage) => Storage,
+  ) {
+    const turn = await failedTurn(slowly);
     turn.store.lose(how, startWrite(write, namesTheRun));
     const told = await turn.press(turn.first).catch((error: unknown) => error);
     expect(told).toBeInstanceOf(BureauError);
@@ -135,6 +172,16 @@ export function describeLostStoreAtRetry(
     expect(await turn.rows()).toHaveLength(1);
     return turn;
   }
+
+  it.each([...LOSSES])(
+    `a Retry on ${name} leaves no row of a start whose workflow write was %s, however late its end is saved`,
+    async (how) => {
+      const turn = await lostPress('workflow', how, slowToSaveTheEnd);
+      // Nothing puts the row back after the caller was told.
+      await quietFor(100);
+      expect(await turn.rows()).toHaveLength(1);
+    },
+  );
 
   describe.each([
     ['', false],

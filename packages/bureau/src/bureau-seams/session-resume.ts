@@ -395,6 +395,9 @@ export function createSessionResume<D extends AgentDefinitions>(
               latest === undefined ? undefined : await replayOf(latest, runId, owner, commandId);
             if (raced !== undefined) return raced;
           }
+          // A start that failed late has registered its run, which saves its own end into the chat:
+          // after the take-back, that save would put the row back.
+          await peers.whenRunRecorded(allocatedRunId).catch(() => undefined);
           // The save refuses another incarnation, so what it wrote is in this one.
           await rollbackFailedContinuation(sessions, session, runId, owner, commandId, {
             runId: allocatedRunId,
