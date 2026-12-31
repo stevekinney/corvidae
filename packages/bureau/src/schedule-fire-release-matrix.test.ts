@@ -204,6 +204,23 @@ describe('every ending of a fire’s approval leaves nothing of it behind', () =
     });
   }
 
+  it('keeps the approval when the task of a fire that has ended on it is canceled', async () => {
+    const context = await fireWithApproval('stopped');
+
+    expect(await context.bureau.tasks.cancel(context.fireId)).toEqual({
+      receipt: 'rejected',
+      reason: 'already-terminal',
+    });
+
+    expect(reviewsOf(context.bureau, context.fireId)).toHaveLength(1);
+    expect(await sessionKeys(context.bureau)).toMatchObject({
+      overrides: [context.review.id],
+      authorities: [context.fireId],
+    });
+    await stopped.approved(context);
+    expect(context.charges).toHaveLength(1);
+  });
+
   it('keeps the approval when only the schedule is canceled, which ends no fire', async () => {
     const context = await fireWithApproval('stopped');
 

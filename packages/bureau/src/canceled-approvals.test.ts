@@ -1,0 +1,386 @@
+/**
+ * COR-3728 — the cancel of a run that waits for an approval closes the approval for good: the chat's
+ * session says so before the cancel answers, no host lists it, and an answer runs nothing. An answer
+ * that came first is carried out, once, and is the last thing the run does.
+ *
+ * Every host here is in this process, over one SQLite file. A killed host, and PostgreSQL, are in
+ * `canceled-approvals.slow.test.ts`.
+ */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { afterAll, afterEach, describe, expect, it } from 'bun:test';
+
+import {
+  CANCELED,
+  CANCELERS,
+  CHANGED_CENTS,
+  type CanceledApprovalHost,
+  type CanceledApprovalHostOptions,
+  nothingHeldBut,
+  openCanceledApprovalHost,
+  RUNS,
+} from './test/canceled-approval-host.ts';
+import { deferred, savesSessionAs, textOf } from './test/session-input-fixtures.ts';
+
+const directory = mkdtempSync(join(tmpdir(), 'corvidae-canceled-approval-'));
+const open = new Set<CanceledApprovalHost>();
+let files = 0;
+
+afterEach(async () => {
+  for (const host of open) await host.close();
+  open.clear();
+});
+afterAll(() => rmSync(directory, { recursive: true, force: true }));
+
+/** One store, the hosts opened on it, and every charge any of them makes. */
+function deployment(shared: CanceledApprovalHostOptions = {}) {
+  files += 1;
+  const store = { kind: 'sqlite' as const, path: join(directory, `${files}.sqlite`) };
+  const charges: number[] = [];
+  return {
+    charges,
+    host: async (options: CanceledApprovalHostOptions = {}) => {
+      const host = await openCanceledApprovalHost(store, { charges, ...shared, ...options });
+      open.add(host);
+      await host.bureau.recovery();
+      return host;
+    },
+    close: async (host: CanceledApprovalHost) => {
+      open.delete(host);
+      await host.close();
+    },
+  };
+}
+
+/** The write that `field` of a chat's session first holds something in. */
+const writesOf =
+  (field: string) =>
+  (operations: readonly Parameters<typeof textOf>[0][]): boolean =>
+    operations.some(
+      (operation) =>
+        operation.key.startsWith('agent-session') &&
+        new RegExp(`"${field}":[\\[{]+"`).test(textOf(operation)),
+    );
+const startsDeciding = writesOf('approvalResolutionStartedIds');
+const savesDecision = writesOf('resolvedReviewDecisions');
+
+describe('the cancel of a run that waits for an approval', () => {
+  for (const canceler of CANCELERS) {
+    for (const [run, { goesOn, elsewhere }] of Object.entries(RUNS)) {
+      it(`closes it for good, by ${canceler}, when the run ${run}`, async () => {
+        const { host, charges } = deployment({ goesOn });
+        const first = await host();
+        const { runId, contextId, review } = await first.ask(
+          canceler === 'an A2A caller' ? 'a2a' : 'task',
+        );
+        await (goesOn ? first.modelWaits : first.bureau.internals.whenTaskRecorded(runId));
+        const second = await host();
+        if (!goesOn) expect(await second.listed()).toEqual([review]);
+
+        expect(await (elsewhere ? second : first).cancel(canceler, runId)).toBe('canceled');
+
+        // Read at once: the cancel answers only after the session holds all of it.
+        expect(await first.held(contextId)).toEqual(nothingHeldBut(review));
+        const third = await host();
+        for (const each of [first, second, third]) {
+          expect(await each.listed()).toEqual([]);
+          expect(await each.decide(review)).toMatch(CANCELED);
+        }
+        expect(charges).toEqual([]);
+        await waitUntil(async () => (await first.statusOf(runId)) === 'canceled');
+      });
+    }
+  }
+
+  it('leaves a chat that takes a new message', async () => {
+    const { host, charges } = deployment();
+    const first = await host();
+    const { runId, contextId } = await first.ask('page');
+    await first.bureau.internals.whenTaskRecorded(runId);
+
+    await first.stop(runId);
+
+    expect(await first.outcomes(contextId)).toEqual(['error']);
+    expect(await first.say(contextId, 'next-run', 'Just talk.')).toContain('Talking.');
+    expect(charges).toEqual([]);
+  });
+
+  it('is not reported while the session cannot be written, and the approval still waits', async () => {
+    const { host, charges } = deployment();
+    const first = await host();
+    const { runId, contextId, review } = await first.ask();
+    await first.bureau.internals.whenTaskRecorded(runId);
+    const failing = first.seam.failWrites(
+      (operations) => operations.some(({ key }) => key.startsWith('agent-session')),
+      new Error('The disk is full.'),
+    );
+
+    await expect(first.bureau.tasks.cancel(runId)).rejects.toThrow('The disk is full.');
+
+    failing.stop();
+    expect(await first.listed()).toEqual([review]);
+    expect(await first.statusOf(runId)).toBe('input-required');
+    expect(await first.bureau.tasks.cancel(runId)).toEqual({ receipt: 'canceled' });
+    expect(await first.held(contextId)).toMatchObject({ approvals: [], resolved: [review] });
+    expect(charges).toEqual([]);
+  });
+
+  it('closes it before the run’s own end is saved, also for a host that boots in between', async () => {
+    const { host, charges } = deployment({ goesOn: true });
+    const first = await host();
+    const { runId, review, contextId } = await first.ask();
+    await first.modelWaits;
+    const save = first.seam.holdWrite(savesSessionAs('aborted'));
+
+    const canceled = first.bureau.tasks.cancel(runId);
+    await save.reached;
+    const booted = await host();
+
+    expect(await booted.listed()).toEqual([]);
+    expect(await booted.decide(review)).toMatch(CANCELED);
+    save.release();
+    await canceled;
+    await first.bureau.internals.whenTaskRecorded(runId);
+    expect(await booted.outcomes(contextId)).toEqual(['error']);
+    expect(await booted.listed()).toEqual([]);
+    expect(charges).toEqual([]);
+  });
+
+  for (const elsewhere of [false, true]) {
+    it(`closes a question the run asks after it${elsewhere ? ', when another host canceled' : ''}`, async () => {
+      const asking = deferred();
+      const mayAsk = deferred();
+      const { host, charges } = deployment({ goesOn: true });
+      const first = await host({
+        beforeAsk: async () => {
+          asking.resolve();
+          await mayAsk.promise;
+        },
+      });
+      const { runId, contextId } = await first.start();
+      await asking.promise;
+      const canceler = elsewhere ? await host() : first;
+
+      const canceled = canceler.bureau.tasks.cancel(runId);
+      if (elsewhere) await canceled;
+      mayAsk.resolve();
+      await canceled;
+      await waitUntil(async () => (await canceler.statusOf(runId)) === 'canceled');
+
+      const third = await host();
+      for (const each of [first, canceler, third]) expect(await each.listed()).toEqual([]);
+      expect(await third.held(contextId)).toMatchObject({ approvals: [], authorities: [] });
+      expect(charges).toEqual([]);
+    });
+  }
+});
+
+describe('a cancel and an answer at the same time', () => {
+  it('runs nothing when the cancel commits while the answer is about to be recorded', async () => {
+    const { host, charges } = deployment();
+    const first = await host();
+    const { runId, contextId, review } = await first.ask();
+    await first.bureau.internals.whenTaskRecorded(runId);
+    const second = await host();
+    const answer = second.seam.holdWrite(startsDeciding);
+
+    const decided = second.decide(review);
+    await answer.reached;
+    expect(await first.bureau.tasks.cancel(runId)).toEqual({ receipt: 'canceled' });
+    answer.release();
+
+    expect(await decided).toMatch(CANCELED);
+    expect(await second.listed()).toEqual([]);
+    expect(await second.outcomes(contextId)).toEqual(['error']);
+    expect(charges).toEqual([]);
+  });
+
+  for (const elsewhere of [false, true]) {
+    const where = elsewhere ? 'on another host' : 'on the same host';
+
+    it(`lets the tool finish when the answer came first, and nothing goes on, ${where}`, async () => {
+      const charging = deferred<AbortSignal | undefined>();
+      const mayCharge = deferred();
+      const { host, charges } = deployment({
+        beforeCharge: async (signal) => {
+          charging.resolve(signal);
+          await mayCharge.promise;
+        },
+      });
+      const first = await host();
+      const { runId, contextId, review } = await first.ask('page');
+      await first.bureau.internals.whenTaskRecorded(runId);
+      const canceler = elsewhere ? await host() : first;
+
+      const decided = first.approveInReviews(review);
+      const signal = await charging.promise;
+      expect(await canceler.cancel('Stop on the page', runId)).toBe('canceled');
+      expect(await canceler.statusOf(runId)).toBe('canceled');
+      expect(signal?.aborted ?? false).toBe(false);
+      mayCharge.resolve();
+
+      expect(await decided).toMatchObject({
+        continuation: { status: 'not-started', reason: expect.stringContaining('was canceled') },
+      });
+      expect(charges).toEqual([500]);
+      expect(await canceler.outcomes(contextId)).toEqual(['success']);
+      expect(await canceler.statusOf(runId)).toBe('canceled');
+      expect(await canceler.listed()).toEqual([]);
+      expect(await canceler.held(contextId)).toMatchObject({ approvals: [], authorities: [] });
+      expect(first.requests).toHaveLength(1);
+      expect(await canceler.runsOf(contextId)).toEqual([runId]);
+    });
+
+    it(`keeps the result of a run that was still going, ${where}`, async () => {
+      const charging = deferred();
+      const mayCharge = deferred();
+      const { host, charges } = deployment({
+        goesOn: true,
+        beforeCharge: async () => {
+          charging.resolve();
+          await mayCharge.promise;
+        },
+      });
+      const first = await host();
+      const { runId, contextId, review } = await first.ask();
+      await first.modelWaits;
+      const asked = first.requests.length;
+      const canceler = elsewhere ? await host() : first;
+
+      const decided = first.decide(review);
+      await charging.promise;
+      const canceled = canceler.bureau.tasks.cancel(runId);
+      await waitUntil(async () => (await canceler.statusOf(runId)) === 'canceled');
+      await canceled;
+      mayCharge.resolve();
+
+      expect(await decided).toBe('accepted');
+      expect(charges).toEqual([500]);
+      expect(await canceler.outcomes(contextId)).toEqual(['success']);
+      expect(await canceler.statusOf(runId)).toBe('canceled');
+      expect(await canceler.held(contextId)).toMatchObject({ approvals: [], authorities: [] });
+      expect(first.requests).toHaveLength(asked);
+    });
+
+    for (const goesOn of [false, true]) {
+      const run = goesOn ? 'is still going' : 'ended on the approval';
+      it(`keeps the result of an A2A task whose run ${run}, ${where}`, async () => {
+        const charging = deferred();
+        const mayCharge = deferred();
+        const { host, charges } = deployment({
+          goesOn,
+          beforeCharge: async () => {
+            charging.resolve();
+            await mayCharge.promise;
+          },
+        });
+        const first = await host();
+        const { runId, contextId, review } = await first.ask('a2a');
+        await (goesOn ? first.modelWaits : first.bureau.internals.whenTaskRecorded(runId));
+        const asked = first.requests.length;
+        const canceler = elsewhere ? await host() : first;
+
+        const decided = first.decide(review);
+        await charging.promise;
+        const { result } = await canceler.a2a('CancelTask', { id: runId });
+        expect(result?.status?.state).toBe('TASK_STATE_CANCELED');
+        mayCharge.resolve();
+
+        expect(await decided).toBe('accepted');
+        expect(charges).toEqual([500]);
+        expect(await canceler.outcomes(contextId)).toEqual(['success']);
+        expect(await canceler.statusOf(runId)).toBe('canceled');
+        expect(first.requests).toHaveLength(asked);
+        expect(await canceler.runsOf(contextId)).toEqual([runId]);
+      });
+    }
+  }
+
+  it('starts nothing from the chat when the run is canceled while its answer is carried out', async () => {
+    const charging = deferred();
+    const mayCharge = deferred();
+    const { host, charges } = deployment({
+      beforeCharge: async () => {
+        charging.resolve();
+        await mayCharge.promise;
+      },
+    });
+    const first = await host();
+    const { runId, contextId, review } = await first.ask('page');
+    await first.bureau.internals.whenTaskRecorded(runId);
+
+    const resumed = first.approveInChat(contextId, 'resumed-run', review);
+    await charging.promise;
+    await first.stop(runId);
+    mayCharge.resolve();
+
+    expect(await resumed).toContain('RUN_ERROR');
+    expect(charges).toEqual([500]);
+    expect(await first.outcomes(contextId)).toEqual(['success']);
+    expect(first.requests).toHaveLength(1);
+    expect(await first.say(contextId, 'next-run', 'Just talk.')).toContain('Talking.');
+  });
+
+  it('keeps the result when the cancel comes between the tool’s return and the saved answer', async () => {
+    const { host, charges } = deployment();
+    const first = await host();
+    const { runId, contextId, review } = await first.ask();
+    await first.bureau.internals.whenTaskRecorded(runId);
+    const saved = first.seam.holdWrite(savesDecision);
+
+    const decided = first.decide(review);
+    await saved.reached;
+    expect(charges).toEqual([500]);
+    expect(await first.bureau.tasks.cancel(runId)).toEqual({ receipt: 'canceled' });
+    saved.release();
+
+    expect(await decided).toBe('accepted');
+    expect(await first.outcomes(contextId)).toEqual(['success']);
+    expect(await first.statusOf(runId)).toBe('canceled');
+    expect(charges).toEqual([500]);
+  });
+
+  it('closes a call the policy asks about again after the cancel', async () => {
+    const gating = deferred();
+    const mayGate = deferred();
+    const { host, charges } = deployment({
+      beforeGate: async () => {
+        gating.resolve();
+        await mayGate.promise;
+      },
+    });
+    const first = await host();
+    const { runId, contextId, review } = await first.ask();
+    await first.bureau.internals.whenTaskRecorded(runId);
+
+    const decided = first.decide(review, 'approve', { arguments: { cents: CHANGED_CENTS } });
+    await gating.promise;
+    expect(await first.bureau.tasks.cancel(runId)).toEqual({ receipt: 'canceled' });
+    mayGate.resolve();
+
+    expect(await decided).toMatch(CANCELED);
+    expect(await first.listed()).toEqual([]);
+    expect(await first.held(contextId)).toMatchObject({ approvals: [], authorities: [] });
+    const second = await host();
+    expect(await second.listed()).toEqual([]);
+    expect(charges).toEqual([]);
+  });
+});
+
+it('keeps the approval of a run that a closing host stopped, and an answer runs it once', async () => {
+  const { host, close, charges } = deployment({ goesOn: true });
+  const first = await host();
+  const { contextId, review } = await first.ask();
+  await first.modelWaits;
+
+  await close(first);
+
+  const second = await host();
+  expect(await second.listed()).toEqual([review]);
+  expect(await second.held(contextId)).toMatchObject({ approvals: [review], resolved: [] });
+  expect(await second.decide(review)).toBe('accepted');
+  expect(charges).toEqual([500]);
+});
