@@ -7,17 +7,51 @@
  */
 import type { Principal } from '@lostgradient/backchannel';
 
+import { editorOfActor } from './definition-editor';
 import { API_KEY_OWNER_PREFIX } from './owner-of-record';
 
 /**
  * How a run began, when it was not a person: `api-key` for a caller that presented an API key, and
  * `a2a` for an A2A caller on a host where no key is needed, which acts as the host's owner. A run
- * that a goal, a schedule or a workflow started has the value of whoever created that, and one that
- * a hook starts has the value of the run its event is about. Where that is a person's, a run set off
- * by hand (a schedule's run now, a retry of a workflow, a hook's delivery sent again) has the value
- * of whoever does it.
+ * that a goal, a schedule or a workflow started has the value of whoever created that. Where that is
+ * a person's, a run set off by hand (a schedule's run now, a retry of a workflow) has the value of
+ * whoever does it.
+ *
+ * A workflow that a file's own schedule or plugin trigger starts has the value of whoever last wrote
+ * that file or switched it on. One that a hook starts has the {@link nearerToAKey} of two values:
+ * that of whoever last wrote the hook or switched it on, and that of the run its event is about.
+ * When a delivery is sent again by hand, whoever sends it takes the place of the hook's writer. Each
+ * is fixed as the work is set off.
  */
 export type RunStarter = 'api-key' | 'a2a';
+
+/** The one of two values that counts for work both had a part in: a key's, then an A2A caller's. */
+export function nearerToAKey(
+  one: RunStarter | undefined,
+  other: RunStarter | undefined,
+): RunStarter | undefined {
+  return one === 'api-key' || other === 'api-key' ? 'api-key' : (one ?? other);
+}
+
+/** Who makes a write: the actor it names, and what the door it came through says of the caller. */
+export interface Writer {
+  readonly actor: string | undefined;
+  readonly startedBy: RunStarter | undefined;
+}
+
+/**
+ * What a write counts as: what its door says of the caller, or, for a write by an agent run's tool,
+ * how that run began. Rejects when the run's records cannot be read.
+ */
+export async function starterOfWriter(
+  { actor, startedBy }: Writer,
+  runStarter: ((runId: string) => Promise<RunStarter | undefined>) | undefined,
+): Promise<RunStarter | undefined> {
+  const editor = editorOfActor(actor);
+  const known =
+    startedBy ?? (editor?.by === 'agent-run' ? await runStarter?.(editor.runId) : undefined);
+  return recordedStarter(known, actor ?? '');
+}
 
 /** Whether a stored value is a {@link RunStarter}. */
 export function isRunStarter(value: unknown): value is RunStarter {

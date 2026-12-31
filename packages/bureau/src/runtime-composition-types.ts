@@ -368,6 +368,11 @@ export type RuntimeCompositionDependencies = {
    */
   isWorkflowFileType?: (type: string) => boolean;
   /**
+   * Records who an instance of a workflow file belongs to, for one the file's own schedule fired.
+   * The instance does nothing until it resolves, and never runs when it rejects.
+   */
+  recordWorkflowFileFire?: (info: WorkflowServicesResolverInfo) => Promise<void>;
+  /**
    * COR-716 — the {@link ContentSourceResolver} a run owned by `principalId` is
    * given, so a managed asset in its input reaches a provider as bytes or a
    * provider-fetched URL. `createBureau` supplies one over its asset service; a

@@ -74,7 +74,7 @@ import {
   type HookSecretStore,
 } from './hook-types.ts';
 import { type HookUrlPolicy, hookUrlDefect } from './hook-url-policy.ts';
-import { type RunStarter, startedByField } from '../run-starter.ts';
+import { nearerToAKey, type RunStarter, startedByField } from '../run-starter.ts';
 import { withoutValues } from './secret-references.ts';
 
 /** How long one request may take before it is given up as a network error. */
@@ -247,15 +247,19 @@ export interface HookDeliveries {
    * `notify` hook's delivery holds the work its action will do, mapped from the event now.
    * `test` is for a webhook, or a plugin reaction that has a `dryRun` (COR-2183): one attempt, which
    * runs the `dryRun` and never the `run`. `skip` is for a `start-workflow` hook: the delivery is written,
-   * and fails at once with `skip` as its reason, without starting anything. `startedBy` is how the
-   * workflow it starts begins, when the event is about a run a person did not begin.
+   * and fails at once with `skip` as its reason, without starting anything. `starters` are
+   * what the hook's last writer counts as and how the run the event is about began, when those are
+   * not a person: how the workflow it starts begins is told by the two, and kept from here on.
    */
   enqueue(
     hook: HookRecord,
     event: HookEventToDeliver,
     test: boolean,
     skip?: string,
-    startedBy?: RunStarter,
+    starters?: {
+      readonly hook?: RunStarter | undefined;
+      readonly event?: RunStarter | undefined;
+    },
   ): Promise<string>;
   /** Drives a delivery to a stop: delivered, exhausted, aborted, or released by a shutdown. Never rejects. */
   drive(deliveryId: string): Promise<void>;
@@ -335,6 +339,26 @@ function webhookRequestOf(
 /** `text` with every occurrence of `secret` removed. */
 function scrubbed(text: string, secret: string): string {
   return text.split(secret).join('[redacted]');
+}
+
+/** Someone sending a delivery again by hand; `startedBy` says when that is not a person. */
+interface SentAgain {
+  readonly startedBy: RunStarter | undefined;
+}
+
+/**
+ * What a delivery keeps of who begins its workflow once it is sent again by hand. Whoever does it
+ * takes the place of the hook's writer, and what the event's own run says still holds for a person.
+ */
+function sentAgain(
+  record: HookDeliveryRecord,
+  { startedBy }: SentAgain,
+): Partial<Pick<HookDeliveryRecord, 'startedBy' | 'eventStarter'>> {
+  if (startedBy !== undefined) return { startedBy, eventStarter: undefined };
+  const { eventStarter } = record;
+  return eventStarter === undefined
+    ? {}
+    : { startedBy: eventStarter.startedBy, eventStarter: undefined };
 }
 
 /** The first {@link HOOK_RESPONSE_EXCERPT_BYTES} bytes of a response body, and whether there were more. */
@@ -527,7 +551,13 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
     changes: Partial<
       Pick<
         HookDeliveryRecord,
-        'status' | 'attempts' | 'leaseUntil' | 'maxAttempts' | 'nextAttemptAt' | 'startedBy'
+        | 'status'
+        | 'attempts'
+        | 'leaseUntil'
+        | 'maxAttempts'
+        | 'nextAttemptAt'
+        | 'startedBy'
+        | 'eventStarter'
       >
     >,
   ): HookDeliveryRecord {
@@ -813,7 +843,7 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
   }
 
   async function run(id: string): Promise<void> {
-    let askedBy: RunStarter | undefined;
+    let askedBy: SentAgain | undefined;
     for (;;) {
       const waitMilliseconds = await pass(id, askedBy);
       if (waitMilliseconds === undefined) return;
@@ -826,7 +856,7 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
    * long to wait before the next pass, or `undefined` when this process stops driving the delivery.
    * `askedBy` is how a "Retry now" that ended the wait before it was made.
    */
-  async function pass(id: string, askedBy: RunStarter | undefined): Promise<number | undefined> {
+  async function pass(id: string, askedBy: SentAgain | undefined): Promise<number | undefined> {
     const current = await store.getDelivery(id);
     if (current === undefined || current.record.status !== 'pending') return undefined;
     if (engine.shuttingDown()) {
@@ -853,7 +883,7 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
     current: Stored<HookDeliveryRecord>,
     number: number,
     inFlight: { readonly controller: AbortController } | undefined,
-    askedBy: RunStarter | undefined,
+    askedBy: SentAgain | undefined,
   ): Promise<number | undefined> {
     const { record } = current;
     const hook = await store.getHook(record.hookId);
@@ -918,7 +948,7 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
       current,
       advanced(record, {
         attempts: [...record.attempts, sending],
-        ...startedByField(askedBy),
+        ...(askedBy === undefined ? {} : sentAgain(record, askedBy)),
       }),
     );
     if (opened === undefined) return undefined;
@@ -1003,14 +1033,14 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
 
   // The deliveries this process is waiting to retry, each with what ends its wait early
   // (`retry`, a "Retry now"), told how the retry is made.
-  const wakers = new Map<string, (askedBy: RunStarter | undefined) => void>();
+  const wakers = new Map<string, (askedBy: SentAgain) => void>();
 
   /**
    * Waits out a delivery's backoff, or less when `retry` wakes it or the engine shuts down.
-   * Resolves how that retry is made, when a person does not make it.
+   * Resolves how that retry is made, or `undefined` once the wait is over with nobody asking.
    */
-  async function backoff(id: string, milliseconds: number): Promise<RunStarter | undefined> {
-    const woken = new Promise<RunStarter | undefined>((resolve) => {
+  async function backoff(id: string, milliseconds: number): Promise<SentAgain | undefined> {
+    const woken = new Promise<SentAgain>((resolve) => {
       wakers.set(id, resolve);
     });
     try {
@@ -1083,7 +1113,8 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
   }
 
   return {
-    async enqueue(hook, event, test, skip, startedBy) {
+    async enqueue(hook, event, test, skip, starters) {
+      const startedBy = nearerToAKey(starters?.hook, starters?.event);
       const id = dependencies.newId();
       const now = engine.now();
       const base = {
@@ -1145,6 +1176,8 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
         ...unleased,
         ...(definitionEditor === undefined ? {} : { definitionEditor }),
         ...startedByField(startedBy),
+        // Kept apart, for a person who sends the delivery again: see `sentAgain`.
+        ...(startedBy === starters?.event ? {} : { eventStarter: startedByField(starters?.event) }),
         leaseUntil: now + leaseFor(unleased),
       });
       return id;
@@ -1183,7 +1216,7 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
         // Waiting out its backoff here: the next attempt is made now, by the loop already driving it.
         const wake = wakers.get(deliveryId);
         if (wake !== undefined) {
-          wake(startedBy);
+          wake({ startedBy });
           return;
         }
         // Driven now, by this process or another: the attempt in flight is the retry.
@@ -1192,7 +1225,7 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
           current,
           advanced(record, {
             attempts: withoutSending(record.attempts),
-            ...startedByField(startedBy),
+            ...sentAgain(record, { startedBy }),
           }),
         );
         if (claimed !== undefined) void driveTracked(deliveryId);
@@ -1206,7 +1239,7 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
           status: 'pending',
           attempts: withoutSending(record.attempts),
           maxAttempts: record.attempts.length + 1,
-          ...startedByField(startedBy),
+          ...sentAgain(record, { startedBy }),
         }),
       );
       if (reopened === undefined) return;

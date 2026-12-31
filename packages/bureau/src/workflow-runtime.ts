@@ -51,6 +51,7 @@ import {
   type WorkflowSummary,
   type WorkflowEvent,
   type WorkflowStatus,
+  type WorkflowServicesResolverInfo,
 } from '@lostgradient/weft';
 import { sha256HexSync } from '@lostgradient/cryptography';
 import type {
@@ -63,7 +64,13 @@ import { z } from 'zod';
 
 import { auditTrailWorkflowOwnerId } from './audit-trail';
 import type { Contribution, RunContributorStore } from './run-contributors';
-import type { RunStarter } from './run-starter';
+import { type RunStarter, starterOfWriter } from './run-starter';
+import {
+  createWorkflowFileStarters,
+  filesDoTheSame,
+  type WorkflowFileStarter,
+  type WorkflowFileStarters,
+} from './workflow-file-starter';
 import { runStarterTag, startOfRun } from './workflow-run-start';
 import {
   taskOriginTag,
@@ -101,6 +108,7 @@ import {
   createWorkflowRevisionLedger,
   planWorkflowRevision,
   revisionContentOf,
+  type WorkflowRevisionContent,
   type WorkflowRevisionAttribution,
   type WorkflowRevisionLedger,
   type WorkflowRevisionPlan,
@@ -112,6 +120,7 @@ import {
   type WorkflowFileCatalog,
   type WorkflowFileWriteResult,
   type WorkflowListing,
+  type WorkflowWriteObserver,
 } from './workflow-file-catalog';
 import type { ScheduleHookOrigins } from './hooks/schedule-hook-origins';
 import type { WorkflowRevisionSteps } from './workflow-review-waits';
@@ -510,6 +519,12 @@ export interface WorkflowWriteContext {
    */
   readonly actor?: string | undefined;
   /**
+   * What the caller counts as, when that is not a person ({@link RunStarter}); a write by an agent
+   * run's tool counts as by whoever started that run. An instance the file's own schedule or plugin
+   * trigger starts belongs to whoever last changed what the file does or switched it on.
+   */
+  readonly startedBy?: RunStarter | undefined;
+  /**
    * The hook that started the run that made the write (COR-1952), set by the workflow tools from
    * the calling run and by nothing else. A `create` or `update` that carries it records the hook as
    * the origin of the file's schedule, so the schedule's fires are read as that hook's runs and
@@ -903,6 +918,14 @@ export interface WorkflowRuntime {
    */
   readonly isRegisteredType: (type: string) => boolean;
   /**
+   * Records what the instance `fire` names counts as, when a workflow file's own schedule fired it:
+   * what whoever last changed what that file does or switched it on counts as. Called before the
+   * instance does anything, which it is not to do when this rejects.
+   */
+  readonly recordFire: (
+    fire: Pick<WorkflowServicesResolverInfo, 'workflowId' | 'workflowType' | 'schedule'>,
+  ) => Promise<void>;
+  /**
    * COR-2546 — runs `pause`, the pause of schedule `scheduleId` that its owner asked for, as one step
    * of the apply that holds and releases the schedules, after dropping the hold that paused it for
    * its workflow. A schedule the hold already paused makes the owner's pause a no-op in the engine,
@@ -972,8 +995,11 @@ export interface WorkflowRuntimeOptions {
         | 'changeContribution'
         | 'editorContribution'
         | 'starterContribution'
+        | 'keyWords'
       >
     | undefined;
+  /** What the last writer of each file counts as. Omit for records that last this process. */
+  readonly fileStarters?: WorkflowFileStarters | undefined;
   /** How a run began, when a person did not begin it: an instance its tool starts began so too. */
   readonly runStarter?: ((runId: string) => Promise<RunStarter | undefined>) | undefined;
   /**
@@ -1157,6 +1183,8 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
         options.diagnose(message, cause),
       ),
   );
+  const fileStarters =
+    options.fileStarters ?? createWorkflowFileStarters({ now: () => options.runtime.clock.now() });
   const scheduleHolds =
     options.scheduleHolds ??
     createWorkflowScheduleHolds({ nowISO: () => options.runtime.clock.nowISO() });
@@ -1556,11 +1584,18 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
         ...(await triggerAuthority(undefined)),
       };
       assertSendable('trigger payload', trigger);
+      const writer = await starterOfFile(id, revisionContentOf(file));
       // A trigger's event names no person of Bureau's.
       const handle = await startRecorded(
         weftNameOf(id),
         trigger,
-        { tags: [taskOriginTag(origin), ...(keyTag === undefined ? [] : [keyTag])] },
+        {
+          tags: [
+            taskOriginTag(origin),
+            ...(keyTag === undefined ? [] : [keyTag]),
+            ...(writer === undefined ? [] : [runStarterTag(writer.startedBy)]),
+          ],
+        },
         startedBy(undefined),
         // Judged by the applied file above, under the lock every apply takes, so it still holds.
         // The catalog may already show a queued change, which is not this fire's to obey.
@@ -1568,6 +1603,63 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
       );
       return { outcome: 'started', runId: handle.id };
     });
+  }
+
+  /**
+   * What the last writer of `file` counts as, for an instance the file itself starts. One that
+   * can't be read is reported and rejects, and nothing is then to start: it could be a key's.
+   */
+  async function starterOfFile(
+    id: string,
+    content: WorkflowRevisionContent,
+  ): Promise<WorkflowFileStarter | undefined> {
+    try {
+      return await fileStarters.read(id, content);
+    } catch (error) {
+      options.diagnose(`Could not tell who last wrote workflow "${id}".`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * What the file of workflow `id` held for the instance pinned to `workflowVersion`: another save
+   * can be applied between the fire and its instance.
+   */
+  async function contentOfFire(
+    id: string,
+    workflowVersion: string | undefined,
+  ): Promise<WorkflowRevisionContent | undefined> {
+    const file = appliedFiles.get(id) ?? catalog.find(id);
+    if (file?.version !== workflowVersion) {
+      const records = await revisionLedger.list(id);
+      const saved = records.findLast((record) => record.workflowVersion === workflowVersion);
+      if (saved !== undefined) return saved.content;
+    }
+    return file && revisionContentOf(file);
+  }
+
+  /**
+   * Records what an instance that a file's own schedule fired counts as, before it does anything.
+   * One a person ran by hand is theirs, and one of another schedule is that schedule's maker's.
+   */
+  async function recordFire(
+    fire: Pick<WorkflowServicesResolverInfo, 'workflowId' | 'workflowType' | 'schedule'>,
+  ): Promise<void> {
+    const { workflowId: runId, schedule } = fire;
+    const keyWords = options.contributors?.keyWords;
+    if (keyWords === undefined || schedule === undefined || schedule.manual === true) return;
+    const id = bureauNameOf(fire.workflowType);
+    if (parseWorkflowScheduleId(schedule.id)?.identifier !== id) return;
+    // Only a fire under way has a revision. One that goes on after a restart has its record, unless
+    // the process ended before it was made, and a later writer's is then not this fire's.
+    const goesOn = schedule.revision === undefined;
+    if (goesOn && (await keyWords.recorded(runId)) !== undefined) return;
+    const instance = await engine.get(runId);
+    const content = await contentOfFire(id, instance?.versionTuple.workflowVersion);
+    const writer = content === undefined ? undefined : await starterOfFile(id, content);
+    if (writer === undefined) return;
+    if (goesOn && instance !== null && instance.createdAt < writer.at) return;
+    await keyWords.record(runId, writer.startedBy);
   }
 
   /** COR-2250 — hand a trigger event to the Bureau; one that throws is diagnosed. */
@@ -2818,7 +2910,33 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
    */
   function writerOf(context: WorkflowWriteContext | undefined) {
     const keeps = context !== undefined && options.keepsEditor?.(context) === true;
-    return { keeps, editor: keeps ? undefined : editorOfActor(context?.actor) };
+    const by = { actor: context?.actor, startedBy: context?.startedBy };
+    return { keeps, editor: keeps ? undefined : editorOfActor(context?.actor), by };
+  }
+
+  /**
+   * Records what `writer` counts as, before a write of workflow `id` that changes what the file does
+   * or switches it on. Any other write leaves the file whose it is, and so does a rename cutover's.
+   */
+  function recordingStarter(
+    id: string,
+    writer: ReturnType<typeof writerOf>,
+  ): Required<Pick<WorkflowWriteObserver, 'beforeWrite'>> {
+    return {
+      beforeWrite: async ({ before, after }) => {
+        const held = before && revisionContentOf(before);
+        const content = revisionContentOf(after);
+        const switchesOn = before?.paused === true && !after.paused;
+        const same = held !== undefined && filesDoTheSame(held, content);
+        if (same && (writer.keeps || !switchesOn)) return async () => {};
+        if (writer.keeps && held !== undefined) {
+          const kept = await fileStarters.read(id, held);
+          return fileStarters.save(id, content, kept?.startedBy);
+        }
+        const starter = await starterOfWriter(writer.by, options.runStarter);
+        return fileStarters.save(id, content, starter);
+      },
+    };
   }
 
   /**
@@ -3330,7 +3448,12 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
             asked,
             undefined,
             (onWritten) =>
-              wrote(onWritten, (told) => catalog.create(id, definition, { onWritten: told })),
+              wrote(onWritten, (told) =>
+                catalog.create(id, definition, {
+                  onWritten: told,
+                  ...recordingStarter(id, writer),
+                }),
+              ),
             id,
           ),
         );
@@ -3350,7 +3473,11 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
             asked.expectedHash,
             (onWritten) =>
               wrote(onWritten, (told) =>
-                catalog.update(id, definition, { ...asked, onWritten: told }),
+                catalog.update(id, definition, {
+                  ...asked,
+                  onWritten: told,
+                  ...recordingStarter(id, writer),
+                }),
               ),
             id,
           ),
@@ -3474,6 +3601,7 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     },
     resume: async (id, providedGuard) => {
       const guard = { ...providedGuard };
+      const starter = recordingStarter(id, writerOf(providedGuard));
       const workspace = options.workspace;
       if (workspace !== undefined && !(await options.resumeAdministrator?.(guard.actor)))
         throw options.createError('Workspace administrator required.', 'CONFLICT');
@@ -3483,10 +3611,10 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
         guard.expectedHash,
         (onWritten) =>
           exclusive(async () => {
-            if (workspace === undefined)
-              return catalog.setPaused(id, false, { ...guard, onWritten });
+            const resumed = () => catalog.setPaused(id, false, { ...guard, onWritten, ...starter });
+            if (workspace === undefined) return resumed();
             const schedule = await liveSchedule(id);
-            if (schedule == null) return catalog.setPaused(id, false, { ...guard, onWritten });
+            if (schedule == null) return resumed();
             const snapshot = await engine.getSchedule(schedule.id);
             const input = await storedScheduleInput(engine, schedule.id);
             let binding: ReturnType<typeof workflowScheduleBinding>;
@@ -3517,10 +3645,10 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
               );
               expectedRevision++;
             }
-            const result = await catalog.setPaused(id, false, { ...guard, onWritten });
-            const { authorityHold: _hold, ...resumed } = input as Record<string, unknown>;
+            const result = await resumed();
+            const { authorityHold: _hold, ...released } = input as Record<string, unknown>;
             try {
-              await engine.replaceScheduleInput(schedule.id, resumed, {
+              await engine.replaceScheduleInput(schedule.id, released, {
                 expectedRevision,
                 status: 'active',
               });
@@ -4172,6 +4300,7 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     },
 
     isWorkflowType,
+    recordFire,
     isRegisteredType: (type) =>
       registeredTypes.has(bureauNameOf(type)) || codeWorkflows.has(bureauNameOf(type)),
 

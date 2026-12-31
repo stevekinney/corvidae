@@ -183,6 +183,12 @@ export interface HookRecord extends Hook {
   /** Durable authorization distinct from audit and resource ownership. */
   readonly workspaceAuthority?: RunWorkspaceAuthority | undefined;
   /**
+   * What whoever last saved the hook or switched it on counts as, when that is not a person
+   * ({@link RunStarter}): a workflow the hook starts counts as theirs. Bureau's own: no view of a
+   * hook carries it. Absent, it is a person's. More can be said of the writer in it.
+   */
+  readonly lastWriter?: { readonly startedBy: RunStarter } | undefined;
+  /**
    * The stored shape's version: 3 when the record has `declaredBy` (COR-2179), so a release that
    * predates default hooks refuses it instead of firing a hook its owner may have turned off, 2 when
    * it has a `scope`, so a release that predates scopes refuses it instead of firing it for the
@@ -450,10 +456,17 @@ export interface HookDeliveryRecord extends HookDelivery {
   readonly definitionEditor?: DefinitionEditor | undefined;
   /**
    * How the workflow a `start-workflow` delivery starts begins, when a person does not begin it
-   * ({@link RunStarter}): as the run its event is about, or as whoever sent the delivery again. No
-   * view of a delivery carries it, and one queued without it starts its workflow as a person's.
+   * ({@link RunStarter}), fixed as the delivery is queued: as the hook's last writer and the run its
+   * event is about say, or as whoever sent the delivery again. No view of a delivery carries it, and
+   * one queued without it starts its workflow as a person's.
    */
   readonly startedBy?: RunStarter | undefined;
+  /**
+   * How the run the event is about began, kept only while `startedBy` is the hook's writer's and not
+   * that run's: a person who sends the delivery again takes the writer's place. No view of a
+   * delivery carries it.
+   */
+  readonly eventStarter?: { readonly startedBy?: RunStarter | undefined } | undefined;
   /** The stored shape's version. */
   readonly version: 1;
   /** Epoch milliseconds before which another process must not resume the delivery; `0` once released. */

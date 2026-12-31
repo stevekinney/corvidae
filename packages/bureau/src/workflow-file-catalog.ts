@@ -105,6 +105,18 @@ export interface WorkflowWriteObserver {
    * before a change arrives for them (COR-1890, COR-2380).
    */
   readonly onWritten?: ((hash: string) => void) | undefined;
+  /**
+   * Called with what the file holds now, when that can be read as a workflow, and with what the
+   * write makes of it, once the write is known to be of the file its caller read. The write waits
+   * for it and is not made when it rejects. It resolves how to undo what it did, which is called
+   * when the source then refuses the write.
+   */
+  readonly beforeWrite?:
+    | ((change: {
+        readonly before: WorkflowFileContents | undefined;
+        readonly after: WorkflowFileContents;
+      }) => Promise<() => Promise<void>>)
+    | undefined;
 }
 
 export interface WorkflowFileCatalogOptions {
@@ -385,6 +397,32 @@ export function createWorkflowFileCatalog(
     return bytes;
   }
 
+  /** Calls `beforeWrite` for a write of `bytes`, once the file still is what `expectedHash` says. */
+  async function prepared(
+    id: string,
+    bytes: Uint8Array,
+    expectedHash: string | null,
+    beforeWrite: WorkflowWriteObserver['beforeWrite'],
+  ): Promise<(() => Promise<void>) | undefined> {
+    if (beforeWrite === undefined) return undefined;
+    const contentsOf = (held: Uint8Array): WorkflowFileContents | undefined => {
+      const text = decodeWorkflowFile(held);
+      const parsed = text === undefined ? undefined : parseWorkflowFile(id, text, host);
+      return parsed?.ok === true ? parsed.file : undefined;
+    };
+    let before: WorkflowFileContents | undefined;
+    if (expectedHash === null) {
+      const current = await readFresh(id);
+      if (current !== undefined) throw conflictOf(new SourceConflictError(id, null, current.hash));
+    } else {
+      const current = await readExisting(id, expectedHash);
+      before = contentsOf(current.bytes);
+    }
+    const after = contentsOf(bytes);
+    // `bytesFor` refuses bytes that do not read as a workflow.
+    return after === undefined ? undefined : beforeWrite({ before, after });
+  }
+
   /** Write `bytes` as the file `id`: a create for `expectedHash: null`, else a replace. */
   async function write(
     id: string,
@@ -392,12 +430,25 @@ export function createWorkflowFileCatalog(
     expectedHash: string | null,
     observer?: WorkflowWriteObserver,
   ): Promise<WorkflowFileWriteResult> {
+    const undo = await prepared(id, bytes, expectedHash, observer?.beforeWrite);
     // The directory watcher scans on its own: once the bytes are in place it can read them back and
     // report the change before `source.write` resolves here. So the observer hears the hash first,
     // and again with the one the source returns (the same hash for a source that stores the bytes
     // as given). A write that then fails leaves a hash no file holds, which names nothing.
     observer?.onWritten?.(hashDefinitionBytes(bytes));
-    const written = await throughSource(() => source.write(id, bytes, { expectedHash }));
+    const written = await throughSource(async () => {
+      try {
+        return await source.write(id, bytes, { expectedHash });
+      } catch (error) {
+        // Only a refusal says that nothing was written. After another failure the file may hold it.
+        if (error instanceof SourceConflictError || error instanceof SourceReadOnlyError) {
+          await undo?.().catch((cause: unknown) =>
+            options.diagnose(`Could not undo what a refused write of "${id}" recorded.`, cause),
+          );
+        }
+        throw error;
+      }
+    });
     observer?.onWritten?.(written.hash);
     await watched.reload();
     return { id, hash: written.hash };
@@ -494,14 +545,14 @@ export function createWorkflowFileCatalog(
       });
     },
 
-    update(id, definition, { expectedHash, onWritten }) {
+    update(id, definition, { expectedHash, onWritten, beforeWrite }) {
       return exclusive(async () => {
         checkIdentifier(id);
         const bytes = bytesFor(id, definition);
         const current = await readExisting(id, expectedHash);
         // An update that changes nothing writes nothing.
         if (hashWorkflowFileBytes(bytes) === current.hash) return { id, hash: current.hash };
-        return write(id, bytes, expectedHash, { onWritten });
+        return write(id, bytes, expectedHash, { onWritten, beforeWrite });
       });
     },
 
@@ -520,7 +571,7 @@ export function createWorkflowFileCatalog(
       });
     },
 
-    setPaused(id, paused, { expectedHash, onWritten }) {
+    setPaused(id, paused, { expectedHash, onWritten, beforeWrite }) {
       return exclusive(async () => {
         checkIdentifier(id);
         const current = await readExisting(id, expectedHash);
@@ -546,7 +597,7 @@ export function createWorkflowFileCatalog(
           trigger: parsed.file.trigger,
           steps: parsed.file.steps,
         });
-        return write(id, bytes, expectedHash, { onWritten });
+        return write(id, bytes, expectedHash, { onWritten, beforeWrite });
       });
     },
 
