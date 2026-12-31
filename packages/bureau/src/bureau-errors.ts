@@ -55,6 +55,33 @@ export class BureauError extends Error {
 }
 
 /**
+ * Whether the store could not be reached, as an adapter reports it: an error with the code
+ * `STORAGE_UNAVAILABLE`, or one caused by such an error. It is told by the code and not by the
+ * class, because the adapter is the host's own.
+ */
+export function isStoreUnavailable(error: unknown): boolean {
+  let current = error;
+  // Bounded, because a cause may lead back to its own error.
+  for (let depth = 0; depth < 8 && current instanceof Error; depth += 1) {
+    if (Reflect.get(current, 'code') === 'STORAGE_UNAVAILABLE') return true;
+    current = current.cause;
+  }
+  return false;
+}
+
+/**
+ * A request to start a run could not reach the store. It launched no run. Sent again with the same
+ * command id, it starts one at most, or answers with the run the id already names.
+ */
+export class RunStartStoreUnavailableError extends BureauError {
+  constructor(cause: unknown) {
+    super('The request to start a run could not reach the store.', 'STORAGE_UNAVAILABLE');
+    this.name = 'RunStartStoreUnavailableError';
+    this.cause = cause;
+  }
+}
+
+/**
  * `resolveReview` resolved a tool approval, and the tool ran or was refused, but
  * the outcome could not be written into the session's conversation. The review is
  * resolved and will not be offered again; the conversation still shows it as

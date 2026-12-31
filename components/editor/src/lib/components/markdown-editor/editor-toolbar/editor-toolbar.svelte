@@ -3,7 +3,7 @@
   import type { Snippet } from 'svelte';
   import type { Ctx } from '@milkdown/kit/ctx';
   import type { ActiveMarks, ActiveBlockType } from '../../../editor/index.ts';
-  import type { MarkdownToolbarButton } from './toolbar-button-names.ts';
+  import type { MarkdownToolbarButton, ToolbarButtonLabels } from './toolbar-button-names.ts';
 
   export type EditorToolbarProps = Omit<HTMLAttributes<HTMLDivElement>, 'id' | 'class'> & {
     /** Required unique ID for accessibility */
@@ -41,6 +41,8 @@
     buttons?: readonly MarkdownToolbarButton[] | undefined;
     /** The toolbar's accessible name. Defaults to "Formatting toolbar". */
     label?: string | undefined;
+    /** Names that replace a button's own, for its accessible name and tooltip. */
+    buttonLabels?: ToolbarButtonLabels | undefined;
   };
 </script>
 
@@ -93,6 +95,7 @@
     class: className,
     buttons,
     label = 'Formatting toolbar',
+    buttonLabels,
     // Destructure aria-label so it doesn't leak into Toolbar's ...rest spread.
     // EditorToolbar owns its accessible label (`label`); an `aria-label` is
     // intentionally ignored here.
@@ -168,6 +171,9 @@
     () => onLinkClick,
   );
   const currentBlockType = $derived(resolveCurrentBlockType(activeBlockType));
+
+  /** The button's name: the host's, or its own. An empty name would leave it with none. */
+  const named = (button: MarkdownToolbarButton, own: string) => buttonLabels?.[button] || own;
 </script>
 
 {#snippet leadingChunk()}
@@ -194,7 +200,7 @@
 {#snippet undoButton()}
   <ToolbarButton
     icon={Undo2}
-    label="Undo"
+    label={named('undo', 'Undo')}
     shortcut={getShortcutDisplay('Mod-z')}
     disabled={disabled || !canUndo}
     onclick={() => onUndo?.()}
@@ -205,7 +211,7 @@
 {#snippet redoButton()}
   <ToolbarButton
     icon={Redo2}
-    label="Redo"
+    label={named('redo', 'Redo')}
     shortcut={getShortcutDisplay('Mod-Shift-z')}
     disabled={disabled || !canRedo}
     onclick={() => onRedo?.()}
@@ -220,13 +226,14 @@
     options={blockTypeOptions}
     {disabled}
     onchange={handleBlockTypeChange}
+    label={named('block-type', 'Block type')}
   />
 {/snippet}
 
 {#snippet boldButton()}
   <ToolbarButton
     icon={Bold}
-    label="Bold"
+    label={named('bold', 'Bold')}
     shortcut={getShortcutDisplay('Mod-b')}
     toggle
     pressed={activeMarks.bold}
@@ -239,7 +246,7 @@
 {#snippet italicButton()}
   <ToolbarButton
     icon={Italic}
-    label="Italic"
+    label={named('italic', 'Italic')}
     shortcut={getShortcutDisplay('Mod-i')}
     toggle
     pressed={activeMarks.italic}
@@ -271,7 +278,7 @@
 {#snippet codeButton()}
   <ToolbarButton
     icon={Code}
-    label="Inline Code"
+    label={named('code', 'Inline Code')}
     shortcut={getShortcutDisplay('Mod-e')}
     toggle
     pressed={activeMarks.code}
@@ -284,7 +291,7 @@
 {#snippet strikethroughButton()}
   <ToolbarButton
     icon={Strikethrough}
-    label="Strikethrough"
+    label={named('strikethrough', 'Strikethrough')}
     shortcut={getShortcutDisplay('Mod-Shift-s')}
     toggle
     pressed={activeMarks.strikethrough}
@@ -332,7 +339,7 @@
 {#snippet linkButton()}
   <ToolbarButton
     icon={LinkIcon}
-    label="Insert Link"
+    label={named('link', 'Insert Link')}
     shortcut={getShortcutDisplay('Mod-k')}
     aria-haspopup="dialog"
     aria-expanded={linkPopoverOpen}
@@ -360,7 +367,7 @@
 {#snippet bulletListButton()}
   <ToolbarButton
     icon={List}
-    label="Bullet List"
+    label={named('bullet-list', 'Bullet List')}
     shortcut={getShortcutDisplay('Mod-Shift-8')}
     toggle
     pressed={activeBlockType.type === 'listItem' && activeBlockType.listType === 'bullet'}
@@ -373,7 +380,7 @@
 {#snippet orderedListButton()}
   <ToolbarButton
     icon={ListOrdered}
-    label="Ordered List"
+    label={named('ordered-list', 'Ordered List')}
     shortcut={getShortcutDisplay('Mod-Shift-7')}
     toggle
     pressed={activeBlockType.type === 'listItem' && activeBlockType.listType === 'ordered'}
@@ -400,7 +407,7 @@
 {#snippet blockquoteButton()}
   <ToolbarButton
     icon={Quote}
-    label="Blockquote"
+    label={named('blockquote', 'Blockquote')}
     shortcut={getShortcutDisplay('Mod-Shift-9')}
     toggle
     pressed={activeBlockType.type === 'blockquote'}
