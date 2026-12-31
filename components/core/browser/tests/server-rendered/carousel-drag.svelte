@@ -37,7 +37,7 @@
   ];
 
   // The slide of the row `steered`, which the page sets too, and what that row reported by itself.
-  let chosen = $state(3);
+  let chosen = $state(0);
   let reported = $state<number[]>([]);
   let rotating = $state(false);
 

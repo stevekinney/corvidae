@@ -471,12 +471,19 @@ test.describe('a slide the page chooses', () => {
     expect(Math.abs((await positionOf(row)) - (await placeOf(row, slide)))).toBeLessThanOrEqual(1);
   }
 
+  async function openAtFour(page: Page): Promise<Locator> {
+    await open(page);
+    const row = rowOf(page, NAME);
+    await row.scrollIntoViewIfNeeded();
+    await choose(page, 4);
+    await expectAt(page, 4);
+    return row;
+  }
+
   for (const slide of [6, 2]) {
     for (const by of [300, -300]) {
       test(`during a drag of ${by} wins, slide ${slide}`, async ({ page }) => {
-        await open(page);
-        const row = rowOf(page, NAME);
-        await row.scrollIntoViewIfNeeded();
+        const row = await openAtFour(page);
         const box = (await row.boundingBox())!;
         const x = box.x + box.width / 2;
         await page.mouse.move(x, box.y + 12);
@@ -531,8 +538,7 @@ test.describe('a slide the page chooses', () => {
     test(`and takes back after ${frames} frames leaves the row to the next one`, async ({
       page,
     }) => {
-      await open(page);
-      await rowOf(page, NAME).scrollIntoViewIfNeeded();
+      await openAtFour(page);
       await thereAndBack(page, frames);
       await expectAt(page, 4);
       await choose(page, 2);
@@ -541,8 +547,7 @@ test.describe('a slide the page chooses', () => {
   }
 
   test('and takes back does not stop autoplay', async ({ page }) => {
-    await open(page);
-    await rowOf(page, NAME).scrollIntoViewIfNeeded();
+    await openAtFour(page);
     await page
       .getByRole('button', { name: 'Rotate' })
       .evaluate((button) => (button as HTMLElement).click());
