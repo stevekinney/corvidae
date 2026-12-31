@@ -1653,7 +1653,7 @@ test.describe('chat stress visual measurement', () => {
         <div class="chat-message-body"><p>Check the refund queue.</p></div>
         <div class="chat-message-line"><time>8:00 AM</time></div>
       </div>
-      <div><button class="chat-tool-call-toggle" aria-expanded="false">Compared 20 recent orders…</button></div>
+      <details><summary class="chat-tool-call-toggle">Compared 20 recent orders…</summary></details>
       <div class="chat-message-wrapper answer" data-role="assistant">
         <div class="chat-message-body"><p>All of them match the ledger.</p></div>
       </div>`;
@@ -1702,7 +1702,7 @@ test.describe('chat stress visual measurement', () => {
       expect(await spacingFor('<p>No steps.</p>')).toBeUndefined();
       expect(stepRowSpacingProblems(undefined)).toHaveLength(1);
       expect(
-        await spacingFor(transcript(14).replace('aria-expanded="false"', 'aria-expanded="true"')),
+        await spacingFor(transcript(14).replace('<details>', '<details open>')),
       ).toBeUndefined();
     });
   });

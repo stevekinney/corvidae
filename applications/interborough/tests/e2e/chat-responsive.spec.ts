@@ -726,7 +726,10 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
     const approval = page.locator('[data-chat-approval-open]');
     await expect(approval).toBeFocused();
-    const tool = page.getByRole('button', { name: /Issue refund/ }).first();
+    const tool = page
+      .locator('.chat-tool-call-toggle, .chat-tool-call-row')
+      .filter({ hasText: /Issue refund/, visible: true })
+      .first();
     await expect(tool).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await resizeAndSettle(page, { width: 320, height: 640 });

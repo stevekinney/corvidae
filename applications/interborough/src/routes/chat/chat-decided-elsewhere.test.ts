@@ -316,7 +316,7 @@ describe('an approval decided on another page', () => {
     const toggle = step()
       ?.closest('.chat-tool-call-timeline')
       ?.querySelector('.chat-tool-call-toggle');
-    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle?.closest('details')?.open).toBe(false);
   });
 
   test('is still one receipt, with Reviews a link, when the page mounts again on a phone (CI run 44323536625)', async () => {

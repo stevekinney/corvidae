@@ -128,7 +128,7 @@ describe('a failed call’s side panel', () => {
     )!;
 
     await fireEvent.click(lookup);
-    await waitFor(() => expect(lookup.getAttribute('aria-expanded')).toBe('true'));
+    await waitFor(() => expect(lookup.closest('details')?.open).toBe(true));
     expect(container.querySelector('.ib-chat-panel')).toBeNull();
   });
 });
