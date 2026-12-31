@@ -17,6 +17,11 @@ import {
   ContextArchivedError,
   isStoreUnavailable,
 } from '../bureau-errors';
+import {
+  contextTombstoneKey,
+  deletedContextRefusal,
+  readContextTombstone,
+} from '../context-tombstone';
 import { type AgUiLease, createAgUiLeases, releaseQuietly } from '../http/ag-ui-lease';
 import type { SessionPendingReview } from '../bureau-types/reviews';
 import type { SessionTaskFields } from '../run-request-validation';
@@ -323,8 +328,13 @@ export function createSessionResume<D extends AgentDefinitions>(
             kind === 'durable' ? 'durable-authorized' : 'local-authorized',
             continuationRunId,
           );
+          // COR-3729 — a deletion records itself before it removes anything, so in one write with
+          // that record's absence, a run launches only in a chat that is not deleted.
           const authorized = await runtime.kv.conditionalBatch(
-            [{ key, expectedValue: null }],
+            [
+              { key, expectedValue: null },
+              { key: contextTombstoneKey(sessionId), expectedValue: null },
+            ],
             [{ type: 'set', key, value: authorizedReceipt }],
           );
           if (!authorized)
@@ -370,7 +380,7 @@ export function createSessionResume<D extends AgentDefinitions>(
         // Judged again inside the save that starts the run: whatever landed since wins.
         startGuard: (current: AgentSession | undefined) => {
           if (current === undefined || current.incarnation !== session.incarnation) {
-            refuse('nothing-to-resume', 'The context was deleted after it was read.');
+            throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
           }
           const again = judgeResumableTurn(current, runId);
           if (!again.ok) refuse(again.reason, again.message);
@@ -399,6 +409,7 @@ export function createSessionResume<D extends AgentDefinitions>(
             runId: allocatedRunId,
             incarnation: session.incarnation,
           });
+          await refuseDeleted(sessionId, owner, allocatedRunId);
         } catch (undoing) {
           // A store that is still away is told as the start was.
           throw isStoreUnavailable(undoing) ? error : undoing;
@@ -414,6 +425,19 @@ export function createSessionResume<D extends AgentDefinitions>(
       throw error;
     }
     return { contextId: sessionId, runId: started.id, resumedRunId: runId };
+  }
+
+  /**
+   * COR-3729 — refuses the start of `runId`, which failed, as one in a deleted chat when the chat was
+   * deleted meanwhile. The deletion has read the chat's tasks by then, so the one this start may have
+   * written since is removed here.
+   */
+  async function refuseDeleted(sessionId: string, owner: string, runId: string): Promise<void> {
+    if (runtime.kv === undefined) return;
+    const tombstone = await readContextTombstone(runtime.kv, sessionId);
+    if (tombstone === undefined) return;
+    await core.tasks.remove(runId);
+    throw deletedContextRefusal(sessionId, owner, tombstone);
   }
 
   /** The session, or the not-found every caller sees for one this Bureau does not show. */

@@ -8,6 +8,7 @@ import { describe, expect, it } from 'bun:test';
 
 import { createMemoryAssetStorage } from '../assets/storage';
 import { BureauError } from '../bureau-errors.ts';
+import { contextTombstoneKey } from '../context-tombstone.ts';
 import { createBureau } from '../create-bureau.ts';
 import { runAgentInput, startRequest } from '../http/ag-ui-fixtures.test-support.ts';
 import { readAgUiStream } from '../http/ag-ui-stream.test-support.ts';
@@ -232,6 +233,7 @@ export function describeLostStoreAtRetry(
         return bureau;
       },
       firstHost: first,
+      remove: () => bureau.contexts.delete(THREAD),
       /** Presses Retry as the page does, on the run it shows as failed. */
       async pressAsThePage() {
         const { id } = await newest();
@@ -350,11 +352,13 @@ export function describeLostStoreAtRetry(
         LOSSES.map((how) => [write, how, 1] as const),
       ),
       ...EACH_WRITE.flatMap((write) => [2, 3].map((count) => [write, 'refused', count] as const)),
-    ].filter(
-      ([write, , count]) =>
-        // Three from the launch on, which only a restart frees, are below. A run that one lost event
-        // did not stop is gone on with by the boot, and is not a start to press again for.
-        (write !== 'launch' || count < 3) && (!restarts || write !== 'events' || count > 1),
+    ].filter(([write, , count]) =>
+      restarts
+        ? // A run that one lost event did not stop is gone on with by the boot, and is not a start
+          // to press again for.
+          write !== 'events' || count > 1
+        : // Only a restart frees it: below.
+          write !== 'launch' || count < 3,
     );
     it.each(inARow)(
       'is answered by the next press when, from the %s write on, a write is %s %i times in a row',
@@ -363,6 +367,8 @@ export function describeLostStoreAtRetry(
         // A start is told before its launch, which fails after it.
         if (write === 'launch' && !restarts) await turn.ended('failed');
         if (restarts) await turn.restart();
+        // The boot cancels a run that never launched, and does not wait for that.
+        if (write === 'launch' && count === 3) await turn.ended('canceled');
 
         // One lost event does not stop a start, so there the first press was enough.
         if (write !== 'events' || count > 1) {
@@ -447,6 +453,54 @@ export function describeLostStoreAtRetry(
       if (elsewhere) await turn.another();
       return { ...turn, slow, release: released.resolve };
     }
+
+    /** The chat is deleted while the Retry is held at `write`, which goes on once that is recorded. */
+    async function deletedDuring(write: Write) {
+      const turn = await slowStart(write);
+      const deletion = turn.remove();
+      if (elsewhere) await deletion;
+      const recorded = async () => (await turn.kv.get(contextTombstoneKey(THREAD))) !== null;
+      await waitUntil(recorded, { message: 'the deletion to be recorded' });
+      turn.release();
+      const told = await turn.slow;
+      await deletion;
+      return { ...turn, told };
+    }
+
+    /** The chat is gone, and a press in it is told so and starts nothing. `calls` were paid. */
+    async function expectDeleted(turn: Awaited<ReturnType<typeof deletedDuring>>, calls: number) {
+      await quietFor(100);
+      expect(turn.calls()).toBe(calls);
+      expect(await turn.chat()).toBeUndefined();
+      const again = await turn.press(turn.first).catch((error: unknown) => error);
+      expect(again).toMatchObject({ code: 'NOT_FOUND' });
+      expect(turn.calls()).toBe(calls);
+    }
+
+    // COR-3729 — a start decides and saves under the chat's lease, as a deletion does, so only one
+    // whose lease lapsed can meet it. The receipt and the deletion's record exclude each other. A
+    // start does not wait for its event.
+    it.each(['session', 'steering', 'admission', 'workflow', 'receipt'] as const)(
+      'starts nothing in a chat that is deleted while it is held at the %s write',
+      async (write) => {
+        const turn = await deletedDuring(write);
+
+        expect(turn.told).toBeInstanceOf(BureauError);
+        expect(turn.told).toMatchObject({ code: 'NOT_FOUND' });
+        expect(await turn.kv.list(continuationAdmissionFenceKey(''))).toEqual([]);
+        // The deletion keeps the record of the run that failed, without its words.
+        expect(await turn.kv.list(TASK_RECORD_KEY_PREFIX)).toEqual([
+          `${TASK_RECORD_KEY_PREFIX}${turn.first}`,
+        ]);
+        await expectDeleted(turn, 1);
+      },
+    );
+
+    // Its receipt has landed, so it counts as a run that is going. A deletion stops such a run on
+    // its own host and not on another, whoever started it.
+    it(`${elsewhere ? 'pays once' : 'pays nothing'} in a chat that is deleted once it may launch, and writes nothing there`, async () => {
+      await expectDeleted(await deletedDuring('launch'), elsewhere ? 2 : 1);
+    });
 
     it('loses its launch to the press, tells its caller so, and pays once', async () => {
       const turn = await slowStart('receipt');
