@@ -213,20 +213,22 @@ const surrogateHeaders = [
 
 /**
  * The headers of this response that a shared cache reads over `cache-control`. RFC 9213 names one
- * for each cache by the suffix, such as `Netlify-CDN-Cache-Control`.
+ * for each cache by the suffix, such as `Netlify-CDN-Cache-Control`. `X-Accel-Expires: 0` is left
+ * out: nginx takes a number of seconds, and zero keeps the response out even where nginx is
+ * configured to ignore `cache-control`.
  */
 const targetedCacheHeaders = (headers: Headers) =>
   [...headers.keys()].filter(
     (name) =>
-      name.endsWith("-cache-control") || surrogateHeaders.includes(name),
+      name.endsWith("-cache-control") ||
+      (surrogateHeaders.includes(name) &&
+        (name !== "x-accel-expires" || headers.get(name)?.trim() !== "0")),
   );
 
 /** Whether any header tells a shared cache something that does not keep the response out of it. */
 const offeredToSharedCaches = (headers: Headers) =>
   ["cache-control", ...targetedCacheHeaders(headers)].some((name) => {
     const declared = headers.get(name);
-    // nginx takes a number of seconds, and zero keeps the response out.
-    if (name === "x-accel-expires" && declared?.trim() === "0") return false;
     return declared !== null && !keptFromSharedCaches(declared);
   });
 

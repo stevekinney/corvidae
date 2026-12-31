@@ -852,11 +852,11 @@ const sharedCacheHeaders = [
 ];
 
 describe.each(sharedCacheHeaders)("a shared cache's own %s", (header) => {
-  const answer = async (listed: string[], signed: boolean) => {
+  const answer = async (listed: string[], signed: boolean, value = "600") => {
     const application = await create(listed, {
       handle: sequence(
         ({ event, resolve: next }) => {
-          event.setHeaders({ [header]: "600" });
+          event.setHeaders({ [header]: value });
           return next(event);
         },
         protect({ public: listed, allow: signedIn, signIn: "/sign-in" }),
@@ -875,12 +875,42 @@ describe.each(sharedCacheHeaders)("a shared cache's own %s", (header) => {
     expect(response.headers.get("cache-control")).toMatch(/private|no-store/);
     expect(response.headers.has(header)).toBe(false);
   });
+  test.each([
+    ["private", true],
+    ["refused", false],
+  ] as const)("holding 0 on a %s answer", async (_name, signed) => {
+    const response = await answer([], signed, "0");
+    // Zero tells nginx to keep nothing. In any other header it is no directive.
+    expect(response.headers.get(header)).toBe(
+      header === "x-accel-expires" ? "0" : null,
+    );
+  });
   test("stays on a public answer", async () => {
     const response = await answer(["/open"], false);
     expect(response.status).toBe(200);
     expect(response.headers.get(header)).toBe("600");
   });
 });
+
+test.each(["00", "0, 600", "@0"])(
+  "x-accel-expires holding %s is not on a private answer",
+  async (value) => {
+    const application = await create([], {
+      handle: sequence(
+        ({ event, resolve: next }) => {
+          event.setHeaders({ "x-accel-expires": value });
+          return next(event);
+        },
+        protect({ public: [], allow: signedIn, signIn: "/sign-in" }),
+      ),
+    });
+    const response = await application.fetch(
+      request(get(`${base}/open`, { headers: user })),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.has("x-accel-expires")).toBe(false);
+  },
+);
 
 describe("a listed page that reads a private route", () => {
   test.each([
