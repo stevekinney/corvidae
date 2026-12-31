@@ -1,14 +1,14 @@
 {
   "issue": "COR-3719",
   "branch": "steve/cor-3719-speed-dial-fits",
-  "checkedAt": "fa63fb601da448fdf60c5106b7302a5f2e5a4a7f",
+  "checkedAt": "aee1c0289d5ce013d72f41915c07486ea8fc13d1",
   "briefVersion": "8a9c1d1ca32e",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "full matrix of the first round: its 127 Chromium cases passed in the Chromium fixtures shards of run 52915694408 at 3b25975707, and 371 cases in three engines passed on a Sprite at 3b25975707 and again against the product code of 6de5071f59; the committed spec passed on a Sprite at fa63fb601d; with the old component source the first-round matrix failed 91 of 127 in Chromium"
+      "evidence": "speed-dial-fit.playwright.ts, 154 passed in three engines on a Sprite at 5a7ebfc041; the first round's full matrix of 371 cases passed at 3b25975707, before the second round changed the side rule"
     },
     {
       "id": "AC2",
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "speed-dial-fit.playwright.ts, 'fit, and do not scroll' and 'a dial that fits is not masked'; the first round's box comparison differed by 0.000px"
+      "evidence": "speed-dial-fit.playwright.ts, 'fit, and do not scroll' and 'a dial that fits is not masked'"
     },
     {
       "id": "AC4",
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "speed-dial-fit.playwright.ts, 'arrows reach the last action of a long list, then it closes'; speed-dial unit tests 38 and 72 passed"
+      "evidence": "speed-dial-fit.playwright.ts, 'arrows reach the last action of a long list, then it closes'; speed-dial unit tests 42 passed"
     },
     {
       "id": "AC6",
