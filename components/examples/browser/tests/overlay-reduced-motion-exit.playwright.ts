@@ -52,7 +52,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-test('Popover unmounts immediately under reduced motion', async ({ page }) => {
+test('Popover closes immediately under reduced motion', async ({ page }) => {
   await openFixture(page, 'popover', { snapshot: false });
   const overview = page.getByRole('region', { name: 'Overview preview' });
   const overviewMount = page.locator('#overview-mount-basic');
