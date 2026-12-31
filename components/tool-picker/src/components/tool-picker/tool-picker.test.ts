@@ -199,6 +199,17 @@ describe('ToolPicker', () => {
     expect(dialog().querySelector('.cinder-modal__close')).toBeNull();
   });
 
+  test('names a single item with a singular noun, the page’s own when it sets one', () => {
+    const items: ToolPickerItem[] = [{ value: 'read', label: 'Read a file', group: 'Files' }];
+    renderPicker({ items, selected: [] });
+    expect(counter()).toBe('0 of 1 tool chosen');
+    expect(headings()).toEqual(['Files 1 tool']);
+
+    cleanup();
+    renderPicker({ items, selected: [], itemNoun: 'actions', itemNounSingular: 'action' });
+    expect(counter()).toBe('0 of 1 action chosen');
+  });
+
   test('groups the tools under headers with their counts, what is not chosen and the skills note', () => {
     renderPicker();
     expect(
@@ -209,7 +220,7 @@ describe('ToolPicker', () => {
     expect(headings()).toEqual([
       'Built in 6 tools',
       'GitHub 3 tools, none chosen',
-      'Skills 2 tools, they follow the tools they use',
+      'Skills they follow the tools they use',
     ]);
   });
 
@@ -218,7 +229,7 @@ describe('ToolPicker', () => {
     expect(headings()).toEqual([
       'Built in 6 tools',
       'GitHub 3 tools',
-      'Skills 2 tools, they follow the tools they use',
+      'Skills they follow the tools they use',
     ]);
     expect(counter()).toBe('0 of 9 tools chosen');
   });
@@ -320,7 +331,7 @@ describe('ToolPicker search', () => {
   test('narrows the list to what matches and the group counts follow', async () => {
     renderPicker();
     await search('issue');
-    expect(headings()).toEqual(['Built in 1 tools', 'GitHub 2 tools, none chosen']);
+    expect(headings()).toEqual(['Built in 1 tool', 'GitHub 2 tools, none chosen']);
     expect(dialog().querySelector('input[aria-label="Issue refund"]')).not.toBeNull();
     expect(dialog().querySelector('input[aria-label="Lookup order"]')).toBeNull();
     expect(counter()).toBe('3 of 9 tools chosen');
@@ -635,7 +646,7 @@ describe('ToolPicker with forty or more tools', () => {
       requiredInstance(dialog().querySelector('input[type="search"]'), HTMLInputElement),
       { target: { value: 'tool 15' } },
     );
-    expect(headings()).toEqual(['GitHub 1 tools', 'Payments API 1 tools']);
+    expect(headings()).toEqual(['GitHub 1 tool', 'Payments API 1 tool']);
     expect(dialog().querySelectorAll('input[type="checkbox"]')).toHaveLength(2);
   });
 

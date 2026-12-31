@@ -364,6 +364,19 @@ When a home that used Codex becomes a host with members:
 - An agent that lists the `codex:delegate` tool is unavailable too. An administrator can remove the Codex tool from its file, and the agent works again on the host with members.
 - At each start the host stops the Codex server the home left running. If it cannot, it logs that a server may still be running, with the command that ends it.
 
+### Which folders a Codex agent may work in
+
+A person's Codex agent may work in any folder. Some folders are Interborough's own: the home, each folder `--plugin` names, each configured skill directory, and whatever a link directly inside one of them leads to, also before that exists.
+
+- Codex asks a person about every file change that lands in one of them, whatever the agent's `codex.approvals` says and whatever the person allowed for the rest of the chat. The folder is looked up at each change, so a link made or a folder moved while the host runs counts.
+- Codex asks a person about every command when the agent's working folder, or the folder the command runs in, is, contains or lies inside one of them. A folder that contains a link on the way to one of them counts, too: a link that a plugin link passes through, for example, or a home that is a link itself. The question says that this can change Interborough's own files, and offers nothing for the rest of the chat. When Interborough can't read one of these folders, it can't tell which folder is its own; it then asks about every change and command in any folder, and the question says so. On macOS, a link directly inside one that leads to a socket or to a folder Interborough can't read has the same effect.
+- Only a person can save, try or start an agent whose working folder is, contains or lies inside one of them. An API key, an A2A caller and a connected app can't, and the answer names the folder. An agent file that already names such a folder is left as it is.
+- In every other folder, Codex asks as often as the agent's file says, and any caller may use it. A schedule, a goal, a hook or a workflow runs no Codex agent, in any folder.
+
+A folder counts as the one the system opens, whatever its spelling. Three things don't count: what a link further down than directly inside one of these folders leads to, though Codex asks about a change of the link itself; the home, a skill directory or a `--plugin` folder that is renamed while the host runs without a link in its old place; and a folder that contains one of them only through a mount, such as a bind mount on Linux. A second mount of one of them counts, but a second mount of a folder deeper in one, such as `plugins/demo` in the home, doesn't.
+
+In any other folder, a person can allow a command for the rest of the chat. The answer covers that exact command, in that folder, with the reason Codex gave for it. Interborough remembers it until the chat ends or Interborough restarts, and a run an API key started asks again. A command allowed with the reason that it runs outside the sandbox can write anywhere, from any folder. The `codex:delegate` tool works in its own folder, `codex/workspace` in the home, and asks about each change.
+
 ### Changing providers without a restart
 
 A local host writes the configuration and a provider's key itself, and applies them at once. Editing the files by hand and asking the host to read them again works the same way.

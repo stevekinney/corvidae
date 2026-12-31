@@ -4,6 +4,7 @@
 
 <script lang="ts">
   import type { ModalProps } from './modal.types.ts';
+  import { DEV } from 'esm-env';
   import { onDestroy } from 'svelte';
   import {
     coverBelowKeyboard,
@@ -43,6 +44,24 @@
    */
   function isNonEmptyString(value: unknown): value is string {
     return typeof value === 'string' && value.trim() !== '';
+  }
+
+  /**
+   * Whether the body, or the form that ends it, ends in a row of two or more plain buttons: the
+   * dialog's actions, written where the footer's alignment and phone layout do not reach them. One
+   * button is content (a "Try again"), and a row with a role, or of toggles, is a control.
+   */
+  function endsInActions(body: HTMLElement): boolean {
+    const last = body.lastElementChild;
+    const row = last instanceof HTMLFormElement ? last.lastElementChild : last;
+    if (row === null || row.hasAttribute('role')) return false;
+    const actions = [...row.children].filter(
+      (child) => !child.hasAttribute('data-cinder-button-status'),
+    );
+    return (
+      actions.length > 1 &&
+      actions.every((child) => child.matches('button:not([role], [aria-pressed])'))
+    );
   }
 
   const titleId = $props.id();
@@ -224,6 +243,22 @@
       devWarn(
         '[cinder/Modal] rendered with chrome="none" but no non-empty `aria-label`. ' +
           "The chromeless chrome renders no header, so `aria-label` is the only source of the dialog's accessible name — without it the dialog has no name for assistive technology.",
+      );
+    }
+  });
+
+  // Catches a dialog's actions written in the body instead of `footer`, where they are left-aligned
+  // and scroll away. It reads the body once per open, in development only. Review by 2027-06-30:
+  // remove it if it has caught nothing by then.
+  // A derived boolean, so a prop that changes while the modal is open does not repeat the warning.
+  const actionsBelongInFooter = $derived(DEV && open && !isChromeless && footer === undefined);
+  $effect(() => {
+    if (!actionsBelongInFooter || !bodyElement) return;
+    if (endsInActions(bodyElement)) {
+      devWarn(
+        '[cinder/Modal] the body ends in a row of buttons. Pass the actions in the `footer` snippet, which aligns them, ' +
+          'keeps them in view while the body scrolls and lays them out on a phone. ' +
+          "A submit button there takes `form` with the form's id. For a sentence and two buttons, use <ConfirmDialog>.",
       );
     }
   });

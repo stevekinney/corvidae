@@ -6,6 +6,8 @@
  */
 import type { Storage } from '@lostgradient/storage';
 import { afterEach, describe, expect, it } from 'bun:test';
+import { readFile as readDiskFile, writeFile as writeDiskFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import type { RunStarter } from '../run-starter.ts';
 import { cleanUp } from './expired-reviews.test-support.ts';
@@ -116,6 +118,9 @@ export function describeRunStarterOn(name: string, openStore: () => () => Storag
       return {
         one,
         other,
+        /** The bytes of the file `made`, read and written past both hosts. */
+        readDisk: () => readDiskFile(join(workflows, 'made.json'), 'utf8'),
+        writeDisk: (text: string) => writeDiskFile(join(workflows, 'made.json'), text),
         /** Who a run of the file belongs to on a host that opens once both have stopped. */
         async runBelongsTo(): Promise<RunStarter | undefined> {
           await one.automation.stop();
@@ -146,22 +151,22 @@ export function describeRunStarterOn(name: string, openStore: () => () => Storag
       readonly savedBefore: boolean;
       /** Whether the host that is refused stops there. */
       readonly stops?: boolean;
-      readonly belongsTo: RunStarter | undefined;
     };
+    // A key that got as far as the file can still write it, so whoever wins, the content counts as
+    // the key's until a person switches it on again.
     const ROWS: readonly Row[] = [false, true].flatMap((savedBefore): Row[] => [
-      { by: ['key', 'key'], wins: 0, savedBefore, belongsTo: 'api-key' },
-      { by: ['key', 'key'], wins: 1, savedBefore, belongsTo: 'api-key' },
-      { by: ['key', 'administrator'], wins: 1, savedBefore, belongsTo: undefined },
-      // The key got as far as the file after the person did: it counts as a key's until saved again.
-      { by: ['administrator', 'key'], wins: 0, savedBefore, belongsTo: 'api-key' },
-      { by: ['key', 'administrator'], wins: 0, savedBefore, belongsTo: 'api-key' },
-      { by: ['administrator', 'key'], wins: 1, savedBefore, belongsTo: 'api-key' },
-      { by: ['key', 'administrator'], wins: 0, savedBefore, stops: true, belongsTo: 'api-key' },
-      { by: ['administrator', 'key'], wins: 1, savedBefore, stops: true, belongsTo: 'api-key' },
+      { by: ['key', 'key'], wins: 0, savedBefore },
+      { by: ['key', 'key'], wins: 1, savedBefore },
+      { by: ['key', 'administrator'], wins: 1, savedBefore },
+      { by: ['administrator', 'key'], wins: 0, savedBefore },
+      { by: ['key', 'administrator'], wins: 0, savedBefore },
+      { by: ['administrator', 'key'], wins: 1, savedBefore },
+      { by: ['key', 'administrator'], wins: 0, savedBefore, stops: true },
+      { by: ['administrator', 'key'], wins: 1, savedBefore, stops: true },
     ]);
 
-    for (const { by, wins, savedBefore, stops = false, belongsTo } of ROWS) {
-      it(`belongs to ${belongsTo === undefined ? 'a person' : 'a key'} when the ${by[0]} and then the ${by[1]} save the same content, the ${wins === 0 ? 'first' : 'second'} is taken${stops ? ' and the other host stops' : ''}${savedBefore ? ', which a key saved before' : ''}`, async () => {
+    for (const { by, wins, savedBefore, stops = false } of ROWS) {
+      it(`belongs to a key when the ${by[0]} and then the ${by[1]} save the same content, the ${wins === 0 ? 'first' : 'second'} is taken${stops ? ' and the other host stops' : ''}${savedBefore ? ', which a key saved before' : ''}`, async () => {
         const hosts = await twoHosts();
         const { one, other } = hosts;
         if (savedBefore) {
@@ -193,7 +198,7 @@ export function describeRunStarterOn(name: string, openStore: () => () => Storag
         expect(ofTheRefused?.data?.httpStatus).toBe(409);
         pair[1 - wins]!.automation.store.refuses = undefined;
 
-        expect(await hosts.runBelongsTo()).toBe(belongsTo);
+        expect(await hosts.runBelongsTo()).toBe('api-key');
       });
     }
 
@@ -220,6 +225,71 @@ export function describeRunStarterOn(name: string, openStore: () => () => Storag
       await saved;
 
       expect(await hosts.runBelongsTo()).toBe('api-key');
+    });
+
+    it('belongs to the key whose file is written after a person’s, though the person’s save ends last', async () => {
+      const hosts = await twoHosts();
+      const { one, other } = hosts;
+      await saveFile(one.automation, 'administrator', 'made', { ...WANTED, paused: true });
+      const paused = await hosts.readDisk();
+      // The key has said it is about to resume the file, and its write waits.
+      const byKey = other.hold();
+      const resumedByKey = switchFile(other.automation, 'key', 'made', 'resume');
+      await byKey.arrives;
+      // A person resumes the file and puts it back by hand. The record of the resume waits.
+      const written = Promise.withResolvers<void>();
+      const ended = Promise.withResolvers<void>();
+      one.whenWritten = () => {
+        one.whenWritten = undefined;
+        one.automation.store.holds = { fragment: FILE_RECORD, until: ended.promise };
+        written.resolve();
+      };
+      const resumedByPerson = switchFile(one.automation, 'administrator', 'made', 'resume');
+      await written.promise;
+      await hosts.writeDisk(paused);
+      byKey.release();
+      await resumedByKey;
+      ended.resolve();
+      await resumedByPerson;
+
+      expect(await hosts.runBelongsTo()).toBe('api-key');
+    });
+
+    it('belongs to the key whose file is written after a person’s save has ended, though its host stops there', async () => {
+      const hosts = await twoHosts();
+      const { one, other } = hosts;
+      await saveFile(one.automation, 'administrator', 'made', { ...WANTED, paused: true });
+      const paused = await hosts.readDisk();
+      const byKey = other.hold();
+      const resumedByKey = switchFile(other.automation, 'key', 'made', 'resume');
+      await byKey.arrives;
+      await switchFile(one.automation, 'administrator', 'made', 'resume');
+      await hosts.writeDisk(paused);
+      other.whenWritten = () => {
+        other.automation.store.refuses = '';
+      };
+      byKey.release();
+      await resumedByKey.catch(() => undefined);
+      other.automation.store.refuses = undefined;
+
+      expect(await hosts.runBelongsTo()).toBe('api-key');
+    });
+
+    it('is a person’s again once they switch on what a key began to save and did not', async () => {
+      const hosts = await twoHosts();
+      const { one, other } = hosts;
+      const { hash } = await readFile(one.automation, 'made');
+      const byKey = other.hold();
+      const refused = save(other, 'key', hash);
+      await byKey.arrives;
+      await saveFile(one.automation, 'administrator', 'made', WANTED);
+      byKey.release();
+      const { error } = await refused;
+      expect(error?.data?.httpStatus).toBe(409);
+      await switchFile(one.automation, 'administrator', 'made', 'pause');
+      await switchFile(one.automation, 'administrator', 'made', 'resume');
+
+      expect(await hosts.runBelongsTo()).toBeUndefined();
     });
 
     for (const [who, belongsTo] of [

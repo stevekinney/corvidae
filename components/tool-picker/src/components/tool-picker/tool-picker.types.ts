@@ -48,7 +48,7 @@ export type ToolPickerGroup = {
   /** The group's name, matching `ToolPickerItem.group`. */
   name: string;
   /**
-   * Words after the count on the group's header ("they follow the tools they use"), for a group
+   * Words in place of the count on the group's header ("they follow the tools they use"), for a group
    * whose items cannot be chosen. A group whose items can be chosen shows `noneChosenLabel` instead
    * when none of them is.
    */
@@ -93,6 +93,11 @@ export type ToolPickerProps = {
    * @default "tools"
    */
   itemNoun?: string;
+  /**
+   * What one item is called ("tool"), for a count of exactly one: "1 tool", "0 of 1 tool chosen".
+   * Set it with `itemNoun`. Defaults to "tool", or to `itemNoun` itself when that is set alone.
+   */
+  itemNounSingular?: string;
   /**
    * Accessible name and placeholder of the search field.
    * @default "Search tools and skills"

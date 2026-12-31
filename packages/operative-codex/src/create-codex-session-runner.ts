@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { sessionToolOf, sessionToolStartOf } from './codex-items.ts';
 import { codexBillingSource, type CodexClientPort } from './codex-ports.ts';
 import { fileChangeScope } from './file-change-scope.ts';
+import type { OwnFolders } from './own-folders.ts';
 
 type SessionClient = Pick<
   CodexAppServerClient,
@@ -49,16 +50,24 @@ export interface CodexSessionRunnerOptions {
   readonly instructions?: string;
   /**
    * What is put to a person. `commands-only` accepts a file change unasked when every file it
-   * touches is inside `directory` and not in `.git`, `.codex`, `.agents` or `.aws`, and asks about
-   * the rest.
+   * touches is inside `directory` and not in `.git`, `.codex`, `.agents`, `.aws` or one of
+   * `ownFolders`, and asks about the rest.
    */
   readonly approvals?: 'commands-and-file-changes' | 'commands-only';
   /**
-   * The chats in which a person allowed file changes inside the folder for the rest of the chat. A
-   * host that makes a new runner for the same agent passes the same set to each, and keeps it in
-   * memory only, so a new host asks again. Left out, the runner keeps its own.
+   * The folders the host keeps its own files in. A change that lands in one is asked about each
+   * time, whoever began the run and whatever was allowed for the rest of the chat, and so is a
+   * command when `directory` or the folder it runs in is, contains or lies inside one.
    */
-  readonly rememberedFileChanges?: Set<string>;
+  readonly ownFolders?: OwnFolders;
+  /**
+   * What a person allowed for the rest of a chat: file changes inside the folder, or a command. The
+   * host keeps it, and Codex is told to accept one request at a time, so that
+   * `approvals.mayRemember` is asked before each use. A host that makes a new runner for the same
+   * agent passes the same set to each, and keeps it in memory only, so a new host asks again. Left
+   * out, the runner keeps its own.
+   */
+  readonly rememberedAnswers?: Set<string>;
   /** Use a persistent, host-owned Codex home so a new process can reopen the thread. */
   readonly client: Omit<CodexAppServerOptions, 'approvals' | 'cwd'> & {
     readonly codexHome: string;
@@ -140,22 +149,70 @@ async function rememberingChat(
   }
 }
 
+type CommandRequest = Parameters<NonNullable<CodexApprovalHandlers['commandExecution']>>[0];
+
+/**
+ * Whether a command in one of `folders` can write to a folder of the host's own, or `undefined`
+ * when nobody can tell.
+ */
+async function reachesOwnFolder(
+  ownFolders: Pick<OwnFolders, 'overlaps'> | undefined,
+  folders: ReadonlySet<string>,
+): Promise<boolean | undefined> {
+  if (ownFolders === undefined) return false;
+  try {
+    const found = await Promise.all([...folders].map((folder) => ownFolders.overlaps(folder)));
+    return found.includes(true);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The key a remembered command is kept under: the chat, the exact command, the folder it runs in
+ * and how it runs. Codex gives a reason when a command asks for more than its sandbox, so an answer
+ * covers only the reason it was asked with. `undefined` for a request nobody can allow for the rest
+ * of a chat.
+ */
+async function rememberingCommand(
+  input: ExternalTurnInput,
+  directory: string,
+  { kind, command, cwd, environmentId, approvalId, reason, networkApprovalContext }: CommandRequest,
+): Promise<string | undefined> {
+  if (kind !== 'command' || command == null || networkApprovalContext != null) return undefined;
+  const chat = await rememberingChat(input, directory);
+  if (chat === undefined) return undefined;
+  try {
+    const folder = await realpath(cwd ?? directory);
+    return JSON.stringify([
+      chat,
+      command,
+      folder,
+      environmentId,
+      approvalId == null,
+      reason ?? null,
+    ]);
+  } catch {
+    return undefined;
+  }
+}
+
 function approvalsFor(
   input: ExternalTurnInput,
   {
     approvals: mode,
     directory,
-    connectTurn,
-  }: Pick<CodexSessionRunnerOptions, 'approvals' | 'directory' | 'connectTurn'>,
-  rememberedFileChanges: Set<string>,
+    ownFolders,
+  }: Pick<CodexSessionRunnerOptions, 'approvals' | 'directory' | 'ownFolders'>,
+  rememberedAnswers: Set<string>,
   forwardDenial: (reason: string) => Promise<void>,
   beforeReview: (request: ApprovalInput) => Promise<void>,
   restoreFile: (id: string) => FilePreview | undefined,
   recordDecision: (itemId: string, decision: ChildApprovalDecision) => void,
   afterReview: (requestId: string) => void,
 ): CodexApprovalHandlers {
-  const mayRemember = connectTurn !== undefined && input.sessionId !== undefined;
-  async function decide(request: ApprovalInput, itemId: string) {
+  /** Asks a person, and keeps under `remembered` what they allow for the rest of the chat. */
+  async function decide(request: ApprovalInput, itemId: string, remembered: string | undefined) {
     await beforeReview(request);
     const gate = input.approvals;
     if (gate.requestDecision === undefined) {
@@ -170,30 +227,36 @@ function approvalsFor(
       return 'decline';
     }
     if (decision.outcome === 'closed') return 'cancel';
-    return decision.remember === true && request.rememberScope !== undefined
-      ? 'acceptForSession'
-      : 'accept';
+    if (decision.remember === true && remembered !== undefined) rememberedAnswers.add(remembered);
+    // For this request alone. The host keeps an answer for the chat and asks before each use of it.
+    return 'accept';
   }
 
   return {
     resolved: (id) => afterReview(String(id)),
     async commandExecution(request, { requestId }) {
       const program = request.proposedExecpolicyAmendment?.[0];
-      const rememberScope =
-        mayRemember &&
-        request.kind === 'command' &&
-        request.networkApprovalContext == null &&
-        program !== undefined &&
-        program !== ''
-          ? { kind: 'command' as const, program }
-          : undefined;
+      // The sandbox lets a command write to the agent's folder, wherever in it the command runs.
+      const inOwn = await reachesOwnFolder(
+        ownFolders,
+        new Set([directory, request.cwd ?? directory]),
+      );
+      const remembered =
+        inOwn !== false || program === undefined || program === ''
+          ? undefined
+          : await rememberingCommand(input, directory, request);
+      if (remembered !== undefined && rememberedAnswers.has(remembered)) return 'accept';
       return decide(
         {
           protocol: 'codex',
           requestId: String(requestId),
           requestedAt: request.startedAtMs,
           action: 'command',
-          rememberScope,
+          rememberScope:
+            remembered === undefined || program === undefined
+              ? undefined
+              : { kind: 'command', program },
+          hostFolder: inOwn === undefined ? 'unknown' : inOwn || undefined,
           command: request.command ?? undefined,
           cwd: request.cwd ?? undefined,
           reason: request.reason ?? undefined,
@@ -201,17 +264,19 @@ function approvalsFor(
           signal: input.signal,
         },
         request.itemId,
+        remembered,
       );
     },
     async fileChange(request, { requestId, fileChange }) {
       // Only the live preview decides; a stored one is shown to the person.
-      const scope = await fileChangeScope(directory, fileChange);
+      const scope = await fileChangeScope(directory, fileChange, ownFolders);
       const free = scope === 'free' && request.grantRoot == null;
       if (free && mode === 'commands-only') return 'accept';
       const chat = free ? await rememberingChat(input, directory) : undefined;
-      if (chat !== undefined && rememberedFileChanges.has(chat)) return 'accept';
+      // The host keeps the answer for the chat and looks at each later change itself.
+      if (chat !== undefined && rememberedAnswers.has(chat)) return 'accept';
       const shown = fileChange ?? restoreFile(String(requestId));
-      const answer = await decide(
+      return decide(
         {
           protocol: 'codex',
           requestId: String(requestId),
@@ -222,18 +287,15 @@ function approvalsFor(
           changes: shown?.changes,
           fileCount: shown?.fileCount,
           insideFolder: scope === 'unknown' ? undefined : true,
+          hostFolder: scope === 'own' ? true : scope === 'maybe-own' ? 'unknown' : undefined,
           grantRoot: request.grantRoot ?? undefined,
           reason: request.reason ?? undefined,
           prompt: 'Codex asks to change files',
           signal: input.signal,
         },
         request.itemId,
+        chat,
       );
-      if (answer !== 'acceptForSession') return answer;
-      // The host keeps the answer for the chat and looks at each later change itself, so Codex is
-      // told to accept this one.
-      if (chat !== undefined) rememberedFileChanges.add(chat);
-      return 'accept';
     },
   };
 }
@@ -264,7 +326,7 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
     client: configuration,
     start,
     connectTurn = start,
-    rememberedFileChanges = new Set<string>(),
+    rememberedAnswers = new Set<string>(),
   } = options;
 
   const threadOptions = {
@@ -312,7 +374,7 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
       approvals: approvalsFor(
         input,
         options,
-        rememberedFileChanges,
+        rememberedAnswers,
         async (reason) => {
           try {
             const active = await activeTurn.promise;
@@ -532,6 +594,7 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
 
   return {
     name: 'codex',
+    directory,
     async fork(point) {
       const threadId = threadIdOf(point);
       const lastTurnId: unknown =

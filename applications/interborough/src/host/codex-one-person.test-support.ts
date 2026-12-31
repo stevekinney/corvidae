@@ -112,9 +112,9 @@ const handsToCodex = (() => async (context: GenerateContext) => {
   const asked = messages.findLastIndex(({ role }) => role === 'user');
   if (messages.slice(asked).some(({ role }) => role === 'tool-result'))
     return { content: 'Codex has finished.', toolCalls: [] };
-  const task = JSON.stringify(messages[asked]?.content).includes('approve-command')
-    ? 'approve-command'
-    : 'hello';
+  const said = JSON.stringify(messages[asked]?.content);
+  const task =
+    ['approve-command', 'approve-file'].find((prompt) => said.includes(prompt)) ?? 'hello';
   return {
     content: '',
     toolCalls: [
