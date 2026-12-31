@@ -9,7 +9,7 @@ import SpeedDials from './unhydrated-speed-dial.svelte';
 declare global {
   interface Window {
     /** `scenario` is the one the server rendered; see the fixture. */
-    hydrateSpeedDial?: (scenario?: 'directions' | 'corners' | 'open') => void;
+    hydrateSpeedDial?: (scenario?: 'directions' | 'corners' | 'open' | 'long') => void;
   }
 }
 

@@ -223,8 +223,15 @@
   .cinder-speed-dial__actions[popover][data-cinder-served]:popover-open {
     display: flex;
     /* One side of the trigger always holds this much, wherever the trigger is. */
-    max-block-size: min(28rem, calc(50vh - 3rem));
+    max-block-size: min(28rem, calc(50vh - 2rem));
     overflow-y: auto;
+    /* On a phone the space between actions stops growing with enlarged text, or three of them no
+       longer fit beside a trigger. At the usual text size the tokens are the smaller. */
+    gap: min(var(--cinder-space-3), 4vw);
+    padding: min(var(--cinder-space-2), 2.5vw);
+    /* Firefox does not scroll to a Tabbed-to action that is mostly in view, so without this part of
+       it stays under the edge of a long dial. It takes more than a circle's height to count. */
+    scroll-padding-block: var(--cinder-space-12);
   }
 
   .cinder-speed-dial__actions[popover][data-cinder-served]:popover-open .cinder-speed-dial-action {
@@ -238,10 +245,19 @@
     pointer-events: auto;
   }
 
-  /* A column is as wide as its widest label on both sides of the circle, so on a narrow screen the
-     labels wrap sooner and the column still fits. */
+  /* A column keeps the same room on both sides of the circle, so on a narrow screen the labels
+     wrap between words and the column still fits. A word too wide for its half takes room from the
+     empty one (`1fr` in the grid below), which moves the circle off the trigger's axis rather than
+     breaking the word. The circle is taken off in pixels: it keeps its size when text is enlarged. */
   .cinder-speed-dial__actions[popover][data-cinder-served] .cinder-speed-dial-action__label {
-    max-inline-size: min(12rem, calc(50vw - 3rem));
+    max-inline-size: min(12rem, calc(100vw - 44px - 3rem));
+    overflow-wrap: break-word;
+  }
+
+  /* A WebKit press on a glyph inside the trigger leaves Tab starting from the glyph, which skips the
+     open popover. The press goes to the button instead; a child that needs it can ask for it back. */
+  :where(.cinder-speed-dial__trigger button[popovertarget] > *) {
+    pointer-events: none;
   }
 
   .cinder-speed-dial__actions[popover][data-cinder-direction='up'] {
@@ -277,6 +293,61 @@
     max-inline-size: calc(100vw - var(--cinder-space-4));
     margin-inline: var(--cinder-space-1);
     position-try-fallbacks: flip-inline, bottom, top;
+  }
+
+  /* A phone has no room beside a trigger for a row, so a served sideways dial is a column below it,
+     or above, with the grid of an `up` or `down` one. The viewport owns this: the popover is in the
+     top layer, and with no script nothing else says which side has room. */
+  @media (max-width: 40rem) {
+    .cinder-speed-dial__actions[popover][data-cinder-direction='left'],
+    .cinder-speed-dial__actions[popover][data-cinder-direction='right'] {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: center;
+      position-area: bottom;
+      position-try-fallbacks: flip-block;
+      margin-block: var(--cinder-space-1);
+      margin-inline: 0;
+    }
+
+    .cinder-speed-dial__actions[popover][data-cinder-direction='left'] .cinder-speed-dial-action,
+    .cinder-speed-dial__actions[popover][data-cinder-direction='right'] .cinder-speed-dial-action {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    }
+
+    .cinder-speed-dial__actions[popover][data-cinder-direction='left']
+      .cinder-speed-dial-action
+      > button,
+    .cinder-speed-dial__actions[popover][data-cinder-direction='right']
+      .cinder-speed-dial-action
+      > button {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .cinder-speed-dial__actions[popover][data-cinder-direction='left']
+      .cinder-speed-dial-action__label,
+    .cinder-speed-dial__actions[popover][data-cinder-direction='right']
+      .cinder-speed-dial-action__label {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    .cinder-speed-dial__actions[popover][data-cinder-direction='left']
+      .cinder-speed-dial-action[data-cinder-label-placement='start']
+      .cinder-speed-dial-action__label,
+    .cinder-speed-dial__actions[popover][data-cinder-direction='right']
+      .cinder-speed-dial-action[data-cinder-label-placement='start']
+      .cinder-speed-dial-action__label {
+      grid-column: 1;
+      justify-self: end;
+      text-align: end;
+    }
+  }
+
+  .cinder-speed-dial__actions[popover][data-cinder-served] .cinder-speed-dial-action {
+    grid-template-columns: 1fr auto 1fr;
   }
 
   /* With popovers and no anchor positioning, the actions sit where the browser puts a popover, in

@@ -31,7 +31,7 @@ const DESKTOP_WIDTH = 1280;
 
 const DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
 type Direction = (typeof DIRECTIONS)[number];
-const SCENARIOS = ['directions', 'corners', 'open'] as const;
+const SCENARIOS = ['directions', 'corners', 'open', 'long'] as const;
 type Scenario = (typeof SCENARIOS)[number];
 
 const renderedBy = new Map<Scenario, ServerRenderedPage>();
@@ -69,7 +69,8 @@ test.beforeAll(async () => {
   }
 });
 
-type OpenOptions = { theme?: ServerRenderedTheme; scenario?: Scenario };
+/** `textSize` is the root's, in the served page: nothing can be added to a page with no script. */
+type OpenOptions = { theme?: ServerRenderedTheme; scenario?: Scenario; textSize?: string };
 
 async function open(page: Page, options: OpenOptions = {}): Promise<void> {
   // The boxes of the actions are only comparable once they have arrived.
@@ -80,7 +81,13 @@ async function open(page: Page, options: OpenOptions = {}): Promise<void> {
     {
       ...served,
       document: (theme) =>
-        served.document(theme).replace('</head>', () => `<style>${styles}</style></head>`),
+        served
+          .document(theme)
+          .replace(
+            '</head>',
+            () =>
+              `<style>${styles}${options.textSize ? `html { font-size: ${options.textSize} }` : ''}</style></head>`,
+          ),
     },
     { path: PATH, ...(options.theme ? { theme: options.theme } : {}) },
   );
@@ -257,11 +264,119 @@ for (const javaScriptEnabled of [false, true]) {
       }
     });
 
+    test('a press on the glyph in the trigger, then Tab, reaches each action', async ({ page }) => {
+      await open(page);
+      for (const direction of DIRECTIONS) {
+        await center(page, direction);
+        const glyph = await box(trigger(page, direction).getByText('+'));
+        await page.mouse.click(glyph.x + glyph.width / 2, glyph.y + glyph.height / 2);
+        await expect(actions(page, direction)).toBeVisible();
+        for (const label of ['Create', 'Share']) {
+          await page.keyboard.press('Tab');
+          await expect(action(page, direction, label)).toBeFocused();
+        }
+        await page.keyboard.press('Escape');
+        await expect(actions(page, direction)).toBeHidden();
+      }
+    });
+
+    test('a press reaches each circle and label of an open dial', async ({ page }) => {
+      await open(page);
+      await center(page, 'up');
+      await trigger(page, 'up').click();
+      for (const part of await actions(page, 'up').locator('.cinder-speed-dial-action > *').all()) {
+        const taken = await part.evaluate((element) => {
+          const bounds = element.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            bounds.x + bounds.width / 2,
+            bounds.y + bounds.height / 2,
+          );
+          return element.contains(hit);
+        });
+        expect(taken).toBe(true);
+      }
+    });
+
+    for (const width of [PHONE_WIDTH, 390]) {
+      test.describe(`a sideways dial at ${width}px`, () => {
+        test.use({ viewport: { width, height: 800 } });
+
+        test('is a column next to its trigger', async ({ page }) => {
+          await open(page);
+          for (const direction of ['left', 'right'] as const) {
+            await center(page, direction);
+            await trigger(page, direction).click();
+            const circles = [];
+            for (const label of ['Create', 'Archive', 'Share']) {
+              circles.push(await box(action(page, direction, label)));
+            }
+            expect(new Set(circles.map((circle) => Math.round(circle.x))).size).toBe(1);
+            await expectBeside(page, direction);
+            await page.keyboard.press('Escape');
+            await expect(actions(page, direction)).toBeHidden();
+          }
+        });
+      });
+    }
+
+    test.describe('a long dial on a short phone', () => {
+      test.use({ viewport: { width: PHONE_WIDTH, height: 568 } });
+
+      test('shows each action Tabbed to whole', async ({ page }) => {
+        await open(page, { scenario: 'long' });
+        await trigger(page, 'long').focus();
+        await page.keyboard.press('Enter');
+        for (const label of ['One', 'Two', 'Three', 'Four', 'Five', 'Six']) {
+          await page.keyboard.press('Tab');
+          await expect(action(page, 'long', label)).toBeFocused();
+          // Read once, against the list that clips it: how far the circle sticks out of it.
+          const cut = await action(page, 'long', label).evaluate((button) => {
+            const circle = button.getBoundingClientRect();
+            const list = button.closest('[popover]')!.getBoundingClientRect();
+            return Math.max(list.top - circle.top, circle.bottom - list.bottom);
+          });
+          expect(cut, `${label} is cut off`).toBeLessThanOrEqual(0.5);
+        }
+      });
+    });
+
+    test.describe('with text at twice its size, at 320px', () => {
+      test.use({ viewport: { width: PHONE_WIDTH, height: 700 } });
+
+      test('every direction shows every action, its label in words', async ({ page }) => {
+        await open(page, { textSize: '200%' });
+        for (const direction of DIRECTIONS) {
+          await center(page, direction);
+          await trigger(page, direction).click();
+          const hidden = await actions(page, direction).evaluate(
+            (panel) => panel.scrollHeight - panel.clientHeight,
+          );
+          expect(hidden, `${direction} hides an action`).toBeLessThanOrEqual(0);
+          const lines = await actions(page, direction)
+            .locator('.cinder-speed-dial-action__label')
+            .evaluateAll((labels) =>
+              labels.map((label) => {
+                const range = document.createRange();
+                range.selectNodeContents(label);
+                return new Set([...range.getClientRects()].map((part) => Math.round(part.top)))
+                  .size;
+              }),
+            );
+          expect(lines, `${direction} breaks a word`).toEqual([1, 1, 1]);
+          const drawn = await drawnBox(page, direction);
+          expect(drawn.x).toBeGreaterThanOrEqual(-0.5);
+          expect(drawn.x + drawn.width).toBeLessThanOrEqual(PHONE_WIDTH + 0.5);
+          await page.keyboard.press('Escape');
+          await expect(actions(page, direction)).toBeHidden();
+        }
+      });
+    });
+
     test.describe('right to left', () => {
-      // A width where a row to either side has room for one action and wraps.
+      // A width where a left or right dial is a column.
       test.use({ viewport: { width: 390, height: 800 } });
 
-      test('a row that wraps stays against its trigger', async ({ page }) => {
+      test('a sideways dial stays against its trigger', async ({ page }) => {
         await open(page);
         await page.evaluate(() => (document.documentElement.dir = 'rtl'));
         for (const direction of ['left', 'right'] as const) {
@@ -463,6 +578,20 @@ test.describe('hydration', () => {
     }
   }
 
+  test('a served action, not moved, reaches the root once', async ({ page }) => {
+    const served = await openForHydration(page);
+    await center(page, 'down');
+    await trigger(page, 'down').click();
+    await served.hydrate();
+    await dial(page, 'down').evaluate((root) =>
+      root.addEventListener('click', () => {
+        root.dataset['presses'] = `${root.dataset['presses'] ?? ''}+`;
+      }),
+    );
+    await action(page, 'down', 'Create').click();
+    await expect(dial(page, 'down')).toHaveAttribute('data-presses', '+');
+  });
+
   test('keeps focus on the action a person Tabbed to, then runs as ever', async ({ page }) => {
     const served = await openForHydration(page);
     await trigger(page, 'down').focus();
@@ -550,33 +679,36 @@ test.describe('design review captures', () => {
     await mkdir(directory, { recursive: true });
     for (const javaScriptEnabled of [false, true]) {
       for (const width of [PHONE_WIDTH, 390, DESKTOP_WIDTH]) {
-        for (const theme of ['light', 'dark'] as const) {
+        for (const [theme, textSize] of [
+          ['light', '100%'],
+          ['dark', '100%'],
+          ['light', '200%'],
+        ] as const) {
           const context = await browser.newContext({
             javaScriptEnabled,
             viewport: { width, height: 700 },
           });
+          const suffix = `${width}-${theme}${textSize === '200%' ? '-large-text' : ''}`;
           const page = await context.newPage();
           if (javaScriptEnabled) {
             for (const direction of DIRECTIONS) {
               // Opened by the script, after hydration.
-              const served = await openForHydration(page, { theme });
+              const served = await openForHydration(page, { theme, textSize });
               await served.hydrate();
               await center(page, direction);
               await trigger(page, direction).click();
               await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
               await page.screenshot({
-                path: join(directory, `hydrated-${direction}-${width}-${theme}.png`),
+                path: join(directory, `hydrated-${direction}-${suffix}.png`),
               });
               await page.unrouteAll();
             }
           } else {
             for (const direction of DIRECTIONS) {
-              await open(page, { theme });
+              await open(page, { theme, textSize });
               await center(page, direction);
               await trigger(page, direction).click();
-              await page.screenshot({
-                path: join(directory, `served-${direction}-${width}-${theme}.png`),
-              });
+              await page.screenshot({ path: join(directory, `served-${direction}-${suffix}.png`) });
               await page.unrouteAll();
             }
           }
