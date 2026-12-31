@@ -4,7 +4,7 @@
  * them. `speed-dial-fit.svelte` draws one dial, chosen by the query.
  */
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
 
 const DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
@@ -105,7 +105,12 @@ async function reading(page: Page, index: number): Promise<Reading> {
       const actions = [...list.querySelectorAll<HTMLElement>('.cinder-speed-dial-action')];
       const around = list.getBoundingClientRect();
       const screen = document.documentElement;
-      const dialog = list.closest('dialog')?.getBoundingClientRect();
+      // Only a dialog that clips: Cinder's `Modal` lets its anchored surfaces out.
+      const holder = list.closest('dialog');
+      const dialog =
+        holder && getComputedStyle(holder).overflow !== 'visible'
+          ? holder.getBoundingClientRect()
+          : undefined;
       const frame = {
         left: Math.max(around.left, 0, dialog?.left ?? 0),
         top: Math.max(around.top, 0, dialog?.top ?? 0),
@@ -255,6 +260,21 @@ for (const direction of DIRECTIONS) {
   }
 }
 
+/** A finger put on an action and drawn the way the content has to go, past the touch slop. */
+async function drag(session: CDPSession, { dx, dy, aim }: Reading): Promise<void> {
+  const travel = (distance: number) =>
+    distance === 0 ? 0 : -(distance + Math.sign(distance) * 16);
+  const at = (share: number) => [{ x: aim.x + travel(dx) * share, y: aim.y + travel(dy) * share }];
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+  for (let step = 1; step <= 8; step += 1) {
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: at(step / 8),
+    });
+  }
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
 test.describe('by a swipe', () => {
   // Chromium's alone: the other engines' projects leave this group out, as only it can swipe.
   test.use({ hasTouch: true });
@@ -269,16 +289,7 @@ test.describe('by a swipe', () => {
         for (const index of [9, 0]) {
           let now = await reading(page, index);
           for (let swipe = 0; swipe < 4 && (now.dx !== 0 || now.dy !== 0); swipe += 1) {
-            await session.send('Input.synthesizeScrollGesture', {
-              x: now.aim.x,
-              y: now.aim.y,
-              // A finger moves the way the content does: against the scroll, past the touch slop.
-              xDistance: now.dx === 0 ? 0 : -(now.dx + Math.sign(now.dx) * 16),
-              yDistance: now.dy === 0 ? 0 : -(now.dy + Math.sign(now.dy) * 16),
-              gestureSourceType: 'touch',
-              preventFling: true,
-              speed: 400,
-            });
+            await drag(session, now);
             await settle(page);
             now = await reading(page, index);
           }

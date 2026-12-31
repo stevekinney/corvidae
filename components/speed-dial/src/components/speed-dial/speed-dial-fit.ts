@@ -59,6 +59,52 @@ function oneAction(panel: HTMLElement, sideways: boolean): number {
 }
 
 /**
+ * Scrolls the list for a wheel turned over one of its actions. WebKit does not scroll a list that
+ * takes no press itself, as this one does not, so every engine is given the same. A turn the list
+ * has no room for along its axis is left to the page.
+ */
+export function scrollByWheel(panel: HTMLElement, event: WheelEvent): void {
+  if (event.defaultPrevented || event.ctrlKey) return;
+  // Lines and pages, where an engine counts in them.
+  const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? panel.clientHeight : 1;
+  // With Shift a plain wheel moves sideways, where the engine has not already turned it.
+  const turned = event.shiftKey && event.deltaX === 0;
+  const across = turned ? event.deltaY : event.deltaX;
+  const along = turned ? 0 : event.deltaY;
+  const left = panel.scrollWidth > panel.clientWidth ? across * unit : 0;
+  const top = panel.scrollHeight > panel.clientHeight ? along * unit : 0;
+  if (left === 0 && top === 0) return;
+  event.preventDefault();
+  panel.scrollBy({ left, top, behavior: 'instant' });
+}
+
+/** How far to scroll so that `low` to `high` is between `min` and `max`, its start first. */
+function past(low: number, high: number, min: number, max: number): number {
+  if (low < min) return low - min;
+  return high > max ? Math.min(high - max, low - min) : 0;
+}
+
+/**
+ * Brings a focused action's label into view with its circle: the engine scrolls to the button alone,
+ * which in a row leaves the label beside it cut off. Only for focus moved by the keyboard, since a
+ * press that scrolled the list would slide the action out from under the pointer.
+ */
+export function revealAction(panel: HTMLElement, focused: EventTarget | null): void {
+  if (!(focused instanceof HTMLElement) || !focused.matches(':focus-visible')) return;
+  const action = focused.closest('.cinder-speed-dial-action');
+  if (!action) return;
+  const box = action.getBoundingClientRect();
+  const around = panel.getBoundingClientRect();
+  const style = getComputedStyle(panel);
+  const inset = (side: string) => Number.parseFloat(style.getPropertyValue(`padding-${side}`)) || 0;
+  panel.scrollBy({
+    left: past(box.left, box.right, around.left + inset('left'), around.right - inset('right')),
+    top: past(box.top, box.bottom, around.top + inset('top'), around.bottom - inset('bottom')),
+    behavior: 'instant',
+  });
+}
+
+/**
  * The side of the trigger the actions go on, and the style that keeps them to the room there, so
  * that a list longer than its side scrolls. `held` keeps a side already chosen.
  */

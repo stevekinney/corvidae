@@ -27,7 +27,7 @@
   } from '@lostgradient/portal/components/portal/portal.utilities.svelte.ts';
   import { setSpeedDialContext } from './speed-dial.context.ts';
   import { waitForSpeedDialExit } from './speed-dial-exit.ts';
-  import { fitSpeedDial } from './speed-dial-fit.ts';
+  import { fitSpeedDial, revealAction, scrollByWheel } from './speed-dial-fit.ts';
   import {
     createQueuedFocusRestoration,
     getFocusTargetBeforeSpeedDial,
@@ -216,6 +216,24 @@
     return () => {
       window.removeEventListener('resize', choose);
       window.removeEventListener('scroll', scrolled, { capture: true });
+    };
+  });
+
+  $effect(() => {
+    const panel = actionsElement;
+    if (!panel) return;
+    const wheel = (event: WheelEvent) => {
+      if (open) scrollByWheel(panel, event);
+    };
+    // After the engine's own scroll to the button.
+    const focused = (event: FocusEvent) => {
+      requestAnimationFrame(() => revealAction(panel, event.target));
+    };
+    panel.addEventListener('wheel', wheel, { passive: false });
+    panel.addEventListener('focusin', focused);
+    return () => {
+      panel.removeEventListener('wheel', wheel);
+      panel.removeEventListener('focusin', focused);
     };
   });
 
