@@ -1,7 +1,7 @@
 {
   "issue": "COR-3670",
   "branch": "steve/cor-3670-agent-file-worker",
-  "checkedAt": "5ac77bc689495f25ad0e2bc9ad5b0ce244c94b24",
+  "checkedAt": "47dd4043fa23221f61b559767357e239c94044f9",
   "briefVersion": "fdb389ede989",
   "status": "READY",
   "criteria": [
