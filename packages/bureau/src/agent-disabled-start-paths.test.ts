@@ -162,6 +162,8 @@ interface Fixture {
   readonly bureau: Bureau<AgentDefinitions>;
   /** How many times the disabled agent's model was asked. */
   readonly calls: () => number;
+  /** Whether the helper's model fails from now on. */
+  readonly fails: (failing: boolean) => void;
   readonly disable: () => Promise<void>;
 }
 
@@ -181,8 +183,10 @@ async function fixture(
   disabledBy: DisabledBy = 'this Bureau',
 ): Promise<Fixture> {
   let calls = 0;
+  let failing = false;
   const helper: GenerateFunction = async () => {
     calls += 1;
+    if (failing) throw new Error('the model failed');
     return { content: 'done', toolCalls: [] };
   };
   const asking: GenerateFunction = async (context: GenerateContext) =>
@@ -221,6 +225,9 @@ async function fixture(
   return {
     bureau,
     calls: () => calls,
+    fails: (value) => {
+      failing = value;
+    },
     disable: async () => {
       await disabler.agents.disable('helper', { disabledBy: 'operator' });
     },
@@ -338,6 +345,29 @@ const STARTS: ReadonlyArray<{
     },
   },
   {
+    path: 'Retry on a failed turn',
+    start: async ({ bureau, fails, disable }) => {
+      fails(true);
+      const run = await bureau.tasks.start('helper', 'hello', { principal: 'alice' });
+      await waitUntil(async () => {
+        const task = await bureau.tasks.get(run.id);
+        return task?.status === 'failed';
+      });
+      fails(false);
+      await disable();
+      const refusal = await rejectionOf(
+        bureau.contexts.resumeTurn(run.contextId, {
+          owner: 'alice',
+          commandId: `retry:${run.id}`,
+          runId: run.id,
+        }),
+      );
+      // What every start says of an agent that is disabled, and no refusal of the turn itself.
+      expect(String(refusal)).toContain('Unknown agent "helper"');
+      return 'refused';
+    },
+  },
+  {
     path: 'a child run',
     start: async ({ bureau, disable }) => {
       const parent = await bureau.tasks.start('asker', 'deploy', { principal: 'alice' });
@@ -369,8 +399,8 @@ describe('a start of a run on a disabled agent (COR-2429)', () => {
         const outcome = await start(opened);
 
         expect(outcome).toBe('refused');
-        // Regenerate's setup asks once before the agent is disabled; nothing asks after.
-        expect(opened.calls()).toBe(path.startsWith('Regenerate') ? before + 1 : before);
+        // The setup of Regenerate and Retry asks once before the agent is disabled; nothing asks after.
+        expect(opened.calls()).toBe(/^Re(generate|try) /.test(path) ? before + 1 : before);
       });
     }
   }
