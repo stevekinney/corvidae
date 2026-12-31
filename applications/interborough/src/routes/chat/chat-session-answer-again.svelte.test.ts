@@ -583,7 +583,10 @@ describe('a turn the Bureau does not go on with', () => {
     ['has a follow-up queued', refusal('follow-ups-queued')],
     ['finished with no answer', refusal('turn-finished')],
     ['was discarded', refusal('nothing-to-resume')],
-    ['is an agent’s that Bureau does not run', fault('UnsupportedCapability', 422, {})],
+    [
+      'is an agent’s that Bureau does not run',
+      fault('UnsupportedCapability', 501, { capability: 'resume-turn', httpStatus: 501 }),
+    ],
     ['has something after it that the Bureau did not write', refusal('not-latest-turn')],
   ])('and that %s has its message sent again, once', async (_label, answer) => {
     const { state, open } = bureau([QUESTION], 'answers');
@@ -616,7 +619,7 @@ describe('a turn the Bureau does not go on with', () => {
     ['the chat is gone', fault('NotFound', 404, { resource: 'context' }), retryNotStarted],
     [
       'its agent is deleted',
-      fault('NotFound', 404, { resource: 'agent' }),
+      fault('NotFound', 404, { resource: 'agent', identifier: 'helper', httpStatus: 404 }),
       CHAT_COPY.composer.agentWentAway,
     ],
   ])('sends nothing when %s, and says so', async (_label, answer, said) => {

@@ -1399,9 +1399,7 @@
   );
   // Where the Bureau can't go on with the failed turn, Retry sends the message again, and the line
   // says so (COR-3702): for a Codex agent, and after a step or cost limit.
-  const retrySendsAgain = $derived(
-    !readOnly && noNewRun === undefined && (codexAgent || session.failedOnLimit),
-  );
+  const retrySendsAgain = $derived(codexAgent || session.failedOnLimit);
   const lined = $derived(
     withoutAssetParts(
       withTypedAnswers(
@@ -1409,7 +1407,9 @@
           withStopLine(session.conversation, {
             tools: toolInfo,
             again: session.failedAgain,
-            sendsAgain: retrySendsAgain,
+            ...(readOnly || noNewRun !== undefined
+              ? {}
+              : { retry: retrySendsAgain ? ('sends' as const) : ('answers' as const) }),
           }),
           endedByRestart,
           codexAgent ? codexRestartMessage : undefined,
@@ -1591,8 +1591,13 @@
     const state = turnStateFromOutcome(outcome, message);
     if (state?.kind !== 'failed') return state;
     // Nothing can be retried while the agent can't run, and a cause that says to send the message
-    // again has said what to do, so neither turn adds what Retry keeps.
-    if (noNewRun !== undefined || state.cause?.includes('Send the message again')) {
+    // again has said what to do, as has a line that says Retry sends it again (`withStopLine`), so
+    // none of these turns adds what Retry keeps.
+    if (
+      noNewRun !== undefined ||
+      state.cause?.includes('Send the message again') ||
+      state.cause?.includes(CHAT_COPY.stopLine.retrySendsAgain)
+    ) {
       const explained = failedTurnExplanation && { explanationLink: failedTurnExplanation };
       return { ...state, ...explained, keeps: '' };
     }
@@ -1616,11 +1621,6 @@
               ? CHAT_COPY.stopLine.retrySendsAgain
               : CHAT_COPY.stopLine.retryKeeps,
       };
-    }
-    // The cause already says that Retry sends the message again, so nothing is said to be kept.
-    if (retrySendsAgain) {
-      const explained = failedTurnExplanation && { explanationLink: failedTurnExplanation };
-      return { ...state, ...explained, keeps: '' };
     }
     return failedTurnExplanation === undefined
       ? state

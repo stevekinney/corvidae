@@ -266,6 +266,9 @@ describe('a chat whose run failed on a call', () => {
     expect(line.textContent).toContain('the model provider dropped the connection');
     expect(line.textContent).toContain('Issue refund may have run.');
     expect(line.textContent).toContain('Retry goes back through the approval.');
+    // The Bureau does not answer a turn that stopped inside a call, so nothing is said to be kept.
+    expect(line.textContent).toContain('Retry sends your message again.');
+    expect(line.textContent).not.toContain('Retry keeps');
     expect(line.textContent?.toLowerCase()).not.toContain('nothing was changed');
     await waitFor(() =>
       expect(
@@ -359,7 +362,7 @@ describe('a chat whose run failed on a call', () => {
     [
       'the Bureau may still go on with the run',
       { resumeRefusal: 'turn-recovering' },
-      CHAT_COPY.stopLine.retryNotStarted,
+      CHAT_COPY.stopLine.retryWaits,
     ],
     [
       'the tool’s permission cannot be taken back',

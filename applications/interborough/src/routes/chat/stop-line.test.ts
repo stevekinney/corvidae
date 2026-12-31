@@ -293,7 +293,8 @@ describe('the lines of a failed attempt Retry kept (B06, row 20b)', () => {
   });
 
   test('only the last turn’s line says that a Retry failed again, and that the next sends the message again (COR-3702)', () => {
-    const reworded = withStopLine(twoAttempts(), { tools, again: true, sendsAgain: true });
+    // It stopped inside a call, which the Bureau does not answer as it stands.
+    const reworded = withStopLine(twoAttempts(), { tools, again: true, retry: 'answers' });
     const reasonOf = (rowId: string) => {
       const note = resolveMessageNotes(reworded.messages[rowId]!)?.[0];
       return note?.kind === 'stopped' ? note.reason : '';

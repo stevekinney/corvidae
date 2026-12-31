@@ -197,8 +197,10 @@ describe('bureau.contexts.resumeturn on a chat whose agent it cannot run', () =>
     try {
       const body = await resumeCall(opened, run.contextId, 'alice-key', { runId: run.id });
 
+      // The chat page tells this fault from every other by its code, and its own tests repeat it.
       expect(body.error?.data).toMatchObject({
         weftCode: 'UnsupportedCapability',
+        httpStatus: 501,
         capability: 'resume-turn',
       });
       expect(turns).toHaveLength(1);

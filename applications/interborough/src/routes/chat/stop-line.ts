@@ -120,10 +120,7 @@ export function stopSentence(
 /** `sentence` with what a Retry was before it, and what the next one does where it keeps nothing. */
 function ofRetry(
   sentence: string,
-  {
-    again = false,
-    sendsAgain = false,
-  }: { readonly again?: boolean; readonly sendsAgain?: boolean },
+  { again, sendsAgain }: { readonly again: boolean; readonly sendsAgain: boolean },
 ): string {
   const line = again ? COPY.failedAgain(sentence) : sentence;
   // A cause that says to send the message again has said it.
@@ -148,8 +145,12 @@ export function withStopLine(
     readonly tools: ReadonlyMap<string, ToolInfo>;
     /** Whether the run the last turn's line is about was itself started by a Retry (COR-3702). */
     readonly again?: boolean;
-    /** Whether Retry sends the last turn's message again, which its line then says (COR-3702). */
-    readonly sendsAgain?: boolean;
+    /**
+     * What Retry does with the last turn, when it is offered (COR-3702): the Bureau `answers` the
+     * message, or the page `sends` it again, which the line then says. A turn that stopped inside a
+     * call is always sent again.
+     */
+    readonly retry?: 'answers' | 'sends';
   },
 ): ConversationHistory {
   let current = conversation;
@@ -171,7 +172,14 @@ export function withStopLine(
             ...note,
             reason: ofRetry(
               stopSentence(note.reason, interrupted, wroteReply),
-              note.id === lastId ? options : {},
+              note.id === lastId
+                ? {
+                    again: options.again === true,
+                    sendsAgain:
+                      options.retry === 'sends' ||
+                      (options.retry === 'answers' && interrupted !== undefined),
+                  }
+                : { again: false, sendsAgain: false },
             ),
           }
         : note,

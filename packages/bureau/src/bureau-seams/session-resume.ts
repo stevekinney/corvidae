@@ -178,6 +178,8 @@ export function createSessionResume<D extends AgentDefinitions>(
    * ended is not waited for.
    */
   async function endSaved(runId: string): Promise<void> {
+    // A write already under way comes first: until it lands the task may read as neither.
+    await core.tasks.settlementWritten(runId);
     const status = (await core.tasks.get(runId))?.status;
     if (status !== 'failed' && status !== 'canceled') return;
     await peers.whenRunRecorded(runId).catch(() => undefined);

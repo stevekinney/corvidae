@@ -120,6 +120,7 @@ export class AgentTrySession {
     const chat = new ChatSessionState({
       sessionId: tried.contextId,
       agentName: () => tried.agentName,
+      readsFailedRuns: false,
     });
     this.chat = chat;
     this.contextId = tried.contextId;

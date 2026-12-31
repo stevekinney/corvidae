@@ -126,6 +126,12 @@ export type ChatSessionOptions = {
   readonly unopened?: boolean;
   /** This session is a reader projection and must never attach or mutate a live run. */
   readonly readOnly?: boolean;
+  /**
+   * Whether the chat is read again once a run the page watched has failed, so that the failed run's
+   * line is drawn (COR-3702). It is unless this is `false`, as it is for Try it, which draws no such
+   * line and says the failure itself.
+   */
+  readonly readsFailedRuns?: boolean;
   /** The dedicated shared projection disappeared, so its route state must be read again. */
   readonly onSharedHistoryUnavailable?: () => void;
 };
@@ -788,7 +794,10 @@ export class ChatSessionState {
             this.#failureRow = row;
             this.#busyRefusal = refusal?.busy === true;
             this.#failedRunUnread =
-              refusal === undefined && fromStream && error instanceof ChatRunFailureError;
+              options.readsFailedRuns !== false &&
+              refusal === undefined &&
+              fromStream &&
+              error instanceof ChatRunFailureError;
           }
           this.failureWasTransport = error instanceof TypeError;
           if (reading) {
