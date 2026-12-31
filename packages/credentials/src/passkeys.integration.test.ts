@@ -18,6 +18,7 @@ import {
 import { describePasskeyContract } from './fixtures/passkeys.test-support.ts';
 import { createSoftwarePasskey } from './fixtures/software-authenticator.test-support.ts';
 import { failureOf } from './fixtures/sql.test-support.ts';
+import type { PasskeysOptions } from './passkeys.ts';
 import { postgresDatabase } from './sql/postgres.ts';
 
 // Bun puts a dynamic import into a single-file bundle in an order this library doesn't survive, so
@@ -65,7 +66,7 @@ describe('passkeys on Postgres: transactions that overlap', () => {
    * A world whose next `count` transactions, once `arm` is called, all take their snapshot before
    * any of them goes on. `codes` holds the errors Postgres gave.
    */
-  const overlapping = async () => {
+  const overlapping = async (options: Partial<PasskeysOptions> = {}) => {
     const codes: unknown[] = [];
     let arrive: (() => Promise<void>) | undefined;
     let left = 0;
@@ -91,7 +92,10 @@ describe('passkeys on Postgres: transactions that overlap', () => {
         };
       },
     };
-    const world = await createWorld(() => emptied({ database: postgresDatabase(pool), storage }));
+    const world = await createWorld(
+      () => emptied({ database: postgresDatabase(pool), storage }),
+      options,
+    );
     const arm = (count: number) => {
       arrive = meeting(count);
       left = count;
@@ -128,7 +132,10 @@ describe('passkeys on Postgres: transactions that overlap', () => {
 
   test("people with codes of their own at one moment don't roll each other back", async () => {
     const people = 10;
-    const { world, codes, arm } = await overlapping();
+    // With a statement of the application's, a join sets the planner back in the same batch.
+    const { world, codes, arm } = await overlapping({
+      onJoin: () => [{ sql: 'SELECT 1', parameters: [] }],
+    });
     const invites = await Promise.all(
       Array.from({ length: 2 * people }, () =>
         world.service.createInvite({ expiresAt: world.clock.time + MINUTE }),
