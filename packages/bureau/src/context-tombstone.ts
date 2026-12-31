@@ -115,7 +115,7 @@ export async function readContextTombstone(
 
 /**
  * How new work in a deleted context is refused: the owner of record is told it was deleted, and
- * anyone else gets the answer a context that never existed gets (COR-3729).
+ * anyone else gets not found, as for another owner's context (COR-3729).
  */
 export function deletedContextRefusal(
   contextId: string,

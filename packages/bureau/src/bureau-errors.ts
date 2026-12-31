@@ -222,8 +222,8 @@ export class ContextArchivedError extends BureauError {
 
 /**
  * New work refused because its context was deleted (COR-3729): the ID of a deleted context stays
- * taken. Only the context's owner of record is told; anyone else gets the `NOT_FOUND` a context
- * that never existed gets. It is a `NOT_FOUND` `BureauError` too, with the stable `reason`
+ * taken. Only the context's owner of record is told; anyone else gets the `NOT_FOUND` that another
+ * owner's context gets. It is a `NOT_FOUND` `BureauError` too, with the stable `reason`
  * `context-deleted`, so a caller that reads only the code treats it as missing. Nothing was stored.
  */
 export class ContextDeletedError extends BureauError {

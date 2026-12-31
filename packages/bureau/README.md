@@ -722,7 +722,7 @@ if (summary !== undefined) {
 
 #### Deleted contexts
 
-The id of a deleted context stays taken. The tombstone a delete writes is a condition of the write that creates a session, so no start creates one under that id, whoever asks (a person, an API key, A2A, AG-UI, a schedule or a hook), and a start and a delete that race never both commit. The former owner of record is told: `bureau.tasks.start` rejects with a `ContextDeletedError` (a `NOT_FOUND` `BureauError` with `reason: 'context-deleted'` and the `contextId`), A2A answers `UnsupportedOperationError` (`-32004`) naming `context-deleted`, and AG-UI answers `THREAD_DELETED`. Anyone else gets the answer of a context that does not exist. A tombstone this version cannot read refuses the start for everyone, as not found.
+The id of a deleted context stays taken. The tombstone a delete writes is a condition of the write that creates a session, so no start creates one under that id, whoever asks (a person, an API key, A2A, AG-UI, a schedule or a hook), a start whose save comes after the tombstone included. The former owner of record is told: `bureau.tasks.start` rejects with a `ContextDeletedError` (a `NOT_FOUND` `BureauError` with `reason: 'context-deleted'` and the `contextId`), A2A answers `UnsupportedOperationError` (`-32004`) naming `context-deleted`, and AG-UI answers `THREAD_DELETED`. Anyone else gets not found, as for another owner's context. A tombstone this version cannot read refuses the start for everyone, as not found.
 
 ### Schedules (`bureau.schedules`)
 

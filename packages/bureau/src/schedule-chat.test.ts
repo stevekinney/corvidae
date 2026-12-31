@@ -273,6 +273,26 @@ describe('a hold for a schedule’s chat', () => {
     expect(await host.bureau.schedules.blocker(id)).toBeUndefined();
   });
 
+  it('is ended by the next maintenance when the process stopped before it could be', async () => {
+    const host = await openHost();
+    await host.chat();
+    const id = await host.schedule();
+    // What a stop leaves between the write that made the chat fine and the end of the hold.
+    const { revision } = (await host.bureau.schedules.get(id))!;
+    await host.bureau
+      .durableEngine()!
+      .replaceScheduleInput(
+        id,
+        { ...((await host.storedInput(id)) as object), chatHold: true },
+        { expectedRevision: revision, status: 'paused' },
+      );
+
+    await host.bureau.maintain();
+
+    expect(await host.status(id)).toBe('active');
+    expect(await host.storedInput(id)).not.toHaveProperty('chatHold');
+  });
+
   it('stays through a change of the cadence', async () => {
     const host = await openHost();
     await host.chat();

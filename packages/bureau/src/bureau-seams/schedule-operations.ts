@@ -715,11 +715,16 @@ export function createScheduleOperations<D extends AgentDefinitions>(
   }
 
   async function pauseInvalidSchedules(): Promise<void> {
-    if (workspace === undefined || runtime.durable === undefined) return;
+    if (runtime.durable === undefined) return;
     let offset = 0;
     for (;;) {
       const page = await runtime.durable.engine.listSchedules({ offset, limit: 100 });
-      for (const schedule of page.items) await pauseInvalidSchedule(schedule.id);
+      for (const schedule of page.items) {
+        // COR-3729: a hold for a chat that is fine again ends here when the process that made it
+        // fine stopped before it could end it.
+        if (schedule.status === 'paused') await reviewScheduleChat(schedule.id);
+        else await pauseInvalidSchedule(schedule.id);
+      }
       offset += page.items.length;
       if (page.items.length === 0 || offset >= page.total) break;
     }
