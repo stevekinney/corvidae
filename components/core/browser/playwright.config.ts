@@ -40,5 +40,15 @@ export default packageSuiteConfiguration({
       grepInvert: /design review captures/u,
       use: { ...devices['Desktop Safari'] },
     },
+    {
+      name: 'firefox-carousel-drag',
+      testMatch: '**/carousel-drag.playwright.ts',
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit-carousel-drag',
+      testMatch: '**/carousel-drag.playwright.ts',
+      use: { ...devices['Desktop Safari'] },
+    },
   ],
 });

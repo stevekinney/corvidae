@@ -72,6 +72,46 @@ describe('mouse drag-to-scroll', () => {
     dispatchMousePointer(window, 'pointerup', { clientX: 20 });
   });
 
+  test('a drag from rest moves the row and makes the slide it lands on current', async () => {
+    const changes: number[] = [];
+    const { container } = render(Carousel, {
+      slides,
+      onActiveIndexChange: (index: number) => changes.push(index),
+    });
+    const viewport = requiredInstance(
+      container.querySelector('.cinder-carousel__viewport'),
+      HTMLElement,
+    );
+    const define = (element: Element, values: Record<string, unknown>) => {
+      for (const [name, value] of Object.entries(values)) {
+        Object.defineProperty(element, name, { configurable: true, value });
+      }
+    };
+    define(viewport, {
+      clientWidth: 300,
+      scrollWidth: 900,
+      getBoundingClientRect: () => ({ left: 0, width: 300 }),
+    });
+    [...viewport.children].forEach((slide, index) => {
+      define(slide, {
+        offsetLeft: index * 300,
+        getBoundingClientRect: () => ({ left: index * 300 - viewport.scrollLeft, width: 300 }),
+      });
+    });
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+    dispatchMousePointer(viewport, 'pointerdown', { clientX: 0 });
+    dispatchMousePointer(viewport, 'pointermove', { clientX: -100 });
+    for (let count = 0; count < 5; count += 1) await frame();
+    expect(viewport.scrollLeft).toBeGreaterThan(0);
+    expect(viewport.children[1]?.hasAttribute('data-cinder-collapsed')).toBe(false);
+
+    dispatchMousePointer(window, 'pointerup', { clientX: -100 });
+    while (viewport.hasAttribute('data-cinder-dragging')) await frame();
+    expect(viewport.scrollLeft).toBe(300);
+    expect(changes).toEqual([1]);
+  });
+
   test('does not treat a touch pointer as a mouse drag — the native scroller still owns it', () => {
     const { container } = render(Carousel, { slides });
     const viewport = requiredInstance(

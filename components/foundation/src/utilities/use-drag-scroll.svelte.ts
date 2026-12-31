@@ -4,6 +4,7 @@ import {
   DRAG_SETTLE_VELOCITY_EPSILON,
   damp,
   dragSnap,
+  landingPlace,
   project,
   shouldSnap,
   snapSelect,
@@ -25,8 +26,9 @@ const OWNS_ITS_DRAG = '[draggable="true"], input[type="range"], audio, video';
  * - Something inside takes the pointer before then, as a widget does that drags itself: the press
  *   is let go, and nothing moves under it.
  * - A drag: the scroller holds the pointer until the release.
- * - A glide: a press stops it. Let go, or taken from inside, without a drag, the row goes on to the
- *   place it was heading for, where there are places to rest.
+ * - A glide, or a scroll the caller started (`onPress` says where to): a press stops it. Let go, or
+ *   taken from inside, without a drag, the row goes on to the place it was heading for, where there
+ *   are places to rest.
  */
 
 /**
@@ -47,8 +49,9 @@ const OWNS_ITS_DRAG = '[draggable="true"], input[type="range"], audio, video';
  * Snap points are supplied by the caller (`getSnapPositions`) rather than
  * inferred from DOM shape, so this stays reusable across consumers with
  * different child structures (Carousel's slides, ScrollArea's arbitrary
- * content). Omit it for a non-snapping scroller — momentum still applies,
- * it just coasts to a natural stop instead of snapping.
+ * content). With them a released drag goes to the place nearest to where it was
+ * let go and at least one on, whatever its speed. Omit it for a non-snapping
+ * scroller: that one is thrown, and coasts to a natural stop.
  */
 export function useDragScroll(
   options: import('./use-drag-scroll.types.ts').UseDragScrollOptions & {
@@ -61,6 +64,8 @@ export function useDragScroll(
     enabled = () => true,
     snapMode = 'mandatory',
     axis = 'x',
+    onPress,
+    onMove,
     onSettle,
     getSnapPositions,
   } = options;
@@ -68,7 +73,9 @@ export function useDragScroll(
   const clientSizeProperty = axis === 'x' ? 'clientWidth' : 'clientHeight';
   const clientAxisProperty = axis === 'x' ? 'clientX' : 'clientY';
 
-  return (node: HTMLElement) => {
+  let stopNow: (() => void) | null = null;
+
+  const attachment = (node: HTMLElement) => {
     let pointerId: number | null = null;
     let heldButtons = 0;
     let startClientPosition = 0;
@@ -81,8 +88,14 @@ export function useDragScroll(
     let lastFrameTime = 0;
     let originalSnapType = '';
     let snapSuppressed = false;
-    /** Where a released drag was heading when the press being followed stopped it. */
-    let stoppedGlide: number | null = null;
+    /** Where the scroller was when the press being followed took hold of it. */
+    let startScroll = 0;
+    /** Where the scroller was heading when that press stopped it. */
+    let heading: number | null = null;
+    /** The place a released scroller is on its way to, where it goes to one. */
+    let landing: number | null = null;
+    /** The caller ended this drag while the button is still held. */
+    let abandoned = false;
     let dragSuppressTimer: ReturnType<typeof setTimeout> | null = null;
 
     function tick(now: number): void {
@@ -95,16 +108,24 @@ export function useDragScroll(
         target += velocity;
       }
       virtualScroll = damp(virtualScroll, target, DRAG_DAMPING, frameDeltaMs);
+      // The position follows the target a little behind, so on the way to a place the row has
+      // arrived when it is there, and not when it has slowed.
+      const arrived = landing !== null && Math.abs(landing - virtualScroll) < 0.5;
+      if (landing !== null && arrived) virtualScroll = landing;
       // Direct property assignment is always an immediate jump, unlike
       // `scrollTo({ behavior })` — `'smooth'` is the only standardized
       // non-default value, so there's no portable way to *force* instant via
       // the options object across browsers.
       node[scrollProperty] = virtualScroll;
+      if (dragged || pointerId === null) onMove?.();
 
-      const settled = pointerId === null && Math.abs(velocity) < DRAG_SETTLE_VELOCITY_EPSILON;
+      const settled =
+        pointerId === null &&
+        (landing === null ? Math.abs(velocity) < DRAG_SETTLE_VELOCITY_EPSILON : arrived);
       if (settled) {
         rafId = null;
         lastFrameTime = 0;
+        landing = null;
         node.removeAttribute('data-cinder-dragging');
         restoreSnapType();
         onSettle?.();
@@ -192,9 +213,14 @@ export function useDragScroll(
         onPointerUp(event);
         return;
       }
+      if (abandoned) return;
       const clientPosition = event[clientAxisProperty];
-      const dragDistance = clientPosition - startClientPosition;
-      if (!dragged && Math.abs(dragDistance) > DRAG_THRESHOLD_PX) {
+      const dragDistance = Math.abs(clientPosition - startClientPosition);
+      // Where there are places to rest, a drag of the threshold itself already goes one on.
+      const isDrag = getSnapPositions
+        ? dragDistance >= DRAG_THRESHOLD_PX
+        : dragDistance > DRAG_THRESHOLD_PX;
+      if (!dragged && isDrag) {
         dragged = true;
         node.setAttribute('data-cinder-dragging', '');
         // Captured only now: captured on the press, the click would land on the scroller and not
@@ -220,15 +246,28 @@ export function useDragScroll(
       releaseDraggables();
     }
 
+    /**
+     * Sends the released row to `place`. The ticker is still running and applies `velocity` to
+     * `target` every frame, and `dragSnap` sizes that velocity so those additions sum to exactly the
+     * distance left. Setting `target` to the place as well would go twice as far.
+     */
+    function goTo(place: number, places: readonly number[]): void {
+      // The pointer may have gone on past the end of the row, where nothing moves.
+      const within = (position: number) =>
+        Math.min(Math.max(...places), Math.max(Math.min(...places), position));
+      target = within(target);
+      virtualScroll = within(virtualScroll);
+      landing = place;
+      velocity = dragSnap(place - target, DRAG_FRICTION);
+    }
+
     /** Ends a press that never became a drag. */
     function letGo(): void {
       stopFollowing();
-      const heading = stoppedGlide;
-      const snapPositions = heading === null ? [] : (getSnapPositions?.() ?? []);
-      const resting = heading === null ? null : snapSelect(heading, snapPositions);
+      const places = heading === null ? [] : (getSnapPositions?.() ?? []);
+      const resting = heading === null ? null : snapSelect(heading, places);
       if (resting !== null) {
-        // The ticker is still running, and coasts the row there.
-        velocity = dragSnap(resting - target, DRAG_FRICTION);
+        goTo(resting, places);
         return;
       }
       stopTicker();
@@ -255,20 +294,20 @@ export function useDragScroll(
 
       stopFollowing();
       suppressNextClick();
-      const snapPositions = getSnapPositions?.();
-      if (snapPositions && snapPositions.length > 0) {
+      if (abandoned) return;
+      const places = getSnapPositions?.() ?? [];
+      if (snapMode === 'mandatory') {
+        // Back where it began, the drag was none, and the row goes where it would have without it.
+        const place =
+          Math.abs(target - startScroll) < DRAG_THRESHOLD_PX
+            ? snapSelect(heading ?? startScroll, places)
+            : landingPlace(startScroll, target, places);
+        if (place !== null) goTo(place, places);
+      } else {
         const projected = project(target, velocity, DRAG_FRICTION);
-        const snapTarget = snapSelect(projected, snapPositions);
-        if (
-          snapTarget !== null &&
-          shouldSnap(snapTarget - projected, node[clientSizeProperty], snapMode)
-        ) {
-          // `target` stays where it is — the ticker below applies `velocity`
-          // to it every frame, and `dragSnap` sizes that velocity so those
-          // frame-by-frame additions sum to exactly `snapTarget - target`.
-          // Jumping `target` to `snapTarget` directly here would double the
-          // distance: the ticker would then add the same span again on top.
-          velocity = dragSnap(snapTarget - target, DRAG_FRICTION);
+        const place = snapSelect(projected, places);
+        if (place !== null && shouldSnap(place - projected, node[clientSizeProperty], snapMode)) {
+          goTo(place, places);
         }
       }
       // The ticker (already running) carries the release through to settle,
@@ -279,13 +318,18 @@ export function useDragScroll(
       if (event.pointerType !== 'mouse') return;
       if (!enabled()) return;
       if (event.target instanceof Element && event.target.closest(OWNS_ITS_DRAG)) return;
+      const caller = onPress?.() ?? null;
       // Still ticking: a released drag has not arrived yet.
-      stoppedGlide = rafId === null ? null : project(target, velocity, DRAG_FRICTION);
+      heading = rafId === null ? caller : (landing ?? project(target, velocity, DRAG_FRICTION));
+      landing = null;
+      abandoned = false;
+      // A scroll the caller started is held by the ticker from here, as a glide is.
+      if (caller !== null) node.setAttribute('data-cinder-dragging', '');
       pointerId = event.pointerId;
       heldButtons = event.buttons;
       startClientPosition = event[clientAxisProperty];
       lastClientPosition = startClientPosition;
-      const startScroll = node[scrollProperty];
+      startScroll = node[scrollProperty];
       target = startScroll;
       virtualScroll = startScroll;
       velocity = 0;
@@ -297,6 +341,19 @@ export function useDragScroll(
       window.addEventListener('pointercancel', onPointerUp);
       startTicker();
     }
+
+    stopNow = () => {
+      if (rafId === null) return;
+      stopTicker();
+      heading = null;
+      landing = null;
+      node.removeAttribute('data-cinder-dragging');
+      restoreSnapType();
+      if (pointerId === null) return;
+      // A drag still held is followed to its release, which must not click what is under it.
+      if (dragged) abandoned = true;
+      else stopFollowing();
+    };
 
     // Selected text is dragged the same way.
     function onDragStart(event: DragEvent): void {
@@ -319,6 +376,8 @@ export function useDragScroll(
       stopTicker();
       releaseDraggables();
       if (dragSuppressTimer !== null) clearTimeout(dragSuppressTimer);
+      stopNow = null;
     };
   };
+  return Object.assign(attachment, { stop: () => stopNow?.() });
 }

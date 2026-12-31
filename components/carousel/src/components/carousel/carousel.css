@@ -92,15 +92,12 @@
     scroll-snap-align: center;
   }
 
-  /* One pixel, not none: Firefox leaves a box with no area out of the scrollable width, and a
-     drag would then have nowhere to go. */
+  /* A slide out of view keeps its place and is as tall as the row, but has no say in that height. It
+     is still painted, so a scroll that brings it into view before the script hears of it shows no
+     blank box. */
   .cinder-carousel__slide[data-cinder-collapsed] {
-    block-size: 1px;
-    min-block-size: 0;
-    padding-block: 0;
-    overflow: hidden;
-    /* The pixel would show the top edge of bordered content as a line. */
-    visibility: hidden;
+    contain: size;
+    overflow: clip;
   }
 
   .cinder-carousel__link {

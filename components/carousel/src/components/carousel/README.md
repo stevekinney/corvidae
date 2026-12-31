@@ -21,14 +21,14 @@ Previous and Next are chevron buttons in gutters at the inline start and end of 
 
 > **`loop` defaults to `false`.** `Previous`/`Next` clamp and disable at the ends instead of wrapping. Set `loop` to wrap past the first/last slide. Wrapping is seamless only for the **first** cycle through the deck — `slides` is rendered in a rotated physical order (via CSS `order`) starting from the initial `activeIndex`, so the first wrap navigation lines up with an adjacent physical slide. Repeated wraps after that reuse the same rotated order and are not guaranteed to be adjacent, so they animate as a longer traversal rather than a single seamless step.
 
-> **`slidesPerView` and `loop` are mutually exclusive.** Setting `slidesPerView` above `1` while `loop` is also set logs a dev warning and ignores `loop` — wrapping a multi-slide range across the physical-order rotation boundary would leave a partial-width gap. `slidesPerView` above `1` also widens the _active_ range: more than one slide is non-`inert` at once, and the live region announces `"Slides N–M of Total"` instead of a single labelled slide. See `carousel.a11y.md` for the full review.
+> **`slidesPerView` and `loop` are mutually exclusive.** Setting `slidesPerView` above `1` while `loop` is also set logs a dev warning and ignores `loop` — wrapping a multi-slide range across the physical-order rotation boundary would leave a partial-width gap. `slidesPerView` above `1` also widens the _active_ range: more than one slide is non-`inert` at once, every slide fully in view at rest among them, and the live region announces `"Slides N–M of Total"` instead of a single labelled slide. See `carousel.a11y.md` for the full review.
 
 ```svelte
 <!-- Peek layout: 1.2 slides visible, hinting at the next one -->
 <Carousel {slides} slidesPerView={1.2} gap="1rem" />
 ```
 
-> **Mouse users get click-and-drag scrolling, with momentum, automatically.** On a fine pointer (`(hover: hover) and (pointer: fine)`) with `prefers-reduced-motion` off, clicking and dragging the track scrolls it with the same physics a released swipe would have, snapping to the nearest slide on release. There is no prop to opt out per-instance today — it degrades automatically under reduced motion, and never engages for touch or pen (they already pan the native scroller directly). See `carousel.a11y.md` for the full review.
+> **Mouse users get click-and-drag scrolling automatically.** On a fine pointer (`(hover: hover) and (pointer: fine)`) with `prefers-reduced-motion` off, a drag moves the row, and on release it glides to the slide nearest to where it was let go. How far it was dragged counts, not how fast: from 10 pixels it goes at least one slide on, a shorter drag goes back, and at the end of the row it stays there. A press on the row while it moves by itself, after Next, a page button or autoplay, holds it where it is; let go without a drag, it goes on to its slide. A drag never clicks a link in a slide. There is no prop to opt out per-instance today. Under reduced motion there is no drag, and touch and pen pan the native scroller directly. See `carousel.a11y.md` for the full review.
 
 ## Without a script
 
