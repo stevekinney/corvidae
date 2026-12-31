@@ -19,6 +19,7 @@ import {
   readNextTerminalCleanupTimerEntry,
   selectNextTimerSource,
   shouldDeleteTimerIndexWithoutLookup,
+  timerOwnerOf,
 } from './timer-sources.ts';
 
 /**
@@ -62,18 +63,6 @@ type TimerScanIterators = {
  * this one was not delivered and nothing about its entry was touched.
  */
 type TimerProcessingResult = 'processed' | 'retry' | 'skipped';
-
-/**
- * Who a timer delivery is on behalf of, for the in-flight guard. A schedule's callback is a tick
- * that can run for as long as a backfilled run's turn, and it re-arms the schedule's next entry
- * under another key while it is still going, so every entry of one schedule has one owner: the
- * schedule. Every other timer kind is its own owner, by its entry key.
- */
-function timerOwnerOf(timer: ScannedTimerEntry): string {
-  return timer.entry.kind === 'schedule'
-    ? `schedule:${timer.entry.workflowId}`
-    : `entry:${timer.key}`;
-}
 
 /**
  * Maximum expired timers read per timer source on one scheduler tick.
