@@ -190,11 +190,11 @@ export type ChatAdapter = {
    */
   ordersRunInput?: boolean;
   /**
-   * Take back a follow-up the run has not taken yet: the Remove on a queued
-   * message in the transcript presentation. The returned promise resolves once
-   * the follow-up is settled: its row has left the transcript, or, when the run
-   * had already taken it, reads as a sent message. A rejection leaves the row
-   * queued. Chat offers Remove on a queued message only when this is provided
+   * Take back a message the agent does not have: the Remove on a queued
+   * message, and beside Retry under "Not sent", in the transcript presentation.
+   * The returned promise resolves once it is settled: its row has left the
+   * transcript, or, when the run had already taken it, reads as a sent message.
+   * A rejection leaves the row as it was. Chat offers Remove only when this is provided
    * (or the host passes `onRemoveQueued`). The session controller exposes it when
    * its host can retract input (`retractRunInput`).
    */

@@ -161,6 +161,38 @@ export function withStopLine(
   return current;
 }
 
+/** What the last turn's line says made its run fail, when it has one. */
+export function failedStopReason(conversation: ConversationHistory): string | undefined {
+  const id = failedStopNoteId(conversation);
+  for (const row of Object.values(conversation.messages)) {
+    const note = notesOf(row).find((entry) => entry.id === id);
+    if (note?.kind === 'stopped') return note.reason;
+  }
+  return undefined;
+}
+
+/** `conversation` without that line, for a page that says the failure somewhere of its own. */
+export function withoutFailedStopLine(conversation: ConversationHistory): ConversationHistory {
+  const id = failedStopNoteId(conversation);
+  if (id === undefined) return conversation;
+  const messages = Object.entries(conversation.messages).map(([rowId, row]) => {
+    const notes = notesOf(row);
+    if (!notes.some((entry) => entry.id === id)) return [rowId, row] as const;
+    const kept = notes.filter((entry) => entry.id !== id);
+    const metadata = { ...row.metadata, [CINDER_NOTES_METADATA_KEY]: kept };
+    return [rowId, { ...row, metadata }] as const;
+  });
+  return { ...conversation, messages: Object.fromEntries(messages) };
+}
+
+/** Whether the last turn says why its run stopped, failed or canceled. */
+export function hasStopLine(conversation: ConversationHistory): boolean {
+  return conversation.ids.slice(lastTurnStart(conversation)).some((id) => {
+    const row = conversation.messages[id];
+    return row !== undefined && notesOf(row).some((entry) => entry.kind === 'stopped');
+  });
+}
+
 /**
  * The identity of the note on the last turn that says its run failed, which is the line Retry is
  * offered beside, or `undefined` when the last turn's run did not fail. A failed attempt of an
