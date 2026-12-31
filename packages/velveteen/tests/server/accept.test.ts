@@ -1,9 +1,10 @@
 /** Which `Accept` headers a page answers, and which get 406. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { buildProduction } from "../../src/build/index.ts";
 import { createApplication } from "../../src/server/index.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 const origin = "https://example.test";
 let directory: string;
@@ -11,8 +12,7 @@ let application: Awaited<ReturnType<typeof createApplication>>;
 
 beforeAll(async () => {
   const parent = join(process.cwd(), ".velveteen/build");
-  await mkdir(parent, { recursive: true });
-  directory = await mkdtemp(join(parent, "accept-"));
+  directory = await makeTemporaryDirectory(join(parent, "accept-"));
   await mkdir(join(directory, "routes"));
   await Bun.write(
     join(directory, "routes/+layout.svelte"),

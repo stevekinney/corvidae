@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createProductionAssetRoutes } from "../../src/build/serving.ts";
 import type {
   ProductionGeneration,
   ProductionManifest,
 } from "../../src/build/manifest-types.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 const digest = (value: string) =>
   new Bun.CryptoHasher("sha256").update(value).digest("hex");
@@ -15,8 +16,9 @@ const BunDecompressionStream = DecompressionStream as new (
 ) => DecompressionStream;
 
 test("D06: production assets use an exact whitelist and native file serving", async () => {
-  await mkdir(join(process.cwd(), ".velveteen/build"), { recursive: true });
-  const root = await mkdtemp(join(process.cwd(), ".velveteen/build/serving-"));
+  const root = await makeTemporaryDirectory(
+    join(process.cwd(), ".velveteen/build/serving-"),
+  );
   const directory = join(root, "generation");
   await mkdir(join(directory, "browser"), { recursive: true });
   await mkdir(join(directory, "static"), { recursive: true });
@@ -285,8 +287,7 @@ test("D06: production assets use an exact whitelist and native file serving", as
 });
 
 test("D06: asset registration rejects an escaping path or non-base URL", async () => {
-  await mkdir(join(process.cwd(), ".velveteen/build"), { recursive: true });
-  const root = await mkdtemp(
+  const root = await makeTemporaryDirectory(
     join(process.cwd(), ".velveteen/build/serving-invalid-"),
   );
   try {

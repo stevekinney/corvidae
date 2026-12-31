@@ -4,15 +4,15 @@ import {
 } from "@lostgradient/testing/promise-outcome";
 import { quietFor, waitUntil } from "@lostgradient/testing/wait-until";
 import { expect, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
+import { mkdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createRouteDispatcher, matchRoute } from "./index.ts";
 import { synchronizeRoutes, type RoutePublication } from "./synchronize.ts";
+import { makeTemporaryDirectory } from "../../tests/temporary-directory.ts";
 
 test("C06: real file changes synchronize declarations and both routing consumers on one listener", async () => {
   const parent = join(import.meta.dir, "../../.velveteen/routing");
-  await mkdir(parent, { recursive: true });
-  const directory = await mkdtemp(join(parent, "synchronize-"));
+  const directory = await makeTemporaryDirectory(join(parent, "synchronize-"));
   const routesDirectory = join(directory, "routes");
   const typesDirectory = join(directory, "types");
   await mkdir(routesDirectory);
@@ -190,8 +190,9 @@ test("C06: real file changes synchronize declarations and both routing consumers
 
 test("C06: a watcher that drops every change still publishes them, in order, until close", async () => {
   const parent = join(import.meta.dir, "../../.velveteen/routing");
-  await mkdir(parent, { recursive: true });
-  const directory = await mkdtemp(join(parent, "synchronize-dropped-"));
+  const directory = await makeTemporaryDirectory(
+    join(parent, "synchronize-dropped-"),
+  );
   const routesDirectory = join(directory, "routes");
   await mkdir(routesDirectory);
   await Bun.write(join(routesDirectory, "+page.svelte"), "<h1>Home</h1>");
@@ -249,8 +250,9 @@ test("C06: a watcher that drops every change still publishes them, in order, unt
 
 test("C06: a watch event during startup publishes in order and the last publication is current", async () => {
   const parent = join(import.meta.dir, "../../.velveteen/routing");
-  await mkdir(parent, { recursive: true });
-  const directory = await mkdtemp(join(parent, "synchronize-startup-"));
+  const directory = await makeTemporaryDirectory(
+    join(parent, "synchronize-startup-"),
+  );
   const routesDirectory = join(directory, "routes");
   await mkdir(routesDirectory);
   await Bun.write(join(routesDirectory, "+page.svelte"), "<h1>Home</h1>");
@@ -306,8 +308,9 @@ test("C06: generated output cannot create a watcher feedback loop", async () => 
 
 test("C06: a removal that outlasts the scan's retry is rescanned, not reported", async () => {
   const parent = join(import.meta.dir, "../../.velveteen/routing");
-  await mkdir(parent, { recursive: true });
-  const directory = await mkdtemp(join(parent, "synchronize-removal-"));
+  const directory = await makeTemporaryDirectory(
+    join(parent, "synchronize-removal-"),
+  );
   const routesDirectory = join(directory, "routes");
   await mkdir(routesDirectory);
   await Bun.write(join(routesDirectory, "+page.svelte"), "<h1>Home</h1>");
@@ -361,8 +364,9 @@ test("C06: a removal that outlasts the scan's retry is rescanned, not reported",
 
 test("C06: a vanished route directory rescans, while a missing root still fails", async () => {
   const parent = join(import.meta.dir, "../../.velveteen/routing");
-  await mkdir(parent, { recursive: true });
-  const directory = await mkdtemp(join(parent, "synchronize-scan-"));
+  const directory = await makeTemporaryDirectory(
+    join(parent, "synchronize-scan-"),
+  );
   const routesDirectory = join(directory, "routes");
   const errors: unknown[] = [];
   const options = {

@@ -1,14 +1,14 @@
 import { throwingRejectionOf } from "@lostgradient/testing/promise-outcome";
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { generateRouteTypes } from "./generate-route-types.ts";
 import { buildRouteManifest } from "../routing/index.ts";
+import { makeTemporaryDirectory } from "../../tests/temporary-directory.ts";
 
 async function fixture() {
   const parent = join(import.meta.dir, "../../.velveteen/types");
-  await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(join(parent, "generation-"));
+  const root = await makeTemporaryDirectory(join(parent, "generation-"));
   const routes = join(root, "routes");
   const output = join(root, "types");
   await mkdir(join(routes, "blog/[slug]"), { recursive: true });

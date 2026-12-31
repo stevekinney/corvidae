@@ -1393,68 +1393,70 @@ Example `segmented-control/tablist`:
         data-cinder-variant="tablist"
         class="cinder-segmented-control"
       >
-        <button
+        <a
           id="segmented-tablist-editor-tab"
-          type="button"
+          href="#segmented-tablist-editor-panel"
           role="tab"
+          draggable="false"
           data-cinder-segment-value="editor"
           aria-selected="true"
           aria-controls="segmented-tablist-editor-panel"
-          tabindex="-1"
           class="cinder-segmented-control-option"
           data-cinder-selected=""
         >
-          Editor</button
-        ><button
+          Editor </a
+        ><a
           id="segmented-tablist-diff-tab"
-          type="button"
+          href="#segmented-tablist-diff-panel"
           role="tab"
+          draggable="false"
           data-cinder-segment-value="diff"
           aria-selected="false"
           aria-controls="segmented-tablist-diff-panel"
-          tabindex="-1"
           class="cinder-segmented-control-option"
         >
-          Diff</button
-        ><button
+          Diff </a
+        ><a
           id="segmented-tablist-summary-tab"
-          type="button"
+          href="#segmented-tablist-summary-panel"
           role="tab"
+          draggable="false"
           data-cinder-segment-value="summary"
           aria-selected="false"
           aria-controls="segmented-tablist-summary-panel"
-          tabindex="-1"
           class="cinder-segmented-control-option"
         >
           Summary
-        </button>
+        </a>
       </div>
     </div>
-    <div
-      id="segmented-tablist-editor-panel"
-      role="tabpanel"
-      aria-labelledby="segmented-tablist-editor-tab"
-      style="color: var(--cinder-text-muted);"
-    >
-      Editor panel — edit the document here.
-    </div>
-    <div
-      id="segmented-tablist-diff-panel"
-      role="tabpanel"
-      aria-labelledby="segmented-tablist-diff-tab"
-      hidden=""
-      style="color: var(--cinder-text-muted);"
-    >
-      Diff panel — review the changes side by side.
-    </div>
-    <div
-      id="segmented-tablist-summary-panel"
-      role="tabpanel"
-      aria-labelledby="segmented-tablist-summary-tab"
-      hidden=""
-      style="color: var(--cinder-text-muted);"
-    >
-      Summary panel — the high-level overview.
+    <div>
+      <div
+        id="segmented-tablist-editor-panel"
+        role="tabpanel"
+        aria-labelledby="segmented-tablist-editor-tab"
+        style="color: var(--cinder-text-muted);"
+      >
+        Editor panel — edit the document here.
+      </div>
+      <div
+        id="segmented-tablist-diff-panel"
+        role="tabpanel"
+        aria-labelledby="segmented-tablist-diff-tab"
+        hidden="until-found"
+        style="color: var(--cinder-text-muted);"
+      >
+        Diff panel — review the changes side by side.
+      </div>
+      <div
+        id="segmented-tablist-summary-panel"
+        role="tabpanel"
+        aria-labelledby="segmented-tablist-summary-tab"
+        hidden="until-found"
+        style="color: var(--cinder-text-muted);"
+      >
+        Summary panel — the high-level overview.
+      </div>
     </div>
   </div>
   <div style="display: grid; gap: 0.75rem; justify-items: start; width: 100%;">
@@ -1474,68 +1476,70 @@ Example `segmented-control/tablist`:
         data-cinder-variant="tablist"
         class="cinder-segmented-control"
       >
-        <button
+        <a
           id="segmented-tablist-v-editor-tab"
-          type="button"
+          href="#segmented-tablist-v-editor-panel"
           role="tab"
+          draggable="false"
           data-cinder-segment-value="editor"
           aria-selected="true"
           aria-controls="segmented-tablist-v-editor-panel"
-          tabindex="-1"
           class="cinder-segmented-control-option"
           data-cinder-selected=""
         >
-          Editor</button
-        ><button
+          Editor </a
+        ><a
           id="segmented-tablist-v-diff-tab"
-          type="button"
+          href="#segmented-tablist-v-diff-panel"
           role="tab"
+          draggable="false"
           data-cinder-segment-value="diff"
           aria-selected="false"
           aria-controls="segmented-tablist-v-diff-panel"
-          tabindex="-1"
           class="cinder-segmented-control-option"
         >
-          Diff</button
-        ><button
+          Diff </a
+        ><a
           id="segmented-tablist-v-summary-tab"
-          type="button"
+          href="#segmented-tablist-v-summary-panel"
           role="tab"
+          draggable="false"
           data-cinder-segment-value="summary"
           aria-selected="false"
           aria-controls="segmented-tablist-v-summary-panel"
-          tabindex="-1"
           class="cinder-segmented-control-option"
         >
           Summary
-        </button>
+        </a>
       </div>
     </div>
-    <div
-      id="segmented-tablist-v-editor-panel"
-      role="tabpanel"
-      aria-labelledby="segmented-tablist-v-editor-tab"
-      style="color: var(--cinder-text-muted);"
-    >
-      Editor panel — edit the document here.
-    </div>
-    <div
-      id="segmented-tablist-v-diff-panel"
-      role="tabpanel"
-      aria-labelledby="segmented-tablist-v-diff-tab"
-      hidden=""
-      style="color: var(--cinder-text-muted);"
-    >
-      Diff panel — review the changes side by side.
-    </div>
-    <div
-      id="segmented-tablist-v-summary-panel"
-      role="tabpanel"
-      aria-labelledby="segmented-tablist-v-summary-tab"
-      hidden=""
-      style="color: var(--cinder-text-muted);"
-    >
-      Summary panel — the high-level overview.
+    <div>
+      <div
+        id="segmented-tablist-v-editor-panel"
+        role="tabpanel"
+        aria-labelledby="segmented-tablist-v-editor-tab"
+        style="color: var(--cinder-text-muted);"
+      >
+        Editor panel — edit the document here.
+      </div>
+      <div
+        id="segmented-tablist-v-diff-panel"
+        role="tabpanel"
+        aria-labelledby="segmented-tablist-v-diff-tab"
+        hidden="until-found"
+        style="color: var(--cinder-text-muted);"
+      >
+        Diff panel — review the changes side by side.
+      </div>
+      <div
+        id="segmented-tablist-v-summary-panel"
+        role="tabpanel"
+        aria-labelledby="segmented-tablist-v-summary-tab"
+        hidden="until-found"
+        style="color: var(--cinder-text-muted);"
+      >
+        Summary panel — the high-level overview.
+      </div>
     </div>
   </div>
 </div>

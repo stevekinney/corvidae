@@ -1,5 +1,24 @@
 # Cinder changelog
 
+## 0.45.0
+
+- A `SchemaForm` with `action` or `method` sends the validated value on the first submit. A click, or Enter in Chromium and WebKit, sent nothing, and the next submit sent an empty value. A submit listener on the form no longer sees the unvalidated submit.
+- On a page with no script, every `Carousel` slide can be scrolled to, with the row's scrollbar showing until mount, and a slide scrolled to before hydration stays current.
+- Breaking: a `SegmentedControl` tab `Segment` is a link to the panel its `controls` names, no longer a `button`, so it opens the panel with no script. Hide the other panels with `hidden="until-found"` and select one on `beforematch`, as the README shows.
+- `SchemaForm`'s Submit is `disabled` in server HTML until the form mounts, so an early click or Enter no longer sends an empty value. With JavaScript off the form cannot be submitted.
+- Breaking: a named `SegmentedControl` option is a `<label>`, no longer a `button` element, so the control works with no script: until mount its options are native radio buttons and checkboxes, a form submits what a person chose, and a choice made before hydration is kept.
+- Breaking: a running `Carousel` with `slidesPerView="auto"` no longer collapses or makes `inert` the slides beyond the current one, so the slides in view stay in view and the row keeps the height of its tallest slide.
+- A `SchemaForm` shows and sends what was answered before its script arrived (text, numbers, durations, checkboxes, switches, menus, tags and JSON), leaves the text and cursor of a field still being typed in alone, and its Submit stays disabled after a reload until it is ready. A validator that cannot load says to reload the page, not "Invalid JSON Schema".
+- Breaking: `name` has no effect on a single-choice `SegmentedControl` whose `variant` is `navigation` or `tablist`. A named `tablist` no longer renders a hidden input or submits.
+- A mouse click on a link, button or disclosure works inside a `Carousel` slide and a `ScrollArea` with `dragToScroll`, where the scroller took every click. A press is captured only once it has moved far enough to drag, and a drag no longer depends on `movementX`. A collapsed `Carousel` slide is one pixel tall, so Firefox keeps it in the scrollable width.
+- Inside a `SchemaForm`, `NumberInput` and `DurationField` call `onValueChange` with an answer given before mount. On their own they still do not.
+- A press on anything `draggable="true"`, a range input, audio or video stays with it inside a `Carousel` or a `ScrollArea` with `dragToScroll`.
+- Inside a `Carousel` or a dragging `ScrollArea`, a widget that takes the pointer keeps the drag (`ImageCompare`, `ColorPicker`, `ZoomPanViewer`, a `DataGrid` column resize, a page's own slider). A press that stops a flicked row lets it finish. Right to left, Next, Previous and the page buttons of a `Carousel` line slides up by their right edges, so Next moves one slide with several in view, and a centered slide is centered. A slide far out of view no longer changes the row's height during a drag.
+- A date `Input` takes a whole date typed before hydration as its value and reports it once. A served date with one part taken out keeps the other two, and `SchemaForm` says it is unfinished.
+- A blank date `Input` is served with no `value` attribute, so a date half typed before hydration keeps its segments, in a `SchemaForm` and outside one. After Back a `SchemaForm` sends a duration whose unit was changed.
+- A `TagInput` that has focus as it hydrates keeps what was typed as a draft, where it made a tag of a half-typed word.
+- Focus shows on a `SegmentedControl`'s chosen disabled option and, in forced colors, on an unchosen one.
+
 ## 0.44.0
 
 - `Dropdown`'s compound menu is in the server HTML as a closed native popover, so on a page that is never hydrated its trigger opens it, Tab reaches its items and an item with `href` works. A menu opened before hydration stays open with its focus, a served phone menu is docked from the start, and a legacy `trigger` menu is in the server HTML, closed unless it starts with `open`, and on a phone one that does docks only when the script arrives. A served trigger has no `aria-expanded`. In forced colors a disabled item is now `GrayText`, with the script too. Breaking: server HTML now holds every menu's items, about 1,390 bytes for each menu of four (33 gzipped, on a page of 100).

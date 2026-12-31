@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { stringify } from "devalue";
@@ -8,6 +8,7 @@ import type {
   ClientApplication,
   ClientOptions,
 } from "../../src/client/types.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 declare global {
   var client: {
@@ -65,8 +66,7 @@ let releaseSlow: (() => void) | undefined;
 let requests: string[] = [];
 beforeAll(async () => {
   const parent = join(process.cwd(), ".velveteen/build");
-  await mkdir(parent, { recursive: true });
-  temporary = await mkdtemp(join(parent, "client-test-"));
+  temporary = await makeTemporaryDirectory(join(parent, "client-test-"));
   await mkdir(join(temporary, "src"), { recursive: true });
   await Bun.write(
     join(temporary, "src/Page.svelte"),
@@ -180,6 +180,48 @@ test("stale navigation cannot overwrite the newer result", async () => {
     () => document.querySelector("[data-value]")?.textContent === "fast",
   );
   releaseSlow?.();
+});
+
+test("a link keeps the scroll position and focus only when asked", async () => {
+  const click = async (around: Record<string, string>) => {
+    await page.evaluate((attributes) => {
+      document.querySelector("#links")?.remove();
+      const links = document.createElement("div");
+      links.id = "links";
+      links.style.padding = "1500px 0";
+      for (const [name, value] of Object.entries(attributes))
+        links.setAttribute(name, value);
+      const link = document.createElement("a");
+      link.href = "/next?choice=" + crypto.randomUUID();
+      link.textContent = "Choose";
+      links.append(link);
+      document.body.append(links);
+      scrollTo({ left: 0, top: 900, behavior: "instant" });
+      link.focus({ preventScroll: true });
+      link.click();
+    }, around);
+    await page.waitForFunction(
+      () =>
+        document.querySelector<HTMLAnchorElement>("#links a")!.href ===
+        globalThis.client.state.page.payload.url,
+    );
+    // Scroll and focus settle after the page is shown, in the same task.
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    return page.evaluate(() => ({
+      top: scrollY,
+      focused: document.activeElement?.tagName,
+    }));
+  };
+  expect(await click({})).toEqual({ top: 0, focused: "BODY" });
+  expect(await click({ "data-velveteen-noscroll": "" })).toEqual({
+    top: 900,
+    focused: "BODY",
+  });
+  expect(await click({ "data-velveteen-keepfocus": "" })).toEqual({
+    top: 0,
+    focused: "A",
+  });
+  await page.evaluate(() => document.querySelector("#links")?.remove());
 });
 
 test("invalidation sends only the tracked load keys", async () => {

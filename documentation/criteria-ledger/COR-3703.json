@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3703",
+  "branch": "steve/cor-3703-velveteen-test-lanes",
+  "checkedAt": "b03b4e4026dfb3676c83e9ea09e538e90f0346bb",
+  "briefVersion": "79bd05b3626f",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "All 40 run once each on 91c95ff688 on a Sprite (Bun 1.4.4, Node 24, no capabilities). One failed (compiler/production, source map line). One passed once and then hung 9 runs in 10 (entry-discovery). The table is in the pull request."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "test ignores *.integration.test.ts, *.slow.test.ts and tests/reference/**; test:slow selects both suffixes; strace on the fast files showed no child program beyond the runner's own."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "git ls-files lists 74 velveteen test files; the two lanes ran 45 and 29. tests/build/inline-page.test.ts runs once, in test, with 15 cases. Selection is by name pattern only."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Product repair: the Svelte plugin composes compiler maps into written bundle maps, written with node:fs so ./compiler reaches nothing new. Test repairs: entry-discovery republishes from a rescan; one helper makes the .velveteen parent of every temporary folder. Each of the 74 files passes alone (bun ../../scripts/bun-test.ts ./<file>, exit 0) with no .velveteen; a slow file keeps .velveteen/reference, which test:slow's prepare:reference makes."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Scripts that only ran test files and the aliases test:batch-c, -d, -gh, -i and -j are removed; test:batch-ef calls test:first-batch; READMEs, turbo.json and the two documentation files name commands that exist."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Shown on a Sprite only. The pull request's own CI runs and JUnit reports were not read by the worker; the coordinator reads them."
+    }
+  ]
+}

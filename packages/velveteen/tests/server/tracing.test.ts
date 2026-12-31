@@ -1,6 +1,6 @@
 import { rejectionOf } from "@lostgradient/testing/promise-outcome";
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { buildProduction } from "../../src/build/index.ts";
 import {
@@ -9,6 +9,7 @@ import {
 } from "../../src/server/index.ts";
 import { readDataResponse } from "../../src/data/transport.ts";
 import { dataMediaType } from "../../src/data/contract.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 const origin = "https://tracing.test";
 
@@ -21,8 +22,7 @@ afterAll(() => logged.mockRestore());
 
 async function fixture(onTrace: (span: RequestTraceSpan) => void) {
   const parent = resolve(".velveteen/tracing");
-  await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(join(parent, "integration-"));
+  const root = await makeTemporaryDirectory(join(parent, "integration-"));
   const routes = join(root, "routes");
   const actions = resolve("src/actions/server.ts");
   const entered = Promise.withResolvers<void>();

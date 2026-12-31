@@ -72,9 +72,11 @@ function pointerEvent(
     clientY?: number;
     movementX?: number;
     movementY?: number;
+    buttons?: number;
   },
 ): PointerEvent {
   return new PointerEvent(type, {
+    buttons: init.buttons ?? 0,
     pointerId: init.pointerId ?? 1,
     pointerType: init.pointerType ?? 'mouse',
     clientX: init.clientX ?? 0,
@@ -132,6 +134,25 @@ describe('useDragScroll', () => {
     cleanup?.();
   });
 
+  test('ends the drag on a move with no button held, without scrolling to it', () => {
+    const node = createNode();
+    node.style.scrollSnapType = 'x mandatory';
+    const cleanup = useDragScroll()(node);
+
+    node.dispatchEvent(pointerEvent('pointerdown', { clientX: 100, buttons: 1 }));
+    node.dispatchEvent(pointerEvent('pointermove', { clientX: 60, buttons: 1 }));
+    node.dispatchEvent(pointerEvent('pointermove', { clientX: 0 }));
+    flushUntilSettled();
+    const rest = node.scrollLeft;
+    node.dispatchEvent(pointerEvent('pointermove', { clientX: -100 }));
+    flushUntilSettled();
+
+    expect(node.hasAttribute('data-cinder-dragging')).toBe(false);
+    expect(node.style.scrollSnapType).toBe('x mandatory');
+    expect(node.scrollLeft).toBe(rest);
+    cleanup?.();
+  });
+
   test('restores scroll-snap-type immediately for a click that never crosses the drag threshold', () => {
     const node = createNode();
     node.style.scrollSnapType = 'x mandatory';
@@ -186,6 +207,90 @@ describe('useDragScroll', () => {
     flushUntilSettled();
 
     expect(onSettle).toHaveBeenCalledTimes(1);
+    expect(node.hasAttribute('data-cinder-dragging')).toBe(false);
+    cleanup?.();
+  });
+
+  // Which presses the scroller owns: it follows the pointer and cancels the browser's own drag.
+  test.each([
+    ['text', '<p></p>', 'p', true],
+    ['a link', '<a href="#x"></a>', 'a', true],
+    ['an image', '<img>', 'img', true],
+    ['a button', '<button></button>', 'button', true],
+    ['a summary', '<details><summary></summary></details>', 'summary', true],
+    ['a text field', '<input type="text">', 'input', true],
+    ['a link made draggable', '<a href="#x" draggable="true"></a>', 'a', false],
+    ['an image made draggable', '<img draggable="true">', 'img', false],
+    ['inside something draggable', '<div draggable="true"><p></p></div>', 'p', false],
+    ['a range input', '<input type="range">', 'input', false],
+    ['audio', '<audio controls></audio>', 'audio', false],
+    ['video', '<video controls></video>', 'video', false],
+  ])('a press on %s', (_name, markup, selector, owned) => {
+    const node = createNode();
+    node.innerHTML = markup;
+    const target = node.querySelector(selector)!;
+    const cleanup = useDragScroll()(node);
+    const move = (clientX: number) =>
+      pointerEvent('pointermove', { clientX, movementX: clientX - 100, buttons: 1 });
+
+    target.dispatchEvent(pointerEvent('pointerdown', { clientX: 100, buttons: 1 }));
+    const dragStart = new Event('dragstart', { bubbles: true, cancelable: true });
+    target.dispatchEvent(dragStart);
+    node.dispatchEvent(move(50));
+    flushOneFrame();
+
+    expect([dragStart.defaultPrevented, node.hasAttribute('data-cinder-dragging')]).toEqual([
+      owned,
+      owned,
+    ]);
+    expect(node.scrollLeft > 0).toBe(owned);
+    node.dispatchEvent(pointerEvent('pointerup', { clientX: 50 }));
+    cleanup?.();
+  });
+
+  // What a press is owed, by what is under way: places to rest 300 apart.
+  test.each([
+    ['taken from inside before a drag', ['press', 'capture', 'move', 'rest'], 0],
+    ['taken by the scroller itself once dragging', ['press', 'move', 'own capture', 'rest'], 300],
+    ['taken from inside once dragging', ['press', 'move', 'capture', 'rest'], 300],
+    ['let go during a glide', ['glide', 'press', 'rest'], 300],
+    ['taken from inside during a glide', ['glide', 'press', 'capture'], 300],
+    ['let go during a glide, twice', ['glide', 'press', 'rest', 'press', 'rest'], 300],
+  ] as const)('a press %s', (_name, steps, landing) => {
+    const node = createNode();
+    node.style.scrollSnapType = 'x mandatory';
+    const inside = node.appendChild(document.createElement('div'));
+    const cleanup = useDragScroll({ getSnapPositions: () => [0, 300, 600, 900] })(node);
+    let x = 0;
+    const press = () => inside.dispatchEvent(pointerEvent('pointerdown', { clientX: x }));
+    const move = () => {
+      // A flick this small coasts to the next place, so a row sent farther shows.
+      x -= 20;
+      node.dispatchEvent(pointerEvent('pointermove', { clientX: x, movementX: -20, buttons: 1 }));
+    };
+    const rest = () => node.dispatchEvent(pointerEvent('pointerup', { clientX: x }));
+    const run = {
+      press,
+      move,
+      rest,
+      capture: () => inside.dispatchEvent(pointerEvent('gotpointercapture', {})),
+      'own capture': () => node.dispatchEvent(pointerEvent('gotpointercapture', {})),
+      // A flick whose row has set off and not arrived.
+      glide: () => {
+        press();
+        move();
+        rest();
+        flushOneFrame();
+        flushOneFrame();
+      },
+    };
+
+    for (const step of steps) run[step]();
+    flushUntilSettled(200);
+
+    // A coast ends within half a pixel of its place; a browser snaps the rest of the way.
+    expect(node.scrollLeft).toBeCloseTo(landing, 0);
+    expect(node.style.scrollSnapType).toBe('x mandatory');
     expect(node.hasAttribute('data-cinder-dragging')).toBe(false);
     cleanup?.();
   });
@@ -262,6 +367,18 @@ describe('useDragScroll', () => {
 
     // Moves `scrollTop` — this is a vertical drag.
     expect(node.scrollTop).not.toBe(0);
+    cleanup?.();
+  });
+
+  test('drags by the pointer positions in an engine that reports no movementX', () => {
+    const node = createNode();
+    const cleanup = useDragScroll()(node);
+
+    node.dispatchEvent(pointerEvent('pointerdown', { clientX: 100 }));
+    node.dispatchEvent(pointerEvent('pointermove', { clientX: 40 }));
+    flushUntilSettled();
+
+    expect(node.scrollLeft).toBeGreaterThan(0);
     cleanup?.();
   });
 

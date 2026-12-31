@@ -1,12 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  access,
-  mkdir,
-  mkdtemp,
-  readFile,
-  readdir,
-  rm,
-} from "node:fs/promises";
+import { access, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -19,11 +12,13 @@ import {
   writeProductionFixture,
   writeLazyStylesFixture,
 } from "./production-fixture.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 test("external production output renders a context-using route", async () => {
   const parent = join(process.cwd(), ".velveteen/build");
-  await mkdir(parent, { recursive: true });
-  const project = await mkdtemp(join(parent, "context-project-"));
+  const project = await makeTemporaryDirectory(
+    join(parent, "context-project-"),
+  );
   const outside = await mkdtemp(join(tmpdir(), "velveteen-context-"));
   try {
     const fixture = await writeProductionFixture(project);
@@ -116,8 +111,9 @@ test("external production output renders a context-using route", async () => {
 
 test("the server graph resolves a package's Workers build only for the Workers runtime", async () => {
   const parent = join(process.cwd(), ".velveteen/build");
-  await mkdir(parent, { recursive: true });
-  const project = await mkdtemp(join(parent, "runtime-project-"));
+  const project = await makeTemporaryDirectory(
+    join(parent, "runtime-project-"),
+  );
   try {
     const fixture = await writeProductionFixture(project);
     // Listed `bun` first, so a Bun-targeted build picks it whatever else it names.
@@ -178,8 +174,7 @@ test("the server graph resolves a package's Workers build only for the Workers r
 
 test("D02/D04: emitted role graphs preserve route CSS, lazy modules and the browser boundary", async () => {
   const parent = join(process.cwd(), ".velveteen/build");
-  await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(join(parent, "graph-test-"));
+  const root = await makeTemporaryDirectory(join(parent, "graph-test-"));
   try {
     const fixture = await writeProductionFixture(root);
     await Bun.write(
@@ -315,8 +310,7 @@ test("D02/D04: emitted role graphs preserve route CSS, lazy modules and the brow
 
 test("declared global styles load once before local styles only on consuming routes", async () => {
   const parent = join(process.cwd(), ".velveteen/build");
-  await mkdir(parent, { recursive: true });
-  const project = await mkdtemp(join(parent, "shared-styles-"));
+  const project = await makeTemporaryDirectory(join(parent, "shared-styles-"));
   try {
     const { routesDirectory } = await writeProductionFixture(project);
     await Bun.write(
@@ -398,8 +392,7 @@ test("declared global styles load once before local styles only on consuming rou
 
 test("deferred CSS follows the dynamic module and leaves common styles eager", async () => {
   const parent = join(process.cwd(), ".velveteen/build");
-  await mkdir(parent, { recursive: true });
-  const project = await mkdtemp(join(parent, "lazy-styles-"));
+  const project = await makeTemporaryDirectory(join(parent, "lazy-styles-"));
   try {
     const routesDirectory = await writeLazyStylesFixture(project);
     const { manifest, directory } = await buildProduction({
@@ -449,8 +442,7 @@ test("deferred CSS follows the dynamic module and leaves common styles eager", a
 
 test("shared lazy styles keep their order around a feature-specific rule", async () => {
   const parent = join(process.cwd(), ".velveteen/build");
-  await mkdir(parent, { recursive: true });
-  const project = await mkdtemp(join(parent, "ordered-styles-"));
+  const project = await makeTemporaryDirectory(join(parent, "ordered-styles-"));
   try {
     const { routesDirectory } = await writeProductionFixture(project);
     const write = (file: string, content: string) =>

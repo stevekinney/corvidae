@@ -1,9 +1,10 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createSveltePlugin } from "../../../src/compiler/index.ts";
 import { prepareGeneratedGraph } from "../../../src/development/index.ts";
 import { readVelveteenTestEnvironment } from "../../environment-configuration.ts";
+import { makeTemporaryDirectory } from "../../temporary-directory.ts";
 
 const { values } = parseArgs({
   args: Bun.argv.slice(2),
@@ -31,8 +32,9 @@ let closeDevelopment: (() => Promise<void>) | undefined;
 
 if (mode === "development") {
   const developmentRoot = join(root, ".velveteen/candidate/development");
-  await mkdir(developmentRoot, { recursive: true });
-  const outputDirectory = await mkdtemp(join(developmentRoot, "graph-"));
+  const outputDirectory = await makeTemporaryDirectory(
+    join(developmentRoot, "graph-"),
+  );
   const graph = await prepareGeneratedGraph({
     sourceDirectory: values["source-directory"],
     outputDirectory,
@@ -56,8 +58,9 @@ if (mode === "development") {
     fetch: notFound,
   });
 } else {
-  await mkdir(productionRoot, { recursive: true });
-  const outputRoot = await mkdtemp(join(productionRoot, "build-"));
+  const outputRoot = await makeTemporaryDirectory(
+    join(productionRoot, "build-"),
+  );
   await mkdir(evidenceRoot, { recursive: true });
   const browserBuild = await Bun.build({
     entrypoints: [join(import.meta.dir, "main.ts")],

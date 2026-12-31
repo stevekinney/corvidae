@@ -1,11 +1,12 @@
 import { throwingRejectionOf } from "@lostgradient/testing/promise-outcome";
 import { expect, test } from "bun:test";
 import { chromium, type Browser } from "@playwright/test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { buildProduction } from "../../src/build/index.ts";
 import { createApplication } from "../../src/server/index.ts";
 import type { RequestEvent, ServerRegistry } from "../../src/server/types.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 type Published = {
   graph: Bun.ModuleGraph;
@@ -16,8 +17,7 @@ type Published = {
 
 test("W: native reload drains admitted HTTP streams and releases retired graphs", async () => {
   const parent = join(import.meta.dir, "../../.velveteen/lifecycle");
-  await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(join(parent, "application-"));
+  const root = await makeTemporaryDirectory(join(parent, "application-"));
   const routes = join(root, "routes");
   const output = join(root, "output");
   let listener: ReturnType<typeof Bun.serve> | undefined;

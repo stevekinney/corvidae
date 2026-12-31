@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { buildProduction } from "../../src/build/index.ts";
 import { writeProductionFixture } from "./production-fixture.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 /** Build and archive the actual generation; the extracted runtime contains no source or dependencies. */
 export async function packProductionFixture(
@@ -15,9 +16,10 @@ export async function packProductionFixture(
 ) {
   const buildRoot = join(process.cwd(), ".velveteen/build");
   const evidenceDirectory = join(process.cwd(), ".velveteen/evidence", name);
-  await mkdir(buildRoot, { recursive: true });
   await mkdir(evidenceDirectory, { recursive: true });
-  const project = await mkdtemp(join(buildRoot, "production-source-"));
+  const project = await makeTemporaryDirectory(
+    join(buildRoot, "production-source-"),
+  );
   const runtime = await mkdtemp(join(tmpdir(), "velveteen-production-"));
   try {
     const source = await writeProductionFixture(project);
