@@ -4,6 +4,7 @@ import {
   test,
   type ComponentPageFixture,
 } from '@lostgradient/testing/playwright/component-page-fixture';
+import { readSchemaFormData } from '../../src/components/schema-form/schema-form-validation.ts';
 
 const entriesBySlug = new Map(loadManifest().map((entry) => [entry.slug, entry] as const));
 const desktopViewport = { name: 'desktop', width: 1280, height: 900 } as const;
@@ -50,6 +51,179 @@ test.describe('SchemaForm native form serialization', () => {
       cadence: 'daily',
     });
   });
+});
+
+type Sent = { method: string; url: URL; body: URLSearchParams };
+
+/**
+ * A form that posts to an address, read from the request the browser sends. Each submission is
+ * answered with 204, so the page stays and a second submit can follow. Submits are real clicks and
+ * real Enter presses: `requestSubmit()` from a script hides what COR-3666 was about.
+ */
+async function openNativePost(componentPage: ComponentPageFixture) {
+  const page = await componentPage.open({
+    entry: getEntry('schema-form'),
+    theme: lightTheme,
+    viewport: desktopViewport,
+    fixtureName: 'assertion',
+  });
+  const sent: Sent[] = [];
+  await page.route('**/*', async (route) => {
+    const request = route.request();
+    if (!request.isNavigationRequest()) return route.fallback();
+    const url = new URL(request.url());
+    const posted = request.method() === 'POST' ? (request.postData() ?? '') : url.search;
+    sent.push({ method: request.method(), url, body: new URLSearchParams(posted) });
+    await route.fulfill({ status: 204 });
+  });
+  const sectionOf = (id: string) => page.locator(`#native-${id}`);
+
+  // The validator loads its library on first use, and that load gives the first submit event time
+  // to finish, which hides COR-3666. A person's later submits, and any bundle that holds the
+  // library already, have no such wait.
+  await sectionOf('warm').getByRole('button', { name: 'Submit' }).click();
+  await expect(sectionOf('warm').locator('output')).toHaveText('ready');
+  return { page, sent, sectionOf };
+}
+
+/** What a server reads from one request, with every entry it holds. */
+function received(request: Sent | undefined) {
+  if (request === undefined) throw new Error('Nothing was sent.');
+  const data = new FormData();
+  for (const [key, entry] of request.body) data.append(key, entry);
+  return {
+    keys: [...request.body.keys()].toSorted(),
+    value: readSchemaFormData(data, 'payload'),
+  };
+}
+
+test.describe('SchemaForm posting to an address', () => {
+  for (const { id, title, method } of [
+    { id: 'both', title: 'action and method', method: 'POST' },
+    { id: 'action', title: 'action alone', method: 'GET' },
+    { id: 'method', title: 'method alone', method: 'POST' },
+  ]) {
+    test(`the first click sends the value on screen, with ${title}`, async ({ componentPage }) => {
+      const { sent, sectionOf } = await openNativePost(componentPage);
+      const form = sectionOf(id);
+      await form.getByRole('textbox', { name: 'Name' }).fill('First');
+      await form.getByRole('button', { name: 'Submit' }).click();
+
+      await expect.poll(() => sent.length).toBe(1);
+      await expect(form.getByRole('button', { name: 'Submit' })).toBeEnabled();
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.method).toBe(method);
+      expect(received(sent[0])).toEqual({ keys: ['payload'], value: { name: 'First' } });
+    });
+
+    test(`Enter in a field sends the value on screen, with ${title}`, async ({ componentPage }) => {
+      const { sent, sectionOf } = await openNativePost(componentPage);
+      const form = sectionOf(id);
+      const field = form.getByRole('textbox', { name: 'Name' });
+      await field.fill('First');
+      await field.press('Enter');
+
+      await expect.poll(() => sent.length).toBe(1);
+      await expect(form.getByRole('button', { name: 'Submit' })).toBeEnabled();
+      expect(sent).toHaveLength(1);
+      expect(received(sent[0])).toEqual({ keys: ['payload'], value: { name: 'First' } });
+    });
+  }
+
+  for (const route of ['a click', 'Enter'] as const) {
+    test(`a button outside the form sends the value with its own entry, by ${route}`, async ({
+      componentPage,
+    }) => {
+      const { sent, sectionOf } = await openNativePost(componentPage);
+      const form = sectionOf('outside');
+      const field = form.getByRole('textbox', { name: 'Name' });
+      const publish = form.getByRole('button', { name: 'Publish' });
+      await field.fill('First');
+      if (route === 'a click') await publish.click();
+      else await field.press('Enter');
+
+      await expect.poll(() => sent.length).toBe(1);
+      await expect(field).toBeEnabled();
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.body.get('intent')).toBe('publish');
+      expect(received(sent[0])).toEqual({
+        keys: ['intent', 'payload'],
+        value: { name: 'First' },
+      });
+    });
+  }
+
+  test('a listener on the form runs once for each submit, with the validated value', async ({
+    componentPage,
+  }) => {
+    const { sent, sectionOf } = await openNativePost(componentPage);
+    const form = sectionOf('listener');
+    const field = form.getByRole('textbox', { name: 'Name' });
+    const submit = form.getByRole('button', { name: 'Submit' });
+    const read = form.locator('output');
+    const payload = (name: string) => JSON.stringify({ name });
+
+    await field.fill('First');
+    await submit.click();
+    await expect(read).toHaveText(JSON.stringify([payload('First')]));
+    await expect(submit).toBeEnabled();
+
+    await field.fill('Second');
+    await submit.click();
+    await expect(read).toHaveText(JSON.stringify([payload('First'), payload('Second')]));
+    await expect(submit).toBeEnabled();
+    expect(sent).toHaveLength(0);
+  });
+
+  for (const id of ['both', 'listener']) {
+    test(`an invalid value sends nothing and is focused, then the corrected one sends once (${id})`, async ({
+      componentPage,
+    }) => {
+      const { sent, sectionOf } = await openNativePost(componentPage);
+      const form = sectionOf(id);
+      const field = form.getByRole('textbox', { name: 'Name' });
+      const submit = form.getByRole('button', { name: 'Submit' });
+
+      await field.fill('bad');
+      await field.press('Enter');
+      await expect(field).toHaveAttribute('aria-invalid', 'true');
+      await expect(field).toBeFocused();
+      await expect(submit).toBeEnabled();
+      expect(sent).toHaveLength(0);
+      if (id === 'listener') await expect(form.locator('output')).toHaveText('[]');
+
+      await field.fill('Good');
+      await submit.click();
+      if (id === 'listener') {
+        await expect(form.locator('output')).toHaveText(
+          JSON.stringify([JSON.stringify({ name: 'Good' })]),
+        );
+        await expect(submit).toBeEnabled();
+        expect(sent).toHaveLength(0);
+      } else {
+        await expect.poll(() => sent.length).toBe(1);
+        await expect(submit).toBeEnabled();
+        expect(sent).toHaveLength(1);
+        expect(received(sent[0])).toEqual({ keys: ['payload'], value: { name: 'Good' } });
+      }
+    });
+  }
+
+  for (const id of ['callback', 'callback-action']) {
+    test(`onSubmit runs once with the value and nothing is sent (${id})`, async ({
+      componentPage,
+    }) => {
+      const { sent, sectionOf } = await openNativePost(componentPage);
+      const form = sectionOf(id);
+      const submit = form.getByRole('button', { name: 'Submit' });
+      await form.getByRole('textbox', { name: 'Name' }).fill('First');
+      await submit.click();
+
+      await expect(form.locator('output')).toHaveText(JSON.stringify([{ name: 'First' }]));
+      await expect(submit).toBeEnabled();
+      expect(sent).toHaveLength(0);
+    });
+  }
 });
 
 /**

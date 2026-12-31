@@ -1,12 +1,12 @@
 import { runWithHangGuard } from "@lostgradient/testing/hang-guard";
 import { strict as assert } from "node:assert";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 async function checkRemoteTypes() {
   const parent = resolve(".velveteen/types");
-  await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(join(parent, "remotes-"));
+  const root = await makeTemporaryDirectory(join(parent, "remotes-"));
   const definitions = `import {defineBatchQuery,defineRemote} from ${JSON.stringify(resolve("src/remote/server.ts"))};
     const number=(value:unknown)=>{if(typeof value!=='number')throw new Error();return value;};
     export const definitions={

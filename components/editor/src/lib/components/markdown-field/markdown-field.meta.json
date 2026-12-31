@@ -19,7 +19,7 @@
   "unhydratedExemptions": [
     {
       "rule": "field-submits",
-      "reason": "Without a script there is nothing to type in: the field submits only the value it was given, from a hidden input (COR-3655)."
+      "reason": "Its editor exists only once a script draws it, so an unhydrated page shows no editing surface and submits the value it was given. Use `Textarea` on a page without a script."
     }
   ]
 }

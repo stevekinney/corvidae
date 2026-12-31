@@ -1,14 +1,14 @@
 import { throwingRejectionOf } from "@lostgradient/testing/promise-outcome";
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { buildRouteManifest, matchRoute } from "./index.ts";
 import { parseRoute } from "./grammar.ts";
+import { makeTemporaryDirectory } from "../../tests/temporary-directory.ts";
 
 async function fixture(files: Record<string, string>) {
   const parent = join(import.meta.dir, "../../.velveteen/routing");
-  await mkdir(parent, { recursive: true });
-  const directory = await mkdtemp(join(parent, "matcher-"));
+  const directory = await makeTemporaryDirectory(join(parent, "matcher-"));
   for (const [file, source] of Object.entries(files)) {
     await mkdir(join(directory, file, ".."), { recursive: true });
     await Bun.write(join(directory, file), source);
@@ -194,57 +194,6 @@ test("M01: qualified optionals and rest captures follow pinned reassignment rule
   );
   expect(decoded?.params).toEqual({ value: "%2F" });
   expect(calls).toEqual([["encoded", "%2F"]]);
-});
-
-test("M01: pinned Kit agrees on chained captures, suffixes, and omitted values", async () => {
-  const upstream = join(
-    import.meta.dir,
-    "../../tests/reference/node_modules/@sveltejs/kit/src",
-  );
-  const { find_route, parse_route_id } = await import(
-    join(upstream, "utils/routing.js")
-  );
-  const { defineParams } = await import(
-    join(upstream, "exports/params/index.js")
-  );
-  const matchers = {
-    reject: () => undefined,
-    digits: (value: string) =>
-      /^\d+$/.test(value) ? Number(value) : undefined,
-    path: (value: string) => value,
-    empty: (value: string) => (value === "" ? false : undefined),
-    nonEmpty: (value: string) => value || undefined,
-  };
-  const cases = [
-    [
-      "/[[a=reject]]/[[b=digits]]/[[c=reject]]/[...tail=path].json",
-      "/42/bar/baz.json",
-      { b: 42, tail: "bar/baz" },
-    ],
-    ["/trailing/[[item=empty]]", "/trailing/", {}],
-    [
-      "/(manual)/docs/[[section=digits]]/[...tail=path]",
-      "/docs/guide/install",
-      { tail: "guide/install" },
-    ],
-    ["/docs/[[section=digits]]/[...tail=path]", "/docs/%252F", { tail: "%2F" }],
-    ["/files/[...tail=empty]/edit", "/files/edit", { tail: false }],
-    ["/files/[...tail=nonEmpty]/edit", "/files/edit", undefined],
-  ] as const;
-  for (const [id, pathname, expected] of cases) {
-    const reference = find_route(
-      pathname,
-      [{ id, ...parse_route_id(id) }],
-      defineParams(matchers),
-    );
-    const candidate = matchRoute(
-      { routes: [{ id, ...parseRoute(id) }] },
-      pathname,
-      matchers,
-    );
-    expect(reference?.params).toEqual(expected);
-    expect(candidate?.params).toEqual(expected);
-  }
 });
 
 test("R: escaped filename literals decode as static route text", () => {

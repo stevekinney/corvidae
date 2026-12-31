@@ -29,10 +29,28 @@ export interface ChildApprovalRequest {
   readonly command?: string | undefined;
   /** The directory the command runs in, when the child names one. */
   readonly cwd?: string | undefined;
-  /** Files described by the native action before it asked for approval. */
-  readonly changes?: readonly { readonly path: string; readonly diff: string }[] | undefined;
+  /**
+   * Files described by the native action before it asked for approval. `movePath` is where a file
+   * moves to, when the change moves it; `kind` says that a file is new or goes away; the `diff` may
+   * be cut.
+   */
+  readonly changes?:
+    | readonly {
+        readonly path: string;
+        readonly diff: string;
+        readonly movePath?: string | undefined;
+        readonly kind?: 'add' | 'delete' | undefined;
+      }[]
+    | undefined;
   /** Total files described by the approval before the preview is bounded. */
   readonly fileCount?: number | undefined;
+  /**
+   * Whether every file the change touches is inside `cwd` once links are followed. Left out when
+   * that isn't known, so a reader never names `cwd` as the place of the files without it.
+   */
+  readonly insideFolder?: true | undefined;
+  /** A folder the child also asks to write to from now on, when it asks for one. */
+  readonly grantRoot?: string | undefined;
   /** Why the child asks, in its own words, when it says. */
   readonly reason?: string | undefined;
   /** If present, an explicit approval can also remember this permission in the native session. */
@@ -73,4 +91,10 @@ export interface ChildApprovalGate {
   request(input: ChildApprovalRequest): Promise<ChildApprovalOutcome>;
   /** Opens a review and returns the decision with its receipt when supported. */
   requestDecision?(input: ChildApprovalRequest): Promise<ChildApprovalDecision>;
+  /**
+   * Whether an answer a person gave for the rest of a chat counts for run `runId` now, and may be
+   * offered to it. Ask before each use: words an API key adds can change it while the run goes on. A
+   * gate without it leaves every remembered answer in force.
+   */
+  mayRemember?(runId: string): Promise<boolean>;
 }

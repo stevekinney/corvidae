@@ -1,3 +1,4 @@
+import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
 import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -117,6 +118,54 @@ test("Bun browser build emits JavaScript and external CSS through the plugin", a
     expect(result.outputs.some((output) => output.path.endsWith(".css"))).toBe(
       true,
     );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("written source maps lead back to the authored component and rune lines", async () => {
+  const directory = await mkdtemp(join(import.meta.dir, "fixture-"));
+  try {
+    await mkdir(join(directory, "src"));
+    await Bun.write(
+      join(directory, "src/App.svelte"),
+      `<script lang="ts">\n\n\nfunction explode() { throw new Error("component-line-four"); }\n</script>\n<button onclick={explode}>Probe</button>`,
+    );
+    await Bun.write(
+      join(directory, "src/rune.svelte.ts"),
+      `export function explodeRune() {\n  const typed: number = 1;\n\n\n  throw new Error("rune-line-five");\n}`,
+    );
+    await Bun.write(
+      join(directory, "src/main.ts"),
+      "export { default } from './App.svelte'; export { explodeRune } from './rune.svelte.ts';",
+    );
+    // The development build's shape: nested output, splitting and linked maps.
+    const result = await Bun.build({
+      entrypoints: [join(directory, "src/main.ts")],
+      outdir: join(directory, "out"),
+      naming: { entry: "entries/[name]-[hash].[ext]" },
+      splitting: true,
+      sourcemap: "linked",
+      target: "browser",
+      plugins: [createSveltePlugin()],
+    });
+    const entry = result.outputs.find(({ kind }) => kind === "entry-point")!;
+    const code = await entry.text();
+    const lines = code.split("\n");
+    const written = await Bun.file(`${entry.path}.map`).text();
+    const map = new TraceMap(written);
+    for (const [message, file, line] of [
+      ["component-line-four", "App.svelte", 4],
+      ["rune-line-five", "rune.svelte.ts", 5],
+    ] as const) {
+      const index = lines.findIndex((text) => text.includes(message));
+      const position = originalPositionFor(map, {
+        line: index + 1,
+        column: lines[index].indexOf("new Error"),
+      });
+      expect(position.source).toEndWith(`src/${file}`);
+      expect(position.line).toBe(line);
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
