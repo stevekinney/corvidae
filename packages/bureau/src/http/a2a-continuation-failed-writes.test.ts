@@ -178,10 +178,12 @@ describe('a run that launched before the store refused to record its start', () 
       },
       { message: 'the next run to fail' },
     );
-    // Its end is not the task's until it is known to have begun.
+    // Its end is not the task's until it is known to have begun. Whoever subscribes now reads the
+    // run's history at once, and its failure is in it.
+    const late = await served.follow('SubscribeToTask', { id });
     await quietFor(50);
     expect(await stateOf(served, id)).toBe(WORKING);
-    expect(statesOf(read)).not.toContain(FAILED);
+    for (const stream of [read, late]) expect(statesOf(stream)).not.toContain(FAILED);
     return { store, served, id, contextId, read, turns: () => turns };
   }
 
