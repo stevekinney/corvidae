@@ -306,6 +306,67 @@ describe('the code step (AC9, AC14)', () => {
   });
 });
 
+describe('where focus goes as the form mounts', () => {
+  /** What has focus, by the address its form posts to, or its role. */
+  const focused = () => {
+    const active = document.activeElement;
+    return active?.closest('form')?.getAttribute('action') ?? active?.getAttribute('role') ?? null;
+  };
+
+  test.each([
+    { name: 'no error', attempt: START, methods: ALL, place: null },
+    { name: 'the code step', attempt: CODE, methods: ALL, place: '/auth/email/verify' },
+    {
+      name: 'a wrong emailed code',
+      attempt: { ...CODE, error: 'invalid-code' as const },
+      methods: ALL,
+      place: '/auth/email/verify',
+    },
+    {
+      name: 'a wrong recovery code',
+      attempt: { ...START, error: 'invalid-code' as const },
+      methods: ALL,
+      place: '/auth/recovery',
+    },
+    {
+      name: 'a wrong recovery code and no other method',
+      attempt: { ...START, error: 'invalid-code' as const },
+      methods: [RECOVERY],
+      place: '/auth/recovery',
+    },
+    {
+      name: 'an error no field takes',
+      attempt: { ...START, error: 'refused' as const },
+      methods: ALL,
+      place: 'alert',
+    },
+    {
+      name: 'a wrong code and no field for one',
+      attempt: { ...START, error: 'invalid-code' as const },
+      methods: [EMAIL],
+      place: 'alert',
+    },
+    {
+      name: 'an error no field takes at the code step',
+      attempt: { ...CODE, error: 'wait' as const },
+      methods: ALL,
+      place: 'alert',
+    },
+  ])('$name: $place', ({ attempt, methods, place }) => {
+    render(SignInForm, { methods, attempt });
+    expect(focused()).toBe(place);
+  });
+
+  test('a mounted form that is given an error leaves focus where it is', async () => {
+    const { container, rerender } = render(SignInForm, { methods: ALL, attempt: START });
+    container.querySelector<HTMLInputElement>('input[name="email"]')!.focus();
+    for (const error of ['refused', 'invalid-code'] as const) {
+      await rerender({ attempt: { ...START, error } });
+      expect(focused()).toBe('/auth/email');
+    }
+  });
+});
+
 describe('the divider between the email form and the other methods', () => {
   const dividers = (root: ParentNode) => [...root.querySelectorAll('.cinder-divider')];
 

@@ -150,10 +150,27 @@
     codeError === undefined && recoveryError === undefined ? errorText : undefined,
   );
 
+  // Focus goes to the code field with the code step. A form that arrives saying why the last try
+  // failed puts it on the field the error belongs to, or else on the alert: a page load announces
+  // neither. A form already on the page announces an error by itself, so focus stays where it is.
   let root: HTMLElement | undefined = $state();
+  let arrived = false;
   $effect(() => {
-    if (!codeStep) return;
-    root?.querySelector<HTMLInputElement>('input[name="code"]')?.focus();
+    const atCodeStep = codeStep;
+    if (root === undefined) return;
+    const form = root;
+    const arriving = !arrived;
+    arrived = true;
+    untrack(() => {
+      const alerts = arriving && formError !== undefined;
+      const recovers = arriving && recoveryError !== undefined;
+      if (!atCodeStep && !alerts && !recovers) return;
+      // Someone who got into the server's form first keeps the field they are typing in.
+      if ((alerts || recovers) && form.contains(document.activeElement)) return;
+      form
+        .querySelector<HTMLElement>(alerts ? ':scope > [role="alert"]' : 'input[name="code"]')
+        ?.focus();
+    });
   });
 
   // Once for each mounted form, however often it renders again.
@@ -226,7 +243,7 @@
   </svelte:element>
 
   {#if formError !== undefined}
-    <Alert variant="danger">{formError}</Alert>
+    <Alert variant="danger" tabindex={-1}>{formError}</Alert>
   {/if}
 
   {#if codeStep && email}

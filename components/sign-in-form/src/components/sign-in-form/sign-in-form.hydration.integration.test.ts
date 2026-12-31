@@ -45,6 +45,41 @@ const typedHtml = await renderSvelteOnServer(
   typedProps,
 );
 
+const refusedProps = { methods, attempt: { ...attempt, error: 'refused' as const } };
+const refusedHtml = await renderSvelteOnServer(
+  new URL('./sign-in-form.svelte', import.meta.url).pathname,
+  refusedProps,
+);
+
+test('hydration keeps the served alert and puts focus on it', async () => {
+  let served: Element | null = null;
+  const hydrated = hydrateServerHtml(SignInForm, refusedHtml, refusedProps, (container) => {
+    served = container.querySelector('[role="alert"].cinder-alert');
+  });
+  await tick();
+  try {
+    const alert = requiredInstance(served, HTMLElement);
+    expect(alert.getAttribute('tabindex')).toBe('-1');
+    expect(alert.isConnected).toBe(true);
+    expect(document.activeElement === alert).toBe(true);
+    expect(hydrated.warnings).toEqual([]);
+  } finally {
+    await hydrated.cleanup();
+  }
+});
+
+test('hydration leaves focus in a field a person is already typing in', async () => {
+  const hydrated = hydrateServerHtml(SignInForm, refusedHtml, refusedProps, (container) => {
+    requiredInstance(container.querySelector('input[name="email"]'), HTMLInputElement).focus();
+  });
+  await tick();
+  try {
+    expect(document.activeElement?.getAttribute('name')).toBe('email');
+  } finally {
+    await hydrated.cleanup();
+  }
+});
+
 test('hydration keeps what was typed into the server HTML, over a supplied address', async () => {
   const field = (name: string) =>
     requiredInstance(document.querySelector(`input[name="${name}"]`), HTMLInputElement);

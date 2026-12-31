@@ -20,7 +20,7 @@ A novel interaction model includes a new disclosure or keyboard pattern, enterin
 
 ### Focus management
 
-When the form reaches its code step, focus goes to the code field, on arrival and on a change of `attempt`. It moves focus at no other time. A button that is sending its form stays focusable.
+When the form reaches its code step, focus goes to the code field, on arrival and on a change of `attempt`. A form that arrives with an error puts focus on the field the error belongs to, or on the alert when no field takes it, the code step included, because a page load announces neither a live region nor an alert it already holds. Focus already inside the form then stays where it is, so nobody typing before hydration is interrupted. An error given to a form that is already mounted is announced and moves no focus. It moves focus at no other time. The alert is a script focus target (`tabindex="-1"`), in the server HTML too, so it is no tab stop. A button that is sending its form stays focusable.
 
 ### Keyboard matrix
 

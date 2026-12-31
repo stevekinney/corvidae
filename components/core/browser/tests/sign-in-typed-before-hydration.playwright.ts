@@ -1,7 +1,8 @@
 /// <reference lib="dom" />
 /**
  * COR-3536: what a person types into SignInForm's server HTML is still there, and is what the form
- * sends, once its client bundle has hydrated it.
+ * sends, once its client bundle has hydrated it. A form served with an error takes focus as it
+ * hydrates, unless a person is already in it (COR-3696).
  */
 
 import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
@@ -112,6 +113,72 @@ test('keeps a recovery code typed before hydration', async ({ page }) => {
   await expect(field).toHaveValue('abcd-efgh');
   const button = form.getByRole('button', { name: 'Use recovery code' });
   expect(await posted(page, button, 'recovery', 'code')).toBe('abcd-efgh');
+});
+
+/** The component by itself, so no other form on the page takes focus. */
+test.describe('a form that arrives with an error', () => {
+  const COMPONENT = new URL(
+    '../../../sign-in-form/src/components/sign-in-form/sign-in-form.svelte',
+    import.meta.url,
+  ).pathname;
+  const methods = [
+    { kind: 'email', startAction: '#start', verifyAction: '#verify', restartAction: '#restart' },
+    { kind: 'recovery', action: '#recovery' },
+  ];
+  const start = { purpose: 'sign-in', step: 'start' };
+  let alone: string;
+
+  test.beforeAll(async () => {
+    alone = await mkdtemp(join(tmpdir(), 'cinder-sign-in-alone-'));
+    await buildHydrationScript(alone, COMPONENT);
+  });
+
+  test.afterAll(async () => {
+    await rm(alone, { recursive: true, force: true });
+  });
+
+  /** Serves the form with `attempt`, lets `before` act on it, then hydrates it. */
+  async function arrive(page: Page, attempt: object, before?: () => Promise<void>): Promise<void> {
+    const props = { methods, attempt };
+    await openServerRenderedPage(page, await renderServerPage(COMPONENT, props), {
+      path: `${PATH}/alone`,
+    });
+    await before?.();
+    await page.addScriptTag({ path: join(alone, 'scripts/hydrate.js'), type: 'module' });
+    await page.evaluate((given) => {
+      (window as unknown as { hydrateFixture: (props: unknown) => void }).hydrateFixture(given);
+    }, props);
+    // A field drops this once its form has mounted.
+    await expect(page.locator('input[data-cinder-unhydrated]')).toHaveCount(0);
+  }
+
+  test('puts focus on the alert, with no ring and no tab stop', async ({ page }) => {
+    await arrive(page, { ...start, error: 'refused' });
+    const alert = page.getByRole('alert');
+    await expect(alert).toBeFocused();
+    await expect(alert).toHaveCSS('outline-style', 'none');
+    await expect(alert).toHaveAttribute('tabindex', '-1');
+  });
+
+  test('puts focus on the recovery field a wrong code belongs to', async ({ page }) => {
+    await arrive(page, { ...start, error: 'invalid-code' });
+    const field = page.getByRole('textbox', { name: /Recovery code/ });
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport();
+  });
+
+  test('leaves focus with a person who is already typing', async ({ page }) => {
+    const field = page.getByRole('textbox', { name: /Email address/ });
+    await arrive(page, { ...start, error: 'refused' }, () => field.pressSequentially('gra'));
+    await expect(field).toBeFocused();
+    await page.keyboard.type('ce');
+    await expect(field).toHaveValue('grace');
+  });
+
+  test('takes focus nowhere without an error', async ({ page }) => {
+    await arrive(page, start);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  });
 });
 
 test('keeps a one-time code typed before hydration', async ({ page }) => {
