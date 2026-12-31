@@ -34,10 +34,45 @@
     max-inline-size: var(--_cinder-speed-dial-room-inline, none);
     overflow-y: auto;
     overscroll-behavior: contain;
-    /* Firefox does not scroll to a focused action that is mostly in view, so without this part of
-       it stays under the edge of a long dial. A share of the list's own size, since a fixed length
-       is more than a short list has to spare. */
-    scroll-padding: min(var(--cinder-space-12), 25%);
+  }
+
+  /* One size for the fade over an end with more past it and for the room a scroll to a focused
+     action leaves there: a line and a half, and never more than a quarter of a short list. Firefox
+     does not scroll to a focused action that is mostly in view, so without the room part of it
+     stays under the edge of a long dial. The attribute outranks `_scroll-edge-fade.css`. */
+  .cinder-speed-dial__actions[data-cinder-direction] {
+    --_cinder-edge-fade-size: min(1.5lh, 25%);
+    scroll-padding: var(--_cinder-edge-fade-size);
+  }
+
+  /* A list that fits is not masked: a mask would cut its rings and shadows at the list's box. */
+  .cinder-speed-dial__actions[data-cinder-edge-fade]:not(
+      [data-cinder-overflows],
+      [data-cinder-overflows-start],
+      [data-cinder-overflows-inline-start],
+      [data-cinder-overflows-inline-end]
+    ) {
+    mask-image: none;
+  }
+
+  /* A script-placed dial keeps a scroll to itself only along an axis it overflows: WebKit holds a
+     wheel over a list that contains it, though the list has nowhere to go. */
+  .cinder-speed-dial__actions:not([popover]) {
+    overscroll-behavior: auto;
+  }
+
+  .cinder-speed-dial__actions:not([popover]):is(
+      [data-cinder-overflows],
+      [data-cinder-overflows-start]
+    ) {
+    overscroll-behavior: auto contain;
+  }
+
+  .cinder-speed-dial__actions:not([popover]):is(
+      [data-cinder-overflows-inline-start],
+      [data-cinder-overflows-inline-end]
+    ) {
+    overscroll-behavior: contain auto;
   }
 
   .cinder-speed-dial__actions:not([data-cinder-open]) {

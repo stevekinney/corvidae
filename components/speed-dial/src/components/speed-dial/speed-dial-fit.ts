@@ -59,9 +59,10 @@ function oneAction(panel: HTMLElement, sideways: boolean): number {
 }
 
 /**
- * Scrolls the list for a wheel turned over one of its actions. WebKit does not scroll a list that
- * takes no press itself, as this one does not, so every engine is given the same. A turn the list
- * has no room for along its axis is left to the page.
+ * Scrolls the list for a wheel turned over one of its actions, for WebKit, which does not scroll a
+ * list that takes no press itself, as this one does not. A turn along an axis the list does not
+ * overflow is not cancelled, and the stylesheet keeps the list from containing it, so it reaches
+ * the page.
  */
 export function scrollByWheel(panel: HTMLElement, event: WheelEvent): void {
   if (event.defaultPrevented || event.ctrlKey) return;
@@ -84,22 +85,47 @@ function past(low: number, high: number, min: number, max: number): number {
   return high > max ? Math.min(high - max, low - min) : 0;
 }
 
+/** A computed `scroll-padding` in pixels, the smallest of a `min()` such as `min(36px, 25%)`. */
+function clearance(value: string, size: number): number {
+  const lengths = Array.from(value.matchAll(/([\d.]+)(px|%)/gu), ([, amount, unit]) =>
+    unit === '%' ? (Number(amount) / 100) * size : Number(amount),
+  );
+  return lengths.length > 0 ? Math.min(...lengths) : 0;
+}
+
 /**
  * Brings a focused action's label into view with its circle: the engine scrolls to the button alone,
- * which in a row leaves the label beside it cut off. Only for focus moved by the keyboard, since a
- * press that scrolled the list would slide the action out from under the pointer.
+ * which in a row leaves the label beside it cut off. It stands clear of the fade, whose size is the
+ * list's `scroll-padding`, as far as the list has room around it. Only for focus moved by the
+ * keyboard, since a press that scrolled the list would slide the action out from under the pointer.
  */
 export function revealAction(panel: HTMLElement, focused: EventTarget | null): void {
-  if (!(focused instanceof HTMLElement) || !focused.matches(':focus-visible')) return;
+  if (!(focused instanceof HTMLElement) || !panel.contains(focused)) return;
+  if (!focused.matches(':focus-visible')) return;
   const action = focused.closest('.cinder-speed-dial-action');
   if (!action) return;
   const box = action.getBoundingClientRect();
   const around = panel.getBoundingClientRect();
   const style = getComputedStyle(panel);
-  const inset = (side: string) => Number.parseFloat(style.getPropertyValue(`padding-${side}`)) || 0;
+  const inset = (side: string, size: number, taken: number) => {
+    const padding = Number.parseFloat(style.getPropertyValue(`padding-${side}`)) || 0;
+    const fade = clearance(style.getPropertyValue(`scroll-padding-${side}`), size);
+    return Math.max(padding, Math.min(fade, (size - taken) / 2));
+  };
+  const { width, height } = around;
   panel.scrollBy({
-    left: past(box.left, box.right, around.left + inset('left'), around.right - inset('right')),
-    top: past(box.top, box.bottom, around.top + inset('top'), around.bottom - inset('bottom')),
+    left: past(
+      box.left,
+      box.right,
+      around.left + inset('left', width, box.width),
+      around.right - inset('right', width, box.width),
+    ),
+    top: past(
+      box.top,
+      box.bottom,
+      around.top + inset('top', height, box.height),
+      around.bottom - inset('bottom', height, box.height),
+    ),
     behavior: 'instant',
   });
 }

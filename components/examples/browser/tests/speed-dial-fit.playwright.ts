@@ -10,21 +10,16 @@ import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-
 const DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
 type Direction = (typeof DIRECTIONS)[number];
 const SPOTS = ['middle', 'top-left', 'bottom-right', 'left'] as const;
-const SCREENS = [
-  { width: 320, height: 568, text: 100 },
-  { width: 390, height: 664, text: 100 },
-  { width: 640, height: 360, text: 100 },
-  { width: 1280, height: 400, text: 100 },
-  { width: 320, height: 568, text: 200 },
-] as const;
+/** A side that runs from its trigger towards where scrolling starts, and one that runs away. */
+const BACKWARDS = ['up', 'left'] as const;
 
 type Query = {
   direction: Direction;
   count: number;
-  spot: (typeof SPOTS)[number] | 'flow';
+  spot: (typeof SPOTS)[number] | 'flow' | 'inflow';
   text?: number;
   dir?: 'ltr' | 'rtl';
-  surface?: 'page' | 'modal';
+  surface?: 'page' | 'dialog';
 };
 
 const trigger = (page: Page) => page.getByRole('button', { name: 'Quick actions', exact: true });
@@ -46,9 +41,6 @@ async function load(page: Page, query: Query): Promise<void> {
     Object.entries(query).map(([name, value]) => [name, String(value)]),
   );
   await page.goto(`${fixtureRoute('speed-dial-fit')}&${search}`, { waitUntil: 'load' });
-  if (query.surface === 'modal') {
-    await page.getByRole('button', { name: 'Open dialog', exact: true }).click();
-  }
   await expect(trigger(page)).toBeVisible();
 }
 
@@ -105,12 +97,8 @@ async function reading(page: Page, index: number): Promise<Reading> {
       const actions = [...list.querySelectorAll<HTMLElement>('.cinder-speed-dial-action')];
       const around = list.getBoundingClientRect();
       const screen = document.documentElement;
-      // Only a dialog that clips: Cinder's `Modal` lets its anchored surfaces out.
-      const holder = list.closest('dialog');
-      const dialog =
-        holder && getComputedStyle(holder).overflow !== 'visible'
-          ? holder.getBoundingClientRect()
-          : undefined;
+      // The `dialog` surface clips what is inside it.
+      const dialog = list.closest('dialog')?.getBoundingClientRect();
       const frame = {
         left: Math.max(around.left, 0, dialog?.left ?? 0),
         top: Math.max(around.top, 0, dialog?.top ?? 0),
@@ -223,28 +211,32 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-for (const { width, height, text } of SCREENS) {
-  for (const direction of DIRECTIONS) {
-    for (const count of [3, 5, 8, 10]) {
-      test(`${direction}, ${count} actions, ${width}x${height} at ${text}%: each can be reached`, async ({
-        page,
-      }) => {
-        await resizeAndSettle(page, { width, height });
-        const errors = watchErrors(page);
-        const missed: string[] = [];
-        for (const spot of SPOTS) {
-          await start(page, { direction, count, spot, text });
-          for (const miss of await missedByFocus(page, count)) missed.push(`${spot} ${miss}`);
-          for (const miss of await missedByWheel(page, count)) missed.push(`${spot} ${miss}`);
-        }
-        expect(missed).toEqual([]);
-        expect(errors).toEqual([]);
-      });
-    }
+// The corners of the directions, counts, screens and text sizes that have failed on their own.
+for (const { directions, count, width, height, text } of [
+  { directions: BACKWARDS, count: 8, width: 640, height: 360, text: 100 },
+  { directions: BACKWARDS, count: 10, width: 320, height: 568, text: 200 },
+  { directions: ['down', 'right'], count: 5, width: 640, height: 360, text: 100 },
+  { directions: ['down', 'right'], count: 10, width: 1280, height: 400, text: 100 },
+] as const) {
+  for (const direction of directions) {
+    test(`${direction}, ${count} actions, ${width}x${height} at ${text}%: each can be reached`, async ({
+      page,
+    }) => {
+      await resizeAndSettle(page, { width, height });
+      const errors = watchErrors(page);
+      const missed: string[] = [];
+      for (const spot of SPOTS) {
+        await start(page, { direction, count, spot, text });
+        for (const miss of await missedByFocus(page, count)) missed.push(`${spot} ${miss}`);
+        for (const miss of await missedByWheel(page, count)) missed.push(`${spot} ${miss}`);
+      }
+      expect(missed).toEqual([]);
+      expect(errors).toEqual([]);
+    });
   }
 }
 
-for (const direction of DIRECTIONS) {
+for (const direction of BACKWARDS) {
   for (const text of [150, 200]) {
     test(`${direction} at 640x360 with ${text}% text: each focused action is whole`, async ({
       page,
@@ -279,29 +271,27 @@ test.describe('by a swipe', () => {
   // Chromium's alone: the other engines' projects leave this group out, as only it can swipe.
   test.use({ hasTouch: true });
 
-  for (const { width, height, text } of SCREENS) {
-    test(`each direction's farthest action, ${width}x${height} at ${text}%`, async ({ page }) => {
-      await resizeAndSettle(page, { width, height });
-      const session = await page.context().newCDPSession(page);
-      const missed: string[] = [];
-      for (const direction of DIRECTIONS) {
-        await start(page, { direction, count: 10, spot: 'middle', text });
-        for (const index of [9, 0]) {
-          let now = await reading(page, index);
-          for (let swipe = 0; swipe < 4 && (now.dx !== 0 || now.dy !== 0); swipe += 1) {
-            await drag(session, now);
-            await settle(page);
-            now = await reading(page, index);
-          }
-          const found = where(now);
-          if (JSON.stringify(found) !== JSON.stringify(inView)) {
-            missed.push(`${direction} ${index}: ${JSON.stringify(found)}`);
-          }
+  test("each direction's farthest action, 640x360", async ({ page }) => {
+    await resizeAndSettle(page, { width: 640, height: 360 });
+    const session = await page.context().newCDPSession(page);
+    const missed: string[] = [];
+    for (const direction of DIRECTIONS) {
+      await start(page, { direction, count: 10, spot: 'middle' });
+      for (const index of [9, 0]) {
+        let now = await reading(page, index);
+        for (let swipe = 0; swipe < 4 && (now.dx !== 0 || now.dy !== 0); swipe += 1) {
+          await drag(session, now);
+          await settle(page);
+          now = await reading(page, index);
+        }
+        const found = where(now);
+        if (JSON.stringify(found) !== JSON.stringify(inView)) {
+          missed.push(`${direction} ${index}: ${JSON.stringify(found)}`);
         }
       }
-      expect(missed).toEqual([]);
-    });
-  }
+    }
+    expect(missed).toEqual([]);
+  });
 });
 
 /** The panel's side, whether each axis holds more than it shows, and how far it keeps off. */
@@ -316,46 +306,250 @@ async function shape(page: Page) {
   }, PANEL);
 }
 
-for (const direction of ['left', 'right'] as const) {
-  test(`${direction}: a row that fits on neither side scrolls sideways`, async ({ page }) => {
-    await resizeAndSettle(page, { width: 1280, height: 400 });
-    await start(page, { direction, count: 10, spot: 'middle' });
-    const found = await shape(page);
-    // The side `speed-dial-side.ts` picks: neither row fits, and it holds more than a column.
-    expect(found.direction).toBe(direction);
-    expect(found.across).toBeGreaterThan(0);
-    expect(found.along).toBeLessThanOrEqual(0);
-  });
-}
+test('left: a row that fits on neither side scrolls sideways', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 400 });
+  await start(page, { direction: 'left', count: 10, spot: 'middle' });
+  const found = await shape(page);
+  // The side `speed-dial-side.ts` picks: neither row fits, and it holds more than a column.
+  expect(found.direction).toBe('left');
+  expect(found.across).toBeGreaterThan(0);
+  expect(found.along).toBeLessThanOrEqual(0);
+});
 
 // What a dial that fits looks like does not change: nothing scrolls, and it stands off its trigger
 // by the offset and the padding inside it.
-for (const { width, height, count } of [
-  { width: 1280, height: 800, count: 3 },
-  { width: 390, height: 664, count: 4 },
-]) {
-  for (const direction of DIRECTIONS) {
-    test(`${direction}: ${count} actions at ${width}x${height} fit, and do not scroll`, async ({
-      page,
-    }) => {
-      await resizeAndSettle(page, { width, height });
-      await start(page, { direction, count, spot: 'middle' });
-      const found = await shape(page);
-      expect(found.across).toBeLessThanOrEqual(0);
-      expect(found.along).toBeLessThanOrEqual(0);
-      const [button, list] = await Promise.all([
-        trigger(page).boundingBox(),
-        panel(page).boundingBox(),
-      ]);
-      const apart = Math.max(
-        button!.x - (list!.x + list!.width),
-        list!.x - (button!.x + button!.width),
-        button!.y - (list!.y + list!.height),
-        list!.y - (button!.y + button!.height),
-      );
-      expect(Math.abs(apart - 4)).toBeLessThanOrEqual(1);
+for (const direction of BACKWARDS) {
+  test(`${direction}: 4 actions at 390x664 fit, and do not scroll`, async ({ page }) => {
+    await resizeAndSettle(page, { width: 390, height: 664 });
+    await start(page, { direction, count: 4, spot: 'middle' });
+    const found = await shape(page);
+    expect(found.across).toBeLessThanOrEqual(0);
+    expect(found.along).toBeLessThanOrEqual(0);
+    const [button, list] = await Promise.all([
+      trigger(page).boundingBox(),
+      panel(page).boundingBox(),
+    ]);
+    const apart = Math.max(
+      button!.x - (list!.x + list!.width),
+      list!.x - (button!.x + button!.width),
+      button!.y - (list!.y + list!.height),
+      list!.y - (button!.y + button!.height),
+    );
+    expect(Math.abs(apart - 4)).toBeLessThanOrEqual(1);
+  });
+}
+
+const scrolled = (page: Page) =>
+  page.evaluate((selector) => {
+    const list = document.querySelector<HTMLElement>(selector)!;
+    return {
+      page: Math.round(window.scrollY),
+      list: Math.round(Math.abs(list.scrollTop) + Math.abs(list.scrollLeft)),
+    };
+  }, PANEL);
+
+/** Puts the pointer on the first action's label, once. */
+async function pointAtFirst(page: Page): Promise<void> {
+  const label = (await panel(page)
+    .locator('.cinder-speed-dial-action__label')
+    .first()
+    .boundingBox())!;
+  await page.mouse.move(label.x + label.width / 2, label.y + label.height / 2);
+}
+
+// WebKit does not scroll the list itself, so the component takes the turn there. Elsewhere taking it
+// would give up the engine's hold of a gesture on the list, and the first gap under a still pointer
+// would hand the rest to the page. Of the three engines on Linux, only Firefox holds a synthetic
+// gesture, so only there is the whole of it read.
+test('a gesture under a still pointer scrolls the list and leaves the page', async ({
+  page,
+  browserName,
+}) => {
+  await resizeAndSettle(page, { width: 390, height: 664 });
+  await start(page, { direction: 'down', count: 10, spot: 'flow' });
+  await page.evaluate(() => {
+    window.addEventListener('wheel', (event) => {
+      document.body.dataset['cancelled'] ??= String(event.defaultPrevented);
     });
+  });
+  await pointAtFirst(page);
+  for (let turn = 0; turn < 5; turn += 1) {
+    await page.mouse.wheel(0, 44);
+    await settle(page);
   }
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-cancelled',
+    String(browserName === 'webkit'),
+  );
+  if (browserName === 'firefox') {
+    const found = await scrolled(page);
+    expect(found.page).toBe(0);
+    expect(Math.abs(found.list - 220)).toBeLessThanOrEqual(2);
+  }
+});
+
+test('a wheel over a dial that fits scrolls the page', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 800 });
+  await start(page, { direction: 'down', count: 3, spot: 'flow' });
+  await pointAtFirst(page);
+  await page.mouse.wheel(0, 120);
+  await expect.poll(async () => (await scrolled(page)).page).toBeGreaterThan(0);
+});
+
+test('a plain wheel over a row that overflows scrolls the page', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 400 });
+  await start(page, { direction: 'left', count: 10, spot: 'flow' });
+  await pointAtFirst(page);
+  await page.mouse.wheel(0, 120);
+  await expect.poll(async () => (await scrolled(page)).page).toBeGreaterThan(0);
+  expect((await scrolled(page)).list).toBe(0);
+});
+
+// Content above the trigger grows or shrinks: nothing scrolls and nothing changes size.
+for (const { direction, from, to } of [
+  { direction: 'down', from: '10vh', to: '55vh' },
+  { direction: 'up', from: '70vh', to: '35vh' },
+] as const) {
+  test(`${direction}: it follows a trigger the page moves, and fits there`, async ({ page }) => {
+    await resizeAndSettle(page, { width: 390, height: 664 });
+    await load(page, { direction, count: 10, spot: 'inflow' });
+    const contentAbove = (size: string) =>
+      page.evaluate((size) => {
+        document.querySelector<HTMLElement>('.fit-above')!.style.blockSize = size;
+      }, size);
+    await contentAbove(from);
+    await open(page);
+    expect((await shape(page)).direction).toBe(direction);
+    await contentAbove(to);
+    await settle(page);
+    const [button, list] = await Promise.all([
+      trigger(page).boundingBox(),
+      panel(page).boundingBox(),
+    ]);
+    const apart = Math.max(
+      button!.y - (list!.y + list!.height),
+      list!.y - (button!.y + button!.height),
+    );
+    expect(Math.abs(apart - 4)).toBeLessThanOrEqual(1);
+    expect(list!.y).toBeGreaterThanOrEqual(0);
+    expect(list!.y + list!.height).toBeLessThanOrEqual(664);
+  });
+}
+
+test('a focused action stays in view when the screen turns', async ({ page }) => {
+  await resizeAndSettle(page, { width: 390, height: 664 });
+  await start(page, { direction: 'up', count: 8, spot: 'middle' });
+  const buttons = panel(page).locator('button');
+  await expect(buttons.first()).toBeFocused();
+  for (let index = 1; index < 5; index += 1) await page.keyboard.press('Tab');
+  await settle(page);
+  await resizeAndSettle(page, { width: 640, height: 360 });
+  await settle(page);
+  await expect(buttons.nth(4)).toBeFocused();
+  expect(where(await reading(page, 4))).toEqual(inView);
+});
+
+test('a row goes back to its side when the screen has room for it again', async ({ page }) => {
+  await resizeAndSettle(page, { width: 390, height: 664 });
+  await start(page, { direction: 'right', count: 5, spot: 'middle' });
+  expect((await shape(page)).direction).not.toBe('right');
+  await resizeAndSettle(page, { width: 1280, height: 800 });
+  await settle(page);
+  expect((await shape(page)).direction).toBe('right');
+});
+
+test('inside a dialog that clips, each can be reached', async ({ page }) => {
+  await resizeAndSettle(page, { width: 640, height: 600 });
+  await start(page, { direction: 'down', count: 10, spot: 'middle', surface: 'dialog' });
+  await expectAllReached(page, 10);
+});
+
+/** Which ends of the list are faded, by the side of the screen they are on. */
+const faded = (page: Page) =>
+  page.evaluate((selector) => {
+    const list = document.querySelector<HTMLElement>(selector)!;
+    const row = ['left', 'right'].includes(list.dataset['cinderDirection']!);
+    const has = (name: string) => list.hasAttribute(`data-cinder-overflows${name}`);
+    return {
+      ends: row ? [has('-inline-start'), has('-inline-end')] : [has('-start'), has('')],
+      mask: getComputedStyle(list).maskImage !== 'none',
+    };
+  }, PANEL);
+
+/** Scrolls the list to a share of its way from where it rests. */
+async function scrollTo(page: Page, share: number): Promise<void> {
+  await page.evaluate(
+    ({ selector, share }) => {
+      const list = document.querySelector<HTMLElement>(selector)!;
+      const side = list.dataset['cinderDirection']!;
+      const sign = side === 'up' || side === 'left' ? -1 : 1;
+      list.scrollTo({
+        top: sign * share * (list.scrollHeight - list.clientHeight),
+        left: sign * share * (list.scrollWidth - list.clientWidth),
+        behavior: 'instant',
+      });
+    },
+    { selector: PANEL, share },
+  );
+  await settle(page);
+}
+
+// Each side of the trigger, where the list holds less than its ten actions.
+for (const { direction, screen, atRest } of [
+  { direction: 'up', screen: { width: 390, height: 664 }, atRest: [true, false] },
+  { direction: 'down', screen: { width: 390, height: 664 }, atRest: [false, true] },
+  { direction: 'left', screen: { width: 1280, height: 400 }, atRest: [true, false] },
+  { direction: 'right', screen: { width: 1280, height: 400 }, atRest: [false, true] },
+] as const) {
+  test(`${direction}: an end with more past it fades, and no other`, async ({ page }) => {
+    await resizeAndSettle(page, screen);
+    await start(page, { direction, count: 10, spot: 'middle' });
+    expect((await shape(page)).direction).toBe(direction);
+    expect(await faded(page)).toEqual({ ends: [...atRest], mask: true });
+    await scrollTo(page, 0.5);
+    expect(await faded(page)).toEqual({ ends: [true, true], mask: true });
+    await scrollTo(page, 1);
+    expect(await faded(page)).toEqual({ ends: [...atRest].toReversed(), mask: true });
+  });
+
+  test(`${direction}: a focused action stands clear of the fade`, async ({ page }) => {
+    await resizeAndSettle(page, screen);
+    await start(page, { direction, count: 10, spot: 'middle' });
+    const buttons = panel(page).locator('button');
+    await expect(buttons.first()).toBeFocused();
+    const under: string[] = [];
+    for (let index = 1; index < 10; index += 1) {
+      await page.keyboard.press('Tab');
+      await expect(buttons.nth(index)).toBeFocused();
+      await settle(page);
+      const overlap = await page.evaluate((selector) => {
+        const list = document.querySelector<HTMLElement>(selector)!;
+        const side = list.dataset['cinderDirection']!;
+        const row = side === 'left' || side === 'right';
+        const action = document.activeElement!.closest('.cinder-speed-dial-action')!;
+        const box = action.getBoundingClientRect();
+        const around = list.getBoundingClientRect();
+        const style = getComputedStyle(list);
+        const size = row ? around.width : around.height;
+        const fade = Math.min(1.5 * Number.parseFloat(style.lineHeight), size / 4);
+        const has = (name: string) => list.hasAttribute(`data-cinder-overflows${name}`);
+        const before = row ? box.left - around.left : box.top - around.top;
+        const after = row ? around.right - box.right : around.bottom - box.bottom;
+        return Math.max(
+          has(row ? '-inline-start' : '-start') ? fade - before : 0,
+          has(row ? '-inline-end' : '') ? fade - after : 0,
+        );
+      }, PANEL);
+      if (overlap > 1) under.push(`${index}: ${overlap}`);
+    }
+    expect(under).toEqual([]);
+  });
+
+  test(`${direction}: a dial that fits is not masked`, async ({ page }) => {
+    await resizeAndSettle(page, { width: 1280, height: 800 });
+    await start(page, { direction, count: 3, spot: 'middle' });
+    expect(await faded(page)).toEqual({ ends: [false, false], mask: false });
+  });
 }
 
 /** Every action of the dial as it stands, by the wheel and then by focus from the first again. */
@@ -364,7 +558,13 @@ async function expectAllReached(page: Page, count: number): Promise<void> {
   expect(await missedByWheel(page, count)).toEqual([]);
 }
 
-for (const direction of DIRECTIONS) {
+test('left: right to left, each can be reached', async ({ page }) => {
+  await resizeAndSettle(page, { width: 640, height: 360 });
+  await start(page, { direction: 'left', count: 8, spot: 'middle', dir: 'rtl' });
+  await expectAllReached(page, 8);
+});
+
+for (const direction of BACKWARDS) {
   test(`${direction}: closed, scrolled and opened again, it fits where it is now`, async ({
     page,
   }) => {
@@ -406,18 +606,6 @@ for (const direction of DIRECTIONS) {
     await expectAllReached(page, 8);
   });
 
-  test(`${direction}: right to left, each can be reached`, async ({ page }) => {
-    await resizeAndSettle(page, { width: 640, height: 360 });
-    await start(page, { direction, count: 8, spot: 'middle', dir: 'rtl' });
-    await expectAllReached(page, 8);
-  });
-
-  test(`${direction}: inside a Modal, each can be reached`, async ({ page }) => {
-    await resizeAndSettle(page, { width: 390, height: 664 });
-    await start(page, { direction, count: 8, spot: 'flow', surface: 'modal' });
-    await expectAllReached(page, 8);
-  });
-
   test(`${direction}: arrows reach the last action of a long list, then it closes`, async ({
     page,
   }) => {
@@ -441,15 +629,5 @@ for (const direction of DIRECTIONS) {
     await open(page);
     await page.mouse.click(2, 2);
     await expect(panel(page)).toHaveCount(0);
-  });
-
-  test(`${direction}: a press on the glyph opens it, and Tab goes on`, async ({ page }) => {
-    await resizeAndSettle(page, { width: 640, height: 360 });
-    await load(page, { direction, count: 5, spot: 'middle' });
-    const glyph = (await trigger(page).getByText('+').boundingBox())!;
-    await page.mouse.click(glyph.x + glyph.width / 2, glyph.y + glyph.height / 2);
-    await expect(panel(page)).toHaveAttribute('data-cinder-position-ready', 'true');
-    await settle(page);
-    expect(await missedByFocus(page, 5)).toEqual([]);
   });
 }

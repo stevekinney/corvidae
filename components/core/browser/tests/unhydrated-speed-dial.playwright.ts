@@ -641,10 +641,18 @@ test.describe('hydration', () => {
         drawn: await drawnBox(page, 'long-down'),
         scrolled: await actions(page, 'long-down').evaluate((panel) => panel.scrollTop),
       });
+      // Served, nothing fades, and a focused action keeps the room a fade would take.
+      const clearance = () =>
+        actions(page, 'long-down').evaluate((panel) => ({
+          room: getComputedStyle(panel).scrollPaddingTop,
+          fade: panel.getAttribute('data-cinder-edge-fade'),
+        }));
+      expect((await clearance()).room).toContain('25%');
       const before = await read();
       expect(before.scrolled).toBeGreaterThan(0);
       await served.hydrate();
       expect(await read()).toEqual(before);
+      expect((await clearance()).fade).toBeNull();
       expect(served.warnings).toEqual([]);
     });
   }

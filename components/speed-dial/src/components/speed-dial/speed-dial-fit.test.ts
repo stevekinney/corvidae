@@ -1,9 +1,65 @@
 /**
- * The wheel's units and axes. What a browser does with the room is `speed-dial-fit.playwright.ts`'s,
- * since happy-dom has no layout: the sizes here are written on a plain object.
+ * The wheel's units and axes, and what `fitSpeedDial` does with sizes a browser gives only in a
+ * corner: what it does with real ones is `speed-dial-fit.playwright.ts`'s. happy-dom has no layout,
+ * so the sizes here are written on the elements.
  */
+import { setupHappyDom } from '@lostgradient/testing';
 import { describe, expect, test } from 'bun:test';
-import { scrollByWheel } from './speed-dial-fit.ts';
+import { fitSpeedDial, scrollByWheel } from './speed-dial-fit.ts';
+
+setupHappyDom();
+
+/** An open dial of one 60px action on a 400px by 300px screen, its trigger 40px tall. */
+function dial(triggerTop: number) {
+  Object.defineProperties(document.documentElement, {
+    clientWidth: { configurable: true, value: 400 },
+    clientHeight: { configurable: true, value: 300 },
+  });
+  const panel = document.createElement('div');
+  const action = document.createElement('div');
+  action.className = 'cinder-speed-dial-action';
+  Object.defineProperty(action, 'offsetHeight', { value: 60 });
+  panel.append(action);
+  /** The room style the panel carried each time it was measured. */
+  const measuredWith: string[] = [];
+  Object.defineProperties(panel, {
+    offsetWidth: { value: 100 },
+    offsetHeight: {
+      get: () => {
+        measuredWith.push(panel.style.getPropertyValue('--_cinder-speed-dial-room-block'));
+        return 500;
+      },
+    },
+  });
+  const trigger = document.createElement('button');
+  trigger.getBoundingClientRect = () => new DOMRect(180, triggerTop, 40, 40);
+  return { panel, trigger, measuredWith };
+}
+
+const fitUp = (panel: HTMLElement, trigger: HTMLElement) =>
+  fitSpeedDial({ panel, trigger, layer: null, requested: 'up', held: null, offset: 4 });
+
+describe('the room a speed dial is given', () => {
+  test('is read with the cap it had taken off, and the cap is left as it was', () => {
+    const { panel, trigger, measuredWith } = dial(200);
+    panel.style.setProperty('--_cinder-speed-dial-room-block', '90px');
+
+    expect(fitUp(panel, trigger).style).toBe('--_cinder-speed-dial-room-block: 188px;');
+    expect(measuredWith).toEqual(['', '']);
+    expect(panel.style.getPropertyValue('--_cinder-speed-dial-room-block')).toBe('90px');
+  });
+
+  test('is never less than one action, where no side holds that much', () => {
+    // 28px above the trigger once the offset and the edge are taken, and less below it.
+    const { panel, trigger } = dial(40);
+    trigger.getBoundingClientRect = () => new DOMRect(180, 40, 40, 240);
+
+    expect(fitUp(panel, trigger)).toEqual({
+      direction: 'up',
+      style: '--_cinder-speed-dial-room-block: 60px;',
+    });
+  });
+});
 
 function turn(
   sizes: { width?: number; height?: number },
