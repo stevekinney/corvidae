@@ -39,6 +39,8 @@ The current session is marked and cannot be ended here. Every other one has a fo
 
 > [!WARNING] The component writes addresses out as given The application validates `returnTo`: accept same-site paths only, and `//evil.example` is not one. `endAction` must come from the application's own configuration, never from the request.
 
+An end form posts a plain `id`, which anyone can change, so the server checks that the session belongs to the signed-in person before it ends it. An `id` is in the page for anyone who can read it, so never use the session's token as one: give each session a separate id that signs no one in. Refuse a request to end a session that comes from another site.
+
 ## Props
 
 <!-- generated:props:start -->

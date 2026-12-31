@@ -34,6 +34,8 @@ Lists a person's passkeys, adds one through `onAdd` and removes one through a fo
 
 > [!WARNING] The component writes addresses out as given The application validates `returnTo`: accept same-site paths only, and `//evil.example` is not one. `removeAction` must come from the application's own configuration, never from the request.
 
+The remove form posts a plain `id`, which anyone can change, so the server checks that the passkey belongs to the signed-in person before it removes it. An `id` is in the page for anyone who can read it, so never use a token or another secret as one. Refuse a removal, or a request to start adding a passkey, that comes from another site.
+
 The component never calls WebAuthn: `onAdd` does, and the add button is disabled in server HTML and without it. Return a promise to show the button as busy. Pass `error` and `status` to say what the last change did.
 
 ## Props
