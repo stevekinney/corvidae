@@ -109,10 +109,9 @@ describe('a run that launched before the store refused to record its start', () 
     await waitUntil(() => turns === 2, { message: 'the next run to take its turn' });
     const runs = await runsOf(first, contextId);
     expect(runs).toHaveLength(2);
-    store.leave();
 
     const seen: Seen = [];
-    const next = await nextHost(store.shared, { generate: chargesThenReports(seen) });
+    const next = await nextHost(await store.stop(), { generate: chargesThenReports(seen) });
     await next.bureau.maintain();
     expect(textOf(await taskIn(next, id, COMPLETED))).toBe(ANSWER);
     expect(await runsOf(next, contextId)).toEqual(runs);

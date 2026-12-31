@@ -859,7 +859,8 @@ export function createReviewRecords<D extends AgentDefinitions>(
     // An `expired` one rides the session's write (`expireReview`), and this one carries the same
     // key, so it lands only where that one did not.
     // COR-1621: a canceled review round is closed once across instances, so its record carries the
-    // key two instances that observe the same cancel of the same round share. The rest carry none. A keyed write rejects on a storage failure where the unkeyed one never does, so that
+    // key two instances that observe the same cancel of the same round share. The rest carry none.
+    // A keyed write rejects on a storage failure where the unkeyed one never does, so that
     // rejection is diagnosed here and the closing goes on, as a failed unkeyed write always did.
     const round = review.kind === 'tool-approval' ? review.round : 0;
     let committed = true;
