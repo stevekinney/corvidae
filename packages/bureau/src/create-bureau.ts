@@ -6619,11 +6619,11 @@ async function constructBureau<const D extends AgentDefinitions>(
     // any other fire's checkpoint is complete now, so what its session holds is checked against
     // it, once, and nothing stale outlives the fire.
     try {
-      await releaseScheduledFire(
+      const asked = await releaseScheduledFire(
         settlement.runId,
         settlement.status === 'canceled' ? 'canceled' : 'settled',
       );
-      if (settlement.status !== 'canceled') await restoreUnheldFireApprovals(settlement.runId);
+      if (asked) await restoreUnheldFireApprovals(settlement.runId);
     } catch (error) {
       diagnose({
         level: 'error',

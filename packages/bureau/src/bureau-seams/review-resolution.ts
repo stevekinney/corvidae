@@ -154,7 +154,7 @@ export interface ReviewResolutionPeers {
     runId: string,
     ending: 'settled' | 'canceled' | 'removed',
     scope?: { sessionId?: string | undefined },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   /** Releases the approval a scheduled fire holds. */
   readonly releaseScheduledFireApproval: (
     runId: string,

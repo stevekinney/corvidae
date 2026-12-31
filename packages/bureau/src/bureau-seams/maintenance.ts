@@ -52,7 +52,7 @@ export interface MaintenancePeers {
     runId: string,
     ending: 'settled' | 'canceled' | 'removed',
     scope?: { sessionId?: string | undefined },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   /** Drains the session outbox. */
   readonly drainOutbox: () => Promise<void>;
   /** Sweeps the reviews that expired. */
