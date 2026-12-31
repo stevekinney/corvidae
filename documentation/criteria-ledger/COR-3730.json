@@ -1,24 +1,24 @@
 {
   "issue": "COR-3730",
   "branch": "steve/cor-3730-dropped-connection",
-  "checkedAt": "a51e786c1b",
+  "checkedAt": "720c9ca11bed5d11fad5358844b7ce9b4caf0878",
   "briefVersion": "8b86c839e2ca",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/storage-postgres/src/postgres.lost-connection.test.ts has a case per code, for those reported as STORAGE_UNAVAILABLE and for those that keep their own error (statement, constraint, serialization, role, database, disk, canceled query, use after dispose). postgres-lost-connection.integration.test.ts drops real connections; 4 of its 5 cases fail on main."
+      "evidence": "packages/storage-postgres/src/postgres.lost-connection.test.ts has a case per code, for those reported as STORAGE_UNAVAILABLE and for those that keep their own error (statement, constraint, serialization, role, database, disk, canceled query, transaction timeout, use after dispose). postgres-lost-connection.integration.test.ts drops real connections."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "'an A2A task whose next run loses its store once', refused cases for the claim, session, steering, admission and workflow writes: one model call, one charge, one claim left. SQLite in a2a-continuation-lost-store.test.ts, PostgreSQL in a2a-continuation-lost-store.integration.test.ts. The retry is the existing one in a2a-continuations.ts (passes); it has no count and is unchanged. The launch's own write and the ledger's receipt come after the start and still fail the task."
+      "evidence": "'an A2A task whose next run loses its store once', refused cases for the claim, session, steering, admission and workflow writes and for the receipt: one model call, one charge, one claim left. SQLite in a2a-continuation-lost-store.test.ts, PostgreSQL in a2a-continuation-lost-store.integration.test.ts. The start is tried again at the existing place in a2a-continuations.ts (passes), which has no count and is unchanged. The receipt alone is written once more in command-ledger.ts (complete), because its run is already going. The launch's own write still fails the task and has an issue of its own."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "The same two files, 'when the answer to the ... write is lost', 5 writes on each store. The PostgreSQL cases read the store back to show that the write had landed. A chat's lost claim: 'a repeat starts no second run'."
+      "evidence": "The same two files, the cases whose answer is lost, 5 writes and the receipt on each store, the receipt also when the loss is heard after the run has ended. The PostgreSQL cases read the store back to show that the write had landed. A chat's lost claim: 'a repeat starts no second run'."
     },
     {
       "id": "AC4",
