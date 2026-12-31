@@ -155,6 +155,15 @@
     };
   }
 
+  /**
+   * Focus the editing surface, with the caret where it was, or before the first character for
+   * `start` and after the last for `end`. Called before the editor is ready, the focus comes once
+   * it is, unless focus has moved to another element by then. A disabled field takes no focus.
+   */
+  export function focus(caret?: 'start' | 'end'): void {
+    if (!disabledHere) editor?.focus(caret);
+  }
+
   function refuse(message: string): void {
     requiredMessage = message;
     editor?.focus();

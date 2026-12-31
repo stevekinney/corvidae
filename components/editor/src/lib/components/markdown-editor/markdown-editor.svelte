@@ -49,6 +49,7 @@
   } from './markdown-editor-preview.svelte.ts';
   import type { ValueComparison } from '../../editor/empty-blocks.ts';
   import { getDocumentEditListener } from './document-edit-context.ts';
+  import { createEditorFocusRequest } from './editor-focus-request.ts';
   import { getMarkdownFieldEditorOptions } from './field-options-context.ts';
   import { buildToolbarContext } from './markdown-editor-toolbar-context.ts';
   import { resolveLinkPopoverAnchor } from './link-popover-anchor.ts';
@@ -136,6 +137,8 @@
     normalize: (markdown) => normalizeSafely(markdown),
     publishValue: publishInternalValue,
     closeTransientUi: () => {
+      // A focus asked for in the rich editor has no place in another mode.
+      if (currentMode !== 'wysiwyg') focusRequest.cancel();
       // Prevent stale editor context when switching modes.
       linkPopoverOpen = false;
       linkPopoverAnchorElement = null;
@@ -709,9 +712,39 @@
     }
   });
 
+  const focusRequest = createEditorFocusRequest(
+    () => wrapperElement?.querySelector<HTMLElement>('.markdown-editor-surface') ?? null,
+  );
+
+  // A focus asked for before the editor was ready lands here. It runs after the effects above have
+  // given the new editor the newest value and its read-only state, so `end` is that value's end.
+  $effect(() => {
+    const ready = editorState;
+    if (!ready) return;
+    untrack(() => {
+      const request = focusRequest.take();
+      if (request) ready.focus(request.caret);
+    });
+  });
+
   // Expose imperative handle via exported functions
-  export function focus(): void {
-    editorState?.focus();
+
+  /**
+   * Focus the editing surface, with the caret where it was, or before the first character for
+   * `start` and after the last for `end`. Before the rich editor is ready the focus waits for it,
+   * unless focus moves to another element first. In preview the preview region takes it.
+   */
+  export function focus(caret?: 'start' | 'end'): void {
+    if (currentMode === 'wysiwyg') {
+      if (editorState) editorState.focus(caret);
+      else focusRequest.ask(caret);
+      return;
+    }
+    focusMode(currentMode);
+    if (currentMode !== 'source' || caret === undefined) return;
+    const textarea = wrapperElement?.querySelector<HTMLTextAreaElement>('textarea.source-mode');
+    const position = caret === 'end' ? (textarea?.value.length ?? 0) : 0;
+    textarea?.setSelectionRange(position, position);
   }
 
   export function getMarkdown(): string {
@@ -831,6 +864,7 @@
   }
 
   onDestroy(() => {
+    focusRequest.cancel();
     // Avoid leaving timers running and prevent stale references to destroyed Milkdown state.
     editorState?.clearPendingTimers();
     editorState = null;

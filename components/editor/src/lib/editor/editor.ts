@@ -320,6 +320,37 @@ function caretReader(view: EditorState['view']): () => void {
   return () => observer.flush();
 }
 
+/** How long after a focus ProseMirror compares the browser's caret with the one it knows. */
+const FOCUS_CHECK_MILLISECONDS = 20;
+
+/** Whether the value keeps the time of the last focus, as ProseMirror's own input state does. */
+function keepsFocusTime(value: unknown): value is { lastFocus: number } {
+  return typeof value === 'object' && value !== null && 'lastFocus' in value;
+}
+
+/**
+ * Keep the caret where the person put it right after the editor took focus. ProseMirror moves it
+ * back twice: 20 ms after a focus it writes the caret it knows over the browser's, which on a busy
+ * page is one it has not heard of yet, and for 200 ms it takes a caret at the start of the document
+ * for the browser's reset on focus and undoes it, a Home included. The first is met by reading the
+ * browser's caret just before, the second by ending that time at the first key.
+ */
+function caretKeeper(view: EditorState['view'], readCaret: () => void) {
+  const input: unknown = Reflect.get(view, 'input');
+  if (!keepsFocusTime(input)) throw new Error('The editor view keeps no time of its last focus');
+  return {
+    focused(isDestroyed: () => boolean): void {
+      // Set before ProseMirror's own timer of the same length, so it runs before it.
+      setTimeout(() => {
+        if (!isDestroyed() && !view.composing && view.hasFocus()) readCaret();
+      }, FOCUS_CHECK_MILLISECONDS);
+    },
+    keyPressed(): void {
+      input.lastFocus = 0;
+    },
+  };
+}
+
 /**
  * Offer Escape to the plugins as ProseMirror would, and leave it alone when none takes it.
  * ProseMirror prevents the default action of every Escape that reaches its own handling, which
@@ -348,14 +379,22 @@ function installKeyHook(
   isDestroyed: () => boolean,
 ): void {
   const readCaret = caretReader(view);
+  const caret = caretKeeper(view, readCaret);
   view.setProps({
     handleDOMEvents: {
       ...view.props.handleDOMEvents,
+      focus: () => {
+        if (!isDestroyed()) caret.focused(isDestroyed);
+        return false;
+      },
       keydown: (editorView, event) => {
         if (isDestroyed()) return false;
         // An input method's keys are left alone, as ProseMirror leaves them.
         const composing = editorView.composing || event.keyCode === 229;
-        if (!composing) readCaret();
+        if (!composing) {
+          readCaret();
+          caret.keyPressed();
+        }
         if (onbeforekeydown?.(event) !== true) {
           if (event.key !== 'Escape' || composing || !editorView.editable) return false;
           return handleEscape(editorView, event);
@@ -650,8 +689,13 @@ export async function createEditor(
       }
     },
 
-    focus() {
-      view?.focus();
+    focus(caret) {
+      if (caret !== undefined) {
+        const { doc, tr } = view.state;
+        const selection = caret === 'end' ? Selection.atEnd(doc) : Selection.atStart(doc);
+        view.dispatch(tr.setSelection(selection).scrollIntoView());
+      }
+      view.focus();
     },
 
     getMarkdown() {

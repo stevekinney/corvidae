@@ -84,6 +84,26 @@ Inside a `FormField` the field reads its label, description, error, `required` a
 
 An edited value writes no empty paragraph, never as a `<br />` line, and starts and ends with no newline: two paragraphs with an empty line between them read `one\n\ntwo`. A list item or quote with nothing in it is left out. A list item with no words of its own but a list under it keeps its bare marker, and the nested list stays under it (`* * nested`). This changes only what is written: the empty lines stay in the surface, with the caret and undo as before. A `<br />` typed as characters, or inside a block of code, is kept. A stored `<br />` on a line of its own loads as an empty line, so the next edit leaves it out.
 
+## Focus
+
+`focus` on the instance focuses the surface: with the caret where it was, or before the first character for `'start'` and after the last for `'end'`. It can be called as soon as the field is mounted. The focus and the caret then come once the editor has loaded, unless focus has moved to another element by then.
+
+```svelte
+<script lang="ts">
+  import { MarkdownField } from '@lostgradient/editor';
+  import { onMount } from 'svelte';
+
+  let notes = $state('Ring the plumber');
+  let field: ReturnType<typeof MarkdownField>;
+
+  onMount(() => field.focus('end'));
+</script>
+
+<MarkdownField bind:this={field} id="notes" label="Notes" bind:value={notes} />
+```
+
+A new `value` that arrives before the editor has loaded counts: `'end'` is its end. One set later replaces the text, and the caret goes to its end. A `disabled` field takes no focus. Focusing the `role="textbox"` element yourself starts at the start of the text.
+
 ## Keys
 
 One Escape in the surface closes a `Modal` or another dialog around the field. While a link panel, the "More formatting" panel or the "Block type" menu is open, that press closes only it. A visible tooltip, such as a toolbar button's, takes the first Escape itself, so what is behind it closes on the next. A `Modal` with `dismissOnEscape={false}` stays open.
