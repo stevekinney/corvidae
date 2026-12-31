@@ -25,13 +25,11 @@ export type SqlMigration = {
 
 const MIGRATIONS_TABLE = 'credentials_migrations';
 
-/** Holds back other `migrate` runs until this transaction ends. The number only has to be ours. */
-const setupLock = statement('SELECT pg_advisory_xact_lock(3694202612310001)');
-
 /**
- * `LOCK TABLE` takes no snapshot, so a run that waited here reads what the run before it committed.
+ * Held while `migrate` creates its two tables: on Postgres, `CREATE TABLE IF NOT EXISTS` run twice
+ * at once can fail instead of finding the other's table. The number only has to be ours.
  */
-const migrationsLock = statement(`LOCK TABLE ${MIGRATIONS_TABLE} IN SHARE ROW EXCLUSIVE MODE`);
+const setupLock = statement('SELECT pg_advisory_xact_lock(3694202612310001)');
 
 function statement(sql: string, ...parameters: SqlStatement['parameters']): SqlStatement {
   return { sql, parameters };
@@ -97,7 +95,6 @@ export async function migrate(
     if (applied.has(id)) continue;
     try {
       await database.batch([
-        ...(postgres ? [migrationsLock] : []),
         guard(
           dialect,
           statement(`NOT EXISTS (SELECT 1 FROM ${MIGRATIONS_TABLE} WHERE id = ${first})`, id),
