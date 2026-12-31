@@ -442,7 +442,15 @@ function comparable(answer: unknown): string {
 }
 
 describe('an agent on somebody else’s Worker (AC8)', () => {
-  uses('shared');
+  // Definition reads and writes inspect the host's catalog. Keep unrelated agents out of it.
+  let comparisonHost: AgentWorld;
+  beforeAll(async () => {
+    comparisonHost = await agentWorld();
+    world = comparisonHost;
+  });
+  afterAll(async () => {
+    await comparisonHost?.dispose();
+  });
 
   /** The file of an agent whose only child is `child`, which the host's own key runs. */
   const parentOf = (child: string) =>
@@ -461,14 +469,18 @@ describe('an agent on somebody else’s Worker (AC8)', () => {
     const answers: Record<string, unknown> = {};
     const chat = chats.get(`${actor} ${agent}`)!;
     const definition = onWorker(installation);
-    const { hash } = await world.read(plainId);
-    const holder = await world.read(holderId);
+    // Read a single state before any of the attempted writes. The writes stay ordered.
+    const [plain, holder, get, revisions, versions, parent, models] = await Promise.all([
+      world.read(plainId),
+      world.read(holderId),
+      world.call(actor, 'bureau.agents.definitions.get', { id: agent }),
+      world.call(actor, 'bureau.agents.definitions.revisions', { id: agent }),
+      world.call(actor, 'bureau.agents.versions.list', { id: agent }),
+      world.call(actor, 'bureau.agents.definitions.get', { id: `parent-${agent}` }),
+      world.call(actor, 'bureau.agents.models', { agentName: agent }),
+    ]);
+    Object.assign(answers, { get, revisions, versions, 'parent’s get': parent, models });
     const calls: Record<string, [string, object]> = {
-      get: ['bureau.agents.definitions.get', { id: agent }],
-      revisions: ['bureau.agents.definitions.revisions', { id: agent }],
-      versions: ['bureau.agents.versions.list', { id: agent }],
-      'parent’s get': ['bureau.agents.definitions.get', { id: `parent-${agent}` }],
-      models: ['bureau.agents.models', { agentName: agent }],
       create: ['bureau.agents.definitions.create', { id: fresh('new'), definition }],
       'create with it as a child': [
         'bureau.agents.definitions.update',
@@ -476,7 +488,7 @@ describe('an agent on somebody else’s Worker (AC8)', () => {
       ],
       repoint: [
         'bureau.agents.definitions.update',
-        { id: plainId, expectedHash: hash, definition },
+        { id: plainId, expectedHash: plain.hash, definition },
       ],
       try: ['bureau.agents.try', { definition, message: 'go' }],
       duplicate: ['bureau.agents.definitions.duplicate', { id: `shipper:shipped-${agent}` }],
