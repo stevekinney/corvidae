@@ -8,7 +8,7 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 - Review outcome: Pending. The design-reviewer verdict has not been recorded yet.
 - Nearest neighbours: DescriptionList, StackedListItem meta line, Badge.
 - Why this component exists: A line of facts joined by a separator glyph breaks mid-fact when it wraps and reads as one run of text. Typed facts with an icon and a value, separated by space, wrap only between facts.
-- Findings and resolutions: Colour never carries meaning: the icon is decorative and each fact can carry a hidden kind label. A long value is cut with an ellipsis instead of breaking inside the fact.
+- Findings and resolutions: Colour never carries meaning: the icon is decorative and each fact can carry a hidden kind label. A fact longer than its row wraps inside itself, so nothing is cut off.
 
 ## Novel interaction accessibility review
 
