@@ -202,6 +202,8 @@ type StoredTask = {
   readonly workflowId: string;
   readonly state: string;
   readonly startedAt?: number;
+  /** Until when a `leased` task is offered to nobody else. */
+  readonly leaseDeadline?: number;
 };
 
 /** Every task of a run's `model` workflows on the ledger. */
