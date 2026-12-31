@@ -1286,6 +1286,169 @@ for (const width of WIDTHS) {
   });
 }
 
+/** What the page says of each reason a schedule can't go on in its chat (COR-3729). */
+const CHAT_CAUSES = [
+  ['chat-deleted', 'Its chat was deleted'],
+  ['chat-archived', 'Its chat is archived'],
+  ['chat-of-another-agent', 'Its chat belongs to another agent'],
+  ['chat-not-found', 'Its chat can’t be found'],
+] as const;
+
+/** Serves Daily summary as a schedule the Bureau holds for its chat; the world itself is unchanged. */
+async function holdDailySummary(
+  page: Page,
+  kind: string,
+  status: 'active' | 'paused' = 'active',
+): Promise<void> {
+  await page.route('**/jsonrpc', async (route: Route) => {
+    const body = route.request().postDataJSON() as { method?: string };
+    if (body.method !== 'bureau.schedules.list') {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    const json = (await response.json()) as {
+      result: { schedules: { description: string | null }[] };
+    };
+    const schedules = json.result.schedules.map((schedule) =>
+      schedule.description === 'Daily summary'
+        ? { ...schedule, status, continuesChat: true, blocker: { kind } }
+        : schedule,
+    );
+    await route.fulfill({ response, json: { ...json, result: { ...json.result, schedules } } });
+  });
+}
+
+for (const width of assertedWidths([1280, 390] as const, { phone: true })) {
+  for (const [kind, says] of CHAT_CAUSES) {
+    test(`Daily summary says that ${says.toLowerCase()} and offers a new chat, at ${width} pixels`, async ({
+      page,
+      checkA11y,
+    }) => {
+      await resizeAndSettle(page, { width, height: 1000 });
+      await holdDailySummary(page, kind);
+      await page.goto('/schedules');
+      const row = page.getByRole('listitem').filter({ hasText: 'Daily summary' });
+      await expect(row).toContainText('Needs attention');
+      await expect(row).toContainText(says);
+      await expect(row).toContainText('No next run');
+      await captureForDesignReview(page, {
+        route: '/schedules',
+        state: kind,
+        source: SOURCE,
+      });
+
+      await openSchedule(page, 'Daily summary');
+      const main = page.locator('main');
+      const reasons = main.getByTestId('schedule-blockers').getByRole('listitem');
+      await expect(reasons).toHaveCount(1);
+      await expect(reasons).toContainText(says);
+      const action = reasons.getByRole('button', { name: 'Continue in a new chat' });
+      await expect(action).toBeEnabled();
+      await expect(main.getByRole('switch')).toHaveCount(0);
+      // Nothing is coming until its owner acts, so the page lists no run ahead of Now.
+      await expect(main.locator('.cinder-page-header')).toContainText('No next run.');
+      await expect(runsList(page).locator('li[data-cinder-kind]').first()).toHaveAttribute(
+        'data-cinder-kind',
+        'now',
+      );
+      await expect(main.getByRole('button', { name: 'Run now' })).toHaveAccessibleDescription(
+        `${says}.`,
+      );
+
+      // The action keeps to the card: under the sentence on a phone, beside it on a desktop.
+      const { card, text, button } = await readBoxes(page, {
+        card: reasons,
+        text: reasons.getByText(says),
+        button: action,
+      });
+      expect(button.x + button.width).toBeLessThanOrEqual(card.x + card.width + 0.5);
+      if (width < 640) expect(button.y).toBeGreaterThanOrEqual(text.y + text.height);
+      else {
+        expect(button.x).toBeGreaterThanOrEqual(text.x + text.width);
+        // One line of text sits on the button's middle.
+        const middles = [text, button].map((box) => box.y + box.height / 2);
+        expect(Math.abs(middles[0]! - middles[1]!)).toBeLessThanOrEqual(1);
+      }
+
+      await captureForDesignReview(page, {
+        route: '/schedules/:schedule',
+        state: kind,
+        source: SOURCE,
+      });
+      await checkA11y(`schedule detail, ${kind} at ${width}px`);
+    });
+  }
+
+  test(`Daily summary, paused, says why its switch stays off and why its edit form lists no runs, and offers a new chat, at ${width} pixels`, async ({
+    page,
+    checkA11y,
+  }) => {
+    await resizeAndSettle(page, { width, height: 1000 });
+    await holdDailySummary(page, 'chat-deleted', 'paused');
+    await openSchedule(page, 'Daily summary');
+    const main = page.locator('main');
+    const toggle = main.getByRole('switch');
+    await expect(toggle).toHaveAttribute('aria-readonly', 'true');
+    await expect(toggle).toHaveAccessibleDescription('Its chat was deleted.');
+    await captureForDesignReview(page, {
+      route: '/schedules/:schedule',
+      state: 'chat-deleted-paused',
+      source: SOURCE,
+    });
+    await checkA11y(`schedule detail, paused with its chat deleted at ${width}px`);
+
+    await main.getByRole('button', { name: 'Edit', exact: true }).click();
+    const preview = main.getByTestId('schedule-when').locator('.cinder-schedule-builder__preview');
+    await expect(preview.getByRole('listitem')).toHaveText(['Its chat was deleted.']);
+    await preview.scrollIntoViewIfNeeded();
+    await captureForDesignReview(page, {
+      route: '/schedules/:schedule/edit',
+      state: 'chat-deleted',
+      source: SOURCE,
+    });
+  });
+}
+
+/** Reports a principal that may read what a schedule's page shows and change nothing. */
+async function mayOnlyRead(page: Page): Promise<void> {
+  const actual = await page.request.get('/api/v1/principal');
+  const { workspace } = await actual.json();
+  const scopes = ['schedules:read', 'workflows:read', 'runs:read', 'contexts:read', 'agents:read'];
+  const principal = { method: 'api-key', subject: 'anonymous:local', scopes, workspace };
+  await page.route('**/api/v1/principal', (route) => route.fulfill({ json: principal }));
+}
+
+for (const width of assertedWidths([1280, 390, 320] as const, { phone: true })) {
+  test(`why a new chat is not on offer shows beside its reason and not over it, at ${width} pixels`, async ({
+    page,
+    checkA11y,
+  }) => {
+    await resizeAndSettle(page, { width, height: 1000 });
+    await mayOnlyRead(page);
+    await holdDailySummary(page, 'chat-deleted');
+    await openSchedule(page, 'Daily summary');
+    const reasons = page.locator('main').getByTestId('schedule-blockers').getByRole('listitem');
+    await reasons.getByRole('button', { name: 'Continue in a new chat' }).focus();
+    const tooltip = page.getByRole('tooltip').filter({ hasText: 'permission to change schedules' });
+    await expect(tooltip).toBeVisible();
+
+    const { shown, reason } = await readBoxes(page, {
+      shown: tooltip,
+      reason: reasons.getByText('Its chat was deleted'),
+    });
+    expect(shown.y).toBeGreaterThanOrEqual(reason.y + reason.height);
+    expect(shown.x).toBeGreaterThanOrEqual(0);
+    expect(shown.x + shown.width).toBeLessThanOrEqual(width);
+    await captureForDesignReview(page, {
+      route: '/schedules/:schedule',
+      state: 'chat-deleted-read-only',
+      source: SOURCE,
+    });
+    await checkA11y(`schedule detail, its chat deleted, read only at ${width}px`);
+  });
+}
+
 test('Daily summary shown stale: the header and the runs are as they were, and Skip is inert (73p)', async ({
   page,
   pageErrors,

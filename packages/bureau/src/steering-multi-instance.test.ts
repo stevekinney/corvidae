@@ -47,6 +47,7 @@ import {
   createSqliteStorageFixture,
   type PersistentBureauStorageFixture,
 } from './test/storage-fixtures';
+import { deleteUnrecorded } from './testing/unrecorded-deletion.test-support';
 import { createVendorCatalog } from './testing/vendor-catalog.test-support';
 
 /** A Bureau over a new handle on `database`, as another process would open. */
@@ -243,7 +244,7 @@ describe('durable steering across two Bureau processes', () => {
         requestedValue: { target: 'model', override: 'claude-sonnet-5' },
       });
 
-      await bureau.contexts.delete(sessionId);
+      await deleteUnrecorded(bureau, sessionId);
       await startRunningSession(bureau, sessionId);
 
       // A different value under the deleted incarnation's key is a new
@@ -1035,7 +1036,7 @@ describe('durable steering across two Bureau processes', () => {
       // A's run keeps going after B deletes its session and recreates the
       // id with a run of its own; only B's run belongs to the new session.
       const sessionId = await startRunningSession(bureauA);
-      await bureauB.contexts.delete(sessionId);
+      await deleteUnrecorded(bureauB, sessionId);
       await startRunningSession(bureauB, sessionId);
       const recreated = await bureauB.contexts.get(sessionId);
       const pause = await bureauB.contexts.steer(sessionId, {

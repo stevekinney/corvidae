@@ -77,6 +77,8 @@ export interface SessionsPeers {
   readonly whenActiveRunTerminal: (activeRun: ActiveRun) => Promise<void>;
   /** Drains the outbox of a session. */
   readonly drainOutbox: () => Promise<void>;
+  /** Reviews the schedules that continue a chat that was deleted, archived or unarchived (COR-3729). */
+  readonly scheduleChatChanged: (sessionId: string) => void;
   /** Aborts a run. */
   readonly abortRun: (id: string, reason?: string) => RunSummary;
   /** Revokes the pending approvals of a run. */
@@ -304,7 +306,10 @@ export function createSessions<D extends AgentDefinitions>(
         },
         { refreshActivity: false },
       );
-      if (written !== undefined) return { contextId: id, changed: true, archivedAt };
+      if (written !== undefined) {
+        peers.scheduleChatChanged(id);
+        return { contextId: id, changed: true, archivedAt };
+      }
       if (found.archivedAt !== null) {
         return { contextId: id, changed: false, archivedAt: found.archivedAt };
       }
@@ -344,6 +349,7 @@ export function createSessions<D extends AgentDefinitions>(
       { refreshActivity: false },
     );
     if (written !== undefined) {
+      peers.scheduleChatChanged(id);
       return { contextId: id, changed: found.wasArchived, archivedAt: null };
     }
     // Nothing written: no such session (or incarnation), or one that records no archive.
@@ -1226,6 +1232,7 @@ export function createSessions<D extends AgentDefinitions>(
         throw error;
       }
       onStoreDeletionCommitted();
+      if (removedLiveRecord) peers.scheduleChatChanged(id);
       if (!removedLiveRecord) await core.chatContentPurge.forget(deletedChat);
       // COR-3235 — who shaped the chat goes with it.
       if (removedLiveRecord) await core.runContributors.chats.forget(id, session.incarnation);

@@ -9,6 +9,7 @@ import type { HttpClient, ScheduleSummary } from '@lostgradient/weft';
 import { HttpClientError, isWeftFault } from '@lostgradient/weft/client';
 
 import {
+  bureauSpecOf,
   cancelAgentSchedule,
   isOccurrenceNotNext,
   listAgentScheduleMissed,
@@ -17,6 +18,7 @@ import {
   runNowAgentSchedule,
   skipNextAgentSchedule,
   unskipAgentSchedule,
+  updateAgentSchedule,
   type MissedFire,
   type RunNowOutcome,
 } from '~/src/lib/bureau-schedules.ts';
@@ -42,6 +44,11 @@ import {
 export type ScheduleTarget = {
   readonly schedule: Pick<ScheduleSummary, 'id' | 'revision' | 'status'>;
   readonly kind: ScheduleKind;
+};
+
+/** A schedule as the page read it with its cadence, which moving it to a new chat sends back. */
+export type ContinuingTarget = ScheduleTarget & {
+  readonly schedule: Pick<ScheduleSummary, 'cronExpression' | 'intervalMs'>;
 };
 
 /** What a kind of schedule can be asked to do. */
@@ -173,6 +180,29 @@ export async function cancelTarget(client: HttpClient, target: ScheduleTarget): 
     case 'unknown':
       return refuse(target, 'cancelled');
   }
+}
+
+/**
+ * Moves a schedule that can't go on in its chat to a new one (COR-3729), which the Bureau names and
+ * the next run makes. Nothing else about the schedule changes: its cadence is sent back as it was
+ * read, because an update always names one.
+ */
+export async function continueInNewChat(target: ContinuingTarget): Promise<void> {
+  const { cronExpression, intervalMs } = target.schedule;
+  const spec =
+    cronExpression === undefined
+      ? intervalMs === undefined
+        ? undefined
+        : { every: intervalMs }
+      : { cron: cronExpression };
+  if (target.kind.kind !== 'agent-run' || spec === undefined) {
+    return refuse(target, 'moved to a new chat');
+  }
+  await updateAgentSchedule(
+    target.schedule.id,
+    { spec: bureauSpecOf(spec), continueChat: true },
+    target.schedule.revision,
+  );
 }
 
 /**

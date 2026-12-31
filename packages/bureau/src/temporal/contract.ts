@@ -51,6 +51,11 @@ export const contextRefusalMemoKey = 'bureauContextRefusal';
  * context and new session, as Weft's command ledger holds a request ID.
  */
 export const commandMemoKey = 'bureauCommand';
+/**
+ * The memo key of a context record that says a context was deleted and who owned it (COR-3729), at
+ * `<context>-deleted`, so a start that would make the context again finds it by its Workflow ID.
+ */
+export const contextDeletionMemoKey = 'bureauContextDeletion';
 export const sessionInputUpdate = 'bureau/session/input';
 /**
  * Input that replaces a queued input (COR-3189). A Workflow from before superseding registers no
