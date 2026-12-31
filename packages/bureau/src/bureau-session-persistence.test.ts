@@ -152,4 +152,60 @@ describe('createSessionPersistence', () => {
       'approval:run-2:other': {},
     });
   });
+
+  for (const [when, lastRunId] of [
+    ['this run’s end', 'run-1'],
+    ['a newer run', 'run-2'],
+  ] as const) {
+    it(`keeps the rows of a session that holds ${when}, and adds the ones it lacks`, async () => {
+      const row = (id: string, position: number, content: string) => ({
+        id,
+        position,
+        content,
+        role: 'assistant' as const,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        metadata: {},
+        hidden: false,
+      });
+      const history = (...rows: ReturnType<typeof row>[]) => ({
+        ...createConversationHistory({ id: 'session-late' }),
+        ids: rows.map(({ id }) => id),
+        messages: Object.fromEntries(rows.map((entry) => [entry.id, entry])),
+      });
+      let storedSession: AgentSession | undefined = createAgentSession({
+        id: 'session-late',
+        agentName: 'default',
+        conversationHistory: history(row('question', 0, 'charged'), row('newer', 1, 'later')),
+        metadata: { lastRunId, lastRunStatus: 'completed' },
+      });
+      const persistence = createSessionPersistence({
+        sessionStore: {
+          load: async () => storedSession,
+          update: async (_id, updater) => {
+            storedSession = (await updater(storedSession)) ?? storedSession;
+            return storedSession;
+          },
+        },
+        orphanedRunIds: new Set(),
+        store: { getRun: () => undefined },
+        retryDelayMilliseconds: 1,
+        sleep: async () => {},
+        diagnose: () => {},
+        serializeError: String,
+      });
+
+      await persistence.saveSession(
+        'session-late',
+        new Conversation(history(row('question', 0, 'waits'), row('reply', 1, 'said'))),
+        { lastRunId: 'run-1', lastRunStatus: 'completed' },
+        undefined,
+        history(),
+        undefined,
+        'run-1',
+      );
+
+      const { ids, messages } = storedSession!.conversationHistory;
+      expect(ids.map((id) => messages[id]?.content)).toEqual(['charged', 'later', 'said']);
+    });
+  }
 });

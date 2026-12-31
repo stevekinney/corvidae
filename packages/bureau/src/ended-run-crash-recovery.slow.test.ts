@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { EventType } from '@ag-ui/core';
+import { principalFromUnauthenticatedLocal } from '@lostgradient/backchannel';
 import { HANG_GUARD_MILLISECONDS, spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { openPostgresTestDatabase } from '@lostgradient/testing/postgres-server';
 import { afterAll, describe, expect, it } from 'bun:test';
@@ -139,7 +140,64 @@ async function approvalKept(scope: ScenarioScope, store: EndedRunStore): Promise
   }
 }
 
-const SCENARIOS = { killed: killedHost, second: secondHost, approval: approvalKept };
+/**
+ * COR-3680: the first host's run ends on an approval, and its save is held. A second host reads
+ * the chat's rows for a start, and a third boots and writes the end. The approval waits through a
+ * start on both, each row is there once, and the answer stays when the first host's save lands.
+ */
+async function answeredBeforeSave(scope: ScenarioScope, store: EndedRunStore): Promise<void> {
+  const first = await openEndedRunHost(store, [CHARGE]);
+  const second = await openEndedRunHost(store, ['Second run.']);
+  scope.onHang(() => Promise.all([first.close(), second.close()]));
+  const save = await first.askWithSaveHeld();
+  second.answer();
+  const refusals = async (host: Host, runId: string) => {
+    const events = await readAgUiStream(await host.start(runId, NEW_MESSAGE));
+    return events.map(({ event }) => event);
+  };
+  const busy = [{ type: EventType.RUN_ERROR, code: 'THREAD_BUSY' }];
+  let third: Host | undefined;
+  try {
+    const ended = await first.lastRunId();
+    expect(await refusals(second, 'client-run-2')).toMatchObject(busy);
+    const added = await second.rows();
+    expect(added.slice(0, 2)).toEqual(['hello', 'Charging.']);
+
+    third = await openEndedRunHost(store, ['Third run.']);
+    third.answer();
+    await third.bureau.recovery();
+    expect(await third.rows()).toEqual(added);
+    expect(await refusals(third, 'client-run-3')).toMatchObject(busy);
+    const [review, ...others] = await third.bureau.reviews.listPending();
+    expect(others).toEqual([]);
+    await third.bureau.reviews.resolve({
+      id: review!.id,
+      decision: 'approve',
+      principal: 'anonymous:local',
+      reviewer: principalFromUnauthenticatedLocal(),
+    });
+    const answered = await third.history();
+    expect(answered.map(({ toolResult }) => toolResult?.outcome)).toContain('success');
+    expect(answered).toHaveLength(added.length);
+
+    save.release();
+    await first.bureau.internals.whenTaskRecorded(ended);
+    expect(await third.history()).toEqual(answered);
+    expect(await third.bureau.reviews.listPending()).toEqual([]);
+  } finally {
+    save.release();
+    await third?.close();
+    await second.close();
+    await first.close();
+  }
+}
+
+const SCENARIOS = {
+  killed: killedHost,
+  second: secondHost,
+  approval: approvalKept,
+  answered: answeredBeforeSave,
+};
 const outcomes = new Map<string, ScenarioOutcome>();
 for (const [name, run] of Object.entries(SCENARIOS)) {
   outcomes.set(
@@ -174,6 +232,10 @@ for (const [backend, name] of [
 
     it('keeps the approval of a run another host saves before the rows are added', () => {
       expectScenarioPassed(outcomes.get(`${backend} approval`));
+    });
+
+    it('keeps the answer to an approval when the save of the run that asked lands after it', () => {
+      expectScenarioPassed(outcomes.get(`${backend} answered`));
     });
   });
 }

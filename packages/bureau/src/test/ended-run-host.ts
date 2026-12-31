@@ -135,6 +135,12 @@ export async function openEndedRunHost(
       const { ids, messages } = session!.conversationHistory;
       return ids.map((id) => messages[id]!.content);
     },
+    /** The chat's rows, in order. */
+    async history() {
+      const session = await bureau.contexts.get(THREAD);
+      const { ids, messages } = session!.conversationHistory;
+      return ids.map((id) => messages[id]!);
+    },
     async metadata() {
       const session = await bureau.contexts.get(THREAD);
       return session!.metadata;

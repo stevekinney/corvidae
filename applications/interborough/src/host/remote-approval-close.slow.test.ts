@@ -93,14 +93,16 @@ async function close(host: Host): Promise<void> {
   await host.close();
 }
 
-/** Closes a host that has reached `stop`, and lets the held write go on as the host closes. */
-async function closeAt(stop: Stop, environment: Record<string, string>): Promise<void> {
+/** What the agent of a host does, and where the host keeps its data. */
+type Scene = Pick<ApprovalHostOptions, 'environment' | 'goesOn' | 'questions'>;
+
+/** Starts a host that asks for a charge, and resolves once it is held at `stop`. */
+async function holdHost(stop: Stop, scene: Scene) {
   const reached = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
   const host = await start({
-    environment,
+    ...scene,
     name: 'first',
-    goesOn: stop.point === 'next model call',
     stop: {
       at: stop,
       reached: () => {
@@ -111,6 +113,12 @@ async function closeAt(stop: Stop, environment: Record<string, string>): Promise
   });
   const requested = requestCharge(host, stop.kind).catch(() => undefined);
   await reached.promise;
+  return { host, released, requested };
+}
+
+/** Closes a host that has reached `stop`, and lets the held write go on as the host closes. */
+async function closeAt(stop: Stop, scene: Scene): Promise<void> {
+  const { host, released, requested } = await holdHost(stop, scene);
   // Closing waits for the save of a run that has ended. Every other write lands once the Bureau is
   // disposed, where a write still on its way to a remote store can.
   const closeWaits = stop.point === 'settlement' || stop.point === 'session end';
@@ -122,12 +130,12 @@ async function closeAt(stop: Stop, environment: Record<string, string>): Promise
 }
 
 /** Runs a host in a process of its own that is killed at `stop`. */
-async function killAt(stop: Stop, environment: Record<string, string>): Promise<void> {
+async function killAt(stop: Stop, scene: Scene): Promise<void> {
   const child = spawnWithHangGuard(
     [
       process.execPath,
       join(import.meta.dir, 'approval-close.test-support.ts'),
-      JSON.stringify({ at: stop, environment }),
+      JSON.stringify({ at: stop, ...scene }),
     ],
     { stdout: 'ignore', stderr: 'pipe' },
   );
@@ -153,7 +161,17 @@ async function listed(host: Host) {
   return {
     tasks: tasks.map((task) => task.status),
     approvals: pending.map((review) => review.id),
+    chats: new Set(tasks.map((task) => task.contextId)),
   };
+}
+
+/** How each tool call of the chat a host lists came out, in the order of its rows. */
+async function outcomes(host: Host) {
+  const { chats } = await listed(host);
+  const [chat] = chats;
+  const session = await host.bureau.contexts.get(chat ?? '');
+  const { ids, messages } = session!.conversationHistory;
+  return ids.map((id) => [id, messages[id]?.toolResult?.outcome]);
 }
 
 /** What a host lists once it has taken up the run it found: nothing of it is still going on. */
@@ -168,13 +186,17 @@ async function settledList(host: Host) {
   return listed(host);
 }
 
-async function approve(host: Host, id: string): Promise<void> {
+async function decide(host: Host, id: string, decision: 'approve' | 'deny'): Promise<void> {
   await host.bureau.reviews.resolve({
     id,
-    decision: 'approve',
+    decision,
     principal: 'anonymous:local',
     reviewer: principalFromUnauthenticatedLocal(),
   });
+}
+
+async function approve(host: Host, ids: readonly string[]): Promise<void> {
+  for (const id of ids) await decide(host, id, 'approve');
   await waitUntil(
     async () => {
       const { tasks, approvals } = await listed(host);
@@ -200,14 +222,16 @@ for (const mode of MODES) {
         );
         for (const stop of stops) {
           test(`${ending} ${stop.moment} the ${stop.point} of a ${kind}: the next host asks once and goes on`, async () => {
-            const environment = await environmentOf(mode);
-            await (ending === 'closes' ? closeAt : killAt)(stop, environment);
+            const scene = {
+              environment: await environmentOf(mode),
+              goesOn: stop.point === 'next model call',
+            };
+            await (ending === 'closes' ? closeAt : killAt)(stop, scene);
 
             const charges: string[] = [];
             const next: ApprovalHostOptions = {
-              environment,
+              ...scene,
               name: 'next',
-              goesOn: stop.point === 'next model call',
               charge: () => charges.push(kind),
               ...(ending === 'closes' ? {} : { runtime: runtimeAfterLeases() }),
             };
@@ -219,7 +243,7 @@ for (const mode of MODES) {
             expect(waiting.approvals).toEqual([expect.stringMatching(call)]);
             expect(charges).toEqual([]);
 
-            await approve(second, waiting.approvals[0] ?? '');
+            await approve(second, waiting.approvals);
             expect(charges).toEqual([kind]);
 
             // Nothing of the question is left for a third host to ask again.
@@ -252,5 +276,79 @@ for (const mode of MODES) {
         expect(next.approvals).toHaveLength(1);
       });
     }
+
+    for (const ending of ENDINGS) {
+      for (const point of ['step', 'second step'] as const) {
+        test(`${ending} before the ${point} of a schedule fire with two questions: the next host lists both`, async () => {
+          const scene = { environment: await environmentOf(mode), goesOn: true, questions: 2 };
+          const stop = { kind: 'schedule fire', point, moment: 'before' } as const;
+          await (ending === 'closes' ? closeAt : killAt)(stop, scene);
+
+          const charges: string[] = [];
+          const next: ApprovalHostOptions = {
+            ...scene,
+            name: 'next',
+            charge: () => charges.push(stop.kind),
+            ...(ending === 'closes' ? {} : { runtime: runtimeAfterLeases() }),
+          };
+          const second = await start(next);
+          await waitUntil(
+            async () => {
+              const { approvals } = await listed(second);
+              return approvals.length === 2;
+            },
+            { message: 'the next host to list both questions' },
+          );
+          const waiting = await listed(second);
+          expect(waiting.tasks).toEqual(['input-required']);
+
+          await approve(second, waiting.approvals);
+          expect(charges).toHaveLength(2);
+
+          await close(second);
+          const left = await settledList(await start(next));
+          expect(left.approvals).toEqual([]);
+          expect(new Set(left.tasks)).toEqual(new Set(['completed']));
+          expect(charges).toHaveLength(2);
+        });
+      }
+    }
   });
 }
+
+// A local host locks its folder, so only remote hosts run side by side. The Bureau's own case over
+// SQLite is in `ended-run-crash-recovery.slow.test.ts`.
+describe.skipIf(database === null)(
+  'a remote host whose last save lands after the next host',
+  () => {
+    for (const kind of ['chat run', 'A2A task'] as const) {
+      for (const decision of ['approve', 'deny'] as const) {
+        test(`answers a ${kind} with ${decision}: the chat keeps what came of it`, async () => {
+          const scene = { environment: await environmentOf('remote'), goesOn: false };
+          const stop = { kind, point: 'session end', moment: 'before' } as const;
+          const { host, released, requested } = await holdHost(stop, scene);
+          const next = await start({ ...scene, name: 'next' });
+          const { approvals } = await settledList(next);
+          expect(approvals).toHaveLength(1);
+          await decide(next, approvals[0] ?? '', decision);
+          await waitUntil(
+            async () => {
+              const { tasks } = await listed(next);
+              return !tasks.includes('working') && !tasks.includes('input-required');
+            },
+            { message: 'the answered run to end' },
+          );
+          const answered = await outcomes(next);
+          expect(answered.some(([, outcome]) => outcome !== undefined)).toBe(true);
+          expect(answered.map(([, outcome]) => outcome)).not.toContain('action_required');
+
+          released.resolve();
+          await close(host);
+          await requested;
+
+          expect(await outcomes(next)).toEqual(answered);
+        });
+      }
+    }
+  },
+);

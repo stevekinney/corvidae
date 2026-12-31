@@ -17,10 +17,17 @@ export type RunKind = 'chat run' | 'A2A task' | 'schedule fire';
 
 /**
  * The writes a run makes from its question on, in their order. `next model call` is no write: it is
- * the call an agent that goes on after the question makes, once the step is saved.
+ * the call an agent that goes on after the question makes, once the step is saved. `second step` is
+ * the step after it, which asks again when the agent has two questions.
  */
 type StopPoint =
-  'approval' | 'step' | 'next model call' | 'workflow end' | 'settlement' | 'session end';
+  | 'approval'
+  | 'step'
+  | 'next model call'
+  | 'second step'
+  | 'workflow end'
+  | 'settlement'
+  | 'session end';
 
 /** Where a host stops. */
 export type Stop = {
@@ -52,6 +59,7 @@ function pointOf({ type, key, value }: Write): StopPoint | undefined {
     return /"lastRunStatus":"(completed|error|aborted)"/.test(session) ? 'session end' : 'approval';
   }
   if (/^durable-run:.+:step:0+$/.test(key)) return 'step';
+  if (/^durable-run:.+:step:0*1$/.test(key)) return 'second step';
   if (key.startsWith('wf-terminal:') && !key.includes('schedule-tick')) return 'workflow end';
   if (key.startsWith('bureau-task:v1:') && text().includes('"settled":{')) return 'settlement';
   return undefined;
@@ -87,6 +95,8 @@ export type ApprovalHostOptions = {
   readonly name: string;
   /** Whether the agent makes another model call after its question. */
   readonly goesOn: boolean;
+  /** How many steps ask, one question each. More than one needs an agent that goes on. */
+  readonly questions?: number;
   readonly charge?: () => void;
   readonly stop?: { readonly at: Stop; readonly reached: () => Promise<void> };
   readonly runtime?: HostOptions['runtime'];
@@ -94,7 +104,7 @@ export type ApprovalHostOptions = {
 
 /** Starts a host whose agent asks before it charges a card, and says so when that is done. */
 export function startApprovalHost(options: ApprovalHostOptions): Promise<Host> {
-  const { name, goesOn, stop } = options;
+  const { name, goesOn, questions = 1, stop } = options;
   let calls = 0;
   const charge = createTool({
     name: 'charge',
@@ -110,7 +120,10 @@ export function startApprovalHost(options: ApprovalHostOptions): Promise<Host> {
     name: AGENT,
     description: 'Charges a card once a person approves.',
     generate: async ({ conversation }) => {
-      if (!conversation.getMessages().some((message) => message.toolResult !== undefined)) {
+      const asked = conversation
+        .getMessages()
+        .filter((message) => message.toolResult !== undefined);
+      if (asked.length < questions) {
         calls += 1;
         // A call of its own each time, as a provider makes: a step that runs again asks anew.
         const id = `call-${name}-${calls}`;
@@ -179,14 +192,17 @@ export async function requestCharge(host: Host, kind: RunKind): Promise<void> {
 
 // The host that is killed: it ends itself inside the write, so nothing after it runs.
 if (import.meta.main) {
-  const { at, environment } = JSON.parse(process.argv[2] ?? '') as {
+  const { at, environment, goesOn, questions } = JSON.parse(process.argv[2] ?? '') as {
     at: Stop;
     environment: Record<string, string>;
+    goesOn: boolean;
+    questions: number;
   };
   const host = await startApprovalHost({
     environment,
     name: 'first',
-    goesOn: at.point === 'next model call',
+    goesOn,
+    questions,
     stop: {
       at,
       reached: () => {

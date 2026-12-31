@@ -20,7 +20,14 @@ const ASKED = 'approval:run-1:asked';
 const ABANDONED = 'approval:run-1:abandoned';
 
 /** A session waiting on `run-1`, whose checkpoint holds the step that asked, and its engine's word. */
-async function stopped(workflow: { status: string; finishReason?: string }) {
+async function stopped({
+  status,
+  ...result
+}: {
+  status: string;
+  finishReason?: string;
+  errorMessage?: string;
+}) {
   const runtime = createManualRuntimeServices();
   const store = textValueStore(new MemoryStorage());
   const sessions = createSessionStore(store, { runtime });
@@ -61,10 +68,10 @@ async function stopped(workflow: { status: string; finishReason?: string }) {
   });
   const engine = {
     get: async () => ({
-      status: workflow.status,
+      status,
       type: 'agentRun',
       input: { runId: 'run-1', sessionId: 'session-1' },
-      result: { finishReason: workflow.finishReason },
+      result,
     }),
   } as unknown as RegistryAgnosticEngine;
   const [listed] = await sessions.list();
@@ -77,7 +84,8 @@ async function stopped(workflow: { status: string; finishReason?: string }) {
       runtime,
       diagnose: ({ message }) => reported.push(message),
     });
-  return { runtime, store, sessions, listed: listed!, read, reported };
+  const transcript = conversation.current;
+  return { runtime, store, sessions, transcript, listed: listed!, read, reported };
 }
 
 describe('endedReviewSessionOrListed (COR-3680)', () => {
@@ -101,10 +109,37 @@ describe('endedReviewSessionOrListed (COR-3680)', () => {
     expect(stored?.conversationHistory.ids).toHaveLength(1);
   });
 
-  it('records a run that ended on a failure as one', async () => {
-    const { read } = await stopped({ status: 'completed', finishReason: 'error' });
+  it('records a run that ended on a failure as one, with its error', async () => {
+    const { read } = await stopped({
+      status: 'completed',
+      finishReason: 'error',
+      errorMessage: 'The provider refused the call.',
+    });
     const session = await read();
-    expect(session.metadata['lastRunStatus']).toBe('error');
+    expect(session.metadata).toMatchObject({
+      lastRunStatus: 'error',
+      lastError: 'The provider refused the call.',
+    });
+  });
+
+  it('leaves the rows the session already has as they are, and in their order', async () => {
+    const { sessions, transcript, read } = await stopped({ status: 'completed' });
+    const [id] = transcript.ids;
+    await sessions.update('session-1', (session) => ({
+      ...session!,
+      conversationHistory: {
+        ...session!.conversationHistory,
+        ids: [...transcript.ids],
+        messages: { [id!]: { ...transcript.messages[id!]!, content: 'Charged.' } },
+      },
+    }));
+
+    await read();
+
+    const stored = await sessions.load('session-1');
+    expect(stored?.metadata['lastRunStatus']).toBe('completed');
+    expect(stored?.conversationHistory.ids).toEqual([id!]);
+    expect(stored?.conversationHistory.messages[id!]?.content).toBe('Charged.');
   });
 
   it('leaves a run that is still going to the host that has it', async () => {
