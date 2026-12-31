@@ -45,6 +45,7 @@ import {
   type ClosedApprovals,
   hasLapsedIn,
   isSettledIn,
+  isTaskCanceled,
   wasCanceled,
   wasStoppedIn,
   withoutCanceledApprovals,
@@ -108,6 +109,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     sessionId: string,
     reviewId: string,
     approval: Extract<PendingReview, { kind: 'tool-approval' }>['approval'],
+    runCanceled = false,
   ): Promise<boolean> {
     if (!runtime.sessionStore) return true;
     const serializedApproval = JSON.parse(JSON.stringify(approval)) as JSONValue;
@@ -126,7 +128,10 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
       if (settled) return undefined;
       if (
         runId !== undefined &&
-        (core.abortingRunIds.has(runId) || wasCanceled(session!.metadata, runId, task))
+        !scheduledFireApprovalRuns.has(runId) &&
+        (runCanceled ||
+          core.abortingRunIds.has(runId) ||
+          wasCanceled(session!.metadata, runId, task))
       ) {
         canceled = true;
         settled = true;
@@ -475,15 +480,25 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     throw lastError;
   }
 
+  /**
+   * Keeps an approval that waits, as {@link persistPendingApprovalOverride} does. The run can be
+   * canceled on another host meanwhile. That cancel records it on the task before it last looks for
+   * approvals to close, so one that is stored ahead of the read here is closed by one of the two.
+   * The engine does not say it: a closing host leaves its runs `cancelled` there as well.
+   */
   async function persistPendingApprovalOverrideWithRetry(
     sessionId: string,
     reviewId: string,
     approval: Extract<PendingReview, { kind: 'tool-approval' }>['approval'],
   ): Promise<boolean> {
+    const runId = approval.approvalBinding?.runId;
     let lastError: unknown;
     for (let attempt = 1; attempt <= SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS; attempt += 1) {
       try {
-        return await persistPendingApprovalOverride(sessionId, reviewId, approval);
+        const kept = await persistPendingApprovalOverride(sessionId, reviewId, approval);
+        if (!kept || runId === undefined || !isTaskCanceled(await core.tasks.record(runId)))
+          return kept;
+        return await persistPendingApprovalOverride(sessionId, reviewId, approval, true);
       } catch (error) {
         lastError = error;
         if (attempt < SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS) {

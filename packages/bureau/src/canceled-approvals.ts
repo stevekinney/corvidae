@@ -17,6 +17,7 @@ import {
   placeWaitingOutcomes,
 } from './a2a-continuation';
 import { isJsonObject, omitKey, omitStartedRecord } from './approval-state-records';
+import type { TaskRecord } from './task-registry';
 
 type Metadata = Readonly<Record<string, JSONValue>>;
 
@@ -109,20 +110,25 @@ function isRunCanceledIn(metadata: Metadata, runId: string): boolean {
 }
 
 /**
- * Whether `runId`, whose task's record is `task`, was canceled by someone, as {@link isRunCanceledIn}
- * says of a run that was stopped, or by the cancel of the approval it had ended on. The record alone
- * does not say it: it also calls a run canceled that its host left, closing (`host-stopped`) or
- * killed (still `running` in the chat), and the approval of such a run is still to be answered.
+ * Whether a task's record says that it was canceled where its run was not going. Only a cancel
+ * writes a `canceled` cleanup. A `canceled` status alone also marks a run that its host left,
+ * closing or killed, and the approval of such a run is still to be answered.
+ */
+export function isTaskCanceled(task: Pick<TaskRecord, 'settled' | 'cleanup'> | undefined): boolean {
+  return task?.settled?.status === 'canceled' && task.cleanup === 'canceled';
+}
+
+/**
+ * Whether `runId`, whose task's record is `task`, was canceled by someone, as its chat or its record
+ * says it. The record says it for good, also once the chat has gone on to another run.
  */
 export function wasCanceled(
   metadata: Metadata,
   runId: string,
-  task: { readonly settled?: { readonly status: string } | undefined } | undefined,
+  task: Pick<TaskRecord, 'settled' | 'cleanup'> | undefined,
 ): boolean {
-  if (isRunCanceledIn(metadata, runId)) return true;
-  if (task?.settled?.status !== 'canceled' || metadata['lastRunId'] !== runId) return false;
-  const status = metadata['lastRunStatus'];
-  return wasStoppedIn(metadata, runId) || (status !== 'aborted' && status !== 'running');
+  if (isRunCanceledIn(metadata, runId) || isTaskCanceled(task)) return true;
+  return task?.settled?.status === 'canceled' && wasStoppedIn(metadata, runId);
 }
 
 function withRowSaying(
@@ -191,14 +197,17 @@ export function withoutCanceledApprovals(
  */
 export function withClosedRowsOf(session: AgentSession, runId: string): AgentSession {
   let placed = session;
+  /** The calls that ended some other way, as one that ran out does: the task that goes on says how. */
+  const toBeTold = new Set<string>();
   for (const [taskId, { state, outcomes }] of continuationsOf(session.metadata)) {
-    if (state === 'canceled' && outcomes !== undefined)
-      placed = placeWaitingOutcomes(placed, taskId);
+    if (outcomes === undefined) continue;
+    if (state === 'canceled') placed = placeWaitingOutcomes(placed, taskId);
+    else for (const callId of Object.keys(outcomes)) toBeTold.add(callId);
   }
   let history = placed.conversationHistory;
   for (const id of history.ids) {
     const result = getOwn(history.messages, id)?.toolResult;
-    if (result?.outcome !== 'action_required') continue;
+    if (result?.outcome !== 'action_required' || toBeTold.has(result.callId)) continue;
     if (!isClosedUnansweredIn(placed.metadata, `approval:${runId}:${result.callId}`)) continue;
     history = withRowSaying(history, result.callId, APPROVAL_CANCELED_OUTCOME);
   }

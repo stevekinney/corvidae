@@ -74,6 +74,7 @@ import {
   withInheritedAccounting,
 } from './task-usage';
 import { isTryAgentName } from './agent-try';
+import { isTaskCanceled } from './canceled-approvals';
 import { isRunStarter, type RunStarter, startedByField } from './run-starter';
 import { runRefusalOf, type RunRefusal } from './run-refusal';
 import {
@@ -2315,14 +2316,9 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         taskId,
         (record) => {
           // A run can end after its task was canceled, on this host or another. What it used counts,
-          // and the task stays canceled. Only a cancel leaves a cleanup: a run that a closing host
-          // stopped has none, and may go on elsewhere.
+          // and the task stays canceled. A run that its host left can still be settled elsewhere.
           const canceled =
-            record.cleanup !== undefined &&
-            record.settled?.status === 'canceled' &&
-            settlement.status !== 'canceled'
-              ? record.settled
-              : undefined;
+            isTaskCanceled(record) && settlement.status !== 'canceled' ? record.settled : undefined;
           const next = withSettlement(record, { ...settlement, ...canceled });
           // COR-1946 — `owner-lost` is an inference, so the owner's real settlement of the task
           // replaces it and is announced as the settlement; any other earlier one is not.

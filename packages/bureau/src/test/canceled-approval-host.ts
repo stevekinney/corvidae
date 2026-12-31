@@ -240,6 +240,7 @@ export async function openCanceledApprovalHost(
     a2a,
     /** Resolves once an agent that goes on waits in its second model call. */
     modelWaits: modelWaits.promise,
+    sessionOf,
     say,
     /** Answers an approval on the page the chat is on, and answers with the event stream's text. */
     approveInChat: (contextId: string, runId: string, review: string): Promise<string> =>

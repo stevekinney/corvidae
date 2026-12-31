@@ -965,12 +965,10 @@ export function createReviewResolution<D extends AgentDefinitions>(
     approval: Extract<PendingReview, { kind: 'tool-approval' }>['approval'],
   ): Promise<void> {
     const { id, sessionId } = review;
-    const keep = () => peers.persistPendingApprovalOverrideWithRetry(sessionId, id, approval);
-    // A cancel that found this decision under way leaves the approval to it, and records the run as
-    // canceled: the same write, made again after that, closes the approval.
-    if ((await keep()) && (!(await isCanceledRun(review.runId)) || (await keep()))) return;
+    // A cancel that found this decision under way left the approval to it, and this closes it.
+    if (await peers.persistPendingApprovalOverrideWithRetry(sessionId, id, approval)) return;
     markReviewResolvedLocally(review);
-    throw await closedApprovalError(review.runId, id);
+    throw await closedApprovalError(review);
   }
 
   /**
@@ -990,14 +988,27 @@ export function createReviewResolution<D extends AgentDefinitions>(
       return;
     }
     markReviewResolvedLocally(review);
-    throw await closedApprovalError(review.runId, review.id);
+    throw await closedApprovalError(review);
   }
 
-  async function closedApprovalError(runId: string, reviewId: string): Promise<BureauError> {
+  /**
+   * Why an answer to an approval that is settled comes too late. The session says it before the
+   * cancel has recorded anything else: an approval that nobody answered, and that has not run out,
+   * was closed by the cancel of its run.
+   */
+  async function closedApprovalError({
+    id,
+    runId,
+    sessionId,
+    approval,
+  }: ToolApprovalReview): Promise<BureauError> {
+    const session = await runtime.sessionStore?.load(sessionId);
+    const unanswered = session !== undefined && isClosedUnansweredIn(session.metadata, id);
+    const expiresAt = approval.approvalBinding?.expiresAt ?? Number.POSITIVE_INFINITY;
+    const canceled =
+      unanswered && (expiresAt > core.shownClock.now() || (await isCanceledRun(runId)));
     return new ReviewAlreadyResolvedError(
-      (await isCanceledRun(runId))
-        ? canceledReason(runId, reviewId)
-        : `Review with id "${reviewId}" is already resolved`,
+      canceled ? canceledReason(runId, id) : `Review with id "${id}" is already resolved`,
     );
   }
 
@@ -1030,7 +1041,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
     } catch (error) {
       if (!(error instanceof ReviewAlreadyResolvedError)) throw error;
       markReviewResolvedLocally(review);
-      throw await closedApprovalError(review.runId, review.id);
+      throw await closedApprovalError(review);
     }
   }
 

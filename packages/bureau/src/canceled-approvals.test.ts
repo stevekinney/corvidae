@@ -10,10 +10,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { JSONValue } from '@lostgradient/operative';
 import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterAll, afterEach, describe, expect, it } from 'bun:test';
 
+import { withClosedRowsOf } from './canceled-approvals.ts';
 import {
   CANCELED,
   CANCELERS,
@@ -106,6 +108,8 @@ describe('the cancel of a run that waits for an approval', () => {
 
         // Read at once: the cancel answers only after the session holds all of it.
         expect(await first.held(contextId)).toEqual(nothingHeldBut(review));
+        // The host that listed the approval before, and has not been told of the cancel.
+        expect(await second.say(contextId, 'next-run', 'Just talk.')).toContain('Talking.');
         const third = await host();
         for (const each of [first, second, third]) {
           expect(await each.listed()).toEqual([]);
@@ -200,6 +204,40 @@ describe('the cancel of a run that waits for an approval', () => {
       expect(charges).toEqual([]);
     });
   }
+
+  it('closes a question its run asks elsewhere after the chat has gone on to a new message', async () => {
+    const asking = deferred();
+    const mayAsk = gate();
+    const { host, charges } = deployment({ goesOn: true });
+    const holder = await host({
+      beforeAsk: async () => {
+        asking.resolve();
+        await mayAsk.promise;
+      },
+    });
+    const { runId, contextId } = await holder.start();
+    await asking.promise;
+    const canceler = await host();
+
+    expect(await canceler.cancel('tasks.cancel', runId)).toBe('canceled');
+    expect(await canceler.say(contextId, 'next-run', 'Just talk.')).toContain('Talking.');
+    const asks = holder.seam.awaitWriteCommitted(
+      (operations) =>
+        writesOf('pendingApprovalOverrides')(operations) ||
+        writesOf('resolvedReviewIds')(operations),
+    );
+    mayAsk.resolve();
+    await asks;
+
+    const third = await host();
+    const review = `approval:${runId}:call-1`;
+    for (const each of [holder, canceler, third]) {
+      expect(await each.listed()).toEqual([]);
+      expect(await each.decide(review)).toMatch(CANCELED);
+    }
+    expect(await third.held(contextId)).toMatchObject({ approvals: [], authorities: [] });
+    expect(charges).toEqual([]);
+  });
 });
 
 describe('a cancel and an answer at the same time', () => {
@@ -407,4 +445,45 @@ it('keeps the approval of a run that a closing host stopped, and an answer runs 
   expect(await second.held(contextId)).toMatchObject({ approvals: [review], resolved: [] });
   expect(await second.decide(review)).toBe('accepted');
   expect(charges).toEqual([500]);
+});
+
+it('keeps a call of such a run waiting when the policy asks about it again', async () => {
+  const { host, close, charges } = deployment({ goesOn: true });
+  const first = await host();
+  const { contextId, review } = await first.ask();
+  await first.modelWaits;
+  await close(first);
+
+  const second = await host();
+  const decided = await second.decide(review, 'approve', { arguments: { cents: CHANGED_CENTS } });
+
+  expect(decided).not.toMatch(CANCELED);
+  expect(await second.listed()).toEqual([review]);
+  expect(await second.held(contextId)).toMatchObject({ approvals: [review], resolved: [] });
+  expect(charges).toEqual([]);
+});
+
+it('leaves the row of an approval that ran out to the task that goes on after it', async () => {
+  const { host } = deployment();
+  const first = await host();
+  const { runId, contextId, review } = await first.ask();
+  await first.bureau.internals.whenTaskRecorded(runId);
+  const asked = await first.sessionOf(contextId);
+  const settled = (outcomes: JSONValue) => ({
+    ...asked,
+    metadata: {
+      ...asked.metadata,
+      pendingApprovalOverrides: {},
+      resolvedReviewIds: [review],
+      taskContinuations: { [runId]: { runs: [], state: 'owed', outcomes } },
+    },
+  });
+  const rowOf = (session: typeof asked) =>
+    Object.values(session.conversationHistory.messages).find((row) => row.toolResult)?.toolResult
+      ?.outcome;
+
+  const result = { callId: 'call-1', outcome: 'error', content: 'It ran out.' };
+  const ranOut = settled({ 'call-1': { runId, result, metadata: {} } });
+  expect(rowOf(withClosedRowsOf(ranOut, runId))).toBe('action_required');
+  expect(rowOf(withClosedRowsOf(settled({}), runId))).toBe('error');
 });

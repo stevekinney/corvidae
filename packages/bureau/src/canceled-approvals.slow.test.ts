@@ -143,8 +143,7 @@ async function atOnce(scope: ScenarioScope, store: EndedRunStore): Promise<void>
       const ran = second.charges.length === 1;
       expect(second.charges).toEqual(ran ? [500] : []);
       if (ran) expect(answer).toBe('accepted');
-      // The session closes the approval a moment before the task's record says why.
-      else expect(answer).toMatch(/is already resolved$|was canceled, so review ".+" is closed$/);
+      else expect(answer).toMatch(CANCELED);
       // An answer that was all done by then left nothing to cancel.
       if (!ran) expect(canceled).toBe('canceled');
       expect(await second.outcomes(contextId)).toEqual([ran ? 'success' : 'error']);
