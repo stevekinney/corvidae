@@ -37,7 +37,7 @@ import { TRY_AGENT_NAME_START, tryToolProblem } from '../agent-try';
 import { NO_RUN_TOOLS } from '../run-request-context';
 import type { SessionAgentRun } from '../runtime-composition-types';
 import type { TaskToolGrant } from '../task-registry';
-import { startedByField } from '../run-starter';
+import { recordedStarter, startedByField } from '../run-starter';
 import type { WorkflowState } from '@lostgradient/weft';
 import { createTaskHandle, seedsConversation } from '../tasks/create-tasks';
 import { isPlainAuthorityRecord } from '../session-authority';
@@ -298,7 +298,7 @@ export function createTaskStart<D extends AgentDefinitions>(
         : undefined,
       hides,
     );
-    const byPerson = tryOptions.approvalChanges !== 'stricter';
+    const byPerson = recordedStarter(tryOptions.startedBy, owner) === undefined;
     core.tryAgents.hold({ name: agentName, agent, definition: tried, owner, byPerson, contextId });
     try {
       const handle = await startTask(agentName, input, {

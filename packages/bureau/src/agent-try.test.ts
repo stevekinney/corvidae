@@ -167,6 +167,24 @@ describe('trying an unsaved agent definition (COR-1911)', () => {
     expect(lastObserved(harness.observed).tools).toContain('lookup-order');
   });
 
+  // COR-3670: who wrote what is tried follows from how its run begins (COR-3690).
+  it.each([
+    ['a person', ALICE, undefined, { known: true, people: [ALICE] }],
+    ['an API key of theirs', ALICE, 'api-key', { known: false }],
+    ['another agent', ALICE, 'a2a', { known: false }],
+    ['an API key that owns it', 'api-key:alice', undefined, { known: false }],
+  ] as const)(
+    'is written by whoever tries it, when that is %s',
+    async (_, principal, startedBy, people) => {
+      const { bureau } = await start();
+
+      const tried = await bureau.agents.try(DEFINITION, 'hello', { principal, startedBy });
+      await waitForTaskState(bureau, tried.taskId);
+
+      expect(await bureau.contributorsOf(tried.taskId)).toEqual(people);
+    },
+  );
+
   it('refuses a definition that would not load as a file, naming the field, and creates nothing', async () => {
     const storage = new MemoryStorage();
     const harness = await start({ overrides: { storage } });

@@ -884,6 +884,83 @@ describe('a file on a host with members that whoever paired the Worker didn’t 
     expect(world.hostAsked).toEqual([]);
   });
 
+  test('and one that a hook starts is a key’s once a key wrote the hook, and runs for whoever wrote it', async () => {
+    const own = await pair();
+    const { calls } = await connect(own);
+    const [agent, workflow] = [fresh('agent'), fresh('workflow')];
+    await accepted(world.create(world.me, agent, onWorker(own.installationId)));
+    await accepted(
+      world.call(world.me, 'bureau.workflows.create', {
+        id: workflow,
+        definition: {
+          title: 'Title',
+          trigger: { kind: 'manual' },
+          steps: [{ kind: 'activity', handler: 'agent', input: { agent, message: 'hello' } }],
+        },
+      }),
+    );
+    const action = { type: 'start-workflow', workflowId: workflow };
+    /** A hook of `actor`'s own, which nobody else can change. */
+    const hookOf = async (actor: string): Promise<string> => {
+      const { id: hookId } = await accepted(
+        world.call(actor, 'bureau.hooks.create', { action, events: ['run.settled'] }),
+      );
+      cleanups.push(() => world.call(actor, 'bureau.hooks.delete', { hookId }));
+      return hookId;
+    };
+    const hookId = await hookOf(world.me);
+    /** The newest instance of the workflow, once a chat of `actor`'s has set one off. */
+    const fired = async (actor: string, chatted: string) => {
+      const newest = async () => {
+        const page = await accepted(world.call(actor, 'bureau.workflows.runs.list', { workflow }));
+        return page.runs[0];
+      };
+      const before = await newest();
+      await world.chat(actor, chatted, fresh('chat'));
+      let run: any;
+      await waitUntil(async () => {
+        run = await newest();
+        return run !== undefined && run.id !== before?.id && run.status !== 'running';
+      });
+      const { bureau } = world.host();
+      return {
+        status: run.status as string,
+        failure: run.failure as string | null,
+        startedBy: await bureau.internals.runStarter(run.id),
+        people: await bureau.contributorsOf(run.id),
+      };
+    };
+    const hers = {
+      status: 'completed',
+      failure: null,
+      people: { known: true, people: [world.owner] },
+    };
+    expect(await fired(world.me, agent)).toEqual({ ...hers, startedBy: undefined });
+    expect(calls).toHaveLength(2);
+    // Her own key: the instance is a key's from now on, and it is hers all the same.
+    await accepted(
+      world.call('key:admin', 'bureau.hooks.update', {
+        hookId,
+        action: { ...action, input: 'event' },
+      }),
+    );
+    expect(await fired(world.me, agent)).toEqual({ ...hers, startedBy: 'api-key' });
+    expect(calls).toHaveLength(4);
+    // Somebody else's hook, which their chat with an ordinary agent sets off.
+    const ordinary = fresh('ordinary');
+    await accepted(world.create(world.me, ordinary, onHost()));
+    await hookOf('other-admin');
+    expect(await fired('other-admin', ordinary)).toEqual({
+      status: 'failed',
+      failure: `Agent "${agent}" is unavailable: ${NOT_PAIRED}`,
+      startedBy: undefined,
+      people: { known: true, people: [world.owner, 'team:other-admin'] },
+    });
+    expect(calls).toHaveLength(4);
+    // That chat alone: the refused step was not answered here instead.
+    expect(world.hostAsked).toHaveLength(1);
+  });
+
   test('and a goal somebody else changed makes no further attempt', async () => {
     const own = await pair();
     const [asked, changed] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
