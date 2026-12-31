@@ -47,6 +47,7 @@ import {
   digestCommandPayload,
 } from '../command-ledger.ts';
 import type { CommandLedger, CommandLedgerIdentity } from '../command-ledger.ts';
+import { wasCanceled } from '../canceled-approvals.ts';
 import { readContextTombstone } from '../context-tombstone.ts';
 import { isApprovalDecisionSurface } from '../approval-decision-metadata.ts';
 import { isApproval } from '../approval-authority.ts';
@@ -989,6 +990,9 @@ export function createResume(context: ResumeContext) {
       return next;
     }
     // A tool approval is the owner's alone, so the session is the caller's own.
+    const session = await readSessionOwnedBy(bureau, request.threadId, request.owner);
+    if (session !== undefined && wasCanceled(session.metadata, decidedRunId, decidedRun))
+      throw new Error('The run was canceled while the call was going.');
     const startedBy = await bureau.internals.runStarter(decidedRunId);
     return startChatContinuation(bureau, {
       sessionId: request.threadId,

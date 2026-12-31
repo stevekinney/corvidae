@@ -1,0 +1,208 @@
+/**
+ * COR-3728 — what the cancel of a run leaves of its tool approvals in the chat's session.
+ *
+ * One update of the session closes them: the approvals, their rounds, their started records and the
+ * run's saved authority go, `resolvedReviewIds` names each as settled, and a row that shows one as
+ * waiting says what became of it. An answer records that it is about to act in an update of the same
+ * session, so whichever of the two commits first decides, on any host.
+ *
+ * Everything here reads and changes a session value. Nothing here stores anything.
+ */
+import type { AgentSession, JSONValue } from '@lostgradient/operative';
+import { type ConversationHistory, getOwn, resolveToolResult } from 'conversationalist';
+
+import {
+  APPROVAL_INTERRUPTED_OUTCOME,
+  continuationsOf,
+  placeWaitingOutcomes,
+} from './a2a-continuation';
+import { isJsonObject, omitKey, omitStartedRecord } from './approval-state-records';
+
+type Metadata = Readonly<Record<string, JSONValue>>;
+
+/** What the chat says of a call whose approval the cancel of its run closed. */
+export const APPROVAL_CANCELED_OUTCOME = 'Tool approval was canceled because the run was stopped.';
+
+/** An approval the cancel of its run closes. */
+export interface ApprovalToClose {
+  readonly id: string;
+  /** Whether it was answered by a process that stopped before saving what came of the call. */
+  readonly interrupted: boolean;
+}
+
+/** An approval the cancel of its run closed, as the session held it. */
+export interface ClosedApproval {
+  readonly id: string;
+  /** Absent for an approval the session did not hold yet. */
+  readonly approval: JSONValue | undefined;
+  readonly round: number;
+}
+
+/**
+ * What the cancel of a run came to in its session. `closed` are the approvals this update closed,
+ * and `deciding` those whose answer was given first and is still being carried out. `waited` is
+ * whether the run waited on any of them, an expired one not counted.
+ */
+export interface ClosedApprovals {
+  readonly closed: readonly ClosedApproval[];
+  readonly deciding: readonly string[];
+  readonly waited: boolean;
+  /** The agent of the chat; absent when it has no session. */
+  readonly agentName: string | undefined;
+}
+
+/** The ids of the run's approvals `metadata` holds. */
+export function approvalsHeldOf(metadata: Metadata, runId: string): readonly string[] {
+  const held = metadata['pendingApprovalOverrides'];
+  if (!isJsonObject(held)) return [];
+  return Object.keys(held).filter((id) => id.startsWith(`approval:${runId}:`));
+}
+
+/** Whether the approval `metadata` holds under `reviewId` has run out at `now`. */
+export function hasLapsedIn(metadata: Metadata, reviewId: string, now: number): boolean {
+  const held = metadata['pendingApprovalOverrides'];
+  const approval = isJsonObject(held) && Object.hasOwn(held, reviewId) ? held[reviewId] : undefined;
+  const binding = isJsonObject(approval) ? approval['approvalBinding'] : undefined;
+  const expiresAt = isJsonObject(binding) ? binding['expiresAt'] : undefined;
+  return typeof expiresAt === 'number' && expiresAt <= now;
+}
+
+/**
+ * Whether the session holds the review as settled. The write that settles a review also takes its
+ * approval out of those that wait. One that is still held there waits, whatever the mark says.
+ */
+export function isSettledIn(metadata: Metadata, reviewId: string): boolean {
+  const resolved = metadata['resolvedReviewIds'];
+  const waiting = metadata['pendingApprovalOverrides'];
+  const held = isJsonObject(waiting) && Object.hasOwn(waiting, reviewId);
+  return !held && Array.isArray(resolved) && resolved.includes(reviewId);
+}
+
+/** Whether the review was settled by something other than an answer, such as the cancel of its run. */
+export function isClosedUnansweredIn(metadata: Metadata, reviewId: string): boolean {
+  const decisions = metadata['resolvedReviewDecisions'];
+  return (
+    isSettledIn(metadata, reviewId) &&
+    !(isJsonObject(decisions) && Object.hasOwn(decisions, reviewId))
+  );
+}
+
+/** Whether the session says its last run, `runId`, was aborted by something but a closing host. */
+export function wasStoppedIn(metadata: Metadata, runId: string): boolean {
+  return (
+    metadata['lastRunId'] === runId &&
+    metadata['lastRunStatus'] === 'aborted' &&
+    metadata['lastRunEndReason'] === null
+  );
+}
+
+/**
+ * Whether the session says that `runId`, its last run, was canceled: stopped, with nothing left to
+ * answer. A run whose approval is still to be answered keeps its authority.
+ */
+function isRunCanceledIn(metadata: Metadata, runId: string): boolean {
+  const authorities = metadata['lastRequestAuthorities'];
+  return (
+    wasStoppedIn(metadata, runId) &&
+    !(isJsonObject(authorities) && Object.hasOwn(authorities, runId))
+  );
+}
+
+/**
+ * Whether `runId`, whose task's record is `task`, was canceled by someone, as {@link isRunCanceledIn}
+ * says of a run that was stopped, or by the cancel of the approval it had ended on. The record alone
+ * does not say it: it also calls a run canceled that its host left, closing (`host-stopped`) or
+ * killed (still `running` in the chat), and the approval of such a run is still to be answered.
+ */
+export function wasCanceled(
+  metadata: Metadata,
+  runId: string,
+  task: { readonly settled?: { readonly status: string } | undefined } | undefined,
+): boolean {
+  if (isRunCanceledIn(metadata, runId)) return true;
+  if (task?.settled?.status !== 'canceled' || metadata['lastRunId'] !== runId) return false;
+  const status = metadata['lastRunStatus'];
+  return wasStoppedIn(metadata, runId) || (status !== 'aborted' && status !== 'running');
+}
+
+function withRowSaying(
+  history: ConversationHistory,
+  callId: string,
+  content: string,
+): ConversationHistory {
+  const row = history.ids
+    .map((id) => getOwn(history.messages, id))
+    .find((candidate) => candidate?.toolResult?.callId === callId);
+  // A decision that reached the chat first stays.
+  if (row?.toolResult?.outcome !== 'action_required') return history;
+  return resolveToolResult(history, callId, { callId, outcome: 'error', content });
+}
+
+/**
+ * `session` with the approvals `closing` of `runId` closed. The run's saved authority goes with the
+ * last approval it holds.
+ */
+export function withoutCanceledApprovals(
+  session: AgentSession,
+  runId: string,
+  closing: readonly ApprovalToClose[],
+): AgentSession {
+  const prefix = `approval:${runId}:`;
+  let { conversationHistory } = session;
+  const metadata: Record<string, JSONValue> = { ...session.metadata };
+  for (const { id, interrupted } of closing) {
+    for (const key of [
+      'pendingApprovalOverrides',
+      'pendingApprovalRounds',
+      'approvalPeerRecoveryResults',
+    ]) {
+      const held = getOwn(metadata, key);
+      if (isJsonObject(held)) metadata[key] = omitKey(held, id);
+    }
+    if (metadata['approvalResolutionStartedIds'] !== undefined) {
+      metadata['approvalResolutionStartedIds'] = omitStartedRecord(
+        metadata['approvalResolutionStartedIds'],
+        id,
+      );
+    }
+    conversationHistory = withRowSaying(
+      conversationHistory,
+      id.slice(prefix.length),
+      interrupted ? APPROVAL_INTERRUPTED_OUTCOME : APPROVAL_CANCELED_OUTCOME,
+    );
+  }
+  if (closing.length > 0) {
+    const resolved = metadata['resolvedReviewIds'];
+    metadata['resolvedReviewIds'] = [
+      ...new Set([...(Array.isArray(resolved) ? resolved : []), ...closing.map(({ id }) => id)]),
+    ];
+  }
+  const authorities = metadata['lastRequestAuthorities'];
+  if (isJsonObject(authorities) && approvalsHeldOf(metadata, runId).length === 0) {
+    metadata['lastRequestAuthorities'] = omitKey(authorities, runId);
+  }
+  return { ...session, conversationHistory, metadata };
+}
+
+/**
+ * `session`, which has the rows of `runId` by now, with each row that a cancel left waiting saying
+ * what became of its call: what an answer that came first led to, or that the approval was closed.
+ * A run stores its rows when it ends, which can be after either.
+ */
+export function withClosedRowsOf(session: AgentSession, runId: string): AgentSession {
+  let placed = session;
+  for (const [taskId, { state, outcomes }] of continuationsOf(session.metadata)) {
+    if (state === 'canceled' && outcomes !== undefined)
+      placed = placeWaitingOutcomes(placed, taskId);
+  }
+  let history = placed.conversationHistory;
+  for (const id of history.ids) {
+    const result = getOwn(history.messages, id)?.toolResult;
+    if (result?.outcome !== 'action_required') continue;
+    if (!isClosedUnansweredIn(placed.metadata, `approval:${runId}:${result.callId}`)) continue;
+    history = withRowSaying(history, result.callId, APPROVAL_CANCELED_OUTCOME);
+  }
+  return history === placed.conversationHistory
+    ? placed
+    : { ...placed, conversationHistory: history };
+}

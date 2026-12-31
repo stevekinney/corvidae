@@ -731,7 +731,12 @@ export function createTaskContinuations<D extends AgentDefinitions>(
           return undefined;
         }
       }
-      return withContinuation(current, taskId, { runs: latest?.runs ?? [], state: 'canceled' });
+      return withContinuation(current, taskId, {
+        runs: latest?.runs ?? [],
+        state: 'canceled',
+        // What a call came to while its run was going belongs in the chat once its row is there.
+        ...(latest?.outcomes === undefined ? {} : { outcomes: latest.outcomes }),
+      });
     });
     forget(contextId, taskId);
     announce(taskId);

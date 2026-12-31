@@ -20,6 +20,7 @@ import {
   ReviewAlreadyResolvedError,
   ReviewRoundChangedError,
 } from '../bureau-errors';
+import { isClosedUnansweredIn } from '../canceled-approvals';
 import { chatIncarnationFrom } from '../run-contributors';
 import { settleCall } from '../a2a-continuation';
 import {
@@ -84,6 +85,8 @@ interface TaskSettlementWrite {
 
 /** The callables review resolution reads from elsewhere in `constructBureau`. */
 export interface ReviewResolutionPeers {
+  /** Adds to a chat the rows an ended run left in its transcript. */
+  readonly saveEndedRunRows: (session: AgentSession, runId: string) => Promise<void>;
   /** The A2A task a run belongs to, or `undefined` for every other run. */
   readonly a2aTaskOf: (runId: string) => Promise<string | undefined>;
   /** Tells the Bureau that an A2A task may be owed the run that continues it. */
@@ -636,6 +639,12 @@ export function createReviewResolution<D extends AgentDefinitions>(
     };
     // The run's terminal save may still be landing, and the row is in it.
     await core.sessionPersistence.drain();
+    if (await isCanceledRun(review.runId)) {
+      // The decision is recorded either way, and keeps the outcome when there is no row for it.
+      await saveRowsOfCanceledRun(review).catch((error: unknown) =>
+        outcomeNotWritten(review, error),
+      );
+    }
     return {
       taskId,
       amend: (session) =>
@@ -711,11 +720,15 @@ export function createReviewResolution<D extends AgentDefinitions>(
       // from a copy that holds the approval's row as it was, so the outcome is lost as it is
       // for a session run that is still going, and the resolver is told the same way.
       const continuingFire = continuingScheduledFires.has(review.runId);
+      let rowsSaved = false;
       for (let attempt = 1; attempt <= SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS; attempt += 1) {
         try {
           let missing = false;
           await sessionStore.update(review.sessionId, (session) => {
+            missing = false;
             if (session === undefined) return undefined;
+            // The chat says what the cancel of the run left there, and keeps saying it.
+            if (isClosedUnansweredIn(session.metadata, review.id)) return undefined;
             const history = session.conversationHistory;
             const holdsRow = history.ids.some(
               (id) => getOwn(history.messages, id)?.toolResult?.callId === callId,
@@ -744,6 +757,11 @@ export function createReviewResolution<D extends AgentDefinitions>(
           if (!missing) {
             approvalRunTimes.delete(review.id);
             return undefined;
+          }
+          if (!rowsSaved && (await isCanceledRun(review.runId))) {
+            rowsSaved = true;
+            await saveRowsOfCanceledRun(review);
+            continue;
           }
           // A conversation that never held a row for the call (a review restored
           // from persisted metadata alone) shows no approval as pending, so there is
@@ -947,9 +965,88 @@ export function createReviewResolution<D extends AgentDefinitions>(
     approval: Extract<PendingReview, { kind: 'tool-approval' }>['approval'],
   ): Promise<void> {
     const { id, sessionId } = review;
-    if (await peers.persistPendingApprovalOverrideWithRetry(sessionId, id, approval)) return;
+    const keep = () => peers.persistPendingApprovalOverrideWithRetry(sessionId, id, approval);
+    // A cancel that found this decision under way leaves the approval to it, and records the run as
+    // canceled: the same write, made again after that, closes the approval.
+    if ((await keep()) && (!(await isCanceledRun(review.runId)) || (await keep()))) return;
     markReviewResolvedLocally(review);
-    throw new ReviewAlreadyResolvedError(`Review with id "${id}" is already resolved`);
+    throw await closedApprovalError(review.runId, id);
+  }
+
+  /**
+   * COR-3728 — refuses an answer to an approval the session holds as closed with nobody having
+   * answered it, as the cancel of its run closes one on any host, and lets this process's copy go.
+   */
+  async function refuseClosedApproval(
+    review: SessionPendingReview,
+    metadata: AgentSession['metadata'] | undefined,
+  ): Promise<void> {
+    if (
+      review.kind !== 'tool-approval' ||
+      metadata === undefined ||
+      scheduledFireApprovalRuns.has(review.runId) ||
+      !isClosedUnansweredIn(metadata, review.id)
+    ) {
+      return;
+    }
+    markReviewResolvedLocally(review);
+    throw await closedApprovalError(review.runId, review.id);
+  }
+
+  async function closedApprovalError(runId: string, reviewId: string): Promise<BureauError> {
+    return new ReviewAlreadyResolvedError(
+      (await isCanceledRun(runId))
+        ? canceledReason(runId, reviewId)
+        : `Review with id "${reviewId}" is already resolved`,
+    );
+  }
+
+  /** Whether `runId` was canceled, here or on another host, whatever has been recorded of it yet. */
+  async function isCanceledRun(runId: string): Promise<boolean> {
+    if (core.abortingRunIds.has(runId)) return true;
+    const task = await core.tasks.record(runId);
+    if (task?.settled?.status === 'canceled') return true;
+    const workflow = await runtime.durable?.engine.get(runId);
+    return workflow?.status === 'cancelled';
+  }
+
+  /**
+   * Records that the decision on `review` is about to act. This is the write that decides between
+   * an answer and the cancel of the run: it is refused once the session holds the review as closed.
+   */
+  async function startDeciding(
+    review: ToolApprovalReview,
+    ...recoveries: [
+      peerRecovery?: ApprovalPeerRecovery,
+      reviewedRecovery?: import('../bureau-types/reviews').ReviewedApprovalRecovery,
+    ]
+  ): Promise<void> {
+    try {
+      await peers.persistApprovalResolutionStartedWithRetry(
+        review.sessionId,
+        review.id,
+        ...recoveries,
+      );
+    } catch (error) {
+      if (!(error instanceof ReviewAlreadyResolvedError)) throw error;
+      markReviewResolvedLocally(review);
+      throw await closedApprovalError(review.runId, review.id);
+    }
+  }
+
+  /**
+   * Puts the rows of a canceled run in its chat, so that what an answered call came to has its row
+   * there. A canceled run saves its rows after it stops, and saves none when another host canceled
+   * it: its transcript has them then.
+   */
+  async function saveRowsOfCanceledRun(review: ToolApprovalReview): Promise<void> {
+    const { runId, sessionId } = review;
+    if (core.abortingRunIds.has(runId)) {
+      await store.getRun(runId)?.activeRun.closed();
+      await core.terminalSessionRecords.get(runId)?.catch(() => undefined);
+    }
+    const session = await runtime.sessionStore?.load(sessionId);
+    if (session !== undefined) await peers.saveEndedRunRows(session, runId);
   }
 
   /**
@@ -1094,6 +1191,21 @@ export function createReviewResolution<D extends AgentDefinitions>(
     }
   }
 
+  /** Refuses an answer to an approval no host lists any more, when the cancel of its run closed it. */
+  async function refuseAnswerAfterCancel(reviewId: string): Promise<void> {
+    const [kind, runId] = reviewId.split(':');
+    if (kind !== 'approval' || runId === undefined || scheduledFireApprovalRuns.has(runId)) return;
+    const task = await core.tasks.record(runId);
+    if (task === undefined) return;
+    const session = await runtime.sessionStore?.load(task.contextId);
+    if (session === undefined || !isClosedUnansweredIn(session.metadata, reviewId)) return;
+    if (await isCanceledRun(runId))
+      throw new BureauError(canceledReason(runId, reviewId), 'NOT_FOUND');
+  }
+
+  const canceledReason = (runId: string, reviewId: string): string =>
+    `Run "${runId}" was canceled, so review "${reviewId}" is closed`;
+
   /**
    * COR-1942: a review this process no longer lists may be one someone decided. The peer's
    * follower drops its copy once it reads the decision from the shared history, so whether a late,
@@ -1105,6 +1217,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
    * asked, or swept by `retention.audit`) has no decision to conflict with.
    */
   async function refuseLostDecisionOfGoneReview(input: ResolveReviewInput): Promise<void> {
+    await refuseAnswerAfterCancel(input.id);
     const decided = await core.resolvedReviewStore.get(input.id);
     if (
       decided !== undefined &&
@@ -1489,6 +1602,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
         typeof priorRaw === 'object' && priorRaw !== null && !Array.isArray(priorRaw)
           ? (priorRaw as Record<string, JSONValue>)
           : undefined;
+      await refuseClosedApproval(review, existingSession?.metadata);
       if (prior !== undefined) {
         const priorDecision = typeof prior['decision'] === 'string' ? prior['decision'] : undefined;
         const priorPrincipal =
@@ -1650,9 +1764,8 @@ export function createReviewResolution<D extends AgentDefinitions>(
             );
           }
           const peerRecovery = peers.peerRecoveryForApproval(review, input, claimRequest);
-          await peers.persistApprovalResolutionStartedWithRetry(
-            review.sessionId,
-            review.id,
+          await startDeciding(
+            review,
             peerRecovery,
             reviewedRecoveryForDecision(review, reviewed, policy, input, claimRequest),
           );
@@ -1754,7 +1867,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
             approvedCallAudit = peers.approvedCallAuditOf(review, approval, result);
           }
         } else if (review.approval.approvalBinding && review.approval.approvalToken !== undefined) {
-          await peers.persistApprovalResolutionStartedWithRetry(review.sessionId, review.id);
+          await startDeciding(review);
           actionStarted = true;
           try {
             await approvalToolbox.revokeApproval(review.approval as SignedPendingToolApproval);
@@ -1800,7 +1913,8 @@ export function createReviewResolution<D extends AgentDefinitions>(
       throw error;
     }
 
-    resolvingReviewIds.delete(review.id);
+    // A decision that has acted is under way until it is recorded: a cancel in between leaves it be.
+    if (keepPending) resolvingReviewIds.delete(review.id);
     // AB-391: `false` for the `keepPending` re-gate branch above — nothing
     // is persisted there, so `recordReviewDecision` below keeps writing the
     // audit record directly, exactly as it always has.
@@ -1872,6 +1986,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
         resolvingReviewIds.delete(review.id);
         throw error;
       }
+      resolvingReviewIds.delete(review.id);
       await releaseDecidedReview(review.runId, review.id);
       if (auditAlreadyAppended) {
         // AB-391: replay the just-appended audit record promptly, while

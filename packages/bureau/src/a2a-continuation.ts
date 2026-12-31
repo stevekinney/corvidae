@@ -273,7 +273,11 @@ export function settleCall(session: AgentSession, settled: SettledCall): AgentSe
   if (history !== undefined) {
     return oweTask({ ...session, conversationHistory: history }, taskId, runId);
   }
-  const current = openContinuationOf(session, taskId, runId);
+  const latest = continuationsOf(session.metadata).get(taskId);
+  // Nothing goes on after a cancel, but the call ran all the same, and its row can still come.
+  const canceled =
+    latest?.state === 'canceled' && lastRunOf(taskId, latest) === runId ? latest : undefined;
+  const current = canceled ?? openContinuationOf(session, taskId, runId);
   if (current === undefined) return session;
   const outcomes = { ...current.outcomes, [callId]: { ...outcome, runId } };
   return oweTask(withContinuation(session, taskId, { ...current, outcomes }), taskId, runId);

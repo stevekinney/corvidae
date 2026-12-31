@@ -613,9 +613,9 @@ export function createAgUiMount(
       return notFound('run', runId);
     }
     const held = bureau.tasks.detail(runId);
-    // An ordinary run's own settled receipt remains its cancel answer. The Agent Editor's
-    // ephemeral Try it agent is the exception: its durable task can still be parked on an
-    // approval after its invocation settled, so it must continue to cancellation below.
+    // A run's own settled receipt is its cancel answer once nothing of it waits. A task can still
+    // be parked on an approval after its invocation settled, so that one continues to cancellation
+    // below, as every task of the Agent Editor's ephemeral Try it agent does.
     let task =
       held !== undefined && held.status !== 'running' && held.status !== 'aborting'
         ? await bureau.tasks.get(runId)
@@ -624,7 +624,8 @@ export function createAgUiMount(
       held !== undefined &&
       held.status !== 'running' &&
       held.status !== 'aborting' &&
-      (task === undefined || !isTryAgentName(task.agentName ?? ''))
+      (task === undefined ||
+        (task.status !== 'input-required' && !isTryAgentName(task.agentName ?? '')))
     ) {
       return json({ runId, status: held.status }, 200);
     }
@@ -636,7 +637,12 @@ export function createAgUiMount(
     task ??= await bureau.tasks.get(runId);
     if (task === undefined) return notFound('run', runId);
     if (!isTryAgentName(task.agentName ?? '')) {
-      if (held !== undefined || !SETTLED_TASK_STATES.has(task.status)) {
+      // One that reads completed here can wait on an approval that only its chat holds.
+      if (
+        held !== undefined ||
+        !SETTLED_TASK_STATES.has(task.status) ||
+        task.status === 'completed'
+      ) {
         const outcome = await bureau.tasks.cancel(runId);
         if (outcome.receipt !== 'rejected') return json({ runId, status: 'aborting' }, 200);
         // An attempt of a goal and a step of a workflow are stopped through the goal and the
