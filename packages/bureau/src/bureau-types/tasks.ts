@@ -392,7 +392,9 @@ export interface BureauTasks<D extends AgentDefinitions = AgentDefinitions> {
    * Cancels a task and reports where its cleanup stands, waiting up to `waitMilliseconds`
    * (default 0) for the acknowledgement: `cancel-requested`, `canceled`, `cleanup-pending`,
    * `cleaned-up`, `cleanup-failed`, `cleanup-unresolved`, `unknown-outcome`, or `rejected` (the
-   * task had already finished). A task the registry does not hold is `NOT_FOUND`.
+   * task had already finished). A task the registry does not hold is `NOT_FOUND`. The tool approvals
+   * the task waits on are closed in its context first, for every host, and it rejects when that
+   * could not be stored. A call that was approved before runs once and keeps its result.
    */
   cancel(id: string, options?: { readonly waitMilliseconds?: number }): Promise<TaskCancelOutcome>;
   /**

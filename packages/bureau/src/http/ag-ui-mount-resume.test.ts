@@ -910,33 +910,40 @@ describe('a resume that cannot write the approval’s outcome into the conversat
 });
 
 describe('cancelling a run that is settled with an approval pending', () => {
-  it('leaves the thread busy until the approval is answered, and answering it as cancelled frees the thread', async () => {
+  it('frees the thread, and answering the approval as cancelled after that starts nothing', async () => {
     await withHarness(
       {
-        script: [chargeOnce, say('Understood, not charging.'), say('A fresh message.')],
+        script: [chargeOnce, say('A fresh message.'), say('Never said.')],
         toolbox: approvalToolbox([]),
       },
       async ({ handler, bureau }) => {
         const first = await startUntilInterrupted(handler);
-        const next = (runId: string) =>
-          startRequest(
-            runAgentInput({ runId, messages: [{ id: 'user-2', role: 'user', content: 'again' }] }),
-          );
 
         const cancelled = await handler(cancelRequest(first.nativeRunId));
-        const busy = await readAgUiStream(await handler(next('client-run-3')));
+        const freed = await readAgUiStream(
+          await handler(
+            startRequest(
+              runAgentInput({
+                runId: 'client-run-3',
+                messages: [{ id: 'user-2', role: 'user', content: 'again' }],
+              }),
+            ),
+          ),
+        );
         const answered = await readAgUiStream(
           await handler(
             resumeRequest([{ interruptId: first.interruptIds[0]!, status: 'cancelled' }]),
           ),
         );
-        const freed = await readAgUiStream(await handler(next('client-run-4')));
 
         expect(cancelled.status).toBe(200);
-        expect(busy[0]!.event).toMatchObject({ type: EventType.RUN_ERROR, code: 'THREAD_BUSY' });
-        expect(answered.at(-1)!.event).toMatchObject({ outcome: { type: 'success' } });
         expect(bureau.reviews.list()).toEqual([]);
         expect(freed.at(-1)!.event).toMatchObject({ outcome: { type: 'success' } });
+        // Still the run that was canceled: no other one began.
+        expect(answered.at(-1)!.event).toMatchObject({
+          outcome: { type: 'success' },
+          metadata: { '@lostgradient/bureau': { runId: first.nativeRunId } },
+        });
       },
     );
   });

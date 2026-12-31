@@ -1066,7 +1066,11 @@ export function createResume(context: ResumeContext) {
       // A cancelled answer to what is no longer pending is a no-op; a resolved one is not an answer to anything,
       // unless an earlier attempt at this very resume is what resolved it.
       if (!takeover && !pendingIds.has(entry.interruptId) && entry.status === 'resolved') {
-        return refuse('INTERRUPT_NOT_FOUND', `Interrupt "${entry.interruptId}" was not found`);
+        const canceled = reviews.get(entry.interruptId)?.status === 'canceled';
+        return refuse(
+          'INTERRUPT_NOT_FOUND',
+          `Interrupt "${entry.interruptId}" was ${canceled ? 'closed when its run was canceled' : 'not found'}`,
+        );
       }
     }
 
