@@ -56,7 +56,11 @@ export const migrations = (database: SqlDatabase): SqlMigration[] => {
       id: 'codes-002',
       statements: [
         statement(database, 'CREATE TABLE notes (body text PRIMARY KEY)'),
-        statement(database, 'CREATE TABLE checked (value integer CHECK (value = 0))'),
+        // Its constraint's name starts with the name of the guard's.
+        statement(
+          database,
+          'CREATE TABLE checked (value integer CONSTRAINT credentials_guard_passed_too CHECK (value = 0))',
+        ),
       ],
     },
   ];
@@ -284,6 +288,20 @@ export function describeSqlContract(name: string, open: () => Promise<SqlDatabas
       await Promise.all(Array.from({ length: count }, () => migrate(together, steps)));
       expect(await recordedIds(database)).toEqual(steps.map(({ id }) => id));
       expect(await rowsOf(database, 'SELECT code FROM codes')).toEqual([{ code: 'seed' }]);
+    });
+
+    test('applies the migrations as they were when it was called', async () => {
+      const database = await open();
+      const [first, second] = migrations(database) as [SqlMigration, SqlMigration];
+      const changing = { id: second.id, statements: [...second.statements] };
+      const given = [first, changing];
+      const running = migrate(database, given);
+      changing.id = 'changed';
+      changing.statements.length = 0;
+      given.length = 0;
+      await running;
+      expect(await recordedIds(database)).toEqual(['codes-001', 'codes-002']);
+      expect(await rowsOf(database, 'SELECT body FROM notes')).toEqual([]);
     });
 
     test("AC5: applies a second module's migration beside the first's", async () => {

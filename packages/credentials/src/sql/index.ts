@@ -31,6 +31,14 @@ const MIGRATIONS_TABLE = 'credentials_migrations';
  */
 const setupLock = statement('SELECT pg_advisory_xact_lock(3694202612310001)');
 
+/**
+ * Lets one Postgres migration run at a time. Without it, runs that start together roll each other
+ * back until `migrate` throws, even for different ids: in so small a table, Postgres's conflict
+ * check can't tell the ids apart. `LOCK TABLE` takes no snapshot, so a run that waited for it reads
+ * what the run before it committed.
+ */
+const migrationsLock = statement(`LOCK TABLE ${MIGRATIONS_TABLE} IN SHARE ROW EXCLUSIVE MODE`);
+
 function statement(sql: string, ...parameters: SqlStatement['parameters']): SqlStatement {
   return { sql, parameters };
 }
@@ -95,6 +103,7 @@ export async function migrate(
     if (applied.has(id)) continue;
     try {
       await database.batch([
+        ...(postgres ? [migrationsLock] : []),
         guard(
           dialect,
           statement(`NOT EXISTS (SELECT 1 FROM ${MIGRATIONS_TABLE} WHERE id = ${first})`, id),

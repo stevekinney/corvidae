@@ -7,6 +7,7 @@ import { exports } from '../package.json';
 import { failureOf } from './fixtures/sql.test-support.ts';
 import { d1Database } from './sql/d1.ts';
 import { guard, migrate, type SqlDatabase, type SqlStatement } from './sql/index.ts';
+import { transactionalDatabase } from './sql/postgres-transactions.ts';
 import { postgresDatabase } from './sql/postgres.ts';
 
 test('AC1: both adapters take the real bindings and return the database type', () => {
@@ -97,6 +98,13 @@ describe('input', () => {
       guard('mysql' as SqlDatabase['dialect'], { sql: '1 = 1', parameters: [] }),
     ).toThrow(TypeError);
   });
+
+  test('a guard keeps its condition as it was when it was called', () => {
+    const condition = { sql: 'used = $1', parameters: ['called'] };
+    const statement = guard('postgres', condition);
+    condition.parameters[0] = 'changed';
+    expect(statement.parameters).toEqual(['called']);
+  });
 });
 
 describe('the client goes back to the pool', () => {
@@ -108,26 +116,36 @@ describe('the client goes back to the pool', () => {
     const asked: string[][] = [];
     const released: unknown[][] = [];
     const listeners: number[] = [];
-    const database = postgresDatabase({
-      async connect() {
-        const index = asked.length;
-        asked.push([]);
-        released.push([]);
-        listeners.push(0);
-        return {
-          async query(sql) {
-            asked[index].push(sql);
-            const error = fail(sql, index);
-            if (error) throw error;
-            return { command: 'SELECT', rowCount: 0, rows: [], fields: [] };
-          },
-          release: (destroy) => void released[index].push(destroy),
-          on: () => (listeners[index] += 1),
-          removeListener: () => (listeners[index] -= 1),
-        };
+    const waits: { milliseconds: number; clientsOut: number }[] = [];
+    const database = transactionalDatabase(
+      {
+        async connect() {
+          const index = asked.length;
+          asked.push([]);
+          released.push([]);
+          listeners.push(0);
+          return {
+            async query(sql) {
+              asked[index].push(sql);
+              const error = fail(sql, index);
+              if (error) throw error;
+              return { command: 'SELECT', rowCount: 0, rows: [], fields: [] };
+            },
+            release: (destroy) => void released[index].push(destroy),
+            on: () => (listeners[index] += 1),
+            removeListener: () => (listeners[index] -= 1),
+          };
+        },
       },
-    });
-    return { database, asked, released, listeners };
+      {
+        random: () => 0.5,
+        async wait(milliseconds) {
+          const clientsOut = released.filter((calls) => calls.length === 0).length;
+          waits.push({ milliseconds, clientsOut });
+        },
+      },
+    );
+    return { database, asked, released, listeners, waits };
   }
   const BEGIN = 'BEGIN ISOLATION LEVEL SERIALIZABLE';
 
@@ -165,6 +183,24 @@ describe('the client goes back to the pool', () => {
     const pool = scripted((sql) => (sql === 'COMMIT' ? failed('40001') : undefined));
     expect(await failureOf(pool.database.batch(one))).toHaveProperty('code', '40001');
     expect(pool.released).toEqual([[false], [false], [false], [false]]);
+  });
+
+  test('each rerun first waits a random part of a growing time, holding no client', async () => {
+    const pool = scripted((sql) => (sql === 'COMMIT' ? failed('40P01') : undefined));
+    await failureOf(pool.database.batch(one));
+    expect(pool.waits).toEqual([
+      { milliseconds: 12.5, clientsOut: 0 },
+      { milliseconds: 25, clientsOut: 0 },
+      { milliseconds: 50, clientsOut: 0 },
+    ]);
+  });
+
+  test('nothing waits for another failure, and an empty batch takes no client', async () => {
+    const pool = scripted((sql) => (sql === 'COMMIT' ? failed('22000') : undefined));
+    await failureOf(pool.database.batch(one));
+    expect(pool.waits).toEqual([]);
+    expect(await pool.database.batch([])).toEqual([]);
+    expect(pool.asked).toHaveLength(1);
   });
 
   test('the third rerun can still succeed, with the same statements', async () => {

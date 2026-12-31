@@ -15,6 +15,7 @@ import {
   statement,
 } from './fixtures/sql.test-support.ts';
 import { BatchRefused, migrate, type SqlDatabase } from './sql/index.ts';
+import { transactionalDatabase } from './sql/postgres-transactions.ts';
 import { postgresDatabase } from './sql/postgres.ts';
 
 await runSuiteInWorkerd({
@@ -251,6 +252,51 @@ for (const [name, open] of [
       );
       expect(failure).toBeInstanceOf(RangeError);
       expect(await rowsOf(database, 'SELECT body FROM notes')).toEqual([]);
+    });
+
+    test('one statement text with two commands rejects and keeps nothing', async () => {
+      const database = await withCodes();
+      const failure = await failureOf(
+        database.batch([
+          statement(database, 'INSERT INTO notes (body) VALUES (1); INSERT INTO notes VALUES (2)'),
+        ]),
+      );
+      expect(failure).toBeInstanceOf(TypeError);
+      expect(await rowsOf(database, 'SELECT body FROM notes')).toEqual([]);
+    });
+
+    test('AC2: counts the rows a MERGE changed', async () => {
+      const database = await withCodes('one', 'two');
+      const [merged] = await database.batch([
+        statement(
+          database,
+          "MERGE INTO codes USING (VALUES ('one'), ('new')) AS given (code) ON codes.code = given.code WHEN MATCHED THEN UPDATE SET used_at = 1 WHEN NOT MATCHED THEN INSERT (code) VALUES (given.code)",
+        ),
+      ]);
+      expect(merged.changedRows).toBe(2);
+    });
+
+    test('AC5: modules that start in separate pools at once all migrate a fresh database', async () => {
+      await using pools = new AsyncDisposableStack();
+      // Without a wait the reruns go in step, which is when runs would keep rolling each other back.
+      const databases = Array.from({ length: 5 }, () =>
+        transactionalDatabase(pools.use(connect(1)).pool, {
+          wait: async () => {},
+          random: () => 0,
+        }),
+      );
+      const modules = databases.map((database, module) =>
+        Array.from({ length: 4 }, (_, step) => ({
+          id: `module-${module}-00${step}`,
+          statements: [statement(database, 'SELECT 1')],
+        })),
+      );
+      // One start may get lucky, so there are enough of them that a missing lock shows.
+      for (let start = 0; start < 20; start += 1) {
+        const database = await fresh();
+        await Promise.all(databases.map((each, module) => migrate(each, modules[module])));
+        expect(await rowsOf(database, 'SELECT id FROM credentials_migrations')).toHaveLength(20);
+      }
     });
 
     test('AC5: runs that start on an empty database at once all succeed', async () => {

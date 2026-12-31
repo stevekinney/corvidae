@@ -258,9 +258,15 @@ const migrations: SqlMigration[] = [
   },
 ];
 
+// Once for each start of the Worker, not on every request.
+let migrated = false;
+
 export async function useVoucher(binding: D1Database, code: string): Promise<boolean> {
   const database = d1Database(binding);
-  await migrate(database, migrations);
+  if (!migrated) {
+    await migrate(database, migrations);
+    migrated = true;
+  }
   try {
     await database.batch([
       guard(database.dialect, {
@@ -302,11 +308,12 @@ const [added] = await database.batch([
 console.log(added?.changedRows, added?.rows);
 ```
 
-- **Statements**: each holds one command, and a parameter is a string, a finite number or null. Leave out `BEGIN`, `COMMIT` and `ROLLBACK`.
-- **Results**: `batch` returns `{ rows, changedRows }` for each statement. A Postgres `bigint` comes back as a number, and one too large for a number fails the batch, so select it as text. Store a time as whole milliseconds, in an `integer` column on D1 and a `bigint` column on Postgres.
+- **Statements**: each holds one command, and a parameter is a string, a finite number or null. Leave out `BEGIN`, `COMMIT` and `ROLLBACK`. On Postgres, use `SET LOCAL` instead of `SET`, which would outlast the batch, and don't set an isolation level.
+- **Guards**: a condition is trusted SQL, so a name or value from a caller never goes into its `sql`; pass values as parameters. A guard protects against other batches of this package, not against the application's own transactions at a lower isolation level.
+- **Results**: `batch` returns `{ rows, changedRows }` for each statement. A Postgres `bigint` comes back as a number, and one too large for a number fails the batch, so select it as text. Store a time as whole milliseconds, in an `integer` column on D1 and a `bigint` column on Postgres. A boolean reads back as `true` on Postgres and `1` on D1, so use integers for flags.
 - **Counts**: on D1 `changedRows` is D1's own count, which includes rows changed by triggers and foreign keys. On Postgres it is the count of the statement's own `INSERT`, `UPDATE`, `DELETE` or `MERGE`.
-- **Races**: on Postgres a batch is one serializable transaction. When Postgres rolls it back for a concurrent one, a deadlock included, it runs again up to three times, so the loser meets its guard.
-- **Lost connections**: a batch whose connection is lost is never run again. If that happened during the commit, the error can't say whether the batch was applied.
+- **Races**: on Postgres a batch is one serializable transaction. When Postgres rolls it back for a concurrent one, a deadlock included, it runs again up to three times, each after a short random wait, so the loser meets its guard. After the last rerun the caller gets Postgres's `40001` or `40P01`: nothing was kept, and trying again is safe.
+- **Lost connections**: a batch whose connection is lost is never run again. A connection lost during the commit, or a client timeout during it, can report a failure although the batch was applied.
 - **Migrations**: `migrate` creates `credentials_migrations`, its record, and `credentials_guard`, which stays empty. Each migration is applied once and atomically, even when several processes start together. Its `id` starts with its module's name, and a released migration never changes.
 
 ## Outbound provider credentials
