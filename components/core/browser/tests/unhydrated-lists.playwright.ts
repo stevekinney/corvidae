@@ -288,8 +288,12 @@ test.describe('unhydrated, JavaScript off', () => {
     await trigger(page, id).click();
     await row(page, id, 4).click();
     await page.keyboard.press('Escape');
-    // The field comes before its form in the page.
-    expect((await submit(page, id)).toSorted()).toEqual(entries('option-4').toSorted());
+    // The field comes before its form in the page, so its entry comes first.
+    expect(await submit(page, id)).toEqual([
+      ['choice', 'option-4'],
+      ['before', '1'],
+      ['after', '1'],
+    ]);
   });
 
   test(`combobox-start: its first column shows the choice ${CHROMIUM}`, async ({ page }) => {
@@ -492,6 +496,18 @@ async function look(page: Page, id: string) {
       'scroll-padding-block',
     ]),
     faded: await drawn.evaluate((node) => getComputedStyle(node, '::after').content),
+    // A phone's sheet has a title and a Close button over the list.
+    parts: await drawn.evaluate((node) => {
+      const panelBox = node.getBoundingClientRect();
+      return Array.from(
+        node.querySelectorAll('button, [class*="title"], .cinder-anchored-scroller'),
+      )
+        .map((part) => part.getBoundingClientRect())
+        .filter((box) => box.width > 0)
+        .map((box) =>
+          [box.x - panelBox.x, box.y - panelBox.y, box.width, box.height].map(Math.round),
+        );
+    }),
     option: await read(chosen, [...text, 'width', 'height', 'background-color']),
     scrolled: await scroller.evaluate((node) => Math.round(node.scrollTop)),
     said: [await button.ariaSnapshot(), await drawn.ariaSnapshot()],

@@ -370,6 +370,15 @@
     position: relative;
   }
 
+  /* The sheet does not scroll, so its Close button stays in the corner without being stuck there. */
+  .cinder-popover.cinder-anchored-fits-space[popover] > .cinder-popover__sheet-close {
+    position: absolute;
+    inset-block-start: var(--cinder-space-1);
+    margin-block-end: 0;
+    margin-inline: auto var(--cinder-space-1);
+    translate: none;
+  }
+
   /* The docked sheet's title and Close button are in the server's HTML, and only a docked sheet
      shows them. */
   .cinder-popover[data-cinder-served]
