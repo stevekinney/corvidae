@@ -746,18 +746,21 @@ type SaveOptions = Options & {
   readonly shownHash?: string | undefined;
 };
 
-/** What the person read before a save, as the operations take it. */
-function readBefore(options: SaveOptions | undefined): {
+/** The documents of a save as the operations take them. */
+function expectedReferencesOf(options: SaveOptions | undefined): {
   expectedReferences?: { path: string; digest: string }[];
-  shownHash?: string;
 } {
-  const { documentsRead, shownHash } = options ?? {};
-  return {
-    ...(documentsRead === undefined
-      ? {}
-      : { expectedReferences: documentsRead.map(({ path, digest }) => ({ path, digest })) }),
-    ...(shownHash === undefined ? {} : { shownHash }),
-  };
+  const read = options?.documentsRead;
+  if (read === undefined) return {};
+  return { expectedReferences: read.map(({ path, digest }) => ({ path, digest })) };
+}
+
+/** What the person read before a save over a file, as the operations take it. */
+function readBefore(
+  options: SaveOptions | undefined,
+): ReturnType<typeof expectedReferencesOf> & { shownHash?: string } {
+  const shownHash = options?.shownHash;
+  return { ...expectedReferencesOf(options), ...(shownHash === undefined ? {} : { shownHash }) };
 }
 
 /** One agent by identifier. A code-defined agent answers too, with `source: 'code'` and no hash. */
@@ -930,7 +933,7 @@ export async function createAgent(
     {
       id,
       definition: wireDefinition(definition),
-      ...readBefore(options),
+      ...expectedReferencesOf(options),
       ...(copyOf === undefined ? {} : { copyOf }),
     },
     options,

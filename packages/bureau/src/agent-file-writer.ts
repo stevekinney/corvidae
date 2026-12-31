@@ -171,14 +171,13 @@ export interface AgentFileWriterDependencies {
    */
   textRead?(id: string, hash: string, shownHash: string | undefined): Promise<boolean>;
   /**
-   * COR-3736 — the same of a copy of the agent `from`: `read` as {@link
-   * AgentFileWriterDependencies.textRead} answers for it now, and `named` when `savedBy` was shown it
-   * or is its recorded author. Both hold for a plugin's agent, and for one that doesn't exist.
+   * COR-3736 — what a copy of the agent `from` takes from it: `named`, whether `savedBy` is its
+   * recorded author, and `read`, whether no hand changed its text since it was saved. Both hold for a
+   * plugin's agent, and for one that doesn't exist.
    */
   copyRead?(
     from: string,
     savedBy: string | undefined,
-    shownHash: string | undefined,
   ): Promise<{ readonly read: boolean; readonly named: boolean }>;
   /**
    * COR-3670 — whether a save of `id` that changes nothing names the person who made it, from whom
@@ -223,9 +222,10 @@ export interface AgentFileSaveOptions {
    */
   readonly acceptsUnreadReferences?: boolean | undefined;
   /**
-   * COR-3736 — the hash of the file whose text the saver was shown: the one the write replaces, or
-   * the one it copies. Where text was changed outside the writer since it was last saved, a save that
-   * omits this, or that names another file, is made and records nobody.
+   * COR-3736 — the hash of the file whose text the saver was shown, which is the one the write
+   * replaces. Where text was changed outside the writer since it was last saved, a save that omits
+   * this, or that names another file, is made and records nobody. A caller whose `approvalChanges` is
+   * `stricter`, which is anyone but a signed-in person, was shown nothing.
    */
   readonly shownHash?: string | undefined;
   /**
@@ -236,12 +236,13 @@ export interface AgentFileSaveOptions {
 }
 
 /** What a create may say besides who saves it. Nothing of it is stored but the saver. */
-export interface AgentFileCreateOptions extends AgentFileSaveOptions {
+export interface AgentFileCreateOptions extends Omit<AgentFileSaveOptions, 'shownHash'> {
   /**
    * COR-3265 — the file agent the definition was copied from. A copy that keeps the source's
    * `codex.billing` is created while Codex uses the other payer. A source that does not exist, or
    * that says another, changes nothing. A write that may only make approvals `stricter` is also
-   * compared with it.
+   * compared with it. A copy records its author only when they are the recorded author of the source
+   * (COR-3736).
    */
   readonly copyOf?: string | undefined;
 }
@@ -365,6 +366,14 @@ function workerWriteOf(
   held?: AgentFileDefinition,
 ): WorkerChoiceWrite {
   return { held, hides, byKey: approvalChanges === 'stricter' };
+}
+
+/** The file whose text a save says its person was shown (COR-3736): only a signed-in person is. */
+function shownTo({
+  approvalChanges,
+  shownHash,
+}: Pick<AgentFileSaveOptions, 'approvalChanges' | 'shownHash'>): string | undefined {
+  return approvalChanges === 'stricter' ? undefined : shownHash;
 }
 
 /** `codex` asking as a Codex agent whose file does not say, which is the strictest it can. */
@@ -821,8 +830,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
 
     create(id, definition, saveOptions) {
       // COR-3421: who saves is read at the call, not after the queue: the caller owns the options.
-      const { savedBy, copyOf, hides, approvalChanges, expectedReferences, shownHash } =
-        saveOptions ?? {};
+      const { savedBy, copyOf, hides, approvalChanges, expectedReferences } = saveOptions ?? {};
       return exclusive(async () => {
         checkIdentifier(id);
         const bytes = serializeNewAgentFile(withPayer(id, definition));
@@ -835,9 +843,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         await checkCreated(approvalChanges, id, next, copied);
         const read = await readBySaver(id, next, { expectedReferences });
         const original =
-          copyOf === undefined
-            ? undefined
-            : await dependencies.copyRead?.(copyOf, savedBy, shownHash);
+          copyOf === undefined ? undefined : await dependencies.copyRead?.(copyOf, savedBy);
         const author = original?.named === false ? undefined : read;
         return replace(id, bytes, null, savedBy, author, original?.read === false);
       });
@@ -845,8 +851,8 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
 
     update(id, definition, updateOptions) {
       const { expectedHash, savedBy, approvalChanges, hides } = updateOptions;
-      const { expectedReferences, acceptsUnreadReferences, shownHash } = updateOptions;
-      const { textUnread = false } = updateOptions;
+      const { expectedReferences, acceptsUnreadReferences, textUnread = false } = updateOptions;
+      const shownHash = shownTo(updateOptions);
       return exclusive(async () => {
         checkIdentifier(id);
         const current = await readExisting(id, expectedHash);
@@ -1075,6 +1081,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     prepareRenameTarget(from, to, options) {
       const { expectedHash, inputHash, definition, referenceDocuments, frozen, approvalChanges } =
         options;
+      const shownHash = shownTo(options);
       return exclusive(async () => {
         checkIdentifier(from);
         checkIdentifier(to);
@@ -1112,7 +1119,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
             text: decodeAgentFile(bytes) ?? '',
             referenceDocuments: [...(referenceDocuments ?? [])],
           },
-          read: (await textRead(from, expectedHash, options.shownHash)) ? read : undefined,
+          read: (await textRead(from, expectedHash, shownHash)) ? read : undefined,
         };
       });
     },

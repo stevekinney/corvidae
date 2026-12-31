@@ -2805,14 +2805,14 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     recordEditor: (id, hash, savedBy, read) => recordEditor(id, hash, editorOfActor(savedBy), read),
     documentsSavedBy: (id, savedBy, hash) => documentsSavedBy(id, editorOfActor(savedBy), hash),
     textRead,
-    async copyRead(from, savedBy, shownHash) {
+    async copyRead(from, savedBy) {
       const only = options.workerFileAgents?.onlyOwnersWords() === true;
       if (!only || isNamespacedIdentifier(from)) return { read: true, named: true };
       await refresh();
       const hash = directoryWatcher.entries().get(from)?.hash;
-      if (hash === undefined || shownHash === hash) return { read: true, named: true };
+      if (hash === undefined) return { read: true, named: true };
       return {
-        read: await textRead(from, hash, shownHash),
+        read: await textRead(from, hash, undefined),
         named: (await documentsSavedBy(from, editorOfActor(savedBy), hash)) !== undefined,
       };
     },

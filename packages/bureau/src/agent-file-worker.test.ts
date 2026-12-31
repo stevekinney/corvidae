@@ -1447,14 +1447,13 @@ describe('a Worker that runs only what its owner saved', () => {
       await ask('definitions.rename', { id: 'lead', to: 'chief', definition: changed, ...asked });
       return 'chief';
     },
-    'a copy': async (ask, input, { expectedHash: _hash, ...asked }) => {
-      const create = { id: 'copied', definition: input, copyOf: 'lead', ...asked };
-      await ask('definitions.create', create);
+  };
+  /** The ways that take the file over from its author, so none of them says it was shown. */
+  const PARTS: typeof SAVES = {
+    'a copy': async (ask, input) => {
+      await ask('definitions.create', { id: 'copied', definition: input, copyOf: 'lead' });
       return 'copied';
     },
-  };
-  /** The ways that send only a part of the file, so none of them shows it. */
-  const PARTS: typeof SAVES = {
     'a new identifier': async (ask, _input, { expectedHash }) => {
       await ask('definitions.rename', { id: 'lead', to: 'chief', expectedHash });
       return 'chief';
@@ -1511,7 +1510,22 @@ describe('a Worker that runs only what its owner saved', () => {
     },
   );
 
-  it.each([...Object.keys(PARTS), 'a copy'])(
+  it('names nobody for a key that says the text was shown, and the next person reads it', async () => {
+    const { served, read, lead, byHand, author } = await onNoWorker();
+    await byHand('Lead for Bob.');
+    const { hash } = await read();
+    const definitionOf = lead({ instructions: 'Lead for Bob.\n', description: 'By a key' });
+    const asked = { id: 'lead', expectedHash: hash, shownHash: hash, definition: definitionOf };
+    const method = 'bureau.agents.definitions.update';
+    await accepted(rpc(keyed(served), method, asked, 'agents-writer-key'));
+    expect(await author()).toEqual(NOBODY);
+    expect(await read()).toMatchObject({
+      text: expect.stringContaining('By a key'),
+      textChange: { lastSaved: { revision: 1 } },
+    });
+  });
+
+  it.each(Object.keys(PARTS))(
     'names nobody but its author for a file somebody else saved: %s',
     async (way) => {
       const { served, agents, ask, lead, read, author, by, withWorker } = await onNoWorker();

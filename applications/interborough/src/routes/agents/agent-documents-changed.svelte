@@ -61,7 +61,15 @@
           tabindex="0"
           aria-label={copy.lines}
         >
-          <SourceDiffViewer {patch} headers={false} lineNumbers={false} ariaLabel={copy.lines} />
+          <!-- Without a frame of its own, inside the section's, and with every line. -->
+          <SourceDiffViewer
+            {patch}
+            variant="inline"
+            expanded
+            headers={false}
+            lineNumbers={false}
+            ariaLabel={copy.lines}
+          />
         </div>
       {/if}
     </Collapsible>

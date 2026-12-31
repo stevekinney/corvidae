@@ -99,7 +99,6 @@ export type AgentsOperationTypes = {
       readonly definition: SharedA2aApprovalsCard_d6c3c720;
       readonly expectedReferences?: ReadonlyArray<SharedDigestPath_5b1ce5e6>;
       readonly id: string;
-      readonly shownHash?: string;
     };
     readonly output: SharedHashId_cce87f20;
     readonly faults:

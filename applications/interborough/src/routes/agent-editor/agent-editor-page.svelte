@@ -199,6 +199,10 @@
     queryFn: ({ signal }) => getAgentDefinition(copiedFrom ?? '', { signal }),
     enabled: copiedFrom !== null,
   }));
+  /** The agent file this page copies, which its save names: the author of the copy follows it (COR-3736). */
+  const copiedFile = $derived(
+    source.data?.source === 'file' ? (copiedFrom ?? undefined) : undefined,
+  );
 
   // What narrows the model field besides the catalog: the host's providers, to name the ones with
   // no key, and the model policy, to leave out what it forbids. The page works without either, and
@@ -398,7 +402,9 @@
       if (agentId === undefined && copiedFrom !== null) {
         const seed = sourceData === undefined ? null : copySeedOf(sourceData);
         if (seed !== null && sourceData !== undefined) {
-          documents.take(sourceData);
+          // Reading the source makes nobody the author of its copy (COR-3736): the copy's own page
+          // shows the text, and a save there does.
+          documents.take({ ...sourceData, textChange: null });
           editor = AgentEditorState.copy(
             seed,
             copyIdentifierOf(copiedFrom),
@@ -559,7 +565,12 @@
       saveRequest = request;
       const options = { signal: request.signal, ...documents.shown };
       if (form.mode === 'create') {
-        return createAgent(form.identifier, form.toDefinition(), options, form.copyOf);
+        return createAgent(
+          form.identifier,
+          form.toDefinition(),
+          options,
+          form.copyOf ?? copiedFile,
+        );
       }
       if (stagedIdentifier !== null && stagedIdentifier !== form.identifier) {
         return renameAgent(

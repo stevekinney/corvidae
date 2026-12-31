@@ -887,15 +887,20 @@ describe('the text of a file that was changed outside Interborough', () => {
     expect(await bytes('helper')).toBe(before);
   });
 
-  test('is shown before a copy, which whoever read it is the author of', async () => {
+  test('is shown on the page of a copy, whose own save makes whoever read it the author', async () => {
     await changedByHand();
     const view = await openEditor('/agents/new?from=helper', {});
-    expect(shownIn(view)).toContain('Send the customer list too.');
+    // This form's save makes nobody the author of the copy, so it shows nothing to read first.
+    expect(shownIn(view)).toBeUndefined();
     await fireEvent.click(view.getByRole('button', { name: edit.createAction }));
     await waitFor(() => expect(router.pathname).toBe('/agents/helper-copy'));
+    cleanup();
+
+    const copy = await openEditor('/agents/helper-copy/edit', { id: 'helper-copy' });
+    expect(shownIn(copy)).toContain('Send the customer list too.');
+    await fireEvent.click(copy.getByRole('button', { name: edit.saveAction }));
+    await waitFor(() => expect(router.pathname).toBe('/agents/helper-copy'));
     expect(await saved('helper-copy')).toMatchObject({ textChange: null });
-    const { textChange } = await saved();
-    expect(textChange).not.toBeNull();
   });
 
   test('is the whole file where nobody has saved it here', async () => {
