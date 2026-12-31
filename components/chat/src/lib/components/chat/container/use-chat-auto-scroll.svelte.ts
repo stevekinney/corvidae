@@ -181,6 +181,12 @@ export function useChatAutoScroll(options: UseChatAutoScrollOptions): UseChatAut
       : tick();
     void waitForBottomTarget.then(() => {
       if (cancelled) return undefined;
+      // The correction at takeover, with no message arrived, moves nobody who pressed before it.
+      const viewport = options.getViewport();
+      if (!isTranscriptAppend && viewport && pin?.takeHold() === true) {
+        options.getScrollState().recomputeFromViewport(viewport);
+        return undefined;
+      }
       applyBottomCorrection();
       return undefined;
     });
