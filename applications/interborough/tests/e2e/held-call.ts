@@ -76,7 +76,7 @@ export async function noteDeletes(
   );
   return (page) =>
     page.evaluate(
-      (key) => JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[],
+      (key) => (JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[]).toSorted(),
       SENT_DELETES,
     );
 }

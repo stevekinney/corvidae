@@ -510,7 +510,7 @@ test('a held Clear all is sent when a reload cuts a read that is still unanswere
   await page.reload();
 
   await expect
-    .poll(async () => (await sentDeletes(page)).toSorted())
+    .poll(() => sentDeletes(page))
     .toEqual(['collect-merged-changes', 'notify-on-failure']);
 });
 
