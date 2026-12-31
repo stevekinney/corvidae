@@ -68,9 +68,14 @@ async function open(page: Page, set?: keyof typeof SET, width = 1280) {
   // Before any script of the page's, so a control that measures itself at mount sees the values.
   if (set !== undefined)
     await page.addInitScript((css) => {
-      const style = document.createElement('style');
-      style.textContent = css;
-      document.documentElement.append(style);
+      // This runs before the parser has made the document, so it waits for the head.
+      new MutationObserver((_, observer) => {
+        if (document.head === null) return;
+        observer.disconnect();
+        const style = document.createElement('style');
+        style.textContent = css;
+        document.head.append(style);
+      }).observe(document, { childList: true, subtree: true });
     }, SET[set]);
   await resizeAndSettle(page, { width, height: 900 });
   await page.goto(`${fixtureRoute('drawer')}&type-properties=1`);
