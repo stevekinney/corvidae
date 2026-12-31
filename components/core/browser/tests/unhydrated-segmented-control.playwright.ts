@@ -410,9 +410,16 @@ test.describe('hydration', () => {
     await hydrate();
     await option(page, 'view', 'map').click();
     await option(page, 'days', 'tue').click();
+    // These two are drawn another way: stacked, and as a select.
+    await option(page, 'narrow', 'Notify me').click();
+    await control(page, 'picked').getByRole('combobox').selectOption('Start a workflow');
     await page.getByRole('button', { name: 'Reset' }).click();
     await expect(page.getByTestId('value')).toHaveText('list');
     await expect(page.getByTestId('set')).toHaveText('mon');
+    await expect(
+      control(page, 'narrow').getByRole('radio', { name: 'Send a webhook' }),
+    ).toBeChecked();
+    await expect(control(page, 'picked').getByRole('combobox')).toHaveValue('Send a webhook');
     expect(sorted(await submit(page))).toEqual(sorted(UNEDITED));
   });
 });

@@ -76,4 +76,24 @@ test('no named control has a role its element does not allow, served or mounted'
     3,
   );
   expect(await refusedRoles(page)).toEqual([]);
+
+  // Axe doesn't read what is hidden, so each control that opens something is read open too.
+  const opened: string[] = [];
+  for (const plain of await page.locator('[data-control][data-state="plain"]').all()) {
+    const opener = plain.locator('[aria-expanded="false"]');
+    if ((await opener.count()) === 0) continue;
+    await opener.first().click();
+    await expect(plain.locator('[aria-expanded="true"]').first()).toBeVisible();
+    opened.push((await plain.getAttribute('data-control'))!);
+    expect(await refusedRoles(page), opened.at(-1)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(plain.locator('[aria-expanded="true"]')).toHaveCount(0);
+  }
+  expect(opened).toEqual([
+    'date-picker',
+    'date-range-field',
+    'color-picker',
+    'combobox',
+    'multi-select',
+  ]);
 });
