@@ -408,6 +408,46 @@ describe('a Retry whose answer did not arrive', () => {
     },
   );
 
+  test.each([
+    ['the chat could be read', false],
+    ['the chat could not be read at first', true],
+  ])('says "again" when the run it joined fails later, when %s', async (_label, unreadable) => {
+    const { state, open } = bureau([QUESTION], 'breaks');
+    const session = await open();
+    state.after = () => {
+      state.unreadable = unreadable;
+      lost();
+    };
+    await session.retryTurn();
+    if (unreadable) {
+      state.unreadable = false;
+      await session.attach({ rereading: true });
+    }
+    expect(session.streaming).toBe(true);
+    expect(session.failedAgain).toBe(false);
+
+    state.failing.resolve();
+
+    await waitUntil(() => failedStopNoteId(session.conversation) === 'stopped:run-2', {
+      message: 'the line of the run that failed',
+    });
+    expect(session.failedAgain).toBe(true);
+  });
+
+  test('does not say "again" of another message that failed', async () => {
+    const { state, open } = bureau([QUESTION]);
+    const session = await open();
+    state.thread.push({ id: 'question-2', role: 'user', content: 'Something else' });
+    state.runs.push({ id: 'run-2', status: 'failed' });
+
+    await session.retryTurn();
+
+    await shown(session);
+    expect(failedStopNoteId(session.conversation)).toBe('stopped:run-2');
+    expect(session.failedAgain).toBe(false);
+    expect(state.sent).toEqual([]);
+  });
+
   test('tells nothing of the last Retry while the next one asks', async () => {
     const { state, open } = bureau([QUESTION], 'answers');
     const session = await open();

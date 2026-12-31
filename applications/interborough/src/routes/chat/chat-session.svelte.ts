@@ -326,17 +326,28 @@ export class ChatSessionState {
   #endedRun: string | undefined;
   /** The failed run the thread was last read again for, which is once per run: a thread that gives the same failed run back is not read for ever. */
   #failedRunRead: { readonly runId: string | undefined } | undefined;
-  /** The runs this page knows a Retry started. */
-  #retriedRuns = $state.raw<ReadonlySet<string>>(new Set());
+  /** The message a Retry on this page was last pressed for. */
+  #retryRow: string | undefined;
+  /** The last message a run went on with after its Retry, and the failed run that one went on from. */
+  #retriedTurn = $state.raw<{ readonly row: string | undefined; readonly runId: string }>();
   /** The last run of the thread as it was last read, when it failed. */
   #lastFailure = $state.raw<
     { readonly runId: string; readonly finishReason: string | null } | undefined
   >(undefined);
 
-  /** Whether the run the last turn says failed was itself started by a Retry on this page. */
+  /**
+   * Whether the last turn failed again after a Retry on this page. It is told by the message, since
+   * the page never learns which run a Retry started when its answer is lost.
+   */
   get failedAgain(): boolean {
     const runId = this.#failedRun();
-    return runId !== undefined && this.#retriedRuns.has(runId);
+    const retried = this.#retriedTurn;
+    return (
+      runId !== undefined &&
+      retried !== undefined &&
+      retried.runId !== runId &&
+      retried.row === this.#lastUserRowId()
+    );
   }
 
   /**
@@ -1514,12 +1525,13 @@ export class ChatSessionState {
     let refusedOutright = false;
     let accepted = false;
     let reason: string | undefined;
+    this.#retryRow = this.#lastUserRowId();
     try {
-      const { runId: started } = await resumeContextTurn(
+      await resumeContextTurn(
         { contextId: this.sessionId, commandId: `retry:${runId}`, runId },
         { signal: this.#abort.signal },
       );
-      this.#retriedRuns = new Set([...this.#retriedRuns, started]);
+      this.#retriedTurn = { row: this.#retryRow, runId };
       accepted = true;
     } catch (error) {
       if (this.#abort.signal.aborted) return false;
@@ -1578,11 +1590,8 @@ export class ChatSessionState {
   /** Notes that a run went on from the failed run `runId`, whose line no longer says how the turn ended. */
   #noteWentOn(runId: string): void {
     this.#answeredRuns.add(runId);
+    this.#retriedTurn = { row: this.#retryRow, runId };
     this.#setKeepingStopLines(this.conversation);
-    const newer = this.#failedRun();
-    if (newer !== undefined && newer !== runId) {
-      this.#retriedRuns = new Set([...this.#retriedRuns, newer]);
-    }
   }
 
   /** Once the thread is read, what became of a Retry that could not be checked is on it. */
