@@ -31,7 +31,7 @@ export interface ApprovalToClose {
 }
 
 /** An approval the cancel of its run closed, as the session held it. */
-export interface ClosedApproval {
+interface ClosedApproval {
   readonly id: string;
   /** Absent for an approval the session did not hold yet. */
   readonly approval: JSONValue | undefined;
