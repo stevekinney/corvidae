@@ -725,7 +725,8 @@ describe("the host's own folders", () => {
       await symlink('store/mode.txt', join(directory, 'current'));
       const ownFolders = createOwnFolders(async () => [`${directory}/current/../later`]);
       const change = host({ directory, ownFolders });
-      expect((await change(files('current'))).question).toMatchObject({ hostFolder: true });
+      const { question } = await change(files('current'));
+      expect(question).toMatchObject({ hostFolder: true });
       expect(await change(files('notes.md'))).toMatchObject(unasked);
     });
   });
