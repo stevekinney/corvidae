@@ -6,6 +6,11 @@
  * review announcements, review records, review resolution, run creation, run operations and
  * session restore call into it.
  */
+import {
+  APPROVAL_EXPIRED_OUTCOME,
+  APPROVAL_INTERRUPTED_OUTCOME,
+  settleCall,
+} from '../a2a-continuation';
 import type { AgentDefinitions } from '../agent-catalog';
 import type {
   ApprovalPeerRecovery,
@@ -15,11 +20,12 @@ import type {
   SessionPendingReview,
 } from '../bureau-types/reviews';
 import { type BureauCore, REVIEW_AUDIT_OUTBOX_NAMESPACE, type ReviewAuditAttachment } from './core';
-import { BureauError } from '../bureau-errors';
-import type { JSONValue } from '@lostgradient/operative';
+import { BureauError, ReviewAlreadyResolvedError } from '../bureau-errors';
+import type { AgentSession, JSONValue } from '@lostgradient/operative';
 import type { ReviewDecisionRequest } from '../review-decision-record';
 import { SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS } from '../bureau-construction-support';
 import {
+  type ApprovalAsRead,
   approvalGrantsOf,
   isJsonObject,
   omitKey,
@@ -27,6 +33,8 @@ import {
   omitStartedRecord,
   omitStartedRecordsWithPrefix,
   readApprovalResolutionStarted,
+  type TaskApprovalExpiry,
+  wasAskedAgain,
   writeApprovalResolutionStarted,
 } from '../approval-state-records';
 import { committedFireApprovalIds, withoutFireApprovals } from '../scheduled-fire-review-state';
@@ -51,6 +59,8 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     runtime,
     diagnose,
     resolvedReviewIds,
+    resolvingReviewIds,
+    interruptedApprovals,
     pendingApprovalRounds,
     scheduledFireApprovalRuns,
     sessionPersistenceRetryDelayMilliseconds,
@@ -77,12 +87,27 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     ];
   }
 
+  /**
+   * Whether the session holds the review as settled. The write that settles a review also takes its
+   * approval out of those that wait. One that is still held there waits, whatever the mark says.
+   */
+  function isSettledIn(metadata: Record<string, JSONValue>, reviewId: string): boolean {
+    const resolved = metadata['resolvedReviewIds'];
+    const waiting = metadata['pendingApprovalOverrides'];
+    const held = isJsonObject(waiting) && Object.hasOwn(waiting, reviewId);
+    return !held && Array.isArray(resolved) && resolved.includes(reviewId);
+  }
+
+  /**
+   * Keeps an approval that waits, with its round. Resolves false, and keeps nothing, for a review
+   * the session holds as settled: whoever settled it has the last word, and the agent went on.
+   */
   async function persistPendingApprovalOverride(
     sessionId: string,
     reviewId: string,
     approval: Extract<PendingReview, { kind: 'tool-approval' }>['approval'],
-  ): Promise<void> {
-    if (!runtime.sessionStore) return;
+  ): Promise<boolean> {
+    if (!runtime.sessionStore) return true;
     const serializedApproval = JSON.parse(JSON.stringify(approval)) as JSONValue;
     const runId = approval.approvalBinding?.runId;
     const task = runId ? await core.tasks.record(runId) : undefined;
@@ -91,54 +116,70 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     if (approval.approvalBinding?.agentId.startsWith('reviewed:') && !reviewed)
       throw new Error('Reviewed approval has no durable provenance');
     const round = pendingApprovalRounds.get(reviewId) ?? 0;
-    await runtime.sessionStore.update(sessionId, (session) => ({
-      ...session!,
-      metadata: {
-        ...session!.metadata,
-        approvalResolutionStartedIds: omitStartedRecord(
-          session!.metadata['approvalResolutionStartedIds'],
-          reviewId,
-        ),
-        pendingApprovalOverrides: {
-          ...(isJsonObject(session!.metadata['pendingApprovalOverrides'])
-            ? session!.metadata['pendingApprovalOverrides']
+    let settled = false;
+    await runtime.sessionStore.update(sessionId, (session) => {
+      settled = isSettledIn(session!.metadata, reviewId);
+      if (settled) return undefined;
+      return {
+        ...session!,
+        metadata: {
+          ...session!.metadata,
+          approvalResolutionStartedIds: omitStartedRecord(
+            session!.metadata['approvalResolutionStartedIds'],
+            reviewId,
+          ),
+          pendingApprovalOverrides: {
+            ...(isJsonObject(session!.metadata['pendingApprovalOverrides'])
+              ? session!.metadata['pendingApprovalOverrides']
+              : {}),
+            [reviewId]: serializedApproval,
+          },
+          ...(reviewed
+            ? {
+                reviewedApprovalProvenance: {
+                  ...(isJsonObject(session!.metadata['reviewedApprovalProvenance'])
+                    ? session!.metadata['reviewedApprovalProvenance']
+                    : {}),
+                  [reviewId]: JSON.parse(JSON.stringify(reviewed)) as JSONValue,
+                },
+              }
             : {}),
-          [reviewId]: serializedApproval,
+          // Written with the override in one update, so a round never outlives or
+          // trails the approval it counts.
+          pendingApprovalRounds: {
+            ...(isJsonObject(session!.metadata['pendingApprovalRounds'])
+              ? session!.metadata['pendingApprovalRounds']
+              : {}),
+            [reviewId]: round,
+          },
         },
-        ...(reviewed
-          ? {
-              reviewedApprovalProvenance: {
-                ...(isJsonObject(session!.metadata['reviewedApprovalProvenance'])
-                  ? session!.metadata['reviewedApprovalProvenance']
-                  : {}),
-                [reviewId]: JSON.parse(JSON.stringify(reviewed)) as JSONValue,
-              },
-            }
-          : {}),
-        // Written with the override in one update, so a round never outlives or
-        // trails the approval it counts.
-        pendingApprovalRounds: {
-          ...(isJsonObject(session!.metadata['pendingApprovalRounds'])
-            ? session!.metadata['pendingApprovalRounds']
-            : {}),
-          [reviewId]: round,
-        },
-      },
-    }));
+      };
+    });
+    return !settled;
   }
 
+  /**
+   * Records that a decision is about to act. Resolves false, and records nothing, for a review the
+   * session holds as settled: another process, whose clock may be ahead, has the last word on it.
+   */
   async function persistApprovalResolutionStarted(
     sessionId: string,
     reviewId: string,
     peerRecovery?: ApprovalPeerRecovery,
     reviewedRecovery?: ReviewedApprovalRecovery,
-  ): Promise<void> {
-    if (!runtime.sessionStore) return;
+  ): Promise<boolean> {
+    if (!runtime.sessionStore) return true;
+    let settled = false;
     await runtime.sessionStore.update(sessionId, (session) => {
       if (!session) return session;
+      settled = isSettledIn(session.metadata, reviewId);
+      if (settled) return undefined;
       const started = readApprovalResolutionStarted(
         session.metadata['approvalResolutionStartedIds'],
       );
+      const { processId } = core.processLease;
+      // Who is deciding, so another process can tell a decision under way from one left behind.
+      const decider = processId === undefined ? {} : { process: processId };
       return {
         ...session,
         metadata: {
@@ -146,14 +187,21 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
           approvalResolutionStartedIds: writeApprovalResolutionStarted(
             started.some((record) => record.id === reviewId)
               ? started.map((record) =>
-                  record.id === reviewId && peerRecovery !== undefined
-                    ? { ...record, peerRecovery }
+                  record.id === reviewId
+                    ? {
+                        ...record,
+                        ...decider,
+                        ...(peerRecovery === undefined ? {} : { peerRecovery }),
+                      }
                     : record,
                 )
               : [
+                  // Another call of the chat may be under decision too, and keeps its own record.
+                  ...started,
                   {
                     id: reviewId,
                     startedAt: runtimeServices.clock.now(),
+                    ...decider,
                     ...(peerRecovery === undefined ? {} : { peerRecovery }),
                     ...(reviewedRecovery === undefined ? {} : { reviewedRecovery }),
                   },
@@ -162,6 +210,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
         },
       };
     });
+    return !settled;
   }
 
   async function prunePersistedPendingApprovalOverrides(
@@ -223,14 +272,26 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     throw lastError;
   }
 
+  /**
+   * Takes an approval that ended out of those that wait, as it was read. Resolves false, and takes
+   * nothing, when the session holds a newer question under the same id. `amend` is what else the end
+   * changes in the session, and `auditAttachment` the audit entry of the end, both in the same write.
+   */
   async function prunePersistedInvalidApprovalReviewState(
     sessionId: string,
     runId: string,
     reviewId: string,
-  ): Promise<void> {
-    if (!runtime.sessionStore) return;
-    await runtime.sessionStore.update(sessionId, (session) => {
+    read: ApprovalAsRead,
+    amend: (session: AgentSession) => AgentSession = (session) => session,
+    auditAttachment?: ReviewAuditAttachment,
+  ): Promise<boolean> {
+    if (!runtime.sessionStore) return true;
+    let askedAgain = false;
+    const outbox = reviewAuditOutboxAttachment(auditAttachment);
+    const prune = (session: AgentSession | undefined): AgentSession | undefined => {
       if (!session) return session;
+      askedAgain = wasAskedAgain(session.metadata, reviewId, read);
+      if (askedAgain) return undefined;
       const currentPending = session.metadata['pendingApprovalOverrides'];
       let persistedApprovalOverrides = currentPending;
       if (
@@ -270,7 +331,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
       }
 
       const currentRounds = session.metadata['pendingApprovalRounds'];
-      return {
+      return amend({
         ...session,
         metadata: {
           ...session.metadata,
@@ -285,20 +346,31 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
             ? { pendingApprovalRounds: omitKey(currentRounds, reviewId) }
             : {}),
         },
-      };
-    });
+      });
+    };
+    await runtime.sessionStore.update(sessionId, prune, { outbox });
+    return !askedAgain;
   }
 
   async function prunePersistedInvalidApprovalReviewStateWithRetry(
     sessionId: string,
     runId: string,
     reviewId: string,
-  ): Promise<void> {
+    read: ApprovalAsRead,
+    amend?: (session: AgentSession) => AgentSession,
+    auditAttachment?: ReviewAuditAttachment,
+  ): Promise<boolean> {
     let lastError: unknown;
     for (let attempt = 1; attempt <= SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS; attempt += 1) {
       try {
-        await prunePersistedInvalidApprovalReviewState(sessionId, runId, reviewId);
-        return;
+        return await prunePersistedInvalidApprovalReviewState(
+          sessionId,
+          runId,
+          reviewId,
+          read,
+          amend,
+          auditAttachment,
+        );
       } catch (error) {
         lastError = error;
         if (attempt < SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS) {
@@ -313,12 +385,11 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     sessionId: string,
     reviewId: string,
     approval: Extract<PendingReview, { kind: 'tool-approval' }>['approval'],
-  ): Promise<void> {
+  ): Promise<boolean> {
     let lastError: unknown;
     for (let attempt = 1; attempt <= SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS; attempt += 1) {
       try {
-        await persistPendingApprovalOverride(sessionId, reviewId, approval);
-        return;
+        return await persistPendingApprovalOverride(sessionId, reviewId, approval);
       } catch (error) {
         lastError = error;
         if (attempt < SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS) {
@@ -337,15 +408,23 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
   ): Promise<void> {
     let lastError: unknown;
     for (let attempt = 1; attempt <= SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS; attempt += 1) {
+      let recorded: boolean;
       try {
-        await persistApprovalResolutionStarted(sessionId, reviewId, peerRecovery, reviewedRecovery);
-        return;
+        recorded = await persistApprovalResolutionStarted(
+          sessionId,
+          reviewId,
+          peerRecovery,
+          reviewedRecovery,
+        );
       } catch (error) {
         lastError = error;
         if (attempt < SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS) {
           await sessionPersistenceSleep(sessionPersistenceRetryDelayMilliseconds);
         }
+        continue;
       }
+      if (recorded) return;
+      throw new ReviewAlreadyResolvedError(`Review with id "${reviewId}" is already resolved`);
     }
     throw lastError;
   }
@@ -411,6 +490,8 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     rememberTool?: string,
     /** Recovery-only guard evaluated against the fresh session immediately before its CAS write. */
     commitGuard?: () => Promise<boolean>,
+    /** What else the decision changes in the session, applied to the value this commit stores. */
+    amend: (session: AgentSession) => AgentSession = (session) => session,
     // AB-391 (Codex review finding, PR #601, "Detect when the resolution
     // update appends nothing"): returns whether the `sessionStore.update()`
     // call below actually committed — `false` when the updater returned
@@ -534,7 +615,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
           lastRequestAuthorities = remainingAuthorities;
         }
         if (commitGuard !== undefined && !(await commitGuard())) return undefined;
-        return {
+        return amend({
           ...session,
           metadata: {
             ...session.metadata,
@@ -602,7 +683,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
               ? (withoutFireApprovals(session.metadata, runId, (id) => id === reviewId) ?? {})
               : {}),
           },
-        };
+        });
       },
       { outbox: reviewAuditOutboxAttachment(auditAttachment) },
     );
@@ -637,6 +718,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     auditAttachment?: ReviewAuditAttachment,
     rememberTool?: string,
     commitGuard?: () => Promise<boolean>,
+    amend?: (session: AgentSession) => AgentSession,
     // AB-391: see `persistReviewResolution`'s own doc comment on this
     // return value, including its `alreadyLanded` handling of an ambiguous
     // prior commit — that check runs on EVERY call to
@@ -659,6 +741,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
           auditAttachment,
           rememberTool,
           commitGuard,
+          amend,
         );
       } catch (error) {
         // AB-391 (Codex P1 review finding, PR #601, "Distinguish concurrent
@@ -767,7 +850,97 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     }
   }
 
+  /**
+   * Whether the decision a started record stands for is still being made. This process knows its own;
+   * another one's is while that process lives. A record that names no process is settled as this one
+   * found it: under way, unless this process restored it as interrupted.
+   */
+  async function isDecisionUnderWay(reviewId: string, decider: string | undefined) {
+    const mine = core.processLease.processId;
+    if (mine === undefined || decider === mine) return resolvingReviewIds.has(reviewId);
+    if (decider !== undefined) return core.processLease.isLive(decider);
+    return !interruptedApprovals.has(reviewId);
+  }
+
+  /**
+   * Records the expiry of an A2A task's approval in its session: the approval is settled, the
+   * agent's call has its outcome, the task is owed the run that goes on, and the audit entry rides
+   * along. One write, so a host that stops finds all of it or none. A decision that was made and whose outcome nobody saved ends
+   * here too, and the agent is told that the call may have run. Answers what became of the approval
+   * instead: `settled` elsewhere, `asked-again`, when the session holds a newer question under the
+   * same id, or `deciding`, when a decision is under way and has the last word.
+   */
+  async function persistTaskApprovalExpiry(
+    review: Extract<PendingReview, { kind: 'tool-approval' }>,
+    taskId: string,
+    expiredAt: number,
+    auditAttachment: ReviewAuditAttachment,
+  ): Promise<TaskApprovalExpiry> {
+    const { id: reviewId, runId, sessionId, approval, round } = review;
+    const { callId, toolName } = approval;
+    let became: TaskApprovalExpiry = 'settled';
+    const outcomeSaying = (content: string) => ({
+      result: {
+        callId,
+        toolCallId: callId,
+        toolName,
+        outcome: 'error',
+        content,
+        result: content,
+      },
+      metadata: {},
+    });
+    const settle = async (session: AgentSession | undefined): Promise<AgentSession | undefined> => {
+      became = 'settled';
+      if (session === undefined) return undefined;
+      const { metadata } = session;
+      const resolved = Array.isArray(metadata['resolvedReviewIds'])
+        ? metadata['resolvedReviewIds']
+        : [];
+      if (isSettledIn(metadata, reviewId)) return undefined;
+      if (wasAskedAgain(metadata, reviewId, { round, expiredAt })) {
+        became = 'asked-again';
+        return undefined;
+      }
+      const decision = readApprovalResolutionStarted(metadata['approvalResolutionStartedIds']).find(
+        (record) => record.id === reviewId,
+      );
+      if (decision !== undefined && (await isDecisionUnderWay(reviewId, decision.process))) {
+        became = 'deciding';
+        return undefined;
+      }
+      const outcome = outcomeSaying(
+        decision === undefined ? APPROVAL_EXPIRED_OUTCOME : APPROVAL_INTERRUPTED_OUTCOME,
+      );
+      became = 'expired';
+      const waiting = metadata['pendingApprovalOverrides'];
+      const rounds = metadata['pendingApprovalRounds'];
+      return settleCall(
+        {
+          ...session,
+          metadata: {
+            ...metadata,
+            resolvedReviewIds: [...new Set([...resolved, reviewId])],
+            approvalResolutionStartedIds: omitStartedRecord(
+              metadata['approvalResolutionStartedIds'],
+              reviewId,
+            ),
+            ...(isJsonObject(waiting)
+              ? { pendingApprovalOverrides: omitKey(waiting, reviewId) }
+              : {}),
+            ...(isJsonObject(rounds) ? { pendingApprovalRounds: omitKey(rounds, reviewId) } : {}),
+          },
+        },
+        { taskId, runId, callId, outcome },
+      );
+    };
+    const outbox = reviewAuditOutboxAttachment(auditAttachment);
+    await runtime.sessionStore?.update(sessionId, settle, { outbox });
+    return became;
+  }
+
   return {
+    persistTaskApprovalExpiry,
     reviewAuditOutboxAttachment,
     prunePersistedPendingApprovalOverrides,
     retryRunDeletionPersistenceWrite,

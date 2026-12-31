@@ -51,6 +51,7 @@
     "unhydrated-navigation.playwright.ts": "@lostgradient/cinder",
     "unhydrated-region-disclosures.playwright.ts": "@lostgradient/cinder",
     "unhydrated-relative-time.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-speed-dial.playwright.ts": "@lostgradient/cinder",
     "unhydrated-side-navigation.playwright.ts": "@lostgradient/cinder",
     "unhydrated-table-of-contents.playwright.ts": "@lostgradient/cinder",
     "unhydrated-tabs.playwright.ts": "@lostgradient/cinder",
@@ -70,6 +71,10 @@
     "unhydrated-menus.playwright.ts": [
       { "name": "firefox-menus", "device": "Desktop Firefox" },
       { "name": "webkit-menus", "device": "Desktop Safari" }
+    ],
+    "unhydrated-speed-dial.playwright.ts": [
+      { "name": "firefox-speed-dial", "device": "Desktop Firefox" },
+      { "name": "webkit-speed-dial", "device": "Desktop Safari" }
     ],
     "keyboard-scroll.playwright.ts": [
       { "name": "firefox-keyboard", "device": "Desktop Firefox" },

@@ -42,6 +42,7 @@ import type { ExternalRecovery } from '../process-lease';
 import { describeDefinitionDrift } from '../agent-definition-pin';
 import { chatIncarnationFrom, combineContributions } from '../run-contributors';
 import { definitionUseOf } from '../run-definition-contributors';
+import { owedRunsOf } from '../a2a-continuation';
 import { continuedRunOf } from '../disabled-agent-admission';
 import { BUREAU_AGENT_NAME, detachBestEffortPromise } from '../bureau-construction-support';
 import type { BureauCore, ChatRunSpend } from './core';
@@ -230,7 +231,7 @@ export interface RunCreationPeers {
     sessionId: string,
     reviewId: string,
     approval: Extract<PendingReview, { kind: 'tool-approval' }>['approval'],
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   /** Forgets a terminal run's review state. */
   readonly releaseTerminalRunReviewState: (runId: string) => void;
   /** Runs and clears a run's registered stream listeners. */
@@ -312,7 +313,7 @@ function unresolvedStart(
  */
 function continuationRecord(
   sessionId: string,
-  session: unknown,
+  session: AgentSession | undefined,
   request: {
     readonly runCreationRequestId?: string | undefined;
     readonly message?: unknown;
@@ -331,6 +332,7 @@ function continuationRecord(
         request.message !== undefined ||
         request.inputParts !== undefined ||
         (request.appendMessages?.length ?? 0) > 0,
+      owedRunIds: owedRunsOf(session.metadata),
     },
   };
 }
@@ -1256,15 +1258,16 @@ export function createRunCreation<D extends AgentDefinitions>(
         true,
         // COR-2437 — a continuation's own judgment, decided inside the same atomic update.
         (current) => {
-          request.startGuard?.(current);
+          const guarded = request.startGuard?.(current, runId) ?? undefined;
           chatJoin.duringSave(current);
-          if (request.reservation === undefined || current === undefined) return;
+          if (request.reservation === undefined || current === undefined) return guarded;
           const fence = current.metadata['reservedStartFence'];
           if (
             current.metadata['lastRunId'] !== runId ||
             (typeof fence === 'number' && fence > request.reservation.fence)
           )
             throw new BureauError('Reserved session was superseded', 'CONFLICT');
+          return guarded;
         },
       );
       await chatJoin.afterSave(savedAsRunning);
@@ -1497,6 +1500,7 @@ export function createRunCreation<D extends AgentDefinitions>(
           agentName,
           owner,
           ...startedByField(request.startedBy),
+          a2aTask: request.a2aTask?.(runId),
           origin: taskOrigin,
           // The text the run began with, whether it came as `message` or as an appended user row.
           message: request.message ?? (requestText === '' ? undefined : requestText),

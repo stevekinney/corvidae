@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3686",
+  "branch": "steve/cinder-popover-and-speed-dial",
+  "checkedAt": "bb532df53e81d470253baf164fc211ccf6d7740c",
+  "briefVersion": "d9c8e0061520",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-speed-dial.playwright.ts in Chromium, Firefox and WebKit, JavaScript off: opens, a press on the trigger's glyph then Tab reaches each action, beside its trigger at 320, 390 and 1280, a column at 320 and 390, all actions at 200% text; the glyph, column and 200% cases failed with the sources of d35a05a748"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-speed-dial.playwright.ts, \"<direction> opens by <gesture>, neither inert nor transparent\""
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-speed-dial.playwright.ts, the hydration group, with \"a served action, not moved, reaches the root once\""
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "The existing tests in components/speed-dial and components/examples/src/components/speed-dial pass unchanged"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "unhydratedExemptions removed from speed-dial.meta.json; unhydrated-contract.playwright.ts passed"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "README \"Without a script\"; the coordinator settled that the text is right and no href prop is added"
+    }
+  ]
+}

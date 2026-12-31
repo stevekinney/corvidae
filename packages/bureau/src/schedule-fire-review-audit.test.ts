@@ -30,13 +30,14 @@ import { scheduledFireHoldings, scheduledFireReviewStateOf } from './scheduled-f
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import type { Bureau } from './bureau-types/facade';
 import { withAdvancingClock } from './testing/advancing-turn.test-support';
-import { expireReviews } from './testing/expired-reviews.test-support';
+import { cleanUp, expireReviews, stoppingStore } from './testing/expired-reviews.test-support';
 import { quietFor } from '@lostgradient/testing/wait-until';
 
 const harness = createScheduleFireHarness();
 
 afterEach(async () => {
   await harness.dispose();
+  await cleanUp();
 });
 
 const SESSION = 'audit-session';
@@ -205,6 +206,41 @@ describe('a fire canceled while parked on a human wait', () => {
       await auditRecordsOf(restarted, fireId, 'review.human-wait.canceled', review.id),
     ).toHaveLength(1);
     expect(reviewsOf(restarted, fireId)).toEqual([]);
+  });
+});
+
+describe('a fire approval that expires as its host stops', () => {
+  it('is in the audit trail once after the next boot, when the session had kept the expiry', async () => {
+    const store = stoppingStore();
+    const agents = () => ({
+      default: createAgent({
+        generate: chargesOnce,
+        toolbox: approvalToolbox([]),
+        stopWhen: stopWhen.some(stopWhen.pendingApproval(), stopWhen.noToolCalls()),
+      }),
+    });
+    const first = await harness.open({ storage: store.storage, agents: agents() });
+    const { fireId } = await fireOnce(first, OWNER.alice, SESSION);
+    const review = await reviewOf(first, fireId);
+    await pollUntil(
+      async () => ((await durableStatus(first, fireId)) === 'completed' ? true : undefined),
+      'the fire to end at its approval',
+    );
+    const stopped = store.leaveAfter((written) =>
+      written.includes('"pendingApprovalOverrides":{}'),
+    );
+    void expireReviews(first, Date.now() + 60 * 60 * 1000).catch(() => undefined);
+    await stopped;
+
+    const next = await harness.open({ storage: store.shared, agents: agents() });
+    const entries = () => auditRecordsOf(next, fireId, 'review.tool-approval.expired', review.id);
+    await pollUntil(async () => {
+      const found = await entries();
+      return found.length > 0 ? true : undefined;
+    }, 'the expiry to be in the audit trail');
+    await next.maintain();
+    expect(await entries()).toHaveLength(1);
+    expect(await next.reviews.get(review.id)).toMatchObject({ status: 'expired' });
   });
 });
 

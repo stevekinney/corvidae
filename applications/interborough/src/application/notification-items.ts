@@ -49,6 +49,7 @@ import {
   reviewTitle,
 } from '~/src/routes/reviews/review-items.ts';
 import { CHAT_COPY } from './copy/chat.ts';
+import { REVIEWS_COPY } from './copy/reviews.ts';
 import { NOTIFICATION_COPY } from './copy/shell.ts';
 import type { MissedFireSource } from './notification-sources.ts';
 
@@ -74,8 +75,13 @@ export interface NotificationEntry {
   readonly title: string;
   /** The second line: what kind of wait it is and who it is for, or what the sentence is about. */
   readonly detail: string;
-  /** The agent `detail` ends with, which the bell draws a step stronger so it reads as a name. */
+  /**
+   * The agent `detail` ends with, or `agentSuffix` alone comes after, which the bell draws a step
+   * stronger so it reads as a name.
+   */
   readonly agent?: string;
+  /** What `detail` says after `agent`, when it says more: " for a remote agent". */
+  readonly agentSuffix?: string;
   /** The title of the chat the item is about, which the palette finds a waiting item by as well. */
   readonly chat?: string;
   /**
@@ -150,7 +156,10 @@ function reviewEntry(
 ): NotificationEntry {
   // One that a remote caller or an API key is behind opens the review, which says so, and names no
   // chat: it may be one the viewer can't open.
-  const outside = outsideAskerOf(review) !== undefined;
+  const asker = outsideAskerOf(review);
+  const outside = asker !== undefined;
+  const agentSuffix =
+    asker === 'remoteAgent' ? ` ${REVIEWS_COPY.outside.remoteAgent.source}` : undefined;
   const sessionId = outside ? undefined : review.sessionId;
   const approval = review.kind === 'tool-approval';
   const agent = agentOf(review.agentName, display);
@@ -167,8 +176,9 @@ function reviewEntry(
     // What is asked, as the Reviews page words it; the second line says what kind of wait it is and
     // whose it is.
     title: reviewTitle(review),
-    detail: NOTIFICATION_COPY.waiting(approval ? 'approval' : 'answer', agent),
+    detail: `${NOTIFICATION_COPY.waiting(approval ? 'approval' : 'answer', agent)}${agentSuffix ?? ''}`,
     agent,
+    ...(agentSuffix === undefined ? {} : { agentSuffix }),
     ...(outside ? {} : { chat: chatTitle(chats, sessionId) }),
     ...(sessionId === undefined ? {} : { sessionId }),
     href: outside

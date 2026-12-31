@@ -29,6 +29,8 @@ import { serializeActionDetail, serializeUnknownError } from '../serialization';
 export interface ReviewAnnouncementsPeers {
   /** Whether a fire holds a tool approval. */
   readonly holdsFireApproval: (runId: string) => boolean;
+  /** Whether an A2A task waits here for a run it is owed, which the sweep tries again to start. */
+  readonly owesTaskRuns: () => boolean;
   /** Sweeps the reviews that have expired. */
   readonly sweepExpiredReviews: (now?: number) => Promise<number>;
   /** Reads the ordinal of a human wait park. */
@@ -274,9 +276,14 @@ export function createReviewAnnouncements<D extends AgentDefinitions>(
     return false;
   }
 
-  /** The check every approval's leaving makes: with none held, the sweep's timer is not needed. */
+  /**
+   * The check every approval's leaving makes: with none held, and no A2A task still owed a run, the
+   * sweep's timer is not needed.
+   */
   function stopLazyExpirySweepWhenNoneHeld(): void {
-    if (lazyExpirySweepArmed && !holdsToolApproval()) stopLazyExpirySweep();
+    if (lazyExpirySweepArmed && !holdsToolApproval() && !peers.owesTaskRuns()) {
+      stopLazyExpirySweep();
+    }
   }
 
   function stopLazyExpirySweep(): void {
@@ -286,8 +293,8 @@ export function createReviewAnnouncements<D extends AgentDefinitions>(
   }
 
   /**
-   * COR-1622 — arms the expiry sweep's own timer when this Bureau holds a tool approval and no
-   * other timer sweeps for it. It stops itself on the first tick that finds none held, so an idle
+   * COR-1622 — arms the expiry sweep's own timer when this Bureau holds a tool approval, or an A2A
+   * task whose next run could not start yet, and no other timer sweeps for it. It stops itself on the first tick that finds none held, so an idle
    * process is never kept alive by it, and `shutdown` clears it.
    */
   function ensureLazyExpirySweep(): void {

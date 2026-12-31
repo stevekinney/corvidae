@@ -22,7 +22,6 @@ import type {
 } from './bureau-types/reviews';
 import { CHILD_APPROVAL_ID_PREFIX } from './child-approvals';
 import { recordedStarter, type RunStarter } from './run-starter';
-import type { TaskRecord } from './task-registry';
 import { withToolboxLayer } from './toolbox-additions';
 
 /** The run {@link ApprovalAuthority} is asked about. */
@@ -55,6 +54,8 @@ export interface ApprovalAnswerers {
   mayAnswer(principal: Principal): boolean | Promise<boolean>;
   /** How long a tool approval waits, in milliseconds. Omitted, as long as the agent's toolbox says. */
   readonly lifetimeMilliseconds?: number | undefined;
+  /** The owner whose notifications say that an approval waits. Omitted, none is written. */
+  readonly notifiedOwner?: string | undefined;
 }
 
 /**
@@ -143,6 +144,11 @@ export interface ApprovalGate {
   ): Promise<void>;
   /** How long an approval `runId` asks for waits, or `undefined` for the toolbox's own time. */
   lifetimeOf(runId: string): Promise<number | undefined>;
+  /**
+   * Whose notifications say that an approval of `runId` waits: `owner` is `undefined` for nobody's.
+   * The whole answer is `undefined` when the run's own owner decides, who is then the one told.
+   */
+  notifiedOf(runId: string): Promise<{ readonly owner: string | undefined } | undefined>;
 }
 
 /** What a host over a Bureau with an {@link ApprovalAuthority} asks of it. */
@@ -169,8 +175,8 @@ export interface GovernedReviewsDependencies extends Omit<
   /** {@link BureauApprovals.close}. */
   readonly closeRun: (runId: string) => Promise<boolean>;
   readonly isKeyRun: (runId: string) => Promise<boolean>;
-  /** The run's task record, when it has one. */
-  readonly taskOf: (runId: string) => Promise<TaskRecord | undefined>;
+  /** Whether the run's task was canceled. */
+  readonly isCanceled: (runId: string) => Promise<boolean>;
   /** Calls `listener` for each review a run asks for, once it is listed, and tracks its work. */
   readonly whenRequested: (
     listener: (review: { readonly reviewId: string; readonly runId: string }) => Promise<void>,
@@ -187,16 +193,12 @@ export function governReviews(
   dependencies: GovernedReviewsDependencies,
 ): { readonly reviews: BureauReviews; readonly approvals: BureauApprovals | undefined } {
   if (authority === undefined) return { reviews, approvals: undefined };
-  const { closeRun, isKeyRun, taskOf } = dependencies;
+  const { closeRun, isCanceled, isKeyRun } = dependencies;
   const gate = createApprovalGate({
     ...dependencies,
     authority,
     closeRun: async (runId) => void (await closeRun(runId)),
   });
-  const isCanceled = async (runId: string): Promise<boolean> => {
-    const task = await taskOf(runId);
-    return task?.settled?.status === 'canceled';
-  };
   const approvals: BureauApprovals = {
     ...gate,
     isKeyRun,
@@ -331,6 +333,11 @@ function createApprovalGate(dependencies: ApprovalGateDependencies): ApprovalGat
         return undefined;
       }
       return lifetime;
+    },
+    async notifiedOf(runId) {
+      const answer = await answerFor(runId);
+      if (answer === undefined) return undefined;
+      return { owner: typeof answer === 'object' ? answer.notifiedOwner : undefined };
     },
   };
 }

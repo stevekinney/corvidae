@@ -6,6 +6,7 @@
  */
 import { ANONYMOUS_LOCAL_OWNER, EXPIRY_ACTOR } from '../owner-of-record';
 import type { ActiveRun, AgentSession, JSONValue, PermissionMode } from '@lostgradient/operative';
+import { getOwn } from 'conversationalist';
 import type { AgentDefinitions } from '../agent-catalog';
 import type { AgentFileDefinitionInput } from '../agent-file';
 import type {
@@ -19,10 +20,15 @@ import type {
   ReviewStatus,
   SessionPendingReview,
 } from '../bureau-types/reviews';
+import { waitingTasksOf } from '../a2a-continuation';
 import {
+  type ApprovalAsRead,
   type ApprovedCallAudit,
   approvalGrantsOf,
+  isJsonObject,
   readApprovalResolutionStarted,
+  type TaskApprovalExpiry,
+  wasAskedAgain,
 } from '../approval-state-records';
 import type { BureauChildChat } from '../child-topology-store';
 import type {
@@ -59,9 +65,13 @@ import {
 import type { SessionSteeringState } from '../steering';
 import { findRunAgentName, serializeUnknownError } from '../serialization';
 import { isTryAgentName } from '../agent-try';
-import { reviewCanceledDedupeKey } from '../review-closing-events';
+import { reviewCanceledDedupeKey, reviewExpiredDedupeKey } from '../review-closing-events';
 import { validateReviewAnswer } from '../review-answer';
-import { validateApprovalBinding, verifyToolboxPendingApproval } from 'armorer';
+import {
+  type PendingToolApproval,
+  validateApprovalBinding,
+  verifyToolboxPendingApproval,
+} from 'armorer';
 import { recoveredRequestContextFromMetadata } from '../session-request-context';
 import type { SessionAgentRun } from '../runtime-composition-types';
 import { AGENT_SCHEDULE_WORKFLOW_TYPE } from '../workflow-schedule';
@@ -69,8 +79,47 @@ import { CHILD_APPROVAL_ID_PREFIX } from '../child-approvals';
 import { startedByField, type RunStarter } from '../run-starter';
 import { isChatOrigin } from '../task-origin';
 
+/** The tool approvals a session holds that ran out by `expiryNow`, by review id. */
+function lapsedApprovalsOf(
+  metadata: Readonly<Record<string, JSONValue>>,
+  expiryNow: number,
+): Array<[string, PendingToolApproval]> {
+  const waiting = metadata['pendingApprovalOverrides'];
+  if (!isJsonObject(waiting)) return [];
+  return Object.entries(waiting).flatMap(([id, held]) => {
+    if (!isJsonObject(held)) return [];
+    const approval = held as unknown as PendingToolApproval;
+    const expiresAt = approval.approvalBinding?.expiresAt;
+    return expiresAt === undefined || expiresAt > expiryNow ? [] : [[id, approval]];
+  });
+}
+
 /** The callables review records reads from elsewhere in `constructBureau`. */
 export interface ReviewRecordsPeers {
+  /** The A2A task a run belongs to, or `undefined` for every other run. */
+  readonly a2aTaskOf: (runId: string) => Promise<string | undefined>;
+  /** Tells the Bureau that an A2A task may be owed the run that continues it. */
+  readonly continueTask: (contextId: string, taskId: string) => void;
+  /** Looks at the A2A tasks a stored session says wait for a run, whoever left them so. */
+  readonly takeUpOwedTasks: (session: Pick<AgentSession, 'id' | 'metadata'>) => void;
+  /** Records the expiry of an A2A task's approval in its session, with the intent to go on. */
+  readonly persistTaskApprovalExpiry: (
+    review: Extract<PendingReview, { kind: 'tool-approval' }>,
+    taskId: string,
+    expiredAt: number,
+    auditAttachment: ReviewAuditAttachment,
+  ) => Promise<TaskApprovalExpiry>;
+  /** The approval a session records as pending for a review, with the round it stands at. */
+  readonly persistedApprovalOf: (
+    metadata: Record<string, JSONValue> | undefined,
+    reviewId: string,
+  ) => { approval: PendingToolApproval; round: number } | undefined;
+  /** Moves this process's copy of a review to the round the session holds. */
+  readonly adoptPersistedApprovalRound: (
+    runId: string,
+    reviewId: string,
+    persisted: { approval: PendingToolApproval; round: number },
+  ) => Promise<boolean>;
   readonly restorePendingApprovalOverrides: (metadata: unknown, runId: string) => void;
   readonly restoreTerminalReviewSession: (
     session: Pick<AgentSession, 'id' | 'agentName' | 'metadata' | 'updatedAt'>,
@@ -87,14 +136,17 @@ export interface ReviewRecordsPeers {
     sessionId: string,
     runId: string,
     reviewId: string,
-  ) => Promise<void>;
-  /** Releases the approval a scheduled fire held. */
+    read: ApprovalAsRead,
+    amend: undefined,
+    auditAttachment: ReviewAuditAttachment | undefined,
+  ) => Promise<boolean>;
+  /** Releases the approval a scheduled fire held. Resolves false for one that was asked again. */
   readonly releaseScheduledFireApproval: (
     runId: string,
     reviewId: string,
     ending: ScheduledFireApprovalEnding,
-    scope?: { sessionId?: string | undefined; durablyPruned?: boolean },
-  ) => Promise<void>;
+    scope?: { read?: ApprovalAsRead; auditAttachment?: ReviewAuditAttachment },
+  ) => Promise<boolean>;
   /** Returns the session identifier of a run. */
   readonly getRunSessionIdentifier: (runState: { activeRun: ActiveRun }) => string;
   /** Stops the lazy expiry sweep once no review is held. */
@@ -493,6 +545,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
       ...decided,
       ...startedByField(await peers.runStarter(payload.runId)),
       ...(isChatOrigin(task?.origin) ? { inChat: true } : {}),
+      ...(task?.a2aTask === undefined ? {} : { a2aTask: task.a2aTask }),
     };
     if (await core.resolvedReviewStore.record(resolved)) return;
     // A record already held is the same decision replayed, unless another decision won the review.
@@ -760,6 +813,16 @@ export function createReviewRecords<D extends AgentDefinitions>(
     }
   }
 
+  /** The audit entry of a status transition, whichever way it is written. */
+  function statusTransitionEntry(review: PendingReview, status: ReviewStatus, principal: string) {
+    return {
+      runId: review.runId,
+      type: `review.${review.kind}.${status}`,
+      detail: { review: { ...review, status }, status },
+      principal,
+    };
+  }
+
   /**
    * Writes a `review.<kind>.<status>` audit entry, and dispatches the live
    * `review.*` counterpart (AB-224), for a status transition that is NOT one
@@ -788,25 +851,24 @@ export function createReviewRecords<D extends AgentDefinitions>(
   ): Promise<void> {
     // COR-1622: a close follows the request it closes in the history.
     await core.fireReviewSeeds.pending(review.runId);
-    // AB-391: `expired` (`sweepExpiredReviews`), `revoked`/`canceled`
-    // (`revokePendingApprovalsForRun`), and `superseded` (`resolveReview`'s
-    // re-gate branch) each have no preceding session-store commit this
-    // durable write could be coupled to via the outbox — see
-    // `recordReviewDecision`'s own doc comment for the transitions that DO.
-    // This keeps writing directly, exactly as before.
+    // AB-391: `revoked`/`canceled` (`revokePendingApprovalsForRun`) and
+    // `superseded` (`resolveReview`'s re-gate branch) each have no preceding
+    // session-store commit this durable write could be coupled to via the
+    // outbox — see `recordReviewDecision`'s own doc comment for the
+    // transitions that DO. They are written directly.
+    // An `expired` one rides the session's write (`expireReview`), and this one carries the same
+    // key, so it lands only where that one did not.
     // COR-1621: a canceled review round is closed once across instances, so its record carries the
-    // key two instances that observe the same cancel of the same round share. Every other status is written as it
-    // was. A keyed write rejects on a storage failure where the unkeyed one never does, so that
+    // key two instances that observe the same cancel of the same round share. The rest carry none.
+    // A keyed write rejects on a storage failure where the unkeyed one never does, so that
     // rejection is diagnosed here and the closing goes on, as a failed unkeyed write always did.
     const round = review.kind === 'tool-approval' ? review.round : 0;
     let committed = true;
     try {
       if (parts.audit !== false) {
         const entry = {
-          runId: review.runId,
-          type: `review.${review.kind}.${status}`,
-          detail: { review: { ...review, status }, status },
-          principal,
+          ...statusTransitionEntry(review, status, principal),
+          ...(status === 'expired' ? { dedupeKey: reviewExpiredDedupeKey(review.id, round) } : {}),
         };
         const auditTrail = core.auditTrailInstance;
         committed =
@@ -1198,6 +1260,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
         ...(found.decisionSurface === undefined ? {} : { decisionSurface: found.decisionSurface }),
         ...startedByField(found.startedBy),
         ...(found.inChat === true ? { inChat: true } : {}),
+        ...(found.a2aTask === undefined ? {} : { a2aTask: found.a2aTask }),
       };
     };
     if (!core.auditTrailInstance) return recorded();
@@ -1246,6 +1309,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
         : { decisionSurface: decision.decisionSurface }),
       ...startedByField(own?.startedBy),
       ...(own?.inChat === true ? { inChat: true } : {}),
+      ...(own?.a2aTask === undefined ? {} : { a2aTask: own.a2aTask }),
     };
   }
 
@@ -1339,6 +1403,147 @@ export function createReviewRecords<D extends AgentDefinitions>(
   }
 
   /**
+   * Takes up the question the session holds under the review's id, newer than the one read here: it
+   * is listed, answered and expired here as any other. A process that holds nothing of the run only
+   * lets go of the id.
+   */
+  async function takeOverNewerQuestion(
+    review: Extract<PendingReview, { kind: 'tool-approval' }>,
+  ): Promise<void> {
+    try {
+      if (!pendingApprovalOverrides.has(review.id) && store.getRun(review.runId) === undefined) {
+        return;
+      }
+      const session = await runtime.sessionStore?.load(review.sessionId);
+      const asked = peers.persistedApprovalOf(session?.metadata, review.id);
+      if (asked === undefined) return;
+      await peers.adoptPersistedApprovalRound(review.runId, review.id, asked);
+    } finally {
+      reviewResolutionCleanupPending.delete(review.id);
+      resolvedReviewIds.delete(review.id);
+    }
+  }
+
+  /**
+   * Settles an approval that was past its time at `expiryNow`, and answers whether it expired here.
+   * An A2A task's is settled in its session first, with the intent to go on, and any other ends by
+   * `end`, which answers false for one that was asked again. Its expiry is announced only
+   * once that is kept, so a host that hears of it never lets go of a newer question, and a write that
+   * fails leaves the approval waiting for the next sweep. The audit entry rides the session's own
+   * write, so a host that stops right after it leaves the entry for the next boot. It is written
+   * directly too, under the same key, for an expiry whose session write kept nothing.
+   */
+  async function expireReview(
+    review: Extract<PendingReview, { kind: 'tool-approval' }>,
+    expiryNow: number,
+    end: (auditAttachment: ReviewAuditAttachment) => Promise<boolean>,
+  ): Promise<boolean> {
+    const auditAttachment: ReviewAuditAttachment = {
+      ...statusTransitionEntry(review, 'expired', EXPIRY_ACTOR),
+      dedupeKey: reviewExpiredDedupeKey(review.id, review.round),
+    };
+    // Claimed before the first await, so a decision that arrives meanwhile is refused as one that
+    // came too late. One this process decided and could not save is claimed already, and stays so.
+    const decidedHere = resolvedReviewIds.has(review.id);
+    const release = (): void => {
+      if (!decidedHere) resolvedReviewIds.delete(review.id);
+    };
+    resolvedReviewIds.add(review.id);
+    let taskId: string | undefined;
+    try {
+      taskId = await peers.a2aTaskOf(review.runId);
+      if (taskId !== undefined) {
+        const became = await peers.persistTaskApprovalExpiry(
+          review,
+          taskId,
+          expiryNow,
+          auditAttachment,
+        );
+        if (became === 'deciding') {
+          release();
+          return false;
+        }
+        if (became === 'asked-again') {
+          await takeOverNewerQuestion(review);
+          return false;
+        }
+        reviewResolutionCleanupPending.delete(review.id);
+        if (became === 'settled') return false;
+      } else if (!(await end(auditAttachment))) {
+        await takeOverNewerQuestion(review);
+        return false;
+      }
+    } catch (error) {
+      release();
+      diagnose({
+        level: 'error',
+        scope: 'session-persistence',
+        message: `[bureau] Could not record that review "${review.id}" expired; the next sweep tries again: ${serializeUnknownError(error)}`,
+        cause: error,
+      });
+      return false;
+    }
+    try {
+      await recordReviewStatusTransition(review, 'expired', EXPIRY_ACTOR);
+    } finally {
+      if (taskId !== undefined) peers.continueTask(review.sessionId, taskId);
+    }
+    return true;
+  }
+
+  /**
+   * Looks through the stored sessions for A2A tasks this process holds nothing of: a task owed a run
+   * is taken up, and an approval that ran out is settled, whichever process it waited in. An approval
+   * under decision anywhere is left to whoever decides it, and one of an agent this process has not
+   * is left to one that can go on with it.
+   */
+  async function sweepStoredTasks(now: number, expiryNow: number): Promise<number> {
+    const { sessionStore } = runtime;
+    if (sessionStore === undefined) return 0;
+    // Judged by what the summary index keeps of each session, so no other session is opened. Listed
+    // at once: what settles here leaves the listing, and a second page would pass over some.
+    const sessions = await sessionStore.list({
+      limit: Number.MAX_SAFE_INTEGER,
+      matches: ({ metadata }) =>
+        waitingTasksOf(metadata).size > 0 || lapsedApprovalsOf(metadata, expiryNow).length > 0,
+    });
+    let sweptCount = 0;
+    for (const session of sessions) {
+      peers.takeUpOwedTasks(session);
+      if (!core.agentCatalog.find(session.agentName, { includeDisabled: true })) continue;
+      for (const [id, approval] of lapsedApprovalsOf(session.metadata, expiryNow)) {
+        // Decided here: settled in its own time, unless what it came to could not be saved.
+        const settling = resolvedReviewIds.has(id) && !reviewResolutionCleanupPending.has(id);
+        if (settling || resolvingReviewIds.has(id) || invalidApprovalReviewIds.has(id)) continue;
+        const runId = reviewRunId(id);
+        if (runId === undefined || (await peers.a2aTaskOf(runId)) === undefined) continue;
+        const requestedAt = approvalRequestedAt.get(id) ?? core.savedAsks.askedAt(session);
+        const rounds = session.metadata['pendingApprovalRounds'];
+        const round = isJsonObject(rounds) ? getOwn(rounds, id) : undefined;
+        const expired = await expireReview(
+          {
+            kind: 'tool-approval',
+            id,
+            runId,
+            sessionId: session.id,
+            agentName: session.agentName,
+            approval,
+            requestedAt,
+            ageMilliseconds: now - requestedAt,
+            status: 'expired',
+            round: typeof round === 'number' ? round : 0,
+          },
+          expiryNow,
+          // Only a task's approval comes this far, and its session settles it.
+          async () => true,
+        );
+        if (expired) sweptCount += 1;
+      }
+    }
+    return sweptCount;
+  }
+
+  /**
    * Expiry sweep (AB-46), run by every maintenance pass and by the lazy timer
    * armed while an approval is held: scans every tool-approval review past its
    * binding's `expiresAt` that is not already resolved, transitions each to
@@ -1375,22 +1580,30 @@ export function createReviewRecords<D extends AgentDefinitions>(
           if (approval.approvalBinding === undefined) continue;
           if (approval.approvalBinding.expiresAt > expiryNow) continue;
 
-          resolvedReviewIds.add(id);
-          sweptCount += 1;
           const requestedAt = stepCompletedTimestamps[stepIndex] ?? effectiveNow;
-          const review: PendingReview = {
-            kind: 'tool-approval',
-            id,
-            runId,
-            sessionId,
-            agentName,
-            approval,
-            requestedAt,
-            ageMilliseconds: effectiveNow - requestedAt,
-            status: 'expired',
-            round: pendingApprovalRounds.get(id) ?? 0,
-          };
-          await recordReviewStatusTransition(review, 'expired', EXPIRY_ACTOR);
+          const round = pendingApprovalRounds.get(id) ?? 0;
+          const expired = await expireReview(
+            {
+              kind: 'tool-approval',
+              id,
+              runId,
+              sessionId,
+              agentName,
+              approval,
+              requestedAt,
+              ageMilliseconds: effectiveNow - requestedAt,
+              status: 'expired',
+              round,
+            },
+            expiryNow,
+            // The run is here, so its session is left as it is: only what this host lists changes.
+            async () => {
+              const session = await runtime.sessionStore?.load(sessionId);
+              const read = { round, expiredAt: expiryNow };
+              return session === undefined || !wasAskedAgain(session.metadata, id, read);
+            },
+          );
+          if (expired) sweptCount += 1;
         }
       }
     }
@@ -1408,34 +1621,56 @@ export function createReviewRecords<D extends AgentDefinitions>(
         // Read before the drop, which deletes it: the record keeps the round the approval was at.
         const round = pendingApprovalRounds.get(id) ?? 0;
         const requestedAt = approvalRequestedAt.get(id) ?? terminalReview.requestedAt;
-        resolvedReviewIds.add(id);
-        sweptCount += 1;
-        await recordReviewStatusTransition(
-          {
-            kind: 'tool-approval',
-            id,
-            runId,
-            sessionId: terminalReview.sessionId,
-            agentName: terminalReview.agentName,
-            approval,
-            requestedAt,
-            ageMilliseconds: effectiveNow - requestedAt,
-            status: 'expired',
-            round,
-          },
-          'expired',
-          EXPIRY_ACTOR,
-        );
-        if (scheduledFireApprovalRuns.has(runId)) {
-          await peers.releaseScheduledFireApproval(runId, id, 'expired');
-        } else {
-          core.dropPendingApprovalOverride(id);
-          await peers.prunePersistedInvalidApprovalReviewStateWithRetry(
-            terminalReview.sessionId,
-            runId,
-            id,
-          );
-        }
+        const review = {
+          kind: 'tool-approval',
+          id,
+          runId,
+          sessionId: terminalReview.sessionId,
+          agentName: terminalReview.agentName,
+          approval,
+          requestedAt,
+          ageMilliseconds: effectiveNow - requestedAt,
+          status: 'expired',
+          round,
+        } as const;
+        const read = { round, expiredAt: expiryNow };
+        // The question is past its time in the session too when the store refuses to let it go. It has
+        // expired then: it is recorded and refused here, the pass reports the failure, and the next
+        // release, or the next boot, ends what the session holds.
+        const refusals: unknown[] = [];
+        const end = async (auditAttachment?: ReviewAuditAttachment): Promise<boolean> => {
+          const ofFire = scheduledFireApprovalRuns.has(runId);
+          try {
+            if (ofFire) {
+              return await peers.releaseScheduledFireApproval(runId, id, 'expired', {
+                read,
+                ...(auditAttachment === undefined ? {} : { auditAttachment }),
+              });
+            }
+            const ended = await peers.prunePersistedInvalidApprovalReviewStateWithRetry(
+              terminalReview.sessionId,
+              runId,
+              id,
+              read,
+              undefined,
+              auditAttachment,
+            );
+            if (ended) core.dropPendingApprovalOverride(id);
+            return ended;
+          } catch (error) {
+            if (!ofFire) core.dropPendingApprovalOverride(id);
+            refusals.push(error);
+            return true;
+          }
+        };
+        const expired = await expireReview(review, expiryNow, end);
+        if (expired) sweptCount += 1;
+        if (refusals.length > 0) throw refusals[0];
+        // A task's is settled in its session, here or elsewhere, and what is left of it goes too. One
+        // that is not marked is still held: decided elsewhere, asked again, or its expiry not kept.
+        if (!resolvedReviewIds.has(id) || !pendingApprovalOverrides.has(id)) continue;
+        if (!(await end())) await takeOverNewerQuestion(review);
+        if (refusals.length > 0) throw refusals[0];
       }
       if (
         !Array.from(pendingApprovalOverrides.keys()).some((id) =>
@@ -1446,6 +1681,8 @@ export function createReviewRecords<D extends AgentDefinitions>(
         peers.releaseTerminalRunReviewState(runId);
       }
     }
+
+    sweptCount += await sweepStoredTasks(effectiveNow, expiryNow);
 
     // Whatever this sweep released, the timer is only needed while an approval is still held.
     peers.stopLazyExpirySweepWhenNoneHeld();

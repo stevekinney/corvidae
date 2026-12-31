@@ -2,6 +2,7 @@ import { type RuntimeServices } from '@lostgradient/lifecycle';
 import {
   type ActiveRun,
   type AgentSession,
+  type JSONValue,
   AgentContractError,
   type AgentInput,
   type SessionInputPayload,
@@ -141,6 +142,8 @@ export type SessionTaskFields = {
    * a run another run started does.
    */
   readonly continuesRunId?: string | undefined;
+  /** The A2A task the run belongs to, from the run's allocated id. See `TaskRecord.a2aTask`. */
+  readonly a2aTask?: ((runId: string) => string) | undefined;
   /** Internal fence which prevents a retired continuation creator from admitting its task. */
   readonly taskAdmissionFence?: ((runId: string) => string) | undefined;
   /** Internal continuation-only authorization immediately after durable prepare. */
@@ -165,15 +168,32 @@ export type SessionTaskFields = {
   /**
    * COR-2437 — judges the session inside the atomic update that starts the run, and throws to
    * refuse the start, so a run that continues a stopped turn starts only on the history it was
-   * judged on: a message, a discard or another continuation that lands first wins.
+   * judged on: a message, a discard or another continuation that lands first wins. Metadata it
+   * answers with is saved in that same update.
    */
-  readonly startGuard?: ((session: AgentSession | undefined) => void) | undefined;
+  readonly startGuard?:
+    | ((
+        session: AgentSession | undefined,
+        runId: string,
+      ) => Record<string, JSONValue> | undefined | void)
+    | undefined;
   /**
    * Server-owned rows that need the allocated run id in the same atomic session update that starts
    * it. This is intentionally internal to Bureau's run creation paths, not caller input.
    */
   readonly appendMessagesForRun?: ((runId: string) => ReadonlyArray<Message>) | undefined;
 };
+
+/** What Bureau's own task starts add to a start, beside the options a caller may state. */
+export type InternalTaskStart = Pick<
+  SessionTaskFields,
+  | 'a2aTask'
+  | 'appendMessagesForRun'
+  | 'assertTaskAdmissionLive'
+  | 'authorizeTaskAdmission'
+  | 'continuesRunId'
+  | 'startGuard'
+>;
 
 /** The run-creation fields a task input becomes: a message, its parts, or rows to append. */
 export function taskRequestFieldsOf(

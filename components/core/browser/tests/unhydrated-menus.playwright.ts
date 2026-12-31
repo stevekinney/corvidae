@@ -34,7 +34,16 @@ const MENUS = [
   { id: 'share', name: 'Share', stops: ['Copy address', 'Exports', 'Invite people'] },
 ] as const;
 
-const SCENARIOS = ['menus', 'corners', 'long', 'widths', 'legacy', 'wrapped', 'icons'] as const;
+const SCENARIOS = [
+  'menus',
+  'corners',
+  'long',
+  'widths',
+  'legacy',
+  'wrapped',
+  'icons',
+  'glyph',
+] as const;
 type Scenario = (typeof SCENARIOS)[number];
 /** The names of the `corners` and `long` menus: top, middle, bottom by left, middle, right. */
 const POSITIONS = ['tl', 'tm', 'tr', 'ml', 'mm', 'mr', 'bl', 'bm', 'br'] as const;
@@ -165,6 +174,37 @@ for (const javaScriptEnabled of [false, true]) {
         await expect(menu(page, id)).toBeHidden();
       });
     }
+
+    test('a press on the glyph in a trigger, then Tab, reaches each item', async ({ page }) => {
+      await open(page, { scenario: 'glyph' });
+      const glyph = await box(trigger(page, 'Glyph').locator('svg').first());
+      await page.mouse.click(glyph.x + glyph.width / 2, glyph.y + glyph.height / 2);
+      await expect(menu(page, 'glyph')).toBeVisible();
+      for (const stop of ['First', 'Second']) {
+        await page.keyboard.press('Tab');
+        await expect(menu(page, 'glyph').locator(':focus')).toHaveAccessibleName(stop);
+      }
+    });
+
+    test('a press on the words of a navigation toggle, then Tab, reaches a link', async ({
+      page,
+    }) => {
+      await open(page, { scenario: 'glyph' });
+      const words = await box(page.getByRole('button', { name: 'Menu' }).getByText('Menu'));
+      await page.mouse.click(words.x + words.width / 2, words.y + words.height / 2);
+      await expect(page.getByRole('link', { name: 'Product' })).toBeVisible();
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('link', { name: 'Product' })).toBeFocused();
+    });
+
+    test('a press in the middle of a select, then Tab, reaches a checkbox', async ({ page }) => {
+      await open(page, { scenario: 'glyph' });
+      const field = await box(page.locator('#fruit'));
+      await page.mouse.click(field.x + field.width / 2, field.y + field.height / 2);
+      await expect(page.getByRole('checkbox', { name: 'Apple' })).toBeVisible();
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('checkbox', { name: 'Apple' })).toBeFocused();
+    });
 
     test('an item with a destination is followed', async ({ page }) => {
       await open(page);

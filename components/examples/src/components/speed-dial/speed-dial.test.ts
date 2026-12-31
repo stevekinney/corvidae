@@ -447,6 +447,22 @@ describe('SpeedDial', () => {
     }
   });
 
+  test('closing and removing an open dial leaves what document.body gained after it', async () => {
+    // Its two portaled nodes are children of one root, so no block's range has a root that left
+    // its place (COR-3550).
+    const view = render(SpeedDialFixture);
+    await fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }));
+    await flushQueuedFocus();
+    const scope = document.body.querySelector('.cinder-speed-dial__portal-scope');
+    expect(scope?.parentElement).toBe(document.body);
+    const later = document.body.appendChild(document.createElement('aside'));
+
+    view.unmount();
+
+    expect(later.isConnected).toBe(true);
+    expect(scope?.isConnected).toBe(false);
+  });
+
   test('renders group, trigger, and toolbar semantics', () => {
     const { container } = render(SpeedDialFixture);
 
