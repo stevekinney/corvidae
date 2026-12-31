@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3695",
+  "branch": "steve/cor-3695-credentials-release",
+  "checkedAt": "7b39482f803497213d3a2514dce3b7b4491ffde6",
+  "briefVersion": "f7b1315f247e",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "The review, the workflow runs and the publication belong to the coordinator."
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "The review, the workflow runs and the publication belong to the coordinator."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "The review, the workflow runs and the publication belong to the coordinator. This branch changes no migration."
+    },
+    {
+      "id": "AC4",
+      "status": "not-met",
+      "evidence": "The review, the workflow runs and the publication belong to the coordinator."
+    },
+    {
+      "id": "AC5",
+      "status": "not-met",
+      "evidence": "The review, the workflow runs and the publication belong to the coordinator."
+    },
+    {
+      "id": "AC6",
+      "status": "not-met",
+      "evidence": "Open until the versions are on npm. The command exists: without --registry it exits 2, and `bun run typecheck:root` exits 0. With Credentials 0.6.0, MCP 0.10.0 and Backchannel 0.6.0 it exits 1 and names exactly ./passkeys, ./sql, ./sql/d1, ./sql/postgres and ./browser, which 0.6.0 does not have. With Credentials 0.3.0 it names two copies. An archive packed from this branch as 0.7.0 installs with one copy, and Node imports all six entries."
+    },
+    {
+      "id": "AC7",
+      "status": "not-met",
+      "evidence": "scripts/published-exports.json changes after the release."
+    }
+  ]
+}
