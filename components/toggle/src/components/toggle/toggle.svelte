@@ -128,6 +128,7 @@
       {value}
       {form}
       bind:checked
+      data-cinder-takes-early-input
       aria-labelledby={nameDetail ? undefined : labelId}
       aria-label={nameDetail ? `${label}, ${nameDetail}` : undefined}
       aria-describedby={describedBy}

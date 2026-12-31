@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3657",
+  "branch": "steve/cinder-submit-and-segments",
+  "checkedAt": "e522f2cc9ed5d0d480de7c897525af6fd0c0e8ad",
+  "briefVersion": "5e6ac84c536f",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/unhydrated-carousel-and-segments.playwright.ts in three engines. In Firefox a link in a later slide needs a second Tab because the scrollable slide takes focus first."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Same spec: native scrollbar unhydrated, hidden once hydrated. Headless Firefox reports scrollbar-width none for every box, so there the attribute is read."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Same spec: the box holds on hydration, auto included, and the auto slides in view stay in view and usable."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Same spec: tab links open the until-found panel by pointer and Enter."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Same spec: scroll position, hash-selected tab and focus survive hydration; focus on a slide moves to the row."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Same spec; the segmented-control, carousel and editor segmented suites fail in Firefox and WebKit only where unchanged main fails."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "examples segmented-control/tablist uses until-found and beforematch; both READMEs describe the unhydrated page."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "Both content-visible exemptions removed; the unhydrated contract passes in Chromium and WebKit."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "Two existing carousel tests changed because they asserted that auto puts slides away and that server HTML collapses them, and a third now sends pointerType mouse for the drag fix; all listed on the pull request."
+    }
+  ]
+}

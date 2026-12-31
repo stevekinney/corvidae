@@ -71,7 +71,6 @@
 
   let rootElement = $state<HTMLDivElement | null>(null);
   let inputElement = $state<HTMLInputElement | null>(null);
-  let draftValue = $state('');
   let inlineError = $state<string | null>(null);
   let focusedChipId = $state<string | null>(null);
   let statusAnnouncement = $state('');
@@ -165,6 +164,12 @@
     }),
   );
   const resolvedId = $derived(field.id);
+  // Read before the template writes the input's value over what a person typed into server HTML. An
+  // input with focus is still being typed in, so its text stays a draft, and is drawn as it is.
+  const servedInput = untrack(() => unhydratedElement(resolvedId, 'input'));
+  const typedBeforeHydration = servedInput?.value;
+  const stillTyping = servedInput !== null && document.activeElement === servedInput;
+  let draftValue = $state(stillTyping ? (typedBeforeHydration ?? '') : '');
   const tagListId = $derived(`${resolvedId}-tags`);
   const inlineErrorId = $derived(`${resolvedId}-inline-error`);
 
@@ -231,13 +236,16 @@
   // False in server HTML and until mount: the draft carries `name` so typed text submits as one
   // more tag with no script. At mount a draft becomes a tag, and only tags submit.
   let mounted = $state(false);
-  // Read before the template writes the input's value over what a person typed into server HTML.
-  const typedBeforeHydration = untrack(() => unhydratedElement(resolvedId, 'input')?.value);
 
   $effect(() => {
     mounted = true;
     if (!typedBeforeHydration) return;
     untrack(() => {
+      if (stillTyping) {
+        // A form around the field learns the draft it is holding.
+        servedInput?.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
       draftValue = typedBeforeHydration;
       // A draft that fails validation stays in the input with its error.
       commitDraft();
@@ -564,6 +572,7 @@
       bind:this={inputElement}
       {...rest}
       {...{ [UNHYDRATED_ATTRIBUTE]: mounted ? undefined : '' }}
+      data-cinder-takes-early-input
       name={mounted ? undefined : name}
       id={resolvedId}
       type="text"

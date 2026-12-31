@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3672",
+  "branch": "steve/cinder-submit-and-segments",
+  "checkedAt": "e522f2cc9ed5d0d480de7c897525af6fd0c0e8ad",
+  "briefVersion": "1653e1923111",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/unhydrated-schema-form.playwright.ts: neither click nor Enter sends a request with JavaScript off, and a Firefox reload serves Submit disabled."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Same spec, script held then released: boxes unchanged, no hydration warning, Submit enabled."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "schema-form.hydration.integration.test.ts: caller-disabled and submitting forms stay disabled."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-schema-form-controls.playwright.ts runs every field kind untouched, answered early, half typed with focus, reloaded and gone back to in three engines; buttons and chips take nothing until mount."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "schema-form.hydration.integration.test.ts: a form mounted with no server HTML never shows a disabled Submit."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "SchemaForm README \"Without a script\" and core CHANGELOG lines under 0.45.0."
+    }
+  ]
+}
