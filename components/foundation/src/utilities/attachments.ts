@@ -436,6 +436,8 @@ export function overflowFadeEdges(axis: OverflowFadeEdgesAxis): Attachment<HTMLE
       resizeObserver.disconnect();
       mutationObserver?.disconnect();
       node.removeEventListener('scroll', scheduleUpdate);
+      node.removeAttribute(startAttribute);
+      node.removeAttribute(endAttribute);
     };
   };
 }

@@ -559,6 +559,22 @@ for (const { direction, screen, atRest } of [
   });
 }
 
+test('a column that becomes a row that fits keeps nothing of the column', async ({ page }) => {
+  await resizeAndSettle(page, { width: 390, height: 300 });
+  await start(page, { direction: 'right', count: 5, spot: 'middle' });
+  expect(await sideOf(page)).not.toBe('right');
+  await expect(panel(page)).toHaveCSS('overscroll-behavior', 'auto contain');
+  await resizeAndSettle(page, { width: 1280, height: 800 });
+  await settle(page);
+  expect(await sideOf(page)).toBe('right');
+  expect(await faded(page)).toEqual({ ends: [false, false], mask: false });
+  await expect(panel(page)).toHaveCSS('overscroll-behavior', 'auto');
+  const left = await panel(page).evaluate((list) =>
+    ['', '-start'].filter((name) => list.hasAttribute(`data-cinder-overflows${name}`)),
+  );
+  expect(left).toEqual([]);
+});
+
 /** Every action of the dial as it stands, by the wheel and then by focus from the first again. */
 async function expectAllReached(page: Page, count: number): Promise<void> {
   expect(await missedByFocus(page, count)).toEqual([]);

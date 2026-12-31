@@ -197,8 +197,11 @@ describe('overflowFadeEdges', () => {
     const cleanup = overflowFadeEdges('block')(node);
     if (typeof cleanup !== 'function') throw new Error('Expected attachment cleanup');
     expect(FakeResizeObserver.instances[0]?.disconnected).toBe(false);
+    expect(node.hasAttribute('data-cinder-overflows')).toBe(true);
 
     cleanup();
+    // A scroller that changes axis is attached anew, so nothing of the old axis may stay.
+    expect(node.hasAttribute('data-cinder-overflows')).toBe(false);
     expect(FakeResizeObserver.instances[0]?.disconnected).toBe(true);
     expect(FakeMutationObserver.instances[0]?.disconnected).toBe(true);
 
