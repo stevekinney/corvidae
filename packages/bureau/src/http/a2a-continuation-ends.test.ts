@@ -29,6 +29,7 @@ import {
   person,
   stoppingStore,
 } from '../testing/expired-reviews.test-support.ts';
+import { launchesTheRun, LOSSES, openLosingSqlite } from '../testing/lost-store.test-support.ts';
 import { call, openPushBureau, type PushFixture, rpc, webhook } from './a2a-push.test-support.ts';
 
 afterEach(cleanUp);
@@ -219,6 +220,67 @@ describe('the end of a task that goes on after its approval', () => {
     expect(pushedEnds(second)).toEqual([COMPLETED]);
     expect([charged, chargedAgain]).toEqual([[4242], []]);
   });
+
+  it.each([
+    ['refused', COMPLETED, 'It ended as success.'],
+    ['landed', FAILED, 'The tool ran once and its result is saved'],
+  ] as const)(
+    'is told once, in plain words, when the launch of its next run is %s and unheard',
+    async (how, end, text) => {
+      const store = openLosingSqlite();
+      const fixture = await openPushBureau(chargesThenReports(), {
+        bureauStorage: store.storage,
+        agent: {
+          toolbox: askingToolbox(chargeTool([]), createDefaultRuntimeServices()),
+          stopWhen: stopWhen.some(stopWhen.pendingApproval(), stopWhen.noToolCalls()),
+        },
+        bureauOptions: { approvalAuthority: dayForKeyRuns, onDiagnostic: () => undefined },
+      });
+      cleanups.push(() => fixture.dispose());
+      fixture.startDelivery();
+      const sent = await call(fixture, 'SendMessage', {
+        message: message('Charge it'),
+        configuration: { returnImmediately: true, taskPushNotificationConfig: webhook(fixture) },
+      });
+      const { id } = sent.result.task;
+      const review = await approvalOf(fixture.opened.bureau, id);
+      store.lose(how, launchesTheRun);
+      await decide(fixture.opened.bureau, review.id, person);
+
+      await waitUntil(() => pushedEnds(fixture).length > 0, { message: 'the end to be pushed' });
+      await quietFor(200);
+      expect(pushedEnds(fixture)).toEqual([end]);
+      const read = await call(fixture, 'GetTask', { id });
+      expect(read.result.status.message.parts[0].text).toContain(text);
+      const told = JSON.stringify(fixture.receiver.requests.map(({ body }) => body));
+      expect(told).not.toContain('could not be reached');
+      expect(store.lost).toEqual([how]);
+    },
+  );
+
+  it.each([...LOSSES])(
+    'is told once, in plain words, when the launch of a first message is %s and unheard',
+    async (how) => {
+      const store = openLosingSqlite();
+      const fixture = await openPushBureau(chargesThenReports(), {
+        bureauStorage: store.storage,
+        bureauOptions: { onDiagnostic: () => undefined },
+      });
+      cleanups.push(() => fixture.dispose());
+      fixture.startDelivery();
+      store.lose(how, launchesTheRun);
+      await call(fixture, 'SendMessage', {
+        message: message('Hello'),
+        configuration: { returnImmediately: true, taskPushNotificationConfig: webhook(fixture) },
+      });
+      await waitUntil(() => pushedEnds(fixture).length > 0, { message: 'the end to be pushed' });
+      await quietFor(200);
+      expect(pushedEnds(fixture)).toEqual([FAILED]);
+      const told = JSON.stringify(fixture.receiver.requests.map(({ body }) => body));
+      expect(told).not.toContain('could not be reached');
+      expect(told).toContain('The agent did not start.');
+    },
+  );
 
   it('is not told to a webhook that is added after it', async () => {
     const { fixture, id, streamed } = await taskIn('owed', 'canceled');

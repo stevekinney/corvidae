@@ -17,7 +17,7 @@
 
 import type { DurableEventEnvelope } from '@lostgradient/operative';
 
-import { CONTINUATION_FAILED_MESSAGE } from '../a2a-continuation.ts';
+import { CONTINUATION_FAILED_MESSAGE, lostAnswerMessage } from '../a2a-continuation.ts';
 import type { TaskStanding } from '../bureau-seams/a2a-continuations.ts';
 import type { Bureau, BureauInternals } from '../bureau-types/facade.ts';
 import type { BureauContexts } from '../bureau-types/contexts.ts';
@@ -168,7 +168,10 @@ export function withContinuedTasks<B extends ContinuedBureau>(
         ...working,
         status: 'failed',
         finishReason: 'error',
-        statusMessage: CONTINUATION_FAILED_MESSAGE,
+        statusMessage:
+          continuation.lost === undefined
+            ? CONTINUATION_FAILED_MESSAGE
+            : lostAnswerMessage(continuation.lost),
       };
     }
     if (last === undefined) {
@@ -343,13 +346,17 @@ export function withContinuedTasks<B extends ContinuedBureau>(
     },
   });
 
-  /** The events of one run as they belong to its task. */
+  /**
+   * The events of one run as they belong to its task. `undefined` holds the history back there: the
+   * run ended before it is known whether it began, so that may be the task's end or nothing of it.
+   * A reader that went on would pass the end it was not told.
+   */
   async function eventsOfTask(
     taskId: string,
     contextId: string,
     runId: string,
     events: readonly DurableEventEnvelope[],
-  ): Promise<DurableEventEnvelope[]> {
+  ): Promise<DurableEventEnvelope[] | undefined> {
     const kept: DurableEventEnvelope[] = [];
     for (const event of events) {
       if (event.kind === 'run.removed' && runId !== taskId) continue;
@@ -357,14 +364,15 @@ export function withContinuedTasks<B extends ContinuedBureau>(
         kept.push(event);
         continue;
       }
-      // A run that finished ends its task only when nothing follows it, and one that was canceled
-      // or failed while it was being started may never have begun, so the task may be owed its run.
+      // A run that finished ends its task only when nothing follows it. The end of a task that
+      // failed is read from the task, whatever its last run said.
       const standing = await continuations!.standingOf(contextId, taskId);
-      const goesFurther = saysCompleted(event)
-        ? goesOn(standing)
-        : standing.continuation?.state === 'starting';
-      const amended =
-        standing.lastRunId !== runId || goesFurther ? withoutSettlement(event) : event;
+      const state = standing.continuation?.state;
+      const completed = saysCompleted(event);
+      const isLast = standing.lastRunId === runId;
+      if (isLast && !completed && state === 'starting') return undefined;
+      const goesFurther = completed ? goesOn(standing) : state === 'failed';
+      const amended = !isLast || goesFurther ? withoutSettlement(event) : event;
       if (amended !== undefined) kept.push(amended);
     }
     return kept;
@@ -407,7 +415,9 @@ export function withContinuedTasks<B extends ContinuedBureau>(
     const hasMore = merged.length > limit || pages.some(({ page: { hasMore: more } }) => more);
     const events: DurableEventEnvelope[] = [];
     for (const { runId, event } of page) {
-      events.push(...(await eventsOfTask(taskId, record.contextId, runId, [event])));
+      const shownEvents = await eventsOfTask(taskId, record.contextId, runId, [event]);
+      if (shownEvents === undefined) return { events, hasMore: false };
+      events.push(...shownEvents);
     }
     const reached = page.at(-1)?.event.cursor;
     return {

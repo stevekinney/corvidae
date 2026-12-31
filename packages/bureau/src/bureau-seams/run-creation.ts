@@ -46,6 +46,7 @@ import { owedRunsOf } from '../a2a-continuation';
 import { continuedRunOf } from '../disabled-agent-admission';
 import { BUREAU_AGENT_NAME, detachBestEffortPromise } from '../bureau-construction-support';
 import type { BureauCore, ChatRunSpend } from './core';
+import type { RunLaunches } from './run-launches';
 import {
   BureauError,
   ContextArchivedError,
@@ -219,6 +220,8 @@ export interface RunCreationPeers {
   readonly pollSessionSteering: (sessionId: string, incarnation: string, runId: string) => void;
   /** Settles a run whose local handle ended with no terminal event. */
   readonly settleAbandonedRun: (sessionId: string, runId: string, activeRun: ActiveRun) => void;
+  /** Watches the launch of each durable run, and says how one that did not launch ends. */
+  readonly launches: Pick<RunLaunches, 'observe' | 'isOpen' | 'over' | 'whenLaunched'>;
   /** The gate through which a session's durable run receives input. */
   readonly sessionInputGateFor: (
     sessionId: string,
@@ -1695,6 +1698,11 @@ export function createRunCreation<D extends AgentDefinitions>(
                           ? []
                           : [steeringSessionRunTag(sessionId, steeringSession.incarnation)]),
                       ],
+                      launchObserver: peers.launches.observe({
+                        runId,
+                        contextId: sessionId,
+                        a2aTask: request.a2aTask?.(runId),
+                      }),
                       ...(humanInputEmitter ? { emitter: humanInputEmitter } : {}),
                       ...(durableServicesOnServices
                         ? { onServices: durableServicesOnServices }
@@ -1720,6 +1728,7 @@ export function createRunCreation<D extends AgentDefinitions>(
                 { owner, semanticEvents: chatSemanticEventsFor(taskOrigin, sessionId) },
               );
       } catch (error) {
+        peers.launches.over(runId);
         await preserveRejectedLocalContinuation();
         if (!preserveRejectedContinuation)
           await core.tasks.discard(runId, request.reservation?.fence).catch(() => undefined);
@@ -2059,6 +2068,12 @@ export function createRunCreation<D extends AgentDefinitions>(
           // A quietly settled run can stay `running` in the store. Only an abandoned one is
           // handled: a terminal event already left `running` before the result settled.
           settleIfAbandoned(sessionId, runId, activeRun);
+          // A run that did not launch here holds nothing here, whichever host has it now.
+          if (peers.launches.isOpen(runId)) {
+            activeRuns.delete(activeRun);
+            core.flowController?.settle(runId);
+          }
+          peers.launches.over(runId);
         }),
       );
 
@@ -2185,7 +2200,10 @@ export function createRunCreation<D extends AgentDefinitions>(
     // and records its receipt.
     if (ledgerClaim === undefined) return created;
     return ledgerClaim.complete(created).catch((error: unknown) => {
-      peers.abortTask(runId, 'Aborted: the task’s receipt was not recorded');
+      // A run whose launch fails too ends as that decides, and nobody has canceled it.
+      peers.launches.whenLaunched(runId, () => {
+        peers.abortTask(runId, 'Aborted: the task’s receipt was not recorded');
+      });
       throw error;
     });
   }

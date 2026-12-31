@@ -2,6 +2,7 @@
 import { afterEach, expect, it } from 'bun:test';
 
 import { cleanUp, COMPLETED, openServed, taskIn } from '../testing/expired-reviews.test-support.ts';
+import { describeLostLaunch } from '../testing/lost-launch.test-support.ts';
 import {
   describeLostStoreAtTaskStart,
   openLosingSqlite,
@@ -10,6 +11,7 @@ import {
 afterEach(cleanUp);
 
 describeLostStoreAtTaskStart('SQLite', openLosingSqlite);
+describeLostLaunch('SQLite', openLosingSqlite);
 
 it('tells the sender of a first message so, and takes the message when it is sent again', async () => {
   const store = openLosingSqlite();

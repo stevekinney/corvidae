@@ -328,8 +328,17 @@ describe('a host that stops while it starts the run that goes on', () => {
     const launch = store.hold(savesNextWorkflow(id, 'running'));
     await settle(first, review, 'approved');
     await launch.reached;
-    await untilKept('started', first, contextId, id);
+    await untilKept('starting', first, contextId, id);
+    const run = await nextRunOf(first, contextId, id);
     store.leave();
+    // A host from before COR-3735 says that the run started once its workflow is prepared.
+    await other.bureau.internals.sessionStore!.update(contextId, (session) => ({
+      ...session!,
+      metadata: {
+        ...session!.metadata,
+        [TASK_CONTINUATIONS_METADATA_KEY]: { [id]: { runs: [run], state: 'started' } },
+      },
+    }));
     await other.bureau.maintain();
     await quietFor(100);
     expect(await stateOf(other, id)).toBe(WORKING);

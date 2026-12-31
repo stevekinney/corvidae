@@ -341,6 +341,12 @@ export interface TaskRecord {
    */
   readonly resyncPending?: boolean | undefined;
   /**
+   * `true` once a host set out to cancel the task's workflow because it did not launch, so that a
+   * canceled workflow does not read as a caller's cancel. Absent otherwise. A host that does not
+   * know the field reads such a task as canceled.
+   */
+  readonly launchFailed?: true | undefined;
+  /**
    * The tools the task was granted when it started (COR-1710), read from `bureau.settings` once
    * and never rebuilt: a task resumed after recovery, or answered after it parked, is offered
    * these, whatever the settings say by then. Absent in a record written before it was kept; such
@@ -503,6 +509,8 @@ export interface TaskAdmission {
 /** What the live run of a task reports. */
 export interface LiveTask {
   readonly phase: 'submitted' | 'running' | 'aborting' | 'completed' | 'error' | 'aborted';
+  /** Whether another process ended the run, so that what its record says of the end goes first. */
+  readonly elsewhere?: boolean;
   readonly finishReason: string | undefined;
   readonly error: string | undefined;
   /** Epoch milliseconds of the run's latest recorded action, when it has one. */
@@ -1011,6 +1019,8 @@ export interface TaskRegistry {
    * announced as the first. Resolves `false`, writing nothing, when the task has no record.
    */
   recordSettled(taskId: string, settlement: TaskSettlement): Promise<boolean>;
+  /** Sets {@link TaskRecord.launchFailed} on a task that has not settled. */
+  recordLaunchFailed(taskId: string): Promise<void>;
   /**
    * COR-1946 — settles a task whose owning process is gone. Writes only when the task is still
    * unsettled, is still owned by `ownerProcess`, and `lease.key` still holds exactly
@@ -1652,7 +1662,9 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
   }
 
   function viewOf(record: TaskRecord, reviews: readonly PendingReview[] | undefined): TaskView {
-    const live = host.liveTask(record.taskId);
+    const here = host.liveTask(record.taskId);
+    const told = record.settled !== undefined || record.launchFailed === true;
+    const live = here?.elsewhere === true && told ? undefined : here;
     const usage = usageOf(record);
     const openWaits: TaskOpenWait[] = (reviews ?? []).map((review) =>
       review.kind === 'human-wait'
@@ -2939,6 +2951,14 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         await yieldToPortableEventLoop();
       }
       await this.flush();
+    },
+
+    async recordLaunchFailed(taskId) {
+      await update(taskId, (record) =>
+        record.settled === undefined && record.launchFailed !== true
+          ? { ...record, launchFailed: true }
+          : undefined,
+      );
     },
 
     async saveExternalCheckpoint(taskId, externalCheckpoint) {

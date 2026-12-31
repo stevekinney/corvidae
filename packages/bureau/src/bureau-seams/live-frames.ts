@@ -122,6 +122,8 @@ export function createLiveFrames<D extends AgentDefinitions>(
       activeRun.once('run.completed', settle);
       activeRun.once('run.aborted', settle);
       activeRun.once('run.error', settle);
+      // A run another process has, or will have, ends here without an event.
+      activeRun.result.then(settle, settle);
     });
   }
 
@@ -180,6 +182,9 @@ export function createLiveFrames<D extends AgentDefinitions>(
         runAttribution.get(taskId),
       );
       const stored = runState.status;
+      // Another host has the run, or ended it, and the record that host writes tells its end.
+      const elsewhere = core.settledLocalRunIds.has(taskId);
+      if (elsewhere && stored === 'running') return undefined;
       const phase: LiveTask['phase'] =
         stored === 'running'
           ? abortingRunIds.has(taskId)
@@ -190,6 +195,7 @@ export function createLiveFrames<D extends AgentDefinitions>(
             : stored;
       return {
         phase,
+        ...(elsewhere ? { elsewhere } : {}),
         finishReason: summary.finishReason,
         error: summary.error,
         updatedAt: runState.actions.at(-1)?.timestamp,

@@ -2,12 +2,16 @@ import type { RunState } from '@lostgradient/operative';
 import { AgentRunError, finishReasonOfError, withoutBilling } from '@lostgradient/operative';
 import { Conversation, currentConversationFromSnapshot } from 'conversationalist';
 
+import { RunLaunchFailedError } from './run-launch-error';
 import { safeStringify, serializeAgentRunErrorForBureau, toJsonSafe } from './serialization-json';
 import { serializeLivenessSnapshot } from './serialization-liveness';
 import type { BureauDiagnostic, DiagnosticSink } from './bureau-types/options';
 import type { RunDetail, RunSummary } from './bureau-types/runs';
 
 export function serializeUnknownError(error: unknown): string {
+  // Its message is all there is to say, and the caller of a task reads it as it is.
+  if (error instanceof RunLaunchFailedError) return error.message;
+
   if (error instanceof AgentRunError) {
     return serializeAgentRunErrorForBureau(error);
   }

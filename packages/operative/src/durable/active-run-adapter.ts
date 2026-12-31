@@ -39,6 +39,27 @@ export interface DurableActiveRunContext {
   terminalCleanup?: DurableTerminalCleanup | undefined;
 }
 
+/**
+ * How a run whose launch failed ends in this process. `failed`: with `error`, which is all that is
+ * saved or announced of it. `aborted`: as an abort. `elsewhere`: without a terminal event, because
+ * another process ends it or has ended it.
+ */
+export type DurableLaunchFailureOutcome =
+  | { readonly kind: 'failed'; readonly error: unknown }
+  | { readonly kind: 'aborted' }
+  | { readonly kind: 'elsewhere' };
+
+/** Watches the launch of a run's prepared workflow, and decides how the run ends when it fails. */
+export interface DurableLaunchObserver {
+  /** The launch committed, and this process has the workflow. */
+  landed(): void;
+  /**
+   * The launch threw `error`, and the write may have landed all the same. The run stays running
+   * until this resolves, and the workflow is then left as this left it. It must not reject.
+   */
+  failed(error: unknown, signal: AbortSignal): Promise<DurableLaunchFailureOutcome>;
+}
+
 /** Options for a durable ActiveRun. */
 export interface DurableActiveRunOptions {
   /** Identifier of the durable run. */
@@ -69,6 +90,11 @@ export interface DurableActiveRunOptions {
    * acknowledged or any start lifecycle/effect runs. A rejection abandons the prepared record.
    */
   beforeLaunch?: (() => Promise<void>) | undefined;
+  /**
+   * Watches the launch. Without it, a failed launch cancels the workflow once, whether or not that
+   * lands, and the run ends with the launch's own error.
+   */
+  launchObserver?: DurableLaunchObserver | undefined;
   /** Whether to adopt an existing reserved run. */
   adoptReserved?: boolean | undefined;
   /** Clock used by the liveness watchdog. */

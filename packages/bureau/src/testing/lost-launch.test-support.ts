@@ -1,0 +1,543 @@
+/**
+ * What becomes of an A2A task when the launch of one of its runs goes wrong: the write is refused,
+ * lands with its answer lost, meets a store that stays away, or comes from a host that stalled until
+ * another one had taken the run. For a first message, and for the run that goes on after an approval.
+ *
+ * Every order is reached by holding or losing a write, over the stores of `lost-store.test-support.ts`.
+ * A host's own store loses its connection; every other host reads the same one over `shared`.
+ */
+import type { Storage } from '@lostgradient/storage';
+import type { GenerateFunction } from '@lostgradient/operative';
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
+import { describe, expect, it } from 'bun:test';
+
+import type { BureauDiagnostic } from '../bureau-types/options.ts';
+import { seamStorage, textOf as writtenText } from '../test/session-input-fixtures.ts';
+import {
+  type ApprovalWorldOptions,
+  CANCELED,
+  chargesThenReports,
+  cleanups,
+  COMPLETED,
+  FAILED,
+  heldTask,
+  type Json,
+  keptOf,
+  message,
+  nextHost,
+  openServed,
+  readTask,
+  runsOf,
+  type Seen,
+  type Served,
+  settle,
+  type Settled,
+  stateOf,
+  statesOf,
+  stoppingStore,
+  TASK_CONTINUATIONS_METADATA_KEY,
+  taskIn,
+  textOf,
+  WORKING,
+} from './expired-reviews.test-support.ts';
+import { launchesTheRun, type LosingStore, type Loss, LOSSES } from './lost-store.test-support.ts';
+
+/** How far ahead of a stalled host's clock its lease has run out. */
+const LEASE_OVER = 60_000;
+
+const TOOL_RAN =
+  'The tool ran once and its result is saved, but the agent’s answer was lost. Send a new message in this conversation to go on.';
+const ANSWER_LOST =
+  'The agent’s answer was lost. Send a new message in this conversation to go on.';
+const DID_NOT_START = 'The agent did not start. You can send the message again.';
+
+/** A message that asks the agent to go on in a conversation whose last answer is lost. */
+const GO_ON = 'Go on from there';
+
+/** What an engine or a store says of a launch, none of which a caller reads. */
+const INTERNAL =
+  /could not be reached|could not reach|Connection terminated|ECONNRE|STORAGE_UNAVAILABLE|deposed|lost ownership|Cannot launch workflow|no longer pending/i;
+
+type Host = Pick<Served, 'bureau' | 'rpc' | 'world' | 'follow'>;
+
+const maintain = async (hosts: readonly Host[]): Promise<void> => {
+  for (const host of hosts) await host.bureau.maintain().catch(() => undefined);
+};
+
+/** Everything the store holds, as text. */
+async function everythingIn(storage: Storage): Promise<string> {
+  const decoder = new TextDecoder();
+  const found: string[] = [];
+  for await (const [key, value] of storage.scan('')) found.push(`${key} ${decoder.decode(value)}`);
+  return found.join('\n');
+}
+
+/** The task as `reader` reads it once it has ended, with the passes of `hosts` run until then. */
+async function endOf(reader: Host, id: string, hosts: readonly Host[] = [reader]): Promise<Json> {
+  let task: Json;
+  await waitUntil(
+    async () => {
+      await maintain(hosts);
+      task = await readTask(reader, id);
+      if (task.status.state === COMPLETED) return textOf(task) !== undefined;
+      return task.status.state !== WORKING;
+    },
+    { message: 'the task to end' },
+  );
+  return task;
+}
+
+/** The ends a stream told, once it has told one. */
+async function endsTold(stream: readonly Json[]): Promise<string[]> {
+  const ends = () => statesOf(stream).filter((state) => state !== WORKING);
+  await waitUntil(() => ends().length > 0, { message: 'the stream to tell an end' });
+  await quietFor(50);
+  return ends();
+}
+
+/** Whether a write leaves the task's continuation in `state`, and in nothing the process `not` holds. */
+const continues =
+  (state: 'starting' | 'owed', not: string): Parameters<Seam['holdWrite']>[0] =>
+  (operations) =>
+    operations.some((operation) => {
+      const text = writtenText(operation);
+      return (
+        text.includes(TASK_CONTINUATIONS_METADATA_KEY) &&
+        text.includes(`"state":"${state}"`) &&
+        !text.includes(`"process":"${not}"`)
+      );
+    });
+type Seam = ReturnType<typeof seamStorage>;
+
+/** Whether a write settles the run `id`. */
+const settles =
+  (id: string): Parameters<Seam['holdWrite']>[0] =>
+  (operations) =>
+    operations.some(
+      (operation) =>
+        operation.key === `bureau-task:v1:${id}` && writtenText(operation).includes('"settled"'),
+    );
+
+const launching: Parameters<Seam['holdWrite']>[0] = (operations) =>
+  operations.some(({ key, type }) => type === 'put' && key.startsWith('wf-idx-status:running:'));
+
+/** Registers every case for one kind of store. */
+export function describeLostLaunch(
+  name: string,
+  open: () => LosingStore | Promise<LosingStore>,
+): void {
+  /** One host over a store that it can lose, and that it can be cut off from by stopping. */
+  async function firstHost(generate: GenerateFunction) {
+    const store = await open();
+    const stopping = stoppingStore(store.storage);
+    const seam = seamStorage(stopping.storage);
+    const log: BureauDiagnostic[] = [];
+    const first = await openServed({
+      storage: seam.storage,
+      generate,
+      bureauOptions: { onDiagnostic: (diagnostic) => log.push(diagnostic) },
+    });
+    return {
+      store,
+      seam,
+      log,
+      first,
+      shared: store.shared,
+      /** The host is gone: it writes nothing any more. */
+      async stop() {
+        stopping.leave();
+        await store.comeBack();
+      },
+      other: (ahead = LEASE_OVER, options: Partial<ApprovalWorldOptions> = {}, storage?: Storage) =>
+        nextHost(storage ?? store.shared, { generate, ...options }, ahead),
+    };
+  }
+
+  /** The caller, the store and the log hear what they may. */
+  async function saysNothingInternal(
+    { shared, log }: { readonly shared: Storage; readonly log: readonly BureauDiagnostic[] },
+    ...read: readonly unknown[]
+  ): Promise<void> {
+    expect(await everythingIn(shared)).not.toMatch(INTERNAL);
+    expect(JSON.stringify(read)).not.toMatch(INTERNAL);
+    const said = log.filter(({ scope }) => scope === 'run-launch');
+    expect(said.length).toBeGreaterThan(0);
+    expect(said[0]!.cause).toBeInstanceOf(Error);
+    expect(said[0]!.message).toMatch(INTERNAL);
+  }
+
+  describe(`the launch of the run that goes on after an approval, on ${name}`, () => {
+    /** A task held by its approval, and a stream that follows it. */
+    async function held() {
+      const seen: Seen = [];
+      const generate = chargesThenReports(seen);
+      const host = await firstHost(async (context) => {
+        const rows = context.conversation.getMessages();
+        if (!JSON.stringify(rows.at(-1)).includes(GO_ON)) return generate(context);
+        const result = rows.findLast(({ toolResult }) => toolResult !== undefined)?.toolResult;
+        return { content: `The call was a ${result?.outcome}.`, toolCalls: [] };
+      });
+      const task = await heldTask(host.first);
+      const stream = await host.first.follow('SubscribeToTask', { id: task.id });
+      return { ...host, ...task, seen, stream };
+    }
+    type Held = Awaited<ReturnType<typeof held>>;
+
+    /** {@link held}, answered with its store away from the launch on. */
+    async function cutOff(how: Loss) {
+      const task = await held();
+      task.store.leave(launchesTheRun, how);
+      await settle(task.first, task.review, 'approved');
+      await waitUntil(() => task.store.away(), { message: 'the store to go' });
+      return task;
+    }
+
+    async function answeredOnce(
+      { id, contextId, seen, first, shared }: Held,
+      hosts: readonly Host[],
+      readers: readonly Host[] = hosts,
+    ): Promise<void> {
+      for (const reader of readers) {
+        const task = await endOf(reader, id, hosts);
+        expect(task.status.state).toBe(COMPLETED);
+        expect(textOf(task)).toBe('It ended as success.');
+        expect(await runsOf(reader, contextId)).toHaveLength(2);
+      }
+      expect(seen).toHaveLength(1);
+      expect(first.world.charges).toEqual([4242]);
+      for (const host of hosts) if (host !== first) expect(host.world.charges).toEqual([]);
+      expect(await everythingIn(shared)).not.toMatch(INTERNAL);
+    }
+
+    it('is made again when it is refused, and the task ends with its answer', async () => {
+      const task = await held();
+      task.store.lose('refused', launchesTheRun);
+      await settle(task.first, task.review, 'approved');
+      await answeredOnce(task, [task.first]);
+      expect(task.store.lost).toEqual(['refused']);
+      expect(await endsTold(task.stream)).toEqual([COMPLETED]);
+      await saysNothingInternal(task, task.stream);
+      await answeredOnce(task, [await task.other()]);
+    });
+
+    it.each<[Settled, string, number[]]>([
+      ['approved', TOOL_RAN, [4242]],
+      ['denied', ANSWER_LOST, []],
+      ['expired', ANSWER_LOST, []],
+    ])(
+      'ends the task with its reason when it landed unheard after a call was %s, and a new message goes on',
+      async (settled, reason, charges) => {
+        const task = await held();
+        const { id, contextId, first } = task;
+        task.store.lose('landed', launchesTheRun);
+        await settle(first, task.review, settled);
+
+        const read = await endOf(first, id);
+        expect(read.status.state).toBe(FAILED);
+        expect(textOf(read)).toBe(reason);
+        expect(task.store.lost).toEqual(['landed']);
+        expect(await endsTold(task.stream)).toEqual([FAILED]);
+        expect(JSON.stringify(task.stream.at(-1))).toContain(reason);
+        const listed = await first.rpc('ListTasks', { contextId });
+        await saysNothingInternal(task, read, task.stream, listed);
+        const session = await first.bureau.internals.sessionStore!.load(contextId);
+        expect(session!.metadata).toMatchObject({ lastRunStatus: 'error', lastError: reason });
+        expect(task.seen).toEqual([]);
+
+        // Any other host says the same, and starts nothing.
+        const other = await task.other(settled === 'expired' ? 2 * 24 * 3_600_000 : LEASE_OVER);
+        await maintain([first, other]);
+        const again = await readTask(other, id);
+        expect([again.status.state, textOf(again)]).toEqual([FAILED, reason]);
+        expect(task.seen).toEqual([]);
+
+        // The next message goes on from the result, and nothing is run again for it.
+        const sent = await first.rpc('SendMessage', { message: message(GO_ON, { contextId }) });
+        const next = sent.result.task;
+        expect(next.id).not.toBe(id);
+        const outcome = settled === 'approved' ? 'success' : 'error';
+        expect(textOf(await taskIn(first, next.id, COMPLETED))).toBe(`The call was a ${outcome}.`);
+        expect(first.world.charges).toEqual(charges);
+        expect(await stateOf(first, id)).toBe(FAILED);
+      },
+    );
+
+    it('is made again once a store that stayed away is back, and no end is told before', async () => {
+      const task = await cutOff('refused');
+      await maintain([task.first]);
+      expect(task.seen).toEqual([]);
+      await task.store.comeBack();
+      expect(await stateOf(task.first, task.id)).toBe(WORKING);
+      const stream = await task.first.follow('SubscribeToTask', { id: task.id });
+      await answeredOnce(task, [task.first]);
+      expect(await endsTold(stream)).toEqual([COMPLETED]);
+    });
+
+    it('ends the task with its reason once a store that stayed away after it landed is back', async () => {
+      const task = await cutOff('landed');
+      await maintain([task.first]);
+      await task.store.comeBack();
+      expect(await stateOf(task.first, task.id)).toBe(WORKING);
+      const stream = await task.first.follow('SubscribeToTask', { id: task.id });
+      const read = await endOf(task.first, task.id);
+      expect([read.status.state, textOf(read)]).toEqual([FAILED, TOOL_RAN]);
+      expect(await endsTold(stream)).toEqual([FAILED]);
+      const other = await task.other();
+      await maintain([other, task.first]);
+      expect(textOf(await readTask(other, task.id))).toBe(TOOL_RAN);
+      expect(task.seen).toEqual([]);
+      expect(task.first.world.charges).toEqual([4242]);
+      await saysNothingInternal(task, read, stream);
+    });
+
+    for (const how of LOSSES) {
+      it(`goes on in the next host when its host stops with the write ${how}`, async () => {
+        const task = await cutOff(how);
+        await task.stop();
+        await answeredOnce(task, [await task.other()]);
+      });
+
+      it(`ends as the run ends when another host has it before the write, ${how}, is looked into`, async () => {
+        const task = await cutOff(how);
+        const other = await task.other();
+        await endOf(other, task.id);
+        await task.store.comeBack();
+        await answeredOnce(task, [other, task.first]);
+      });
+    }
+
+    it('is canceled by its caller while the launch is undecided', async () => {
+      const task = await cutOff('refused');
+      await task.store.comeBack();
+      const answer = await task.first.rpc('CancelTask', { id: task.id });
+      expect(answer.result.status.state).toBe(CANCELED);
+      await maintain([task.first]);
+      expect(await stateOf(task.first, task.id)).toBe(CANCELED);
+      expect(task.seen).toEqual([]);
+    });
+
+    it.each([...LOSSES])(
+      'lets its host close while the launch, %s, is undecided, and the next host answers',
+      async (how) => {
+        const task = await cutOff(how);
+        await task.first.bureau.shutdown();
+        await task.store.comeBack();
+        await answeredOnce(task, [await task.other()]);
+      },
+    );
+
+    /** A host that stalls at the launch until its lease has run out for whoever comes next. */
+    async function stalled(before?: (task: Held) => Promise<void>) {
+      const task = await held();
+      await before?.(task);
+      const launch = task.seam.holdWrite(launching);
+      cleanups.push(() => launch.release());
+      await settle(task.first, task.review, 'approved');
+      await launch.reached;
+      const { process, runs } = await keptOf(task.first, task.contextId, task.id);
+      return { ...task, launch, process: String(process), runs };
+    }
+
+    it('is found gone by a host that stalled, while the next one takes the run off', async () => {
+      const task = await stalled();
+      const seam = seamStorage(task.shared);
+      const taking = seam.holdWrite(continues('owed', task.process));
+      const other = await task.other(LEASE_OVER, {}, seam.storage);
+      cleanups.push(() => taking.release());
+      await taking.reached;
+      // The workflow is canceled and the run is still the task's: nobody is told of that.
+      expect(await stateOf(task.first, task.id)).toBe(WORKING);
+      expect(await stateOf(other, task.id)).toBe(WORKING);
+      const stream = await task.first.follow('SubscribeToTask', { id: task.id });
+      task.launch.release();
+      await quietFor(100);
+      expect(await stateOf(task.first, task.id)).toBe(WORKING);
+      taking.release();
+      await answeredOnce(task, [other, task.first]);
+      expect(await endsTold(stream)).toEqual([COMPLETED]);
+      expect(await endsTold(task.stream)).toEqual([COMPLETED]);
+    });
+
+    it.each([['automatic'], ['manual']] as const)(
+      'is found gone by a host that stalled, once a host that was open has gone on (%s maintenance)',
+      async (maintenance) => {
+        let other: Host | undefined;
+        const task = await stalled(async ({ other: openOther }) => {
+          other = await openOther(0, { bureauOptions: { maintenance } });
+        });
+        other!.world.runtime.moveTo(LEASE_OVER);
+        await maintain([other!]);
+        expect([WORKING, COMPLETED]).toContain(await stateOf(task.first, task.id));
+        task.launch.release();
+        await answeredOnce(task, [other!, task.first]);
+        expect(await endsTold(task.stream)).toEqual([COMPLETED]);
+      },
+    );
+  });
+
+  describe(`the launch of the run a first message starts, on ${name}`, () => {
+    async function sent(
+      prepare: (host: Awaited<ReturnType<typeof firstHost>>) => Promise<unknown>,
+    ) {
+      let calls = 0;
+      const host = await firstHost(async () => {
+        calls += 1;
+        return { content: 'Hello back.', toolCalls: [] };
+      });
+      await prepare(host);
+      void host.first.start('Hello').catch(() => undefined);
+      let id = '';
+      await waitUntil(
+        async () => {
+          for await (const [key] of host.shared.scan('bureau-task:v1:')) {
+            id = key.slice('bureau-task:v1:'.length);
+          }
+          return id !== '';
+        },
+        { message: 'the task to be recorded' },
+      );
+      return { ...host, id, calls: () => calls };
+    }
+    type Sent = Awaited<ReturnType<typeof sent>>;
+
+    /** {@link sent}, with its store away from the launch on. */
+    async function cutOff(
+      how: Loss,
+      before?: (host: Awaited<ReturnType<typeof firstHost>>) => Promise<void>,
+    ) {
+      const task = await sent(async (host) => {
+        await before?.(host);
+        host.store.leave(launchesTheRun, how);
+      });
+      await waitUntil(() => task.store.away(), { message: 'the store to go' });
+      return task;
+    }
+
+    async function didNotStart(task: Sent, hosts: readonly Host[]): Promise<void> {
+      for (const reader of hosts) {
+        const read = await endOf(reader, task.id, hosts);
+        expect([read.status.state, textOf(read)]).toEqual([FAILED, DID_NOT_START]);
+      }
+      await waitUntil(
+        async () => {
+          const record = await hosts[0]!.bureau.internals.taskRegistry.record(task.id);
+          return record?.settled !== undefined;
+        },
+        { message: 'the end to be stored' },
+      );
+      const record = await hosts[0]!.bureau.internals.taskRegistry.record(task.id);
+      expect(record!.settled).toMatchObject({ status: 'failed', message: DID_NOT_START });
+      expect(task.calls()).toBe(0);
+      expect(await everythingIn(task.shared)).not.toMatch(INTERNAL);
+    }
+
+    async function answered(task: Sent, hosts: readonly Host[]): Promise<void> {
+      for (const reader of hosts) {
+        const read = await endOf(reader, task.id, hosts);
+        expect(read.status.state).toBe(COMPLETED);
+      }
+      expect(task.calls()).toBe(1);
+      expect(await everythingIn(task.shared)).not.toMatch(INTERNAL);
+    }
+
+    it.each([...LOSSES])(
+      'fails the task when it is %s, and the message can be sent again',
+      async (how) => {
+        const task = await sent(async ({ store }) => store.lose(how, launchesTheRun));
+        await didNotStart(task, [task.first]);
+        const read = await readTask(task.first, task.id);
+        const listed = await task.first.rpc('ListTasks', { contextId: read.contextId });
+        const own = await task.first.bureau.internals.taskRegistry.get(task.id);
+        await saysNothingInternal(task, read, listed, own);
+        await didNotStart(task, [await task.other()]);
+
+        const again = await task.first.rpc('SendMessage', { message: message('Hello') });
+        await taskIn(task.first, again.result.task.id, COMPLETED);
+        expect(task.calls()).toBe(1);
+      },
+    );
+
+    it.each([...LOSSES])(
+      'fails the task once a store that stayed away, the write %s, is back, and not before',
+      async (how) => {
+        const task = await cutOff(how);
+        await maintain([task.first]);
+        await task.store.comeBack();
+        expect(await stateOf(task.first, task.id)).toBe(WORKING);
+        const stream = await task.first.follow('SubscribeToTask', { id: task.id });
+        await didNotStart(task, [task.first]);
+        expect(await endsTold(stream)).toEqual([FAILED]);
+        await didNotStart(task, [await task.other()]);
+        await saysNothingInternal(task, stream);
+      },
+    );
+
+    it('fails the task in the next host when its host stops with the write refused', async () => {
+      const task = await cutOff('refused');
+      await task.stop();
+      await didNotStart(task, [await task.other()]);
+    });
+
+    it('is taken up by the next host when its host stops with the write landed', async () => {
+      const task = await cutOff('landed');
+      await task.stop();
+      await answered(task, [await task.other()]);
+    });
+
+    it('ends as the run ends when another host has it before the landed write is looked into', async () => {
+      const task = await cutOff('landed');
+      const other = await task.other();
+      await endOf(other, task.id);
+      await task.store.comeBack();
+      await answered(task, [other, task.first]);
+    });
+
+    it.each(['started', 'open'] as const)(
+      'fails the task on both hosts when it was refused and another host has %s',
+      async (opened) => {
+        let other: Host | undefined;
+        const task = await cutOff('refused', async (host) => {
+          if (opened === 'open') other = await host.other(0);
+        });
+        other ??= await task.other();
+        other.world.runtime.moveTo(LEASE_OVER);
+        await maintain([other]);
+        await task.store.comeBack();
+        await didNotStart(task, [task.first, other]);
+      },
+    );
+
+    it('is canceled by its caller while the launch is undecided', async () => {
+      const task = await cutOff('refused');
+      await task.store.comeBack();
+      const answer = await task.first.rpc('CancelTask', { id: task.id });
+      expect(answer.result.status.state).toBe(CANCELED);
+      await maintain([task.first]);
+      expect(await stateOf(task.first, task.id)).toBe(CANCELED);
+      expect(task.calls()).toBe(0);
+    });
+
+    it('fails the task once when a host that stalled finds its run canceled', async () => {
+      let launch: ReturnType<Seam['holdWrite']>;
+      const task = await sent(async ({ seam }) => {
+        launch = seam.holdWrite(launching);
+        cleanups.push(() => launch.release());
+      });
+      await launch!.reached;
+      const stream = await task.first.follow('SubscribeToTask', { id: task.id });
+      const seam = seamStorage(task.shared);
+      const settling = seam.holdWrite(settles(task.id));
+      const opening = task.other(LEASE_OVER, {}, seam.storage);
+      cleanups.push(() => settling.release());
+      await settling.reached;
+      // The workflow is canceled, and nobody has said how the task ended.
+      expect(await stateOf(task.first, task.id)).toBe(WORKING);
+      launch!.release();
+      const read = await endOf(task.first, task.id);
+      expect([read.status.state, textOf(read)]).toEqual([FAILED, DID_NOT_START]);
+      settling.release();
+      await didNotStart(task, [task.first, await opening]);
+      expect(await endsTold(stream)).toEqual([FAILED]);
+    });
+  });
+}

@@ -105,6 +105,11 @@ export interface DurableRecoveryPeers {
   ) => Promise<void>;
   /** Retries the review closes of canceled fires that failed at an earlier boot. */
   readonly retryCanceledFireCloses: () => Promise<void>;
+  /** Why an A2A task's run whose workflow reads canceled failed, when nobody canceled it. */
+  readonly failureOfCanceledRun: (
+    runId: string,
+    startedAt: number | undefined,
+  ) => Promise<string | undefined>;
   /** The event retention cutoff in force, if any. */
   readonly eventRetentionCutoff: () => number | undefined;
   /** Drains the session outbox. */
@@ -161,10 +166,14 @@ export function createDurableRecovery<D extends AgentDefinitions>(
         : {};
     const finishReason =
       typeof result['finishReason'] === 'string' ? result['finishReason'] : undefined;
+    const unasked =
+      state.status === 'cancelled'
+        ? await peers.failureOfCanceledRun(taskId, state.startedAt)
+        : undefined;
     const status =
       state.status === 'completed'
         ? settledTaskState('completed', finishReason)
-        : state.status === 'cancelled'
+        : state.status === 'cancelled' && unasked === undefined
           ? 'canceled'
           : 'failed';
     const content = typeof result['content'] === 'string' ? result['content'] : '';
@@ -185,9 +194,14 @@ export function createDurableRecovery<D extends AgentDefinitions>(
     await core.tasks.recordSettled(taskId, {
       at: runtimeServices.clock.nowISO(),
       status,
-      finishReason: finishReason ?? (status === 'canceled' ? 'aborted' : null),
+      finishReason:
+        finishReason ??
+        (status === 'canceled' ? 'aborted' : unasked === undefined ? null : 'error'),
       message:
-        status === 'failed' && typeof state.error === 'string' ? state.error.slice(0, 1000) : null,
+        unasked ??
+        (status === 'failed' && typeof state.error === 'string'
+          ? state.error.slice(0, 1000)
+          : null),
       ...(status === 'completed' && content !== ''
         ? {
             answer: {
@@ -1057,7 +1071,13 @@ export function createDurableRecovery<D extends AgentDefinitions>(
             // its failure must be surfaced for operators. engine.cancel terminalizes
             // the run and rejects its waiter — covering metadata-less / read-failed /
             // foreign-input / orphaned-session residue without store.register'ing it.
-            const cancel = durable.engine.cancel(handle.id).then(async () => {
+            // A run that never launched is marked first: nobody canceled it.
+            const marked =
+              classification.rejection === 'prepared-not-launched'
+                ? core.tasks.recordLaunchFailed(handle.id)
+                : Promise.resolve();
+            const canceled = marked.then(() => durable.engine.cancel(handle.id));
+            const cancel = canceled.then(async () => {
               // COR-1476 — a cancelled run owes its session's input the same
               // settlement as one that ended on its own.
               if (ownedSessionId !== undefined) {
