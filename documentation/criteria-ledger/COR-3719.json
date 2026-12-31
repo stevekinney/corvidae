@@ -1,14 +1,14 @@
 {
   "issue": "COR-3719",
   "branch": "steve/cor-3719-speed-dial-fits",
-  "checkedAt": "aee1c0289d5ce013d72f41915c07486ea8fc13d1",
+  "checkedAt": "a8b558fbda9a43d0f95a84b7a706ef3b0814bf47",
   "briefVersion": "8a9c1d1ca32e",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "speed-dial-fit.playwright.ts, 154 passed in three engines on a Sprite at 5a7ebfc041; the first round's full matrix of 371 cases passed at 3b25975707, before the second round changed the side rule"
+      "evidence": "speed-dial-fit.playwright.ts, 160 passed in three engines on a Sprite at 2bd0b5ffb8; the first round's full matrix of 371 cases passed at 3b25975707, before the second round changed the side rule; the scrolling dialog with real scrollbars opens and settles"
     },
     {
       "id": "AC2",
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "speed-dial-fit.playwright.ts, 'arrows reach the last action of a long list, then it closes'; speed-dial unit tests 42 passed"
+      "evidence": "speed-dial-fit.playwright.ts, 'arrows reach the last action of a long list, then it closes'; speed-dial unit tests 42 passed; the scrolling dialog with real scrollbars opens and settles"
     },
     {
       "id": "AC6",
