@@ -696,6 +696,7 @@ export type {
   RuntimeComposition,
 } from './runtime-composition-types';
 export { createRuntimeComposition } from './runtime-composition';
+export { ModelSetupError } from './models/model-setup-error';
 export { resolveProviderGenerate, resolveProviderDecide } from './provider-resolution';
 export {
   createMemoryPersistHook,

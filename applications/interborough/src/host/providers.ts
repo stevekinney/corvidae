@@ -24,10 +24,11 @@
 
 import type { ConfigurationSnapshot } from '@lostgradient/bungalow';
 
-import type {
-  PluginModelContributions,
-  resolveProviderDecide,
-  resolveProviderGenerate,
+import {
+  ModelSetupError,
+  type PluginModelContributions,
+  type resolveProviderDecide,
+  type resolveProviderGenerate,
 } from '@lostgradient/bureau';
 import type { DecisionModel } from '@lostgradient/operative';
 import {
@@ -387,6 +388,9 @@ export type ModelSelection = {
  * the provider's key, or none for a keyless provider. A model the catalog does not hold is refused;
  * so is one of a provider whose key is not saved (the message names the secret to save) and one
  * turned off in the catalog.
+ *
+ * @throws {ModelSetupError} for each of those, which the agent on that model shows. What a provider
+ * itself throws is not one, so it is only logged.
  */
 export function createCatalogGenerate(
   selection: ModelSelection,
@@ -405,17 +409,17 @@ export function createCatalogGenerate(
     (provider) => provider.name === selection.provider,
   );
   if (row === undefined || contributed === undefined) {
-    throw new Error(missingModelMessage(selection.provider, selection.model));
+    throw new ModelSetupError(missingModelMessage(selection.provider, selection.model));
   }
   // A keyless provider declares no secret, and is called with `apiKey` left out.
   const apiKey = dependencies.apiKeys.get(selection.provider);
   if (apiKey === undefined && contributed.secretKey !== undefined) {
-    throw new Error(
+    throw new ModelSetupError(
       `The "${selection.model}" model of the ${selection.provider} provider needs its API key: save the secret "${contributed.secretKey}".`,
     );
   }
   if (row.availability === 'unavailable') {
-    throw new Error(
+    throw new ModelSetupError(
       `The "${selection.model}" model of the ${selection.provider} provider is turned off in the model catalog.`,
     );
   }

@@ -203,6 +203,7 @@ import type { AgentSnapshot } from './agent-snapshot-store';
 import type { SkillArtifactLoader, SkillCatalogRevision, SkillEventMap } from './skills';
 import { type BureauModelPolicyOptions, modelPolicyDenialOf } from './model-policy';
 import { isOfferedCatalogRow, type Models } from './models/create-models';
+import { ModelSetupError } from './models/model-setup-error';
 import { ownerOrLocal } from './owner-of-record';
 import { createDefinitionScanner, type DefinitionScannerHealth } from './definition-scanner';
 import type { AgentSource, DefinitionEntry } from './sources/definition-source';
@@ -2049,13 +2050,17 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
   }
 
   /**
-   * The problem a model that is in the catalog but cannot be set up leaves a file with. What was
-   * thrown goes to the host's log alone: pages show the problem, and it can name a key or a path.
+   * The problem a model that is in the catalog but cannot be set up leaves a file with. It says why
+   * in the words of a {@link ModelSetupError}. Any other error goes to the host's log alone: pages
+   * show the problem, and its text can name a key or a path.
    */
   function modelSetupProblem(definition: AgentFileDefinition, error: unknown): AgentFileProblem {
-    const message = `The model "${definition.model}" could not be set up.`;
-    options.diagnose(message, error);
-    return { code: 'unknown-model', message };
+    const message = `The model "${definition.model}" could not be set up`;
+    if (error instanceof ModelSetupError) {
+      return { code: 'unknown-model', message: `${message}: ${error.message}` };
+    }
+    options.diagnose(`${message}.`, error);
+    return { code: 'unknown-model', message: `${message}.` };
   }
 
   function evaluate(
