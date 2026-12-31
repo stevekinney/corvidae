@@ -394,6 +394,19 @@ export function describeLostStoreAtTaskStart(
     return { store, seen, served, claimsBefore, read, ...held };
   }
 
+  /** Waits for the run that continues `task` to have ended, whatever its start has been told. */
+  async function nextRunEnded(task: Awaited<ReturnType<typeof approved>>): Promise<void> {
+    const { bureau } = task.served;
+    await waitUntil(
+      async () => {
+        const runs = await runsOf(task.served, task.contextId);
+        const last = await bureau.internals.taskRegistry.record(runs.at(-1)!);
+        return runs.length === 2 && last?.settled !== undefined;
+      },
+      { message: 'the next run to end' },
+    );
+  }
+
   async function expectOneAnswer(
     task: Awaited<ReturnType<typeof approved>>,
     stream = task.read,
@@ -437,7 +450,8 @@ export function describeLostStoreAtTaskStart(
         },
       );
 
-      const receipt = how === 'refused' ? 'its receipt is refused' : 'the answer to it is lost';
+      const receipt =
+        how === 'refused' ? 'its receipt is refused' : 'the answer to its receipt is lost';
       it(`ends with its answer when ${receipt}`, async () => {
         const task = await approved((store) => store.lose(how, recordsTheReceipt));
         expect(task.store.lost).toEqual([how]);
@@ -449,19 +463,23 @@ export function describeLostStoreAtTaskStart(
         const task = await approved((store) =>
           store.lose(how, recordsTheReceipt, () => over.promise),
         );
-        const { served } = task;
-        await waitUntil(
-          async () => {
-            const runs = await runsOf(served, task.contextId);
-            const last = await served.bureau.internals.taskRegistry.record(runs.at(-1)!);
-            return runs.length === 2 && last?.settled !== undefined;
-          },
-          { message: 'the next run to end' },
-        );
+        await nextRunEnded(task);
         over.resolve();
         await expectOneAnswer(task);
       });
     }
+
+    it('ends with its one answer when its receipt is lost twice, both heard after the run has ended', async () => {
+      const over = Promise.withResolvers<void>();
+      const task = await approved((store) => {
+        store.lose('refused', recordsTheReceipt, () => over.promise);
+        store.lose('refused', recordsTheReceipt);
+      });
+      await nextRunEnded(task);
+      over.resolve();
+      await expectOneAnswer(task);
+      expect(task.store.lost).toEqual(['refused', 'refused']);
+    });
 
     it('fails, with no second run, when its receipt is lost twice', async () => {
       const task = await approved((store) => {
@@ -469,7 +487,8 @@ export function describeLostStoreAtTaskStart(
         store.lose('refused', recordsTheReceipt);
       });
       const { served } = task;
-      expect((await ended(served, task.id)).status.state).toBe(FAILED);
+      const read = await ended(served, task.id);
+      expect(read.status.state).toBe(FAILED);
       for (let pass = 0; pass < 3; pass += 1) await served.bureau.maintain();
       expect(await readTask(served, task.id)).toMatchObject({ status: { state: FAILED } });
       expect(task.store.lost).toEqual(['refused', 'refused']);
