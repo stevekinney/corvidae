@@ -346,7 +346,7 @@ describe('the reviews page', () => {
       const { container } = open({ reviews: [remote] });
       await waitFor(() => expect(rows(container).length).toBe(1));
       expect(bands(container)).toEqual([]);
-      expect(rows(container)[0]?.textContent).toContain('Asked by a remote agent');
+      expect(rows(container)[0]?.textContent).toContain('For a remote agent');
       cleanup();
       stub?.restore();
       const own = open({ reviews: [APPROVAL, QUESTION] });
@@ -363,7 +363,7 @@ describe('the reviews page', () => {
         '/reviews?tab=done',
       );
       await waitFor(() => expect(rows(container).length).toBe(1));
-      expect(rows(container)[0]?.textContent).toContain('Asked by a remote agent');
+      expect(rows(container)[0]?.textContent).toContain('For a remote agent');
     });
   });
 

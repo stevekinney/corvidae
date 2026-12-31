@@ -22,6 +22,10 @@ import type { ApprovalState, ApprovalTool, ApprovalToolRisk } from './approval-c
 /** Character budget for the serialized arguments preview before truncation. */
 export const ARGUMENTS_PREVIEW_MAX_CHARACTERS = 4_096;
 
+/** What is said under a note field where the host says nothing of its own. */
+export const NOTE_DESCRIPTION =
+  'Saved with your decision. If you deny, the agent reads it as the reason.';
+
 /** Visible label for each risk level. */
 export const RISK_LABELS = {
   low: 'Low risk',

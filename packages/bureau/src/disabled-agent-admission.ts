@@ -13,10 +13,11 @@
  * - `scheduled-fire`: what a fire's first attempt left once it got going (the definition reference
  *   it recorded, or its run id in its session's metadata); a fire's first attempt has neither, and
  *   its workflow is the scheduler's, made without the gate, so it is no evidence.
- * - `review-continuation`: the run that answers a chat's decided tool approvals. Its command id
- *   names the run that parked on them (`review-continuation:<chat>:<run>`), and a decided approval
- *   of that run in this chat must be on record. The command id makes it one run: the run-creation
- *   ledger answers every later start under it with the run it already started.
+ * - `review-continuation`: the run that answers a session's settled tool approvals. Its command id
+ *   names the run that parked on them (`review-continuation:<session>:<run>`), and either a decided
+ *   approval of that run in this session, or the session's own record that the run's A2A task is
+ *   owed it, must be on record. The command id makes it one run: the run-creation ledger answers
+ *   every later start under it with the run it already started.
  *
  * `agent-disabled-start-paths.test.ts` lists every place evidence is given.
  *
@@ -51,6 +52,11 @@ export type StartedRunEvidence =
       readonly commandId: string | undefined;
       /** Whether the start brings a message, parts or rows of its own: a continuation brings none. */
       readonly bringsInput: boolean;
+      /**
+       * The runs whose A2A tasks the session records as owed the run that continues them. Such a
+       * record is written with the decision or the expiry of the run's last approval.
+       */
+      readonly owedRunIds: readonly string[];
     };
 
 /** What the decision reads from durable state. */
@@ -96,9 +102,11 @@ export async function admitsRunOnDisabledAgent(
         (evidence.referenceRunId === evidence.runId || evidence.sessionFireRunId === evidence.runId)
       );
     case 'review-continuation': {
-      if (evidence.bringsInput || reads.decidedReviews === undefined) return false;
+      if (evidence.bringsInput) return false;
       const parkedRunId = continuedRunOf(evidence.commandId, evidence.sessionId);
       if (parkedRunId === undefined) return false;
+      if (evidence.owedRunIds.includes(parkedRunId)) return true;
+      if (reads.decidedReviews === undefined) return false;
       const decided = await reads.decidedReviews();
       return decided.some(
         ({ review }) =>

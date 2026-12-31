@@ -66,9 +66,11 @@
   import { pickChoice } from './choice-buttons.ts';
   import EngineReviewPane from './engine-review-pane.svelte';
   import QuestionPane from './question-pane.svelte';
+  import RemoteAgentName from './remote-agent-name.svelte';
   import type { ReviewDecisionSubmission } from './review-decision-form.svelte';
   import {
     NO_LONGER_WAITING_LINGER_MILLISECONDS,
+    callerNameOf,
     deadlineOf,
     neighbourKey,
     outsideAskerOf,
@@ -762,6 +764,7 @@
               {@const line = reviewLineTwo(item.review, undefined)}
               {@const from = line.from ?? agentName}
               {@const outside = outsideFactOf(item.review)}
+              {@const callerName = callerNameOf(item.review)}
               <!-- The agent's name takes the ellipsis; the irreversible consequence stays separate. -->
               <span
                 class="ib-review-row__kind"
@@ -775,7 +778,13 @@
                       ...(from === undefined ? [] : [from]),
                     ]}
                     prose
-                  /></span
+                    >{#snippet fact(
+                      text,
+                    )}{#if text === outside && callerName !== undefined}<RemoteAgentName
+                          name={callerName}
+                          around={REVIEWS_COPY.outside.remoteAgent.namedFact}
+                        />{:else}{text}{/if}{/snippet}</RowFacts
+                  ></span
                 >
               </span>
             {/snippet}

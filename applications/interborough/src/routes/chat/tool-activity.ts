@@ -160,6 +160,8 @@ export type ApprovalDecision = {
   readonly decidedAt: number;
   /** The note left with the decision, which the agent read as the reason for a refusal. */
   readonly reason?: string | undefined;
+  /** Present when the Bureau keeps that note for people and doesn't give it to the agent. */
+  readonly noteWithheld?: true | undefined;
   /** The sentence the tool asked with, which the outcome replaced along with the waiting row. */
   readonly asked?: string | undefined;
   /**
@@ -241,6 +243,7 @@ export function recordedDecision(
     decidedBy,
     decidedAt,
     ...(typeof reason === 'string' && reason.trim() !== '' ? { reason } : {}),
+    ...(Reflect.get(value, 'noteWithheld') === true ? { noteWithheld: true } : {}),
     ...(typeof asked === 'string' && asked.trim() !== '' ? { asked } : {}),
     // Only the two surfaces the Bureau records count; anything else reads as unknown.
     ...(decisionSurface === 'chat' || decisionSurface === 'reviews' ? { decisionSurface } : {}),

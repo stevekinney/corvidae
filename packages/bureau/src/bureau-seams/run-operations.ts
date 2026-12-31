@@ -33,12 +33,19 @@ import { detachBestEffortPromise } from '../bureau-construction-support';
 import { isPlainAuthorityRecord } from '../session-authority';
 import { isTerminalApprovalBindingError } from '../recovered-run-classification';
 import { ownEntry } from '../own-entry';
+import type { TaskRecord } from '../task-registry';
 import { purgeModelWorkflows } from '../model-workflow';
 import { resolveCancelDurableRun, resolveWaitForDurableRun } from '../durable-run-waits';
 import { transferDeletionRelease } from '../deletion-release';
 
 /** The callables run operations reads from elsewhere in `constructBureau`. */
 export interface RunOperationsPeers {
+  /** Records that the A2A task of a run whose approvals close goes no further. */
+  readonly endA2ATaskOf: (runId: string) => Promise<void>;
+  /** Lets go of what is kept for an A2A task with the run it began with. */
+  readonly releaseTaskContinuation: (
+    removed: Pick<TaskRecord, 'taskId' | 'contextId' | 'a2aTask'>,
+  ) => Promise<void>;
   /** Retries a run deletion persistence write. */
   readonly retryRunDeletionPersistenceWrite: (
     operation: 'pending-approvals' | 'resolved-reviews',
@@ -59,7 +66,7 @@ export interface RunOperationsPeers {
     reviewId: string,
     ending: ScheduledFireApprovalEnding,
     scope?: { sessionId?: string | undefined; durablyPruned?: boolean },
-  ) => Promise<void>;
+  ) => Promise<unknown>;
   /** Reads the session identifiers of a run. */
   readonly getRunSessionIdentifier: (runState: { activeRun: ActiveRun }) => string;
   /** Runs the terminal checkpoint cleanup of a run. */
@@ -410,6 +417,8 @@ export function createRunOperations<D extends AgentDefinitions>(
           }
         }
       }
+      // Before the approvals go: a task none holds, and that nothing says was canceled, reads done.
+      if (canceled.length > 0 && !approvalWon) await peers.endA2ATaskOf(runId);
       for (const review of canceled) {
         await writeCanceledToolApprovalOutcome(review);
         resolvedReviewIds.add(review.id);
@@ -537,6 +546,7 @@ export function createRunOperations<D extends AgentDefinitions>(
     releaseRunScope(id);
     humanWaitParkBaseline.delete(id);
     store.removeRun(id);
+    const removedTask = await core.tasks.record(id).catch(() => undefined);
     // A task record that cannot be removed is diagnosed, like every step after the run has left
     // the store: a throw here would skip the pruning below and make a second delete answer
     // `Run not found`.
@@ -548,6 +558,7 @@ export function createRunOperations<D extends AgentDefinitions>(
         cause: error,
       });
     });
+    if (removedTask !== undefined) await peers.releaseTaskContinuation(removedTask);
     // COR-3422: the record of who shaped the run goes with it.
     await core.runContributors.forget(id);
     await restoreRunOwnershipAfterEvent(id, sessionId, ownerPrincipal, ownerIncarnation);
@@ -583,6 +594,18 @@ export function createRunOperations<D extends AgentDefinitions>(
   async function getDurableRun(runId: string) {
     if (!runtime.durable) return undefined;
     return runtime.durable.engine.get(runId);
+  }
+
+  /**
+   * Cancels a run whose workflow is prepared and whose process has stopped before it launched the
+   * workflow, as boot recovery does. A workflow another process holds a live claim on is left to it.
+   */
+  async function cancelPreparedRun(runId: string): Promise<void> {
+    if (!runtime.durable) return;
+    const { engine } = runtime.durable;
+    const claim = await engine.claimHolder(runId);
+    if (claim?.heldByAnyProcess === true && !claim.heldByThisProcess) return;
+    await engine.cancel(runId);
   }
 
   /**
@@ -1115,6 +1138,7 @@ export function createRunOperations<D extends AgentDefinitions>(
     closeRunApprovals,
     deleteRun,
     getDurableRun,
+    cancelPreparedRun,
     durableEngine,
     waitForDurableRun,
     cancelDurableRun,

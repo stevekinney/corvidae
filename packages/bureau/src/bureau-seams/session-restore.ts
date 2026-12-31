@@ -7,6 +7,7 @@
  */
 import type { AgentDefinitions } from '../agent-catalog';
 import type { AgentSession, JSONValue } from '@lostgradient/operative';
+import { type ApprovalAsRead, storedRoundOf } from '../approval-state-records';
 import { BUREAU_AGENT_NAME } from '../bureau-construction-support';
 import type { BureauCore } from './core';
 import { BureauError } from '../bureau-errors';
@@ -40,7 +41,8 @@ export interface SessionRestorePeers {
     sessionId: string,
     runId: string,
     reviewId: string,
-  ) => Promise<void>;
+    read: ApprovalAsRead,
+  ) => Promise<boolean>;
   /** Restores the pending approvals of a run. */
   readonly restorePendingApprovalStates: (
     toolbox: BureauToolbox,
@@ -275,6 +277,7 @@ export function createSessionRestore<D extends AgentDefinitions>(
             session.id,
             runId,
             reviewId,
+            { round: storedRoundOf(session.metadata, reviewId) },
           );
           diagnose({
             level: 'warn',

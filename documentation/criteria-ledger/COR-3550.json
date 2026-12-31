@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3550",
+  "branch": "steve/cinder-popover-and-speed-dial",
+  "checkedAt": "bb532df53e81d470253baf164fc211ccf6d7740c",
+  "briefVersion": "cbd83c441ff6",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/popover-handover.playwright.ts, \"one opened while another is closing stays, open and focused\", for the body and an open dialog; failed on main at 119d10cc64"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "popover-handover.playwright.ts, \"what the target gained after a popover opened stays when it closes\", and popover.test.ts, \"closing leaves what document.body gained after it opened\"; both failed without the fix"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "popover-handover.playwright.ts covers AC1 and AC2; four of four failed on main"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Only Popover had two portaled roots in one block. SpeedDial, CommandMenu, HoverCard, SelectionPopover, DropdownMenu, MultiSelect, Portal, Tooltip and full-text-tooltip.svelte are not affected; the table with reasons is in pull request 2139"
+    }
+  ]
+}

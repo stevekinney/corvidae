@@ -86,6 +86,7 @@ function bookkeeping(
   const seam = createRunBookkeeping(core as never, {
     stopLazyExpirySweepWhenNoneHeld: () => {},
     childBilling: createChildBillingLedger(),
+    noteUnrecordedEnd: async () => {},
   });
   return { seam, stalls, loops, dispatched, diagnostics };
 }

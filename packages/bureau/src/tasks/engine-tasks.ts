@@ -12,6 +12,8 @@ import type {
 } from '../bureau-types/tasks.ts';
 import { ownerOrLocal } from '../owner-of-record.ts';
 import { serializeActionDetail } from '../serialization.ts';
+import type { InternalTaskStart } from '../run-request-validation.ts';
+import type { RunStarter } from '../run-starter.ts';
 import type { TaskCancelOutcome, TaskRegistry, TaskRegistryHost } from '../task-registry.ts';
 import type { AgentExecutionDriver, AgentExecutionTasks } from '../weft-execution-driver.ts';
 
@@ -119,13 +121,24 @@ export function executionRunHost(
   };
 }
 
+/**
+ * The Bureau's own start: `bureau.tasks.start`, saying how the run begins (`SaysHowRunsBegin`), and
+ * what only Bureau's own starts may state.
+ */
+export type WeftTaskStart = (
+  agentName: string,
+  input: TaskInput,
+  options: Omit<StartTaskOptions, 'startedBy'> & { readonly startedBy: RunStarter | undefined },
+  internal?: InternalTaskStart,
+) => Promise<TaskHandle>;
+
 /** The Bureau's own start behind each routed `bureau.tasks` ({@link weftTaskStartOf}). */
-const weftTaskStarts = new WeakMap<object, BureauTasks['start']>();
+const weftTaskStarts = new WeakMap<object, WeftTaskStart>();
 
 /** Records that `weft` is the Bureau's own start behind `tasks.start`, when that start routes. */
 export function rememberWeftTaskStart(
   tasks: Pick<BureauTasks, 'start'>,
-  weft: BureauTasks['start'],
+  weft: WeftTaskStart,
 ): void {
   if (tasks.start !== weft) weftTaskStarts.set(tasks, weft);
 }
@@ -136,7 +149,7 @@ export function rememberWeftTaskStart(
  * task on Weft, as that start did before it routed. `undefined` for a `bureau.tasks` that does not
  * route, whose own `start` is the Bureau's.
  */
-export function weftTaskStartOf(tasks: object): BureauTasks['start'] | undefined {
+export function weftTaskStartOf(tasks: object): WeftTaskStart | undefined {
   return weftTaskStarts.get(tasks);
 }
 

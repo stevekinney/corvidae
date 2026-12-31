@@ -31,6 +31,7 @@ async function mayAnswer(principal: Principal, member: WorkspaceMembership | nul
     },
     a2aAgents: undefined,
     hasUsableA2aKey: async () => true,
+    notifiedOwner: undefined,
     warn: undefined,
   });
   const answer = await authority({
