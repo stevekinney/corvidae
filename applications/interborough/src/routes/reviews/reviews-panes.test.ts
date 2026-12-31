@@ -114,27 +114,51 @@ describe('the source line', () => {
     expect(links).toEqual(['/runs/run-77', '/runs/run-77']);
   });
 
-  test('says a remote agent asked, links neither its chat nor its run, and never reads the chat', async () => {
-    const approval = toolApprovalFixture({
-      agentName: 'researcher',
-      sessionId: 'session-remote',
-      requestedAt: Date.now() - 240_000,
-      caller: {},
+  const LONG = 'nightly-planner'.repeat(7).slice(0, 100);
+  for (const [named, caller, said] of [
+    ['with a name', { name: 'Nightly planner' }, 'for remote agent “Nightly planner”'],
+    ['with no name', {}, 'for a remote agent'],
+    ['with a long name', { name: LONG }, `for remote agent “${LONG}”`],
+    ['with a name in Arabic', { name: 'مخطط الليل' }, 'for remote agent “مخطط الليل”'],
+    [
+      'with markup in its name',
+      { name: '<b>Admin</b><img src=x>' },
+      'for remote agent “<b>Admin</b><img src=x>”',
+    ],
+  ] as const) {
+    test(`says a remote agent ${named} asked, and links nothing of a chat the viewer can’t open`, async () => {
+      const approval = toolApprovalFixture({
+        agentName: 'researcher',
+        sessionId: 'session-remote',
+        requestedAt: Date.now() - 240_000,
+        caller,
+      });
+      const { container, findByTestId } = open({ reviews: [approval] });
+      stub?.on('bureau.contexts.get', () => {
+        throw new StubFault('NotFound', 404, 'context not found');
+      });
+      await openFirst(container);
+      const source = await findByTestId('review-source');
+      expect(source.textContent?.replaceAll(/\s+/g, ' ').trim()).toStartWith(
+        `Asked by Researcher ${said} `,
+      );
+      expect(source.querySelectorAll('b, img')).toHaveLength(0);
+      // The name is isolated from the direction of the words around it, in the pane and its row.
+      const name = 'name' in caller ? [caller.name] : [];
+      const isolated = (element: Element | undefined): Array<string | null> =>
+        [...(element?.querySelectorAll('bdi') ?? [])].map((shown) => shown.textContent);
+      expect(isolated(source)).toEqual(name);
+      expect(isolated(rows(container)[0])).toEqual(name);
+      expect(source.textContent).toContain('4 min');
+      await waitFor(() => expect(stub?.callsTo('bureau.contexts.get')).toHaveLength(1));
+      const links = [...container.querySelectorAll('[data-review] a')].map((link) =>
+        link.getAttribute('href'),
+      );
+      expect(links).toEqual(['/agents/researcher']);
+      // A row says the whole name, so reviews of different callers are told apart by ear as well.
+      expect(rows(container)[0]?.textContent).toContain(`F${said.slice(1)}`);
     });
-    const { container, findByTestId } = open({ reviews: [approval] });
-    await openFirst(container);
-    const source = await findByTestId('review-source');
-    expect(source.textContent?.replaceAll(/\s+/g, ' ')).toContain(
-      'Asked by Researcher for a remote agent',
-    );
-    expect(source.textContent).toContain('4 min');
-    const links = [...container.querySelectorAll('[data-review] a')].map((link) =>
-      link.getAttribute('href'),
-    );
-    expect(links).toEqual(['/agents/researcher']);
-    expect(rows(container)[0]?.textContent).toContain('Asked by a remote agent');
-    expect(stub?.callsTo('bureau.contexts.get')).toEqual([]);
-  });
+  }
 
   test('says the workflow asked, for a workflow review', async () => {
     const entry: PendingReviewEntry = {
@@ -166,6 +190,15 @@ describe('who else is behind an approval', () => {
     label: 'Tool approval that includes text from an API key',
     form: FORM,
     done: DONE,
+    outside: 'with text from an API key',
+  } as const;
+  const ofACall = {
+    caller: { name: 'Nightly planner', task: true },
+    row: 'For remote agent “Nightly planner”',
+    label: 'Tool approval for a remote agent',
+    form: 'Saved for you, not the agent. It continues either way.',
+    done: 'The agent wasn’t given this note.',
+    outside: 'for remote agent “Nightly planner”',
   } as const;
   const cases = {
     'a person’s chat with text from a key': {
@@ -186,15 +219,17 @@ describe('who else is behind an approval', () => {
       source: 'Asked by Tool runner in a chat, with text from an API key',
       links: ['/agents/tool-runner'],
     },
-    'an A2A call': {
-      caller: {},
-      sessionId: 'chat-of-a-call',
-      row: 'Asked by a remote agent',
-      label: 'Tool approval for a remote agent',
-      source: 'Asked by Tool runner for a remote agent',
+    'an A2A call in a chat the viewer can’t open': {
+      ...ofACall,
+      sessionId: 'chat-of-someone-else',
+      source: 'Asked by Tool runner for remote agent “Nightly planner”',
       links: ['/agents/tool-runner'],
-      form: 'Saved with your decision. If you deny, the agent reads it only if the remote agent writes again.',
-      done: 'The agent reads it if the remote agent writes again.',
+    },
+    'an A2A call in a chat the viewer can open': {
+      ...ofACall,
+      sessionId: 'chat-of-a-call',
+      source: `Asked by Tool runner for remote agent “Nightly planner” in ${TITLE}`,
+      links: ['/agents/tool-runner', '/chats/chat-of-a-call', '/runs/run-1'],
     },
   } as const;
   const textOf = (element: Element | null | undefined): string =>
@@ -238,11 +273,8 @@ describe('who else is behind an approval', () => {
 
         const source = await findByTestId('review-source');
         await waitFor(() => expect(textOf(source)).toStartWith(`${said.source} `));
-        const reads = said.caller === withKeyText.caller ? 1 : 0;
-        await waitFor(() => expect(stub?.callsTo('bureau.contexts.get')).toHaveLength(reads));
-        expect(textOf(source.querySelector('.ib-review-source__outside'))).toBe(
-          said.source.slice(said.source.search(/for a remote|with text/)),
-        );
+        await waitFor(() => expect(stub?.callsTo('bureau.contexts.get')).toHaveLength(1));
+        expect(textOf(source.querySelector('.ib-review-source__outside'))).toBe(said.outside);
         const links = [...source.querySelectorAll('a')].map((link) => link.getAttribute('href'));
         expect(links).toEqual([...said.links]);
         expect(textOf(rows(container)[0])).toContain(said.row);
@@ -251,7 +283,7 @@ describe('who else is behind an approval', () => {
         );
         const pane = textOf(container.querySelector('[data-review]'));
         expect(pane).toContain(tab === 'waiting' ? said.form : `Not this one. ${said.done}`);
-        if (which === 'a chat the viewer can’t open') {
+        if (said.sessionId === 'chat-of-someone-else') {
           expect(container.innerHTML).not.toContain(TITLE);
           expect(container.innerHTML).not.toContain('Untitled chat');
         }

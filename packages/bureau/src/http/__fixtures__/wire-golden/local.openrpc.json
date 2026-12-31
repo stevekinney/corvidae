@@ -29404,6 +29404,34 @@
                           "chat": {
                             "const": true,
                             "type": "boolean"
+                          },
+                          "earlierDecision": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "decidedAt": {
+                                "type": "number"
+                              },
+                              "decision": {
+                                "enum": [
+                                  "approve",
+                                  "deny",
+                                  "reject"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "decision",
+                              "decidedAt"
+                            ],
+                            "type": "object"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "task": {
+                            "const": true,
+                            "type": "boolean"
                           }
                         },
                         "type": "object"
@@ -29571,6 +29599,34 @@
                         "additionalProperties": false,
                         "properties": {
                           "chat": {
+                            "const": true,
+                            "type": "boolean"
+                          },
+                          "earlierDecision": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "decidedAt": {
+                                "type": "number"
+                              },
+                              "decision": {
+                                "enum": [
+                                  "approve",
+                                  "deny",
+                                  "reject"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "decision",
+                              "decidedAt"
+                            ],
+                            "type": "object"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "task": {
                             "const": true,
                             "type": "boolean"
                           }
@@ -30218,6 +30274,34 @@
                     "chat": {
                       "const": true,
                       "type": "boolean"
+                    },
+                    "earlierDecision": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "decidedAt": {
+                          "type": "number"
+                        },
+                        "decision": {
+                          "enum": [
+                            "approve",
+                            "deny",
+                            "reject"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "decision",
+                        "decidedAt"
+                      ],
+                      "type": "object"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "task": {
+                      "const": true,
+                      "type": "boolean"
                     }
                   },
                   "type": "object"
@@ -30385,6 +30469,34 @@
                   "additionalProperties": false,
                   "properties": {
                     "chat": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "earlierDecision": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "decidedAt": {
+                          "type": "number"
+                        },
+                        "decision": {
+                          "enum": [
+                            "approve",
+                            "deny",
+                            "reject"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "decision",
+                        "decidedAt"
+                      ],
+                      "type": "object"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "task": {
                       "const": true,
                       "type": "boolean"
                     }

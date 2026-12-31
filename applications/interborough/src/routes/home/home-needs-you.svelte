@@ -24,11 +24,13 @@
   import { createQuery } from '@tanstack/svelte-query';
 
   import { HOME_COPY } from '~/src/application/copy/home.ts';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
   import { getAgentCatalog } from '~/src/lib/agent-definitions.ts';
   import RowFacts from '~/src/lib/row-facts.svelte';
   import { waitedFor } from '~/src/lib/format/clock.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
+  import RemoteAgentName from '~/src/routes/reviews/remote-agent-name.svelte';
   import { waitingReviewsQuery } from '~/src/routes/reviews/reviews-data.ts';
   import { useStillWaiting } from '~/src/routes/reviews/still-waiting.svelte.ts';
   import { useMinuteClock } from './home-clock.svelte.ts';
@@ -93,7 +95,13 @@
                 ...(row.cantBeUndone ? [copy.cantBeUndone] : []),
                 waitedFor(row.requestedAt, clock()),
               ]}
-            />
+              >{#snippet fact(
+                text,
+              )}{#if text === row.outside && row.callerName !== undefined}<RemoteAgentName
+                    name={row.callerName}
+                    around={REVIEWS_COPY.outside.remoteAgent.namedFact}
+                  />{:else}{text}{/if}{/snippet}</RowFacts
+            >
           {/snippet}
         </GroupedListItem>
       {/each}

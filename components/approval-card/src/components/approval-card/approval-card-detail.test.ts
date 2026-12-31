@@ -8,7 +8,7 @@ import type { ApprovalCardProps } from './approval-card.types.ts';
 
 setupHappyDom();
 
-const { cleanup, render } = await import('@testing-library/svelte');
+const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
 const { default: ApprovalCard } = await import('./approval-card.svelte');
 
 const NOW = new Date('2026-06-18T12:00:00.000Z');
@@ -110,6 +110,22 @@ describe('what the host says of a note', () => {
     expect(textOf(container)).toContain('Kept with the record.');
     expect(textOf(container)).not.toContain('Saved with your decision.');
   });
+
+  for (const layout of ['decision', 'row', 'card'] as const) {
+    test(`replaces the words under the field of the ${layout} layout`, async () => {
+      const own = 'Saved with your decision. If you deny, the agent reads it as the reason.';
+      const { container, getByRole, rerender } = render(ApprovalCard, {
+        props: detailCard({ layout }),
+      });
+      await fireEvent.click(getByRole('button', { name: 'Add note' }));
+      expect(textOf(container)).toContain(own);
+
+      await rerender({ noteDescription: 'Kept with the record.' });
+
+      expect(textOf(container)).toContain('Kept with the record.');
+      expect(textOf(container)).not.toContain(own);
+    });
+  }
 
   test('replaces the words after the note of a decided approval', () => {
     const { container } = render(ApprovalCard, {

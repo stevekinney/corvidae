@@ -320,8 +320,9 @@ export function createSessionPersistence(dependencies: SessionPersistenceDepende
     // recovery) lands on an archived session as on any other.
     startsRun?: boolean,
     // COR-2437: the start's own judgment of the session it starts on, decided inside the atomic
-    // update; it throws to refuse the start. Only a save that starts a run takes one.
-    startGuard?: (existing: AgentSession | undefined) => void,
+    // update; it throws to refuse the start, and answers with metadata to save with it, if any.
+    // Only a save that starts a run takes one.
+    startGuard?: (existing: AgentSession | undefined) => Record<string, JSONValue> | undefined,
   ): Promise<AgentSession | undefined> {
     if (!sessionStore) return undefined;
     const candidateRunId = metadata['lastRunId'];
@@ -356,7 +357,7 @@ export function createSessionPersistence(dependencies: SessionPersistenceDepende
       ) {
         throw new ContextArchivedError(sessionId);
       }
-      if (startsRun === true) startGuard?.(existingSession);
+      const guarded = startsRun === true ? startGuard?.(existingSession) : undefined;
       const nextSession =
         existingSession ??
         createAgentSession({
@@ -380,10 +381,10 @@ export function createSessionPersistence(dependencies: SessionPersistenceDepende
       const storedRunId = existingSession?.metadata['lastRunId'];
       const newerRunHoldsMarker =
         markerRunId !== undefined && typeof storedRunId === 'string' && storedRunId !== markerRunId;
-      const mergedMetadata = mergeMetadata(
-        nextSession.metadata,
-        newerRunHoldsMarker ? withoutLastRunMarker(metadata) : metadata,
-      );
+      const mergedMetadata = mergeMetadata(nextSession.metadata, {
+        ...(newerRunHoldsMarker ? withoutLastRunMarker(metadata) : metadata),
+        ...guarded,
+      });
       // The ending run's own approval state is released even when it no longer holds
       // the marker.
       clearCompletedRunMetadata(

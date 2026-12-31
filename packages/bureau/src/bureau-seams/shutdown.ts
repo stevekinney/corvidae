@@ -22,6 +22,8 @@ import { serializeUnknownError } from '../serialization';
 
 /** The callables shutdown reads from elsewhere in `constructBureau`. */
 export interface ShutdownPeers {
+  /** Resolves once no A2A task's next run is being decided. */
+  readonly taskContinuationsIdle: () => Promise<void>;
   /** Resolves once an active run has reached a terminal state. */
   readonly whenActiveRunTerminal: (activeRun: ActiveRun) => Promise<void>;
   /** Resolves once an errored run has finished ending. */
@@ -412,6 +414,8 @@ export function createShutdown<D extends AgentDefinitions>(
         await awaitAbortedRunTerminals([core.childTopology.settlementsKnown()]);
       }
       await core.childTopology.drain();
+      // A closing Bureau refuses to start an A2A task's next run, and the intent is kept.
+      await peers.taskContinuationsIdle();
       await core.sessionPersistence.drain();
       await peers.drainSessionInputSettlements();
       // COR-1630 — a catalog run that ended releases its asset claims, shutdown or not. The

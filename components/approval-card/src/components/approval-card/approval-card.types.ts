@@ -254,7 +254,7 @@ export type ApprovalCardProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'chi
     reason?: string;
     /** Opens the decision note field when the card first renders. */
     noteInitiallyOpen?: boolean;
-    /** Says under the `detail` layout's note field where the note goes. Default "Saved with your decision. If you deny, the agent reads it as the reason." */
+    /** Says under the note field, in every layout, where the note goes. Default "Saved with your decision. If you deny, the agent reads it as the reason." */
     noteDescription?: string;
     /** Who decided, once the approval is decided: `you`. Written as "Denied by you". */
     decidedBy?: string;
@@ -384,7 +384,7 @@ export type ApprovalCardSchemaProps = {
   reason?: string;
   /** Opens the decision note field when the card first renders. */
   noteInitiallyOpen?: boolean;
-  /** Says under the `detail` layout's note field where the note goes. Default "Saved with your decision. If you deny, the agent reads it as the reason." */
+  /** Says under the note field, in every layout, where the note goes. Default "Saved with your decision. If you deny, the agent reads it as the reason." */
   noteDescription?: string;
   /** Who decided, once the approval is decided: `you`. Written as "Denied by you". */
   decidedBy?: string;

@@ -45,6 +45,8 @@ export interface A2ATaskRecord {
   readonly history: readonly A2AWireMessage[];
   /** Whether the agent's final reply has been folded into `history`. */
   readonly replyRecorded: boolean;
+  /** The run whose reply that is. A record without it holds the reply of the task's first run. */
+  readonly replyRunId?: string | undefined;
 }
 
 /** A stored record whose `recordVersion` this Bureau does not know: it is never misread. */

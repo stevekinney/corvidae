@@ -23,12 +23,16 @@ export const REVIEWS_COPY = {
    */
   outside: {
     remoteAgent: {
-      /** On a row's second line, in Reviews and on Home. */
-      fact: 'Asked by a remote agent',
+      /** On a row's second line, in Reviews and on Home, for a caller that gave no name. */
+      fact: 'For a remote agent',
+      /** The same for one that did: what stands before its name and after it. */
+      namedFact: ['For remote agent “', '”'],
       /** Over an open approval's heading, in place of `toolApproval`. */
       toolApproval: 'Tool approval for a remote agent',
-      /** In the source line, after the agent and in place of its chat. */
+      /** In the source line and the bell's second line, after the agent. */
       source: 'for a remote agent',
+      /** In the source line, around the name the caller gave itself, worded as Settings › A2A does. */
+      namedSource: ['for remote agent “', '”'],
     },
     chat: {
       fact: 'Includes text from an API key',
@@ -37,14 +41,23 @@ export const REVIEWS_COPY = {
       source: 'with text from an API key',
     },
   },
-  /** Where the note goes on an approval a remote caller's run asks for: its agent waits for them. */
-  remoteAgentNote: {
-    /** Under the note field. */
-    description:
-      'Saved with your decision. If you deny, the agent reads it only if the remote agent writes again.',
-    /** After the note of a denial. */
-    read: 'The agent reads it if the remote agent writes again.',
+  /**
+   * Where the note on an approval of a remote agent's task goes, under its field and after the note
+   * of a denial. The agent continues with the decision and isn't given the note, which it could
+   * repeat to the caller.
+   */
+  taskNote: {
+    field: 'Saved for you, not the agent. It continues either way.',
+    denied: 'The agent wasn’t given this note.',
   },
+  /** The same two places, on an approval of any other run a remote caller began. */
+  remoteAgentNote: 'Saved with your decision.',
+  /**
+   * On an approval whose task asked for the same call and had it decided: it is a request of its
+   * own. The time is the decision's, as a sentence says it: "today at 10:44 AM".
+   */
+  askedAgain: (word: 'approved' | 'denied', time: string): string =>
+    `This is a new request. The same call was ${word} ${time}.`,
   /** On a row, in place of its age, with less than an hour left. */
   expiresIn: (left: string): string => `Expires in ${left}`,
   /** The small line over an open question's and an open workflow review's heading (an approval's is `toolApproval`). */
@@ -109,6 +122,8 @@ export const REVIEWS_COPY = {
   workflowReview: 'Workflow review',
   /** The label for a review that asks to approve a tool call. */
   toolApproval: 'Tool approval',
+  /** The label for a tool approval whose task had the same call decided. */
+  newRequest: 'New request',
   /** The label for a review that asks a question. */
   humanWait: 'Question',
   openChat: 'Open chat',
