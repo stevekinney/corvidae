@@ -1,14 +1,14 @@
 {
   "issue": "COR-3729",
   "branch": "steve/cor-3729-deleted-chat",
-  "checkedAt": "f21242bf3722426b65a9a527ce5bd14d2fe2f41b",
+  "checkedAt": "8bcaf6d58f4cf4ec8d86dff4919bcd08f5b18a8f",
   "briefVersion": "fc748fc27f56",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "deleted-chat-stores.test-support.ts, 10 tests on SQLite and 10 on PostgreSQL: a person, A2A and a schedule, the owner's answer and anyone else's, and a delete that commits between the check and the save. 9 of 10 fail on main's sources on each store; the tenth is the control. The condition itself: session-creation-fence.test.ts."
+      "evidence": "deleted-chat-stores.test-support.ts, 10 tests on SQLite and 10 on PostgreSQL: a person, A2A and a schedule, the owner's answer and anyone else's, a delete that commits between the check and the save, and an ID that was never used, which stays free. The condition itself: session-creation-fence.test.ts. On Temporal: temporal/driver.test.ts and temporal/session-contexts.integration.test.ts."
     },
     {
       "id": "AC2",
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "schedule-chat.test.ts and schedule-chat-blocker.test.ts run each of the four causes: one sentence, one action, Run now off; another owner's chat reads as not found."
+      "evidence": "schedule-chat.test.ts and schedule-chat-blocker.test.ts run each of the four causes: one sentence, one action, Run now off; another owner's chat reads as not found. Run now on Temporal: temporal/schedules.test.ts."
     },
     {
       "id": "AC4",
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "schedules-detail.spec.ts captures the page and the list at 320, 390 and 1280 in light and dark for the four causes. The worker looked at them; the independent design review is the coordinator's."
+      "evidence": "schedules-detail.spec.ts captures the page and the list at 320, 390 and 1280 in light and dark for the four causes, and the paused page and the edit form for a deleted chat. The independent design review is the coordinator's."
     }
   ]
 }
