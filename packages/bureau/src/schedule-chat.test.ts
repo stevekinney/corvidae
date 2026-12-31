@@ -504,6 +504,33 @@ describe('a hold for a schedule’s chat', () => {
     expect((await bureau.schedules.get(id))!.intervalMs).toBe(2 * HOUR);
   });
 
+  it('is carried along by an update that met its end and a new one, and still ends by itself', async () => {
+    const host = await openHost();
+    await host.chat();
+    const id = await host.schedule();
+    const { engine, bureau } = host;
+    await bureau.contexts.archive(CHAT);
+    await host.held(id);
+    // The update has read the hold when the hold ends and another begins, two revisions on.
+    const write = engine.updateSchedule.bind(engine);
+    const raced = spyOn(engine, 'updateSchedule').mockImplementationOnce(async (...arguments_) => {
+      await bureau.contexts.unarchive(CHAT);
+      await waitUntil(async () => (await host.status(id)) === 'active');
+      await bureau.contexts.archive(CHAT);
+      await host.held(id);
+      return write(...arguments_);
+    });
+
+    await bureau.schedules.update(id, { spec: '2h' });
+
+    raced.mockRestore();
+    expect(await host.isMarked(id)).toBe(true);
+    await bureau.contexts.unarchive(CHAT);
+    await bureau.maintain();
+    expect(await host.status(id)).toBe('active');
+    expect((await bureau.schedules.get(id))!.intervalMs).toBe(2 * HOUR);
+  });
+
   it('ends with a person’s pause that meets a resume by another host, which the pause outlasts', async () => {
     const host = await openHost();
     await host.chat();

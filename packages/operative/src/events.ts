@@ -1618,9 +1618,11 @@ export interface ScheduleTransitionRecord {
 /**
  * Emitted when a durable agent schedule is paused. Fires exactly once per
  * successful `pause()` call, from whichever of the three creation paths'
- * handles the caller is holding. Bureau's `pauseSchedule` fires it only when
- * the schedule was active, so the call changed it (COR-194): pausing a
- * schedule that is already paused succeeds and fires nothing.
+ * handles the caller is holding. Bureau's `pauseSchedule` fires it when the
+ * call changed the schedule (COR-194): one that was active, or one Bureau
+ * held paused for its chat, which the pause makes the person's own
+ * (COR-3729). Pausing a schedule a person already paused succeeds and fires
+ * nothing, except that two pauses at the same moment may each fire it.
  */
 export class SchedulePausedEvent extends Event {
   static readonly type = 'schedule.paused' as const;
