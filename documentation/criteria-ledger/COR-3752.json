@@ -1,7 +1,7 @@
 {
   "issue": "COR-3752",
   "branch": "steve/cor-3752-velveteen-cookies",
-  "checkedAt": "1e44c6676a92325f1bc6c98af23a89faeb7c3678",
+  "checkedAt": "8e7abae1536fa67799f20e41230c7fa73f5a111a",
   "briefVersion": "f210807e6219",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "packages/credentials/src/velveteen-sessions.test.ts (23 pass, exit 0): Credentials sessions through createApplication, the lookup on the request and on the nested request, for every kind of value and name in the table."
+      "evidence": "packages/credentials/src/velveteen-sessions.test.ts (6 pass, exit 0): a Credentials session through createApplication. The request and its nested request hold the same Cookie header and the lookup gives the same answer on both, with the session and without it."
     },
     {
       "id": "AC5",
