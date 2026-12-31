@@ -10,10 +10,14 @@ const firefoxHome =
     ? { launchOptions: { env: { ...browserChildEnvironment(), HOME: tmpdir() } } }
     : {};
 
+// The passkey cases need a virtual authenticator, which only Chromium has. The other two run what
+// differs between browsers without one: whether they send the cookie back.
+const testMatch = '**/session-cookie.playwright.ts';
+
 export default packageSuiteConfiguration({
   root: import.meta.dirname,
   projects: [
-    { name: 'firefox', use: { ...devices['Desktop Firefox'], ...firefoxHome } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'firefox', testMatch, use: { ...devices['Desktop Firefox'], ...firefoxHome } },
+    { name: 'webkit', testMatch, use: { ...devices['Desktop Safari'] } },
   ],
 });
