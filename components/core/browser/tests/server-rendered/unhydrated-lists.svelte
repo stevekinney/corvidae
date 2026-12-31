@@ -59,10 +59,10 @@
       label="Choice"
       options={optionsOf(each.count)}
       bind:value={
-        () => values[each.id],
+        () => values[each.id] ?? '',
         (next) => {
-          values[each.id] = next ?? '';
-          report('value', next ?? '');
+          values[each.id] = next;
+          report('value', next);
         }
       }
       placeholder={each.placeholder}
@@ -93,7 +93,7 @@
       disabled={each.disabled ?? false}
       loading={each.loading ?? false}
       onValueChange={(next) => report('change', next)}
-      footer={each.footer ? footer : undefined}
+      {...each.footer ? { footer } : {}}
     />
   {/if}
 {/snippet}
