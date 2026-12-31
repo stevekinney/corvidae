@@ -356,7 +356,8 @@ export function createOutbox<D extends AgentDefinitions>(core: BureauCore<D>, pe
       typeof record['runId'] === 'string' &&
       typeof record['type'] === 'string' &&
       'detail' in record &&
-      typeof record['principal'] === 'string'
+      typeof record['principal'] === 'string' &&
+      (record['dedupeKey'] === undefined || typeof record['dedupeKey'] === 'string')
     ) {
       const request = record['decisionRequest'];
       if (request === undefined) return true;
@@ -474,7 +475,7 @@ export function createOutbox<D extends AgentDefinitions>(core: BureauCore<D>, pe
         detail: payload.detail,
         principal: payload.principal,
         timestampMs: entry.committedAtMs,
-        dedupeKey: `session.attachment:${entry.sessionId}:${entry.ordinal}`,
+        dedupeKey: payload.dedupeKey ?? `session.attachment:${entry.sessionId}:${entry.ordinal}`,
       });
     }
     // COR-1828: the decision's resolved-review record rides the same replay, so a crash after the

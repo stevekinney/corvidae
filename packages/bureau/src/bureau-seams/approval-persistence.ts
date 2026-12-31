@@ -275,7 +275,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
   /**
    * Takes an approval that ended out of those that wait, as it was read. Resolves false, and takes
    * nothing, when the session holds a newer question under the same id. `amend` is what else the end
-   * changes in the session, in the same write.
+   * changes in the session, and `auditAttachment` the audit entry of the end, both in the same write.
    */
   async function prunePersistedInvalidApprovalReviewState(
     sessionId: string,
@@ -283,10 +283,12 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     reviewId: string,
     read: ApprovalAsRead,
     amend: (session: AgentSession) => AgentSession = (session) => session,
+    auditAttachment?: ReviewAuditAttachment,
   ): Promise<boolean> {
     if (!runtime.sessionStore) return true;
     let askedAgain = false;
-    await runtime.sessionStore.update(sessionId, (session) => {
+    const outbox = reviewAuditOutboxAttachment(auditAttachment);
+    const prune = (session: AgentSession | undefined): AgentSession | undefined => {
       if (!session) return session;
       askedAgain = wasAskedAgain(session.metadata, reviewId, read);
       if (askedAgain) return undefined;
@@ -345,7 +347,8 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
             : {}),
         },
       });
-    });
+    };
+    await runtime.sessionStore.update(sessionId, prune, { outbox });
     return !askedAgain;
   }
 
@@ -355,6 +358,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     reviewId: string,
     read: ApprovalAsRead,
     amend?: (session: AgentSession) => AgentSession,
+    auditAttachment?: ReviewAuditAttachment,
   ): Promise<boolean> {
     let lastError: unknown;
     for (let attempt = 1; attempt <= SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS; attempt += 1) {
@@ -365,6 +369,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
           reviewId,
           read,
           amend,
+          auditAttachment,
         );
       } catch (error) {
         lastError = error;
@@ -859,8 +864,8 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
 
   /**
    * Records the expiry of an A2A task's approval in its session: the approval is settled, the
-   * agent's call has its outcome, and the task is owed the run that goes on. One write, so a host
-   * that stops finds all of it or none. A decision that was made and whose outcome nobody saved ends
+   * agent's call has its outcome, the task is owed the run that goes on, and the audit entry rides
+   * along. One write, so a host that stops finds all of it or none. A decision that was made and whose outcome nobody saved ends
    * here too, and the agent is told that the call may have run. Answers what became of the approval
    * instead: `settled` elsewhere, `asked-again`, when the session holds a newer question under the
    * same id, or `deciding`, when a decision is under way and has the last word.
@@ -869,6 +874,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     review: Extract<PendingReview, { kind: 'tool-approval' }>,
     taskId: string,
     expiredAt: number,
+    auditAttachment: ReviewAuditAttachment,
   ): Promise<TaskApprovalExpiry> {
     const { id: reviewId, runId, sessionId, approval, round } = review;
     const { callId, toolName } = approval;
@@ -884,7 +890,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
       },
       metadata: {},
     });
-    await runtime.sessionStore?.update(sessionId, async (session) => {
+    const settle = async (session: AgentSession | undefined): Promise<AgentSession | undefined> => {
       became = 'settled';
       if (session === undefined) return undefined;
       const { metadata } = session;
@@ -927,7 +933,9 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
         },
         { taskId, runId, callId, outcome },
       );
-    });
+    };
+    const outbox = reviewAuditOutboxAttachment(auditAttachment);
+    await runtime.sessionStore?.update(sessionId, settle, { outbox });
     return became;
   }
 

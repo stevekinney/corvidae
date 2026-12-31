@@ -65,7 +65,7 @@ import {
 import type { SessionSteeringState } from '../steering';
 import { findRunAgentName, serializeUnknownError } from '../serialization';
 import { isTryAgentName } from '../agent-try';
-import { reviewCanceledDedupeKey } from '../review-closing-events';
+import { reviewCanceledDedupeKey, reviewExpiredDedupeKey } from '../review-closing-events';
 import { validateReviewAnswer } from '../review-answer';
 import {
   type PendingToolApproval,
@@ -107,6 +107,7 @@ export interface ReviewRecordsPeers {
     review: Extract<PendingReview, { kind: 'tool-approval' }>,
     taskId: string,
     expiredAt: number,
+    auditAttachment: ReviewAuditAttachment,
   ) => Promise<TaskApprovalExpiry>;
   /** The approval a session records as pending for a review, with the round it stands at. */
   readonly persistedApprovalOf: (
@@ -136,13 +137,15 @@ export interface ReviewRecordsPeers {
     runId: string,
     reviewId: string,
     read: ApprovalAsRead,
+    amend: undefined,
+    auditAttachment: ReviewAuditAttachment | undefined,
   ) => Promise<boolean>;
   /** Releases the approval a scheduled fire held. Resolves false for one that was asked again. */
   readonly releaseScheduledFireApproval: (
     runId: string,
     reviewId: string,
     ending: ScheduledFireApprovalEnding,
-    scope?: { sessionId?: string | undefined; durablyPruned?: boolean; read?: ApprovalAsRead },
+    scope?: { read?: ApprovalAsRead; auditAttachment?: ReviewAuditAttachment },
   ) => Promise<boolean>;
   /** Returns the session identifier of a run. */
   readonly getRunSessionIdentifier: (runState: { activeRun: ActiveRun }) => string;
@@ -810,6 +813,16 @@ export function createReviewRecords<D extends AgentDefinitions>(
     }
   }
 
+  /** The audit entry of a status transition, whichever way it is written. */
+  function statusTransitionEntry(review: PendingReview, status: ReviewStatus, principal: string) {
+    return {
+      runId: review.runId,
+      type: `review.${review.kind}.${status}`,
+      detail: { review: { ...review, status }, status },
+      principal,
+    };
+  }
+
   /**
    * Writes a `review.<kind>.<status>` audit entry, and dispatches the live
    * `review.*` counterpart (AB-224), for a status transition that is NOT one
@@ -838,25 +851,23 @@ export function createReviewRecords<D extends AgentDefinitions>(
   ): Promise<void> {
     // COR-1622: a close follows the request it closes in the history.
     await core.fireReviewSeeds.pending(review.runId);
-    // AB-391: `expired` (`sweepExpiredReviews`), `revoked`/`canceled`
-    // (`revokePendingApprovalsForRun`), and `superseded` (`resolveReview`'s
-    // re-gate branch) each have no preceding session-store commit this
-    // durable write could be coupled to via the outbox — see
-    // `recordReviewDecision`'s own doc comment for the transitions that DO.
-    // This keeps writing directly, exactly as before.
+    // AB-391: `revoked`/`canceled` (`revokePendingApprovalsForRun`) and
+    // `superseded` (`resolveReview`'s re-gate branch) each have no preceding
+    // session-store commit this durable write could be coupled to via the
+    // outbox — see `recordReviewDecision`'s own doc comment for the
+    // transitions that DO. They are written directly.
+    // An `expired` one rides the session's write (`expireReview`), and this one carries the same
+    // key, so it lands only where that one did not.
     // COR-1621: a canceled review round is closed once across instances, so its record carries the
-    // key two instances that observe the same cancel of the same round share. Every other status is written as it
-    // was. A keyed write rejects on a storage failure where the unkeyed one never does, so that
+    // key two instances that observe the same cancel of the same round share. The rest carry none. A keyed write rejects on a storage failure where the unkeyed one never does, so that
     // rejection is diagnosed here and the closing goes on, as a failed unkeyed write always did.
     const round = review.kind === 'tool-approval' ? review.round : 0;
     let committed = true;
     try {
       if (parts.audit !== false) {
         const entry = {
-          runId: review.runId,
-          type: `review.${review.kind}.${status}`,
-          detail: { review: { ...review, status }, status },
-          principal,
+          ...statusTransitionEntry(review, status, principal),
+          ...(status === 'expired' ? { dedupeKey: reviewExpiredDedupeKey(review.id, round) } : {}),
         };
         const auditTrail = core.auditTrailInstance;
         committed =
@@ -1415,15 +1426,21 @@ export function createReviewRecords<D extends AgentDefinitions>(
   /**
    * Settles an approval that was past its time at `expiryNow`, and answers whether it expired here.
    * An A2A task's is settled in its session first, with the intent to go on, and any other ends by
-   * `end`, which answers false for one that was asked again. Its expiry is recorded only
+   * `end`, which answers false for one that was asked again. Its expiry is announced only
    * once that is kept, so a host that hears of it never lets go of a newer question, and a write that
-   * fails leaves the approval waiting for the next sweep.
+   * fails leaves the approval waiting for the next sweep. The audit entry rides the session's own
+   * write, so a host that stops right after it leaves the entry for the next boot. It is written
+   * directly too, under the same key, for an expiry whose session write kept nothing.
    */
   async function expireReview(
     review: Extract<PendingReview, { kind: 'tool-approval' }>,
     expiryNow: number,
-    end: () => Promise<boolean>,
+    end: (auditAttachment: ReviewAuditAttachment) => Promise<boolean>,
   ): Promise<boolean> {
+    const auditAttachment: ReviewAuditAttachment = {
+      ...statusTransitionEntry(review, 'expired', EXPIRY_ACTOR),
+      dedupeKey: reviewExpiredDedupeKey(review.id, review.round),
+    };
     // Claimed before the first await, so a decision that arrives meanwhile is refused as one that
     // came too late. One this process decided and could not save is claimed already, and stays so.
     const decidedHere = resolvedReviewIds.has(review.id);
@@ -1435,7 +1452,12 @@ export function createReviewRecords<D extends AgentDefinitions>(
     try {
       taskId = await peers.a2aTaskOf(review.runId);
       if (taskId !== undefined) {
-        const became = await peers.persistTaskApprovalExpiry(review, taskId, expiryNow);
+        const became = await peers.persistTaskApprovalExpiry(
+          review,
+          taskId,
+          expiryNow,
+          auditAttachment,
+        );
         if (became === 'deciding') {
           release();
           return false;
@@ -1446,7 +1468,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
         }
         reviewResolutionCleanupPending.delete(review.id);
         if (became === 'settled') return false;
-      } else if (!(await end())) {
+      } else if (!(await end(auditAttachment))) {
         await takeOverNewerQuestion(review);
         return false;
       }
@@ -1615,17 +1637,22 @@ export function createReviewRecords<D extends AgentDefinitions>(
         // expired then: it is recorded and refused here, the pass reports the failure, and the next
         // release, or the next boot, ends what the session holds.
         const refusals: unknown[] = [];
-        const end = async (): Promise<boolean> => {
+        const end = async (auditAttachment?: ReviewAuditAttachment): Promise<boolean> => {
           const ofFire = scheduledFireApprovalRuns.has(runId);
           try {
             if (ofFire) {
-              return await peers.releaseScheduledFireApproval(runId, id, 'expired', { read });
+              return await peers.releaseScheduledFireApproval(runId, id, 'expired', {
+                read,
+                ...(auditAttachment === undefined ? {} : { auditAttachment }),
+              });
             }
             const ended = await peers.prunePersistedInvalidApprovalReviewStateWithRetry(
               terminalReview.sessionId,
               runId,
               id,
               read,
+              undefined,
+              auditAttachment,
             );
             if (ended) core.dropPendingApprovalOverride(id);
             return ended;

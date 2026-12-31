@@ -771,26 +771,29 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
    * COR-1596 — takes the fire's approvals that `drop` names out of its session, durably, through
    * the one function that knows every key an approval is recorded under
    * (`withoutFireApprovals`). Retried like every post-decision session write. `drop` is asked inside
-   * the update, of the metadata it is about to change.
+   * the update, of the metadata it is about to change. `auditAttachment` rides that update.
    */
   async function pruneFireApprovalsFromSession(
     sessionId: string,
     runId: string,
     drop: (reviewId: string, metadata: Record<string, JSONValue>) => boolean,
+    auditAttachment?: ReviewAuditAttachment,
   ): Promise<void> {
     const sessionStore = runtime.sessionStore;
     if (sessionStore === undefined) return;
+    const outbox = peers.reviewAuditOutboxAttachment(auditAttachment);
+    const prune = (session: AgentSession | undefined): AgentSession | undefined => {
+      if (session === undefined) return undefined;
+      const { metadata } = session;
+      const patch = withoutFireApprovals(metadata, runId, (id) => drop(id, metadata));
+      return patch === undefined
+        ? undefined
+        : { ...session, metadata: { ...session.metadata, ...patch } };
+    };
     let lastError: unknown;
     for (let attempt = 1; attempt <= SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS; attempt += 1) {
       try {
-        await sessionStore.update(sessionId, (session) => {
-          if (session === undefined) return undefined;
-          const { metadata } = session;
-          const patch = withoutFireApprovals(metadata, runId, (id) => drop(id, metadata));
-          return patch === undefined
-            ? undefined
-            : { ...session, metadata: { ...session.metadata, ...patch } };
-        });
+        await sessionStore.update(sessionId, prune, { outbox });
         return;
       } catch (error) {
         lastError = error;
@@ -824,7 +827,8 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
    * COR-1596 — ends one approval of a fire, in both homes. `durablyPruned` is set by a decision,
    * whose own session write already took the approval out in the same commit as the decision's
    * fence. `read` is set for an approval that ran out: resolves false, and ends nothing, when the
-   * session holds a newer question under the same id.
+   * session holds a newer question under the same id. `auditAttachment` is the audit entry of the
+   * ending, kept in the session's own write.
    */
   async function releaseScheduledFireApproval(
     runId: string,
@@ -834,6 +838,7 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
       sessionId?: string | undefined;
       durablyPruned?: boolean;
       read?: ApprovalAsRead;
+      auditAttachment?: ReviewAuditAttachment;
     } = {},
   ): Promise<boolean> {
     const { read } = scope;
@@ -848,11 +853,12 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
     // fire's next release finds it through `fireApprovalIds` and retries (COR-1613).
     if (scope.durablyPruned !== true && sessionId !== undefined) {
       let askedAgain = false;
-      await pruneFireApprovalsFromSession(sessionId, runId, (id, metadata) => {
+      const drop = (id: string, metadata: Record<string, JSONValue>): boolean => {
         if (id !== reviewId) return false;
         askedAgain = read !== undefined && wasAskedAgain(metadata, id, read);
         return !askedAgain;
-      });
+      };
+      await pruneFireApprovalsFromSession(sessionId, runId, drop, scope.auditAttachment);
       if (askedAgain) return false;
     }
     core.dropPendingApprovalOverride(reviewId);

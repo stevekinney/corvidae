@@ -33,9 +33,12 @@ import {
 } from '@lostgradient/operative';
 import { type BatchOperation, MemoryStorage, type Storage } from '@lostgradient/storage';
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { MCP_LEGACY_PROTOCOL_VERSION } from '@lostgradient/weft';
+import {
+  DEFAULT_WORKFLOW_CLAIM_RENEW_INTERVAL_MS,
+  MCP_LEGACY_PROTOCOL_VERSION,
+} from '@lostgradient/weft';
 import { createTool, createToolbox } from 'armorer';
-import { expect } from 'bun:test';
+import { expect, spyOn } from 'bun:test';
 import { z } from 'zod';
 
 import type { AgentDefinitions } from '../agent-catalog.ts';
@@ -938,4 +941,32 @@ export async function nextHost(
 ): Promise<Omit<Served, 'reopen'>> {
   const world = await nextWorld(...values);
   return serveOverA2A(world, await world.open());
+}
+
+/**
+ * Opens a host, and hands back the round of its engine in which it takes over the workflows a
+ * stopped host held. A test runs that round itself, where the engine's own comes every few seconds.
+ */
+export async function withTakeover<Opened extends object>(
+  open: () => Promise<Opened>,
+): Promise<Opened & { takeOver(): void }> {
+  const rounds: Array<() => void> = [];
+  const schedule = globalThis.setInterval;
+  const intervals = spyOn(globalThis, 'setInterval').mockImplementation(((
+    run: () => void,
+    every: number,
+    ...rest: unknown[]
+  ) => {
+    if (every === DEFAULT_WORKFLOW_CLAIM_RENEW_INTERVAL_MS) rounds.push(run);
+    return schedule(run, every, ...(rest as []));
+  }) as typeof setInterval);
+  try {
+    return Object.assign(await open(), {
+      takeOver: () => {
+        for (const round of rounds) round();
+      },
+    });
+  } finally {
+    intervals.mockRestore();
+  }
 }
