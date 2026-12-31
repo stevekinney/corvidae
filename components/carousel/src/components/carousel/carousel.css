@@ -99,6 +99,8 @@
     min-block-size: 0;
     padding-block: 0;
     overflow: hidden;
+    /* The pixel would show the top edge of bordered content as a line. */
+    visibility: hidden;
   }
 
   .cinder-carousel__link {

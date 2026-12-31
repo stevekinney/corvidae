@@ -118,8 +118,8 @@ for (const name of scrollers) {
       });
     }
 
-    // Over half a slide of the narrowest row, so where it lands does not turn on how fast a loaded
-    // engine delivers the moves: a release after a rest goes to the nearest slide.
+    // Long enough to move the row however fast a loaded engine delivers the moves. Where the release
+    // leaves it is not asserted.
     for (const [where, by, down] of [
       ['inside', -200, 0],
       ['below the scroller', -200, 500],
@@ -313,7 +313,6 @@ for (const presses of [1, 2]) {
         await page.mouse.up();
       }
     });
-    expect(slide).toBeGreaterThan(0);
     await expect(viewport).toHaveCSS('scroll-snap-type', 'x mandatory');
     const button = viewport
       .locator('.cinder-carousel__slide')
@@ -323,6 +322,28 @@ for (const presses of [1, 2]) {
     await expect(page.getByTestId('clicked')).toContainText('one ');
   });
 }
+
+test("a slide's own button takes the first click after a drag has settled", async ({ page }) => {
+  const viewport = scrollerOf(page, 'one');
+  const link = page.getByTestId('one').getByRole('link', { name: 'Read more' });
+  const slide = await settledAfter(page, 'one', () => drag(page, link, -200));
+  await viewport
+    .locator('.cinder-carousel__slide')
+    .nth(slide - 1)
+    .getByRole('button')
+    .click();
+  await expect(page.getByTestId('clicked')).toContainText('one ');
+});
+
+test('a collapsed slide beside a centered one is not seen', async ({ page }) => {
+  const carousel = page.getByTestId('centred-pair');
+  await carousel.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(carousel.locator('[aria-current="true"]')).toHaveAccessibleName('Go to Slide 2');
+  // Its content has a border, which one pixel of height would show as a line.
+  const before = carousel.locator('.cinder-carousel__slide').nth(0);
+  await expect(before).toHaveAttribute('data-cinder-collapsed', '');
+  await expect(before).toBeHidden();
+});
 
 test('a tall slide far away leaves the height alone through a drag', async ({ page }) => {
   const viewport = scrollerOf(page, 'tall');

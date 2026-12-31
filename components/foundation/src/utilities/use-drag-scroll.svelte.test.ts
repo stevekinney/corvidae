@@ -248,7 +248,7 @@ describe('useDragScroll', () => {
     cleanup?.();
   });
 
-  // What a press is owed, by what is under way: two places to rest, 300 apart.
+  // What a press is owed, by what is under way: places to rest 300 apart.
   test.each([
     ['taken from inside before a drag', ['press', 'capture', 'move', 'rest'], 0],
     ['taken by the scroller itself once dragging', ['press', 'move', 'own capture', 'rest'], 300],
@@ -260,12 +260,13 @@ describe('useDragScroll', () => {
     const node = createNode();
     node.style.scrollSnapType = 'x mandatory';
     const inside = node.appendChild(document.createElement('div'));
-    const cleanup = useDragScroll({ getSnapPositions: () => [0, 300] })(node);
+    const cleanup = useDragScroll({ getSnapPositions: () => [0, 300, 600, 900] })(node);
     let x = 0;
     const press = () => inside.dispatchEvent(pointerEvent('pointerdown', { clientX: x }));
     const move = () => {
-      x -= 90;
-      node.dispatchEvent(pointerEvent('pointermove', { clientX: x, movementX: -90, buttons: 1 }));
+      // A flick this small coasts to the next place, so a row sent farther shows.
+      x -= 20;
+      node.dispatchEvent(pointerEvent('pointermove', { clientX: x, movementX: -20, buttons: 1 }));
     };
     const rest = () => node.dispatchEvent(pointerEvent('pointerup', { clientX: x }));
     const run = {

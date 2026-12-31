@@ -181,6 +181,14 @@
   </div>
 {/each}
 
+<div data-testid="centred-pair" style="width: 40rem; margin-inline-start: 12rem">
+  <Carousel slides={seven} label="centered pair" align="center" slidesPerView={2}>
+    {#snippet slide(item)}
+      <p style="min-height: 10rem; border: 1px solid">{item.label}</p>
+    {/snippet}
+  </Carousel>
+</div>
+
 <p data-testid="clicked">{clicked.join(', ')}</p>
 
 {#each carousels as carousel (carousel.name)}
