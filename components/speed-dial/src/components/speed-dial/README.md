@@ -18,6 +18,10 @@ SpeedDial composes a `FloatingAction` trigger with a directional cluster of quic
 </SpeedDial>
 ```
 
+## When the actions do not fit
+
+The actions go on the `direction` side where they fit, then on the opposite side; a `left` or `right` dial may also go below or above its trigger. Where no side holds them all, they go on the side that holds the most and are cut to the room there, never over the trigger, and the list scrolls: by the wheel or a swipe over an action, and as focus moves through them. A column scrolls up and down and a row sideways, so a mouse wheel moves a row only with Shift held. The space between actions does not scroll: a press or a wheel there belongs to the page. The end of the list with more past it fades, in forced colors too, and a list that fits is not faded. This is the dial once its script runs; the served one, below, is cut to half the screen's height and scrolls, with no fade: an action cut at its edge, or a scrollbar where the platform draws one, is what says there is more.
+
 ## Without a script
 
 In server HTML the actions are in a closed native popover that the trigger opens with `popovertarget`, so a page that is never hydrated opens the dial, Tab reaches each action, and Escape or a press outside closes it. CSS anchor positioning puts them beside the trigger, on the `direction` side or, where that has no room, another one; a browser without anchor positioning puts them in the middle of the screen. A dial that starts `open` is served closed, and opens when the script arrives. Up to `40rem` wide, a `left` or `right` dial is a column below or above its trigger. The order of a served dial's actions does not change when it changes sides, so on the other side the first action is the farthest from the trigger.
