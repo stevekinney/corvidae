@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3717",
+  "branch": "steve/cor-3717-served-select-lists",
+  "checkedAt": "f442bb4b3778020d86ada6632988094157de160b",
+  "briefVersion": "9d7bb7a5470d",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "needs-decision",
+      "evidence": "tmp/chef/probes/radio-probe.log: Tab skips the list in Firefox and WebKit when the checked radio is inert."
+    },
+    {
+      "id": "AC2",
+      "status": "needs-decision",
+      "evidence": "Same log. With a checked radio that is not inert, a press on the trigger's words and then Tab reaches the list in WebKit 26.6."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "Not started; waits on the decision."
+    },
+    {
+      "id": "AC4",
+      "status": "not-met",
+      "evidence": "Not started; differences of a prototype measured in tmp/chef/COR-3717.matrix.md."
+    },
+    {
+      "id": "AC5",
+      "status": "not-met",
+      "evidence": "Not started."
+    },
+    {
+      "id": "AC6",
+      "status": "not-met",
+      "evidence": "Not started."
+    },
+    {
+      "id": "AC7",
+      "status": "not-met",
+      "evidence": "Not measured."
+    }
+  ]
+}
