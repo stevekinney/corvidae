@@ -349,6 +349,8 @@ export const CHAT_COPY = {
   showInput: 'Show input',
   hideInput: 'Hide input',
   failureTitle: 'The agent did not answer',
+  /** A stream broke part way through a reply, and the run's record could not say how it ended. */
+  unknownEnding: { title: 'The reply may be incomplete', reason: 'Couldn’t check how it ended.' },
   dismiss: 'Dismiss',
   /** The accessible name of the transcript and composer region. */
   regionLabel: 'Conversation',
@@ -588,6 +590,7 @@ export const CHAT_COPY = {
     openModelSettings: 'Open model settings',
     /** What failed when the agent went away while the chat was open; the composer then says why. */
     agentWentAway: 'This message didn’t get an answer because the agent can’t run now.',
+    threadBusy: 'The agent is still busy with another message.',
     /** The confirmation that enables the plugin: what it does to work that is running. */
     enableDialog: {
       title: (plugin: string): string => `Enable the ${plugin} plugin and restart?`,
@@ -647,6 +650,8 @@ export const CHAT_COPY = {
     online: 'Not sent. Interborough couldn’t deliver this message. Your message is kept.',
     unreachable: 'Not sent. Interborough can’t be reached. Your message is kept.',
     retryNote: 'Retries when you’re back online.',
+    /** Retry asks the thread first; this says the thread could not be read. */
+    unchecked: 'Couldn’t check whether this message was sent, so it wasn’t sent again.',
   },
   /** The chat's status beside its title. */
   status: {

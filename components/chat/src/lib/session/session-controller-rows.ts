@@ -1,6 +1,50 @@
-import { isFollowUpMessage } from '../components/chat/builders.ts';
+import {
+  isFollowUpMessage,
+  isStreamingMessage,
+  removeMessage,
+} from '../components/chat/builders.ts';
 import type { ConversationHistory } from '../components/chat/conversation-model.ts';
 import { getOwn } from '../utilities/get-own.ts';
+
+/**
+ * Moves each of `ids` to where the thread holds it: behind the nearest row on
+ * screen that precedes it in `threadIds`, or failing that ahead of the nearest
+ * one that follows it. Every other row keeps its place among the others.
+ */
+export function placeStoredRows(
+  history: ConversationHistory,
+  ids: readonly string[],
+  threadIds: readonly string[],
+): ConversationHistory {
+  let order = [...history.ids];
+  for (const id of ids.toSorted((a, b) => threadIds.indexOf(a) - threadIds.indexOf(b))) {
+    const at = threadIds.indexOf(id);
+    const rest = order.filter((other) => other !== id);
+    const preceding = threadIds.slice(0, at).findLast((other) => rest.includes(other));
+    const following = threadIds.slice(at + 1).find((other) => rest.includes(other));
+    if (preceding !== undefined) rest.splice(rest.indexOf(preceding) + 1, 0, id);
+    else if (following !== undefined) rest.splice(rest.indexOf(following), 0, id);
+    else continue;
+    order = rest;
+  }
+  return order.every((id, index) => id === history.ids[index])
+    ? history
+    : { ...history, ids: order };
+}
+
+/**
+ * The history without the follow-ups that are still being sent or were not sent.
+ * Those are this page's rows, not yet the host's, so nothing that stands for what
+ * the host holds, such as a run's terminal history, may start from them.
+ */
+export function withoutUnconfirmedFollowUps(history: ConversationHistory): ConversationHistory {
+  return history.ids.reduce((current, id) => {
+    const message = getOwn(current.messages, id);
+    return isFollowUpMessage(message) && message?.metadata['_deliveryStatus'] !== undefined
+      ? removeMessage(current, id)
+      : current;
+  }, history);
+}
 
 /**
  * Renames one row in place, keeping its position.
@@ -125,29 +169,69 @@ export function mergeRunHistory(
 }
 
 /**
+ * Moves the follow-ups a run's step has just taken to where that step saw them:
+ * after everything drawn so far, ahead of the step's answer.
+ *
+ * A follow-up row is appended when it is sent, so the rest of the reply it
+ * arrived during (a tool call, its result, a whole later step) is drawn after
+ * it. Of the messages, only the delivered ones move, so a follow-up still
+ * waiting moves once, when it is delivered in turn. The next answer's empty row
+ * goes behind them, and follow-ups waiting at the end of the transcript stay
+ * behind both.
+ *
+ * Returns the history unchanged when an answer is already being drawn, so a row
+ * never moves once its answer is on screen.
+ */
+export function placeDeliveredFollowUps(
+  history: ConversationHistory,
+  deliveredIds: readonly string[],
+  waitingIds: ReadonlySet<string>,
+): ConversationHistory {
+  const delivered = deliveredIds.filter((id) => history.ids.includes(id));
+  // An event naming no row held here (a second window) moves nothing.
+  if (delivered.length === 0) return history;
+  const streaming = new Set(
+    history.ids.filter((id) => {
+      const message = getOwn(history.messages, id);
+      return message !== undefined && isStreamingMessage(message);
+    }),
+  );
+  if ([...streaming].some((id) => getOwn(history.messages, id)?.content !== '')) return history;
+  const rest = history.ids.filter((id) => !delivered.includes(id) && !streaming.has(id));
+  const end = rest.findLastIndex((id) => !waitingIds.has(id)) + 1;
+  const ids = [...rest.slice(0, end), ...delivered, ...streaming, ...rest.slice(end)];
+  return { ...history, ids };
+}
+
+/**
  * Puts follow-ups back after a run rolls the transcript back to its last
  * committed snapshot.
  *
  * A failed run restores the history it captured earlier, which predates any
  * follow-up the user sent while it was working. Those rows were never the run's
  * to discard — the transport may already have them — so every row marked as a
- * follow-up is carried over from what is on screen, in its current order and
- * with its delivery state.
+ * follow-up is carried over from what is on screen, with its delivery state,
+ * behind the nearest row above it on screen that the rollback keeps. The
+ * snapshot's own order will not do: it was taken before a delivery moved the row.
  */
 export function restoreFollowUps(
   rolledBack: ConversationHistory,
   current: ConversationHistory,
 ): ConversationHistory {
-  const missing = current.ids.filter(
-    (id) =>
-      isFollowUpMessage(getOwn(current.messages, id)) &&
-      getOwn(rolledBack.messages, id) === undefined,
+  const followUps = new Set(
+    current.ids.filter((id) => isFollowUpMessage(getOwn(current.messages, id))),
   );
-  if (missing.length === 0) return rolledBack;
+  if (followUps.size === 0) return rolledBack;
+  const ids = rolledBack.ids.filter((id) => !followUps.has(id));
   const messages = { ...rolledBack.messages };
-  for (const id of missing) {
-    const message = getOwn(current.messages, id);
-    if (message !== undefined) messages[id] = message;
+  let after = 0;
+  for (const id of current.ids) {
+    if (followUps.has(id)) {
+      ids.splice(after, 0, id);
+      after += 1;
+      const message = getOwn(current.messages, id);
+      if (message !== undefined) messages[id] = message;
+    } else if (ids.includes(id)) after = ids.indexOf(id) + 1;
   }
-  return { ...rolledBack, ids: [...rolledBack.ids, ...missing], messages };
+  return { ...rolledBack, ids, messages };
 }
