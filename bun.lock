@@ -1826,7 +1826,9 @@
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",

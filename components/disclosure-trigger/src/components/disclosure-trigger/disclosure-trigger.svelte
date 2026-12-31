@@ -18,6 +18,7 @@
     controls,
     children,
     region,
+    heading,
     class: className,
     ...rest
   }: DisclosureTriggerProps = $props();
@@ -43,7 +44,16 @@
 
 {#snippet face()}
   <ChevronRight class="cinder-disclosure-trigger__chevron" aria-hidden="true" />
-  <span class="cinder-disclosure-trigger__label">{@render children()}</span>
+  {#if heading}
+    <svelte:element
+      this={`h${heading.level}`}
+      id={heading.id}
+      class={classNames('cinder-disclosure-trigger__label', heading.class)}
+      >{@render children()}</svelte:element
+    >
+  {:else}
+    <span class="cinder-disclosure-trigger__label">{@render children()}</span>
+  {/if}
 {/snippet}
 
 {#if region}

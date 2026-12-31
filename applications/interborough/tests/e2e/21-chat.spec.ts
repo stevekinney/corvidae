@@ -286,7 +286,7 @@ test.describe('a tool call', () => {
     expect(box?.height ?? 999).toBeLessThanOrEqual(48);
     // Choosing the row opens what the call was given and what it answered in the row, in place.
     await lookup.click();
-    await expect(lookup).toHaveAttribute('aria-expanded', 'true');
+    await expect(lookup.locator('xpath=..')).toHaveAttribute('open', '');
     const details = page.locator('.chat-tool-call-details:not([hidden])');
     await expect(details).toContainText('Input');
     await expect(details).toContainText('order-1001');
