@@ -37,6 +37,7 @@ import {
   createApprovalWorld,
   DAY,
   decide,
+  HOUR,
   memberOf,
   person,
   serveCallers,
@@ -185,8 +186,13 @@ const agUiInput = (threadId: string, runId: string) => ({
   forwardedProps: {},
 });
 
+/** Runs the Bureau's timers as they are an hour from now, which fires an hourly schedule once. */
+const anHourLater = (bureau: Bureau<AgentDefinitions>) => bureau.maintain(Date.now() + HOUR);
+
 /** Each way a caller begins work. A try, which is on no list of tasks, answers its run's id. */
-const STARTS: Readonly<Record<string, (served: Served, who: Who) => Promise<unknown>>> = {
+const STARTS: Readonly<
+  Record<string, (served: Served, who: Who, bureau: Bureau<AgentDefinitions>) => Promise<unknown>>
+> = {
   'an A2A message': async (served, who) =>
     served.post(
       who,
@@ -223,13 +229,14 @@ const STARTS: Readonly<Record<string, (served: Served, who: Who) => Promise<unkn
     });
     expect(created.error).toBeUndefined();
   },
-  'a schedule': async (served, who) => {
+  'a schedule': async (served, who, bureau) => {
     const created = await served.rpc(who, 'bureau.schedules.create', {
       agentName: 'payer',
-      spec: '1s',
+      spec: '1h',
       input: 'Charge it',
     });
     expect(created.error).toBeUndefined();
+    await anHourLater(bureau);
   },
   'a workflow': async (served, who) => {
     const started = await served.rpc(who, 'bureau.workflows.start', { id: 'digest' });
@@ -361,7 +368,7 @@ describe('how a run began', () => {
         const { bureau } = await open();
         const served = serve(bureau, callers, ['payer']);
 
-        const started = await start(served, who);
+        const started = await start(served, who, bureau);
         const runId = typeof started === 'string' ? started : await theRun(bureau);
 
         expect(await bureau.internals.runStarter(runId)).toBe(starter);
@@ -695,7 +702,8 @@ describe('a schedule', () => {
       const sessionId = await chatAllowingEverything(bureau, served);
       const scheduleId = await made(served, { ...AGENT, input: 'Hello', sessionId });
 
-      await change(served, who, 'update', scheduleId, { input: 'Charge it', spec: '1s' });
+      await change(served, who, 'update', scheduleId, { input: 'Charge it', spec: '1h' });
+      await anHourLater(bureau);
 
       await waitUntil(() => world.charges.length + bureau.reviews.list().length > 0, {
         message: 'the charge, or the approval',

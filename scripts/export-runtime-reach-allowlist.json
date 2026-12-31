@@ -103,6 +103,12 @@
   },
   {
     "package": "@lostgradient/velveteen",
+    "subpath": "./build/inline-page",
+    "finding": "Bun.Transpiler",
+    "reason": "Velveteen's page builder reads the finished script's imports with Bun, which built it."
+  },
+  {
+    "package": "@lostgradient/velveteen",
     "subpath": "./build/publication",
     "finding": "Bun.write",
     "reason": "Build-time publication writes generated output with Bun."

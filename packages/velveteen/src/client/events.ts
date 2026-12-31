@@ -1,12 +1,16 @@
 import { matchRoute } from "../routing/match.ts";
 import type { RuntimeRegistry } from "../data/contract.ts";
-import { routerTakesClick } from "./link-click.ts";
+import {
+  linkSettings,
+  routerTakesClick,
+  type LinkSettings,
+} from "./link-click.ts";
 
 export function listenNavigation(input: {
   registry: RuntimeRegistry;
   base: string;
   inside: (url: URL) => boolean;
-  link: (url: URL) => Promise<void>;
+  link: (url: URL, settings: LinkSettings) => Promise<void>;
   pop: (state: unknown) => Promise<void>;
   preloadData: (url: string) => Promise<unknown>;
   preloadCode: (id: string) => Promise<void>;
@@ -25,7 +29,7 @@ export function listenNavigation(input: {
     const url = new URL(anchor.href);
     if (!inside(url)) return;
     event.preventDefault();
-    void input.link(url).catch(report);
+    void input.link(url, linkSettings(anchor)).catch(report);
   };
   const onPop = (event: PopStateEvent) => {
     void input.pop(event.state).catch(report);
