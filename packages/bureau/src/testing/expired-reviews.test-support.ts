@@ -785,8 +785,15 @@ export function stoppingStore() {
   const target = open();
   let side: 'before' | 'after' | undefined;
   let gone = false;
-  let refused: ((written: string) => boolean) | undefined;
-  let held: { matches(written: string): boolean; reach(): void; opened: Promise<void> } | undefined;
+  let refused: { matches(written: string): boolean; times: number } | undefined;
+  let held:
+    | {
+        matches(written: string): boolean;
+        reach(): void;
+        opened: Promise<void>;
+        failing: boolean;
+      }
+    | undefined;
   let leaving: { after(written: string): boolean; reach(): void } | undefined;
   let kept: Storage | undefined;
 
@@ -808,15 +815,17 @@ export function stoppingStore() {
     return written.includes(TASK_CONTINUATIONS_METADATA_KEY) && written.includes('"owed"');
   };
   const watched = async <T>(operations: BatchOperation[], write: () => Promise<T>): Promise<T> => {
-    if (refused?.(writtenBy(operations)) === true) {
-      refused = undefined;
+    if (refused?.matches(writtenBy(operations)) === true) {
+      refused.times -= 1;
+      if (refused.times <= 0) refused = undefined;
       throw new Error('The store refused this write.');
     }
     if (held?.matches(writtenBy(operations)) === true) {
-      const { reach, opened } = held;
+      const holding = held;
       held = undefined;
-      reach();
-      await opened;
+      holding.reach();
+      await holding.opened;
+      if (holding.failing) throw new Error('The store refused this write.');
       if (gone) throw new Error('This host has stopped.');
     }
     const chosen = kept === undefined && side !== undefined && savesIntent(operations);
@@ -837,6 +846,14 @@ export function stoppingStore() {
         };
       }
       if (gone && PLAIN_WRITES.has(property)) return async () => undefined;
+      if (property === 'put') {
+        return (...values: Parameters<Storage['put']>) =>
+          watched([{ type: 'put', key: values[0], value: values[1] }], () => base.put(...values));
+      }
+      if (property === 'delete') {
+        return (...values: Parameters<Storage['delete']>) =>
+          watched([{ type: 'delete', key: values[0] }], () => base.delete(...values));
+      }
       if (property === 'batch') {
         return (operations: BatchOperation[]) => watched(operations, () => base.batch(operations));
       }
@@ -862,19 +879,30 @@ export function stoppingStore() {
       leaving = { after: matches, reach };
       return opened;
     },
-    /** Refuses the next write that `matches`. */
-    refuse(matches: (written: string) => boolean) {
-      refused = matches;
+    /** Refuses the next write that `matches`, or as many as `times` says. */
+    refuse(matches: (written: string) => boolean, times = 1) {
+      refused = { matches, times };
     },
-    /** Holds the next write that `matches` until the test opens it. */
+    /** How many more writes the last {@link refuse} turns down. */
+    stillRefused: () => refused?.times ?? 0,
+    /** Holds the next write that `matches` until the test opens it, or has it refused. */
     hold(matches: (written: string) => boolean): {
       readonly reached: Promise<void>;
       open(): void;
+      refuse(): void;
     } {
       const reached = gate();
       const { opened, open: release } = gate();
-      held = { matches, reach: reached.open, opened };
-      return { reached: reached.opened, open: release };
+      const holding = { matches, reach: reached.open, opened, failing: false };
+      held = holding;
+      return {
+        reached: reached.opened,
+        open: release,
+        refuse() {
+          holding.failing = true;
+          release();
+        },
+      };
     },
     /** Stops the host on this side of the write that keeps an intent. */
     stopAt(chosen: 'before' | 'after') {

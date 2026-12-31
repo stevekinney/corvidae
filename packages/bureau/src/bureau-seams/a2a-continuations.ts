@@ -43,6 +43,7 @@ import {
 import type { InternalTaskStart } from '../run-request-validation';
 import { serializeUnknownError } from '../serialization';
 import { TASK_OWNER_LOST_FINISH_REASON, type TaskRecord } from '../task-registry';
+import { RunCreationReceiptUnrecordedError } from '../command-ledger';
 import type { WeftTaskStart } from '../tasks/engine-tasks';
 import type { BureauCore } from './core';
 
@@ -205,6 +206,26 @@ export function createTaskContinuations<D extends AgentDefinitions>(
   const listeners = new Map<string, Set<() => void>>();
   /** The run that continues each task this process started or read one of. */
   const currentRuns = new Map<string, string>();
+  /**
+   * What the start of a named run threw here, by run id, until it is known whether the run began.
+   * The run may be going all the same: the error can come from a write that follows its launch.
+   */
+  const failedStarts = new Map<string, unknown>();
+  /** Runs that never began and are off their tasks, whose records are still to be removed. */
+  const leftRecords = new Set<string>();
+  /** The run each task was last named that never began, until one does. It added no row. */
+  const neverBegan = new Map<string, string>();
+
+  /** Removes the record of every run that never began, or throws, for the next look to go on. */
+  async function removeLeftRecords(): Promise<void> {
+    for (const runId of leftRecords) {
+      await core.tasks.remove(runId);
+      leftRecords.delete(runId);
+    }
+  }
+
+  /** Whether what refused a start passes, so the task stays owed its run. */
+  const triedAgain = (error: unknown): boolean => passes(error) || core.runAdmissionClosed;
 
   const report = (taskId: string, error: unknown): void =>
     diagnose({
@@ -252,16 +273,35 @@ export function createTaskContinuations<D extends AgentDefinitions>(
   }
 
   /**
-   * What a start that never reported back came to. The run is named on the intent by the write that
-   * starts it, so it is either the task's run, or one the engine never let begin.
+   * Whether a run whose start failed here began, `undefined` while that is not known. The start is
+   * over, so a workflow that still waits for its launch gets none.
    */
-  async function settleStart(
-    contextId: string,
-    taskId: string,
+  async function beganDespiteFailure(
+    runId: string,
+    record: TaskRecord | undefined,
+  ): Promise<boolean | undefined> {
+    // Run creation stops a run whose receipt it could not record. Until that run has ended, it may
+    // still answer, and one that was stopped answers nothing.
+    if (failedStarts.get(runId) instanceof RunCreationReceiptUnrecordedError) {
+      return record?.settled === undefined ? undefined : record.settled.status !== 'canceled';
+    }
+    if (core.store.getRun(runId)?.status === 'running') return true;
+    let workflow = await peers.getDurableRun(runId);
+    if (workflow?.status === 'pending') {
+      await peers.cancelPreparedRun(runId);
+      workflow = await peers.getDurableRun(runId);
+      if (workflow?.status === 'pending') return undefined;
+    }
+    if (workflow === null || workflow === undefined) return record?.settled !== undefined;
+    return !(workflow.status === 'cancelled' && workflow.startedAt === undefined);
+  }
+
+  /** Whether a run whose start never reported back began, `undefined` while that is not known. */
+  async function beganUnreported(
     continuation: TaskContinuation,
-  ): Promise<string | undefined> {
-    const runId = lastRunOf(taskId, continuation);
-    const record = await core.tasks.record(runId);
+    runId: string,
+    record: TaskRecord | undefined,
+  ): Promise<boolean | undefined> {
     const settled = record?.settled;
     const started = continuation.state === 'started';
     // A run recorded as started had its workflow. It is doubted only when that was canceled, as
@@ -275,24 +315,49 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     }
     // Unread, or still being prepared: looked at again.
     if (workflow === undefined || workflow?.status === 'pending') return undefined;
-    const launched =
-      workflow === null
-        ? settled !== undefined && !endedBeforeItsWorkflow(record)
-        : !(workflow.status === 'cancelled' && workflow.startedAt === undefined);
-    let owedAgain = false;
+    if (workflow === null) return settled !== undefined && !endedBeforeItsWorkflow(record);
+    return !(workflow.status === 'cancelled' && workflow.startedAt === undefined);
+  }
+
+  /**
+   * What became of a named run, and the one place that says so. The run is named on the intent by
+   * the write that starts it, so it is either the task's run, or one that never began: then the
+   * task is owed its run again, or has failed when what refused the start does not pass.
+   */
+  async function settleStart(
+    contextId: string,
+    taskId: string,
+    continuation: TaskContinuation,
+  ): Promise<void> {
+    const runId = lastRunOf(taskId, continuation);
+    const record = await core.tasks.record(runId);
+    const failedHere = failedStarts.has(runId);
+    const failure = failedStarts.get(runId);
+    const launched = failedHere
+      ? await beganDespiteFailure(runId, record)
+      : await beganUnreported(continuation, runId, record);
+    if (launched === undefined) return;
+    let takenOff = false;
     await amend(contextId, (current) => {
-      owedAgain = false;
+      takenOff = false;
       const latest = continuationsOf(current.metadata).get(taskId);
       if (latest === undefined || lastRunOf(taskId, latest) !== runId) return undefined;
       if (latest.state !== 'starting' && latest.state !== 'started') return undefined;
       if (launched) return withContinuation(current, taskId, startedContinuation(taskId, latest));
-      owedAgain = true;
-      return withoutRun(current, taskId, latest, runId);
+      takenOff = true;
+      const back = withoutRun(current, taskId, latest, runId);
+      if (!failedHere || triedAgain(failure)) return back;
+      const answered = lastRunOf(taskId, continuationsOf(back.metadata).get(taskId));
+      return failTask(back, taskId, answered);
     });
+    failedStarts.delete(runId);
     // Whatever its record says ended it, a run that never began is none of the task's.
-    if (owedAgain) await core.tasks.remove(runId);
+    if (takenOff) {
+      leftRecords.add(runId);
+      neverBegan.set(taskId, runId);
+    }
+    await removeLeftRecords();
     announce(taskId);
-    return launched ? undefined : runId;
   }
 
   function withoutProcess(continuation: TaskContinuation): TaskContinuation {
@@ -333,15 +398,19 @@ export function createTaskContinuations<D extends AgentDefinitions>(
   async function advance(contextId: string, taskId: string): Promise<boolean> {
     const store = runtime.sessionStore;
     if (store === undefined || core.runAdmissionClosed) return true;
+    await removeLeftRecords();
     let session = await store.load(contextId);
     if (session === undefined) return false;
     let continuation = continuationsOf(session.metadata).get(taskId);
     if (continuation === undefined) return false;
-    let neverLaunched: string | undefined;
+    if (continuation.state === 'canceled') {
+      stopCanceled(taskId, continuation);
+      return false;
+    }
     if (continuation.state === 'starting' || continuation.state === 'started') {
       if (continuation.runs.length === 0) return false;
       if (await startsElsewhere(continuation)) return true;
-      neverLaunched = await settleStart(contextId, taskId, continuation);
+      await settleStart(contextId, taskId, continuation);
       session = await store.load(contextId);
       continuation =
         session === undefined ? undefined : continuationsOf(session.metadata).get(taskId);
@@ -387,21 +456,32 @@ export function createTaskContinuations<D extends AgentDefinitions>(
 
     let startedRunId: string | undefined;
     try {
-      await start(session, taskId, last, neverLaunched, (runId) => {
+      await start(session, taskId, last, (runId) => {
         startedRunId = runId;
       });
     } catch (error) {
-      const again = passes(error) || core.runAdmissionClosed;
+      const again = triedAgain(error);
       if (!again) report(taskId, error);
-      if (startedRunId !== undefined) await discardAdmission(startedRunId);
+      if (startedRunId !== undefined) failedStarts.set(startedRunId, error);
+      const kept = continuationsOf((await store.load(contextId))?.metadata ?? {}).get(taskId);
+      if (kept === undefined) return false;
+      // Named by what the session holds, not by the error: a run on the task may be going.
+      if (startedRunId !== undefined && lastRunOf(taskId, kept) === startedRunId) {
+        if (kept.state === 'canceled') {
+          stopCanceled(taskId, kept);
+          return false;
+        }
+        await settleStart(contextId, taskId, kept);
+        const after = continuationsOf((await store.load(contextId))?.metadata ?? {}).get(taskId);
+        return after?.state === 'starting' || after?.state === 'owed';
+      }
+      if (startedRunId !== undefined) failedStarts.delete(startedRunId);
       await amend(contextId, (current) => {
         const latest = continuationsOf(current.metadata).get(taskId);
         if (latest === undefined || latest.state === 'canceled') return undefined;
-        const back =
-          startedRunId === undefined ? current : withoutRun(current, taskId, latest, startedRunId);
         return again
-          ? oweTask(back, taskId, lastRunId)
-          : failTask(oweTask(back, taskId, lastRunId), taskId, lastRunId);
+          ? oweTask(current, taskId, lastRunId)
+          : failTask(oweTask(current, taskId, lastRunId), taskId, lastRunId);
       });
       announce(taskId);
       return again;
@@ -409,11 +489,12 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     return false;
   }
 
-  /** Removes the task record of a run whose start was refused after it was admitted. */
-  async function discardAdmission(runId: string): Promise<void> {
-    if (core.store.getRun(runId) !== undefined) return;
-    const record = await core.tasks.record(runId);
-    if (record !== undefined && record.settled === undefined) await core.tasks.remove(runId);
+  /** Stops the run of a canceled task that began while the task was being canceled. */
+  function stopCanceled(taskId: string, continuation: TaskContinuation): void {
+    if (continuation.runs.length === 0) return;
+    const runId = lastRunOf(taskId, continuation);
+    failedStarts.delete(runId);
+    peers.abortTask(runId, 'The task was canceled');
   }
 
   /** Starts the run that answers `last`, and records that it did. */
@@ -421,10 +502,10 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     session: AgentSession,
     taskId: string,
     last: TaskRecord,
-    neverLaunched: string | undefined,
     onNamed: (runId: string) => void,
   ): Promise<void> {
     const contextId = session.id;
+    const neverLaunched = neverBegan.get(taskId);
     const { agentName } = last;
     if (agentName === null || agentName === undefined) {
       throw new BureauError('The run names no agent to continue the task as.', 'NOT_FOUND');
@@ -443,7 +524,8 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       const current = await runtime.sessionStore?.load(contextId);
       const latest =
         current === undefined ? undefined : continuationsOf(current.metadata).get(taskId);
-      if (latest?.state === 'starting' && lastRunOf(taskId, latest) === runId) return;
+      const going = latest?.state === 'starting' || latest?.state === 'started';
+      if (going && lastRunOf(taskId, latest) === runId) return;
       throw new ContinuationNotYetError('The task changed while its next run was starting.');
     };
     const unplaced = unplacedOutcomesOf(session, taskId);
@@ -507,6 +589,7 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       },
       session,
     );
+    neverBegan.delete(taskId);
     let canceled = false;
     await amend(contextId, (current) => {
       canceled = false;
@@ -652,6 +735,7 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       if (a2aTask !== taskId) return;
       forget(contextId, taskId);
       currentRuns.delete(taskId);
+      neverBegan.delete(taskId);
       try {
         await amend(contextId, (current) => withoutContinuation(current, taskId));
       } catch (error) {
