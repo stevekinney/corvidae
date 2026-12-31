@@ -556,17 +556,19 @@ test.describe('personal worker enrollment, with no other Worker', () => {
       await page.getByTestId('agent-header').getByRole('link', { name: 'New chat' }).click();
       await expect(page).toHaveURL(new RegExp(`/chats/new\\?agent=${id}$`));
       await expect(page.locator('[data-chat-availability="unconfigured"]')).toHaveCount(0);
-      await page.getByRole('textbox', { name: /^Message/ }).fill('What are the terms?');
-      await page.getByRole('button', { name: 'Send message' }).click();
-      await expect(page.getByText(ANSWER)).toBeVisible();
+      const composer = page.getByRole('textbox');
+      const conversation = page.getByRole('region', { name: 'Chat conversation' });
+      await composer.fill('What are the terms?');
+      await composer.press('Enter');
+      await expect(page).toHaveURL(/\/chats\/(?!new(?:$|\?))[^/?]+$/);
+      chat = decodeURIComponent(new URL(page.url()).pathname.split('/').at(-1)!);
+      await expect(conversation).toContainText(ANSWER);
 
       // The chat it opened still takes a message, after a reload too.
-      await expect(page).not.toHaveURL(/\/chats\/new/);
-      chat = decodeURIComponent(new URL(page.url()).pathname.split('/').at(-1)!);
       await page.reload();
-      await expect(page.getByText(ANSWER)).toBeVisible();
+      await expect(conversation).toContainText(ANSWER);
       await expect(page.locator('[data-chat-composer-status="blocked"]')).toHaveCount(0);
-      await expect(page.getByRole('textbox', { name: /^Message/ })).toBeEditable();
+      await expect(composer).toBeEditable();
     } finally {
       if (chat !== undefined) await deleteChats([chat], E2E_PLUGIN_PAGES_URL);
       await removeAgent(request, id);
