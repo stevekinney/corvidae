@@ -408,10 +408,11 @@ test('a plain wheel over a row that overflows scrolls the page', async ({ page }
   await pointAtFirst(page);
   // Not zero in every engine: opening focuses the first action, and Chromium may spend the one
   // pixel its rounding leaves before a row's start on the room the list keeps for focus.
-  const opened = (await scrolled(page)).list;
+  const { list: opened } = await scrolled(page);
   await page.mouse.wheel(0, 120);
   await expect.poll(() => pageOffset(page)).toBeGreaterThan(0);
-  expect((await scrolled(page)).list).toBe(opened);
+  const { list } = await scrolled(page);
+  expect(list).toBe(opened);
 });
 
 // Content above the trigger grows or shrinks: nothing scrolls and nothing changes size.
@@ -478,7 +479,7 @@ const sidesOverFrames = (page: Page) =>
   page.evaluate(async (selector) => {
     const seen: string[] = [];
     for (let frame = 0; frame < 60; frame += 1) {
-      await new Promise((done) => requestAnimationFrame(done));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
       const side =
         document.querySelector<HTMLElement>(selector)!.dataset['cinderDirection'] ?? 'none';
       if (side !== seen.at(-1)) seen.push(side);
