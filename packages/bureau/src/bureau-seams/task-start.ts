@@ -5,6 +5,7 @@
  */
 import type { AgentDefinitions } from '../agent-catalog';
 import { type AgentFileDefinitionInput, AgentFileError } from '../agent-file';
+import { assertWorkingFolderForKey } from '../agent-working-folder';
 import {
   type AgentRun,
   type AgentSession,
@@ -290,6 +291,9 @@ export function createTaskStart<D extends AgentDefinitions>(
     // Taken before the await: the caller owns the definition.
     const tried = structuredClone(definition);
     const { hides } = tryOptions;
+    if (tryOptions.approvalChanges === 'stricter') {
+      await assertWorkingFolderForKey(tried, core.options.overlapsOwnFolder);
+    }
     const agent = files.ephemeral(
       agentName,
       tried,

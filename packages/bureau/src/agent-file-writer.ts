@@ -78,8 +78,9 @@ export interface WorkerChoiceWrite {
   readonly hides?: HiddenModel | undefined;
   /**
    * Anyone but a signed-in person made the write, such as an API key. They never choose a Worker,
-   * whoever paired it. `approvalChangesOf` says so and not `starterOf`, which counts every
-   * credential that is no API key as a person.
+   * whoever paired it, nor save an agent that works in one of the host's own folders.
+   * `approvalChangesOf` says so and not `starterOf`, which counts every credential that is no API
+   * key as a person.
    */
   readonly byKey?: boolean | undefined;
 }
@@ -871,7 +872,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       });
     },
 
-    addReference(id, name, content, { expectedHash, savedBy }) {
+    addReference(id, name, content, { expectedHash, savedBy, approvalChanges, hides }) {
       return exclusive(async () => {
         checkIdentifier(id);
         const path = referencePath(id, name);
@@ -916,7 +917,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         try {
           await checkWritable(id, next, before, {
             kept: payerOf(before),
-            worker: { held: before },
+            worker: workerWriteOf({ approvalChanges, hides }, before),
           });
         } catch (error) {
           await sibling.rollback();

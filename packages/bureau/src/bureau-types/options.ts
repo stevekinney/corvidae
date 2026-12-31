@@ -1,5 +1,6 @@
 import type { CodexFileAgentResolver } from '../agent-file-catalog';
 import type { WorkerFileAgents } from '../agent-file-worker';
+import type { OverlapsOwnFolder } from '../agent-working-folder';
 import type { AgentExecutionDriver } from '../weft-execution-driver';
 import type { WorkspaceMembershipOptions } from '../http/workspace-principal.ts';
 import type { AgentContributions } from '../agent-contributions';
@@ -562,6 +563,13 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
   agentSource?: AgentSource | readonly AgentSource[];
   /** Local hosts can resolve the Codex configuration in an agent file. */
   codexFileAgent?: CodexFileAgentResolver;
+  /**
+   * Says whether a Codex agent that works in `directory` works in a folder this host keeps its own
+   * files in: one that is it, contains it or lies inside it. Only a person may save or start such
+   * an agent; anybody else is refused, and the refusal names the folder. A rejection counts as
+   * yes. Left out, a key may have an agent work in any folder.
+   */
+  overlapsOwnFolder?: OverlapsOwnFolder;
   /**
    * COR-3670: the paired Workers an agent file may name in `worker`. Without it every such file is
    * `needs-setup`, as one that names a Worker nobody paired. Call `bureau.agents.refresh()` when an

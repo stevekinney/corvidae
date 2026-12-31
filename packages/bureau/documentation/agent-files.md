@@ -110,6 +110,10 @@ The frontmatter keys are:
 
   A person who approves a file change can allow file changes for the rest of the chat. That answer covers the same changes `commands-only` makes without asking, is offered only on a question about one of them, and is kept in memory, so a restarted host asks again. Where the host says [who answers approvals](../README.md#who-answers-approvals) with `approvalAuthority`, a run an API key began, or added words to, never uses it.
 
+  A person who approves a command can allow that command, in that folder, for the rest of the chat. The host keeps the answer in memory in the same way, and a run an API key began or added words to asks again.
+
+  A host can name folders of its own, where it keeps its agents, workflows and settings or loads code from. Codex asks about every change of a file in one of them, under both values and despite an earlier answer. Only a person can save, try or start an agent whose `codex.workingDirectory` is, contains or lies inside one (`BureauOptions.overlapsOwnFolder`). A file that already names one stays as it is, and a person can start its agent.
+
 A chat also has a permission mode (COR-1936): `always`, `on-changes` (the default), `allow-all` or `read-only`, set with `bureau.contexts.steer`'s `permissionMode`, stored with the chat's steering (so it survives a restart and is carried onto a branch), and read back by `bureau.contexts.get`. Only a signed-in person can loosen it, or an agent's approvals (see [who answers approvals](../README.md#who-answers-approvals)), and only their branch carries `allow-all`. It is read for each tool call, so a steer is in force from the next call after it is admitted. It holds for every tool of the chat's runs, whichever kind of agent holds it (COR-1947), because Bureau applies it to the toolbox each run calls through, so a code agent passes no option for it. A tool with a `approvals` setting, which is to say a file agent's listed tool or a tool of a toolbox built with `createToolApprovalHooks`, decides by these rules, the strongest first (`decideToolApproval`):
 
 1. A tool set to `blocked` is denied.
@@ -152,6 +156,7 @@ A key that was renamed is refused at its own path, never ignored, so a file cann
 - `unknown-approval-tool`: `approvals` names a tool that `tools` does not list; the message and `problem.issues[].path` (`approvals.<tool>`) name each. The definition is still readable, so an editor can fix it.
 - `missing-reference`: a document `references` names does not exist, cannot be read, or is not valid UTF-8; `problem.issues[].path` is `references.<index>` and the message names the path.
 - `reference-too-large`: a document is over 64 KiB, or the documents together are over 256 KiB.
+- `working-folder-not-allowed`: a write or a try only, by anybody but a signed-in person, and never the state of a listed file. `codex.workingDirectory` leads to one of the host's own folders; the message names the folder.
 - `skill-not-grantable`: a write only, and never the state of a listed file. `skills` grants a skill the deployment cannot grant; see [Skills](#skills).
 - `effort-not-supported`: a write only, and never the state of a listed file. `effort` names a tier the default `model` does not take unchanged; see [Effort](#effort).
 - `model-policy-denied`: a write only, and never the state of a listed file. `model` or an entry of `models` names a model the `modelPolicy` deployment or Bureau layer forbids; see [Model policy](#model-policy).
