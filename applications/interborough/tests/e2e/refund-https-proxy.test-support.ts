@@ -1,6 +1,13 @@
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { join } from 'node:path';
 
+/**
+ * Names the document that sent a request. The browser mints one for each document it loads, so two
+ * documents at one address never share it, and a change of address inside one document keeps it.
+ */
+const DOCUMENT_HEADER = 'x-refund-fixture-document';
+const DOCUMENT_PROPERTY = 'refundFixtureDocument';
+
 type DecisionCall = {
   readonly host: number;
   readonly name: string;
@@ -40,6 +47,8 @@ export async function startRefundProxy(directory: string) {
   const reads: DecisionCall[] = [];
   const failures: unknown[] = [];
   const cancellations: Error[] = [];
+  const departed: Error[] = [];
+  const contexts: BrowserContext[] = [];
   let phase = 'setup';
   let oldIdentity: string | undefined;
   let sequence = 0;
@@ -110,6 +119,7 @@ export async function startRefundProxy(directory: string) {
         }
         const headers = new Headers(request.headers);
         headers.delete('x-refund-fixture-host');
+        headers.delete(DOCUMENT_HEADER);
         headers.set('host', url.host);
         const target = new URL(url.pathname + url.search, targets[index]);
         const response = await fetch(target, {
@@ -184,6 +194,29 @@ export async function startRefundProxy(directory: string) {
     calls,
     reads,
     cancellations,
+    /** Reads dropped because their document was left or their page was closed. */
+    departed,
+    /** Has every document of the context name itself on its own `fetch` calls to this origin. */
+    async watch(context: BrowserContext) {
+      contexts.push(context);
+      await context.addInitScript(
+        ({ origin, header, property }) => {
+          const token = crypto.randomUUID();
+          const send = window.fetch;
+          Reflect.set(window, property, token);
+          Reflect.set(window, 'fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+            const request = new Request(input, init);
+            if (new URL(request.url).origin === origin) request.headers.set(header, token);
+            return send.call(window, request);
+          });
+        },
+        {
+          origin: `https://localhost:${proxy.port}`,
+          header: DOCUMENT_HEADER,
+          property: DOCUMENT_PROPERTY,
+        },
+      );
+    },
     /** Settles once the proxy has observed a client abort on an ingress request. */
     ingressAborted: ingressAbort.promise,
     allowOldIdentityContextCancellation(identity: string) {
