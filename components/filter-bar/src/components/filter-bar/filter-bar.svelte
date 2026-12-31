@@ -660,7 +660,7 @@
 <!-- The narrow menu includes all facets, unmatched filters and search. The other menu defaults to
      an icon button to save room. -->
 {#snippet filterMenu(menuFacets: readonly FacetDefinition[], whole: boolean)}
-  <Popover bind:open={() => menuOpen, setMenuOpen} label="Filter" placement="bottom-start">
+  <Popover lazy bind:open={() => menuOpen, setMenuOpen} label="Filter" placement="bottom-start">
     {#snippet trigger()}
       {const visibleMenuLabel = $derived(menuLabel?.trim() ? menuLabel : undefined)}
       {#if whole || visibleMenuLabel !== undefined}
@@ -856,7 +856,7 @@
 {/snippet}
 
 {#snippet searchButton()}
-  <Popover bind:open={searchOpen} label={searchAriaLabel} placement="bottom-end">
+  <Popover lazy bind:open={searchOpen} label={searchAriaLabel} placement="bottom-end">
     {#snippet trigger()}
       <Button
         type="button"

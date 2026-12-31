@@ -44,7 +44,9 @@ The trigger receives:
 
 - `aria-expanded` continuously, mirroring `open`. Screen readers can announce expanded/collapsed state even before the user opens the popover once.
 - `aria-haspopup` continuously, with a role-mapped value: `'dialog'` (default), `'listbox'`, or absent for `'group'`.
-- `aria-controls={panelId}` only while `open=true`. The attribute would otherwise reference a panel that is not in the DOM. Pre-existing values are captured and restored when the component unmounts.
+- `aria-controls={panelId}` only while `open=true`. The attribute would otherwise reference a `lazy` panel that is not in the DOM. Pre-existing values are captured and restored when the component unmounts.
+
+Before the page hydrates, a served panel's button (the one that spreads the `trigger` argument) carries `popovertarget` and none of these: the browser reports the popover's state itself. Tab goes from the button into the open panel, Escape and a press outside close it, and no focus is moved into it. A panel open at hydration keeps its focus.
 
 ## Outside interaction
 
@@ -81,7 +83,7 @@ CSS Anchor Positioning is the future-stable replacement for the JS-driven `@floa
 
 ## Bottom sheet below `sheetBelow`
 
-Below the `sheetBelow` viewport width (`640px` by default; `false` turns it off) Popover opens as a bottom sheet. The form is chosen when the popover opens and kept for that session.
+Below the `sheetBelow` viewport width (`640px` by default; `false` turns it off) Popover opens as a bottom sheet. The form is chosen when the popover opens and kept for that session. A served panel (a `trigger` without `lazy`) always takes the docked form below, whatever its `focusManagement`; the `Drawer` form is for a `lazy` popover or one without a `trigger`.
 
 - With `focusManagement: 'panel'` the content renders inside a modal `Drawer` at its bottom placement. The Drawer is the dialog: it is named by `label` (or `ariaLabelledby`), traps focus, closes on Escape, its close button, or a backdrop click, and returns focus to the trigger. The content keeps the panel id, so the trigger's `aria-controls` still names it, and drops a second `dialog` role.
 - With `focusManagement: 'preserve'` (Combobox's listbox) a modal sheet would make the trigger inert, so the panel itself docks to the bottom edge with the bottom Drawer's geometry. Focus, Escape, outside dismissal, and every ARIA attribute are exactly as when anchored.

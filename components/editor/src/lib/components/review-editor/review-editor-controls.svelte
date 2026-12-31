@@ -266,7 +266,7 @@
   <div class="controls-trailing">
     {#if activeView === 'diff'}
       <div class="controls-diff-mode-overflow">
-        <Popover label="Diff view options" placement="bottom-end" focusManagement="panel">
+        <Popover lazy label="Diff view options" placement="bottom-end" focusManagement="panel">
           {#snippet trigger()}
             <Button variant="ghost" size="sm" aria-label="Diff view options" iconOnly>
               <MoreHorizontal class="cinder-icon-sm" />
