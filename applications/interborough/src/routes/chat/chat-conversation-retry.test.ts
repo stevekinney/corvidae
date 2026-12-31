@@ -161,7 +161,7 @@ describe('the Retry button while the Bureau is asked', () => {
     observer.disconnect();
     expect(lost).toEqual([]);
     expect(retry.isConnected).toBe(true);
-    expect(document.activeElement).toBe(retry);
+    expect(document.activeElement === retry).toBe(true);
   });
 
   test.each(TURNS)('has the retry icon and is held while offline, %s', async (_label, rows) => {
@@ -187,7 +187,7 @@ describe('a retry the page watches', () => {
       await fireEvent.click(await view.findByRole('button', { name: 'Retry' }));
       served.answer.resolve();
       await waitUntil(() => served.runs.length === 2, { message: 'the retry to start' });
-      await waitFor(() => expect(view.queryByRole('button', { name: 'Retry' })).toBeNull());
+      await waitFor(() => expect(view.queryAllByRole('button', { name: 'Retry' }).length).toBe(0));
       expect(document.body.textContent).not.toContain('Failed again');
 
       served.fail.resolve();

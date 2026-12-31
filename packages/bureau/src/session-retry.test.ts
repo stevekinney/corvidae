@@ -433,7 +433,8 @@ describe('the lease on the thread', () => {
     expect(held === undefined).toBe(false);
 
     // Neither answer waits: the lease is not given up until both have come.
-    expect((await retry(bureau, run.contextId, run.id)).runId).toBe(runId);
+    const repeated = await retry(bureau, run.contextId, run.id);
+    expect(repeated.runId).toBe(runId);
     expect(await retry(bureau, run.contextId, run.id, 'other').catch(reasonOf)).toBe(
       'not-latest-turn',
     );
