@@ -47,6 +47,25 @@ export interface FakeAppServerOptions {
 
 type Message = Record<string, unknown>;
 
+/** What `approve-files` asks about: a changed file, a long move, and a move that changes no line. */
+const SEVERAL_CHANGES: readonly Message[] = [
+  {
+    path: 'notes.txt',
+    kind: { type: 'update', move_path: null },
+    diff: '@@ -1 +1 @@\n-old\n+new',
+  },
+  {
+    // Names without a place to break a line.
+    path: 'packages/documentation/introduction_to_the_whole_application.md',
+    kind: {
+      type: 'update',
+      move_path: 'archive/documentation/introduction_to_the_whole_application.md',
+    },
+    diff: '@@ -1 +1 @@\n-one\n+two',
+  },
+  { path: 'draft.md', kind: { type: 'update', move_path: 'final.md' }, diff: '' },
+];
+
 interface ActiveTurn {
   readonly threadId: string;
   readonly turnId: string;
@@ -58,8 +77,8 @@ interface ActiveTurn {
  * A scripted stand-in for `codex app-server`. The first text of a `turn/start` picks what the turn
  * does: `batched` holds the response until the next `fake/emit` and sends it in that reply's write,
  * `hold` runs until it is steered or interrupted, `early` sends an event before the response,
- * `approve-command` and `approve-file` ask the client for an approval and report the decision as
- * the agent message, and anything else completes at once with the message "ready". The `fake/`
+ * `approve-command`, `approve-file` and `approve-files` ask the client for an approval and report the
+ * decision as the agent message, and anything else completes at once with the message "ready". The `fake/`
  * methods report the environment and arguments, write to standard error, end the process, or never
  * answer.
  */
@@ -458,8 +477,12 @@ export class FakeAppServer {
         'command-answer',
         failed ? 'The command failed.' : 'The command finished.',
       );
-    } else if (text === 'approve-command' || text === 'approve-file') {
-      const decision = await this.#askApproval(turn, text === 'approve-command');
+    } else if (text === 'approve-command' || text === 'approve-file' || text === 'approve-files') {
+      const decision = await this.#askApproval(
+        turn,
+        text === 'approve-command',
+        text === 'approve-files' ? SEVERAL_CHANGES : undefined,
+      );
       if (text === 'approve-command') {
         const outcome: unknown =
           typeof decision === 'object' && decision !== null
@@ -492,7 +515,17 @@ export class FakeAppServer {
     this.#complete(turn, 'completed');
   }
 
-  #askApproval(turn: ActiveTurn, command: boolean): Promise<unknown> {
+  #askApproval(
+    turn: ActiveTurn,
+    command: boolean,
+    changes: readonly Message[] = [
+      {
+        path: 'notes.txt',
+        kind: { type: 'update', move_path: null },
+        diff: '@@ -1 +1 @@\n-old\n+new',
+      },
+    ],
+  ): Promise<unknown> {
     const requestId = this.#nextServerRequest++;
     return new Promise((resolve) => {
       this.#answers.set(requestId, (response) => {
@@ -510,30 +543,25 @@ export class FakeAppServer {
         startedAtMs: 0,
       };
       if (!command) {
-        this.#notify('item/started', {
-          ...common,
-          item: {
-            id: common.itemId,
-            type: 'fileChange',
-            changes: [
-              {
-                path: 'notes.txt',
-                kind: { type: 'update', move_path: null },
-                diff: '@@ -1 +1 @@\n-old\n+draft',
-              },
-            ],
-            status: 'inProgress',
-          },
-        });
+        // Codex sends updates while the model writes the patch, and then the item itself.
         this.#notify('item/fileChange/patchUpdated', {
           ...common,
           changes: [
             {
               path: 'notes.txt',
               kind: { type: 'update', move_path: null },
-              diff: '@@ -1 +1 @@\n-old\n+new',
+              diff: '@@ -1 +1 @@\n-old\n+draft',
             },
           ],
+        });
+        this.#notify('item/started', {
+          ...common,
+          item: {
+            id: common.itemId,
+            type: 'fileChange',
+            changes,
+            status: 'inProgress',
+          },
         });
       }
       const request = command

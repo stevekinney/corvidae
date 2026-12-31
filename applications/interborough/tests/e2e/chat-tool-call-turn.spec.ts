@@ -591,6 +591,49 @@ async function expectStoppedNoticeLayout(
   }
 }
 
+for (const [width, textSize] of [
+  [320, '100%'],
+  [1280, '200%'],
+] as const) {
+  test(`keeps several files and a long move inside the approval at ${width} pixels, ${textSize} text`, async ({
+    page,
+    request,
+  }) => {
+    const prepared = await request.get(`${E2E_BARRIER_URL}/codex-chat/origin`);
+    const { origin } = (await prepared.json()) as { origin: string };
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto(`${origin}/chats/new?agent=codex-chat-proof`);
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = size;
+    }, textSize);
+    const composer = page.getByRole('textbox').last();
+    await composer.fill('approve-files');
+    await composer.press('Enter');
+
+    const approval = page.getByRole('alert').filter({ hasText: 'Change 3 files?' });
+    const approve = approval.getByRole('button', { name: 'Approve', exact: true });
+    await expect(approve).toBeVisible();
+    await expect(approval.getByText('moves to')).toHaveCount(2);
+    const card = await readBoxes(page, { approval, approve });
+    expect(card.approve.x).toBeGreaterThanOrEqual(card.approval.x);
+    expect(card.approve.x + card.approve.width).toBeLessThanOrEqual(
+      card.approval.x + card.approval.width,
+    );
+    // The lines of a patch scroll in their own box; everything else ends inside the card.
+    const outside = await approval.evaluate((element) => {
+      const edge = element.getBoundingClientRect().right + 0.5;
+      return [...element.querySelectorAll('*')]
+        .filter((child) => child.closest('.cinder-source-diff-viewer__lines') === null)
+        .filter((child) => child.getBoundingClientRect().right > edge)
+        .map((child) => `${child.tagName} ${child.textContent?.trim().slice(0, 40)}`);
+    });
+    expect(outside).toEqual([]);
+    expect(await approval.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+    await approval.getByRole('button', { name: 'Deny', exact: true }).click();
+    await expect(approval).toBeHidden();
+  });
+}
+
 for (const width of [375, 1280]) {
   test(`uses a direct Codex agent in Chat at ${width} pixels`, async ({ page, request }) => {
     const prepared = await request.get(`${E2E_BARRIER_URL}/codex-chat/origin`);
