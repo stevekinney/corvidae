@@ -140,6 +140,9 @@ async function endedOn(host: Pick<Served, 'bureau' | 'rpc'>, id: string): Promis
     async () => {
       await host.bureau.maintain();
       task = await readTask(host, id);
+      // Another host reads the answer of a task that went on from the history of its last run, which
+      // is written after the run's end is recorded, so it may read the end first.
+      if (task.status.state === COMPLETED) return textOf(task) !== undefined;
       return task.status.state !== WORKING;
     },
     { message: 'the task to end' },
