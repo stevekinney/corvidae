@@ -5,7 +5,7 @@
  * Bureau asks for a file's standing while it reads files, which can't wait, so the `active` pairings
  * are held here and read again whenever something may have changed: a session or an access at this
  * host, a renewal of the process lease (another host over the same storage says nothing), each
- * request that decides what its caller may see, and each start. A reading that differs has every agent file judged
+ * request that decides what its caller may see, and each start once a file names a Worker. A reading that differs has every agent file judged
  * again. None of it changes a file.
  *
  * This decides what is shown and saved. Whether a run may spend is decided again at each of its
@@ -77,6 +77,8 @@ export function createHostWorkerAgents(options: HostWorkerAgentsOptions) {
   let asked = 0;
   let applied = 0;
   let stopped = false;
+  /** Whether Bureau has asked about a Worker, which it does for each file that names one. */
+  let named = false;
   let judging: Promise<void> = Promise.resolve();
 
   /** Reads the pairings, unless a reading that began later has already answered. */
@@ -124,6 +126,7 @@ export function createHostWorkerAgents(options: HostWorkerAgentsOptions) {
   const workerFileAgents: WorkerFileAgents = {
     revision: () => revision,
     standing(choice: Choice) {
+      named = true;
       // Nothing is known yet, which is not a removal.
       if (held === undefined) return undefined;
       const pairing = held.get(choice.installationId);
@@ -161,9 +164,15 @@ export function createHostWorkerAgents(options: HostWorkerAgentsOptions) {
       const [rest] = await Promise.all([options.hiddenModels(principal), refresh()]);
       return withheldFrom(ownerOfPrincipal(principal), rest);
     },
-    /** The same for whoever a run belongs to. Every start asks this, before anything is stored. */
+    /**
+     * The same for whoever a run belongs to. Every start asks this, before anything is stored, so
+     * it waits for a reading only where an agent file names a Worker.
+     */
     hiddenModelsOfOwner: async (owner: string): Promise<HidesModel | undefined> => {
-      const [rest] = await Promise.all([options.hiddenModelsOfOwner(owner), refresh()]);
+      const [rest] = await Promise.all([
+        options.hiddenModelsOfOwner(owner),
+        named ? refresh() : undefined,
+      ]);
       return withheldFrom(owner, rest);
     },
     operations: [
