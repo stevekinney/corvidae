@@ -19,7 +19,7 @@ export type RunKind = 'chat run' | 'A2A task' | 'schedule fire';
  * The writes a run makes from its question on, in their order. `next model call` is no write: it is
  * the call an agent that goes on after the question makes, once the step is saved.
  */
-export type StopPoint =
+type StopPoint =
   'approval' | 'step' | 'next model call' | 'workflow end' | 'settlement' | 'session end';
 
 /** Where a host stops. */
@@ -179,12 +179,10 @@ export async function requestCharge(host: Host, kind: RunKind): Promise<void> {
 
 // The host that is killed: it ends itself inside the write, so nothing after it runs.
 if (import.meta.main) {
-  const at = JSON.parse(process.argv[2] ?? '') as Stop;
-  const environment = Object.fromEntries(
-    Object.entries(process.env).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined,
-    ),
-  );
+  const { at, environment } = JSON.parse(process.argv[2] ?? '') as {
+    at: Stop;
+    environment: Record<string, string>;
+  };
   const host = await startApprovalHost({
     environment,
     name: 'first',

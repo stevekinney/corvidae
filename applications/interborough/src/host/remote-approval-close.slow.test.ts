@@ -127,13 +127,9 @@ async function killAt(stop: Stop, environment: Record<string, string>): Promise<
     [
       process.execPath,
       join(import.meta.dir, 'approval-close.test-support.ts'),
-      JSON.stringify(stop),
+      JSON.stringify({ at: stop, environment }),
     ],
-    {
-      env: { PATH: process.env['PATH'] ?? '', HOME: tmpdir(), ...environment },
-      stdout: 'ignore',
-      stderr: 'pipe',
-    },
+    { stdout: 'ignore', stderr: 'pipe' },
   );
   const [reported] = await Promise.all([new Response(child.stderr).text(), child.exited]);
   expect(child.signalCode ?? reported).toBe('SIGKILL');
