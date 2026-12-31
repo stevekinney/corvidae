@@ -386,8 +386,15 @@
       if (editor !== undefined || catalogData === undefined) return;
       // A saved agent remains editable enough to try its current definition when every provider
       // is disconnected. `AgentTryDrawer` replaces its composer with the shared connection row;
-      // only a fresh form needs a selectable model to be constructed.
-      if (!offerCodex && !hasAvailableModel(catalogData) && agentId === undefined) return;
+      // only a fresh form needs a selectable model to be constructed, or a copy of an agent that
+      // brings none of its own.
+      if (
+        !offerCodex &&
+        !hasAvailableModel(catalogData) &&
+        agentId === undefined &&
+        !bringsWorker(sourceData)
+      )
+        return;
       if (agentId === undefined && copiedFrom !== null) {
         const seed = sourceData === undefined ? null : copySeedOf(sourceData);
         if (seed !== null && sourceData !== undefined) {
@@ -408,6 +415,18 @@
       }
     });
   });
+
+  /**
+   * Whether a copy of `agent` runs on a Worker this person paired, so it needs no provider here
+   * (COR-3670). To everybody else that Worker isn't paired, and a copy can't choose it.
+   */
+  function bringsWorker(agent: AgentDetail | undefined): boolean {
+    return (
+      agent?.definition?.worker !== undefined &&
+      agent.definition.worker !== null &&
+      agentSetupNeeded(agent)?.kind !== 'pair'
+    );
+  }
 
   /** Whether the form can show the agent: a ready one, or one that waits for anything but Codex. */
   function isEditable(agent: AgentDetail): boolean {
@@ -883,7 +902,9 @@
       agentId === undefined &&
       editor?.codex !== true &&
       catalog.data !== undefined &&
-      !hasAvailableModel(catalog.data),
+      !hasAvailableModel(catalog.data) &&
+      // A copy says so only once its source is read, which may bring a Worker.
+      (copiedFrom === null || (source.data !== undefined && !bringsWorker(source.data))),
   );
   const loading = $derived(
     !loadFailed && !copyFailed && !noProvider && editor === undefined && invalidAgent === undefined,
@@ -1089,8 +1110,8 @@
                   {#each codeParts(issue.message) as part, index (index)}{#if part.code}<code
                         >{part.text}</code
                       >{:else}{part.text}{/if}{/each}
-                {/if}
-                {#if issue.path !== ''}<code>{issue.path}</code>{/if}
+                  {#if issue.path !== ''}(<code>{issue.path}</code>){/if}
+                {:else if issue.path !== ''}<code>{issue.path}</code>{/if}
               </li>
             {/each}
           </ul>

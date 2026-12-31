@@ -76,6 +76,8 @@ let onePerson: boolean;
 let standing: 'worker-not-paired' | 'worker-choice-not-offered' | undefined;
 /** Whether a model provider has a key on this host, which an agent on a Worker doesn't need. */
 let connected: boolean;
+/** What the editor reads of this host's own models: them, none it can call, or an error. */
+let catalogIs: 'read' | 'empty' | 'failing';
 const cleanups: (() => unknown)[] = [];
 
 beforeEach(async () => {
@@ -83,6 +85,7 @@ beforeEach(async () => {
   asked = [];
   onePerson = true;
   connected = false;
+  catalogIs = 'read';
   standing = undefined;
   let revision = 1;
   const workers: BureauOptions['workerFileAgents'] = {
@@ -189,13 +192,22 @@ beforeEach(async () => {
         models: [],
       });
     if (!pathname.endsWith('/jsonrpc')) return new Response('Not found', { status: 404 });
-    return handler(
+    const readsCatalog = String(init?.body).includes('"bureau.agents.catalog"');
+    if (readsCatalog && catalogIs === 'failing') return new Response('Down', { status: 503 });
+    const response = await handler(
       new Request('http://localhost/jsonrpc', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: init?.body ?? null,
       }),
     );
+    if (!readsCatalog || catalogIs === 'read') return response;
+    const answer = (await response.json()) as { result: { models: object[] } };
+    answer.result.models = answer.result.models.map((model) => ({
+      ...model,
+      availability: 'unavailable',
+    }));
+    return Response.json(answer);
   });
   cleanups.push(
     () => rm(directory, { recursive: true, force: true }),
@@ -323,6 +335,59 @@ describe('the editor', () => {
     expect({ model: definition?.model, worker: definition?.worker }).toEqual(
       choices.at(-1) === 'Claude Opus 5' ? { model: ORDINARY, worker: undefined } : ON_WORKER,
     );
+  });
+});
+
+describe('a copy where no provider is connected and none of its models can be called', () => {
+  const copied = (from: string) => {
+    landAt(`/agents/new?from=${from}`);
+    return render(EditorPage, { props: {} } as never);
+  };
+  const saves = async (view: ReturnType<typeof copied>) => {
+    await fireEvent.click(await view.findByRole('button', { name: edit.createAction }));
+    await waitFor(() => expect(router.pathname).toBe('/agents/helper-copy'));
+    const { definition } = await saved('helper-copy');
+    expect({ model: definition?.model, worker: definition?.worker }).toEqual(ON_WORKER);
+  };
+  beforeEach(() => {
+    catalogIs = 'empty';
+  });
+
+  test('is made and saved of an agent on a Worker', async () => {
+    await byHand();
+    const view = copied('helper');
+    await saves(view);
+    expect(view.queryByText(edit.noProvider.title) === null).toBe(true);
+  });
+
+  test('is made and saved once a catalog that failed is read again', async () => {
+    await byHand();
+    catalogIs = 'failing';
+    const view = copied('helper');
+    const again = await view.findByRole('button', { name: /try again|retry|reload/i });
+    expect(view.queryByText(edit.noProvider.title) === null).toBe(true);
+    catalogIs = 'empty';
+    await fireEvent.click(again);
+    await saves(view);
+  });
+
+  test('says to connect one for an ordinary agent, and for a Worker this person didn’t pair', async () => {
+    await writeFile(
+      join(directory, 'plain.md'),
+      `---\nname: Plain\nmodel: ${ORDINARY}\n---\nWork.\n`,
+    );
+    standing = 'worker-not-paired';
+    await byHand();
+    const plain = copied('plain');
+    await plain.findByText(edit.noProvider.title);
+    cleanup();
+
+    const other = copied('helper');
+    await other.findByText(edit.noProvider.title);
+    cleanup();
+
+    landAt('/agents/new');
+    await render(EditorPage, { props: {} } as never).findByText(edit.noProvider.title);
   });
 });
 
@@ -701,7 +766,7 @@ describe('an agent that waits', () => {
     await view.findByTestId('agent-problem');
     const issues = view.container.querySelector('.weft-agent-editor__issues')!;
     expect(issues.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe(
-      "A Worker can't set an effort for now. Remove effort. effort",
+      "A Worker can't set an effort for now. Remove effort. (effort)",
     );
   });
 

@@ -35,8 +35,8 @@ export const AGENT_SETUP_COPY = {
     /** Names the documents whose text stands under the notice. */
     read: (paths: readonly string[]): string =>
       paths.length === 1
-        ? `Its document ${paths.join('')} has changed. Read it below before you save.`
-        : `Its documents ${nameList(paths)} have changed. Read them below before you save.`,
+        ? `The document ${paths.join('')} has changed. Read it below before you save.`
+        : `The documents ${nameList(paths)} have changed. Read them below before you save.`,
     label: 'Changed documents',
     textOf: (path: string): string => `Text of ${path}`,
     unreadable: 'You can’t read this document here.',
