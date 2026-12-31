@@ -43,6 +43,9 @@
       : undefined,
   );
 
+  /** A named choice's native input. */
+  let choiceInput = $state<HTMLInputElement | null>(null);
+
   const registerSegment: Attachment<HTMLElement> = (node) => {
     // Attachments run inside a tracked effect. Wrap the call to register() in
     // `untrack` so the controller's mutation of its internal state does not
@@ -53,6 +56,9 @@
     return untrack(() =>
       context.register({
         node,
+        get input() {
+          return choiceInput;
+        },
         get value() {
           return buttonValue;
         },
@@ -84,11 +90,10 @@
   );
 
   const multiple = $derived(context.selectionMode === 'multiple');
-  // A chosen option that is disabled still submits with no script, so its input stays enabled. A
-  // disabled control submits nothing.
-  const lockedChoice = $derived(effectiveDisabled && isSelected);
-  // A checkbox of a multiple choice is inert then. A radio is not: it is its group's one tab stop.
-  const heldInert = $derived(lockedChoice && multiple);
+  // A chosen option that is disabled still submits; a disabled control submits nothing. A radio
+  // stays enabled for that, since it is its group's one tab stop and a click on it changes nothing.
+  // A checkbox a click would change, so it is disabled and a hidden input submits for it.
+  const lockedChoice = $derived(disabled && !context.controlDisabled && isSelected);
   /** A tab is a link to its panel, so a page with no script reaches it. */
   const tabHref = $derived(
     controls !== undefined && !effectiveDisabled ? `#${controls}` : undefined,
@@ -119,15 +124,38 @@
     context.toggle(buttonValue);
   }
 
-  /** A named choice is a `<label>` over a native input, which a page with no script can change. */
-  function handleChoiceClick(event: MouseEvent): void {
-    // Which also stops the label forwarding its click to its input.
-    event.preventDefault();
-    context.toggle(buttonValue);
+  // A named choice is a native radio or checkbox in its `<label>`, before the script and after it.
+  // The attributes that say something about the control, or act on its focus, go to that input; the
+  // rest stay on the label, which is the option a page styles.
+  const goesToInput = (attribute: string): boolean =>
+    attribute.startsWith('aria-') ||
+    ['autofocus', 'onblur', 'onfocus', 'title'].includes(attribute);
+  const inputAttributes = $derived(
+    Object.fromEntries(Object.entries(elementAttributes).filter(([key]) => goesToInput(key))),
+  );
+  const labelAttributes = $derived(
+    Object.fromEntries(Object.entries(elementAttributes).filter(([key]) => !goesToInput(key))),
+  );
+
+  /** A native input changed: the choice follows, unless the state already says the same. */
+  function handleChoiceChange(event: Event & { currentTarget: HTMLInputElement }): void {
+    if (event.currentTarget.checked !== isSelected) context.toggle(buttonValue);
   }
 
-  // A button answers Enter and Space itself. A link answers only Enter, and only with an `href`,
-  // and a label answers neither.
+  /** A click on the chosen radio changes nothing in the browser, but may clear the choice. */
+  function handleChoiceClick(): void {
+    if (!multiple && isSelected) context.toggle(buttonValue);
+  }
+
+  /** Enter chooses, as it does on a button, and never submits the form around the control. */
+  function handleChoiceKeydown(event: KeyboardEvent & { currentTarget: HTMLElement }): void {
+    (elementAttributes.onkeydown as ((event: KeyboardEvent) => void) | undefined)?.(event);
+    if (event.defaultPrevented || event.key !== 'Enter') return;
+    event.preventDefault();
+    choiceInput?.click();
+  }
+
+  // A link answers only Enter, and only with an `href`.
   let spacePressed = false;
 
   function handleKeydown(event: KeyboardEvent & { currentTarget: HTMLElement }): void {
@@ -136,7 +164,7 @@
     if (event.key === ' ') {
       event.preventDefault();
       spacePressed = true;
-    } else if (event.key === 'Enter' && (role !== 'tab' || tabHref === undefined)) {
+    } else if (event.key === 'Enter' && tabHref === undefined) {
       event.preventDefault();
       event.currentTarget.click();
     }
@@ -161,7 +189,7 @@
 {#snippet content()}
   {#if context.stacked && role === 'radio'}
     <!-- A stacked option is a radio row: the radio Radio draws, on a span because the option itself
-       is the button. It is decoration; the option's aria-checked carries the state. -->
+       is the button. It is decoration; the control under it carries the state. -->
     <span class="cinder-radio-row__control" aria-hidden="true">
       <span class="cinder-radio" data-cinder-checked={isSelected ? '' : undefined}></span>
       <span class="cinder-radio-row__indicator"></span>
@@ -235,38 +263,39 @@
     {@render content()}
   </a>
 {:else if context.choiceName !== undefined}
-  <!-- Until mount the native input is the control. After it the label takes the role and states,
-       and the input is inert. Its selected looks are drawn from the input until then. -->
-  <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role, a11y_no_noninteractive_tabindex (the mounted label is the control, with the role and tab stop its button had) -->
+  <!-- The native input is the control, with its role, state and focus. It lies over the whole label
+       unseen; the label draws the option, from the input until mount and from its own attributes
+       after it. -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions (the key comes from the input inside) -->
   <label
-    {...elementAttributes}
-    role={context.mounted ? (multiple ? 'button' : 'radio') : undefined}
+    {...labelAttributes}
     data-cinder-segment-value={buttonValue}
-    aria-checked={context.mounted && !multiple ? isSelected : undefined}
-    aria-pressed={context.mounted && multiple ? isSelected : undefined}
     aria-disabled={effectiveDisabled ? 'true' : undefined}
-    title={reason ?? elementAttributes.title}
-    tabindex={context.mounted ? (isFocusable ? 0 : -1) : undefined}
     class={classNames('cinder-segmented-control-option', customClassName)}
     data-cinder-unhydrated={context.mounted ? undefined : ''}
     data-cinder-selected={context.mounted && isSelected ? '' : undefined}
     data-cinder-pressed={context.mounted && multiple && isSelected ? '' : undefined}
-    onclick={handleChoiceClick}
-    onkeydown={handleKeydown}
-    onkeyup={handleKeyup}
+    onkeydown={handleChoiceKeydown}
     {@attach registerSegment}
   >
     <input
+      {...inputAttributes}
+      bind:this={choiceInput}
       type={multiple ? 'checkbox' : 'radio'}
-      class="cinder-segmented-control-native cinder-sr-only"
-      name={context.mounted ? undefined : context.choiceName}
+      class="cinder-segmented-control-native"
+      name={context.choiceName}
       value={buttonValue}
       checked={isSelected}
-      disabled={context.controlDisabled || (effectiveDisabled && !lockedChoice)}
-      inert={context.mounted || heldInert}
-      aria-hidden={context.mounted ? 'true' : undefined}
-      tabindex={context.mounted || heldInert ? -1 : undefined}
+      defaultChecked={context.isInitiallySelected(buttonValue)}
+      disabled={effectiveDisabled && !(lockedChoice && !multiple)}
+      aria-disabled={effectiveDisabled ? 'true' : undefined}
+      title={reason ?? elementAttributes.title}
+      onclick={handleChoiceClick}
+      onchange={handleChoiceChange}
     />
+    {#if lockedChoice && multiple}
+      <input type="hidden" name={context.choiceName} value={buttonValue} />
+    {/if}
     {@render content()}
   </label>
 {:else}
