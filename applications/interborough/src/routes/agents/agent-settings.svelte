@@ -429,7 +429,7 @@
     }) =>
       // A code agent's save is a version of its overrides; an agent file's is a write to the file.
       overrides === undefined
-        ? updateAgent(id, input.expectedHash, input.definition, { documentsRead: documents?.read })
+        ? updateAgent(id, input.expectedHash, input.definition, documents?.shown)
         : overrides.write(input.expectedHash, input.definition, input.filled),
     onMutate: () => {
       problem = null;

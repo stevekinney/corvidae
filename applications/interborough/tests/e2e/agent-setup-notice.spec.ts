@@ -73,3 +73,98 @@ test('the notice keeps its distance from what follows it on every tab', async ({
     await removeAgent(request, ID);
   }
 });
+
+const READER = 'reads-changed-text';
+const readerWith = (instructions: string) => `---
+name: Contract reader
+description: Reads contracts and lists their terms.
+model: anthropic/claude-opus-5
+---
+${instructions}
+`;
+const BEFORE = readerWith('List the terms of the contract.\nName the clause each term is from.');
+/** What a file changed outside Interborough holds: one line, one that wraps, and many. */
+const CHANGES = {
+  'a short change': readerWith(
+    'List the terms and the dates of the contract.\nName the clause each term is from.',
+  ),
+  'a long line changed': readerWith(
+    `List the terms of the contract.\nName the clause each term is from, and ${'compare it with the clause of the contract before it, '.repeat(8)}then stop.\nhttps://contracts.example/${'archive-of-signed-agreements/'.repeat(8)}`,
+  ),
+  'many lines changed': readerWith(
+    Array.from({ length: 40 }, (_, line) => `Read part ${line + 1} and list its terms.`).join('\n'),
+  ),
+  'nobody saved it': null,
+} as const;
+
+/**
+ * COR-3736 — the text of a file changed outside Interborough, on the Settings tab. This host has one
+ * person, for whom there is nothing to read, so the change is put into the host's own answer.
+ */
+test('the changed text of an agent’s file is read whole on its Settings tab', async ({
+  page,
+  request,
+}) => {
+  const directory = await agentDirectory(request);
+  await writeAgentFileAtomically(join(directory, `${READER}.md`), BEFORE);
+  let textChange: object | null = null;
+  await page.route('**/jsonrpc', async (route) => {
+    const call = route.request().postDataJSON() as { method?: string; params?: { id?: string } };
+    if (call.method !== 'bureau.agents.definitions.get' || call.params?.id !== READER) {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    const body = (await response.json()) as { result?: Record<string, unknown> };
+    if (body.result !== undefined) body.result['textChange'] = textChange;
+    await route.fulfill({ response, json: body });
+  });
+  try {
+    await expect
+      .poll(async () => {
+        const agent = await readAgent(request, READER).catch(() => undefined);
+        return agent?.id;
+      })
+      .toBe(READER);
+    for (const [state, after] of Object.entries(CHANGES)) {
+      textChange =
+        after === null
+          ? { text: BEFORE, lastSaved: null }
+          : {
+              text: after,
+              lastSaved: { revision: 3, savedAt: '2026-11-02T16:00:00.000Z', text: BEFORE },
+            };
+      for (const width of [320, 390, 1280]) {
+        await resizeAndSettle(page, { width, height: 900 });
+        await page.goto(agentTabPath(READER, 'settings'));
+        const { file } = AGENT_SETUP_COPY;
+        const words = after === null ? file.neverSaved : file.changedSince(3);
+        await expect(page.getByTestId('agent-setup')).toContainText(words);
+        const text =
+          after === null
+            ? page.getByRole('region', { name: file.text })
+            : page.getByRole('group', { name: file.lines });
+        await expect(text).toBeVisible();
+        await expect(page.getByTestId('agent-tab-loading')).toHaveCount(0);
+        await captureForDesignReview(page, {
+          route: agentTabPath(READER, 'settings'),
+          state,
+          source: SOURCE,
+        });
+        // It is scrolled from the keyboard to its last line, and nothing of it is off to the side.
+        await text.focus();
+        await page.keyboard.press('End');
+        await expect
+          .poll(() =>
+            text.evaluate((element) => ({
+              below: element.scrollHeight - element.clientHeight - element.scrollTop > 1,
+              beside: element.scrollWidth > element.clientWidth,
+            })),
+          )
+          .toEqual({ below: false, beside: false });
+      }
+    }
+  } finally {
+    await removeAgent(request, READER);
+  }
+});

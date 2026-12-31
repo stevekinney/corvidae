@@ -52,6 +52,24 @@ export const AGENT_SETUP_COPY = {
     textOf: (path: string): string => `Text of ${path}`,
     unreadable: 'You can’t read this document here.',
   },
+  /** The agent's own file, changed outside Interborough (COR-3736); its text stands under the notice. */
+  file: {
+    /** `version` is the newest one a person saved here. */
+    changedSince: (version: number): string =>
+      `This file was changed outside Interborough since it was last saved here, as version ${version}.`,
+    /** Where nobody has. */
+    neverSaved:
+      'This file was written outside Interborough, and nobody has saved it here as it is.',
+    readChange: 'Read the change below before you save: a save makes you the author of this text.',
+    readWhole: 'Read it below before you save: a save makes you the author of this text.',
+    label: 'Changed file',
+    /** What the text closes under: what changed, or the whole file. */
+    change: (version: number): string => `Changes since version ${version}`,
+    whole: 'The whole file',
+    /** The names of what stands there, for a screen reader. */
+    lines: 'Changed lines',
+    text: 'Text of the file',
+  },
 } as const;
 
 /** The words the agent editor uses outside its view states (`/agents/new`, `/agents/:agent/edit`). */

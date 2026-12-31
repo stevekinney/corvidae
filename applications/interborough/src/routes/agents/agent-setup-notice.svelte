@@ -7,7 +7,9 @@
    * that isn't paired are the same for everybody, because they say nothing about whose it is.
    *
    * With nothing to wait for it still says that a document changed since the page read it, which is
-   * why a save was refused, and draws nothing at all when neither holds.
+   * why a save was refused, and that the agent's own file was changed outside Interborough since it
+   * was last saved here (COR-3736), whose text stands under the notice too. It draws nothing at all
+   * when none of these holds.
    */
   import { Alert, Button, Link } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
@@ -60,11 +62,11 @@
   const kind = $derived(setup?.kind);
   const refusal = $derived(documents.refusal);
   /** A reader who can't save the agent, or doesn't here, has nothing to read first. */
+  const reads = $derived(setup !== undefined || refusal !== null || (saves && !shipped));
   const changed = $derived(
-    setup !== undefined || refusal !== null || (saves && !shipped)
-      ? documents.changed.filter(({ text }) => setup !== undefined || text !== null)
-      : [],
+    reads ? documents.changed.filter(({ text }) => setup !== undefined || text !== null) : [],
   );
+  const file = $derived(reads ? documents.textChange : null);
   const awaited = $derived(setup?.helpers ?? []);
   // The names, and the only agents named: a helper this person may not see is in no list of theirs.
   const listed = createQuery(() => ({
@@ -95,9 +97,29 @@
     return kind === 'codex' ? AGENT_EDITOR_COPY.codexSetup.title : copy.title;
   });
 
-  /** The reason, what to do, and the documents to read first, as one paragraph. */
+  /** What to read under the notice before a save: the agent's own file, then its documents. */
+  const toRead = $derived.by((): string => {
+    const parts: string[] = [];
+    if (file !== null) {
+      const { lastSaved } = file;
+      // An agent that waits for its save already says that its file was changed.
+      if (kind !== 'save') {
+        parts.push(
+          lastSaved === null ? copy.file.neverSaved : copy.file.changedSince(lastSaved.revision),
+        );
+      }
+      parts.push(lastSaved?.text == null ? copy.file.readWhole : copy.file.readChange);
+    }
+    if (changed.length > 0) parts.push(copy.documents.read(changed.map(({ path }) => path)));
+    return parts.join(' ');
+  });
+
+  /** The reason and what to do, as one paragraph. */
   const words = $derived.by((): string => {
-    if (setup === undefined) return refusal ?? copy.documents.read(changed.map(({ path }) => path));
+    if (setup === undefined) {
+      if (refusal === null) return toRead;
+      return file === null ? refusal : `${refusal} ${toRead}`;
+    }
     const parts: string[] = [];
     if (kind === 'helper') parts.push(helpers.length > 0 ? copy.helpers : copy.helperUnnamed);
     else if (kind !== 'save') parts.push(setup.message);
@@ -107,16 +129,15 @@
     if (kind === 'model' && !shipped) parts.push(copy.model);
     return parts.join(' ');
   });
-  /** Which documents to read first, after the reason and the helpers it lists. */
-  const reading = $derived(
-    setup === undefined || changed.length === 0
-      ? undefined
-      : copy.documents.read(changed.map(({ path }) => path)),
-  );
+  /** What to read first, after the reason and the helpers it lists. */
+  const reading = $derived(setup === undefined || toRead === '' ? undefined : toRead);
 
   const toSettings = $derived((kind === 'pair' || kind === 'model') && !shipped && !onSettings);
+  /** The editor saves a file as it is; a tab only saves what was changed on it. */
+  const toEditor = $derived(setup === undefined && file !== null && onSave === undefined);
   const hasActions = $derived(
-    (kind === 'save' && !shipped) ||
+    toEditor ||
+      (kind === 'save' && !shipped) ||
       kind === 'pair' ||
       kind === 'codex' ||
       kind === 'plugin' ||
@@ -139,7 +160,7 @@
       onclick={onSave}
       label={copy.saveAction}
     />
-  {:else if kind === 'save'}
+  {:else if kind === 'save' || toEditor}
     {@render link(copy.reviewAction, agentEditPath(id))}
   {:else if kind === 'codex'}
     {@render link(AGENT_EDITOR_COPY.codexSetup.action, '/settings/models')}
@@ -153,13 +174,13 @@
   {/if}
 {/snippet}
 
-{#if setup !== undefined || changed.length > 0 || refusal !== null}
+{#if setup !== undefined || changed.length > 0 || file !== null || refusal !== null}
   <div class="ib-agent-setup" bind:this={notice}>
     <Alert
       variant="warning"
       {heading}
       data-testid="agent-setup"
-      data-setup={kind ?? 'documents'}
+      data-setup={kind ?? (file === null ? 'documents' : 'file')}
       {...hasActions ? { actions } : {}}
     >
       {words}
@@ -176,7 +197,7 @@
       {/if}
       {reading}
     </Alert>
-    <AgentDocumentsChanged documents={changed} />
+    <AgentDocumentsChanged documents={changed} {file} />
   </div>
 {/if}
 

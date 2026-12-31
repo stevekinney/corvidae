@@ -220,7 +220,7 @@
       const writer = overrides?.write;
       const result =
         writer === undefined
-          ? await updateAgent(id, expectedHash, definition, { documentsRead: documents?.read })
+          ? await updateAgent(id, expectedHash, definition, documents?.shown)
           : await writer(expectedHash, definition, filled);
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });

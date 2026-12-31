@@ -557,7 +557,7 @@
     mutationFn: (form: AgentEditorState) => {
       const request = new AbortController();
       saveRequest = request;
-      const options = { signal: request.signal, documentsRead: documents.read };
+      const options = { signal: request.signal, ...documents.shown };
       if (form.mode === 'create') {
         return createAgent(form.identifier, form.toDefinition(), options, form.copyOf);
       }
@@ -1219,7 +1219,9 @@
             pendingIdentifier={stagedIdentifier ?? undefined}
             retryingModels={catalog.isFetching}
             onRetryModels={() => void catalog.refetch()}
-            savedRevision={setup?.kind === 'save' ? undefined : latestVersion?.revision}
+            savedRevision={setup?.kind === 'save' || documents.textChange !== null
+              ? undefined
+              : latestVersion?.revision}
             {savedName}
             referenceSizes={detail.data?.referenceSizes ?? null}
             uploadingReference={referenceUpload.isPending}

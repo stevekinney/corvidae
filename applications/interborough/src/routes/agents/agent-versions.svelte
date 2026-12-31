@@ -122,7 +122,7 @@
   const restore = createMutation(() => ({
     mutationFn: (revision: number) => {
       if (currentHash === null) throw new TypeError('The agent has no file hash to restore over.');
-      return restoreAgentVersion(id, revision, currentHash, { documentsRead: documents?.read });
+      return restoreAgentVersion(id, revision, currentHash, documents?.shown);
     },
     onMutate: () => {
       problem = null;

@@ -420,10 +420,27 @@ const detailSchema = z.object({
     .nullable()
     // A stub that predates the key reads as an agent whose documents are not known.
     .default(null),
+  /**
+   * What a person reads before they save an agent whose file was changed outside Interborough since it
+   * was last saved here (COR-3736). `lastSaved` is the newest version a person saved, `null` when
+   * nobody has; `text` is the agent as it is, to compare with `lastSaved.text`, and the whole file
+   * where there is nothing to compare. `null` when there is nothing to read.
+   */
+  textChange: z
+    .object({
+      text: z.string(),
+      lastSaved: z.object({ revision: z.number().int(), text: z.string().nullable() }).nullable(),
+    })
+    .nullable()
+    // A stub that leaves the key out reads as an agent whose file nobody changed by hand.
+    .default(null),
 });
 
 /** One agent as `bureau.agents.definitions.get` shows it. */
 export type AgentDetail = z.infer<typeof detailSchema>;
+
+/** How an agent's file differs from what a person last saved here (COR-3736). */
+export type AgentTextChange = NonNullable<AgentDetail['textChange']>;
 
 /** One reference document of an agent, as `bureau.agents.definitions.get` read it. */
 export type AgentDocument = NonNullable<AgentDetail['referenceDocuments']>[number];
@@ -720,20 +737,27 @@ export type AgentDefinitionInput = {
 type Options = { readonly signal?: AbortSignal; readonly fetch?: Fetcher };
 
 /**
- * What a save of an agent takes besides: the reference documents the person read (COR-3670). A save
- * that leaves them out is made, and names nobody as the author of what they say.
+ * What a save of an agent takes besides: the reference documents the person read (COR-3670), and the
+ * hash of the file whose text they were shown (COR-3736). A save that leaves one out is made, and
+ * names nobody as the author of what it holds.
  */
 type SaveOptions = Options & {
   readonly documentsRead?: readonly Pick<AgentDocument, 'path' | 'digest'>[] | undefined;
+  readonly shownHash?: string | undefined;
 };
 
-/** The documents of a save as the operations take them. */
-function expectedReferencesOf(options: SaveOptions | undefined): {
+/** What the person read before a save, as the operations take it. */
+function readBefore(options: SaveOptions | undefined): {
   expectedReferences?: { path: string; digest: string }[];
+  shownHash?: string;
 } {
-  const read = options?.documentsRead;
-  if (read === undefined) return {};
-  return { expectedReferences: read.map(({ path, digest }) => ({ path, digest })) };
+  const { documentsRead, shownHash } = options ?? {};
+  return {
+    ...(documentsRead === undefined
+      ? {}
+      : { expectedReferences: documentsRead.map(({ path, digest }) => ({ path, digest })) }),
+    ...(shownHash === undefined ? {} : { shownHash }),
+  };
 }
 
 /** One agent by identifier. A code-defined agent answers too, with `source: 'code'` and no hash. */
@@ -906,7 +930,7 @@ export async function createAgent(
     {
       id,
       definition: wireDefinition(definition),
-      ...expectedReferencesOf(options),
+      ...readBefore(options),
       ...(copyOf === undefined ? {} : { copyOf }),
     },
     options,
@@ -925,7 +949,7 @@ export async function updateAgent(
       id,
       expectedHash,
       definition: wireDefinition(definition),
-      ...expectedReferencesOf(options),
+      ...readBefore(options),
     },
     options,
   );
@@ -945,7 +969,7 @@ export async function renameAgent(
       id,
       to,
       expectedHash,
-      ...expectedReferencesOf(options),
+      ...readBefore(options),
       ...(definition === undefined ? {} : { definition: wireDefinition(definition) }),
       ...(referenceDocuments === undefined ? {} : { referenceDocuments }),
     },
@@ -1061,7 +1085,7 @@ export async function restoreAgentVersion(
   options?: SaveOptions,
 ): Promise<AgentWriteResult> {
   return bureauClient['bureau.agents.versions.restore'](
-    { id, revision, expectedHash, ...expectedReferencesOf(options) },
+    { id, revision, expectedHash, ...readBefore(options) },
     options,
   );
 }
