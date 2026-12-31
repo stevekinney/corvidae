@@ -11,6 +11,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { restartProbing } from '~/src/application/restart/host-restart-flow.svelte.ts';
+import { readyAgent } from '~/src/lib/bureau-stub.test-support.ts';
 import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
 import { installFakePluginHost } from '~/src/lib/plugins-host.test-support.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
@@ -369,6 +370,29 @@ describe('a blocked composer', () => {
       expect(container.querySelector('[data-chat-availability="unconfigured"]')).toBeNull();
     },
   );
+
+  test('says the agent can’t run, and asks for no provider, once its Worker isn’t paired', async () => {
+    const message = "This Worker isn't paired.";
+    const waiting = {
+      ...readyAgent({ id: 'tool-runner' }),
+      state: 'invalid',
+      problem: {
+        code: 'needs-setup',
+        message,
+        issues: [{ path: 'worker.installation', message }],
+      },
+    };
+    serve(
+      {
+        'bureau.agents.list': () => ({ agents: [AGENT] }),
+        'bureau.agents.definitions.get': () => waiting,
+      },
+      { hasKey: false, connected: false },
+    );
+    const { container } = mount();
+    await waitFor(() => expect(row(container)?.textContent).toContain(COPY.agentNotAvailable));
+    expect(container.textContent).not.toContain('Connect');
+  });
 
   test('is not drawn once a provider holds a key', async () => {
     serve({}, { hasKey: true, connected: true });
