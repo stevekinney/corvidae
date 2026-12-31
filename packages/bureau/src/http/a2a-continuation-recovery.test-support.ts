@@ -7,7 +7,7 @@
  * The store is the caller's, so {@link describeContinuationRecovery} holds the same cases for SQLite
  * and for PostgreSQL.
  */
-import { createSessionStore } from '@lostgradient/operative';
+import { createSessionStore, type GenerateFunction } from '@lostgradient/operative';
 import { type BatchOperation, type Storage, textValueStore } from '@lostgradient/storage';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
@@ -159,15 +159,20 @@ export function describeContinuationRecovery(label: string, openStore: () => Rec
   }
 
   /**
-   * {@link leftStarting}, then a second host that stops once it has taken the run off the task.
-   * `rewrite` changes what it left of the continuation. `host.start` opens the one that goes on.
+   * {@link leftStarting}, then a second host that stops once it has taken the start over
+   * (`'starting'`) or has taken the run off the task (`'owed'`). `rewrite` changes what it left of the continuation. `host.start` opens the one that goes on.
    */
-  async function stoppedAgain(rewrite: (kept: Json) => Json = (kept) => kept) {
-    const { id, contextId, shared } = await leftStarting();
+  async function stoppedAgain(
+    state: 'starting' | 'owed' = 'owed',
+    rewrite: (kept: Json) => Json = (kept) => kept,
+  ) {
+    const { id, contextId, shared, stoppedProcess } = await leftStarting();
     const store = stoppingStore(shared);
     const stopped = store.leaveAfter(
       (written) =>
-        written.includes(TASK_CONTINUATIONS_METADATA_KEY) && written.includes('"state":"owed"'),
+        written.includes(TASK_CONTINUATIONS_METADATA_KEY) &&
+        written.includes(`"state":"${state}"`) &&
+        !written.includes(`"process":"${stoppedProcess}"`),
     );
     const second = await nextHost(store.storage, { generate: chargesThenReports() });
     await stopped;
@@ -192,14 +197,14 @@ export function describeContinuationRecovery(label: string, openStore: () => Rec
             },
           }));
           const reports = chargesThenReports(seen);
-          served = await nextHost(shared, {
-            generate: async (context) => {
-              const last = context.conversation.getMessages().at(-1);
-              shown.push(last);
-              if (last?.toolResult !== undefined) return reports(context);
-              return { content: 'Gone on.', toolCalls: [] };
-            },
-          });
+          const generate: GenerateFunction = async (context) => {
+            const last = context.conversation.getMessages().at(-1);
+            shown.push(last);
+            if (last?.toolResult !== undefined) return reports(context);
+            return { content: 'Gone on.', toolCalls: [] };
+          };
+          // The second host's lease has run out as well.
+          served = await nextHost(shared, { generate }, 2 * LEASE_OVER);
         },
       },
     };
@@ -329,9 +334,24 @@ export function describeContinuationRecovery(label: string, openStore: () => Rec
       expect(JSON.stringify(host.shown)).not.toContain(REMINDER);
     });
 
+    it('goes on from the call’s result when the host that took the start over stops', async () => {
+      const { host, id, contextId, seen, taken } = await stoppedAgain('starting');
+      expect(taken).toEqual({
+        runs: [expect.any(String)],
+        state: 'starting',
+        process: expect.any(String),
+      });
+      await host.start();
+      await answeredOnce([host.served()], { id, contextId, seen });
+      expect(JSON.stringify(host.shown)).not.toContain(REMINDER);
+    });
+
     it('is told that the call has its result when nothing is kept of the run that never began', async () => {
       // A host that does not know the field leaves it out.
-      const { host, id, contextId } = await stoppedAgain(({ neverBegan: _left, ...kept }) => kept);
+      const { host, id, contextId } = await stoppedAgain(
+        'owed',
+        ({ neverBegan: _left, ...kept }) => kept,
+      );
       await host.start();
       expect(textOf(await endedOn(host.served(), id))).toBe('Gone on.');
       const { runs } = await keptOf(host.served(), contextId, id);
@@ -383,7 +403,8 @@ export function describeContinuationRecovery(label: string, openStore: () => Rec
 
         await answeredOnce([next], { id, contextId, seen });
         expect(first.world.charges).toEqual([4242]);
-        expect((await runsOf(next, contextId)).includes(runs[0])).toBe(state === 'starting');
+        const kept = await runsOf(next, contextId);
+        expect(kept.includes(runs[0])).toBe(state === 'starting');
       });
     }
 
