@@ -45,6 +45,7 @@
   import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { humanizeName } from '~/src/lib/plugin-presentation.ts';
+  import type { AgentDocuments } from './agent-documents.svelte.ts';
   import { restoredSummary, versionSummary } from './agent-settings.ts';
 
   interface Props {
@@ -61,9 +62,21 @@
     ownTools?: readonly string[] | undefined;
     /** The version open read-only, by its number, or `null` while the list shows. */
     viewing?: number | null;
+    /** The agent's reference documents as its page read them, which every save sends back (COR-3670). */
+    documents?: AgentDocuments | undefined;
+    /** Told of each save. It answers `true` when the page says itself what the save came to. */
+    onSaved?: (() => boolean) | undefined;
   }
 
-  let { id, currentHash, current, ownTools, viewing = $bindable(null) }: Props = $props();
+  let {
+    id,
+    currentHash,
+    current,
+    ownTools,
+    viewing = $bindable(null),
+    documents,
+    onSaved,
+  }: Props = $props();
 
   const copy = AGENT_PAGE_COPY.versions;
   const asksWords = AGENT_PAGE_COPY.access.approvals;
@@ -109,7 +122,7 @@
   const restore = createMutation(() => ({
     mutationFn: (revision: number) => {
       if (currentHash === null) throw new TypeError('The agent has no file hash to restore over.');
-      return restoreAgentVersion(id, revision, currentHash);
+      return restoreAgentVersion(id, revision, currentHash, { documentsRead: documents?.read });
     },
     onMutate: () => {
       problem = null;
@@ -117,6 +130,7 @@
     onSuccess: () => {
       restoreOpen = false;
       viewing = null;
+      onSaved?.();
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.versions(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
@@ -125,7 +139,11 @@
     },
     onError: async (error) => {
       const fault = agentFaultOf(error);
-      if (fault.kind === 'stale') {
+      if (fault.kind === 'document-changed') {
+        // The text to read is on the page, which the question covers.
+        restoreOpen = false;
+        await documents?.refuse(fault.message);
+      } else if (fault.kind === 'stale') {
         problem = AGENT_RESTORE_COPY.stale;
         await queryClient.invalidateQueries({ queryKey: queryKeys.agents.versions(id) });
         await queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
@@ -152,15 +170,27 @@
   }
 
   /** The question a restore of `revision` asks. */
-  const restoreDescription = $derived(
-    restoring === null || newest === undefined
-      ? ''
-      : copy.restoreDialog.description(
-          restoring,
-          newest,
-          restoredSummary(versions.data ?? [], restoring),
-        ),
-  );
+  const restoreDescription = $derived.by((): string => {
+    if (restoring === null || newest === undefined) return '';
+    const kept = keptDocuments(restoring);
+    const unread = documents?.changed.some(({ path }) => kept.includes(path)) === true;
+    const changes = restoredSummary(versions.data ?? [], restoring);
+    return [
+      copy.restoreDialog.description(restoring, newest, changes),
+      copy.restoreDialog.documents(kept, unread),
+    ]
+      .filter((part) => part !== '')
+      .join(' ');
+  });
+
+  /** The documents that version `revision` lists and that hold another text now (COR-3670). */
+  function keptDocuments(revision: number): string[] {
+    const version = versions.data?.find((candidate) => candidate.revision === revision);
+    const now = new Map(documents?.read?.map(({ path, digest }) => [path, digest]));
+    return (version?.referenceDigests ?? [])
+      .filter(({ path, digest }) => now.has(path) && now.get(path) !== digest)
+      .map(({ path }) => path);
+  }
 
   /** The tools of a version, each with when it asks first, and the current tools it does not allow. */
   function toolLines(version: AgentVersion): string[] {

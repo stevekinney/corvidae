@@ -9,6 +9,7 @@
  */
 
 import type { AgentIdRenameRecord, AgentIdRenameStore } from './agent-id-rename-store';
+import type { AgentReferenceDigest } from './agent-reference-documents';
 import type { StoredDefinitionEditor } from './definition-editor';
 
 export interface AgentIdRenameAdapter {
@@ -36,6 +37,7 @@ export interface AgentIdRenameExecutor {
     expectedHash: string,
     target?: AgentIdRenameRecord['target'],
     renamer?: StoredDefinitionEditor,
+    read?: readonly AgentReferenceDigest[],
   ): Promise<AgentIdRenameRecord>;
 }
 
@@ -44,7 +46,7 @@ export function createAgentIdRenameExecutor(
   adapter: AgentIdRenameAdapter,
 ): AgentIdRenameExecutor {
   return {
-    async rename(from, to, expectedHash, target, renamer) {
+    async rename(from, to, expectedHash, target, renamer, read) {
       const completed = await store.completed(from, to);
       if (completed !== undefined) {
         if (completed.sourceHash !== expectedHash)
@@ -78,6 +80,7 @@ export function createAgentIdRenameExecutor(
           ...(target === undefined ? {} : { target }),
         },
         renamer,
+        read,
       );
       if (record.phase === 'prepared') {
         try {

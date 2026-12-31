@@ -88,6 +88,9 @@ export interface BureauGoalsDependencies extends GoalControlDependencies {
     | { readonly durable: boolean; readonly agentVersion: string }
     | undefined
     | Promise<{ readonly durable: boolean; readonly agentVersion: string } | undefined>;
+  /** COR-3670 — why `planAgent` answered `undefined`, when the agent's Worker is the reason. */
+  readonly refusalOf?:
+    ((agentName: string, principal?: string) => Promise<string | undefined>) | undefined;
   /** COR-3422 — records who started a goal, once its record is written. Never rejects. */
   readonly recordContributors?:
     ((goalRunId: string, principal: string | undefined) => Promise<void>) | undefined;
@@ -403,7 +406,11 @@ export function createBureauGoals<TName extends string = string>(
     }
     const plan = await planAgent(request.agentName, request.principal);
     if (plan === undefined) {
-      return rejected('agent-not-found', `Unknown agent "${request.agentName}".`);
+      return rejected(
+        'agent-not-found',
+        (await dependencies.refusalOf?.(request.agentName, request.principal)) ??
+          `Unknown agent "${request.agentName}".`,
+      );
     }
     if (!plan.durable) {
       return rejected(

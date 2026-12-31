@@ -128,6 +128,18 @@ export interface ScheduledRunServicesPeers {
   ) => Promise<SessionAgentRunResolution>;
 }
 
+/** Why a fire's agent was not resolved. */
+function unresolvedCause(
+  agentName: string,
+  resolution: Exclude<SessionAgentRunResolution, { status: 'resolved' }>,
+): string {
+  if (resolution.status === 'definition-drifted') {
+    return `definition-drifted: ${describeDefinitionDrift(agentName, resolution.drift)}`;
+  }
+  if (resolution.status === 'missing-agent') return resolution.refusal ?? resolution.status;
+  return resolution.status;
+}
+
 /**
  * COR-3422 — what a launched fire was resolved from. The engine tells the revision only as the
  * fire is launched, never to its recovery, which therefore records nothing.
@@ -736,9 +748,7 @@ export function createScheduledRunServices(
           reason:
             agentResolution === undefined
               ? `scheduled fire ${info.workflowId} names the implicit agent "${agentName}", which no longer runs: schedule it under a catalog agent`
-              : agentResolution.status === 'definition-drifted'
-                ? `scheduled fire ${info.workflowId} cannot run agent "${agentName}": definition-drifted: ${describeDefinitionDrift(agentName, agentResolution.drift)}`
-                : `scheduled fire ${info.workflowId} cannot run agent "${agentName}": ${agentResolution.status}`,
+              : `scheduled fire ${info.workflowId} cannot run agent "${agentName}": ${unresolvedCause(agentName, agentResolution)}`,
         };
       }
       fireAgent = agentResolution.run;

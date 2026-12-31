@@ -56,6 +56,7 @@ export function copySeedOf(detail: AgentDetail): DefinitionSeed | null {
     retry: null,
     compaction: null,
     interceptors: null,
+    escalations: null,
     references: null,
     guardrails: null,
     approvals: null,

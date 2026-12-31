@@ -20,6 +20,7 @@ import { readFileAgentBinding } from './agent-file-catalog';
 import { createAgentIdRenameStore } from './agent-id-rename-store';
 import { createFileAgentRuntime } from './agent-file-runtime';
 import { createAgentSnapshotStore } from './agent-snapshot-store';
+import { ModelSetupError } from './models/model-setup-error';
 import { DIRECTORY_POLL_INTERVAL_MILLISECONDS } from './sources/watched-directory';
 import { type AgentFileOperations, nodeAgentFileOperations } from './sources/agent-file-operations';
 import {
@@ -372,7 +373,9 @@ describe('a write whose model cannot be set up', () => {
   };
 
   it('is refused at create, with the typed error the invalid state uses, and writes nothing', async () => {
-    const fixture = await start({ watch: false, resolveGenerate: unresolvable });
+    const logged: unknown[] = [];
+    const diagnose = (_message: string, cause: unknown) => void logged.push(cause);
+    const fixture = await start({ watch: false, resolveGenerate: unresolvable, diagnose });
     let thrown: unknown;
     try {
       await fixture.catalog.create('lost', { model: OTHER_MODEL, instructions: 'Hi.\n' });
@@ -380,13 +383,38 @@ describe('a write whose model cannot be set up', () => {
       thrown = error;
     }
     expect(thrown).toBeInstanceOf(AgentFileError);
-    expect(thrown).toMatchObject({ code: 'unknown-model' });
+    // What was thrown can name a key or a path, so it is for the host's log and no page.
+    expect(thrown).toMatchObject({
+      code: 'unknown-model',
+      message: `The model "${OTHER_MODEL}" could not be set up.`,
+    });
+    expect(logged.map(String)).toEqual(['Error: no client for this provider']);
     expect(fixture.catalog.list()).toEqual([]);
     expect(await fixture.catalog.read('lost')).toBeUndefined();
   });
 
+  it('says why in the words of an error written for a person, which nobody has to log', async () => {
+    const why = 'Save the secret "acme-key".';
+    const logged: string[] = [];
+    const fixture = await start({
+      watch: false,
+      diagnose: (message) => void logged.push(message),
+      resolveGenerate: () => {
+        throw new ModelSetupError(why);
+      },
+    });
+    await fixture.put('one.md', validAgentFile());
+    await fixture.catalog.refresh();
+    expect(fixture.catalog.list()[0]).toMatchObject({
+      state: 'invalid',
+      problem: { code: 'unknown-model', message: expect.stringContaining(`set up: ${why}`) },
+    });
+    expect(logged).toEqual([]);
+  });
+
   it('is refused at update, and leaves the file as it was', async () => {
-    const fixture = await start({ watch: false, resolveGenerate: unresolvable });
+    const diagnose = () => undefined;
+    const fixture = await start({ watch: false, resolveGenerate: unresolvable, diagnose });
     await fixture.put('one.md', validAgentFile());
     const read = await fixture.catalog.read('one');
     let thrown: unknown;
