@@ -463,6 +463,13 @@ describe('why the last run stopped', () => {
     );
   });
 
+  test('is the message of a run error the task kept whole', () => {
+    const kept = JSON.stringify({ name: 'AgentRunError', message: 'The model is gone.' });
+
+    expect(stopReasonOf(task('failed', 'error', kept))).toBe('The model is gone.');
+    expect(stopReasonOf(task('failed', 'error', '{not json'))).toBe('{not json');
+  });
+
   test('has words for a finish reason that left no message', () => {
     expect(stopReasonOf(task('failed', 'maximum-steps'))).toBe('The run reached its step limit.');
     expect(stopReasonOf(task('failed', 'tripwire'))).toBe('A guardrail stopped the run.');

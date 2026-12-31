@@ -25,6 +25,7 @@ import {
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { agentMemoryPath } from '~/src/lib/agent-paths.ts';
 import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+import { messageOfRunReason } from '~/src/lib/chatgpt-run-failure.ts';
 import { identifierPath } from '~/src/lib/identifier-paths.ts';
 
 /**
@@ -615,7 +616,7 @@ export function stopReasonOf(
       Object.hasOwn(reasons, task.finishReason));
   if (!stopped) return undefined;
   const own = task.statusMessage?.trim();
-  if (own !== undefined && own !== '') return own;
+  if (own !== undefined && own !== '') return messageOfRunReason(own);
   const key =
     task.finishReason !== null && Object.hasOwn(reasons, task.finishReason)
       ? task.finishReason

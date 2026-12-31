@@ -97,6 +97,7 @@ import {
   snapshotMessages,
   withDetectedMediaTypes,
 } from './ag-ui-messages.ts';
+import { readAfterEndedRun } from './ag-ui-ended-run.ts';
 import { releaseQuietly } from './ag-ui-lease.ts';
 import { createThreadAdmission, holdsPendingApproval } from './ag-ui-thread-admission.ts';
 import { settledOutcomeOf } from './ag-ui-peer-stream.ts';
@@ -189,7 +190,13 @@ export type AgUiBureau = Pick<Bureau, 'addEventListener' | 'removeEventListener'
   } & { readonly reviews: Pick<BureauReviews, 'get' | 'resolve'> } & {
     readonly internals: Pick<
       BureauInternals,
-      'approvals' | 'hasDurableEngine' | 'kv' | 'reviewPolicy' | 'runStarter' | 'taskRegistry'
+      | 'approvals'
+      | 'hasDurableEngine'
+      | 'kv'
+      | 'reviewPolicy'
+      | 'runStarter'
+      | 'saveEndedRunRows'
+      | 'taskRegistry'
     >;
   };
 
@@ -790,8 +797,13 @@ export function createAgUiMount(
         // lease, and is the caller's own or a missing one: another owner may have created the
         // thread since the check above, and the same refusal answers it.
         let session: AgentSession | undefined;
+        let live: boolean | undefined;
         try {
           session = await bureau.contexts.get(input.threadId);
+          // COR-3683: with the rows of the run that ended last, which it may not have saved yet.
+          if (session !== undefined && ownsSession(session, owner)) {
+            ({ session, live } = await readAfterEndedRun(bureau, session));
+          }
         } catch {
           // The busy decision below is made from this record, and a start admitted on a guess
           // forks the thread: a read that fails is a thread that is busy.
@@ -913,7 +925,7 @@ export function createAgUiMount(
             ),
           };
         }
-        const started = await admission.admit(lease, session, async () => {
+        const startAdmitted = async () => {
           try {
             const run = await bureau.tasks.start(
               agentName,
@@ -930,7 +942,8 @@ export function createAgUiMount(
           } catch (error) {
             return { response: refuse(...refusalFor(error, input.threadId)) };
           }
-        });
+        };
+        const started = await admission.admit(lease, session, startAdmitted, live);
         if (!started.admitted) {
           return {
             response: refuse('THREAD_BUSY', `Thread "${input.threadId}" has a run in progress`),
