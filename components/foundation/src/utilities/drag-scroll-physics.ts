@@ -67,13 +67,20 @@ export function snapSelect(position: number, snapPositions: readonly number[]): 
 /**
  * Where a drag that began at `from` and was let go at `to` comes to rest: the place nearest to `to`,
  * and at least one on from `from` in the direction of the drag. At the end of the row, with no place
- * on, it stays. Returns `null` when there are no places.
+ * on, it stays. A row that was on its way to `heading` when the drag took hold of it counts from
+ * there, if the drag goes on in that direction. Returns `null` when there are no places.
  */
-export function landingPlace(from: number, to: number, places: readonly number[]): number | null {
+export function landingPlace(
+  from: number,
+  to: number,
+  places: readonly number[],
+  heading: number = from,
+): number | null {
   const toward = Math.sign(to - from);
+  const start = (heading - from) * toward > 0 ? heading : from;
   // Scroll positions round to pixels, so a place within one of the start is the start's own.
-  const onward = places.filter((place) => (place - from) * toward > 1);
-  return onward.length > 0 ? snapSelect(to, onward) : snapSelect(from, places);
+  const onward = places.filter((place) => (place - start) * toward > 1);
+  return onward.length > 0 ? snapSelect(to, onward) : snapSelect(start, places);
 }
 
 /**

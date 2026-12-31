@@ -490,6 +490,8 @@
       // its opposite.
       if (motion.kind === 'programmatic' && motion.target !== currentIndex) {
         cancelScroll(viewport, slide.place, row.slides[motion.target]?.place ?? slide.place);
+        // The scroll event of that is not a person's.
+        arrived = true;
       }
       dragScroll.stop();
       setMotion({ kind: 'idle' });
@@ -627,6 +629,11 @@
    */
   function onMouseDragLand(place: number): void {
     if (viewportElement === null) return;
+    // The page chose a slide while the mouse held the row. That is the later wish, so it wins.
+    if (currentIndex !== observedActiveIndex) {
+      scrollToActiveSlide();
+      return;
+    }
     const row = readSlideRow(viewportElement, align);
     const landed = row.slides.map((slide) => ({ ...slide, away: slide.place - place }));
     const index = nearestSlide({ ...row, slides: landed }, currentIndex);

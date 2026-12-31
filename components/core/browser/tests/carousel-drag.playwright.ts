@@ -329,32 +329,38 @@ for (const direction of ['ltr', 'rtl'] as const) {
   });
 }
 
-// The last four are the width of the row itself, on either side of where the styles count the third
-// slide and the fourth: two and three slides of 16rem, and their gaps.
+// The rest are the width of the row itself, where the styles begin to count one slide more: from two
+// to six slides of 16rem and their gaps, and the pixel a slide has to show to be in view.
 for (const [width, measured] of [
   [320, 'window'],
   [390, 'window'],
   [768, 'window'],
   [1280, 'window'],
-  [528, 'row'],
-  [544, 'row'],
-  [796, 'row'],
-  [812, 'row'],
+  [536, 'row'],
+  [537, 'row'],
+  [538, 'row'],
+  [805, 'row'],
+  [1073, 'row'],
+  [1341, 'row'],
+  [1609, 'row'],
 ] as const) {
   test(`with a ${measured} of ${width} no row changes its height as the script takes over`, async ({
     page,
   }) => {
-    await resizeAndSettle(page, { width: measured === 'row' ? 1280 : width, height: 900 });
+    await resizeAndSettle(page, { width: measured === 'row' ? 1800 : width, height: 900 });
     const hydrate = await openServed(page);
     if (measured === 'row') {
       const row = page.locator('.cinder-carousel__viewport').first();
       const now = await row.evaluate((element, wanted) => {
         const { body } = document;
-        const more = wanted - element.clientWidth;
-        body.style.width = `${Number.parseFloat(getComputedStyle(body).width) + more}px`;
-        return element.clientWidth;
+        // The page's own padding is a share of the window, and would leave a part of a pixel.
+        body.style.padding = '0';
+        body.style.width = '1000px';
+        const around = 1000 - element.getBoundingClientRect().width + 2 * element.clientLeft;
+        body.style.width = `${wanted + around}px`;
+        return element.getBoundingClientRect().width - 2 * element.clientLeft;
       }, width);
-      expect(Math.abs(now - width)).toBeLessThanOrEqual(1);
+      expect(now).toBe(width);
     }
     // Less the native scrollbar, which a row has until then.
     const heights = () =>
@@ -448,6 +454,103 @@ async function pressOnItsWay(page: Page, name: string, press: Press, letGo: Pres
   }
   throw new Error('No press stopped the row on its way in ten tries.');
 }
+
+test.describe('a slide the page chooses', () => {
+  const NAME = 'steered';
+
+  /** The page's own button, pressed by script: the mouse is holding the row. */
+  const choose = (page: Page, slide: number) =>
+    page
+      .getByRole('button', { name: `Choose Slide ${slide}`, exact: true })
+      .evaluate((button) => (button as HTMLElement).click());
+
+  async function expectAt(page: Page, slide: number): Promise<void> {
+    const row = rowOf(page, NAME);
+    await rest(row);
+    await expect(currentDot(page, NAME)).toHaveAccessibleName(`Go to Slide ${slide}`);
+    expect(Math.abs((await positionOf(row)) - (await placeOf(row, slide)))).toBeLessThanOrEqual(1);
+  }
+
+  for (const slide of [6, 2]) {
+    for (const by of [300, -300]) {
+      test(`during a drag of ${by} wins, slide ${slide}`, async ({ page }) => {
+        await open(page);
+        const row = rowOf(page, NAME);
+        await row.scrollIntoViewIfNeeded();
+        const box = (await row.boundingBox())!;
+        const x = box.x + box.width / 2;
+        await page.mouse.move(x, box.y + 12);
+        await page.mouse.down();
+        await page.mouse.move(x + by, box.y + 12, { steps: 5 });
+        await choose(page, slide);
+        await page.mouse.up();
+        await expectAt(page, slide);
+        await expect(page.getByTestId('reported')).toHaveText('');
+      });
+    }
+
+    for (const pointerType of ['mouse', 'touch']) {
+      test(`while a ${pointerType} press holds the moving row wins, slide ${slide}`, async ({
+        page,
+      }) => {
+        await open(page);
+        const send = (type: string) => async (row: Locator) => {
+          if (pointerType === 'mouse') {
+            await (type === 'pointerdown' ? page.mouse.down() : page.mouse.up());
+            return;
+          }
+          await row.evaluate(
+            (element, name) =>
+              element.firstElementChild!.dispatchEvent(
+                new PointerEvent(name, { pointerType: 'touch', pointerId: 41, bubbles: true }),
+              ),
+            type,
+          );
+        };
+        const row = await pressOnItsWay(page, NAME, send('pointerdown'), send('pointerup'));
+        await choose(page, slide);
+        await send('pointerup')(row);
+        await expectAt(page, slide);
+      });
+    }
+  }
+
+  // Slide 4 is where the row still is, so the scroll to 7 is called off before it has shown.
+  const thereAndBack = (page: Page, frames: number) =>
+    page.evaluate(async (wait) => {
+      const button = (slide: number) =>
+        [...document.querySelectorAll('button')].find(
+          (element) => element.textContent === `Choose Slide ${slide}`,
+        )!;
+      button(7).click();
+      for (let frame = 0; frame < wait; frame += 1) await new Promise(requestAnimationFrame);
+      button(4).click();
+    }, frames);
+
+  for (const frames of [1, 2, 3]) {
+    test(`and takes back after ${frames} frames leaves the row to the next one`, async ({
+      page,
+    }) => {
+      await open(page);
+      await rowOf(page, NAME).scrollIntoViewIfNeeded();
+      await thereAndBack(page, frames);
+      await expectAt(page, 4);
+      await choose(page, 2);
+      await expectAt(page, 2);
+    });
+  }
+
+  test('and takes back does not stop autoplay', async ({ page }) => {
+    await open(page);
+    await rowOf(page, NAME).scrollIntoViewIfNeeded();
+    await page
+      .getByRole('button', { name: 'Rotate' })
+      .evaluate((button) => (button as HTMLElement).click());
+    await thereAndBack(page, 2);
+    await expect(currentDot(page, NAME)).toHaveAccessibleName('Go to Slide 5');
+    await expect(currentDot(page, NAME)).toHaveAccessibleName('Go to Slide 6');
+  });
+});
 
 test.describe('a press while the row moves by itself', () => {
   const NAME = 'ltr-start-1';
@@ -694,6 +797,36 @@ test.describe('a press while the row moves by itself', () => {
       await expect(currentDot(page, NAME)).toHaveAccessibleName('Go to Slide 2');
       await expect(row).not.toHaveAttribute('data-cinder-gliding');
       await expect(row).not.toHaveAttribute('data-cinder-dragging');
+    });
+  }
+
+  for (const [name, by, slide] of [
+    ['on', -0.35, 3],
+    ['back', 0.35, 1],
+  ] as const) {
+    test(`of a second drag ${name} counts from the slide the first is going to`, async ({
+      page,
+    }) => {
+      await open(page);
+      const row = rowOf(page, NAME);
+      await row.scrollIntoViewIfNeeded();
+      const box = (await row.boundingBox())!;
+      const drag = async (share: number) => {
+        const from = box.x + box.width * (share < 0 ? 0.9 : 0.1);
+        await page.mouse.move(from, box.y + 12);
+        await page.mouse.down();
+        await page.mouse.move(from + box.width * share, box.y + 12, { steps: 5 });
+        await page.mouse.up();
+      };
+      await drag(-0.35);
+      // Well under way, and short of the slide by more than a drag's own threshold.
+      await expect.poll(() => positionOf(row)).toBeGreaterThan(box.width / 2);
+      await drag(by);
+      await rest(row);
+      expect(Math.abs((await positionOf(row)) - (await placeOf(row, slide)))).toBeLessThanOrEqual(
+        1,
+      );
+      await expect(currentDot(page, NAME)).toHaveAccessibleName(`Go to Slide ${slide}`);
     });
   }
 

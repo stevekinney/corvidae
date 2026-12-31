@@ -179,6 +179,20 @@ describe('landingPlace', () => {
     );
   });
 
+  // The row had come to 150 on its way to 300, or back from there to 0, when a drag took it.
+  test.each([
+    ['on in the same direction', 150, 250, 300, 600],
+    ['far on in the same direction', 150, 1000, 300, 900],
+    ['against it', 150, 50, 300, 0],
+    ['on, back to the start', 150, 50, 0, 0],
+    ['against it, forward', 150, 250, 0, 300],
+    ['on, toward the last', 1700, 1750, 1800, 1800],
+  ])('a drag that takes a moving row %s', (_name, from, to, heading, landing) => {
+    expect(landingPlace(from, to, one, heading)).toBe(landing);
+    const mirrored = one.map((place) => 0 - place);
+    expect(landingPlace(0 - from, 0 - to, mirrored, 0 - heading)).toBe(0 - landing);
+  });
+
   test('without places there is nowhere to land', () => {
     expect(landingPlace(0, 100, [])).toBeNull();
   });

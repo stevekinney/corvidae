@@ -29,9 +29,17 @@
     { name: 'third of 2.5', slides: withTall(2), inView: 2.5, first: 0 },
     { name: 'third of four', slides: withTall(2), inView: 4, first: 0 },
     { name: 'fourth of four', slides: withTall(3), inView: 4, first: 0 },
+    { name: 'fifth of five', slides: withTall(4), inView: 5, first: 0 },
+    { name: 'sixth of six', slides: withTall(5), inView: 6, first: 0 },
+    { name: 'seventh of seven', slides: withTall(6), inView: 7, first: 0 },
     { name: 'first beside the last', slides: withTall(0), inView: 2, first: 6 },
     { name: 'second beside the last', slides: withTall(1), inView: 3, first: 6 },
   ];
+
+  // The slide of the row `steered`, which the page sets too, and what that row reported by itself.
+  let chosen = $state(3);
+  let reported = $state<number[]>([]);
+  let rotating = $state(false);
 
   let clicked = $state<string[]>([]);
 </script>
@@ -78,6 +86,24 @@
     </Carousel>
   </div>
 {/each}
+
+<div data-testid="steered">
+  <Carousel
+    slides={seven}
+    label="steered"
+    bind:activeIndex={chosen}
+    autoplay={rotating}
+    autoplayInterval={1500}
+    onActiveIndexChange={(index) => (reported = [...reported, index + 1])}
+  >
+    {#snippet slide(item, { active })}{@render content(item, 'steered', active)}{/snippet}
+  </Carousel>
+</div>
+{#each seven as item, index (item.id)}
+  <button type="button" onclick={() => (chosen = index)}>Choose {item.label}</button>
+{/each}
+<button type="button" onclick={() => (rotating = true)}>Rotate</button>
+<p data-testid="reported">{reported.join(', ')}</p>
 
 <!-- Room below, so the last row can be scrolled clear of the window's edge. -->
 <div style="height: 40rem"></div>

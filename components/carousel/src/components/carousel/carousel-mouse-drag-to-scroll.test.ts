@@ -133,6 +133,78 @@ describe('mouse drag-to-scroll', () => {
     expect(changes).toEqual([1]);
   });
 
+  test('a slide the page chooses during a drag wins over the one it lands on', async () => {
+    const changes: number[] = [];
+    const properties = { slides, onActiveIndexChange: (index: number) => changes.push(index) };
+    const { container, rerender } = render(Carousel, properties);
+    const viewport = requiredInstance(
+      container.querySelector('.cinder-carousel__viewport'),
+      HTMLElement,
+    );
+    layOut(viewport);
+    const asked = jest.fn();
+    viewport.scrollTo = asked as unknown as typeof viewport.scrollTo;
+
+    dispatchMousePointer(viewport, 'pointerdown', { clientX: 0 });
+    dispatchMousePointer(viewport, 'pointermove', { clientX: -100 });
+    await frame();
+    await rerender({ ...properties, activeIndex: 2 });
+    dispatchMousePointer(window, 'pointerup', { clientX: -100 });
+    await tick();
+
+    expect(asked).toHaveBeenLastCalledWith(expect.objectContaining({ left: 600 }));
+    expect(viewport.hasAttribute('data-cinder-dragging')).toBe(false);
+    expect(changes).toEqual([]);
+  });
+
+  test('a slide out of view has no say in the height during a drag or its glide', async () => {
+    const { container } = render(Carousel, { slides, activeIndex: 1 });
+    const viewport = requiredInstance(
+      container.querySelector('.cinder-carousel__viewport'),
+      HTMLElement,
+    );
+    layOut(viewport);
+    viewport.scrollLeft = 300;
+    const away = () =>
+      [...viewport.children].map((slide) => slide.hasAttribute('data-cinder-collapsed'));
+
+    dispatchMousePointer(viewport, 'pointerdown', { clientX: 0 });
+    dispatchMousePointer(viewport, 'pointermove', { clientX: -100 });
+    await frame();
+    await frame();
+    expect(viewport.scrollLeft).toBeGreaterThan(301);
+    expect(away()).toEqual([true, false, false]);
+    dispatchMousePointer(window, 'pointerup', { clientX: -100 });
+    await frame();
+    await tick();
+    expect(viewport.hasAttribute('data-cinder-gliding')).toBe(true);
+    expect(away()).toEqual([true, false, false]);
+  });
+
+  test('a finger that stops a glide ends it, so nothing moves the row under the finger', async () => {
+    const { container } = render(Carousel, { slides });
+    const viewport = requiredInstance(
+      container.querySelector('.cinder-carousel__viewport'),
+      HTMLElement,
+    );
+    layOut(viewport);
+    dispatchMousePointer(viewport, 'pointerdown', { clientX: 0 });
+    dispatchMousePointer(viewport, 'pointermove', { clientX: -100 });
+    await frame();
+    dispatchMousePointer(window, 'pointerup', { clientX: -100 });
+    await frame();
+    expect(viewport.hasAttribute('data-cinder-dragging')).toBe(true);
+
+    const finger = { pointerId: 7, pointerType: 'touch', bubbles: true };
+    viewport.dispatchEvent(new PointerEvent('pointerdown', finger));
+    expect(viewport.hasAttribute('data-cinder-dragging')).toBe(false);
+    // The browser takes the finger for a pan, and from here only the finger moves the row.
+    viewport.dispatchEvent(new PointerEvent('pointercancel', finger));
+    const at = viewport.scrollLeft;
+    for (let count = 0; count < 5; count += 1) await frame();
+    expect(viewport.scrollLeft).toBe(at);
+  });
+
   test('a drag from rest moves the row and makes the slide it lands on current', async () => {
     const changes: number[] = [];
     const { container } = render(Carousel, {

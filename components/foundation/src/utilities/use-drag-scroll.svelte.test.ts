@@ -368,6 +368,29 @@ describe('useDragScroll', () => {
     }
   });
 
+  test('two quick drags go two places on, and one against the glide goes back one', () => {
+    for (const [second, landing] of [
+      [-60, 600],
+      [60, 0],
+    ] as const) {
+      const node = createNode();
+      const cleanup = useDragScroll({ getSnapPositions: () => [0, 300, 600, 900] })(node);
+      const drag = (by: number) => {
+        node.dispatchEvent(pointerEvent('pointerdown', { clientX: 0 }));
+        node.dispatchEvent(pointerEvent('pointermove', { clientX: by }));
+        node.dispatchEvent(pointerEvent('pointerup', { clientX: by }));
+      };
+      drag(-60);
+      for (let frame = 0; frame < 10; frame += 1) flushOneFrame();
+      expect(node.scrollLeft).toBeGreaterThan(0);
+      expect(node.scrollLeft).toBeLessThan(290);
+      drag(second);
+      flushUntilSettled();
+      expect(node.scrollLeft).toBe(landing);
+      cleanup?.();
+    }
+  });
+
   test('without places a drag still begins where it was recognized', () => {
     const node = createNode();
     const cleanup = useDragScroll()(node);

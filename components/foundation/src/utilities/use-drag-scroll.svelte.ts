@@ -305,7 +305,7 @@ export function useDragScroll(
         const place =
           Math.abs(target - startScroll) < DRAG_THRESHOLD_PX
             ? snapSelect(heading ?? startScroll, places)
-            : landingPlace(startScroll, target, places);
+            : landingPlace(startScroll, target, places, heading ?? startScroll);
         if (place !== null) goTo(place, places);
       } else {
         const projected = project(target, velocity, DRAG_FRICTION);
