@@ -19,7 +19,8 @@ if (platform !== 'darwin' && platform !== 'linux')
   throw new Error('Owned process leases require macOS or Linux.');
 const renameSymbol = platform === 'darwin' ? 'renameatx_np' : 'renameat2';
 const errnoSymbol = platform === 'darwin' ? '__error' : '__errno_location';
-const { symbols } = dlopen(platform === 'darwin' ? 'libSystem.B.dylib' : 'libc.so.6', {
+// macOS also looks for a library without a path in the current directory, so its path is given.
+const { symbols } = dlopen(platform === 'darwin' ? '/usr/lib/libSystem.B.dylib' : 'libc.so.6', {
   [renameSymbol]: {
     args: [FFIType.i32, FFIType.ptr, FFIType.i32, FFIType.ptr, FFIType.i32],
     returns: FFIType.i32,

@@ -20,7 +20,14 @@
     align-items: center;
     gap: var(--cinder-space-1);
     font-size: var(--cinder-text-xs);
-    font-weight: var(--cinder-font-medium);
+    /* `--cinder-form-field-label-font-weight`, on the field or an ancestor, sets the weight. The
+       private names are a host's own default, such as SettingRow's semibold, and the weight that
+       follows from the two, which SettingRow draws again over a control's own label rule. */
+    --_cinder-form-field-label-resolved-weight: var(
+      --cinder-form-field-label-font-weight,
+      var(--_cinder-form-field-label-weight, var(--cinder-font-medium))
+    );
+    font-weight: var(--_cinder-form-field-label-resolved-weight);
     /* A label that wraps keeps its lines apart (W22), and a long unbroken word wraps rather than
        overflowing the field. */
     line-height: var(--cinder-leading-snug);

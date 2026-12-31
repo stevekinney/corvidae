@@ -159,3 +159,43 @@ for (const theme of ['light', 'dark'] as const) {
     });
   });
 }
+
+/** The two halves' painted heights in each cell. */
+async function halves(page: Page, testId: string): Promise<[number, number]> {
+  const cell = page.locator(`[data-testid="${testId}"]`);
+  const height = (locator: Locator) =>
+    locator.evaluate((element) => element.getBoundingClientRect().height);
+  return [await height(cell.locator('select')), await height(cell.locator('input[type="tel"]'))];
+}
+
+test.describe('PhoneInput stays one field when its text grows', () => {
+  test('at a set field size of 18px', async ({ browser }) => {
+    const page = await openSizing(browser, 'light');
+    const [, unset] = await halves(page, 'default');
+    await page.evaluate(() =>
+      document.documentElement.style.setProperty('--cinder-input-font-size', '1.125rem'),
+    );
+    for (const testId of ['default', 'disabled', 'invalid', 'narrow', 'rtl']) {
+      const [country, national] = await halves(page, testId);
+      expect(national, testId).toBeGreaterThan(unset);
+      expect(country, testId).toBe(national);
+    }
+    await page.context().close();
+  });
+
+  test('at 200% text on a touch screen, with nothing set', async ({ browser }) => {
+    const context = await browser.newContext({
+      hasTouch: true,
+      isMobile: true,
+      reducedMotion: 'reduce',
+      viewport: { width: 390, height: 844 },
+    });
+    const page = await context.newPage();
+    await page.goto(fixtureRoute('phone-input', { fixtureName: 'sizing' }), { waitUntil: 'load' });
+    await page.locator('[data-testid="rtl"] select').waitFor();
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    const [country, national] = await halves(page, 'default');
+    expect(country).toBe(national);
+    await context.close();
+  });
+});
