@@ -2,7 +2,7 @@
 /**
  * COR-3536: what a person types into SignInForm's server HTML is still there, and is what the form
  * sends, once its client bundle has hydrated it. A form served with an error takes focus as it
- * hydrates, unless a person is already in it (COR-3696).
+ * hydrates when nothing else has it, and one the page adds always takes it (COR-3696).
  */
 
 import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
@@ -137,20 +137,44 @@ test.describe('a form that arrives with an error', () => {
     await rm(alone, { recursive: true, force: true });
   });
 
-  /** Serves the form with `attempt`, lets `before` act on it, then hydrates it. */
-  async function arrive(page: Page, attempt: object, before?: () => Promise<void>): Promise<void> {
-    const props = { methods, attempt };
-    await openServerRenderedPage(page, await renderServerPage(COMPONENT, props), {
+  /** Serves the form with `attempt` beside a search field of the page's own, with no script yet. */
+  async function serve(page: Page, attempt: object): Promise<void> {
+    await openServerRenderedPage(page, await renderServerPage(COMPONENT, { methods, attempt }), {
       path: `${PATH}/alone`,
     });
-    await before?.();
-    await page.addScriptTag({ path: join(alone, 'scripts/hydrate.js'), type: 'module' });
-    await page.evaluate((given) => {
-      (window as unknown as { hydrateFixture: (props: unknown) => void }).hydrateFixture(given);
-    }, props);
-    // A field drops this once its form has mounted.
-    await expect(page.locator('input[data-cinder-unhydrated]')).toHaveCount(0);
+    await page.evaluate(() => {
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.setAttribute('aria-label', 'Search');
+      document.body.prepend(search);
+    });
   }
+
+  /** Runs the served page's script: hydrates its form, or adds one as a running page does. */
+  async function run(
+    page: Page,
+    how: 'hydrateFixture' | 'mountFixture',
+    attempt: object,
+  ): Promise<void> {
+    await page.addScriptTag({ path: join(alone, 'scripts/hydrate.js'), type: 'module' });
+    await page.evaluate(
+      ({ name, props }) => {
+        (window as unknown as Record<string, (props: unknown) => void>)[name]!(props);
+      },
+      { name: how, props: { methods, attempt } },
+    );
+    // Everything in a form drops this once it has mounted. Focus moves in the same task.
+    await expect(page.locator('[data-cinder-unhydrated]')).toHaveCount(0);
+  }
+
+  /** Serves the form with `attempt`, lets `before` act on it, then hydrates it. */
+  async function arrive(page: Page, attempt: object, before?: () => Promise<void>): Promise<void> {
+    await serve(page, attempt);
+    await before?.();
+    await run(page, 'hydrateFixture', attempt);
+  }
+
+  const search = (page: Page) => page.getByRole('searchbox', { name: 'Search' });
 
   test('puts focus on the alert, with no ring and no tab stop', async ({ page }) => {
     await arrive(page, { ...start, error: 'refused' });
@@ -173,6 +197,67 @@ test.describe('a form that arrives with an error', () => {
     await expect(field).toBeFocused();
     await page.keyboard.type('ce');
     await expect(field).toHaveValue('grace');
+  });
+
+  const code = { purpose: 'sign-in', step: 'email-code', email: 'ada@example.com' };
+  for (const [name, attempt] of [
+    ['a wrong recovery code', { ...start, error: 'invalid-code' }],
+    ['an error no field takes', { ...start, error: 'refused' }],
+    ['a wrong emailed code', { ...code, error: 'invalid-code' }],
+  ] as const) {
+    test(`leaves focus with a person typing elsewhere on the page: ${name}`, async ({ page }) => {
+      await arrive(page, attempt, () => search(page).pressSequentially('invo'));
+      await expect(search(page)).toBeFocused();
+      await page.keyboard.type('ices');
+      await expect(search(page)).toHaveValue('invoices');
+      await expect(page.locator('input[name="code"]')).toHaveValue('');
+    });
+  }
+
+  test('leaves focus on a button of the code step, with a wrong code', async ({ page }) => {
+    const resend = page.getByRole('button', { name: 'Send a new code' });
+    await arrive(page, { ...code, error: 'invalid-code' }, () => resend.focus());
+    await expect(resend).toBeFocused();
+  });
+
+  test('a form the page adds takes focus for its recovery field, in an open section', async ({
+    page,
+  }) => {
+    await serve(page, start);
+    await page.locator('#app').evaluate((element) => element.remove());
+    await search(page).focus();
+    await run(page, 'mountFixture', { ...start, error: 'invalid-code' });
+    const field = page.getByRole('textbox', { name: /Recovery code/ });
+    await expect(field).toBeFocused();
+    await expect(field).toBeVisible();
+  });
+
+  test('a form the page adds takes focus for its alert', async ({ page }) => {
+    await serve(page, start);
+    await page.locator('#app').evaluate((element) => element.remove());
+    await search(page).focus();
+    await run(page, 'mountFixture', { ...start, error: 'refused' });
+    await expect(page.getByRole('alert')).toBeFocused();
+  });
+
+  test.describe('in Denver', () => {
+    test.use({ timezoneId: 'America/Denver' });
+
+    test('the alert says the local time before it takes focus', async ({ page }) => {
+      const attempt = { ...start, error: 'wait', retryAt: '2027-03-03T15:40:00.000Z' };
+      await serve(page, attempt);
+      const alert = page.getByRole('alert');
+      await expect(alert).toContainText('3:40 PM UTC');
+      await alert.evaluate((element) => {
+        element.addEventListener('focus', () => {
+          element.setAttribute('data-said-on-focus', element.textContent?.trim() ?? '');
+        });
+      });
+      await run(page, 'hydrateFixture', attempt);
+      await expect(alert).toBeFocused();
+      await expect(alert).toHaveAttribute('data-said-on-focus', /8:40\sAM MST/u);
+      await expect(alert).toContainText(/8:40\sAM MST/u);
+    });
   });
 
   test('takes focus nowhere without an error', async ({ page }) => {

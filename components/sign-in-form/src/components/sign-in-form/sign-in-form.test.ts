@@ -302,7 +302,8 @@ describe('the code step (AC9, AC14)', () => {
   test('puts focus in the code field when the form moves to it', async () => {
     const { container, rerender } = render(SignInForm, { methods: ALL, attempt: START });
     await rerender({ attempt: CODE });
-    expect(document.activeElement).toBe(container.querySelector('input[name="code"]'));
+    await quietFor(0);
+    expect(document.activeElement === container.querySelector('input[name="code"]')).toBe(true);
   });
 });
 
@@ -352,8 +353,10 @@ describe('where focus goes as the form mounts', () => {
       methods: ALL,
       place: 'alert',
     },
-  ])('$name: $place', ({ attempt, methods, place }) => {
+  ])('$name: $place', async ({ attempt, methods, place }) => {
     render(SignInForm, { methods: [...methods], attempt });
+    // Focus moves after the form's own `tick()`, so a turn of the event loop is past it.
+    await quietFor(0);
     expect(focused()).toBe(place);
   });
 
@@ -362,6 +365,7 @@ describe('where focus goes as the form mounts', () => {
     container.querySelector<HTMLInputElement>('input[name="email"]')!.focus();
     for (const error of ['refused', 'invalid-code'] as const) {
       await rerender({ attempt: { ...START, error } });
+      await quietFor(0);
       expect(focused()).toBe('/auth/email');
     }
   });

@@ -16,7 +16,7 @@
 
 <script lang="ts">
   import KeyRound from '@lucide/svelte/icons/key-round';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
 
   import Alert from '@lostgradient/alert/components/alert/alert.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
@@ -102,6 +102,12 @@
   const typedAddress = untrack(() => unhydratedElement(`${id}-email`, 'input')?.value);
   const typedRecoveryCode = untrack(() => unhydratedElement(`${id}-recovery`, 'input')?.value);
 
+  // Whether this form takes over server HTML, whose title carries the mark until its form mounts.
+  // By the mark and not the id alone, since separate server renders on one page repeat an id.
+  const served =
+    typeof document !== 'undefined' &&
+    document.querySelector(`[id="${id}-title"][${UNHYDRATED_ATTRIBUTE}]`) !== null;
+
   let address = $state(untrack(() => typedAddress ?? attempt.email ?? ''));
   let recoveryCode = $state(typedRecoveryCode ?? '');
   // The first run must not put the server's address back over the one typed.
@@ -161,12 +167,16 @@
     const form = root;
     const arriving = !arrived;
     arrived = true;
-    untrack(() => {
-      const alerts = arriving && formError !== undefined;
-      const recovers = arriving && recoveryError !== undefined;
-      if (!atCodeStep && !alerts && !recovers) return;
-      // Someone who got into the server's form first keeps the field they are typing in.
-      if ((alerts || recovers) && form.contains(document.activeElement)) return;
+    const alerts = arriving && untrack(() => formError !== undefined);
+    const recovers = arriving && untrack(() => recoveryError !== undefined);
+    if (!atCodeStep && !alerts && !recovers) return;
+    // A person can be typing anywhere on a served page by the time its script arrives.
+    const yields = served && arriving && untrack(() => errorText !== undefined);
+    // After a tick the recovery section is open, so its field takes focus, and the alert says the
+    // person's own time.
+    void tick().then(() => {
+      const active = document.activeElement;
+      if (yields && active !== null && active !== document.body) return;
       form
         .querySelector<HTMLElement>(alerts ? ':scope > [role="alert"]' : 'input[name="code"]')
         ?.focus();
@@ -238,7 +248,12 @@
   class={classNames('cinder-sign-in-form', customClassName)}
   aria-labelledby={`${id}-title`}
 >
-  <svelte:element this={`h${headingLevel}`} id={`${id}-title`} class="cinder-sign-in-form__title">
+  <svelte:element
+    this={`h${headingLevel}`}
+    id={`${id}-title`}
+    class="cinder-sign-in-form__title"
+    {...mounted ? {} : { [UNHYDRATED_ATTRIBUTE]: '' }}
+  >
     {title ?? copy.title}
   </svelte:element>
 

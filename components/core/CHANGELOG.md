@@ -32,7 +32,7 @@
 - A blank date `Input` is served with no `value` attribute, so a date half typed before hydration keeps its segments, in a `SchemaForm` and outside one. After Back a `SchemaForm` sends a duration whose unit was changed.
 - A `TagInput` that has focus as it hydrates keeps what was typed as a draft, where it made a tag of a half-typed word.
 - Focus shows on a `SegmentedControl`'s chosen disabled option and, in forced colors, on an unchosen one.
-- A `SignInForm` that mounts with an error puts focus on the field the error belongs to, the recovery code included, or on its alert when no field takes the error, at the code step too. A person already in the form as it hydrates keeps their place, and an error given to a mounted form moves no focus. The alert has `tabindex="-1"`, in server HTML too.
+- A `SignInForm` that mounts with an error puts focus on the field the error belongs to, the recovery code included, or on its alert when no field takes the error, at the code step too. A form served with the error takes focus only when nothing else on the page has it, a form the running page adds always takes it, and an error given to a mounted form moves no focus. The alert has `tabindex="-1"`, in server HTML too.
 - A `SignInForm` given an error name outside its types draws no message, and one given such a purpose uses the words for signing in.
 - The READMEs of `SignInForm`, `PasskeyList` and `SessionList` name what the server checks: who an `id` belongs to, what a code was sent for, and which site and browser started a request.
 - `ApprovalCard`'s `noteDescription` sets the words under the note field in every layout. A host's `approval` facts in `Chat` accept it, and `decisionNoteCaption`.
