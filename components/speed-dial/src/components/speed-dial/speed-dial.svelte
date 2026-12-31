@@ -112,8 +112,6 @@
     anchor: () => getTriggerElement(),
     panel: () => actionsElement,
     placement: () => placement,
-    // The side is already chosen, so the positioner may not choose another.
-    fallbackPlacements: () => [],
     offset: () => {
       void spacingVersion;
       return getSpacingOffset();
