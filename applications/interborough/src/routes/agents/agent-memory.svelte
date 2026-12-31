@@ -920,6 +920,7 @@
                 />
                 {#if phone.current}
                   <Popover
+                    lazy
                     bind:open={filtersOpen}
                     label={MEMORY_COPY.filter.sheetTitle}
                     placement="bottom-end"

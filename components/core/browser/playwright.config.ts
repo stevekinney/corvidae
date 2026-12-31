@@ -51,6 +51,18 @@ export default packageSuiteConfiguration({
       use: { ...devices['Desktop Safari'] },
     },
     {
+      name: 'firefox-popover',
+      testMatch: '**/unhydrated-popover.playwright.ts',
+      grepInvert: /@chromium/u,
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit-popover',
+      testMatch: '**/unhydrated-popover.playwright.ts',
+      grepInvert: /@chromium/u,
+      use: { ...devices['Desktop Safari'] },
+    },
+    {
       name: 'firefox-speed-dial',
       testMatch: '**/unhydrated-speed-dial.playwright.ts',
       grepInvert: /design review captures/u,

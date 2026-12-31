@@ -107,7 +107,7 @@
   }
 </script>
 
-<Popover bind:open placement="bottom-end" label={panelTitle} class="weft-notification-popover">
+<Popover lazy bind:open placement="bottom-end" label={panelTitle} class="weft-notification-popover">
   {#snippet trigger()}
     <Button
       variant="ghost"
