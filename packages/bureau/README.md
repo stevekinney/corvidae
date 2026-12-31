@@ -650,6 +650,8 @@ A schedule fire is offered `requestHumanInput` the same way, and what it waits o
 
 A restart lists only the approvals the fire's run committed, whether the fire is still going or has ended: the run's checkpoint is the source of truth, and what the session holds is a claim made before the step committed. One from a step that crashed before its commit is not restored, the replayed step records its own, and the session is reconciled with the checkpoint when the fire settles. `bureau.reviews.resolve` with `approve` runs the tool, and the fire's task is `input-required` until it is decided.
 
+After a restart, a chat or A2A task whose run is still going reads `working`, and an approval the run asked for before the restart is listed once the run ends. An approval of a run that has ended is listed at boot.
+
 An approval nobody answers expires like any other, in the expiry sweep every maintenance pass runs, and a canceled fire's approvals are revoked and removed from its session, so a restart never brings one back to run a tool for a canceled run.
 
 The engine's own status decides whether a fire was canceled, at boot and again when an approval is decided: a fire the engine records as `cancelled`, whichever process canceled it and however far the cancel's bookkeeping got, restores nothing, and deciding its approval is refused with `CONFLICT`. A boot that cannot read the engine's status restores nothing and prunes nothing, and tries again at the next boot. A decided, expired, canceled or abandoned approval leaves nothing of its own in the session; what fences a concurrent resolver goes with the fire's task at retention.

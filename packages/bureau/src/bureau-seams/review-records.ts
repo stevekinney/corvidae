@@ -64,6 +64,7 @@ import {
 } from '../secret-answers';
 import type { SessionSteeringState } from '../steering';
 import { findRunAgentName, serializeUnknownError } from '../serialization';
+import { stepCompletionTimes } from '../durable-run-waits';
 import { isTryAgentName } from '../agent-try';
 import { reviewCanceledDedupeKey, reviewExpiredDedupeKey } from '../review-closing-events';
 import { validateReviewAnswer } from '../review-answer';
@@ -1358,11 +1359,10 @@ export function createReviewRecords<D extends AgentDefinitions>(
     }
     let held: { sessionId: string; agentName: string | undefined; requestedAt: number };
     if (runState !== undefined && asked !== undefined) {
-      const completed = runState.actions.filter((action) => action.type === 'step.completed');
       held = {
         sessionId: peers.getRunSessionIdentifier(runState),
         agentName: findRunAgentName(runState),
-        requestedAt: completed[stepIndex]?.timestamp ?? now,
+        requestedAt: stepCompletionTimes(runState)[stepIndex] ?? now,
       };
     } else if (terminalReview !== undefined) {
       held = {
@@ -1565,9 +1565,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
       if (catalogRunIds.has(runId)) continue;
       const sessionId = peers.getRunSessionIdentifier(runState);
       const agentName = findRunAgentName(runState);
-      const stepCompletedTimestamps = runState.actions
-        .filter((action) => action.type === 'step.completed')
-        .map((action) => action.timestamp);
+      const stepCompletedTimestamps = stepCompletionTimes(runState);
 
       for (const [stepIndex, step] of runState.steps.entries()) {
         for (const result of step.results) {
