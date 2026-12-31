@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3694",
+  "branch": "steve/cor-3694-credentials-sql",
+  "checkedAt": "4c10d522d269c489ca63388421d411df8afd973e",
+  "briefVersion": "0ba5e6ec59a1",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "sql.test.ts, 'both adapters take the real bindings and return the database type' (type-checked with the pg, Neon and workers-types types) and 'the entries export exactly the published names'."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "sql.test-support.ts, 'keeps nothing when its last statement fails, and the error reaches the caller' and 'returns the rows and the count of changed rows of each statement', on D1 in workerd, pg and Neon."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "sql.test-support.ts, 'reads a time past 2038 back as the same number', on D1, pg and Neon."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "sql.integration.test.ts runs every shared and Postgres case twice, 'through pg' and 'through neon' behind neon-proxy.test-support.ts."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "sql.test-support.ts, 'creates its two tables, applies in order and records each id', 'changes nothing when it runs again', 'runs at once apply each migration once' and \"applies a second module's migration beside the first's\"; sql.integration.test.ts, 'runs that start on an empty database at once all succeed'."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "sql.test-support.ts, 'refuses with BatchRefused when its condition is false or null', \"another table's broken check is the database's own error\" and 'two batches spending one code at once give one success and one BatchRefused'; sql.integration.test.ts, 'the loser of an overlapping race is run again and meets its guard'."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "sql.test.ts, 'the package bundle': one case for each of the eight entries, and a control that sees pg and cloudflare:workers."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "README 'SQL on D1 and Postgres' has one example for each; release:check compiled 9 code blocks with 0 problems, exit 0."
+    }
+  ]
+}
