@@ -835,7 +835,10 @@ export function createRunCreation<D extends AgentDefinitions>(
     if (knownRunner !== undefined) {
       const startable = triedRun ? known : await core.agentCatalog.findToStart(agentName);
       if (startable !== undefined && externalRunnerOf(startable) === knownRunner) {
-        if (recordedStarter(request.startedBy, owner) === 'api-key') {
+        const byPerson =
+          recordedStarter(request.startedBy, owner) === undefined &&
+          request.approvalChanges !== 'stricter';
+        if (!byPerson) {
           const folder = await workingFolderRefusal(
             knownRunner.directory,
             core.options.overlapsOwnFolder,

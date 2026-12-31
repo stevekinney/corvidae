@@ -108,6 +108,9 @@ export function createTaskStart<D extends AgentDefinitions>(
       ...(startOptions.reservation === undefined ? {} : { reservation: startOptions.reservation }),
       ...(startOptions.principal === undefined ? {} : { principal: startOptions.principal }),
       ...startedByField(startOptions.startedBy),
+      ...(startOptions.approvalChanges === undefined
+        ? {}
+        : { approvalChanges: startOptions.approvalChanges }),
       ...(startOptions.commandId === undefined
         ? {}
         : { runCreationRequestId: startOptions.commandId }),
@@ -309,6 +312,7 @@ export function createTaskStart<D extends AgentDefinitions>(
         contextId,
         principal: owner,
         ...startedByField(tryOptions.startedBy),
+        approvalChanges: tryOptions.approvalChanges,
         origin: { kind: 'chat' },
         ...(tryOptions.requestContext === undefined
           ? {}

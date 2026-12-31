@@ -89,6 +89,12 @@ export interface StartTaskOptions {
    */
   readonly startedBy?: RunStarter | undefined;
   /**
+   * What the caller may change about approvals, from the same credential: `stricter` for anyone but
+   * a signed-in person, who then starts no Codex agent that works in a folder of the host's own
+   * ({@link BureauOptions.overlapsOwnFolder}). The task doesn't keep it. Omitted, any.
+   */
+  readonly approvalChanges?: ApprovalChanges | undefined;
+  /**
    * The caller's idempotency key for this start. A retry with the same principal, agent, and key
    * and the same `agentName`, `input`, `contextId`, and `requestContext` returns the original task;
    * the same key with any of those changed is refused with `BureauLedgerConflictError`. Needs

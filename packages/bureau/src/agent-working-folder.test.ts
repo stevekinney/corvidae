@@ -4,15 +4,21 @@
  * works outside the folders the host names as its own, and the refusal names the folder.
  */
 import { type AuthenticatedPrincipal } from '@lostgradient/backchannel';
+import { generateEncryptionKey } from '@lostgradient/cryptography';
 import type { ExternalTurnInput } from '@lostgradient/operative';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
-import { readdir, readFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { StartTaskOptions } from './bureau-types/tasks';
+import { workflowFileDirectory } from './sources/workflow-file-directory';
 import { type FileBureauHarness, startFileBureau } from './testing/agent-file-bureau.test-support';
 import { type Answer, memberOf, serveCallers } from './testing/expired-reviews.test-support';
+import { CHECK, createCheckValidator } from './testing/goal-fixtures.test-support';
+import { workflowFileText } from './testing/workflow-file-fixtures.test-support';
 import { createVendorCatalog } from './testing/vendor-catalog.test-support';
 
 const OWN = '/host/home/agents';
@@ -28,15 +34,35 @@ const CALLERS = {
 type Caller = keyof typeof CALLERS;
 
 const harnesses: FileBureauHarness[] = [];
+const directories: string[] = [];
 afterEach(async () => {
   for (const harness of harnesses.splice(0)) await harness.dispose();
+  for (const path of directories.splice(0)) await rm(path, { recursive: true, force: true });
 });
+
+/** A directory of workflow files with one, `notes`, whose only step runs the agent `writer`. */
+async function workflowDirectory(): Promise<string> {
+  const directory = await mkdtemp(join(tmpdir(), 'bureau-working-folders-'));
+  directories.push(directory);
+  const steps = [
+    { kind: 'activity', handler: 'agent', input: { agent: 'writer', message: 'Go.' } },
+  ];
+  await writeFile(
+    join(directory, 'notes.json'),
+    workflowFileText('notes', { agent: 'writer', trigger: { kind: 'manual' }, steps }),
+  );
+  return directory;
+}
 
 async function world() {
   const turns: ExternalTurnInput[] = [];
   const harness = await startFileBureau({
     overrides: {
       id: 'working-folders',
+      hooks: {},
+      validators: [createCheckValidator()],
+      answerEncryption: { current: await generateEncryptionKey() },
+      workflowSource: workflowFileDirectory(await workflowDirectory(), { watch: false }),
       savedAgentRenameRecovery: { exclusiveSourceAndScheduleOwner: true },
       onDiagnostic: () => undefined,
       overlapsOwnFolder: async (directory) => {
@@ -187,7 +213,10 @@ describe('saving an agent that works in a folder of the host’s own', () => {
   it('is refused to a key while the host cannot tell', async () => {
     const made = await world();
     const params = { id: 'new', definition: definitionIn(UNREADABLE) };
-    expectRefused(await made.call('key', 'agents.definitions.create', params), UNREADABLE);
+    const refused = await made.call('key', 'agents.definitions.create', params);
+    expectRefused(refused, UNREADABLE);
+    expect(refused.error?.message).toContain("while the host can't tell");
+    expect(refused.error?.message).not.toContain('keeps its own files there');
     const saved = await made.call('person', 'agents.definitions.create', params);
     expect(saved.error).toBeUndefined();
   });
@@ -217,6 +246,12 @@ describe('saving an agent that works in a folder of the host’s own', () => {
 describe('starting an agent that works in a folder of the host’s own', () => {
   const byKey = { startedBy: 'api-key', principal: owned.owner } as const;
   const REFUSED = { name: 'BureauError', code: 'BAD_REQUEST' };
+  /** Each caller that is not a signed-in person, as the door it comes through names it. */
+  const OTHERS: Record<string, StartTaskOptions> = {
+    'a key': byKey,
+    'an A2A caller': { startedBy: 'a2a', principal: owned.owner },
+    'a connected app': { approvalChanges: 'stricter', principal: owned.owner },
+  };
 
   it('works for a person, whose file stays as it is', async () => {
     const made = await world();
@@ -227,23 +262,43 @@ describe('starting an agent that works in a folder of the host’s own', () => {
     expect(await made.files()).toEqual(before);
   });
 
-  it('is refused to a key before anything is stored, and names the folder', async () => {
-    const made = await world();
-    await made.saved(OWN);
-    const refusal = await rejectionOf(made.bureau.tasks.start('writer', 'Go.', byKey));
-    expect(refusal).toMatchObject(REFUSED);
-    expect(String(refusal)).toContain(`"${OWN}"`);
-    expect(made.turns).toHaveLength(0);
-    expect(await made.bureau.contexts.list()).toEqual([]);
-    const listed = await made.call('person', 'tasks.list', {});
-    expect(listed.result).toMatchObject({ tasks: [] });
-  });
+  for (const [caller, options] of Object.entries(OTHERS)) {
+    it(`is refused to ${caller} before anything is stored, and names the folder`, async () => {
+      const made = await world();
+      await made.saved(OWN);
+      const refusal = await rejectionOf(made.bureau.tasks.start('writer', 'Go.', options));
+      expect(refusal).toMatchObject(REFUSED);
+      expect(String(refusal)).toContain(`"${OWN}", because the host keeps its own files there.`);
+      expect(made.turns).toHaveLength(0);
+      expect(await made.bureau.contexts.list()).toEqual([]);
+      const listed = await made.call('person', 'tasks.list', {});
+      expect(listed.result).toMatchObject({ tasks: [] });
+    });
 
-  it('is refused to a key that calls over AG-UI, and works for a person who does', async () => {
+    it(`works for ${caller} in any other folder`, async () => {
+      const made = await world();
+      await made.saved(ELSEWHERE);
+      const task = await made.bureau.tasks.start('writer', 'Go.', options);
+      expect(await task.result()).toMatchObject({ content: 'Done.' });
+    });
+
+    it(`is refused to ${caller} while the host cannot tell, and says so`, async () => {
+      const made = await world();
+      await made.saved(UNREADABLE);
+      const refusal = await rejectionOf(made.bureau.tasks.start('writer', 'Go.', options));
+      expect(refusal).toMatchObject(REFUSED);
+      expect(String(refusal)).toContain(`"${UNREADABLE}" while the host can't tell`);
+      expect(String(refusal)).not.toContain('keeps its own files there');
+      expect(made.turns).toHaveLength(0);
+    });
+  }
+
+  it('is refused to a key and an app that call over AG-UI, and works for a person who does', async () => {
     const made = await world();
     await made.saved(OWN);
     for (const [who, turns] of [
       ['key', 0],
+      ['app', 0],
       ['person', 1],
     ] as const) {
       const response = await made.post(
@@ -261,7 +316,7 @@ describe('starting an agent that works in a folder of the host’s own', () => {
         { accept: 'text/event-stream' },
       );
       const text = await response.text();
-      expect(text.includes(`\\"${OWN}\\"`)).toBe(who === 'key');
+      expect(text.includes(`\\"${OWN}\\"`)).toBe(who !== 'person');
       expect(made.turns).toHaveLength(turns);
     }
   });
@@ -273,7 +328,7 @@ describe('starting an agent that works in a folder of the host’s own', () => {
     expect(await rejectionOf(start)).toMatchObject(REFUSED);
   });
 
-  it('is refused to a key in a chat a person began, whose next turn still runs', async () => {
+  it('is refused to anybody else in a chat a person began, whose next turn still runs', async () => {
     const made = await world();
     await made.saved(OWN);
     const contextId = 'shared';
@@ -281,8 +336,10 @@ describe('starting an agent that works in a folder of the host’s own', () => {
     const first = await made.bureau.tasks.start('writer', 'Go.', person);
     await first.result();
     await made.bureau.internals.whenTaskRecorded(first.id);
-    const start = made.bureau.tasks.start('writer', 'Go.', { ...byKey, contextId });
-    expect(await rejectionOf(start)).toMatchObject(REFUSED);
+    for (const options of Object.values(OTHERS)) {
+      const start = made.bureau.tasks.start('writer', 'Go.', { ...options, contextId });
+      expect(await rejectionOf(start)).toMatchObject(REFUSED);
+    }
     // The turn before it lets the chat go once its end is stored.
     await waitUntil(
       async () => {
@@ -296,21 +353,7 @@ describe('starting an agent that works in a folder of the host’s own', () => {
     expect(made.turns.map(({ message }) => message)).toEqual(['Go.', 'Go on.']);
   });
 
-  it('is refused to a key while the host cannot tell', async () => {
-    const made = await world();
-    await made.saved(UNREADABLE);
-    const start = made.bureau.tasks.start('writer', 'Go.', byKey);
-    expect(await rejectionOf(start)).toMatchObject(REFUSED);
-  });
-
-  it('works for a key in any other folder', async () => {
-    const made = await world();
-    await made.saved(ELSEWHERE);
-    const task = await made.bureau.tasks.start('writer', 'Go.', byKey);
-    expect(await task.result()).toMatchObject({ content: 'Done.' });
-  });
-
-  // No other way in needs the check: a schedule, like a child run, starts no agent of this kind.
+  // No other way in needs the check: a schedule and a workflow start no agent of this kind.
   it('is no work of a schedule, whoever made it and wherever the agent works', async () => {
     const made = await world();
     await made.saved(ELSEWHERE);
@@ -329,4 +372,51 @@ describe('starting an agent that works in a folder of the host’s own', () => {
     );
     expect(made.turns).toHaveLength(0);
   });
+
+  it('is no work of a goal, wherever the agent works', async () => {
+    const made = await world();
+    await made.saved(ELSEWHERE);
+    const { error } = await made.call('person', 'goals.create', {
+      agentName: 'writer',
+      prompt: 'Go.',
+      identity: { name: 'goal', version: '1' },
+      validator: CHECK,
+      bounds: { maximumAttempts: 1, maximumTotalSteps: 10 },
+    });
+    expect(error?.message).toContain('cannot run a goal attempt');
+    expect(made.turns).toHaveLength(0);
+  });
+
+  for (const [starter, begin] of [
+    [
+      'a workflow a person starts',
+      (made: World) => made.call('person', 'workflows.start', { id: 'notes' }),
+    ],
+    [
+      'a workflow a hook starts',
+      async ({ bureau }: World) => {
+        const action = { type: 'start-workflow', workflowId: 'notes' } as const;
+        await bureau.hooks!.create({ action, events: ['run.settled'] });
+        await (await bureau.tasks.start('alpha', 'Go.', { principal: owned.owner })).result();
+      },
+    ],
+  ] as const) {
+    it(`is no work of ${starter}, wherever the agent works`, async () => {
+      const made = await world();
+      await made.saved(ELSEWHERE);
+      await begin(made);
+      await waitUntil(
+        async () => {
+          const { runs } = await made.bureau.workflows!.listRuns({
+            workflow: 'notes',
+            limit: 5,
+            offset: 0,
+          });
+          return runs[0]?.status === 'failed';
+        },
+        { message: 'the workflow to fail' },
+      );
+      expect(made.turns).toHaveLength(0);
+    });
+  }
 });
