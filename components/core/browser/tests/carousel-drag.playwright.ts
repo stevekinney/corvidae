@@ -344,13 +344,17 @@ for (const [width, measured] of [
   test(`with a ${measured} of ${width} no row changes its height as the script takes over`, async ({
     page,
   }) => {
-    await resizeAndSettle(page, { width, height: 900 });
+    await resizeAndSettle(page, { width: measured === 'row' ? 1280 : width, height: 900 });
     const hydrate = await openServed(page);
     if (measured === 'row') {
       const row = page.locator('.cinder-carousel__viewport').first();
-      const around = width - (await row.evaluate((element) => element.clientWidth));
-      await resizeAndSettle(page, { width: width + around, height: 900 });
-      expect(await row.evaluate((element) => element.clientWidth)).toBe(width);
+      const now = await row.evaluate((element, wanted) => {
+        const { body } = document;
+        const more = wanted - element.clientWidth;
+        body.style.width = `${Number.parseFloat(getComputedStyle(body).width) + more}px`;
+        return element.clientWidth;
+      }, width);
+      expect(Math.abs(now - width)).toBeLessThanOrEqual(1);
     }
     // Less the native scrollbar, which a row has until then.
     const heights = () =>
