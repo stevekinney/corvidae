@@ -88,20 +88,37 @@ An edited value writes no empty paragraph, never as a `<br />` line, and starts 
 
 One Escape in the surface closes a `Modal` or another dialog around the field. While a link panel, the "More formatting" panel or the "Block type" menu is open, that press closes only it. A visible tooltip, such as a toolbar button's, takes the first Escape itself, so what is behind it closes on the next. A `Modal` with `dismissOnEscape={false}` stays open.
 
-`onBeforeKeyDown` is offered every key in the surface first. Return `true` to take the key, and the editor ignores it and prevents its default action. A form submits from the field with Control or Command and Enter like this:
+`onBeforeKeyDown` is offered every key in the surface first. Return `true` to take the key, and the editor ignores it and prevents its default action. A form submits from the field with Control or Command and Enter, and clears it once sent, like this:
 
 ```svelte
-<MarkdownField
-  id="capture"
-  name="capture"
-  label="Capture"
-  onBeforeKeyDown={(event) => {
-    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return false;
-    document.querySelector('form')?.requestSubmit();
-    return true;
-  }}
-/>
+<script lang="ts">
+  import { MarkdownField } from '@lostgradient/editor';
+
+  let form: HTMLFormElement;
+  let sent = $state<string[]>([]);
+
+  function send(event: SubmitEvent) {
+    event.preventDefault();
+    sent.push(String(new FormData(form).get('capture')));
+    form.reset();
+  }
+</script>
+
+<form bind:this={form} onsubmit={send}>
+  <MarkdownField
+    id="capture"
+    name="capture"
+    label="Capture"
+    onBeforeKeyDown={(event) => {
+      if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return false;
+      form.requestSubmit();
+      return true;
+    }}
+  />
+</form>
 ```
+
+Clear the field with `form.reset()`, which returns it to the value it mounted with, not by setting `value` to `''`. Right after an edit with no pause, or with only empty blocks on the page (`- ` typed, a few blank lines), `value` already is `''`, so setting it changes nothing.
 
 ## Size and frame
 

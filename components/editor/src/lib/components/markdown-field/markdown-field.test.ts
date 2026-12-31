@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { setupHappyDom } from '@lostgradient/testing';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { tick } from 'svelte';
 
 setupHappyDom();
@@ -157,13 +157,18 @@ describe('MarkdownField', () => {
       expect(undo().hasAttribute('disabled')).toBe(true);
       expect(field.submitted()).toEqual([spelling]);
     }
-    field.component.setValue('something else');
-    await waitUntil(() => field.surface().textContent === 'something else', {
-      message: 'the new value renders',
-    });
     // It is a change to the document, so it can be undone, back to what was there. The editor's
-    // listener has to have seen it first.
-    await quietFor(SETTLED_MILLISECONDS);
+    // listener has to have seen it first, 200 ms after the change, and nothing shows that it has, so
+    // the clock is this test's until then.
+    jest.useFakeTimers();
+    try {
+      field.component.setValue('something else');
+      await tick();
+      jest.advanceTimersByTime(SETTLED_MILLISECONDS);
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(field.surface().textContent).toBe('something else');
     await field.press('z');
     await waitUntil(() => field.surface().textContent === 'a', { message: 'it is undone' });
     await waitUntil(() => field.component.getValue() === field.submitted()[0], {
