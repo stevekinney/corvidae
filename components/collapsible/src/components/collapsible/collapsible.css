@@ -130,6 +130,11 @@
     flex: 1;
   }
 
+  /* Two classes, so the shared `.cinder-_label-text` weight cannot win by load order. */
+  .cinder-collapsible__label.cinder-_label-text {
+    font-weight: var(--cinder-collapsible-label-font-weight, var(--cinder-font-semibold));
+  }
+
   /* ----------------------------------------
  * Chevron icon
  * ---------------------------------------- */
@@ -303,7 +308,7 @@
   .cinder-collapsible[data-cinder-variant='flat']
     > .cinder-collapsible__trigger
     > .cinder-collapsible__label {
-    font-weight: var(--cinder-font-semibold);
+    font-weight: var(--cinder-collapsible-label-font-weight, var(--cinder-font-semibold));
   }
 
   .cinder-collapsible[data-cinder-variant='flat']

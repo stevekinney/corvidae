@@ -62,7 +62,7 @@
     visibility: hidden;
     white-space: pre;
     /* The input's own size, touch floor included: measured at 13px, a 16px number overran it. */
-    font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-sm));
+    font-size: max(var(--_cinder-input-text-size), var(--_cinder-field-text-floor));
     font-weight: var(--cinder-font-normal);
     font-style: normal;
     letter-spacing: normal;

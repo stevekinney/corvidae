@@ -28,5 +28,11 @@
     "with-error",
     "with-units",
     "editable-title"
+  ],
+  "settableVariables": [
+    {
+      "name": "--cinder-input-font-size",
+      "description": "Text and placeholder size, with the leading and trailing text and unit menu (default: 0.8125rem, at least 16px on touch). Set it on an ancestor; on the input itself it reaches only the input. A bare Input keeps its own size."
+    }
   ]
 }

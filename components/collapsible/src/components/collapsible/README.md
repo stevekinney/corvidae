@@ -59,6 +59,10 @@ The `trigger` prop is either a string or a snippet receiving `{ open, disabled }
 
 For multiple coordinated sections where opening one may close others, use [`Accordion`](../../../../accordion/src/components/accordion/README.md) instead. See [`collapsible.a11y.md`](./collapsible.a11y.md) for a detailed comparison of when to use each pattern.
 
+## Label weight
+
+The trigger's label is semibold in every variant. `--cinder-collapsible-label-font-weight`, on the collapsible or an ancestor, sets its weight.
+
 ## Props
 
 <!-- generated:props:start -->
