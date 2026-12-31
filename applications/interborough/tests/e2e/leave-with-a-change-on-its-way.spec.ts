@@ -57,7 +57,8 @@ async function expectToBeAsked(page: Page, way: WayToLeave): Promise<void> {
     page.once('dialog', (dialog) => {
       void dialog.dismiss().then(() => resolve(dialog.type()));
     });
-    page.once(way === 'a closed tab' ? 'close' : 'domcontentloaded', () => resolve('left'));
+    page.once('domcontentloaded', () => resolve('left'));
+    page.once('close', () => resolve('left'));
   });
   await startLeavingBy(page, way);
   expect(await asked).toBe('beforeunload');
