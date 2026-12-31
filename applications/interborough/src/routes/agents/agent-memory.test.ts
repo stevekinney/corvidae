@@ -1894,6 +1894,17 @@ describe('adding a memory', () => {
     await waitFor(() => expect(router.search.get('selected') ?? 'none').toBe('none'));
   });
 
+  test('sends the forget of Undo to outlive the page, which may be left right away', async () => {
+    const { served, view, submit } = await formWith(() => ({ outcome: 'added', memory: ADDED }));
+    await fireEvent.click(submit);
+    await view.findByText(ADDED_TOAST);
+
+    await fireEvent.click(view.getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => expect(served.callsTo('bureau.memory.forget')).toHaveLength(1));
+    expect(served.keptAlive('bureau.memory.forget')).toEqual([true]);
+  });
+
   test('keeps a memory added before its plugin is disabled when Undo is pressed', async () => {
     const { served, view, submit } = await formWith(() => ({ outcome: 'added', memory: ADDED }));
     await fireEvent.click(submit);
@@ -2058,6 +2069,7 @@ describe('adding a memory', () => {
         agentId: 'assistant',
         id: HELD_ID,
       });
+      expect(served.keptAlive('bureau.memory.forget')).toEqual([true]);
       expect(field.value).toBe(TEXT);
     });
 
