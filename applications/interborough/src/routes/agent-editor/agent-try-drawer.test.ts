@@ -184,6 +184,7 @@ describe('Try it', () => {
         { method: 'bureau.contexts.delete', params: { contextId: 'ctx-1' } },
       ]),
     );
+    expect(calls.keptAlive('bureau.contexts.delete')).toEqual([true]);
   });
 
   test('starts over with the form as it is now, ending the earlier chat', async () => {

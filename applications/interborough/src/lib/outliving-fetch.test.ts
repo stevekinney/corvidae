@@ -56,6 +56,16 @@ describe('outlivingFetch', () => {
     await third;
   });
 
+  test('counts the limit in bytes of the encoded body, not in characters', async () => {
+    const served = server();
+    // 30 000 characters, and three bytes each: past the limit alone, though half of it in length.
+    const sent = outlivingFetch('/jsonrpc', { method: 'POST', body: '€'.repeat(30_000) });
+
+    expect(served.keptAlive).toEqual([false]);
+    served.answerAll();
+    await sent;
+  });
+
   test('sends an ordinary request past 256 in flight, though they carry no body', async () => {
     const served = server();
 
