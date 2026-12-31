@@ -1,14 +1,14 @@
 {
   "issue": "COR-3670",
   "branch": "steve/cor-3670-agent-file-worker",
-  "checkedAt": "8bfee31ec963cf24f587499efa23d4a02cb99ea0",
+  "checkedAt": "5ac77bc689495f25ad0e2bc9ad5b0ce244c94b24",
   "briefVersion": "fdb389ede989",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/agent-file-worker.test.ts: parse, save, get, versions, restore, a run's snapshot and rename in one test, duplicate in another. Fails against the parent commit's source."
+      "evidence": "packages/bureau/src/agent-file-worker.test.ts: parse, save, get, versions, restore, a run's snapshot and rename in one test, duplicate in another. Fails against the parent commit's source. definitions.get answers each reference document with its digest, and a save sends them back."
     },
     {
       "id": "AC2",
@@ -23,12 +23,12 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "worker-agent.test.ts, 'the standing of an agent (AC4)', 'a file on a host with members that whoever paired the Worker didn't save' and 'a file on a host with one person'. On a shared host a file written by hand, a plugin's, one saved by somebody else and one edited after a save read needs-setup with their own sentence; eleven ways to start it say the same sentence with 0 requests, and a save by the Worker's owner makes it run. A2A answers a plain 404. On a one-person host they run."
+      "evidence": "worker-agent.test.ts, 'the standing of an agent (AC4)', 'a file on a host with members that whoever paired the Worker didn't save' and 'a file on a host with one person'. On a shared host a file written by hand, a plugin's, one saved by somebody else and one edited after a save read needs-setup with their own sentence; eleven ways to start it say the same sentence with 0 requests, and a save by the Worker's owner makes it run. A2A answers a plain 404. On a one-person host they run. A start is refused before a run is stored when the run would hold somebody else's words or the Worker's owner is no administrator. An agent whose helper waits says which helper and why."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "worker-agent.test.ts, 'a write that chooses a Worker (AC5)': every row for create, update, duplicate, a restore and try, with the reason code, and a refused write leaves the file byte-identical. A tried agent is by whoever tries it: it runs on their own Worker and is refused before anything starts on another's or for an API key."
+      "evidence": "worker-agent.test.ts, 'a write that chooses a Worker (AC5)': every row for create, update, duplicate, a restore and try, with the reason code, and a refused write leaves the file byte-identical. A tried agent is by whoever tries it: it runs on their own Worker and is refused before anything starts on another's or for an API key. A save records its author for the file and the documents they read: agent-file-worker.test.ts, 'is saved over the documents its author read, and refused over any other', and the same through the editor, the Settings and Access tabs and a restore in worker-agent-pages.test.ts."
     },
     {
       "id": "AC6",
@@ -43,7 +43,7 @@
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "worker-agent.test.ts, 'an agent on somebody else's Worker (AC8)': two administrators and a member; every answer compared whole with the one for an installation that doesn't exist, in each state of the Worker, and an API key of whoever paired it is answered the same."
+      "evidence": "worker-agent.test.ts, 'an agent on somebody else's Worker (AC8)': two administrators and a member; every answer compared whole with the one for an installation that doesn't exist, in each state of the Worker, and an API key of whoever paired it is answered the same. withheld-agents.test.ts lists every operation that names agents and fails for one that isn't listed; every read is compared whole in each state of the Worker."
     },
     {
       "id": "AC9",
