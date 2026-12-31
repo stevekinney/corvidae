@@ -110,6 +110,24 @@ function isRunCanceledIn(metadata: Metadata, runId: string): boolean {
 }
 
 /**
+ * Whether `session` says that the approval was closed by the cancel of `runId`: in the row of its
+ * call, or in how the run ended. An approval that ran out is settled without an answer as well.
+ */
+export function isClosedByCancelIn(
+  session: AgentSession,
+  runId: string,
+  reviewId: string,
+): boolean {
+  if (!isClosedUnansweredIn(session.metadata, reviewId)) return false;
+  if (isRunCanceledIn(session.metadata, runId)) return true;
+  const callId = reviewId.slice(`approval:${runId}:`.length);
+  const { ids, messages } = session.conversationHistory;
+  return ids
+    .map((id) => getOwn(messages, id)?.toolResult)
+    .some((row) => row?.callId === callId && row.content === APPROVAL_CANCELED_OUTCOME);
+}
+
+/**
  * Whether a task's record says that it was canceled where its run was not going. Only a cancel
  * writes a `canceled` cleanup. A `canceled` status alone also marks a run that its host left,
  * closing or killed, and the approval of such a run is still to be answered.

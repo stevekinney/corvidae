@@ -20,7 +20,7 @@ import {
   ReviewAlreadyResolvedError,
   ReviewRoundChangedError,
 } from '../bureau-errors';
-import { isClosedUnansweredIn } from '../canceled-approvals';
+import { isClosedByCancelIn, isClosedUnansweredIn } from '../canceled-approvals';
 import { chatIncarnationFrom } from '../run-contributors';
 import { settleCall } from '../a2a-continuation';
 import {
@@ -992,21 +992,18 @@ export function createReviewResolution<D extends AgentDefinitions>(
   }
 
   /**
-   * Why an answer to an approval that is settled comes too late. The session says it before the
-   * cancel has recorded anything else: an approval that nobody answered, and that has not run out,
-   * was closed by the cancel of its run.
+   * Why an answer to an approval that is settled comes too late. The session can say that a cancel
+   * closed it before the cancel has recorded anything else.
    */
   async function closedApprovalError({
     id,
     runId,
     sessionId,
-    approval,
   }: ToolApprovalReview): Promise<BureauError> {
     const session = await runtime.sessionStore?.load(sessionId);
-    const unanswered = session !== undefined && isClosedUnansweredIn(session.metadata, id);
-    const expiresAt = approval.approvalBinding?.expiresAt ?? Number.POSITIVE_INFINITY;
     const canceled =
-      unanswered && (expiresAt > core.shownClock.now() || (await isCanceledRun(runId)));
+      (session !== undefined && isClosedByCancelIn(session, runId, id)) ||
+      (await isCanceledRun(runId));
     return new ReviewAlreadyResolvedError(
       canceled ? canceledReason(runId, id) : `Review with id "${id}" is already resolved`,
     );
