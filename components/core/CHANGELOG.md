@@ -18,6 +18,16 @@
 
 - A `SignInForm`'s `wait` error without a `retryAt` says "Wait a while, then try again.", with no claim of too many tries, because a server also sends it for other reasons. With a time the message is unchanged.
 
+- The children of a `Modal`'s or `Drawer`'s body sit 16px apart, where they touched, so a row of buttons no longer sits against the copy above it. A chromeless `Modal` keeps no spacing, and a margin the page sets on a child wins.
+
+- In development, an open `Modal` whose body ends in a row of two or more buttons, with no `footer`, says in the console to use `footer` or `ConfirmDialog`.
+
+- The buttons of a centered `Modal` are 20px from its bottom edge, as they are from its side, where they were 12px. A docked phone sheet is unchanged.
+
+- A `GroupedList` directly in a `Drawer` with `modal={false}` has equal room at both sides.
+
+- `ToolPicker` has `itemNounSingular`, for a count of one ("1 tool"). A group nothing can be chosen from shows its `note` without a count. Its title, search field and checkboxes line up with its buttons.
+
 ## 0.44.1
 
 - Breaking: a `Popover` with a `trigger` snippet and without the new `lazy` prop keeps its panel in the server HTML, in a closed native popover, and no longer portals it: the panel stays where it is written, renders its content while closed, cannot sit in a paragraph, and docks to the bottom edge on a phone instead of opening a `Drawer`. `portalScopeClass` does not apply to it. Spread the snippet's new argument on the button (`{#snippet trigger(attributes)}`) and it opens on a page that is never hydrated. Pass `lazy` for the behavior of 0.44. `Citation` does, so its sources cannot be opened without a script.
