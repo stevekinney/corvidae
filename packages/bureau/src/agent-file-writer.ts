@@ -76,7 +76,11 @@ export interface WorkerChoiceWrite {
   readonly held?: AgentFileDefinition | undefined;
   /** The rows withheld from the caller: a Worker on one is a Worker nobody paired. */
   readonly hides?: HiddenModel | undefined;
-  /** An API key made the write. A key never chooses a Worker, whoever paired it. */
+  /**
+   * Anyone but a signed-in person made the write, such as an API key. They never choose a Worker,
+   * whoever paired it. `approvalChangesOf` says so and not `starterOf`, which counts every
+   * credential that is no API key as a person.
+   */
   readonly byKey?: boolean | undefined;
 }
 
@@ -178,8 +182,8 @@ export interface AgentFileSaveOptions {
   readonly approvalChanges?: ApprovalChanges | undefined;
   /**
    * The rows withheld from the caller. A `copyOf` that runs on one is no source at all, and a write
-   * can't choose a Worker that is one (COR-3670). A caller whose `approvalChanges` is `stricter` is
-   * an API key, which can choose none.
+   * can't choose a Worker that is one (COR-3670). A caller whose `approvalChanges` is `stricter`,
+   * which is anyone but a signed-in person, can choose none.
    */
   readonly hides?: HiddenModel | undefined;
   /**

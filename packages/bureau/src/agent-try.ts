@@ -99,8 +99,8 @@ export interface TryAgentEntry {
   /** The owner of record of the context, who alone may run the agent. */
   readonly owner: string;
   /**
-   * Whether a person tried it, who is then its author (COR-3670). An API key is nobody in
-   * particular, so what it tries has no author.
+   * Whether a person tried it, who is then its author (COR-3670). `recordedStarter` says so: an
+   * API key or another agent is nobody in particular, so what it tries has no author.
    */
   readonly byPerson: boolean;
   /** The one context the agent belongs to. */

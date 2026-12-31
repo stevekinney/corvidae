@@ -908,6 +908,9 @@ describe('a file on a host with members that whoever paired the Worker didn’t 
       cleanups.push(() => world.call(actor, 'bureau.hooks.delete', { hookId }));
       return hookId;
     };
+    // What her key starts itself runs on her Worker, so what it starts through a hook does too.
+    expect(await world.chat('key:admin', agent, fresh('chat'))).toContain('Four.');
+    expect(calls).toHaveLength(1);
     const hookId = await hookOf(world.me);
     /** The newest instance of the workflow, once a chat of `actor`'s has set one off. */
     const fired = async (actor: string, chatted: string) => {
@@ -936,7 +939,7 @@ describe('a file on a host with members that whoever paired the Worker didn’t 
       people: { known: true, people: [world.owner] },
     };
     expect(await fired(world.me, agent)).toEqual({ ...hers, startedBy: undefined });
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
     // Her own key: the instance is a key's from now on, and it is hers all the same.
     await accepted(
       world.call('key:admin', 'bureau.hooks.update', {
@@ -945,7 +948,7 @@ describe('a file on a host with members that whoever paired the Worker didn’t 
       }),
     );
     expect(await fired(world.me, agent)).toEqual({ ...hers, startedBy: 'api-key' });
-    expect(calls).toHaveLength(4);
+    expect(calls).toHaveLength(5);
     // Somebody else's hook, which their chat with an ordinary agent sets off.
     const ordinary = fresh('ordinary');
     await accepted(world.create(world.me, ordinary, onHost()));
@@ -956,7 +959,7 @@ describe('a file on a host with members that whoever paired the Worker didn’t 
       startedBy: undefined,
       people: { known: true, people: [world.owner, 'team:other-admin'] },
     });
-    expect(calls).toHaveLength(4);
+    expect(calls).toHaveLength(5);
     // That chat alone: the refused step was not answered here instead.
     expect(world.hostAsked).toHaveLength(1);
   });

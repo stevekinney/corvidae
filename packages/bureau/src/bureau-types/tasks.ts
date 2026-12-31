@@ -126,8 +126,8 @@ export interface TryAgentOptions {
   readonly approvalChanges?: ApprovalChanges | undefined;
   /**
    * The rows withheld from the caller: a definition that names a Worker on one is refused as one
-   * that names a Worker nobody paired (COR-3670). A caller whose `approvalChanges` is `stricter`, an
-   * API key, can try no agent on a Worker.
+   * that names a Worker nobody paired (COR-3670). A caller whose `approvalChanges` is `stricter`,
+   * which is anyone but a signed-in person, can try no agent on a Worker.
    */
   readonly hides?: HiddenModel | undefined;
   /** How the first task is started, as {@link StartTaskOptions.startedBy}. */
