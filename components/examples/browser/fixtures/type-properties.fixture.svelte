@@ -142,7 +142,7 @@
         <MultiSelect
           id="type-row-multiple"
           label="Watching"
-          items={[{ value: 'one', label: 'One' }]}
+          items={[{ id: 'one', label: 'One' }]}
         />
       {/snippet}
     </SettingRow>
