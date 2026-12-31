@@ -11,7 +11,7 @@
 
 <script lang="ts">
   import type { PopoverProps } from './popover.types.ts';
-  import { onDestroy, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import type { Placement } from '@floating-ui/dom';
   import { createAnchoredOverlay } from '@lostgradient/foundation/_internal/anchored-overlay.svelte.ts';
@@ -365,6 +365,9 @@
     });
     sheetFormChosen = true;
   });
+  // Read by the open lifecycle, which must not run again when an open panel's form is chosen late:
+  // its teardown would take focus back to the trigger.
+  const inDrawer = $derived(sheetForm === 'drawer');
   // A panel the stylesheet still places is docked by the stylesheet too.
   const dockedByScript = $derived(sheetForm === 'docked' && !stylesheetPlaced);
 
@@ -482,8 +485,11 @@
   });
   const resolvedPositionStyle = $derived(anchoredOverlay.positionStyle || lastPositionStyle);
 
+  // True once the mount has reached the DOM.
+  let mountRendered = $state(false);
   $effect(() => {
     mounted = true;
+    void tick().then(() => (mountRendered = true));
   });
 
   $effect(() => {
@@ -541,7 +547,7 @@
     if (!open) return;
     if (!anchorElement) return;
     // The bottom Drawer owns focus, Escape, and focus restoration itself.
-    if (sheetForm === 'drawer') return;
+    if (inDrawer) return;
     // Snapshot focusManagement at open time. untrack so a consumer changing the
     // prop while open (even via a parent re-render) does not tear down and re-run
     // this effect — matching the resolvedAnchorAtOpen snapshot below.
@@ -643,7 +649,7 @@
     if (!wireTriggerAria) return;
     // Written again once mounted: `popovertarget` leaving the button re-runs its attribute spread,
     // which takes off what was set on it from outside.
-    void mounted;
+    void mountRendered;
     const target = anchorElement;
     if (!target) return;
     const prior = {
