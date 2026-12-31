@@ -840,7 +840,8 @@ export function describePasskeyContract(
       const second = await browser.prepare.add(await createSoftwarePasskey());
       world.clock.time += 6 * MINUTE + 1;
       expect(await partOf(second(), 'body')).toEqual({ error });
-      expect(await partOf(browser.add(await createSoftwarePasskey()), 'body')).toEqual({ error });
+      const options = await browser.post('/passkey/add/options', {});
+      expect(options).toMatchObject({ status: 400, body: { error } });
       expect(await partOf(browser.remove(key.id), 'location')).toBe(`/security?error=${error}`);
       expect(await world.read('SELECT * FROM credentials_recovery_codes')).toEqual(before);
       expect(await world.read('SELECT * FROM credentials_passkeys')).toHaveLength(2);
@@ -1178,6 +1179,8 @@ export function describePasskeyContract(
         'https://other.example/',
         `${ORIGIN}/home`,
         '//other.example',
+        '//other.example/path',
+        '/home\\path',
         '/\\other.example',
         '\\\\other.example',
         '/\t/other.example',
