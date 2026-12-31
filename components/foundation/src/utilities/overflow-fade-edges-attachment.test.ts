@@ -103,7 +103,7 @@ describe('overflowFadeEdges', () => {
         axis === 'block'
           ? ['data-cinder-overflows-start', 'data-cinder-overflows']
           : ['data-cinder-overflows-inline-start', 'data-cinder-overflows-inline-end'];
-      expect([node.hasAttribute(start!), node.hasAttribute(end!)]).toEqual([...expected]);
+      expect([node.hasAttribute(start), node.hasAttribute(end)]).toEqual([...expected]);
 
       if (typeof cleanup === 'function') cleanup();
       node.remove();
