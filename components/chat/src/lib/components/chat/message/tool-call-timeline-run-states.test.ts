@@ -306,7 +306,7 @@ describe('R7: a failed step', () => {
     await tick();
     const item = container.querySelector('[data-cinder-tool-call-status="failed"]');
     const row = item?.querySelector('.chat-tool-call-row');
-    expect(row?.getAttribute('aria-expanded')).toBe('true');
+    expect(row?.closest('details')?.open).toBe(true);
     expect(row?.querySelector('.chat-tool-call-status')).toBeNull();
     const failure = item?.querySelector('.chat-tool-call-failure');
     expect(failure?.querySelector('.chat-tool-call-failure-summary')?.textContent?.trim()).toBe(

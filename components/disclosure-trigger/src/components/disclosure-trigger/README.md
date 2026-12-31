@@ -15,6 +15,8 @@ Give it the region it opens, and it draws a `<details>` whose `<summary>` is the
 </DisclosureTrigger>
 ```
 
+When the trigger names a section, pass `heading={{ level: 3, id, class }}`. The label is drawn as that heading inside the `<summary>`; a heading around the whole component would hold the region too.
+
 ## Which to use
 
 - **`region`:** the region can sit directly after the trigger. Choose it unless something below rules it out.
