@@ -15,7 +15,7 @@ import { Conversation, createConversationHistory } from 'conversationalist';
 import { stopWhen } from '../conditions/index';
 import { type ActiveRun, createActiveRun } from '../create-run';
 import { makeInterruptedRunResult } from '../durable/active-run-result-reconstruction';
-import { type CombinedOperativeEventMap, RunCompletedEvent } from '../events';
+import { type CombinedOperativeEventMap, RunCompletedEvent, StepCompletedEvent } from '../events';
 import { createStore } from './store';
 
 function completedRun(runId: string) {
@@ -89,6 +89,24 @@ describe('Store usage (COR-2859)', () => {
     store.register(run, run.runId);
     await run.result;
     expect(Object.hasOwn(store.getRun('plain-run')?.usage ?? {}, 'reportedCost')).toBe(false);
+  });
+});
+
+describe('Store steps of a resumed run (COR-3680)', () => {
+  it('takes the steps it never saw complete from the result, and what they wait on', async () => {
+    const finished = await completedRun('finished-run').result;
+    const [step] = finished.steps;
+    if (step === undefined) throw new Error('the run took no step');
+    const store = createStore();
+    const emitter = new CompletableEventTarget<CombinedOperativeEventMap>();
+    store.register(heldRun(emitter), 'resumed-run');
+    const second = { ...step, step: 1 };
+
+    emitter.dispatch(new StepCompletedEvent(second));
+    expect(store.getRun('resumed-run')?.steps.map((taken) => taken.step)).toEqual([1]);
+    emitter.dispatch(new RunCompletedEvent({ ...finished, steps: [step, second] }));
+
+    expect(store.getRun('resumed-run')?.steps).toEqual([step, second]);
   });
 });
 

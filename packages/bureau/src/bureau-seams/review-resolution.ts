@@ -53,6 +53,7 @@ import type { BureauCore, ReviewAuditAttachment, ScheduledFireApprovalEnding } f
 import type { BureauToolbox } from '../runtime-composition-types';
 import {
   DURABLE_FORCIBLY_TERMINABLE_STATUSES,
+  stepCompletionTimes,
   terminalActionTimestamp,
 } from '../durable-run-waits';
 import { type ReviewDecisionRequest, digestReviewDelivery } from '../review-decision-record';
@@ -153,7 +154,7 @@ export interface ReviewResolutionPeers {
     runId: string,
     ending: 'settled' | 'canceled' | 'removed',
     scope?: { sessionId?: string | undefined },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   /** Releases the approval a scheduled fire holds. */
   readonly releaseScheduledFireApproval: (
     runId: string,
@@ -307,9 +308,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
 
       // Tool-approval: any step result still needing approval, across every
       // step (not just the last) — the run may have continued past it.
-      const stepCompletedTimestamps = runState.actions
-        .filter((action) => action.type === 'step.completed')
-        .map((action) => action.timestamp);
+      const stepCompletedTimestamps = stepCompletionTimes(runState);
 
       for (const [stepIndex, step] of runState.steps.entries()) {
         for (const result of step.results) {
