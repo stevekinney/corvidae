@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { buildProduction } from "../../src/build/index.ts";
 
 const fixture = join(import.meta.dir, "../workerd/fixture");
-const nativeTest = join(import.meta.dir, "serve-node.test.ts");
+const nativeTest = join(import.meta.dir, "serve-node.node-fixture.ts");
 type NodeTestResult = {
   exitCode: number | null;
   failCount: number;

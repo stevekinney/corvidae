@@ -7,7 +7,7 @@ import {
   expect,
   test,
 } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { buildProduction } from "../../src/build/index.ts";
 import { dataMediaType } from "../../src/data/contract.ts";
@@ -15,6 +15,7 @@ import { readDataResponse } from "../../src/data/transport.ts";
 import { createApplication } from "../../src/server/index.ts";
 import type { ApplicationOptions } from "../../src/server/types.ts";
 import { error, redirect } from "../../src/universal.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 const probe = globalThis as typeof globalThis & { malformedLoads?: string[] };
 
@@ -41,8 +42,7 @@ const seen: unknown[] = [];
 
 beforeAll(async () => {
   const parent = join(process.cwd(), ".velveteen/build");
-  await mkdir(parent, { recursive: true });
-  directory = await mkdtemp(join(parent, "malformed-"));
+  directory = await makeTemporaryDirectory(join(parent, "malformed-"));
   const build = async (name: string, basePath?: string) => {
     const project = join(directory, name);
     for (const [file, content] of Object.entries(files)) {

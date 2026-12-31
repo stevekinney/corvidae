@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 type Observation = {
   request: {
@@ -43,8 +44,7 @@ const readObservation = async (
 };
 
 test("D01: native static file responses expose their serving limits", async () => {
-  await mkdir(join(process.cwd(), ".velveteen/build"), { recursive: true });
-  const buildDirectory = await mkdtemp(
+  const buildDirectory = await makeTemporaryDirectory(
     join(process.cwd(), ".velveteen/build/native-serving-"),
   );
   const filePath = join(buildDirectory, "asset.txt");

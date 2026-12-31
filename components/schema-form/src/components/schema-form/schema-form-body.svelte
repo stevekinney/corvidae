@@ -7,7 +7,12 @@
 -->
 <script lang="ts">
   import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
-  import { tick, untrack, type Snippet } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
+  import {
+    UNHYDRATED_ATTRIBUTE,
+    unhydratedElement,
+  } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
+  import { readEarlyAnswers } from './schema-form-early-answers.ts';
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { ownEntry } from '@lostgradient/tokens/own-entry';
@@ -49,6 +54,7 @@
   import SchemaFormChips from './schema-form-chips.svelte';
   import SchemaFormReadOnly from './schema-form-read-only.svelte';
   import SchemaFormSecret from './schema-form-secret.svelte';
+  import { askForEarlyAnswers } from '@lostgradient/foundation/_internal/server-field.ts';
   import DurationField from '@lostgradient/duration-field/components/duration-field/duration-field.svelte';
   import { focusFirstProblem } from '@lostgradient/form/components/form/focus-first-problem.ts';
   import SchemaFormJsonPanel from './schema-form-json-panel.svelte';
@@ -213,6 +219,21 @@
   const filterQuery = $derived(filterText.trim().toLowerCase());
 
   const formId = $derived((rest.id as string | undefined) ?? `${generatedId}-form`);
+  /**
+   * False in the server HTML and until a hydrated form mounts, so nothing submits it before the
+   * script that collects the answers is running. A client-only mount has no server form to wait on.
+   */
+  let mounted = $state(
+    typeof document !== 'undefined' && untrack(() => unhydratedElement(formId, 'form') === null),
+  );
+  askForEarlyAnswers();
+  const earlyAnswers = readEarlyAnswers(untrack(() => unhydratedElement(formId, 'form')));
+  onMount(() => {
+    mounted = true;
+    // The controls Submit was waiting on are listening now; `tick` draws what they take.
+    earlyAnswers.enter();
+    void tick().then(earlyAnswers.settle);
+  });
   const rootFields = $derived(
     arrangeFields(model.field.kind === 'object' ? model.field.fields : [model.field]),
   );
@@ -247,6 +268,8 @@
   }
 
   function stringValue(field: SchemaFormField): string {
+    const typing = earlyAnswers.typing(fieldDomId(field));
+    if (typing !== undefined) return typing;
     const current = getValueAtPath(formState.formValue, field.path);
     return current === undefined || current === null ? '' : String(current);
   }
@@ -569,13 +592,30 @@
     return undefined;
   }
 
-  async function handleSubmit(event: SubmitEvent) {
-    if (allowNativeSubmit) {
+  /**
+   * Sends the validated form. A form ignores a submit made while it is still dispatching one, and
+   * validation can finish within that dispatch, so the resubmit waits for a later task.
+   */
+  async function resubmitNatively(event: SubmitEvent) {
+    await tick();
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    const form = formElement as HTMLFormElement | undefined;
+    if (!form?.isConnected) return;
+    allowNativeSubmit = true;
+    try {
+      form.requestSubmit(nativeSubmitter(event));
+    } finally {
       allowNativeSubmit = false;
-      return;
     }
+  }
+
+  async function handleSubmit(event: SubmitEvent) {
+    if (allowNativeSubmit) return;
 
     event.preventDefault();
+    // A form that sends itself is submitted again once validated, so no other listener on it
+    // acts on this unvalidated submit.
+    if (shouldResumeNativeSubmit()) event.stopImmediatePropagation();
     if (submitting) return;
 
     const submitId = activeSubmitId + 1;
@@ -611,11 +651,7 @@
         }
       }
 
-      if (shouldResumeNativeSubmit()) {
-        allowNativeSubmit = true;
-        await tick();
-        (formElement as HTMLFormElement | undefined)?.requestSubmit(nativeSubmitter(event));
-      }
+      if (shouldResumeNativeSubmit()) await resubmitNatively(event);
     } finally {
       if (activeSubmitId === submitId) submitting = false;
     }
@@ -1302,18 +1338,13 @@
   role={bare ? 'group' : undefined}
   novalidate={bare ? undefined : (novalidate ?? true)}
   onsubmit={bare ? undefined : handleSubmit}
+  {...{ [UNHYDRATED_ATTRIBUTE]: mounted || bare ? undefined : '' }}
 >
   {#if readOnly}
     <SchemaFormReadOnly field={model.field} value={formState.formValue} {secrets} />
   {:else}
     {#if rootError}
-      <p
-        id={rootErrorId}
-        class="cinder-schema-form__error"
-        role="alert"
-        aria-live="polite"
-        tabindex="-1"
-      >
+      <p id={rootErrorId} class="cinder-schema-form__error" role="alert" tabindex="-1">
         {rootError}
       </p>
     {/if}
@@ -1383,9 +1414,15 @@
         type="submit"
         variant="primary"
         class="cinder-schema-form__submit"
-        disabled={frozen}
+        disabled={frozen || !mounted}
         label={submitting ? 'Validating...' : submitLabel}
+        {...{ autocomplete: 'off' }}
       />
+    {:else if !mounted && !bare}
+      <!-- With no button of its own, a form still submits on Enter. A disabled default button is
+           what stops that with no script. -->
+      <button type="submit" aria-label={submitLabel} disabled hidden {...{ autocomplete: 'off' }}
+      ></button>
     {/if}
   {/if}
 </svelte:element>

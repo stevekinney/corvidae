@@ -239,7 +239,8 @@ const FILLED_CASES: readonly RingCase[] = [
     label: 'SchemaForm submit',
     slug: 'schema-form',
     expected: 'gap',
-    target: (page) => page.locator('.cinder-schema-form__submit'),
+    // The fixture page holds several forms; this one is a plain schema and its own Submit.
+    target: (page) => page.locator('#example-mount-json-schema .cinder-schema-form__submit'),
   },
   {
     label: 'FileUpload browse button',

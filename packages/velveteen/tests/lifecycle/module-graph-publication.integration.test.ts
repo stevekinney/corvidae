@@ -2,8 +2,9 @@ import { throwingRejectionOf } from "@lostgradient/testing/promise-outcome";
 import { compile } from "svelte/compiler";
 import { expect, test } from "bun:test";
 import { chromium } from "@playwright/test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 type Application = {
   generation: string;
@@ -24,8 +25,7 @@ type Generation = {
 
 test("P10: native ModuleGraph publication preserves requests and disposes actual application resources", async () => {
   const root = resolve(import.meta.dir, "../..");
-  await mkdir(join(root, ".velveteen/lifecycle"), { recursive: true });
-  const directory = await mkdtemp(
+  const directory = await makeTemporaryDirectory(
     join(root, ".velveteen/lifecycle/publication-"),
   );
   const events = new EventTarget();
