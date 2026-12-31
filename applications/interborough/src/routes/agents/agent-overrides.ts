@@ -79,6 +79,7 @@ export function overridesDefinition(detail: AgentDetail, state: AgentOverridesSt
     retry: null,
     compaction: null,
     interceptors: overrides.interceptors,
+    escalations: null,
     references: null,
     guardrails: overrides.guardrails,
     approvals: overrides.approvals,

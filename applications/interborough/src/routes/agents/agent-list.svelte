@@ -44,19 +44,23 @@
   import { getConnection } from '~/src/application/connection.svelte.ts';
   import FileLocationDetail from '~/src/application/file-location-detail.svelte';
   import ListPageEmpty from '~/src/application/list-page-empty.svelte';
-  import { AGENT_EDITOR_COPY, AGENTS_COPY } from '~/src/application/copy/agents.ts';
+  import {
+    AGENT_EDITOR_COPY,
+    AGENT_SETUP_COPY,
+    AGENTS_COPY,
+  } from '~/src/application/copy/agents.ts';
   import { CHAT_COPY } from '~/src/application/copy/chat.ts';
   import { CONNECTION_COPY, RETRY_LABEL, STALE_DATA_LABEL } from '~/src/application/copy/views.ts';
   import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
   import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
   import {
-    codexSetupNeeded,
+    agentSetupNeeded,
     listAgentDefinitions,
     unavailableHere,
     type AgentListing,
   } from '~/src/lib/agent-definitions.ts';
-  import { agentEditPath } from '~/src/lib/agent-paths.ts';
+  import { agentEditPath, agentPath, pluginOfAgent } from '~/src/lib/agent-paths.ts';
   import { agentsListQuery } from '~/src/lib/agent-queries.ts';
   import { listAllContexts } from '~/src/lib/bureau-client.ts';
   import { getHostPaths } from '~/src/lib/host-paths.ts';
@@ -114,15 +118,13 @@
   const refusedReason = $derived(
     [...new Set(refused.map((entry) => unavailableHere(entry.problem)?.reason))].join(' '),
   );
-  // Nor is anything wrong with the file of an agent whose payer Codex isn't using (COR-3265).
-  const needingSetup = $derived(
-    unusable.filter((entry) => codexSetupNeeded(entry.problem) !== undefined),
-  );
+  // Nor is anything wrong with the file of an agent that waits to be set up, whether Codex isn't using
+  // its payer (COR-3265) or its Worker can't run it now (COR-3670).
+  const needingSetup = $derived(unusable.filter((entry) => agentSetupNeeded(entry) !== undefined));
   const invalid = $derived(
     unusable.filter(
       (entry) =>
-        unavailableHere(entry.problem) === undefined &&
-        codexSetupNeeded(entry.problem) === undefined,
+        unavailableHere(entry.problem) === undefined && agentSetupNeeded(entry) === undefined,
     ),
   );
 
@@ -315,7 +317,7 @@
     activity={activityOf(row)}
     countsKnown={chats.isSuccess}
     editSlot={matchedAvailable.some((agent) => agent.editable)}
-    chatBlocked={noProvider && row.usesModel}
+    chatBlocked={noProvider && row.needsProvider}
   />
 {/snippet}
 
@@ -642,10 +644,11 @@
             aria-label={AGENTS_COPY.needSetupLabel}
           >
             {#snippet children(entry: AgentListing)}
+              {@const setup = agentSetupNeeded(entry)}
               <!-- The same lines as the rows of the agents this host never runs, with what is missing. -->
               <StackedListItem
                 lines
-                href={router.href(agentEditPath(entry.id))}
+                href={router.href(agentPath(entry.id))}
                 data-agent={entry.id}
                 data-state="needs-setup"
               >
@@ -653,9 +656,13 @@
                   <span class="ib-agent-name">{entry.name}</span>
                 {/snippet}
                 {#snippet badge()}<Badge variant="warning" size="sm"
-                    >{AGENT_EDITOR_COPY.codexSetup.title}</Badge
+                    >{setup?.kind === 'codex'
+                      ? AGENT_EDITOR_COPY.codexSetup.title
+                      : AGENTS_COPY.needsSetupBadge}</Badge
                   >{/snippet}
-                {#snippet detail()}{codexSetupNeeded(entry.problem)}{/snippet}
+                {#snippet detail()}{setup?.kind === 'save' && pluginOfAgent(entry.id) === null
+                    ? AGENT_SETUP_COPY.save
+                    : setup?.message}{/snippet}
               </StackedListItem>
             {/snippet}
           </DataList>

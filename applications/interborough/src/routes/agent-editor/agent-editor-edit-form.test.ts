@@ -276,6 +276,8 @@ describe('a save of a saved agent', () => {
       tools: ['lookup-order'],
       approvals: { 'lookup-order': 'always' },
       guardrails: ['acme:pii', { id: 'acme:refund-cap', configuration: { cap: 50 } }],
+      escalations: ['acme:pii'],
+      worker: { installation: 'one', billing: 'plan' },
       limits: {
         steps: 12,
         cost: { run: 1.5, chat: 4, warn: [0.5] },
@@ -299,6 +301,8 @@ describe('a save of a saved agent', () => {
         cost: { run: 1.5, chat: 4, warn: [0.5] },
         tools: { calls: 30, seconds: 90 },
       },
+      escalations: ['acme:pii'],
+      worker: { installation: 'one', billing: 'plan' },
       instructions: 'Changed.',
     });
   });

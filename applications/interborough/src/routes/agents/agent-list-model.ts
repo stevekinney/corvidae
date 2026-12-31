@@ -7,6 +7,7 @@
  * edited, the reason a plugin's agent cannot run.
  */
 import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
+import { agentNeedsProvider } from '~/src/application/first-run.ts';
 import type { AgentListing } from '~/src/lib/agent-definitions.ts';
 import { agentLabel } from '~/src/lib/agent-label.ts';
 import { pluginOfAgent } from '~/src/lib/agent-paths.ts';
@@ -34,8 +35,8 @@ export type AgentRow = {
   readonly codex?: boolean;
   /** Whether the agent is a file, which has an editor. */
   readonly editable: boolean;
-  /** Whether the agent answers with a model, so a chat with it needs a provider. */
-  readonly usesModel: boolean;
+  /** Whether a chat with the agent needs a provider of this host's: {@link agentNeedsProvider}. */
+  readonly needsProvider: boolean;
   /** The plugin that ships the agent, by name, or `null` for the host's and the owner's own. */
   readonly plugin: string | null;
   /** The chats had with it, or `undefined` when the Bureau has not counted any. */
@@ -53,7 +54,7 @@ export function agentRowTitle(name: string): string {
 
 /** The row of an agent that can run, from the Bureau's listing and the chats it has had. */
 export function availableRow(
-  agent: Pick<AgentSummary, 'name' | 'displayName' | 'description' | 'kind' | 'media'>,
+  agent: Pick<AgentSummary, 'name' | 'displayName' | 'description' | 'kind' | 'media' | 'worker'>,
   usage: AgentChatUsage | undefined,
 ): AgentRow {
   const plugin = pluginOfAgent(agent.name);
@@ -64,7 +65,7 @@ export function availableRow(
     state: 'available',
     builtIn: agent.kind === 'code' && plugin === null,
     editable: agent.kind === 'file',
-    usesModel: agent.media !== null,
+    needsProvider: agentNeedsProvider(agent),
     plugin,
     usage,
   };
@@ -82,7 +83,7 @@ export function unavailableRow(
     state: 'unavailable',
     builtIn: false,
     editable: false,
-    usesModel: false,
+    needsProvider: false,
     plugin: pluginOfAgent(listing.id),
     usage,
   };
@@ -101,7 +102,7 @@ export function disabledRow(
     state: 'disabled',
     builtIn: listing.source === 'code' && plugin === null,
     editable: listing.source === 'file',
-    usesModel: false,
+    needsProvider: false,
     plugin,
     usage,
   };

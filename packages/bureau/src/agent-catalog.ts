@@ -26,6 +26,8 @@ import {
 import type { Tool } from 'armorer';
 
 import { AgentFileError, type AgentFileDefinitionInput, type AgentFileProblem } from './agent-file';
+import type { AgentWorkerChoice } from './agent-file-worker';
+import type { AgentReferenceDigest } from './agent-reference-documents';
 import type { AgentIdRenameRecord } from './agent-id-rename-store';
 import { agentSkillNames } from './agent-skills';
 import {
@@ -287,9 +289,10 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
    * One agent as an editor needs it, or `undefined` when no agent has that identifier. For a file
    * agent it reads the file now: the listing fields, the file's exact `text`, and the
    * `definition` it parses to, all describing the same bytes as `definitionHash`. A code-defined
-   * agent has neither a file nor a definition Bureau can show, so both are `null`.
+   * agent has neither a file nor a definition Bureau can show, so both are `null`. `reader` is the
+   * person who reads it, for whom each reference document says whether it changed (COR-3670).
    */
-  detail(id: string): Promise<AgentFileDetail | undefined>;
+  detail(id: string, reader?: string): Promise<AgentFileDetail | undefined>;
   /**
    * The models the named agent allows a session to be switched to, and the one its next step would
    * use with no override, against the deployment's model catalog as it is now (COR-1708), or
@@ -303,6 +306,14 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
    * that caller reads, with what is wrong with it.
    */
   withheld(hides: HiddenModel): ReadonlyMap<string, AgentFileProblem | undefined>;
+  /**
+   * COR-3670 — why a start of `name` is refused when its Worker, or that of an agent below it, is
+   * the reason: what the listing says to a caller from whom `hides` withholds rows. `undefined`
+   * for an agent that can start, or that can't for any other reason.
+   */
+  workerRefusal(name: string, hides?: HiddenModel): string | undefined;
+  /** COR-3670 — where the file agent `name` runs, when that is a paired Worker. */
+  workerChoice(name: string): AgentWorkerChoice | undefined;
   /** The tools an agent file may name: the deployment's tool catalog, by name. */
   tools(): readonly AgentToolDescription[];
   /**
@@ -412,6 +423,10 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
       readonly actor?: string | undefined;
       /** Which changes to approvals the `definition` may make, as `update` takes it. */
       readonly approvalChanges?: ApprovalChanges | undefined;
+      /** The rows withheld from the caller, as `update` takes them. */
+      readonly hides?: HiddenModel | undefined;
+      /** The documents as the caller read them, as `update` takes them. */
+      readonly expectedReferences?: readonly AgentReferenceDigest[] | undefined;
     },
   ): Promise<AgentIdRenameRecord>;
   /**
@@ -526,6 +541,8 @@ export interface CreateAgentCatalogOptions {
         referenceDocuments?: readonly AgentReferenceDocument[],
         actor?: string,
         approvalChanges?: ApprovalChanges,
+        hides?: HiddenModel,
+        expectedReferences?: readonly AgentReferenceDigest[],
       ) => Promise<AgentIdRenameRecord>)
     | undefined;
   /** Where the last editor of each agent revision is kept (COR-3421). */
@@ -886,7 +903,7 @@ export function createAgentCatalog<D extends AgentDefinitions>(
         ...(files?.list() ?? []).map(gated),
       ];
     },
-    async detail(id) {
+    async detail(id, reader) {
       const code = byName.get(id);
       if (code !== undefined) {
         return {
@@ -912,7 +929,7 @@ export function createAgentCatalog<D extends AgentDefinitions>(
           codeDefinition: describeCodeAgent(disabled.agent, descriptors(), modelPolicy()),
         };
       }
-      const fileDetail = await files?.detail(id);
+      const fileDetail = await files?.detail(id, reader);
       const detail = fileDetail === undefined ? undefined : gated(fileDetail);
       const from = detail?.definition?.from;
       if (detail === undefined || from === undefined) return detail;
@@ -941,6 +958,11 @@ export function createAgentCatalog<D extends AgentDefinitions>(
       }
       return withheld;
     },
+    workerRefusal(name, hides) {
+      const found = files?.workerProblemOf(name, hides);
+      return found && `Agent "${found.agentName}" is unavailable: ${found.message}`;
+    },
+    workerChoice: (name) => files?.workerChoiceOf(name),
     models(name, hides) {
       const code = byName.get(name);
       const agent = code === undefined ? files?.find(name) : effectiveOf(name, code.agent);
@@ -1013,6 +1035,8 @@ export function createAgentCatalog<D extends AgentDefinitions>(
         renameOptions.referenceDocuments,
         renameOptions.actor,
         renameOptions.approvalChanges,
+        renameOptions.hides,
+        renameOptions.expectedReferences,
       );
     },
     duplicate: async (id, writeOptions) => {

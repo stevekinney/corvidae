@@ -27,7 +27,11 @@ export const INSTALLS = [
 export const queueOf = (installationId: string): string => `worker-${installationId}`;
 
 /** The model connection a test Worker announces, in `scope`. */
-export const announcement = (scope: string, models: readonly string[] = ['test-model']) => ({
+export const announcement = (
+  scope: string,
+  models: readonly string[] = ['test-model'],
+  billing: 'api-key' | 'plan' = 'api-key',
+) => ({
   interborough: {
     version: 1,
     connections: [
@@ -36,7 +40,7 @@ export const announcement = (scope: string, models: readonly string[] = ['test-m
         id: 'openai',
         revision: 1,
         provider: 'openai',
-        billing: 'api-key',
+        billing,
         models: [...models],
       },
     ],

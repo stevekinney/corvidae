@@ -2,7 +2,11 @@ import type { CatalogOperations } from '@lostgradient/bureau-sdk';
 import type { HttpClient } from '@lostgradient/weft';
 import type { QueryClient } from '@tanstack/svelte-query';
 
-import { getAgentCatalog, getAgentDefinition } from '~/src/lib/agent-definitions.ts';
+import {
+  agentSetupNeeded,
+  getAgentCatalog,
+  getAgentDefinition,
+} from '~/src/lib/agent-definitions.ts';
 import { agentsListQuery } from '~/src/lib/agent-queries.ts';
 import { AUDIT_EVENT_TYPES } from '~/src/lib/audit-event-types.ts';
 import { createBureauClient } from '~/src/lib/bureau-api.ts';
@@ -93,23 +97,24 @@ function notFound(what: string): ViewProbeFault {
 /**
  * An agent the Bureau does not list can still have a page: one that a disabled plugin ships is
  * `unavailable`, which the list leaves out because it lists what can run, and its page is readable
- * (design rows 39c and 46g). Any other agent the list leaves out is not found. The answer is the
+ * (design rows 39c and 46g), and so is the page of one that only waits to be set up, which says what
+ * it waits for (COR-3670). Any other agent the list leaves out is not found. The answer is the
  * page's own read of the agent, so the page does not ask again.
  */
 async function probeUnlistedAgent(queryClient: QueryClient, agent: string): Promise<void> {
-  let state: string;
+  let hasPage: boolean;
   try {
     const detail = await queryClient.fetchQuery({
       queryKey: queryKeys.agents.definition(agent),
       queryFn: ({ signal }) => getAgentDefinition(agent, { signal }),
       retry: false,
     });
-    state = detail.state;
+    hasPage = detail.state === 'unavailable' || agentSetupNeeded(detail) !== undefined;
   } catch (error) {
     if (classifyFault(error)?.kind === 'not-found') throw notFound('agent');
     throw error;
   }
-  if (state !== 'unavailable') throw notFound('agent');
+  if (!hasPage) throw notFound('agent');
 }
 
 /** The audit log: empty when the caller may see no event, which the Bureau answers for any caller. */

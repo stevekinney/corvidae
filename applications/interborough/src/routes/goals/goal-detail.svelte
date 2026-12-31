@@ -53,6 +53,7 @@
   } from '~/src/application/connection.svelte.ts';
   import { GOALS_COPY } from '~/src/application/copy/goals.ts';
   import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { agentNeedsProvider } from '~/src/application/first-run.ts';
   import { useBureauEventsLive } from '~/src/application/live-polling.svelte.ts';
   import { restartActivity } from '~/src/application/restart/host-restart-flow.svelte.ts';
   import { useAgentDisplayName } from '~/src/lib/agent-display-name.svelte.ts';
@@ -198,11 +199,10 @@
   const needsProvider = $derived.by(() => {
     const found = goal.data;
     if (found === undefined) return false;
-    // A scripted agent names no model (`media` is null), so it needs no provider.
     const summary = (agents.data ?? []).find((agent) => agent.name === found.agentName);
     return (
       summary !== undefined &&
-      summary.media !== null &&
+      agentNeedsProvider(summary) &&
       providers.data !== undefined &&
       !providers.data.providers.some((provider) => provider.connected)
     );

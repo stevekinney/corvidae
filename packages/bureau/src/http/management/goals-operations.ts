@@ -48,7 +48,7 @@ import {
   ownerOfPrincipal,
 } from '../owner-predicate.ts';
 import { type SaysHowRunsBegin, starterOf } from '../../run-starter.ts';
-import type { BureauAgentVisibilityHost } from './deployment-operations.ts';
+import { agentNotFound, type BureauAgentVisibilityHost } from './deployment-operations.ts';
 import {
   DEFAULT_PAGE_LIMIT,
   pageFields,
@@ -772,7 +772,9 @@ export const goalsCreateOperation = defineOperation<
           data: { reason: 'goal-run-id-taken' },
         } satisfies OperationFault;
       case 'rejected':
-        throw refusal(outcome, input.agentName);
+        throw outcome.code === 'agent-not-found'
+          ? await agentNotFound(host, principal, input.agentName)
+          : refusal(outcome, input.agentName);
     }
   },
 });
@@ -1041,7 +1043,9 @@ export const goalsUpdateOperation = defineOperation<
           },
         } satisfies OperationFault;
       case 'rejected':
-        throw updateRefusal(outcome, input.agentName);
+        throw outcome.code === 'agent-not-found'
+          ? await agentNotFound(host, principal, input.agentName ?? '')
+          : updateRefusal(outcome, input.agentName);
       default:
         return {
           goalRunId: input.goalRunId,
