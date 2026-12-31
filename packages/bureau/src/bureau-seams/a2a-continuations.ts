@@ -345,8 +345,13 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       if (workflow?.status === 'pending') return undefined;
     }
     // A start its store refused throws only before the launch, so without a workflow the run never
-    // had one: its record is settled as failed because the workflow could not be prepared.
-    if (workflow === null && failedStarts.get(runId) instanceof RunStartStoreUnavailableError) {
+    // had one: its record is settled as failed because the workflow could not be prepared. An
+    // external agent's run never has a workflow, so there the record alone says.
+    if (
+      workflow === null &&
+      record?.external !== true &&
+      failedStarts.get(runId) instanceof RunStartStoreUnavailableError
+    ) {
       return false;
     }
     if (workflow === null || workflow === undefined) return record?.settled !== undefined;
@@ -717,10 +722,10 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       if (!canceled || latest?.state === 'canceled') return undefined;
       if (!held && latest?.state !== 'owed') {
         // A run that ended with nothing to follow has ended the task: that end stands. One that was
-        // canceled while it was being started never began, and ends nothing.
+        // canceled or failed while it was being started may never have begun, and ends nothing.
         const last = await core.tasks.record(lastRunId);
         const settled = last?.settled;
-        const stoppedAtStart = latest?.state === 'starting' && settled?.status === 'canceled';
+        const stoppedAtStart = latest?.state === 'starting' && settled?.status !== 'completed';
         if (settled !== undefined && !stoppedAtStart) {
           canceled = false;
           return undefined;

@@ -29,6 +29,7 @@ import {
   settle,
   TASK_CONTINUATIONS_METADATA_KEY,
   textOf,
+  WORKING,
 } from './expired-reviews.test-support.ts';
 
 export type Loss = 'refused' | 'landed';
@@ -219,7 +220,8 @@ async function cuttingProxy(url: string) {
       upstream.write(chunk);
     });
     upstream.on('data', (chunk) => {
-      const ends = /COMMIT|ROLLBACK/.test(wire.sent);
+      // The whole statement, up to the byte that ends it: `BEGIN` says `READ COMMITTED`.
+      const ends = wire.sent.includes('COMMIT\0') || wire.sent.includes('ROLLBACK\0');
       if (wire.holds && (ends || !wire.inTransaction)) {
         close();
         return;
@@ -330,7 +332,7 @@ async function ended(served: Served, id: string) {
     async () => {
       await served.bureau.maintain();
       task = await readTask(served, id);
-      return task.status.state !== 'TASK_STATE_WORKING';
+      return task.status.state !== WORKING;
     },
     { message: 'the task to end' },
   );
@@ -394,22 +396,29 @@ export function describeLostStoreAtTaskStart(
       );
     }
 
-    it('makes no call while its store stays away, and goes on once it is back', async () => {
-      const task = await approved((store, id) =>
-        store.leave(startWrite('claim', namesTheNextRun, id)),
-      );
-      const { served, store } = task;
-      for (let pass = 0; pass < 3; pass += 1) await served.bureau.maintain().catch(() => undefined);
-      expect(store.away()).toBe(true);
-      expect(task.seen).toEqual([]);
-      expect(served.world.charges).toHaveLength(1);
+    it.each([...START_WRITES])(
+      'makes no call while its store stays away from the %s write on, and goes on once it is back',
+      async (write) => {
+        const task = await approved((store, id) =>
+          store.leave(startWrite(write, namesTheNextRun, id)),
+        );
+        const { served, store } = task;
+        for (let pass = 0; pass < 3; pass += 1) {
+          await served.bureau.maintain().catch(() => undefined);
+        }
+        expect(store.away()).toBe(true);
+        expect(task.seen).toEqual([]);
+        expect(served.world.charges).toHaveLength(1);
 
-      store.comeBack();
-      const session = await served.bureau.internals.sessionStore!.load(task.contextId);
-      expect(session!.metadata[TASK_CONTINUATIONS_METADATA_KEY]).toMatchObject({
-        [task.id]: { state: 'owed', runs: [] },
-      });
-      await expectOneAnswer(task);
-    });
+        store.comeBack();
+        const session = await served.bureau.internals.sessionStore!.load(task.contextId);
+        const continuations = session!.metadata[TASK_CONTINUATIONS_METADATA_KEY];
+        const named = write === 'claim' || write === 'session' ? 'owed' : 'starting';
+        expect(continuations).toMatchObject({ [task.id]: { state: named } });
+        // Before anything looks at it again, the task has not ended for its caller either.
+        expect(await readTask(served, task.id)).toMatchObject({ status: { state: WORKING } });
+        await expectOneAnswer(task);
+      },
+    );
   });
 }

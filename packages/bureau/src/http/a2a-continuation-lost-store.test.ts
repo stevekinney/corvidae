@@ -28,7 +28,10 @@ it('tells the sender of a first message so, and takes the message when it is sen
   store.lose('refused', (written) => written.startsWith('command-ledger:v1:entry:'));
 
   const refused = await send();
-  expect(refused.error.message).toBe('The request to start a run could not reach the store.');
+  expect(refused.error).toMatchObject({
+    code: -32603,
+    message: 'The request to start a run could not reach the store.',
+  });
   expect(calls).toBe(0);
 
   const taken = await send();

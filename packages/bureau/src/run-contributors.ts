@@ -774,8 +774,10 @@ export function createRunContributorStore(
    * record the chat reads as not known whatever becomes of this process.
    */
   async function mustChangeChat(...change: Parameters<typeof changeChat>): Promise<void> {
-    await changeChat(...change);
     const key = chatKeyOf(change[0]);
+    // An earlier write that was lost is marked first, so it refuses nothing once storage is back.
+    if (unwritten.has(key)) await behind(key);
+    await changeChat(...change);
     if (!unwritten.has(key)) return;
     const text = await store.get(key);
     const left = text === null ? undefined : parseChatContributors(text);

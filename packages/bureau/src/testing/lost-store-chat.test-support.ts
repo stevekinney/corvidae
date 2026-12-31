@@ -41,11 +41,11 @@ export function describeLostStoreAtChatStart(
       onDiagnostic: () => undefined,
     });
     cleanups.push(() => bureau.dispose());
-    const send = () =>
+    const send = (commandId = 'command') =>
       bureau.tasks.start('greeter', 'Hello', {
         contextId: 'thread',
         principal: 'alice',
-        commandId: 'command',
+        commandId,
         origin: { kind: 'chat' },
       });
     const refusal = () =>
@@ -99,17 +99,42 @@ export function describeLostStoreAtChatStart(
       expect(calls()).toBe(0);
     });
 
-    it('is told each time while the store stays away, with no model call', async () => {
-      const { store, refusal, send, calls } = await chat();
-      store.leave(startWrite('claim', namesTheRun));
-      expectUnavailable(await refusal());
-      expectUnavailable(await refusal());
-      expect(calls()).toBe(0);
+    // Who shapes the chat is written before the save that names the run, and marked after it.
+    const recordsWho = () => (written: string) =>
+      written.startsWith('bureau-run-contributors:v1:context:');
+    const marksWho = () => {
+      const names = startWrite('session', namesTheRun);
+      let named = false;
+      return (written: string): boolean => {
+        if (named) return written.startsWith('bureau-run-contributors:v1:context:');
+        named = names(written);
+        return false;
+      };
+    };
+    it.each([
+      ['claim', () => startWrite('claim', namesTheRun)],
+      ['contributor', recordsWho],
+      ['session', () => startWrite('session', namesTheRun)],
+      ['contributor mark', marksWho],
+      ['steering', () => startWrite('steering', namesTheRun)],
+      ['admission', () => startWrite('admission', namesTheRun)],
+      ['workflow', () => startWrite('workflow', namesTheRun)],
+    ] as const)(
+      'is told each time while the store stays away from the %s write on, with no model call',
+      async (_write, picks) => {
+        const { store, refusal, calls, send } = await chat();
+        store.leave(picks());
+        expectUnavailable(await refusal());
+        expect(store.away()).toBe(true);
+        expectUnavailable(await refusal());
+        expect(calls()).toBe(0);
 
-      store.comeBack();
-      const task = await send();
-      expect(await task.result()).toHaveProperty('content', 'Hi.');
-      expect(calls()).toBe(1);
-    });
+        store.comeBack();
+        // The claim it could not give up is one nobody runs, so the message is a new command.
+        const task = await send('again');
+        expect(await task.result()).toHaveProperty('content', 'Hi.');
+        expect(calls()).toBe(1);
+      },
+    );
   });
 }

@@ -301,6 +301,18 @@ describe('writes that race', () => {
     expect(await read()).toEqual(UNKNOWN);
   });
 
+  test('a write that could not be recorded refuses none that comes once storage is back', async () => {
+    const failing = refusing();
+    const { make, add, read } = setUp(failing.storage);
+    await make(['alice']);
+    failing.state.down = true;
+    await rejectionOf(add(['bob']));
+    failing.state.down = false;
+    // Nothing read the chat in between, which would have marked it too.
+    await add(['carol']);
+    expect(await read()).toEqual(UNKNOWN);
+  });
+
   test('a crash after the record and before the words leaves a new chat not known', async () => {
     const { records, chat, current, read, add } = setUp();
     await records.chats.open('chat', ['alice'], current);
