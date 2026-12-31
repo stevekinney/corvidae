@@ -58,11 +58,13 @@
   import {
     AGENT_EDITOR_COPY,
     AGENT_PAGE_COPY,
+    AGENT_SETUP_COPY,
     AGENTS_COPY,
   } from '~/src/application/copy/agents.ts';
   import { CHAT_COPY } from '~/src/application/copy/chat.ts';
   import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
   import FaultBoundary from '~/src/application/fault-boundary.svelte';
+  import { hasToastHost, showToast } from '~/src/application/toast-host.svelte';
   import { chatReadiness, CHAT_READINESS_PATHS } from '~/src/application/first-run.ts';
   import {
     agentDuplicatePath,
@@ -75,9 +77,11 @@
   } from '~/src/lib/agent-paths.ts';
   import {
     agentFaultOf,
+    agentSetupNeeded,
     duplicateAgent,
     getAgentDefinition,
     getAgentOverrides,
+    type AgentDetail,
   } from '~/src/lib/agent-definitions.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
   import { agentsListQuery } from '~/src/lib/agent-queries.ts';
@@ -94,11 +98,13 @@
   import { nameSaysIdentifier } from './agent-list-model.ts';
   import { AgentOverridesBinding, isOverridable, overridableDetail } from './agent-overrides.ts';
   import AgentChats from './agent-chats.svelte';
+  import { AgentDocuments } from './agent-documents.svelte.ts';
   import AgentDuplicateDialog from './agent-duplicate-dialog.svelte';
   import AgentHooks from './agent-hooks.svelte';
   import AgentInstructions from './agent-instructions.svelte';
   import AgentMemory from './agent-memory.svelte';
   import AgentSettings from './agent-settings.svelte';
+  import AgentSetupNotice from './agent-setup-notice.svelte';
   import AgentTabState from './agent-tab-state.svelte';
   import AgentUnavailableBanner from './agent-unavailable-banner.svelte';
   import {
@@ -114,6 +120,7 @@
   const id = untrack(() => router.current.params['agent'] ?? '');
   const plugin = pluginOfAgent(id);
   const copy = AGENT_PAGE_COPY;
+  const queryClient = useQueryClient();
 
   /** The tab the address names: the last segment of its route, and Chats for the agent's own path. */
   function tabOfRoute(): AgentTab {
@@ -144,6 +151,51 @@
   const unavailable = $derived(listed === undefined && definition.data?.state === 'unavailable');
   // COR-2429: an agent a person disabled is left out of the list too, and its page still opens.
   const disabled = $derived(listed === undefined && definition.data?.state === 'disabled');
+
+  // COR-3670: an agent that waits to be set up is in no list of what can run either. Its page says what
+  // it waits for on every tab, and its tabs still read and save it.
+  const setup = $derived(agentSetupNeeded(definition.data));
+  const documents = new AgentDocuments(readAgain);
+  /**
+   * The agent as it is now, for the page too, or `undefined` when it can't be read. Asked past the
+   * query, whose own read can be cancelled by the next one and then answers what it had before.
+   */
+  async function readAgain(): Promise<AgentDetail | undefined> {
+    try {
+      const read = await getAgentDefinition(id);
+      queryClient.setQueryData(queryKeys.agents.definition(id), read);
+      return read;
+    } catch {
+      return undefined;
+    }
+  }
+  $effect(() => {
+    const read = definition.data;
+    if (read !== undefined) untrack(() => documents.refresh(read));
+  });
+  const toasts = hasToastHost();
+  /** Whether the last save here left the agent waiting. */
+  let savedStillWaits = $state(false);
+  /**
+   * After a save on one of the tabs. While the agent waited, the page says itself whether it can run
+   * now, and answers `true`, so that the tab doesn't say "Saved" beside a reason it can't.
+   */
+  function tabSaved(): boolean {
+    const waited = setup !== undefined;
+    documents.saved();
+    savedStillWaits = false;
+    if (waited) void sayWhetherItRuns();
+    return waited;
+  }
+  async function sayWhetherItRuns(): Promise<void> {
+    const data = await readAgain();
+    if (data === undefined) return;
+    documents.take(data);
+    savedStillWaits = agentSetupNeeded(data) !== undefined;
+    if (toasts && !savedStillWaits) {
+      showToast(AGENT_SETUP_COPY.runs(data.name), { variant: 'success' });
+    }
+  }
 
   // An agent defined in code that the catalog runs (a built-in agent, or a running plugin's) is
   // changed through its overrides (COR-2229): they are read here, beside its definition, and the
@@ -217,7 +269,10 @@
     (listed?.kind === 'code' && plugin === null
       ? agentLabel(id, agents.data)
       : listed?.displayName) ??
-      (unavailable || disabled ? agentLabel(definition.data?.name ?? id, undefined) : undefined),
+      // One that was just set up is read as ready before the list of what can run says so.
+      (definition.data !== undefined && (definition.data.state !== 'invalid' || setup !== undefined)
+        ? agentLabel(definition.data.name, undefined)
+        : undefined),
   );
   const description = $derived(
     listed !== undefined ? listed.description : (definition.data?.description ?? null),
@@ -282,7 +337,8 @@
   );
 
   // Whether any provider is connected, the rule the first-run checklist states. An agent that runs
-  // on a model cannot answer without one; one that names no model, such as a script, can.
+  // on a model cannot answer without one; one that names no model, such as a script, or that runs on
+  // a paired Worker can.
   const providers = createQuery(
     () => ({
       queryKey: queryKeys.hostProviders(),
@@ -296,7 +352,7 @@
       listed !== undefined &&
       providers.data !== undefined &&
       chatReadiness({
-        agents: [{ media: listed.media }],
+        agents: [{ media: listed.media, worker: listed.worker }],
         providers: providers.data.providers,
       }) === 'needs-provider',
   );
@@ -381,7 +437,6 @@
     };
   });
 
-  const queryClient = useQueryClient();
   let duplicateProblem = $state<string | null>(null);
   /** The confirmation before a copy that leaves something out, and what it lists. */
   let confirmOpen = $state(false);
@@ -508,7 +563,7 @@
         {copy.plugin.duplicate}
       </Button>
     </Tooltip>
-  {:else if listed?.kind === 'file'}
+  {:else if listed?.kind === 'file' || definition.data?.source === 'file'}
     <Button href={router.href(editPath)} variant="secondary" size="sm" mutating>
       {#snippet leadingIcon()}<Pencil aria-hidden="true" size={14} />{/snippet}
       {AGENT_EDITOR_COPY.editAction}
@@ -531,6 +586,13 @@
     </Tooltip>
   {:else if disabled}
     <Tooltip text={copy.settings.disable.newChatReason(name ?? id)}>
+      <Button variant={newChatVariant} size="sm" aria-disabled="true">
+        {#snippet leadingIcon()}<Plus aria-hidden="true" size={14} />{/snippet}
+        {CHAT_COPY.newChat}
+      </Button>
+    </Tooltip>
+  {:else if setup !== undefined}
+    <Tooltip text={setup.message}>
       <Button variant={newChatVariant} size="sm" aria-disabled="true">
         {#snippet leadingIcon()}<Plus aria-hidden="true" size={14} />{/snippet}
         {CHAT_COPY.newChat}
@@ -561,10 +623,23 @@
   {/if}
 {/snippet}
 
+<!-- What an agent waits for, or a document that changed under a save, over every tab. -->
+{#snippet setupNotice()}
+  <AgentSetupNotice
+    {id}
+    {setup}
+    {documents}
+    saved={savedStillWaits}
+    saves={activeTab === 'settings' || activeTab === 'access'}
+    onSettings={activeTab === 'settings'}
+  />
+{/snippet}
+
 {#snippet unavailableBanner()}
   {#if unavailable && plugin !== null}
     <AgentUnavailableBanner {id} name={name ?? id} {plugin} {pluginTitle} />
   {/if}
+  {@render setupNotice()}
 {/snippet}
 
 {#if name !== undefined}
@@ -678,7 +753,7 @@
               name={name ?? id}
               counts={chatCounts}
               bind:empty={chatsEmpty}
-              {needsProvider}
+              needsProvider={needsProvider || setup !== undefined}
               {unavailable}
               {pluginTitle}
             />
@@ -724,6 +799,8 @@
                 {pluginTitle}
                 {unavailable}
                 overrides={accessOverrides}
+                {documents}
+                onSaved={tabSaved}
               />
             </AgentTabState>
           </FaultBoundary>
@@ -750,6 +827,7 @@
                 testId="agent-memory-unavailable"
               />
             {/if}
+            {@render setupNotice()}
             <AgentMemory
               {...unavailable ? { agentName: name } : {}}
               readOnly={unavailable}
@@ -776,6 +854,8 @@
                 {pluginTitle}
                 {unavailable}
                 overrides={settingsOverrides}
+                {documents}
+                onSaved={tabSaved}
               />
             </AgentTabState>
           </FaultBoundary>

@@ -327,14 +327,16 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
     return null;
   }
 
-  async function storedPresence(): Promise<Map<string, PresenceRow>> {
+  /** What a caller that reads often asks for: a damaged row is skipped without a word. */
+  type Reading = { readonly report?: boolean };
+
+  async function storedPresence({ report = true }: Reading): Promise<Map<string, PresenceRow>> {
     const stored = new Map<string, PresenceRow>();
     for await (const [key, bytes] of storage.scan(rowPrefix)) {
       const installationId = key.slice(rowPrefix.length);
       const row = parsedRow(bytes);
-      if (row === undefined)
-        console.warn(`Worker presence skipped a damaged row for ${installationId}.`);
-      else stored.set(installationId, row);
+      if (row !== undefined) stored.set(installationId, row);
+      else if (report) console.warn(`Worker presence skipped a damaged row for ${installationId}.`);
     }
     return stored;
   }
@@ -357,8 +359,8 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
   }
 
   /** The state of any installation and what it last announced, by storage and the open sockets. */
-  async function readSeen() {
-    const stored = await storedPresence();
+  async function readSeen(reading: Reading = {}) {
+    const stored = await storedPresence(reading);
     const running = await runningHolders(stored.values());
     const health = new Map(
       options
@@ -387,8 +389,10 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
   }
 
   /** The presence of any installation, as `interborough.workers.list` answers it. */
-  async function read(): Promise<(installationId: string) => WorkerPresenceView> {
-    const seenOf = await readSeen();
+  async function read(
+    reading: Reading = {},
+  ): Promise<(installationId: string) => WorkerPresenceView> {
+    const seenOf = await readSeen(reading);
     return (installationId) => {
       const { state, seen } = seenOf(installationId);
       return {

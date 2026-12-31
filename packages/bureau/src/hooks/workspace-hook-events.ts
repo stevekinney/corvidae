@@ -1,5 +1,7 @@
 import type { OwnedResource } from '../bureau-types/facade.ts';
+import type { HiddenModel } from '../agent-models.ts';
 import { BUREAU_EVENT_CATALOG } from '../bureau-event-catalog.ts';
+import type { DefinitionsChangedEvent } from '../events.ts';
 import {
   resolveWorkspaceOwner,
   type WorkspaceRuntimeAuthority,
@@ -14,15 +16,48 @@ const sharedFields: Readonly<Record<string, readonly string[]>> = {
   'schedule.cancelled': ['scheduleId'],
 };
 
+/** Who a hook's delivery reaches, and what an event holds that is only for some of them. */
+export interface HookEventAudience {
+  /** Whether only the hook's owner reads the delivery. */
+  readonly toOwnerOnly: boolean;
+  /** {@link DefinitionsChangedEvent.seenBy} of the event, when it has one. */
+  readonly seenBy: DefinitionsChangedEvent['seenBy'];
+}
+
 /** Project before persistence: shared configuration is metadata, private events need an owner. */
 export function workspaceHookEvents(
   workspace: WorkspaceRuntimeAuthority,
   ownerOf: (resource: OwnedResource) => Promise<string | undefined>,
-): (owner: string, event: HookEventToDeliver) => Promise<HookEventToDeliver | undefined> {
-  return async (owner, event) => {
+  hiddenModelsOfOwner?: (owner: string) => Promise<HiddenModel | undefined>,
+): (
+  owner: string,
+  event: HookEventToDeliver,
+  audience?: HookEventAudience,
+) => Promise<HookEventToDeliver | undefined> {
+  /**
+   * COR-3670 — `event` without what it says of a paired Worker, which is for whoever paired it: when
+   * the Worker comes and goes, somebody else's agents would change with it.
+   */
+  async function withoutWorkers(
+    owner: string,
+    event: HookEventToDeliver,
+    { toOwnerOnly, seenBy }: HookEventAudience,
+  ): Promise<HookEventToDeliver | undefined> {
+    if (seenBy === undefined) return event;
+    const hides = toOwnerOnly ? await hiddenModelsOfOwner?.(owner) : () => true;
+    const change = seenBy((row) => row.worker !== undefined && hides?.(row) === true);
+    if (change === undefined) return undefined;
+    const { added, changed, removed, rejected } = change;
+    return { ...event, payload: { ...event.payload, added, changed, removed, rejected } };
+  }
+
+  return async (owner, published, audience) => {
     const member = await resolveWorkspaceOwner(workspace, owner);
     if (member === undefined || member.actorKind === 'service') return undefined;
-    if (!Object.hasOwn(BUREAU_EVENT_CATALOG, event.kind)) return undefined;
+    if (!Object.hasOwn(BUREAU_EVENT_CATALOG, published.kind)) return undefined;
+    const event =
+      audience === undefined ? published : await withoutWorkers(owner, published, audience);
+    if (event === undefined) return undefined;
     const fields = Object.hasOwn(sharedFields, event.kind) ? sharedFields[event.kind] : undefined;
     if (fields !== undefined) {
       const payload = Object.fromEntries(

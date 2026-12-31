@@ -317,9 +317,7 @@ function rejectNextTurn(
   strategy.waitForWorkflowTurn = (workflowId: string) => {
     if (!armed) return original(workflowId);
     armed = false;
-    return mode === 'at-once'
-      ? Promise.reject(new Error('the run’s turn failed'))
-      : pending.promise;
+    return mode === 'at-once' ? Promise.reject(failure) : pending.promise;
   };
   return { reject: () => pending.reject(failure) };
 }
@@ -367,6 +365,48 @@ describe('a backfilled tick whose wait for its run fails', () => {
       }
     });
   }
+
+  it('goes on with the catch-up, each occurrence once, when the store could not be reached (COR-3730)', async () => {
+    const clock = { now: START };
+    const engine = createEngine(clock);
+    const gate = Promise.withResolvers<void>();
+    const counts = gatedWorkflow(engine, gate.promise);
+    const consoleError = spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const lost = new Error('The store could not be reached.');
+      rejectNextTurn(engine, 'at-once', Object.assign(lost, { code: 'STORAGE_UNAVAILABLE' }));
+      const handle = await engine.schedule('slow', null, '* * * * *', {
+        id: 'dropped',
+        backfill: true,
+        overlap: 'skip',
+      });
+      const first = requireNextFireAt(await handle.describe());
+      clock.now = first + 2 * MINUTE; // three occurrences due
+
+      await engine.scheduler.tick(clock.now);
+      await turns(20);
+      expect(counts.starts).toBe(1);
+      expect(await engine.getSchedule('dropped')).toMatchObject({ status: 'active', revision: 1 });
+
+      gate.resolve();
+      await turns(30);
+      for (let poll = 0; poll < 4; poll += 1) {
+        await engine.scheduler.tick(clock.now);
+        await turns(30);
+      }
+      expect(counts.starts).toBe(3);
+      expect(await engine.getSchedule('dropped')).toMatchObject({
+        status: 'active',
+        lastFireAt: first + 2 * MINUTE,
+        nextFireAt: first + 3 * MINUTE,
+        skippedCount: 0,
+      });
+    } finally {
+      gate.resolve();
+      consoleError.mockRestore();
+      engine[Symbol.dispose]();
+    }
+  });
 
   it('leaves a transition made during the wait as it is, with no pause on top of it', async () => {
     for (const change of ['pause', 'update'] as const) {

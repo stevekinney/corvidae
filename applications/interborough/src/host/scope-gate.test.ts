@@ -108,6 +108,14 @@ describe('bureauScopeRefusal', () => {
     },
   );
 
+  test('refuses the choice of a Worker to a session without agents:write (COR-3670)', async () => {
+    const refusal = await bureauScopeRefusal(
+      jsonRpc(call('interborough.workers.choices')),
+      lacking('agents:write'),
+    );
+    expect(await refusal?.json()).toMatchObject({ error: { data: { scope: 'agents:write' } } });
+  });
+
   test('refuses the checks list to a session without runs:read, and sends it on to one that holds it (COR-2113)', async () => {
     expect(BUREAU_METHOD_SCOPES.get('bureau.checks.list')).toBe('runs:read');
     const refusal = await bureauScopeRefusal(

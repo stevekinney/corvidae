@@ -46,7 +46,13 @@ import { owedRunsOf } from '../a2a-continuation';
 import { continuedRunOf } from '../disabled-agent-admission';
 import { BUREAU_AGENT_NAME, detachBestEffortPromise } from '../bureau-construction-support';
 import type { BureauCore, ChatRunSpend } from './core';
-import { BureauError, ContextArchivedError, toBadRequest } from '../bureau-errors';
+import {
+  BureauError,
+  ContextArchivedError,
+  isStoreUnavailable,
+  RunStartStoreUnavailableError,
+  toBadRequest,
+} from '../bureau-errors';
 import { reservedStartCapability } from '../reserved-review-recovery.ts';
 import type { BureauSteeringGate } from '../steering';
 import {
@@ -78,6 +84,7 @@ import {
   type CreatedRunSummary,
   type RunCreationAttempt,
   type RunCreationReceiptLocation,
+  RunCreationReceiptUnrecordedError,
   digestRunCreationPayload,
   serializeTaskInput,
   serializeTaskRequestContext,
@@ -146,7 +153,10 @@ export interface RunCreationPeers {
   /** Aborts a started task when the caller's start signal aborts. */
   readonly bindStartSignal: (signal: AbortSignal, id: string, settled: Promise<unknown>) => void;
   /** The refusal of a run of an agent that no catalog agent resolves. */
-  readonly missingAgentError: (agentName: string) => BureauError;
+  readonly missingAgentError: (
+    agentName: string,
+    owner: string | undefined,
+  ) => Promise<BureauError>;
   /** The tools a task of `agent` starting now is granted. */
   readonly toolGrantFor: (triedRun: boolean, agent: SessionAgentRun | undefined) => TaskToolGrant;
   /** The origin a tried context records once, when its session is created. */
@@ -767,6 +777,22 @@ export function createRunCreation<D extends AgentDefinitions>(
     return 'recovered';
   }
 
+  /** Who started a run and what it takes up, read before the first await of its start. */
+  interface TakenUp {
+    readonly startedBy: string | undefined;
+    readonly continuesRunId: string | undefined;
+    readonly commandId: string | undefined;
+  }
+
+  /** The run a start takes up: the one it says, or the one its command names. */
+  function runTakenUp(takenUp: TakenUp, sessionId: string): string | undefined {
+    const { continuesRunId, commandId } = takenUp;
+    return (
+      continuesRunId ??
+      continuedRunOf(typeof commandId === 'string' ? commandId.trim() : commandId, sessionId)
+    );
+  }
+
   /** Resolves the session-bound agent before a run has claimed any durable state. */
   async function resolveSessionStart(
     sessionId: string,
@@ -774,6 +800,7 @@ export function createRunCreation<D extends AgentDefinitions>(
     request: CreateRunRequest & SessionTaskFields,
     owner: string,
     runId: string,
+    takenUp: TakenUp,
   ): Promise<{
     agentName: string;
     sessionAgent: SessionAgentRun;
@@ -787,7 +814,7 @@ export function createRunCreation<D extends AgentDefinitions>(
     const agentName = resolveRunAgentName(sessionId, session, request.agentName);
     // COR-3235: a turn is looked up as whoever it runs for.
     if (core.isAgentWithheld !== undefined && (await core.isAgentWithheld(owner, agentName))) {
-      throw peers.missingAgentError(agentName);
+      throw await peers.missingAgentError(agentName, owner);
     }
     if (
       agentName.startsWith('reviewed:') &&
@@ -822,7 +849,9 @@ export function createRunCreation<D extends AgentDefinitions>(
       continuationRecord(sessionId, session, request),
       { sessionId, metadata: session?.metadata },
     );
-    if (resolution.status === 'missing-agent') throw peers.missingAgentError(agentName);
+    if (resolution.status === 'missing-agent') {
+      throw await peers.missingAgentError(agentName, owner);
+    }
     if (resolution.status === 'not-durable-capable') {
       throw new BureauError(
         `Agent "${agentName}" cannot run in a session: it exposes no definition resolver.`,
@@ -830,7 +859,24 @@ export function createRunCreation<D extends AgentDefinitions>(
       );
     }
     if (resolution.status !== 'resolved') throw unresolvedStart(agentName, resolution);
-    return { agentName, sessionAgent: resolution.run, triedRun };
+    const sessionAgent = resolution.run;
+    // COR-3670: what the run's first step would be refused for, before anything of it is stored.
+    const refusal = await core.workRefusalOf(agentName, owner, async () => {
+      const takesUp = runTakenUp(takenUp, sessionId);
+      const written =
+        session === undefined || !hasWords(session)
+          ? undefined
+          : await core.runContributors.chats.contributorsOf(sessionId, session.incarnation ?? '');
+      return combineContributions(
+        await core.runContributors.starterContribution(takenUp.startedBy, runId),
+        takesUp === undefined || takesUp === runId
+          ? []
+          : await core.runContributors.recordedContribution(takesUp),
+        written === undefined ? [] : written.known ? written.people : undefined,
+      );
+    });
+    if (refusal !== undefined) throw new BureauError(refusal, 'NOT_FOUND');
+    return { agentName, sessionAgent, triedRun };
   }
 
   /**
@@ -843,21 +889,15 @@ export function createRunCreation<D extends AgentDefinitions>(
     sessionId: string,
     agentName: string,
     sessionAgent: SessionAgentRun,
-    takenUp: {
-      readonly startedBy: string | undefined;
-      readonly continuesRunId: string | undefined;
-      readonly commandId: string | undefined;
-    },
+    takenUp: TakenUp,
   ): Promise<void> {
-    const commandId =
-      typeof takenUp.commandId === 'string' ? takenUp.commandId.trim() : takenUp.commandId;
     await core.runContributors.begin(
       runId,
       combineContributions(
         await core.runContributors.starterContribution(takenUp.startedBy, runId),
         await core.agentContributors(definitionUseOf(agentName, sessionAgent), runId),
       ),
-      takenUp.continuesRunId ?? continuedRunOf(commandId, sessionId),
+      runTakenUp(takenUp, sessionId),
     );
   }
 
@@ -958,6 +998,7 @@ export function createRunCreation<D extends AgentDefinitions>(
       request,
       owner,
       runId,
+      takenUp,
     );
     // COR-1867 — where the task came from, as its record and its run's `origin:<kind>` tag keep
     // it. A chat's identifiers are this start's own, never the caller's.
@@ -2270,5 +2311,26 @@ export function createRunCreation<D extends AgentDefinitions>(
     }
   }
 
-  return { createRunFromRequest, locateRunCreationReceipt, recoverExternalRun };
+  /**
+   * COR-3730 — a start that could not reach its store, at whichever step, says that. A run whose
+   * receipt could not be recorded had started, and its own error says so.
+   */
+  async function startRun(
+    request: CreateRunRequest & SessionTaskFields,
+  ): Promise<CreatedRunSummary> {
+    try {
+      return await createRunFromRequest(request);
+    } catch (error) {
+      if (
+        error instanceof BureauError ||
+        error instanceof RunCreationReceiptUnrecordedError ||
+        !isStoreUnavailable(error)
+      ) {
+        throw error;
+      }
+      throw new RunStartStoreUnavailableError(error);
+    }
+  }
+
+  return { createRunFromRequest: startRun, locateRunCreationReceipt, recoverExternalRun };
 }

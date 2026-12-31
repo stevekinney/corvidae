@@ -8,7 +8,7 @@
 
 import type { AgentDefinitionPin } from './agent-definition-pin';
 import { isTryAgentName } from './agent-try';
-import type { DefinitionEditor } from './definition-editor';
+import { type DefinitionEditor, editorOfActor } from './definition-editor';
 import type { Contribution, RunContributorStore } from './run-contributors';
 
 /** The default agent of a session run, which has no definition. */
@@ -33,6 +33,8 @@ export interface AgentContributorReads {
     id: string,
     hash: string,
   ) => Promise<readonly DefinitionEditor[] | undefined>;
+  /** The person who tried the agent `name`, or `undefined` when nobody in particular did. */
+  readonly authorOfTried: (name: string) => string | undefined;
   readonly runContributors: Pick<RunContributorStore, 'editorContribution' | 'unnamedContribution'>;
   readonly diagnose: (message: string, cause: unknown) => void;
 }
@@ -55,8 +57,13 @@ export function createAgentContributors(reads: AgentContributorReads): AgentCont
   }
 
   return async (use, runId) => {
-    // A tried agent is a definition nobody saved.
-    if (isTryAgentName(use.agentName)) return reads.runContributors.unnamedContribution();
+    // A tried agent is a definition nobody saved: whoever tried it wrote it (COR-3670).
+    if (isTryAgentName(use.agentName)) {
+      const author = editorOfActor(reads.authorOfTried(use.agentName));
+      return author === undefined
+        ? reads.runContributors.unnamedContribution()
+        : reads.runContributors.editorContribution([author], runId);
+    }
     if (use.agentName === DEFAULT_AGENT_NAME) return [];
     try {
       return await reads.runContributors.editorContribution(await editorsOf(use), runId);

@@ -599,6 +599,24 @@ describe('the header', () => {
       within(location).getByRole('button', { name: 'Copy location', hidden: true }),
     ).not.toBeNull();
   });
+
+  test('shows the location, which opening focuses, before the figures beside it are read', async () => {
+    let answer = (_: unknown) => {};
+    const read = new Promise((resolve) => (answer = resolve));
+    const view = open('/health/runs', { 'bureau.health.attention': () => read });
+    await fireEvent.click(await view.findByRole('button', { name: 'Storage details' }));
+    const details = await view.findByTestId('storage-details');
+    expect(within(details).getByTestId('storage-location').textContent).toContain(
+      '/home/me/.interborough',
+    );
+    const reading = () => details.querySelector('[aria-busy="true"]')?.getAttribute('aria-label');
+    expect(reading()).toBe('Loading storage details');
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Copy location'),
+    );
+    answer({ items: [] });
+    await waitFor(() => expect(reading()).toBeUndefined());
+  });
 });
 
 describe('the counts', () => {

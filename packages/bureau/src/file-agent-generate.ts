@@ -172,6 +172,23 @@ export class EffortNotSupportedError extends NonRecoverablePolicyError {
   }
 }
 
+/**
+ * The generate of a file agent that has one model whatever its steering names: an agent on a paired
+ * Worker (COR-3670). `policyDenial` is asked at each step, before `call`.
+ */
+export function createFixedFileAgentGenerate(
+  row: BackendDescriptor,
+  call: GenerateFunction,
+  policyDenial: () => ModelPolicyDenial | undefined,
+): GenerateFunction {
+  const generate: GenerateFunction = async (context: GenerateContext) => {
+    const denial = policyDenial();
+    if (denial !== undefined) throw new ModelPolicyDeniedError(row, denial);
+    return withReplyModel(await call(context), row);
+  };
+  return withBackendDescriptors(generate, [row]);
+}
+
 /** What {@link createFileAgentGenerate} is built from. */
 export interface FileAgentGenerateOptions {
   /** The generate for the agent's default model, used for every step that is not switched. */

@@ -77,6 +77,9 @@ export interface GoalUpdateDependencies {
     | { readonly durable: boolean; readonly agentVersion: string }
     | undefined
     | Promise<{ readonly durable: boolean; readonly agentVersion: string } | undefined>;
+  /** COR-3670 — why `planAgent` answered `undefined`, when the agent's Worker is the reason. */
+  readonly refusalOf?:
+    ((agentName: string, principal?: string) => Promise<string | undefined>) | undefined;
   readonly clock: Pick<RuntimeServices['clock'], 'nowISO'>;
   /** COR-3422 — records who changes a goal. Never rejects. */
   readonly recordEdit?:
@@ -146,7 +149,7 @@ interface PreparedUpdate {
  * write needs beyond the request ({@link PreparedUpdate}).
  */
 async function refusalOf(
-  dependencies: Pick<GoalUpdateDependencies, 'catalog' | 'planAgent'>,
+  dependencies: Pick<GoalUpdateDependencies, 'catalog' | 'planAgent' | 'refusalOf'>,
   record: GoalState,
   request: BureauGoalUpdateRequest,
 ): Promise<Rejection | PreparedUpdate> {
@@ -179,7 +182,11 @@ async function refusalOf(
   if (agentName !== undefined && agentName !== record.objective.agentName) {
     const plan = await dependencies.planAgent(agentName, request.principal);
     if (plan === undefined) {
-      return rejected('agent-not-found', `Unknown agent "${agentName}".`);
+      return rejected(
+        'agent-not-found',
+        (await dependencies.refusalOf?.(agentName, request.principal)) ??
+          `Unknown agent "${agentName}".`,
+      );
     }
     if (!plan.durable) {
       return rejected(

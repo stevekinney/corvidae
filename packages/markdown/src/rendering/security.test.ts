@@ -8,7 +8,30 @@
  */
 
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { clearRenderCache, renderMarkdown } from './render.js';
+import { fromHtmlIsomorphic as fromHtml } from 'hast-util-from-html-isomorphic';
+import { visit } from 'unist-util-visit';
+import { clearRenderCache, renderMarkdown as render } from './render.js';
+import type { RenderOptions, RenderResult } from './types.js';
+
+/** Everything a browser would build from `html` except paragraphs, with every attribute value. */
+function built(html: string): string[] {
+  const found: string[] = [];
+  visit(fromHtml(html, { fragment: true }), 'element', (node) => {
+    if (node.tagName !== 'p') found.push(`${node.tagName} ${JSON.stringify(node.properties)}`);
+  });
+  return found;
+}
+
+/**
+ * Every input in this file also renders with raw HTML shown as typed, which must
+ * build exactly what dropping it builds: nothing from raw HTML becomes live.
+ */
+function renderMarkdown(source: string, options?: RenderOptions): RenderResult {
+  const dropped = render(source, options);
+  const shown = render(source, { ...options, rawHtml: 'source' });
+  expect(built(shown.html)).toEqual(built(dropped.html));
+  return dropped;
+}
 
 describe('security: XSS prevention', () => {
   beforeEach(() => {

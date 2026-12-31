@@ -244,8 +244,12 @@ const CONNECTION_OPERATIONS = [
   ['interborough.connections.grants.revoke', { connectionId, grantee }],
 ] as const;
 
-/** A current administrator's alone (COR-3247), so params naming nothing are enough for anyone else. */
+/**
+ * A current administrator's alone (COR-3247), so params naming nothing are enough for anyone else.
+ * `choices` asks for the right to edit agents (COR-3670), which no other member has either.
+ */
 const WORKER_OPERATIONS = [
+  ['interborough.workers.choices', {}],
   ['interborough.workers.list', {}],
   ['interborough.workers.pairing.create', { label: 'guessed' }],
   ['interborough.workers.pairing.get', { codeId: '00000000-0000-4000-8000-000000000000' }],

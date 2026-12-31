@@ -6,6 +6,8 @@ import {
 } from '@lostgradient/storage/sql';
 import type pg from 'pg';
 
+import { reportingLostConnections } from './lost-connection.ts';
+
 /**
  * Configuration for connecting to a standard Postgres database over the ordinary
  * wire protocol via the `pg` (node-postgres) driver. Alias of the shared
@@ -33,8 +35,13 @@ export type PostgresStorageOptions = PostgresKeyValueStorageOptions;
  * backends' own shutdown, and a client the server terminated first (57P01, "terminating
  * connection due to administrator command") reaches the pool's idle-client error listener,
  * which re-emits it as an unhandled `error` event on the pool (COR-2004).
+ *
+ * The pool emits `error` for an idle client whose connection the server closed at any other time
+ * too, after it has let that client go. The next operation opens another, so nothing is lost and
+ * the event is taken here: with no listener it would end the process.
  */
 function endAfterClientsClose(pool: pg.Pool): PostgresPool {
+  pool.on('error', () => undefined);
   const closing = new Map<pg.PoolClient, Promise<void>>();
   pool.on('connect', (client) => {
     closing.set(
@@ -100,6 +107,11 @@ function postgresPoolFactory(url: string): PostgresPool {
  * connection string would violate that guarantee — point this adapter at the
  * primary.
  *
+ * **Lost connections.** An operation that has no connection to the server, or loses it, rejects
+ * with an error whose `code` is `'STORAGE_UNAVAILABLE'` and whose `cause` is the driver's error. A
+ * read may be made again. A write may have landed before its answer was lost, so read what is there
+ * before you write it again. Any other failure keeps the driver's own error.
+ *
  * @example
  * ```ts
  * import { PostgresStorage } from '@lostgradient/storage-postgres';
@@ -122,6 +134,11 @@ export class PostgresStorage extends PostgresKeyValueStorage {
     options: PostgresStorageOptions,
     poolFactory: (url: string) => PostgresPool = postgresPoolFactory,
   ) {
-    super(options, poolFactory);
+    super(
+      options.pool === undefined
+        ? options
+        : { ...options, pool: reportingLostConnections(options.pool) },
+      (url) => reportingLostConnections(poolFactory(url)),
+    );
   }
 }
