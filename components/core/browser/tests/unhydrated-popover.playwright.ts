@@ -780,9 +780,12 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
         await page.keyboard.press('Escape');
         await expect(panel(page, label)).toBeHidden();
       }
-      // Once mounted the outer panel stays open when the nested one opens: each tints its own.
+      // Once mounted, the nested one opened from the keyboard leaves the outer panel open: no press
+      // lands outside it. Each then tints its own.
       if (state === 'served') return;
-      for (const name of ['Account', 'Nested']) await trigger(page, name).click();
+      await trigger(page, 'Account').click();
+      await expect(panel(page, 'Grouped')).toBeVisible();
+      await trigger(page, 'Nested').press('Enter');
       await expect(panel(page, 'Grouped')).toBeVisible();
       await expect(panel(page, 'Nested')).toBeVisible();
       await page.mouse.move(0, 0);
