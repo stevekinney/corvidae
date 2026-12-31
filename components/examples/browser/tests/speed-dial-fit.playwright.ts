@@ -294,6 +294,9 @@ test.describe('by a swipe', () => {
   });
 });
 
+/** The side of the trigger the open list is on. */
+const sideOf = (page: Page) => panel(page).getAttribute('data-cinder-direction');
+
 /** The panel's side, whether each axis holds more than it shows, and how far it keeps off. */
 async function shape(page: Page) {
   return page.evaluate((selector) => {
@@ -348,6 +351,9 @@ const scrolled = (page: Page) =>
     };
   }, PANEL);
 
+/** How far the page has scrolled. */
+const pageOffset = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
+
 /** Puts the pointer on the first action's label, once. */
 async function pointAtFirst(page: Page): Promise<void> {
   const label = (await panel(page)
@@ -393,7 +399,7 @@ test('a wheel over a dial that fits scrolls the page', async ({ page }) => {
   await start(page, { direction: 'down', count: 3, spot: 'flow' });
   await pointAtFirst(page);
   await page.mouse.wheel(0, 120);
-  await expect.poll(async () => (await scrolled(page)).page).toBeGreaterThan(0);
+  await expect.poll(() => pageOffset(page)).toBeGreaterThan(0);
 });
 
 test('a plain wheel over a row that overflows scrolls the page', async ({ page }) => {
@@ -401,8 +407,9 @@ test('a plain wheel over a row that overflows scrolls the page', async ({ page }
   await start(page, { direction: 'left', count: 10, spot: 'flow' });
   await pointAtFirst(page);
   await page.mouse.wheel(0, 120);
-  await expect.poll(async () => (await scrolled(page)).page).toBeGreaterThan(0);
-  expect((await scrolled(page)).list).toBe(0);
+  await expect.poll(() => pageOffset(page)).toBeGreaterThan(0);
+  const { list } = await scrolled(page);
+  expect(list).toBe(0);
 });
 
 // Content above the trigger grows or shrinks: nothing scrolls and nothing changes size.
@@ -419,7 +426,7 @@ for (const { direction, from, to } of [
       }, size);
     await contentAbove(from);
     await open(page);
-    expect((await shape(page)).direction).toBe(direction);
+    expect(await sideOf(page)).toBe(direction);
     await contentAbove(to);
     await settle(page);
     const [button, list] = await Promise.all([
@@ -452,10 +459,10 @@ test('a focused action stays in view when the screen turns', async ({ page }) =>
 test('a row goes back to its side when the screen has room for it again', async ({ page }) => {
   await resizeAndSettle(page, { width: 390, height: 664 });
   await start(page, { direction: 'right', count: 5, spot: 'middle' });
-  expect((await shape(page)).direction).not.toBe('right');
+  expect(await sideOf(page)).not.toBe('right');
   await resizeAndSettle(page, { width: 1280, height: 800 });
   await settle(page);
-  expect((await shape(page)).direction).toBe('right');
+  expect(await sideOf(page)).toBe('right');
 });
 
 test('inside a dialog that clips, each can be reached', async ({ page }) => {
@@ -504,7 +511,7 @@ for (const { direction, screen, atRest } of [
   test(`${direction}: an end with more past it fades, and no other`, async ({ page }) => {
     await resizeAndSettle(page, screen);
     await start(page, { direction, count: 10, spot: 'middle' });
-    expect((await shape(page)).direction).toBe(direction);
+    expect(await sideOf(page)).toBe(direction);
     expect(await faded(page)).toEqual({ ends: [...atRest], mask: true });
     await scrollTo(page, 0.5);
     expect(await faded(page)).toEqual({ ends: [true, true], mask: true });
