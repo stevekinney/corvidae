@@ -307,8 +307,11 @@
   // here, after everything inside has had it, asks the browser to close nothing. Cancelling also
   // takes what the browser would do with the key, so it is left alone where that is something
   // else: closing a menu, a second dialog or a select's list, or clearing a search input.
-  /** The search input left the last Escape, until its value changes. */
-  let offeredSearch: EventTarget | null = null;
+  /**
+   * Set once a search input kept its words after the key was left to it, as in WebKit, and never
+   * unset: the browser counts the keys left to it, and in time closes the dialog.
+   */
+  let searchesKeepWords = false;
 
   function browserUsesEscape(target: EventTarget | null): boolean {
     const layers = dialogElement?.querySelectorAll(
@@ -317,19 +320,22 @@
     if ([...(layers ?? [])].some((layer) => layer.matches('dialog, :popover-open'))) return true;
     if (!(target instanceof Element)) return false;
     if (target instanceof HTMLInputElement) {
-      if (target.type !== 'search' || target.value === '') return false;
-      // WebKit clears nothing, and the key left to it again and again would close the dialog.
-      const cleared = offeredSearch !== target;
-      offeredSearch = target;
-      return cleared;
+      if (searchesKeepWords || target.type !== 'search' || target.value === '') return false;
+      if (target.readOnly) return false;
+      // The browser has emptied it by the next task, or it never will.
+      setTimeout(() => (searchesKeepWords ||= target.value !== ''));
+      return true;
     }
     const select = target.closest('select');
-    // A browser with no `:open` has no customizable select, whose list is what sends keys here.
+    // An open customizable select's list sends its keys here. `:open` alone doesn't say a browser
+    // has one (Firefox draws its own list), and a browser without `:open` can't be asked.
     return select !== null && CSS.supports('selector(:open)') && select.matches(':open');
   }
 
   function handleKeydown(event: KeyboardEvent) {
     if (dismissOnEscape || event.key !== 'Escape' || event.isComposing) return;
+    // A key something inside has canceled asks the browser for nothing.
+    if (event.defaultPrevented) return;
     if (!browserUsesEscape(event.target)) event.preventDefault();
   }
 </script>
@@ -368,7 +374,6 @@
     onclick={handleBackdropClick}
     oncancel={handleNativeCancel}
     onkeydown={handleKeydown}
-    oninput={() => (offeredSearch = null)}
   >
     {#if dialogState.renderPanel}
       <!--

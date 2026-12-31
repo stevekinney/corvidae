@@ -13,7 +13,7 @@ import {
 } from '@lostgradient/testing';
 import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
 import { fixtureEntry } from '@lostgradient/testing/playwright/editor-fixture';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { resolve } from 'node:path';
 
 const fieldSource = resolve(
@@ -1003,6 +1003,69 @@ for (const [opener, name] of [
     await page.waitForTimeout(SETTLED_MILLISECONDS);
     await expect(dialog).toBeVisible();
   });
+}
+
+/** Keys pressed in a locked dialog's search inputs, where WebKit counts each Escape left to it. */
+const PRESSED_AGAIN: readonly (readonly [
+  name: string,
+  press: (dialog: Locator) => Promise<void>,
+])[] = [
+  ...['Native search', 'Find'].map(
+    (field) =>
+      [
+        `a letter and Escape, three times, in ${field}`,
+        async (dialog: Locator) => {
+          const search = dialog.getByRole('searchbox', { name: field });
+          for (let time = 0; time < 3; time += 1) {
+            await search.pressSequentially('a');
+            await search.press('Escape');
+          }
+        },
+      ] as const,
+  ),
+  [
+    'Escape after each Backspace',
+    async (dialog) => {
+      const search = dialog.getByRole('searchbox', { name: 'Native search' });
+      await search.fill('abc');
+      await search.press('Escape');
+      for (let time = 0; time < 2; time += 1) {
+        await search.press('Backspace');
+        await search.press('Escape');
+      }
+    },
+  ],
+  [
+    'Escape moving between two filled inputs',
+    async (dialog) => {
+      const fields = ['Native search', 'Find'].map((name) =>
+        dialog.getByRole('searchbox', { name }),
+      );
+      for (const search of fields) await search.fill('words');
+      for (const search of [fields[0]!, fields[1]!, fields[0]!]) await search.press('Escape');
+    },
+  ],
+];
+
+for (const [opener, name] of [
+  ['Open kept', 'Kept'],
+  ['Open busy', 'Busy'],
+] as const) {
+  for (const [keys, press] of PRESSED_AGAIN) {
+    test(`${name} stays open over ${keys}`, async ({ componentPage }) => {
+      const page = await componentPage.open({
+        entry,
+        theme: 'light',
+        viewport: VIEWPORT,
+        fixtureName: 'locked',
+      });
+      await page.getByRole('button', { name: opener }).click();
+      const dialog = page.getByRole('dialog', { name });
+      await press(dialog);
+      await page.waitForTimeout(SETTLED_MILLISECONDS);
+      await expect(dialog).toBeVisible();
+    });
+  }
 }
 
 test('Escape closes the block type menu first, then the Modal', async ({ componentPage }) => {

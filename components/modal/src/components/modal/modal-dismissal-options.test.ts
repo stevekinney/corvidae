@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { resetScrollLock } from '@lostgradient/foundation/_internal/overlay.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { emptySnippet, fireNativeClose, installModalDialogStubs } from './modal-test-helpers.ts';
 
 setupHappyDom();
@@ -156,27 +156,79 @@ describe('Modal', () => {
   }
 
   // WebKit clears no search input, so the key left to one again and again would close the dialog.
-  test('a search input that kept its words is left Escape once, until it changes', () => {
+  /** A Modal that takes no Escape, holding search inputs, and whether a press in one is canceled. */
+  function searchesInModal(): { searches: HTMLInputElement[]; press: (at: number) => boolean } {
     const { container } = render(Modal, {
       props: { open: true, title: 'Sticky', dismissOnEscape: false, children: emptySnippet },
     });
     const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
-    const search = document.createElement('input');
-    search.type = 'search';
-    search.value = 'typed';
-    dialog.append(search);
-    const press = (): boolean => {
+    const searches = [0, 1].map(() => {
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.value = 'typed';
+      dialog.append(search);
+      return search;
+    });
+    const press = (at: number): boolean => {
       const event = new KeyboardEvent('keydown', {
         key: 'Escape',
         bubbles: true,
         cancelable: true,
       });
-      search.dispatchEvent(event);
+      searches[at]!.dispatchEvent(event);
+      // The browser's own answer to the key is in by the next task.
+      jest.runAllTimers();
       return event.defaultPrevented;
     };
-    expect([press(), press(), press()]).toEqual([false, true, true]);
-    search.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(press()).toBe(false);
+    return { searches, press };
+  }
+
+  test('once a search input keeps its words, no search input is left Escape again', () => {
+    jest.useFakeTimers();
+    try {
+      const { searches, press } = searchesInModal();
+      expect([press(0), press(0), press(0)]).toEqual([false, true, true]);
+      searches[0]!.value = 'other words';
+      searches[0]!.dispatchEvent(new Event('input', { bubbles: true }));
+      expect([press(0), press(1)]).toEqual([true, true]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('a search input that the browser empties is left Escape each time', () => {
+    jest.useFakeTimers();
+    try {
+      const { searches } = searchesInModal();
+      // Emptied right after the key, as Chromium and Firefox do.
+      const pressAndClear = (at: number): boolean => {
+        const event = new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        });
+        searches[at]!.dispatchEvent(event);
+        searches[at]!.value = '';
+        jest.runAllTimers();
+        return event.defaultPrevented;
+      };
+      expect(pressAndClear(0)).toBe(false);
+      searches[0]!.value = 'again';
+      expect([pressAndClear(0), pressAndClear(1)]).toEqual([false, false]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('a read-only search input, which clears nothing, has Escape canceled', () => {
+    const { searches, press } = searchesInModal();
+    jest.useFakeTimers();
+    try {
+      searches[0]!.readOnly = true;
+      expect(press(0)).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   // The browser closes the topmost thing on Escape, so the key is left alone while that is a
