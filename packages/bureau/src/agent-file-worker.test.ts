@@ -54,6 +54,8 @@ function fakeWorkers() {
     revision: () => revision,
     standing: (choice) => standings.get(choice.installationId),
     runsWordsOf: (_choice, author) => onlyFor === undefined || author === onlyFor,
+    answersFor: (_choice, _owner, shapedBy) =>
+      onlyFor === undefined || shapedBy?.every((person) => person === onlyFor) === true,
     generate: (choice) => async () => {
       asked.push(choice);
       return { content: 'from the Worker', toolCalls: [] };
@@ -806,6 +808,10 @@ describe('a Worker that runs only what its owner saved', () => {
       });
     return { ...opened, ann, read, stateOf, save };
   }
+  const errorOf = async (asking: ReturnType<typeof callAs>) => {
+    const { error } = await asking;
+    return error;
+  };
   const changedOf = (path: string) => ({
     message: `The document "${path}" has changed since it was read, so nothing was saved. Read it, then save again.`,
     data: { weftCode: 'Conflict', reason: 'agent-reference-changed' },
@@ -854,7 +860,7 @@ describe('a Worker that runs only what its owner saved', () => {
     });
     await accepted(save(stateOf(seen)));
     expect(listed()).toBe('ready');
-    expect((await read()).referenceDocuments).toMatchObject([{ changed: false }]);
+    expect(await read()).toMatchObject({ referenceDocuments: [{ changed: false }] });
     expect(await contents(served)).toEqual(before);
   });
 
@@ -864,18 +870,19 @@ describe('a Worker that runs only what its owner saved', () => {
     await accepted(save({ expectedHash: hash }, { description: 'Edited' }));
     expect(listed()).toBe(needsSave);
     // The same as it is, and as a restore.
-    await accepted(save({ expectedHash: (await read()).hash }, { description: 'Edited' }));
+    const asItIs = async () => ({ expectedHash: served.hashOf('helper') });
+    await accepted(save(await asItIs(), { description: 'Edited' }));
     expect(listed()).toBe(needsSave);
     await accepted(
       callAs(ann, 'bureau.agents.versions.restore', {
         id: 'helper',
         revision: 1,
-        expectedHash: (await read()).hash,
+        ...(await asItIs()),
       }),
     );
     expect(listed()).toBe(needsSave);
     // A definition with no documents is all that was read.
-    await accepted(save({ expectedHash: (await read()).hash }, { references: null }));
+    await accepted(save(await asItIs(), { references: null }));
     expect(listed()).toBe('ready');
     expect(served.hashOf('helper')).not.toBe(hash);
   });
@@ -990,12 +997,12 @@ describe('a Worker that runs only what its owner saved', () => {
     const held = await read();
     await served.put('second.md', 'Second');
     const both = { references: ['guide.md', 'second.md'] };
-    expect((await save(stateOf(held), both)).error).toMatchObject(changedOf('second.md'));
+    expect(await errorOf(save(stateOf(held), both))).toMatchObject(changedOf('second.md'));
 
     // By hand the file changes with its list, which the hash she holds already refuses.
     const saved = await fileOf(served);
     await put(served, saved.replace('  - guide.md', '  - guide.md\n  - second.md'));
-    expect((await save(stateOf(held))).error).toMatchObject({
+    expect(await errorOf(save(stateOf(held)))).toMatchObject({
       data: { weftCode: 'StaleRevision' },
     });
     const seen = await read();
@@ -1009,13 +1016,13 @@ describe('a Worker that runs only what its owner saved', () => {
     // Removed from the disk, and put back under another name.
     await rm(join(served.directory, 'second.md'));
     await agents.refresh();
-    expect((await save(stateOf(await read()), both)).error).toMatchObject({
+    expect(await errorOf(save(stateOf(await read()), both))).toMatchObject({
       message: expect.stringContaining('second.md'),
       data: { reason: 'missing-reference' },
     });
     await served.put('third.md', 'Second');
     const renamed = { references: ['guide.md', 'third.md'] };
-    expect((await save(stateOf(seen), renamed)).error).toMatchObject(changedOf('third.md'));
+    expect(await errorOf(save(stateOf(seen), renamed))).toMatchObject(changedOf('third.md'));
   });
 
   it('is under a new name for whoever read its documents', async () => {
@@ -1063,8 +1070,10 @@ describe('a Worker that runs only what its owner saved', () => {
     cleanups.push(() => rm(directory, { recursive: true, force: true }));
     const files = agentFileDirectory(directory, { tools: {} });
     // A change names the agents in their own order, whatever order the directory lists them in.
-    const load = async () =>
-      (await files.load()).toSorted((left, right) => (left.id < right.id ? 1 : -1));
+    const load = async () => {
+      const loaded = await files.load();
+      return loaded.toSorted((left, right) => (left.id < right.id ? 1 : -1));
+    };
     const served = await open(workers, {
       directory,
       overrides: { agentSource: { ...files, load } },

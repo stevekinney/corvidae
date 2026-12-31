@@ -76,6 +76,7 @@ beforeEach(async () => {
     revision: () => 1,
     standing: () => undefined,
     runsWordsOf: (_choice, author) => onePerson || author !== undefined,
+    answersFor: () => true,
     generate: (choice) => async () => {
       asked.push(choice);
       return { content: 'From the Worker.', toolCalls: [] };

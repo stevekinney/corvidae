@@ -4,7 +4,9 @@
  * to that person, not found. The name is never changed: the lookup is what differs.
  */
 
+import { WORKER_REFUSES_WORK_MESSAGE, type WorkerFileAgents } from './agent-file-worker.ts';
 import type { HiddenModel } from './agent-models.ts';
+import { combineContributions, type Contribution } from './run-contributors.ts';
 
 /** Whether `agentName` is not found for `owner`. */
 export type IsAgentWithheld = (owner: string | undefined, agentName: string) => Promise<boolean>;
@@ -43,6 +45,32 @@ export function createWorkerRefusalOf(
 ): WorkerRefusalOf {
   return async (owner, agentName) =>
     workerRefusal(agentName, owner === undefined ? undefined : await hiddenModelsOfOwner?.(owner));
+}
+
+/** Why the Worker of `agentName` answers no run of `owner`'s that `shapedBy` name (COR-3670). */
+export type WorkRefusalOf = (
+  agentName: string,
+  owner: string | undefined,
+  shapedBy: () => Promise<Contribution>,
+) => Promise<string | undefined>;
+
+/**
+ * Asks, before a start becomes a run, what the run's first step would be told. An agent on no Worker
+ * is started without reading who shaped anything.
+ */
+export function createWorkRefusalOf(
+  workers: Pick<WorkerFileAgents, 'answersFor'> | undefined,
+  choiceOf: (agentName: string) => Parameters<WorkerFileAgents['answersFor']>[0] | undefined,
+  /** The people the agent's definition as it is now names, who are in every run of it. */
+  editorsOf: (agentName: string) => Promise<Contribution>,
+): WorkRefusalOf {
+  return async (agentName, owner, shapedBy) => {
+    const choice = workers === undefined ? undefined : choiceOf(agentName);
+    if (choice === undefined) return undefined;
+    const people = combineContributions(await shapedBy(), await editorsOf(agentName));
+    if (workers!.answersFor(choice, owner, people)) return undefined;
+    return `Agent "${agentName}" is unavailable: ${WORKER_REFUSES_WORK_MESSAGE}`;
+  };
 }
 
 /** What `plan` answers for `agentName`, or `undefined` when it is not found for `owner`. */

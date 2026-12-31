@@ -142,6 +142,8 @@ export type ActivePairing = {
   readonly label: string;
   /** Whose it is, as every record of theirs names them. */
   readonly owner: string;
+  /** Whether they are still an administrator, whose Worker alone runs anything. */
+  readonly standing: Standing;
   /** Whether it is connected, and what it last announced. */
   readonly presence: WorkerPresenceView;
 };
@@ -526,12 +528,15 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     const pairings = rows.filter(({ row }) => row.record.state === 'active');
     if (pairings.length === 0) return [];
     const presenceOf = await presence.read({ report: false });
-    return pairings.map(({ row }) => ({
-      installationId: row.record.installationId,
-      label: row.label,
-      owner: row.responsible.owner,
-      presence: presenceOf(row.record.installationId),
-    }));
+    return Promise.all(
+      pairings.map(async ({ row }) => ({
+        installationId: row.record.installationId,
+        label: row.label,
+        owner: row.responsible.owner,
+        standing: await options.standing(row.responsible),
+        presence: presenceOf(row.record.installationId),
+      })),
+    );
   }
 
   /**

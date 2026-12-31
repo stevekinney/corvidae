@@ -63,6 +63,7 @@ describe('the operations that name agents', () => {
           revision: () => revision,
           standing: () => standing,
           runsWordsOf: () => runsWords,
+          answersFor: () => true,
           generate: () => async () => ({ content: 'ok', toolCalls: [] }),
         },
       },

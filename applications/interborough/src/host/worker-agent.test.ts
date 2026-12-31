@@ -17,8 +17,8 @@ import {
   type AgentWorld,
   type Answered,
 } from './worker-agent.test-support.ts';
-import { peer, type Peer } from './worker-enrollment.test-support.ts';
-import { modelWorker } from './worker-model-step.test-support.ts';
+import { loseStanding, peer, type Peer } from './worker-enrollment.test-support.ts';
+import { completed, modelWorker } from './worker-model-step.test-support.ts';
 import { pairedPeer } from './worker-presence.test-support.ts';
 
 const NOT_PAIRED = "This Worker isn't paired.";
@@ -86,6 +86,12 @@ const statusOf = async (taskId: string) => {
   const task = await world.host().bureau.tasks.get(taskId);
   return task?.status;
 };
+/** Every run of `agent` that was stored for whoever paired the Workers. */
+async function runsOf(agent: string) {
+  const { tasks } = world.host().bureau;
+  const page = await tasks.list({ principal: world.owner, limit: 100 } as never);
+  return JSON.stringify(page).split(`"agentName":"${agent}"`).slice(1);
+}
 /** Whether a direct start is refused before any run exists. */
 const startIsRefused = (agent: string) =>
   start(agent).then(
@@ -773,6 +779,156 @@ describe('a file on a host with members that whoever paired the Worker didn’t 
     expect(await world.standing(agent)).toBe('ready');
     expect(await world.chat(world.me, agent, fresh('chat'))).toContain('Four.');
     expect(worker.calls).toHaveLength(before + 1);
+  });
+
+  test('and starts nowhere once whoever paired the Worker is no administrator', async () => {
+    const own = await pair();
+    const worker = await connect(own);
+    const agent = fresh('agent');
+    await accepted(world.create(world.me, agent, onWorker(own.installationId)));
+    const ways = await setUp(agent);
+    const before = worker.calls.length;
+    const runs = await runsOf(agent);
+
+    const back = loseStanding(world, 'demoted');
+    try {
+      // No page was read in between: the start itself asks.
+      expect(await start(agent).catch(String)).toContain(NOT_PAIRED);
+      expect(await world.standing(agent)).toBe(waits(NOT_PAIRED));
+      for (const [way, answer] of Object.entries(await ways()))
+        expect(answer, way).toMatch(
+          // Only an administrator sets work up, whatever it runs on.
+          /^(?:schedule|goal)/u.test(way)
+            ? new RegExp(`Workspace administration required|${NOT_PAIRED}`, 'u')
+            : NOT_PAIRED,
+        );
+    } finally {
+      back();
+    }
+    expect(worker.calls).toHaveLength(before);
+    expect(world.hostAsked).toEqual([]);
+    // The fire of a schedule is a run from the moment it is due. No other way left one.
+    expect(await runsOf(agent)).toHaveLength(runs.length + 1);
+    expect(await world.standing(agent)).toBe('ready');
+    expect(await start(agent).then((run) => run.result())).toBeDefined();
+    expect(worker.calls).toHaveLength(before + 1);
+  });
+
+  test('and no run of it starts from what somebody else changed', async () => {
+    const own = await pair();
+    const worker = await connect(own);
+    const agent = fresh('agent');
+    const lead = fresh('lead');
+    await accepted(world.create(world.me, agent, onWorker(own.installationId)));
+    await accepted(
+      world.create(world.me, lead, {
+        name: 'Lead',
+        model: 'script/lead',
+        children: [agent],
+        tools: ['bureau:child-runs-dispatch', 'bureau:child-runs-wait'],
+        approvals: { 'bureau:child-runs-dispatch': 'never' },
+        instructions: `Give the work to ${agent}.\n`,
+      }),
+    );
+    const step = (name: string) => ({
+      title: 'Step',
+      kind: 'activity',
+      handler: 'agent',
+      input: { agent: name, message: 'hello' },
+    });
+    const definition = (name: string, description: string) => ({
+      title: 'Title',
+      description,
+      trigger: { kind: 'manual' },
+      steps: [step(name)],
+    });
+    for (const [name, answer] of [
+      [agent, 'Four.'],
+      [lead, 'led: Four.'],
+    ] as const) {
+      const workflow = fresh('workflow');
+      const { hash } = await accepted(
+        world.call(world.me, 'bureau.workflows.create', {
+          id: workflow,
+          definition: definition(name, 'Hers.'),
+        }),
+      );
+      const ended = async () => {
+        const { runId } = await accepted(
+          world.call(world.me, 'bureau.workflows.start', { id: workflow, input: null }),
+        );
+        let run: any;
+        await waitUntil(async () => {
+          run = await accepted(world.call(world.me, 'bureau.workflows.runs.get', { runId }));
+          return run.status !== 'running';
+        });
+        return JSON.stringify(run);
+      };
+      expect(await ended(), name).toContain(answer);
+      const calls = worker.calls.length;
+      const runs = await runsOf(agent);
+      await accepted(
+        world.call('other-admin', 'bureau.workflows.update', {
+          id: workflow,
+          expectedHash: hash,
+          definition: definition(name, 'Theirs.'),
+        }),
+      );
+      const refused = await ended();
+      if (name === agent) expect(refused).toContain(NOT_PAIRED);
+      else expect(refused).toContain('led: nothing');
+      expect(worker.calls, name).toHaveLength(calls);
+      expect(await runsOf(agent), name).toHaveLength(runs.length);
+    }
+    expect(world.hostAsked).toEqual([]);
+  });
+
+  test('and a goal somebody else changed makes no further attempt', async () => {
+    const own = await pair();
+    const [asked, changed] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+    cleanups.push(changed.resolve);
+    const { worker, calls } = await modelWorker(
+      world,
+      own,
+      async () => {
+        asked.resolve();
+        await changed.promise;
+        return completed('Not that.');
+      },
+      { models: [MODEL] },
+    );
+    cleanups.push(() => worker[Symbol.dispose]());
+    const agent = fresh('agent');
+    await accepted(world.create(world.me, agent, onWorker(own.installationId)));
+    const { validators } = await accepted(world.call(world.me, 'bureau.validators.list'));
+    const { goal } = await accepted(
+      world.call(world.me, 'bureau.goals.create', {
+        agentName: agent,
+        prompt: 'work',
+        identity: { name: fresh('goal'), version: '1' },
+        validator: { name: 'ok', version: validators[0].version },
+        bounds: { maximumAttempts: 2, maximumTotalSteps: 5 },
+        retryPolicy: { retryOn: ['validator-fail-retryable'] },
+      }),
+    );
+    await asked.promise;
+    const { goalRunId } = goal;
+    const read = () => accepted(world.call(world.me, 'bureau.goals.get', { goalRunId }));
+    const { revision: expectedRevision } = await read();
+    const update = { expectedRevision, prompt: 'Their work.', editedBy: 'team:other-admin' };
+    expect(await world.host().bureau.goals.update(goalRunId, update)).toMatchObject({
+      outcome: 'updated',
+    });
+    changed.resolve();
+    let ended: any;
+    await waitUntil(async () => {
+      ended = await read();
+      return ['succeeded', 'exhausted', 'failed', 'cancelled'].includes(ended.status);
+    });
+    expect(ended).toMatchObject({ status: 'failed', terminalReason: 'attempt-run-failed' });
+    expect(ended.attempts).toHaveLength(1);
+    expect(await runsOf(agent)).toHaveLength(1);
+    expect(calls).toHaveLength(1);
   });
 
   test('is one written by hand, a plugin’s, or one somebody else saved', async () => {

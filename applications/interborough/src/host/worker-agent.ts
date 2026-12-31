@@ -4,8 +4,8 @@
  *
  * Bureau asks for a file's standing while it reads files, which can't wait, so the `active` pairings
  * are held here and read again whenever something may have changed: a session or an access at this
- * host, a renewal of the process lease (another host over the same storage says nothing), and each
- * request that decides what its caller may see. A reading that differs has every agent file judged
+ * host, a renewal of the process lease (another host over the same storage says nothing), each
+ * request that decides what its caller may see, and each start. A reading that differs has every agent file judged
  * again. None of it changes a file.
  *
  * This decides what is shown and saved. Whether a run may spend is decided again at each of its
@@ -24,6 +24,7 @@ import {
 } from '@lostgradient/bureau';
 import { z } from 'zod';
 
+import { everyoneIn } from './run-people.ts';
 import type { ActivePairing } from './worker-enrollment.ts';
 import { workerPresenceSchema } from './worker-presence.ts';
 
@@ -125,8 +126,11 @@ export function createHostWorkerAgents(options: HostWorkerAgentsOptions) {
     standing(choice: Choice) {
       // Nothing is known yet, which is not a removal.
       if (held === undefined) return undefined;
-      const presence = held.get(choice.installationId)?.presence;
-      if (presence === undefined) return 'worker-not-paired';
+      const pairing = held.get(choice.installationId);
+      // Not knowing whether its owner is still an administrator is no removal either.
+      if (pairing === undefined || pairing.standing === 'not-administrator')
+        return 'worker-not-paired';
+      const { presence } = pairing;
       // Only a Worker that is connected says what it offers now. A run waits for any other.
       if (presence.state !== 'connected') return undefined;
       const offered = presence.connections.find(({ id }) => id === choice.connection);
@@ -139,6 +143,13 @@ export function createHostWorkerAgents(options: HostWorkerAgentsOptions) {
     runsWordsOf: ({ installationId }, author) =>
       !options.shared ||
       (author !== undefined && (held === undefined || held.get(installationId)?.owner === author)),
+    // What the step asks of the stored run, asked of a run before there is one.
+    answersFor({ installationId }, owner, shapedBy) {
+      const everyone = everyoneIn(options.shared, owner, shapedBy, []);
+      if (everyone === undefined) return false;
+      const paired = held?.get(installationId)?.owner;
+      return held === undefined || everyone.every((person) => person === paired);
+    },
     generate: options.generateOn,
   };
 
@@ -150,12 +161,11 @@ export function createHostWorkerAgents(options: HostWorkerAgentsOptions) {
       const [rest] = await Promise.all([options.hiddenModels(principal), refresh()]);
       return withheldFrom(ownerOfPrincipal(principal), rest);
     },
-    /**
-     * The same for whoever a run belongs to, by the last reading: every start asks this, and the
-     * run's step reads the pairing itself before anything is sent.
-     */
-    hiddenModelsOfOwner: async (owner: string): Promise<HidesModel | undefined> =>
-      withheldFrom(owner, await options.hiddenModelsOfOwner(owner)),
+    /** The same for whoever a run belongs to. Every start asks this, before anything is stored. */
+    hiddenModelsOfOwner: async (owner: string): Promise<HidesModel | undefined> => {
+      const [rest] = await Promise.all([options.hiddenModelsOfOwner(owner), refresh()]);
+      return withheldFrom(owner, rest);
+    },
     operations: [
       defineOperation({
         name: 'interborough.workers.choices',

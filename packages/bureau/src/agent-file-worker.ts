@@ -68,6 +68,9 @@ export const WORKER_STANDING_MESSAGES: Readonly<Record<WorkerStanding, string>> 
 const WORKER_FILE_UNSAVED_MESSAGE =
   'This host has several people, so this file has to be saved in Interborough by the person who paired the Worker.';
 
+/** Why a run that somebody else shaped is refused: to whoever started it there is no such Worker. */
+export const WORKER_REFUSES_WORK_MESSAGE = WORKER_STANDING_MESSAGES['worker-not-paired'];
+
 /** The host's paired Workers, as the agent file catalog asks for them. */
 export interface WorkerFileAgents {
   /**
@@ -85,6 +88,15 @@ export interface WorkerFileAgents {
    * one that nobody did: it was written or edited by hand, or a plugin ships it.
    */
   runsWordsOf(choice: AgentWorkerChoice, author: string | undefined): boolean;
+  /**
+   * Whether the Worker of `choice` may answer a run of `owner`'s that `shapedBy` set off or
+   * changed, `undefined` when they aren't all known. A start it says no to never becomes a run.
+   */
+  answersFor(
+    choice: AgentWorkerChoice,
+    owner: string | undefined,
+    shapedBy: readonly string[] | undefined,
+  ): boolean;
   /** The one model call of an agent on `choice`. It decides again, at each step, who may use it. */
   generate(choice: AgentWorkerChoice): GenerateFunction;
 }

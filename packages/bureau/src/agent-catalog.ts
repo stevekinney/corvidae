@@ -26,6 +26,7 @@ import {
 import type { Tool } from 'armorer';
 
 import { AgentFileError, type AgentFileDefinitionInput, type AgentFileProblem } from './agent-file';
+import type { AgentWorkerChoice } from './agent-file-worker';
 import type { AgentReferenceDigest } from './agent-reference-documents';
 import type { AgentIdRenameRecord } from './agent-id-rename-store';
 import { agentSkillNames } from './agent-skills';
@@ -310,6 +311,8 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
    * for an agent that can start, or that can't for any other reason.
    */
   workerRefusal(name: string, hides?: HiddenModel): string | undefined;
+  /** COR-3670 — where the file agent `name` runs, when that is a paired Worker. */
+  workerChoice(name: string): AgentWorkerChoice | undefined;
   /** The tools an agent file may name: the deployment's tool catalog, by name. */
   tools(): readonly AgentToolDescription[];
   /**
@@ -958,6 +961,7 @@ export function createAgentCatalog<D extends AgentDefinitions>(
       const found = files?.workerProblemOf(name, hides);
       return found && `Agent "${found.agentName}" is unavailable: ${found.message}`;
     },
+    workerChoice: (name) => files?.workerChoiceOf(name),
     models(name, hides) {
       const code = byName.get(name);
       const agent = code === undefined ? files?.find(name) : effectiveOf(name, code.agent);

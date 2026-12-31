@@ -193,13 +193,20 @@ export interface GoalPortsDependencies {
   readonly planAgent: (
     agentName: string,
     principal?: string,
+    /** The attempt it is planned for, whose people a paired Worker asks after (COR-3670). */
+    attempt?: { readonly goalRunId: string; readonly attemptIndex: number },
   ) =>
     | { readonly durable: boolean; readonly agentVersion: string }
     | undefined
     | Promise<{ readonly durable: boolean; readonly agentVersion: string } | undefined>;
   /** COR-3670 — why `planAgent` answered `undefined`, when the agent's Worker is the reason. */
   readonly refusalOf?:
-    ((agentName: string, principal?: string) => Promise<string | undefined>) | undefined;
+    | ((
+        agentName: string,
+        principal?: string,
+        attempt?: { readonly goalRunId: string; readonly attemptIndex: number },
+      ) => Promise<string | undefined>)
+    | undefined;
   readonly startAttemptRun: (start: GoalAttemptStart) => GoalAttemptRun;
   readonly cancelRun: (runId: string) => Promise<CancelDurableRunOutcome>;
   /** Tombstones an attempt's claim before its run is stopped; see `goal-attempt-fence.ts`. */
@@ -434,11 +441,12 @@ export function createGoalPorts(dependencies: GoalPortsDependencies): GoalWorkfl
     // time, and adopting it needs nothing from today's catalog: an agent that
     // was removed or made non-durable since must not strand its finished or
     // running attempt. This is deliberately after the adoption above.
-    const plan = await planAgent(agentName, record.principal);
+    const attempt = { goalRunId: record.goalRunId, attemptIndex: request.attemptIndex };
+    const plan = await planAgent(agentName, record.principal, attempt);
     if (plan === undefined) {
       return failed(
         ATTEMPT_RUN_FAILURE_DETAIL.runStart(
-          (await dependencies.refusalOf?.(agentName, record.principal)) ??
+          (await dependencies.refusalOf?.(agentName, record.principal, attempt)) ??
             `agent "${agentName}" is no longer in the catalog`,
         ),
       );

@@ -91,7 +91,12 @@ import {
   type CreateAgentCatalogOptions,
   type AgentEditorRead,
 } from './agent-catalog';
-import { createIsAgentWithheld, createWorkerRefusalOf, planUnlessWithheld } from './agent-withheld';
+import {
+  createIsAgentWithheld,
+  createWorkerRefusalOf,
+  createWorkRefusalOf,
+  planUnlessWithheld,
+} from './agent-withheld';
 import { type HiddenModel, rowsSeenBy } from './agent-models';
 import { definitionDrift } from './agent-definition-pin';
 import { AgentSnapshotError, guardrailIdOf, type AgentFileDefinitionInput } from './agent-file';
@@ -1718,9 +1723,21 @@ async function constructBureau<const D extends AgentDefinitions>(
   const workerRefusalOf = createWorkerRefusalOf(options.hiddenModelsOfOwner, (name, hides) =>
     agentCatalog.workerRefusal(name, hides),
   );
+  const workRefusalOf = createWorkRefusalOf(
+    options.workerFileAgents,
+    (name) => agentCatalog.workerChoice(name),
+    async (agentName) => {
+      const agent = agentCatalog.find(agentName);
+      const file = agent && readFileAgentBinding(agent);
+      if (agent === undefined || file === undefined) return [];
+      const { revision } = readGenerationProfile(agent);
+      return agentContributors({ agentName, file: { hash: file.hash, revision } }, '');
+    },
+  );
   const core: BureauCore<D> = {
     isAgentWithheld,
     workerRefusalOf,
+    workRefusalOf,
     definitionEditors,
     runContributors,
     agentContributors,
@@ -5170,6 +5187,13 @@ async function constructBureau<const D extends AgentDefinitions>(
     },
   );
 
+  /** COR-3670: a child run holds everyone its parent does. */
+  const childWorkRefusalOf = async (agentName: string, parentRunId: string) =>
+    workRefusalOf(agentName, await runOwner(parentRunId), async () => {
+      const parent = await runContributors.contributorsOf(parentRunId);
+      return parent.known ? parent.people : undefined;
+    });
+
   const childTopology = createChildTopology({
     store: childTopologyStore,
     runtime: runtimeServices,
@@ -5209,10 +5233,14 @@ async function constructBureau<const D extends AgentDefinitions>(
         isAgentWithheld,
         () => runOwner(parentRunId),
         agentName,
-        () => planChildRun(agentName),
+        async () =>
+          (await childWorkRefusalOf(agentName, parentRunId)) === undefined
+            ? await planChildRun(agentName)
+            : undefined,
       ),
     refusalOf: async (agentName, parentRunId) =>
-      workerRefusalOf(await runOwner(parentRunId), agentName),
+      (await workerRefusalOf(await runOwner(parentRunId), agentName)) ??
+      (await childWorkRefusalOf(agentName, parentRunId)),
     startChild: startChildRun,
     getEngine: () => runtime.durable?.engine,
     cancelDurable: cancelDurableRun,
@@ -5275,6 +5303,25 @@ async function constructBureau<const D extends AgentDefinitions>(
   };
   notifyPeerCallsReady(options, peerCalls);
 
+  /** COR-3670: whoever is in a goal is in its attempts, and an attempt is sent the earlier ones. */
+  const goalWorkRefusalOf = (
+    agentName: string,
+    principal: string | undefined,
+    attempt: { readonly goalRunId: string; readonly attemptIndex: number } | undefined,
+  ) =>
+    workRefusalOf(agentName, ownerOrLocal(principal), async () =>
+      attempt === undefined
+        ? await runContributors.starterContribution(ownerOrLocal(principal), '')
+        : combineContributions(
+            await runContributors.goalContribution(attempt.goalRunId),
+            await earlierAttemptsContribution(
+              { records: runContributors, sessions: runtime.sessionStore },
+              attempt.goalRunId,
+              attempt.attemptIndex,
+            ),
+          ),
+    );
+
   // COR-851 — durable goals: the control plane over the goal store, its
   // controller workflow's ports, and the attempt forwarder.
   const goalsComposition = composeBureauGoals({
@@ -5286,14 +5333,19 @@ async function constructBureau<const D extends AgentDefinitions>(
     runtimeServices,
     host: goalWorkflowHost,
     getDurable: () => runtime.durable,
-    planAgent: (agentName, principal) =>
+    planAgent: (agentName, principal, attempt) =>
       planUnlessWithheld(
         isAgentWithheld,
         () => principal,
         agentName,
-        () => planChildRun(agentName),
+        async () =>
+          (await goalWorkRefusalOf(agentName, principal, attempt)) === undefined
+            ? await planChildRun(agentName)
+            : undefined,
       ),
-    refusalOf: (agentName, principal) => workerRefusalOf(principal, agentName),
+    refusalOf: async (agentName, principal, attempt) =>
+      (await workerRefusalOf(principal, agentName)) ??
+      (await goalWorkRefusalOf(agentName, principal, attempt)),
     recordContributors: async (goalRunId, principal) =>
       runContributors.beginGoal(
         goalRunId,
@@ -5459,7 +5511,8 @@ async function constructBureau<const D extends AgentDefinitions>(
     const renamer = editorOfActor(actor);
     let target = existingTarget;
     // COR-3670: what the renamer read. A change that edits nothing makes nobody an author.
-    let read = targetDefinition === undefined ? await files?.documentsSavedBy(from, renamer) : undefined;
+    let read =
+      targetDefinition === undefined ? await files?.documentsSavedBy(from, renamer) : undefined;
     if (targetDefinition !== undefined) {
       if (inputHash === undefined) throw new Error('expected an edited rename input hash');
       // A target an interrupted change froze is judged again for whoever resumes it, until the
@@ -6913,7 +6966,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     agents: () => bureau.agents.list(),
     agentReferences: async () => {
       // An agent that waits, or whose child does, names what it names all the same (COR-3670).
-      const loaded = bureau.agents.list().filter(({ state }) => state === 'ready' || state === 'invalid');
+      const loaded = bureau.agents
+        .list()
+        .filter(({ state }) => state === 'ready' || state === 'invalid');
       const details = await Promise.all(loaded.map(({ id }) => bureau.agents.detail(id)));
       return details.flatMap((detail) =>
         detail === undefined

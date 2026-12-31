@@ -45,7 +45,7 @@ import {
   GoalOwnershipUnknownError,
   type RunRecordReader,
 } from './goal-ownership';
-import { createGoalPorts, type GoalWorkflowHost } from './goal-ports';
+import { createGoalPorts, type GoalPortsDependencies, type GoalWorkflowHost } from './goal-ports';
 import { recoverGoalsAtBoot } from './goal-recovery';
 import {
   attemptAgentName,
@@ -77,11 +77,13 @@ export interface GoalsCompositionDependencies {
   readonly planAgent: (
     agentName: string,
     principal?: string,
+    /** The attempt it is planned for, whose people a paired Worker asks after (COR-3670). */
+    attempt?: { readonly goalRunId: string; readonly attemptIndex: number },
   ) =>
     | { readonly durable: boolean; readonly agentVersion: string }
     | undefined
     | Promise<{ readonly durable: boolean; readonly agentVersion: string } | undefined>;
-  readonly refusalOf?: BureauGoalsDependencies['refusalOf'];
+  readonly refusalOf?: GoalPortsDependencies['refusalOf'];
   /** COR-3422 — records who started a goal. See `BureauGoalsDependencies`. */
   readonly recordContributors?: BureauGoalsDependencies['recordContributors'];
   readonly recordEdit?: BureauGoalsDependencies['recordEdit'];

@@ -390,6 +390,10 @@ export function createChildRuns<D extends AgentDefinitions>(
     // COR-3422: the step's run takes its instance's people, so those are recorded first, before
     // the gate below, which nothing is awaited after.
     await core.workflowRuntime?.recordContributors(request.workflowId);
+    // COR-3670: whoever edited the workflow, or started the instance, is in the step's run.
+    const refusal = await core.workRefusalOf(request.agent, owner, () =>
+      core.runContributors.recordedContribution(request.workflowId),
+    );
     // COR-2429: the gate is read from the store, so a step never starts on an agent another
     // Bureau on it disabled; `startWorkflowStepRun` below sees what this read.
     // COR-3235: looked up as whoever started the workflow.
@@ -403,6 +407,9 @@ export function createChildRuns<D extends AgentDefinitions>(
         (await core.workerRefusalOf(owner, request.agent)) ??
           `Agent "${request.agent}" does not exist.`,
       );
+    }
+    if (refusal !== undefined) {
+      throw new WorkflowAgentStepError('agent-not-found', request.agent, refusal);
     }
     let handle: ReturnType<typeof peers.startWorkflowStepRun>;
     try {

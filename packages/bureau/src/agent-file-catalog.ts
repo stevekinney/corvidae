@@ -800,6 +800,8 @@ export interface AgentFileCatalog extends AgentFileWriter {
    * the sentence its listing shows a caller from whom `hides` withholds rows.
    */
   workerProblemOf(id: string, hides?: HiddenModel): WorkerAgentProblem | undefined;
+  /** COR-3670 — the paired Worker `id` runs on, as its file is now. */
+  workerChoiceOf(id: string): AgentWorkerChoice | undefined;
   /**
    * COR-3421 — records who changed `id`'s identifier, while the file still hashes to `hash`.
    * `renamerOf` is asked for whoever changed it having read these documents (COR-3670).
@@ -2628,8 +2630,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
         await store.finishSourceWrite(write);
       };
     },
-    recordEditor: (id, hash, savedBy, read) =>
-      recordEditor(id, hash, editorOfActor(savedBy), read),
+    recordEditor: (id, hash, savedBy, read) => recordEditor(id, hash, editorOfActor(savedBy), read),
     documentsSavedBy: (id, savedBy) => documentsSavedBy(id, editorOfActor(savedBy)),
     forgetEditor,
     async reclaimRetirementMarker(id) {
@@ -2789,6 +2790,10 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
 
     problemsSeenBy,
     workerProblemOf,
+    workerChoiceOf(id) {
+      const definition = publishedRenameView.entries.get(id)?.definition;
+      return definition && workerChoiceOf(definition);
+    },
 
     list() {
       return [...publishedRenameView.entries.values()]
