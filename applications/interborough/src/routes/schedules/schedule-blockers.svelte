@@ -81,8 +81,9 @@
         <!-- A button, not a link: it changes the schedule and leads nowhere. It is never `disabled`,
              which would drop the focus of the person who pressed it, or hide why it is off. -->
         <div class="ib-schedule__blocker-action">
-          <!-- A tooltip without text shows nothing and describes nothing. -->
-          <Tooltip text={readOnly ? copy.newChatReadOnly : ''}>
+          <!-- A tooltip without text shows nothing and describes nothing. It opens below, because the
+               reason stands above the button on a phone. -->
+          <Tooltip text={readOnly ? copy.newChatReadOnly : ''} placement="bottom">
             <Button
               data-changes
               variant="secondary"

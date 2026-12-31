@@ -1410,6 +1410,45 @@ for (const width of assertedWidths([1280, 390] as const, { phone: true })) {
   });
 }
 
+/** Reports a principal that may read what a schedule's page shows and change nothing. */
+async function mayOnlyRead(page: Page): Promise<void> {
+  const actual = await page.request.get('/api/v1/principal');
+  const { workspace } = await actual.json();
+  const scopes = ['schedules:read', 'workflows:read', 'runs:read', 'contexts:read', 'agents:read'];
+  const principal = { method: 'api-key', subject: 'anonymous:local', scopes, workspace };
+  await page.route('**/api/v1/principal', (route) => route.fulfill({ json: principal }));
+}
+
+for (const width of assertedWidths([1280, 390, 320] as const, { phone: true })) {
+  test(`why a new chat is not on offer shows beside its reason and not over it, at ${width} pixels`, async ({
+    page,
+    checkA11y,
+  }) => {
+    await resizeAndSettle(page, { width, height: 1000 });
+    await mayOnlyRead(page);
+    await holdDailySummary(page, 'chat-deleted');
+    await openSchedule(page, 'Daily summary');
+    const reasons = page.locator('main').getByTestId('schedule-blockers').getByRole('listitem');
+    await reasons.getByRole('button', { name: 'Continue in a new chat' }).focus();
+    const tooltip = page.getByRole('tooltip').filter({ hasText: 'permission to change schedules' });
+    await expect(tooltip).toBeVisible();
+
+    const { shown, reason } = await readBoxes(page, {
+      shown: tooltip,
+      reason: reasons.getByText('Its chat was deleted'),
+    });
+    expect(shown.y).toBeGreaterThanOrEqual(reason.y + reason.height);
+    expect(shown.x).toBeGreaterThanOrEqual(0);
+    expect(shown.x + shown.width).toBeLessThanOrEqual(width);
+    await captureForDesignReview(page, {
+      route: '/schedules/:schedule',
+      state: 'chat-deleted-read-only',
+      source: SOURCE,
+    });
+    await checkA11y(`schedule detail, its chat deleted, read only at ${width}px`);
+  });
+}
+
 test('Daily summary shown stale: the header and the runs are as they were, and Skip is inert (73p)', async ({
   page,
   pageErrors,

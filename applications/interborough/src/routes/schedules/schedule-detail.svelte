@@ -194,6 +194,7 @@
   usePageLabel(() => ({ path: scheduleDetailPath(id), label: row?.title }));
 
   const actions = createScheduleActions({
+    name: () => name,
     onRunNow(outcome) {
       if (outcome.outcome === 'skipped') {
         showToast(copy.runNowOutcome.skipped, { variant: 'warning' });

@@ -9,6 +9,7 @@
  * file but that the engine could not follow is the same kind of answer. Anything else is a toast.
  */
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
+import { onDestroy } from 'svelte';
 
 import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
 import { dismissToast, showFault } from '~/src/application/toast-host.svelte';
@@ -36,8 +37,24 @@ export type ScheduleNotice = {
   readonly scheduleId: string;
 };
 
+/**
+ * The toast that says a schedule's last write was refused, by the schedule. It stays on screen until
+ * it is dismissed, so it is known to every page that opens the schedule, and not only to the one
+ * that raised it.
+ */
+const refusals = new Map<string, string>();
+
+function dismissRefusal(scheduleId: string): void {
+  const toast = refusals.get(scheduleId);
+  if (toast === undefined) return;
+  refusals.delete(scheduleId);
+  dismissToast(toast);
+}
+
 export function createScheduleActions(
   options: {
+    /** The schedule's name, for a refusal that arrives once its page is gone. */
+    readonly name?: () => string;
     /** Told what a run now did, so the page can say so and link to the run. */
     readonly onRunNow?: (outcome: RunNowOutcome, target: ScheduleTarget) => void;
     /** Told once a schedule goes on in a new chat and the page has read it again. */
@@ -48,19 +65,33 @@ export function createScheduleActions(
   const queryClient = useQueryClient();
   let notice = $state<ScheduleNotice | null>(null);
 
-  /** The toast that said the last write was refused, which stays on screen until it is dismissed. */
-  let refusal: string | undefined;
+  /** The last write's schedule and its name as the page had it, which outlast the page. */
+  let written: { readonly id: string; readonly name: string } | undefined;
+  let left = false;
+
+  // A refusal is about the schedule on the page, so it goes with the page. One that arrives later
+  // names its schedule, because whoever left believes that the write went through.
+  onDestroy(() => {
+    left = true;
+    if (written !== undefined) dismissRefusal(written.id);
+  });
 
   /** What the last write was answered goes when the next one starts, so a page says one thing. */
-  function startOver(): void {
+  function startOver(target: ScheduleTarget): void {
     notice = null;
-    if (refusal !== undefined) dismissToast(refusal);
-    refusal = undefined;
+    written = { id: target.schedule.id, name: options.name?.() ?? '' };
+    dismissRefusal(target.schedule.id);
   }
 
   /** Reads every schedule query again: the list, the page, its runs, and what the Bureau knows. */
   function reload(): void {
     void queryClient.invalidateQueries({ queryKey: ['schedules'] });
+  }
+
+  /** A write went through, so a refusal of an earlier one, which may have come late, goes. */
+  function settle(target: ScheduleTarget): void {
+    dismissRefusal(target.schedule.id);
+    reload();
   }
 
   function answer(error: unknown, target: ScheduleTarget, title: string): void {
@@ -74,17 +105,21 @@ export function createScheduleActions(
       reload();
       return;
     }
-    refusal = showFault({
+    const name = left ? (written?.name ?? '') : '';
+    const failed = name === '' ? title : SCHEDULE_COPY.failedFor(title, name);
+    const toast = showFault({
       ...faultTreatment(error),
-      message: `${title}. ${faultTreatment(error).message}`,
+      message: `${failed}. ${faultTreatment(error).message}`,
     });
+    dismissRefusal(target.schedule.id);
+    if (toast !== undefined) refusals.set(target.schedule.id, toast);
   }
 
   function writer(write: typeof pauseTarget, title: string) {
     return createMutation(() => ({
       mutationFn: (target: ScheduleTarget) => write(client, target),
       onMutate: startOver,
-      onSuccess: reload,
+      onSuccess: (_result: unknown, target: ScheduleTarget) => settle(target),
       onError: (error: unknown, target: ScheduleTarget) => answer(error, target, title),
     }));
   }
@@ -97,7 +132,8 @@ export function createScheduleActions(
     onMutate: startOver,
     // It is pending until the page has read the schedule again, so its button stays as it is until
     // the reason it stands beside goes.
-    onSuccess: async () => {
+    onSuccess: async (_result: unknown, target: ContinuingTarget) => {
+      dismissRefusal(target.schedule.id);
       await queryClient.invalidateQueries({ queryKey: ['schedules'] });
       options.onNewChat?.();
     },
@@ -109,13 +145,12 @@ export function createScheduleActions(
    * write.
    */
   function occurrenceWriter(write: typeof skipNextTarget, title: string) {
+    type Skip = { target: ScheduleTarget; occurrence: number };
     return createMutation(() => ({
-      mutationFn: ({ target, occurrence }: { target: ScheduleTarget; occurrence: number }) =>
-        write(client, target, occurrence),
-      onMutate: startOver,
-      onSuccess: reload,
-      onError: (error: unknown, { target }: { target: ScheduleTarget; occurrence: number }) =>
-        answer(error, target, title),
+      mutationFn: ({ target, occurrence }: Skip) => write(client, target, occurrence),
+      onMutate: ({ target }: Skip) => startOver(target),
+      onSuccess: (_result: unknown, { target }: Skip) => settle(target),
+      onError: (error: unknown, { target }: Skip) => answer(error, target, title),
     }));
   }
 
@@ -126,7 +161,7 @@ export function createScheduleActions(
     onMutate: startOver,
     onSuccess: (outcome: RunNowOutcome, target: ScheduleTarget) => {
       options.onRunNow?.(outcome, target);
-      reload();
+      settle(target);
     },
     onError: (error: unknown, target: ScheduleTarget) =>
       answer(error, target, SCHEDULE_COPY.runNowFailed),

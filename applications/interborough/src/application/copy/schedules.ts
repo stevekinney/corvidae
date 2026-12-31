@@ -104,6 +104,8 @@ export const SCHEDULE_COPY = {
   resumeFailed: 'The schedule was not resumed',
   cancelFailed: 'The schedule was not cancelled',
   newChatFailed: 'The schedule can’t continue in a new chat yet',
+  /** What failed, for a person who has left the schedule's page. */
+  failedFor: (failed: string, name: string): string => `${failed} (${name})`,
   /** Why a schedule can't go on in its chat, by the cause the Bureau names. */
   chatCauses: {
     'chat-deleted': 'Its chat was deleted',

@@ -190,6 +190,49 @@ describe('a schedule that can’t go on in its chat', () => {
     await waitFor(() => expect(queryAllByText(refused).length).toBe(0));
   });
 
+  test.each([
+    { when: 'while the page is open', late: false },
+    { when: 'after the person left, naming its schedule', late: true },
+  ])('a refusal that arrives $when is gone once a page opened later succeeds', async ({ late }) => {
+    render(ToastHost);
+    const { findByTestId, findByText, queryAllByText, queryByTestId } = open({
+      chat: 'chat-deleted',
+    });
+    const answered = Promise.withResolvers<void>();
+    let refuses = true;
+    stub?.on('bureau.schedules.update', async () => {
+      if (refuses) {
+        if (late) await answered.promise;
+        throw workflowFaults.unavailable();
+      }
+      delete stub?.world.scheduleBlockers[DAILY];
+      return { id: DAILY, status: 'active', revision: 4 };
+    });
+    const refused = /The schedule can’t continue in a new chat yet/;
+    const press = async () =>
+      fireEvent.click(within(await findByTestId('schedule-blockers')).getByRole('button'));
+
+    await press();
+    await waitFor(() => expect(stub?.callsTo('bureau.schedules.update')).toHaveLength(1));
+    if (!late) expect(await findByText(refused)).not.toBeNull();
+    router.navigate('/schedules');
+    await waitFor(() => expect(queryByTestId('schedule-blockers') === null).toBe(true));
+    // Nothing on the list says which schedule it was about, so it goes with the page.
+    await waitFor(() => expect(queryAllByText(refused).length).toBe(0));
+    if (late) {
+      answered.resolve();
+      expect(
+        await findByText(/The schedule can’t continue in a new chat yet \(Daily summary\)\./),
+      ).not.toBeNull();
+    }
+
+    refuses = false;
+    router.navigate(`/schedules/${DAILY}`);
+    await press();
+    expect(await findByText(/The next run starts a new chat\./)).not.toBeNull();
+    await waitFor(() => expect(queryAllByText(refused).length).toBe(0));
+  });
+
   test('says why its action is off to someone who may only read schedules', async () => {
     const { findByTestId } = open({ chat: 'chat-deleted', scopes: ['schedules:read'] });
 
