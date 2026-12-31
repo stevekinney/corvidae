@@ -316,6 +316,19 @@ export const GET = sitemap({ entries: () => ["/"] });
 
 Naming a page doesn't override `noindex: true` in its own metadata object, or a layout's when the page has no metadata function. Paths in `entries` and `exclude` are full paths on the site, including any base path, and either spelling of a trailing slash finds the page. `robots` names the sitemap when the application has a `/sitemap.xml` route. Both need the origin as part of a metadata object, not a function, or from `createApplication`.
 
+## Links that stay in place
+
+A client navigation scrolls to the top and moves focus to the page body, as a new document would. For links that choose what the same page shows, such as a strip of cards that sets `?artifact=home`, set these on the link or on any element around it:
+
+```svelte
+<div data-velveteen-noscroll data-velveteen-keepfocus>
+  <a href="?artifact=home">Home</a>
+  <a href="?artifact=settings">Settings</a>
+</div>
+```
+
+`data-velveteen-noscroll` leaves the scroll position alone, and `data-velveteen-keepfocus` leaves focus on the link. The nearest element that has the attribute decides, and the value `off` restores the default for the links inside it. `goto` takes the same two choices as `noScroll` and `keepFocus`.
+
 ## Prerendered navigation on static hosts
 
 Use `createApplication({ generation, publicOrigin, prerendering: true, staticData: true })` when the host serves files without negotiating on the Accept header. Export each HTML route's data response with Accept set to the exported `dataMediaType`, then write it to the path returned by `staticPageDataPath(pathname)`. Serve those files with the same media type. The generated browser entry uses the sidecars for client navigation. `documentFallback: true` lets a failed client navigation continue as a regular browser document load.

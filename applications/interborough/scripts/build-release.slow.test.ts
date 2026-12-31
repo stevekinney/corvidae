@@ -5,7 +5,26 @@ import { join } from 'node:path';
 
 import { digestOf } from '~/src/host/panel-build.ts';
 import { prebuiltPanelSchema } from '~/src/host/panel-mounts.ts';
-import { buildRelease, workspacePanels } from './build-release.ts';
+import { buildRelease, prebuildPanels, workspacePanels } from './build-release.ts';
+
+// The archive test below runs on Apple silicon only, so this is what builds the real panels in CI.
+test('every workspace plugin panel builds into a page the host accepts', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'interborough-panels-test-'));
+  try {
+    const panels = await workspacePanels();
+    expect(panels.map(({ app }) => app.title)).toContain('Pending reviews');
+    const names = await prebuildPanels(directory, panels);
+    expect(names).toEqual(panels.map(({ app }) => app.name));
+    for (const { app } of panels) {
+      const page = prebuiltPanelSchema.parse(
+        JSON.parse(await readFile(join(directory, `${app.name}.json`), 'utf8')),
+      );
+      expect(page.contentDigest).toBe(digestOf(page.html));
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 describe('the signed release archive', () => {
   // load-proof: real signed archive build deterministically verifies relocated host artifacts.
