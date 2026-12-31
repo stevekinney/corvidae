@@ -706,6 +706,11 @@
   // height would move that control between the press and the release of a click, and the click would
   // be lost, most of all in a composer centered in its surface.
   let formattingOpen = $state(false);
+  // True once the component runs in a browser and has mounted.
+  let scripted = $state(false);
+  $effect(() => {
+    scripted = true;
+  });
   function handleFocusIn(event: FocusEvent): void {
     const target = event.target;
     if (
@@ -2097,7 +2102,9 @@
         <div class="chat-input-header">{@render header()}</div>
       {/if}
 
-      {#if formattingToolbar}
+      <!-- Only a script can show this row (it opens on the editor's focus) or work its buttons, so
+           server HTML carries none of it: there it could only be words nothing reveals. -->
+      {#if formattingToolbar && scripted}
         <div class="chat-input-format">
           <div class="chat-input-toolbar" role="toolbar" aria-label={labels.formatting}>
             {#each FORMATTING_BUTTONS as button (button.format)}
