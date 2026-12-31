@@ -1,7 +1,7 @@
 {
   "issue": "COR-3528",
   "branch": "steve/cor-3528-passkeys",
-  "checkedAt": "f7841c9f7bd90a34515fd67f8b8fd4598f60e38c",
+  "checkedAt": "3ea2f1ea32b3f19a3590a52fecb6ae492ae2887e",
   "briefVersion": "0418f7ca5245",
   "status": "READY",
   "criteria": [
@@ -63,7 +63,7 @@
     {
       "id": "AC12",
       "status": "met-on-branch",
-      "evidence": "'the record of ways in takes an email address' (last way in refused while an unused recovery code exists), 'two removals of the last two passkeys at once leave one', 'an entry whose passkey is gone is no way in'."
+      "evidence": "'the record of ways in takes an email address' (last way in refused while an unused recovery code exists), 'two removals of the last two passkeys at once leave one', 'an entry whose passkey is gone is no way in'. When an addition is undone: 'an addition stays when the old passkey was removed because it counted', 'the old passkey stays once the addition is being undone', 'a sign-in with a passkey whose addition is undone brings back no entry to count', 'a passkey that signed in before its addition was undone does not lock out'."
     },
     {
       "id": "AC13",
