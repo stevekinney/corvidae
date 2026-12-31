@@ -10,6 +10,7 @@ import { PostgresStorage } from '@lostgradient/storage-postgres';
 import { createToolbox } from 'armorer';
 
 import type { AgentDefinitions } from '../agent-catalog';
+import { createMemoryAssetStorage } from '../assets/storage';
 import { createBureau } from '../create-bureau';
 import { createBureauHandler } from '../http/create-bureau-handler';
 import { deferred, savesSessionAs, seamStorage } from './session-input-fixtures';
@@ -59,6 +60,7 @@ export async function openEndedRunHost(store: EndedRunStore, answers: readonly s
       }),
     },
     storage: seam.storage,
+    assets: { storage: createMemoryAssetStorage() },
     durable: true,
   });
   const handler = createBureauHandler(bureau, { unauthenticatedAccess: 'allow', agUi: {} });
