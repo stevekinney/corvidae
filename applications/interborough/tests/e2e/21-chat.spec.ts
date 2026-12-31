@@ -290,11 +290,17 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
   }) => {
     pageErrors.expect({
       pattern: /net::ERR_CONNECTION_RESET/,
-      reason: 'the test drops every read of a chat until it lets the page reconnect',
-      count: 6,
-      atMost: 40,
+      reason: 'the test drops reads of a chat until it lets the page reconnect',
+      count: 9,
+      atMost: 60,
     });
-    for (const message of ['Fail 1 time, then refund.', 'Fail partway, then refund.']) {
+    // Where the messages can still be read, they alone would show a turn that ended with no answer.
+    const onlyItsRun = '**/ag-ui/threads/*/run';
+    for (const [message, dropping] of [
+      ['Fail 1 time, then refund.', onlyItsRun],
+      ['Fail partway, then refund.', onlyItsRun],
+      ['Fail partway, then refund.', '**/ag-ui/threads/**'],
+    ] as const) {
       const threadId = newThreadId('retry-link-dropped');
       await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
       await page.goto(`/chats/${threadId}`);
@@ -309,7 +315,7 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
         taken = true;
         return route.fulfill({ response });
       });
-      await page.route('**/ag-ui/threads/**', (route) => {
+      await page.route(dropping, (route) => {
         if (!taken) return route.fallback();
         dropped += 1;
         return route.abort('connectionreset');
@@ -320,8 +326,10 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
       // The read after the answer, the one it is tried with again, and the page's own reconnect.
       await expect.poll(() => dropped).toBeGreaterThanOrEqual(3);
       await expect(retryButton(page)).toBeFocused();
+      await expect(page.getByText('The agent finished without writing an answer')).toHaveCount(0);
+      await expect(page.getByTestId('chat-header')).not.toContainText('Done');
 
-      await page.unroute('**/ag-ui/threads/**');
+      await page.unroute(dropping);
       await page.unroute('**/jsonrpc');
       await expectAnsweredOnce(page, message);
     }

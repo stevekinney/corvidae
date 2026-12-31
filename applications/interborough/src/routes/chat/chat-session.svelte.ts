@@ -345,6 +345,8 @@ export class ChatSessionState {
   #retryAsks = $state(false);
   /** A Retry was accepted, and what became of it has not been read. */
   #retryUnread = $state(false);
+  /** The failed run that Retry goes on from, whose line stays until then. */
+  #acceptedRun: string | undefined;
   /** The last run of the thread as it was last read, when it failed. */
   #lastFailure = $state.raw<
     { readonly runId: string; readonly finishReason: string | null } | undefined
@@ -372,11 +374,12 @@ export class ChatSessionState {
   }
 
   /**
-   * Whether a Retry is asking the Bureau for a run, which may have begun a reply and written
-   * nothing. One on a turn no run failed on asks for none: it only sends the message again.
+   * Whether a Retry holds the last turn: one that is asking the Bureau for a run, and one the Bureau
+   * accepted, until its run has been read. That run may have begun a reply and written nothing. A
+   * Retry on a turn no run failed on asks for none: it only sends the message again.
    */
-  get retryAsking(): boolean {
-    return this.retryPending && this.#retryAsks;
+  get retryHoldsTurn(): boolean {
+    return (this.retryPending && this.#retryAsks) || this.#retryUnread;
   }
 
   /**
@@ -384,7 +387,13 @@ export class ChatSessionState {
    * asking, one that is being checked, and one the Bureau accepted whose run is not joined yet.
    */
   get retryHeld(): boolean {
-    return this.retryPending || (this.attaching && (this.failureOfRetry || this.#retryUnread));
+    return this.retryPending || this.#retryUnread || (this.attaching && this.failureOfRetry);
+  }
+
+  /** The run of the Retry the Bureau accepted is read, so the line of the run before it goes. */
+  #endAcceptedRun(): void {
+    if (this.#acceptedRun !== undefined) this.#answeredRuns.add(this.#acceptedRun);
+    this.#acceptedRun = undefined;
   }
 
   /**
@@ -763,6 +772,7 @@ export class ChatSessionState {
           // turn that reads a run the page joins is nobody's attempt: it is how the page finds out
           // what to say next, and must not wipe what the refusal before it said.
           if (streaming) {
+            this.#endAcceptedRun();
             this.#retryUnread = false;
             // The run is read again. A send of the person's own settles this once a run starts.
             if (this.attaching) {
@@ -1392,6 +1402,12 @@ export class ChatSessionState {
     // A new chat's thread is not kept until its first run begins: there is nothing to read yet.
     if (!this.#opened) return false;
     if (this.streaming || this.attaching || this.#abort.signal.aborted) return false;
+    // The messages alone do not say that the run of an accepted Retry goes on, and would show the
+    // turn as one that ended with no answer (COR-3702). An attach reads the run first.
+    if (this.#retryUnread) {
+      await this.attach({ rereading: true });
+      return !this.#attachFailed;
+    }
     const readerGeneration = this.#retryGeneration;
     const historyToken = this.controller.captureHistoryToken();
     const historyGeneration = this.#historyGeneration;
@@ -1604,6 +1620,11 @@ export class ChatSessionState {
       await this.#retryPreparation;
       return;
     }
+    // So is one after the Bureau accepted it, whose run could not be read yet: that is what it does.
+    if (this.#retryUnread) {
+      await this.reconnect();
+      return;
+    }
     // What an earlier Retry said is not said while this one asks.
     this.#retryUnchecked = undefined;
     if (this.failureOfRetry) this.failure = undefined;
@@ -1651,7 +1672,7 @@ export class ChatSessionState {
         { signal: this.#abort.signal },
       );
       this.#noteRetried(runId);
-      this.#answeredRuns.add(runId);
+      this.#acceptedRun = runId;
       accepted = true;
     } catch (error) {
       if (this.#abort.signal.aborted) return false;
@@ -2057,6 +2078,7 @@ export class ChatSessionState {
         const history = await this.#wiring.history(this.sessionId, signal);
         if (generation !== this.#retryGeneration || signal.aborted) return false;
         if (history !== undefined) {
+          this.#endAcceptedRun();
           if (!this.#restoreHistory(history, historyReadToken, historyReadGeneration, true)) {
             return false;
           }
@@ -2071,6 +2093,7 @@ export class ChatSessionState {
         this.#tellDropIfUnanswered();
         return false;
       }
+      this.#endAcceptedRun();
       if (!this.#restoreHistory(restored, historyToken, historyGeneration)) return false;
       this.historySettled = true;
       this.readFailed = false;

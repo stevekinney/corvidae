@@ -2237,7 +2237,7 @@
     // an agent that finished without an answer (COR-3702).
     return (
       runGoing ||
-      session.retryAsking ||
+      session.retryHoldsTurn ||
       approvals.length > 0 ||
       shownRequests.length > 0 ||
       session.failure !== undefined

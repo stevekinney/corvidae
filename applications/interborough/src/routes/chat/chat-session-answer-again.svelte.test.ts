@@ -801,7 +801,11 @@ describe('a turn the Bureau does not go on with', () => {
     expect(state.sent).toEqual([]);
   });
 
-  test('is not sent when another run of the turn failed while a grant was being forgotten', async () => {
+  // No failed run is named with the message of a stopped turn, so nothing after this wait stops it.
+  test.each([
+    ['another run of the turn failed', 'failed', [ASKED]],
+    ['the page began to join another run', 'running', [ASKED, ANSWERED]],
+  ] as const)('is not sent when %s while a grant was being forgotten', async (_, status, after) => {
     const CALL = {
       id: 'run-1:step:0',
       role: 'assistant',
@@ -811,8 +815,9 @@ describe('a turn the Bureau does not go on with', () => {
       ],
     };
     const { state, open } = bureau([QUESTION, CALL]);
+    state.runs[0]!.status = 'canceled';
     const session = await open();
-    state.refuses = refusal('turn-interrupted-call');
+    expect(failedStopNoteId(session.conversation)).toBeUndefined();
     const asked = Promise.withResolvers<void>();
     const forgotten = Promise.withResolvers<void>();
     state.forgetting = () => {
@@ -823,14 +828,16 @@ describe('a turn the Bureau does not go on with', () => {
     const retried = session.retryTurn({ tools: tools as never });
     await asked.promise;
 
-    // Another tab's Retry of the same message failed, and this page has read it.
-    state.runs.push({ id: 'run-2', status: 'failed' });
-    await session.refresh();
-    expect(failedStopNoteId(session.conversation)).toBe('stopped:run-2');
+    // Another tab pressed Retry on the same message, and this page reads what became of it.
+    state.runs.push({ id: 'run-2', status });
+    const read = session.attach({ rereading: true });
+    if (status === 'failed') await read;
     expect(session.lastQuestionId).toBe(QUESTION.id);
     forgotten.resolve();
     await retried;
 
+    const rows = await shown(session);
+    expect(rows.filter((row) => !row.startsWith('tool-call:'))).toEqual([...after]);
     expect(state.sent).toEqual([]);
   });
 

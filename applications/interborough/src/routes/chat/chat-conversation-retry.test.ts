@@ -42,9 +42,12 @@ function open(
 ) {
   const served = {
     refuses: false,
-    /** The link drops once the Bureau has answered a Retry, and the reads since then. */
-    drops: false,
+    /** Which reads fail once the Bureau has answered a Retry, and how many have. */
+    drops: undefined as 'every read' | 'only the read of its run' | undefined,
     dropped: 0,
+    /** How often Retry asked the Bureau to go on, and how often a message was sent. */
+    resumed: 0,
+    sent: 0,
     /** What another tab's Retry added to the chat, by the time this one sends the message again. */
     wentOn: undefined as readonly Row[] | undefined,
     asked: Promise.withResolvers<void>(),
@@ -92,6 +95,7 @@ function open(
         task: task(served.runs.find((run) => run.id === taskId) ?? served.runs[0]!),
       }),
       'bureau.contexts.resumeturn': async () => {
+        served.resumed += 1;
         served.asked.resolve();
         await served.answer.promise;
         if (served.refuses) {
@@ -108,12 +112,18 @@ function open(
     } as never,
     (url) => {
       if (url.includes('/runs/')) return new Response(null, { status: 404 });
-      if (served.drops && served.runs.length > before && url.includes('/threads/')) {
+      if (
+        served.drops !== undefined &&
+        served.runs.length > before &&
+        url.includes('/threads/') &&
+        (served.drops === 'every read' || url.endsWith('/run'))
+      ) {
         served.dropped += 1;
         throw new TypeError('The network connection was lost.');
       }
       // A message sent again: its run has not begun.
       if (url.endsWith('/run') && url.includes('/agents/')) {
+        served.sent += 1;
         served.asked.resolve();
         if (served.wentOn !== undefined) {
           served.runs.push({ id: `run-${served.runs.length + 1}`, status: 'completed' });
@@ -203,11 +213,15 @@ describe('the Retry button while the Bureau is asked', () => {
     expect(document.activeElement === retry).toBe(true);
   });
 
-  test.each(TURNS)(
-    'keeps the focus when the link drops after the Bureau took the Retry, %s',
-    async (_label, rows) => {
+  test.each(
+    (['every read', 'only the read of its run'] as const).flatMap((drops) =>
+      TURNS.map(([label, rows]) => [drops, label, rows] as const),
+    ),
+  )(
+    'keeps the focus and the turn when the Bureau took the Retry and then %s fails, %s',
+    async (drops, _label, rows) => {
       const { served, view } = open(rows);
-      served.drops = true;
+      served.drops = drops;
       const retry = await view.findByRole('button', { name: 'Retry' });
       await waitFor(() => expect(retry.hasAttribute('disabled')).toBe(false));
       retry.focus();
@@ -216,19 +230,39 @@ describe('the Retry button while the Bureau is asked', () => {
         // A browser takes the focus from a button that is disabled; this DOM leaves it there.
         if (retry.hasAttribute('disabled')) lost.push('disabled');
         else if (document.activeElement !== retry) lost.push('focus elsewhere');
+        // Nothing is known of the run yet, so nothing says how it ended.
+        if (document.body.textContent?.includes(NOTHING_WRITTEN)) lost.push(NOTHING_WRITTEN);
+        if (header()?.includes('Done')) lost.push('Done');
       });
-      observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+      const header = () =>
+        view.container.querySelector('[data-testid="chat-header"]')?.textContent ?? undefined;
+      observer.observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        characterData: true,
+      });
       await fireEvent.click(retry);
       served.answer.resolve();
 
       // The read after the answer, the one it is tried with again, and the page's own reconnect.
       await waitUntil(() => served.dropped >= 3, { message: 'a reconnect to run' });
       await waitFor(() => expect(retry.hasAttribute('disabled')).toBe(false));
+      // A press now is the same Retry: it reads the chat again, and sends nothing.
+      const read = served.dropped;
+      await fireEvent.click(retry);
+      await waitUntil(() => served.dropped > read, { message: 'the press to read the chat' });
 
       observer.disconnect();
       expect(lost).toEqual([]);
       expect(retry.isConnected).toBe(true);
       expect(document.activeElement === retry).toBe(true);
+
+      served.drops = undefined;
+      await fireEvent.click(retry);
+      await waitFor(() => expect(view.queryAllByRole('button', { name: 'Retry' })).toHaveLength(0));
+      expect(served.resumed).toBe(1);
+      expect(served.sent).toBe(0);
     },
   );
 
