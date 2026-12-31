@@ -609,12 +609,13 @@ describe('the header', () => {
     expect(within(details).getByTestId('storage-location').textContent).toContain(
       '/home/me/.interborough',
     );
-    expect(within(details).getByRole('status', { name: 'Loading storage details' })).toBeTruthy();
+    const reading = () => details.querySelector('[aria-busy="true"]')?.getAttribute('aria-label');
+    expect(reading()).toBe('Loading storage details');
     await waitFor(() =>
       expect(document.activeElement?.getAttribute('aria-label')).toBe('Copy location'),
     );
     answer({ items: [] });
-    await waitFor(() => expect(within(details).queryByRole('status') === null).toBe(true));
+    await waitFor(() => expect(reading()).toBeUndefined());
   });
 });
 

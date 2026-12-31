@@ -340,21 +340,9 @@ export function restoredSummary(versions: readonly AgentVersion[], revision: num
   const later = versions
     .filter((version) => version.revision > revision)
     .toSorted((left, right) => left.revision - right.revision)
-    .map((version) => ({
-      version: withoutDocumentTexts(version, previousOf(version)),
-      previous: previousOf(version),
-    }))
-    .filter(({ version }) => version !== undefined) as {
-    version: AgentVersion;
-    previous: AgentVersion | undefined;
-  }[];
-  if (later.some(({ version }) => version.summary === null)) {
-    return restoredChanges(
-      later.map(({ version }) => version),
-      revision,
-    );
-  }
-  return later.map(({ version, previous }) => versionSummary(version, previous)).join('; ');
+    .flatMap((version) => withoutDocumentTexts(version, previousOf(version)) ?? []);
+  if (later.some((version) => version.summary === null)) return restoredChanges(later, revision);
+  return later.map((version) => versionSummary(version, previousOf(version))).join('; ');
 }
 
 /**

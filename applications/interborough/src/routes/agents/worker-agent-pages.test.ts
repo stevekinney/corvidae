@@ -206,7 +206,9 @@ beforeEach(async () => {
         body: init?.body ?? null,
       }),
     );
-    if (hidden !== undefined && String(init?.body).includes('"bureau.agents.definitions.list"')) {
+    const readsList =
+      typeof init?.body === 'string' && init.body.includes('"bureau.agents.definitions.list"');
+    if (hidden !== undefined && readsList) {
       const listed = (await response.json()) as { result: { agents: { id: string }[] } };
       listed.result.agents = listed.result.agents.filter(({ id }) => id !== hidden);
       return Response.json(listed);
@@ -645,11 +647,12 @@ describe('the documents of an agent on a Worker, on a host with several people',
   /** Moves an agent to a model of this host, as its author, which leaves it ready. */
   const ordinary = async (id = 'helper') => {
     const read = await getAgentDefinition(id);
-    const definition = settingsDefinition(read.definition!, settingsFormOf(read.definition!));
+    const form = settingsFormOf(read.definition!);
+    const { worker: _worker, ...definition } = settingsDefinition(read.definition!, form);
     await updateAgent(
       id,
       read.hash!,
-      { ...definition, model: ORDINARY, worker: null },
+      { ...definition, model: ORDINARY },
       { documentsRead: read.referenceDocuments! },
     );
   };
@@ -889,7 +892,8 @@ describe('an agent that waits', () => {
     await byHand();
     const text = (name: string, children: string) =>
       `---\nname: ${name}\nmodel: ${ORDINARY}\nchildren: [${children}]\n---\nLead.\n`;
-    await put('second', (await bytes('helper')).replace('Helper', 'Second reader'));
+    const helper = await bytes('helper');
+    await put('second', helper.replace('Helper', 'Second reader'));
     await put('middle', text('Middle', 'second'));
     await put('lead', text('Lead', 'helper, second, middle'));
     // This person may not see one of them.
