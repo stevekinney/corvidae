@@ -49,8 +49,8 @@ describe('Carousel', () => {
       value: setPointerCapture,
     });
 
-    await fireEvent.pointerDown(link, { pointerId: 7 });
-    await fireEvent.pointerUp(window, { pointerId: 7 });
+    await fireEvent.pointerDown(link, { pointerId: 7, pointerType: 'mouse' });
+    await fireEvent.pointerUp(window, { pointerId: 7, pointerType: 'mouse' });
 
     expect(setPointerCapture).not.toHaveBeenCalled();
   });

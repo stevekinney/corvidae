@@ -83,6 +83,52 @@ In attached and detached horizontal controls, an idle disabled option pairs disa
 </SegmentedControl>
 ```
 
+## In a form
+
+`name` puts the choice in the surrounding form: `name=<value>` for one choice, and one entry per chosen value with `selectionMode="multiple"`. It has no effect on a single-choice `navigation` or `tablist`, which pick a place or a panel and not a value.
+
+A named option is a `<label>` over a native radio button or checkbox, so a page that never hydrates lets a person change it and submit the change, by pointer, by the arrow keys between radios and by Space on checkboxes. A choice made before the script arrives is kept, and `onValueChange` is called once for a single choice. After mount the label has the role and states an unnamed option's button has.
+
+## Tabs without a script
+
+A tab `Segment` (`variant="tablist"`) is a link to the panel its `controls` names. A click selects the tab and leaves the address alone, a click with a modifier key follows the link, and a tab without `controls`, or a disabled one, is not a link. On a page that never hydrates, following the link shows that panel, if you wrote it as below; the panel shown at first stays, and the selected style does not move. A panel the address names when the control mounts selects its tab, and `onValueChange` is called once.
+
+The panels are yours. Hide the others with `hidden="until-found"`, not with plain `hidden`, select a panel's tab on `beforematch`, and put the panels in a container with no `gap`, because a closed `until-found` panel still counts as a grid or flex item.
+
+```svelte
+<script lang="ts">
+  import { Segment, SegmentedControl } from '@lostgradient/cinder';
+
+  let view = $state('editor');
+</script>
+
+<SegmentedControl id="view" label="View" variant="tablist" bind:value={view}>
+  <Segment id="editor-tab" value="editor" controls="editor-panel">Editor</Segment>
+  <Segment id="diff-tab" value="diff" controls="diff-panel">Diff</Segment>
+</SegmentedControl>
+
+<div>
+  <div
+    id="editor-panel"
+    role="tabpanel"
+    aria-labelledby="editor-tab"
+    hidden={view === 'editor' ? undefined : 'until-found'}
+    onbeforematch={() => (view = 'editor')}
+  >
+    The editor.
+  </div>
+  <div
+    id="diff-panel"
+    role="tabpanel"
+    aria-labelledby="diff-tab"
+    hidden={view === 'diff' ? undefined : 'until-found'}
+    onbeforematch={() => (view = 'diff')}
+  >
+    The differences.
+  </div>
+</div>
+```
+
 ## Counts
 
 A `Segment` takes a `count`, drawn after its label in a muted, tabular figure ("Waiting on you 2"). The count is part of the segment's accessible name ("Waiting on you, 2"), and zero still shows ("Running 0"). Only `undefined` hides it.

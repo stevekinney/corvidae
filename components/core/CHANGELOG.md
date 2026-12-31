@@ -8,7 +8,25 @@
 - A `value` that reaches a `MarkdownEditor` or `MarkdownField` from outside in another spelling of the document it already holds is not set again, so it adds nothing to Undo and leaves the caret where it is.
 - A `Modal` with `dismissOnEscape={false}`, `AlertDialog` included, stays open however often Escape is pressed inside it, where the third press in a row closed it in Chromium, Firefox and WebKit. What is inside still gets the key: an open menu, dialog or select list closes, and a search input clears.
 - The link panel's URL and Link text inputs keep their own names inside a `MarkdownField` or `FormField`, where their placeholders were their only names and they took the field's description. With large text on a small screen the panel stays on the screen and scrolls.
-- `MarkdownField` accepts `onBeforeKeyDown`, as `MarkdownEditor` does, and `toolbarButtonLabels`, which names its toolbar buttons.
+- `MarkdownField` accepts `onBeforeKeyDown`, as `MarkdownEditor` does, and `toolbarButtonLabels`, which names its toolbar buttons. ||||||| 887857d821 =======
+- A `SchemaForm` with `action` or `method` sends the validated value on the first submit. A click, or Enter in Chromium and WebKit, sent nothing, and the next submit sent an empty value. A submit listener on the form no longer sees the unvalidated submit.
+- On a page with no script, every `Carousel` slide can be scrolled to, with the row's scrollbar showing until mount, and a slide scrolled to before hydration stays current.
+- Breaking: a `SegmentedControl` tab `Segment` is a link to the panel its `controls` names, no longer a `button`, so it opens the panel with no script. Hide the other panels with `hidden="until-found"` and select one on `beforematch`, as the README shows.
+- `SchemaForm`'s Submit is `disabled` in server HTML until the form mounts, so an early click or Enter no longer sends an empty value. With JavaScript off the form cannot be submitted.
+- Breaking: a named `SegmentedControl` option is a `<label>`, no longer a `button` element, so the control works with no script: until mount its options are native radio buttons and checkboxes, a form submits what a person chose, and a choice made before hydration is kept.
+- Breaking: a running `Carousel` with `slidesPerView="auto"` no longer collapses or makes `inert` the slides beyond the current one, so the slides in view stay in view and the row keeps the height of its tallest slide.
+- A `SchemaForm` shows and sends what was answered before its script arrived (text, numbers, durations, checkboxes, switches, menus, tags and JSON), leaves the text and cursor of a field still being typed in alone, and its Submit stays disabled after a reload until it is ready. A validator that cannot load says to reload the page, not "Invalid JSON Schema".
+- Breaking: `name` has no effect on a single-choice `SegmentedControl` whose `variant` is `navigation` or `tablist`. A named `tablist` no longer renders a hidden input or submits.
+- A mouse click on a link, button or disclosure works inside a `Carousel` slide and a `ScrollArea` with `dragToScroll`, where the scroller took every click. A press is captured only once it has moved far enough to drag, and a drag no longer depends on `movementX`. A collapsed `Carousel` slide is one pixel tall, so Firefox keeps it in the scrollable width.
+- Inside a `SchemaForm`, `NumberInput` and `DurationField` call `onValueChange` with an answer given before mount. On their own they still do not.
+- A press on anything `draggable="true"`, a range input, audio or video stays with it inside a `Carousel` or a `ScrollArea` with `dragToScroll`.
+- Inside a `Carousel` or a dragging `ScrollArea`, a widget that takes the pointer keeps the drag (`ImageCompare`, `ColorPicker`, `ZoomPanViewer`, a `DataGrid` column resize, a page's own slider). A press that stops a flicked row lets it finish. Right to left, Next, Previous and the page buttons of a `Carousel` line slides up by their right edges, so Next moves one slide with several in view, and a centered slide is centered. A slide far out of view no longer changes the row's height during a drag.
+- A date `Input` takes a whole date typed before hydration as its value and reports it once. A served date with one part taken out keeps the other two, and `SchemaForm` says it is unfinished.
+- A blank date `Input` is served with no `value` attribute, so a date half typed before hydration keeps its segments, in a `SchemaForm` and outside one. After Back a `SchemaForm` sends a duration whose unit was changed.
+- A `TagInput` that has focus as it hydrates keeps what was typed as a draft, where it made a tag of a half-typed word.
+- Focus shows on a `SegmentedControl`'s chosen disabled option and, in forced colors, on an unchosen one.
+
+> > > > > > > origin/main
 
 ## 0.44.0
 

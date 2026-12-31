@@ -21,7 +21,8 @@
   import { uploadAsset } from '~/src/lib/bureau-assets.ts';
   import type { BureauHumanWait } from '~/src/lib/bureau-reviews.ts';
   import IdentifierText from '~/src/lib/identifier-text.svelte';
-  import { reviewKindLabel, reviewTitle } from './review-items.ts';
+  import { spellUnseen } from '~/src/lib/plain-text.ts';
+  import { fileChangePlace, reviewKindLabel, reviewTitle } from './review-items.ts';
   import { choiceButtons } from './choice-buttons.ts';
   import type { ReviewOutcome } from './review-outcome.ts';
   import ReviewResolution from './review-resolution.svelte';
@@ -87,10 +88,10 @@
       headingLevel={2}
       eyebrow={reviewKindLabel(review)}
       question={reviewTitle(review)}
-      tool={{ name: codex.cwd ?? 'the working folder', risk: 'medium' }}
+      tool={{ name: spellUnseen(codex.cwd ?? 'the working folder'), risk: 'medium' }}
       toolPrefix={codex.action === 'command'
         ? 'It wants to run a command in'
-        : `It wants to change ${codex.fileCount === undefined ? 'files' : codex.fileCount === 1 ? '1 file' : `${codex.fileCount} files`} in`}
+        : fileChangePlace(codex)}
       operation={codex.action === 'command'
         ? {
             kind: 'command',
@@ -122,7 +123,11 @@
       {/snippet}
       {#snippet detailPreview()}
         {#if codex.action !== 'command'}
-          <CodexFileChangePreview changes={codex.changes} fileCount={codex.fileCount} />
+          <CodexFileChangePreview
+            changes={codex.changes}
+            fileCount={codex.fileCount}
+            grantRoot={codex.grantRoot}
+          />
         {/if}
       {/snippet}
     </ApprovalCard>

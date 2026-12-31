@@ -26,3 +26,25 @@ export function routerTakesClick(
     anchor.hasAttribute("data-velveteen-reload")
   );
 }
+
+/** What a link asks of the navigation it starts. */
+export interface LinkSettings {
+  noScroll: boolean;
+  keepFocus: boolean;
+}
+
+/**
+ * Reads `data-velveteen-noscroll` and `data-velveteen-keepfocus` from the link or the nearest
+ * element around it that has them, so a list can set either for links a component draws. The value
+ * `off` restores the default for the links inside it.
+ */
+export function linkSettings(anchor: Pick<Element, "closest">): LinkSettings {
+  const asks = (name: string) => {
+    const value = anchor.closest(`[${name}]`)?.getAttribute(name);
+    return value !== undefined && value !== null && value !== "off";
+  };
+  return {
+    noScroll: asks("data-velveteen-noscroll"),
+    keepFocus: asks("data-velveteen-keepfocus"),
+  };
+}

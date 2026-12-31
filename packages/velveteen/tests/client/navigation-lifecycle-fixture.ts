@@ -1,9 +1,10 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createDecoder } from "../../src/data/codec.ts";
 import { dataMediaType } from "../../src/data/contract.ts";
 import { buildProduction } from "../../src/build/index.ts";
 import { createApplication } from "../../src/server/index.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 export type NavigationLifecycleRuntime = {
   readonly basePath: string;
@@ -50,8 +51,9 @@ export async function startNavigationLifecycleRuntime(
 ) {
   const basePath = "/lifecycle-fixture";
   const buildRoot = join(process.cwd(), ".velveteen/build");
-  await mkdir(buildRoot, { recursive: true });
-  const directory = await mkdtemp(join(buildRoot, "navigation-lifecycle-"));
+  const directory = await makeTemporaryDirectory(
+    join(buildRoot, "navigation-lifecycle-"),
+  );
   let disposeApplication: (() => Promise<void>) | undefined;
   let stopServer: (() => Promise<void>) | undefined;
   try {

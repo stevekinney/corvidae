@@ -118,6 +118,11 @@ export function createCodexHost(options: CodexHostOptions) {
   let nobodyPays = false;
   let models: readonly CodexModelChoice[] = [];
   const baseDescriptor = openAIResponsesRows().find((row) => row.model === 'gpt-4o');
+  /**
+   * The chats in which a person allowed file changes for the rest of the chat. An agent's runner is
+   * made again whenever its file is read, so the host holds them, in memory only.
+   */
+  const rememberedFileChanges = new Set<string>();
 
   async function locate(): Promise<CodexExecutableResolution> {
     const { executableVersion } = await import('./codex-process.ts');
@@ -334,6 +339,7 @@ export function createCodexHost(options: CodexHostOptions) {
           ...(definition.codex?.approvals === undefined
             ? {}
             : { approvals: definition.codex.approvals }),
+          rememberedFileChanges,
           client: { codexHome },
           connectTurn: (configuration) => direct((bound) => bound.start(configuration)),
           reconnectTurn: (configuration) => direct((bound) => bound.reconnect(configuration)),

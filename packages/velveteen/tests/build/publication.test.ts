@@ -3,13 +3,14 @@ import {
   throwingRejectionOf,
 } from "@lostgradient/testing/promise-outcome";
 import { expect, test } from "bun:test";
-import { lstat, mkdtemp, mkdir, readFile, rm, symlink } from "node:fs/promises";
+import { lstat, mkdir, readFile, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import {
   publishProductionGeneration,
   readProductionGeneration,
 } from "../../src/build/publication.ts";
 import type { ProductionManifest } from "../../src/build/manifest-types.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 const routing = { version: 1 as const, nodes: [], routes: [] };
 
@@ -65,7 +66,7 @@ const createStage = async (
   content: string,
   manifest: ProductionManifest,
 ) => {
-  const stage = await mkdtemp(join(root, "stage-"));
+  const stage = await makeTemporaryDirectory(join(root, "stage-"));
   await mkdir(join(stage, "browser"), { recursive: true });
   await mkdir(join(stage, "server"), { recursive: true });
   await Bun.write(join(stage, "browser/app.js"), content);
@@ -75,7 +76,7 @@ const createStage = async (
 };
 
 test("D05: publication switches whole generations and preserves old snapshots", async () => {
-  const root = await mkdtemp(
+  const root = await makeTemporaryDirectory(
     join(process.cwd(), ".velveteen/build/publication-"),
   );
   const outputDirectory = join(root, "output");
@@ -117,7 +118,7 @@ test("D05: publication switches whole generations and preserves old snapshots", 
 });
 
 test("D05: invalid stages are rejected before pointer switch and cleaned", async () => {
-  const root = await mkdtemp(
+  const root = await makeTemporaryDirectory(
     join(process.cwd(), ".velveteen/build/publication-invalid-"),
   );
   const outputDirectory = join(root, "output");
@@ -195,7 +196,7 @@ test("D05: invalid stages are rejected before pointer switch and cleaned", async
 });
 
 test("D05: reserved static namespace is rejected before publication", async () => {
-  const root = await mkdtemp(
+  const root = await makeTemporaryDirectory(
     join(process.cwd(), ".velveteen/build/publication-static-collision-"),
   );
   const outputDirectory = join(root, "output");
@@ -247,7 +248,7 @@ test("D05: reserved static namespace is rejected before publication", async () =
 });
 
 test("D05: symlink stages are rejected without deleting their target", async () => {
-  const root = await mkdtemp(
+  const root = await makeTemporaryDirectory(
     join(process.cwd(), ".velveteen/build/publication-symlink-"),
   );
   try {
@@ -273,7 +274,7 @@ test("D05: symlink stages are rejected without deleting their target", async () 
 });
 
 test("D05: pointer publication failure preserves unrelated metadata", async () => {
-  const root = await mkdtemp(
+  const root = await makeTemporaryDirectory(
     join(process.cwd(), ".velveteen/build/publication-pointer-"),
   );
   const outputDirectory = join(root, "output");
@@ -303,7 +304,7 @@ test("D05: pointer publication failure preserves unrelated metadata", async () =
 });
 
 test("D05: concurrent publications leave one valid complete pointer", async () => {
-  const root = await mkdtemp(
+  const root = await makeTemporaryDirectory(
     join(process.cwd(), ".velveteen/build/publication-concurrent-"),
   );
   const outputDirectory = join(root, "output");

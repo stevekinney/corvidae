@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { chromium, type Browser } from "playwright";
 import { buildProduction } from "../../src/build/index.ts";
 import { createApplication } from "../../src/server/index.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 const color = "rgb(255, 0, 0)";
 const styled = (name: string) =>
@@ -32,8 +33,7 @@ let browser: Browser;
 
 beforeAll(async () => {
   const parent = join(process.cwd(), ".velveteen/build");
-  await mkdir(parent, { recursive: true });
-  project = await mkdtemp(join(parent, "error-styles-browser-"));
+  project = await makeTemporaryDirectory(join(parent, "error-styles-browser-"));
   for (const [file, content] of Object.entries(sources)) {
     await mkdir(dirname(join(project, file)), { recursive: true });
     await Bun.write(join(project, file), content);

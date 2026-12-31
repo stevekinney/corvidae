@@ -2,10 +2,10 @@ import { spawnWithHangGuard } from "@lostgradient/testing/hang-guard";
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 
-test("the installed consumer and starter probes pass", async () => {
-  // The command invokes chromium.launch() in both probes; run it only in the browser-capable CI lane.
+test("the installed starter probe passes", async () => {
+  // The installed consumer probe is `clean-consumer.integration.test.ts`; the lane runs it itself.
   const child = spawnWithHangGuard(
-    [process.execPath, "run", "test:package-consumer"],
+    [process.execPath, "tests/build/starter-probe.ts"],
     {
       cwd: resolve(import.meta.dir, "../.."),
       stdout: "pipe",

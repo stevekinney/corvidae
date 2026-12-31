@@ -1,15 +1,15 @@
 import { expect, test } from "bun:test";
 import { chromium, expect as browserExpect } from "@playwright/test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { buildProduction } from "../../src/build/index.ts";
 import { createApplication } from "../../src/server/index.ts";
 import type { RemoteDefinitions } from "../../src/remote/server.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 test("G02: real browser typed client calls an authenticated host and invalidates actual page data without importing private handlers", async () => {
   const parent = resolve(".velveteen/remotes");
-  await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(join(parent, "browser-"));
+  const root = await makeTemporaryDirectory(join(parent, "browser-"));
   let app: Awaited<ReturnType<typeof createApplication>> | undefined;
   let server: ReturnType<typeof Bun.serve> | undefined;
   const browser = await chromium.launch();

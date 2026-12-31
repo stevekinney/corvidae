@@ -4,11 +4,17 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { verifyProductionFixture } from "../build/run-production-fixture.ts";
 import { auditProductionArtifact } from "./production-artifact.ts";
 
+// The evidence this file audits is its own, so it needs no other file to have run first.
+await verifyProductionFixture("", "artifact-audit-root");
+await verifyProductionFixture("/app/", "artifact-audit-base", {
+  compression: true,
+});
 const evidenceRoots = [
-  join(process.cwd(), ".velveteen/evidence/d07-root"),
-  join(process.cwd(), ".velveteen/evidence/d07-base"),
+  join(process.cwd(), ".velveteen/evidence/artifact-audit-root"),
+  join(process.cwd(), ".velveteen/evidence/artifact-audit-base"),
 ];
 
 async function copyEvidence(source: string) {

@@ -13,7 +13,6 @@
     touch-action: pan-x pan-y pinch-zoom;
     scroll-snap-type: x mandatory;
     overscroll-behavior-x: contain;
-    scrollbar-width: none;
     border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface-raised);
@@ -25,8 +24,28 @@
     container-type: inline-size;
   }
 
-  .cinder-carousel__viewport::-webkit-scrollbar {
+  /* Until mount the native scrollbar is the pointer's way to the other slides. */
+  .cinder-carousel__viewport:not([data-cinder-unhydrated]) {
+    scrollbar-width: none;
+  }
+
+  .cinder-carousel__viewport:not([data-cinder-unhydrated])::-webkit-scrollbar {
     display: none;
+  }
+
+  /* Until mount, only the slides in the first view set the row's height, as they do once the others
+     collapse, so mounting moves nothing. A taller one scrolls inside its own box. */
+  .cinder-carousel__viewport[data-cinder-unhydrated]
+    > .cinder-carousel__slide[data-cinder-outside-view] {
+    contain: size;
+    overflow-y: auto;
+  }
+
+  /* A slide that scrolls can take the focus. Its ring sits inside its edge, which the row clips
+     to. */
+  .cinder-carousel__slide:focus-visible {
+    outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
+    outline-offset: calc(-1 * var(--cinder-ring-width));
   }
 
   .cinder-carousel__viewport[data-cinder-dragging],
@@ -73,11 +92,15 @@
     scroll-snap-align: center;
   }
 
+  /* One pixel, not none: Firefox leaves a box with no area out of the scrollable width, and a
+     drag would then have nowhere to go. */
   .cinder-carousel__slide[data-cinder-collapsed] {
-    block-size: 0;
+    block-size: 1px;
     min-block-size: 0;
     padding-block: 0;
     overflow: hidden;
+    /* The pixel would show the top edge of bordered content as a line. */
+    visibility: hidden;
   }
 
   .cinder-carousel__link {

@@ -1,3 +1,5 @@
+import { getContext, setContext } from 'svelte';
+
 /**
  * What a person did to a field before it hydrated. A component asks for this while it is being
  * set up, which is the last moment the server HTML still holds what they typed or chose: the
@@ -23,3 +25,22 @@ export function isEdited(control: HTMLInputElement | HTMLSelectElement): boolean
   }
   return control.value !== control.defaultValue;
 }
+
+const REPORT_EARLY_ANSWERS = Symbol('cinder-report-early-answers');
+
+/**
+ * A form that keeps its own model (`SchemaForm`) asks the fields inside it to report what they
+ * took from the server's HTML, once they mount. A field on its own takes it and says nothing,
+ * since nobody committed anything.
+ */
+export function askForEarlyAnswers(): void {
+  setContext(REPORT_EARLY_ANSWERS, true);
+}
+
+/** Whether a form around this field asked for what it took. Call while the field is set up. */
+export function reportsEarlyAnswers(): boolean {
+  return getContext(REPORT_EARLY_ANSWERS) === true;
+}
+
+/** Asks a field that keeps a text draft to take the text now in it, as on leaving it. */
+export const TAKE_TEXT_EVENT = 'cinder-take-text';

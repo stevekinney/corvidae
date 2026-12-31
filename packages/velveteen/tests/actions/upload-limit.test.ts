@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { buildProduction } from "../../src/build/index.ts";
 import { createApplication } from "../../src/server/index.ts";
 import { dataMediaType } from "../../src/data/contract.ts";
+import { makeTemporaryDirectory } from "../temporary-directory.ts";
 
 const witness = "__velveteen_upload_limit_witness__";
 const actionCount = "__velveteen_upload_limit_action_count__";
@@ -54,8 +55,7 @@ function chunked(body: UploadBytes) {
 
 test("U: native multipart upload limit includes serialization overhead", async () => {
   const parent = resolve(".velveteen/actions");
-  await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(join(parent, "upload-limit-"));
+  const root = await makeTemporaryDirectory(join(parent, "upload-limit-"));
   let app: Awaited<ReturnType<typeof createApplication>> | undefined;
   let server: ReturnType<typeof Bun.serve> | undefined;
   try {
