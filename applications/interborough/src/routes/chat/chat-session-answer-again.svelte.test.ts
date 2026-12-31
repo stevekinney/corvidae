@@ -303,7 +303,8 @@ describe('Retry on a turn whose run failed', () => {
       // The line says it, so a page that draws the line says it once.
       expect(session.failureOnLine).toBe(true);
       await session.retryTurn();
-      expect((await shown(session)).at(-1)).toBe(ANSWERED);
+      const rowsShown = await shown(session);
+      expect(rowsShown.at(-1)).toBe(ANSWERED);
       expect(state.commands).toEqual(['retry:run-1', 'retry:run-2']);
       expect(state.sent).toEqual([]);
     },
@@ -646,7 +647,8 @@ describe('a turn the Bureau does not go on with', () => {
       const { state, open } = bureau([QUESTION]);
       state.finishReason = reason;
 
-      expect((await open()).failedOnLimit).toBe(limit);
+      const session = await open();
+      expect(session.failedOnLimit).toBe(limit);
     },
   );
 
