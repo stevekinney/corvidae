@@ -90,7 +90,7 @@ const edges: [name: string, character: string][] = [
 ];
 
 const values: [name: string, value: string, read: string][] = [
-  ["an encoded ;", "a%3B%20app=other", "a; app=other"],
+  ["an encoded ;", "a%3B%20b", "a; b"],
   ["an encoded ,", "a%2Cb", "a,b"],
   ["a raw ,", "a,b", "a,b"],
   ["an encoded =", "a%3Db", "a=b"],
@@ -124,18 +124,18 @@ describe("event.cookies", () => {
     ] as const)
       test(`reads a name with ${edge} ${side} it only under that exact name`, () => {
         // As the runtime gives it back, which is how the application sees every name.
-        const exact = requestWith(`x=1; ${name}=other; y=1`)
+        const exact = requestWith(`x=1; ${name}=1; y=1`)
           .headers.get("cookie")!
           .slice("x=1; ".length)
           .split("=")[0]!;
         for (const [header, app] of [
-          [`x=1; ${name}=other; app=own`, "own"],
-          [`app=own; ${name}=other; x=1`, "own"],
-          [`x=1; ${name}=other; y=1`, undefined],
+          [`x=1; ${name}=1; app=own`, "own"],
+          [`app=own; ${name}=1; x=1`, "own"],
+          [`x=1; ${name}=1; y=1`, undefined],
         ] as const) {
           const { cookies } = eventWith(header);
           expect(cookies.get("app")).toBe(app);
-          expect(cookies.get(exact)).toBe("other");
+          expect(cookies.get(exact)).toBe("1");
           expect(cookies.getAll()).toHaveLength(3);
         }
       });
@@ -173,8 +173,8 @@ describe("event.fetch", () => {
 
   for (const [edge, character] of edges)
     test(`carries names with ${edge} around them`, async () => {
-      await expectSame(`x=1; ${character}app=other; app=own`);
-      await expectSame(`x=1; app${character}=other; y=1`);
+      await expectSame(`x=1; ${character}app=1; app=own`);
+      await expectSame(`x=1; app${character}=1; y=1`);
     });
 
   for (const [name, value] of values)
@@ -184,7 +184,7 @@ describe("event.fetch", () => {
     });
 
   test("carries cookies of one name in their order, and cookies without a name", async () => {
-    await expectSame("app=private; x=1; app=root; =bare; bare; app=last");
+    await expectSame("app=1; x=1; app=2; =bare; bare; app=3");
   });
 
   test("a header cannot hold a raw line break", () => {
@@ -192,9 +192,8 @@ describe("event.fetch", () => {
   });
 
   test("carries what cookies.set and cookies.delete changed, and the rest as it is", async () => {
-    const other = "\u00a0app=other";
     const { request, cookies, fetch } = eventWith(
-      `theme=a%3B%20b; ${other}; app=private; app=root; old=1; last=100%`,
+      "theme=a%3B%20b; \u00a0app=1; app=2; app=3; old=1; last=100%",
     );
     const kept = request.headers.get("cookie")!.split("; ")[1]!;
     cookies.set("app", "next", { path: "/" });
@@ -205,7 +204,7 @@ describe("event.fetch", () => {
   });
 
   for (const value of [
-    "a; app=other",
+    "a; b",
     "a b",
     " a ",
     "a\r\nb",
@@ -231,14 +230,14 @@ describe("event.fetch", () => {
     const { cookies, fetch } = eventWith("x=1; app=own", () => {
       const headers = new Headers();
       headers.append("set-cookie", "theme=a%3B%20b/c=; Path=/");
-      headers.append("set-cookie", " \u00a0app \t=\t other ; Path=/");
+      headers.append("set-cookie", " \u00a0app \t=\t 1 ; Path=/");
       return new Response("ok", { headers });
     });
     await fetch();
     expect(cookies.get("app")).toBe("own");
     const carried = (await fetch()).headers.get("cookie")!;
     expect(carried.startsWith("theme=a%3B%20b/c=; ")).toBe(true);
-    expect(carried.endsWith("app=other; x=1; app=own")).toBe(true);
+    expect(carried.endsWith("app=1; x=1; app=own")).toBe(true);
     expect(eventWith(carried).cookies.get("app")).toBe("own");
   });
 });
