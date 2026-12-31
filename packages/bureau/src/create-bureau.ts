@@ -4670,6 +4670,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     isDurablyRecorded: async (taskId) =>
       runtime.durable !== undefined && (await runtime.durable.engine.get(taskId)) !== null,
     recoverExternal: recoverExternalRun,
+    continuationStateOf: (record) => taskContinuations.stateOfRun(record),
     settleAbandoned: (taskId, ownerProcess, lease, settlement) =>
       tasks.settleAbandoned(taskId, ownerProcess, lease, settlement),
     diagnose: (message, cause) =>
