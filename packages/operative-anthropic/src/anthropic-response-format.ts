@@ -5,7 +5,12 @@ export interface AnthropicOutputFormat {
   schema: Record<string, unknown>;
 }
 
-/** Maps a step's schema to Anthropic's native format, preserving local output validation. */
+/**
+ * Maps an object-root JSON schema to Anthropic's native format using the SDK
+ * helper, required even with an injected client. Transforms a copy; the original
+ * schema remains authoritative for Operative's loop validation. Rejects bare
+ * JSON mode and non-object roots; text requests do not load the SDK helper.
+ */
 export async function resolveAnthropicResponseFormat(
   responseFormat: ResponseFormat | undefined,
 ): Promise<AnthropicOutputFormat | undefined> {

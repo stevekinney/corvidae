@@ -6,11 +6,11 @@ This package runs on Cloudflare Workers with `nodejs_compat`. Supply an Anthropi
 
 ## Installation
 
-Install `@lostgradient/operative-anthropic` alongside `@lostgradient/operative`. Install `@anthropic-ai/sdk` to use the default client in Node or Bun. A host that injects its own client can omit the SDK. Import the factories from the package root and the recording clients and response fixtures from `@lostgradient/operative-anthropic/testing`.
+Install `@lostgradient/operative-anthropic` alongside `@lostgradient/operative`. Install `@anthropic-ai/sdk` to use the default client in Node or Bun. A host that injects its own client can omit the SDK for plain text requests. Native `json_schema` structured output requires the SDK even with an injected client, because the provider uses its schema transformer. Import the factories from the package root and the recording clients and response fixtures from `@lostgradient/operative-anthropic/testing`.
 
 ## Workspace usage
 
-Declare `"@lostgradient/operative-anthropic": "workspace:*"` in the consuming workspace's dependencies. The workspace exports TypeScript source from `@lostgradient/operative-anthropic` and its test doubles from `@lostgradient/operative-anthropic/testing`; the consumer compiles it. It loads `@anthropic-ai/sdk` on the first call, so a host that never reaches this provider never loads the SDK.
+Declare `"@lostgradient/operative-anthropic": "workspace:*"` in the consuming workspace's dependencies. The workspace exports TypeScript source from `@lostgradient/operative-anthropic` and its test doubles from `@lostgradient/operative-anthropic/testing`; the consumer compiles it. It loads the default SDK client on the first call that needs one, and loads the SDK schema helper on the first `json_schema` request, including requests with an injected client. Plain text requests with an injected client do not load the SDK.
 
 Its source imports Operative only through `@lostgradient/operative/provider-kit`. Its tests also use `@lostgradient/operative` and `@lostgradient/operative/provider-testing`.
 
@@ -57,6 +57,12 @@ const generate = definitions
 - A failure is a `ModelConnectionError` with a fixed message, never retryable, with no key, prompt or answer on it. An output cap, content filter or refusal keeps its `ProviderStopError` class, without the response text. A cancelled call ends once, with reason `cancelled`.
 
 Anthropic [does not permit third-party products to offer Claude.ai login or to route requests through Free, Pro, Max or Ultra plan credentials](https://code.claude.com/docs/en/legal-and-compliance), and documents `x-api-key` as the older header that still accepts a [Developer API key](https://platform.claude.com/docs/en/api/overview), and never an access token. Checked 2026-12-24 against `@anthropic-ai/sdk` 1.24.0.
+
+## Structured output
+
+Both factories map `GenerateContext.responseFormat` with `type: 'json_schema'` to Anthropic's native `output_config.format`, alongside any `output_config.effort` and tools. The schema must have an object root (`type: 'object'`). Bare `type: 'json'` and non-object root schemas are rejected before sending a request; `type: 'text'` or an omitted response format keeps the normal text behavior.
+
+Install `@anthropic-ai/sdk` for native structured output even when supplying your own client. The provider lazily loads `jsonSchemaOutputFormat` from `@anthropic-ai/sdk/helpers/json-schema` to close objects and move unsupported constraints into field descriptions. It transforms a copy and leaves the supplied schema unchanged. Operative's local output schema remains authoritative: the agent loop validates the response against the original schema after generation, including constraints moved into descriptions. Calling either provider factory directly returns response text and does not perform that loop validation.
 
 ## Prompt caching
 
@@ -153,7 +159,7 @@ const generate = instrumentGenerate(rawGenerate, {
 
 ## Testing
 
-`@lostgradient/operative-anthropic/testing` exports the doubles this package's own tests use. A mock client records every request and returns queued responses, so a test drives the factory without the SDK or a network:
+`@lostgradient/operative-anthropic/testing` exports the doubles this package's own tests use. A mock client records every request and returns queued responses, so a plain text test drives the factory without the SDK or a network. Schema requests still require the SDK helper. For plain text:
 
 ```typescript
 import { createAnthropicProvider } from '@lostgradient/operative-anthropic';
