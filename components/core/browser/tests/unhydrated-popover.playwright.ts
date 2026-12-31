@@ -12,6 +12,7 @@ import { basename, join } from 'node:path';
 
 import { buildBrowser, renderSvelteOnServer } from '@lostgradient/testing';
 import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   openServerRenderedPage,
@@ -683,7 +684,7 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
 
   for (const width of [390, DESKTOP_WIDTH]) {
     test(`a popover that starts open is shown once hydrated, at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: HEIGHT });
+      await resizeAndSettle(page, { width, height: HEIGHT });
       const served = await openForHydration(page, { scenario: 'open' });
       await served.hydrate();
       const own = panel(page, 'Starts open');
@@ -734,7 +735,7 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
   test('a phone sheet opened after mount focuses its first control, not Close', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: HEIGHT });
+    await resizeAndSettle(page, { width: 390, height: HEIGHT });
     const served = await openForHydration(page);
     await served.hydrate();
     await trigger(page, 'Account').click();
@@ -745,7 +746,7 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
     test(`a ${name} panel with no room beside its trigger keeps its gap and margin`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width: PHONE_WIDTH, height: HEIGHT });
+      await resizeAndSettle(page, { width: PHONE_WIDTH, height: HEIGHT });
       await open(page, { scenario: 'sides' });
       await trigger(page, name).click();
       const drawn = await box(panel(page, name));
@@ -763,7 +764,7 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
   for (const state of ['served', 'hydrated'] as const) {
     test(`a long ${state} phone sheet keeps its title and Close in view`, async ({ page }) => {
       // Short enough that the rows overflow the sheet.
-      await page.setViewportSize({ width: PHONE_WIDTH, height: 360 });
+      await resizeAndSettle(page, { width: PHONE_WIDTH, height: 360 });
       const served = await openForHydration(page, { scenario: 'long' });
       if (state === 'hydrated') await served.hydrate();
       await trigger(page, 'Rows').click();
@@ -795,7 +796,7 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
     });
 
     test(`a capped ${state} panel fades where more is below`, async ({ page }) => {
-      await page.setViewportSize({ width: DESKTOP_WIDTH, height: 500 });
+      await resizeAndSettle(page, { width: DESKTOP_WIDTH, height: 500 });
       const served = await openForHydration(page, { scenario: 'long' });
       if (state === 'hydrated') await served.hydrate();
       await trigger(page, 'Rows').click();
@@ -815,7 +816,7 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
   }
 
   test('with no script, a panel keeps to half a short screen', async ({ page }) => {
-    await page.setViewportSize({ width: DESKTOP_WIDTH, height: 500 });
+    await resizeAndSettle(page, { width: DESKTOP_WIDTH, height: 500 });
     await open(page, { scenario: 'long' });
     await trigger(page, 'Rows').click();
     // 50vh less 2rem.
@@ -841,7 +842,8 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
       const drawn = await box(panel(page, name));
       const at = await box(trigger(page, button));
       expectBeside(drawn, at, DESKTOP_WIDTH);
-      expect(Math.abs(drawn.x + drawn.width / 2 - (at.x + at.width / 2))).toBeLessThanOrEqual(1);
+      // `bottom-start`: their start edges line up.
+      expect(Math.abs(drawn.x - at.x)).toBeLessThanOrEqual(1);
     });
   }
 });
