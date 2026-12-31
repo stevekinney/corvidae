@@ -681,45 +681,49 @@ test.describe('through hydration', () => {
     }
   });
 
-  test('keeps Jump to latest, and the reader, as they move up a little from a press', async ({
-    browser,
-  }) => {
-    const server = await openHydratable(browser);
-    try {
-      const { page } = server;
-      const timeline = page.locator('.chat-timeline');
-      const jump = page.locator('.chat-jump-button');
-      const top = () => timeline.evaluate((element) => Math.round(element.scrollTop));
-      await server.hydrate();
-      await press(fold(page, 'run').trigger);
-      const { trigger, region } = fold(page, 'call');
-      await restAtBottomEdge(page, trigger);
-      await press(trigger);
-      await expectDrawn(region, true);
-      const input = region.locator('.cinder-code-block').first();
-      await expect
-        .poll(() => beyondView(page, trigger, input))
-        .toEqual({ inputBelow: false, rowAbove: false });
-      await expect(jump).toBeVisible();
-      await nextFrames(page);
-      // Neither a wheel nor a key: a scrollbar, or the browser bringing something into view.
-      await timeline.evaluate((element) => {
-        element.scrollTop -= 20;
-      });
-      await nextFrames(page);
-      await nextFrames(page);
-      await expect(jump).toBeVisible();
-      const before = await top();
-      await change(page, 'say');
-      await nextFrames(page);
-      await nextFrames(page);
-      await expect(jump).toBeVisible();
-      expect(await top()).toBe(before);
-      expectOnlyEngineNotices(browser, server.warnings);
-    } finally {
-      await server.context.close();
-    }
-  });
+  for (const from of ['where the Input was brought into view', 'where it was pressed'] as const) {
+    test(`keeps Jump to latest, and the reader, as they move up a little from ${from}`, async ({
+      browser,
+    }) => {
+      const server = await openHydratable(browser);
+      try {
+        const { page } = server;
+        const timeline = page.locator('.chat-timeline');
+        const jump = page.locator('.chat-jump-button');
+        const top = () => timeline.evaluate((element) => Math.round(element.scrollTop));
+        await server.hydrate();
+        await press(fold(page, 'run').trigger);
+        const { trigger, region } = fold(page, 'call');
+        await restAtBottomEdge(page, trigger);
+        const pressedAt = await top();
+        await press(trigger);
+        await expectDrawn(region, true);
+        const input = region.locator('.cinder-code-block').first();
+        await expect
+          .poll(() => beyondView(page, trigger, input))
+          .toEqual({ inputBelow: false, rowAbove: false });
+        await expect(jump).toBeVisible();
+        await nextFrames(page);
+        // Neither a wheel nor a key: a scrollbar, or the browser bringing something into view.
+        const movedFrom = from === 'where it was pressed' ? pressedAt : await top();
+        await timeline.evaluate((element, place) => {
+          element.scrollTop = place - 20;
+        }, movedFrom);
+        await nextFrames(page);
+        await nextFrames(page);
+        await expect(jump).toBeVisible();
+        const before = await top();
+        await change(page, 'say');
+        await nextFrames(page);
+        await nextFrames(page);
+        await expect(jump).toBeVisible();
+        expect(await top()).toBe(before);
+        expectOnlyEngineNotices(browser, server.warnings);
+      } finally {
+        await server.context.close();
+      }
+    });
+  }
 
   test('keeps focus on a running call’s row as it fails into an inspector', async ({ browser }) => {
     const server = await openHydratable(browser);
