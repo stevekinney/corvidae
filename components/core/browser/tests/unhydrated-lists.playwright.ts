@@ -502,11 +502,13 @@ async function look(page: Page, id: string) {
       return Array.from(
         node.querySelectorAll('button, [class*="title"], .cinder-anchored-scroller'),
       )
-        .map((part) => part.getBoundingClientRect())
-        .filter((box) => box.width > 0)
-        .map((box) =>
-          [box.x - panelBox.x, box.y - panelBox.y, box.width, box.height].map(Math.round),
-        );
+        .map((part) => ({ box: part.getBoundingClientRect(), style: getComputedStyle(part) }))
+        .filter(({ box }) => box.width > 0)
+        .map(({ box, style }) => [
+          ...[box.x - panelBox.x, box.y - panelBox.y, box.width, box.height].map(Math.round),
+          style.backgroundColor,
+          style.zIndex,
+        ]);
     }),
     option: await read(chosen, [...text, 'width', 'height', 'background-color']),
     scrolled: await scroller.evaluate((node) => Math.round(node.scrollTop)),
