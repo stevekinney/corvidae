@@ -746,8 +746,11 @@ test.describe('through hydration', () => {
         await expectDrawn(fold(page, 'run').region, true);
         if (reader === 'at the end') {
           await timeline.hover();
-          await page.mouse.wheel(0, 100_000);
-          await expect.poll(distanceFromEnd).toBeLessThanOrEqual(1);
+          // Firefox drops, or cuts short, a wheel sent before a new page has drawn.
+          await expect(async () => {
+            await page.mouse.wheel(0, 100_000);
+            expect(await distanceFromEnd()).toBeLessThanOrEqual(1);
+          }).toPass();
         }
         await server.hydrate();
         if (reader !== 'at the end') {
