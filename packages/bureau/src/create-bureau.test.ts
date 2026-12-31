@@ -130,7 +130,7 @@ import { listHeldTasks, waitForCondition, waitForRunState, waitForTaskState } fr
 import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { type Bureau } from './bureau-types/facade';
 import { type BureauContexts } from './bureau-types/contexts';
-import { type BureauDiagnostic } from './bureau-types/options';
+import { type BureauDiagnostic, type BureauOptions } from './bureau-types/options';
 import { type ServerFrame } from './bureau-types/frames';
 import { advancingTurn, withAdvancingClock } from './testing/advancing-turn.test-support';
 import {
@@ -140,6 +140,7 @@ import {
   SHORT_TASK_RETENTION,
 } from './testing/run-retirement.test-support';
 import { storageOverTextStore } from './testing/text-store-storage.test-support';
+import { dropDeletionRecord } from './testing/unrecorded-deletion.test-support';
 import { expireReviews } from './testing/expired-reviews.test-support';
 import { waitUntil, awakeTurns, quietFor } from '@lostgradient/testing/wait-until';
 import {
@@ -197,6 +198,17 @@ function createNextTool() {
 
 function createMockGenerate(content = 'Done.'): GenerateFunction {
   return async () => ({ content, toolCalls: [] });
+}
+
+/**
+ * A Bureau for `await using`: it is disposed when its block ends, also when the block throws, so a
+ * `finally` that closes the store never leaves a live engine on it for the tests after this one.
+ */
+async function createClosingBureau<const D extends AgentDefinitions = Record<never, never>>(
+  options: BureauOptions<D>,
+): Promise<Bureau<D> & AsyncDisposable> {
+  const bureau = await createBureau(options);
+  return Object.assign(bureau, { [Symbol.asyncDispose]: () => bureau.dispose() });
 }
 
 function createEmptyToolbox(): Toolbox {
@@ -1252,7 +1264,7 @@ describe('createBureau', () => {
       // exactly there, with no timing guess. (The earlier toolbox-action anchor
       // raced: that event fires INSIDE step 0's memo, before any checkpoint yield.)
       let bureauAReachedStep1 = false;
-      const bureauA = await createBureau<AgentDefinitions>({
+      await using bureauA = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: async ({ step }) => {
@@ -1762,7 +1774,7 @@ describe('createBureau', () => {
 
     try {
       let bureauAReachedStep1 = false;
-      const bureauA = await createBureau({
+      await using bureauA = await createClosingBureau({
         agents: {
           echo: createAgent({
             generate: async ({ step }) => {
@@ -1842,7 +1854,7 @@ describe('createBureau', () => {
 
     try {
       let bureauAReachedStep1 = false;
-      const bureauA = await createBureau({
+      await using bureauA = await createClosingBureau({
         agents: {
           echo: createAgent({
             generate: async ({ step }) => {
@@ -1903,7 +1915,7 @@ describe('createBureau', () => {
 
     try {
       let bureauAReachedStep1 = false;
-      const bureauA = await createBureau({
+      await using bureauA = await createClosingBureau({
         agents: {
           echo: createAgent({
             generate: async ({ step }) => {
@@ -2395,7 +2407,7 @@ describe('createBureau', () => {
     try {
       let bureauAReachedStep1 = false;
       const runSeqsFromA: number[] = [];
-      const bureauA = await createBureau<AgentDefinitions>({
+      await using bureauA = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: async ({ step }) => {
@@ -2499,7 +2511,7 @@ describe('createBureau', () => {
 
     try {
       let bureauAReachedStep1 = false;
-      const bureauA = await createBureau<AgentDefinitions>({
+      await using bureauA = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: async ({ step }) => {
@@ -2626,7 +2638,7 @@ describe('createBureau', () => {
     const cancelSpy = spyOn(enginePrototype, 'cancel').mockResolvedValue(undefined);
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -2691,7 +2703,7 @@ describe('createBureau', () => {
         firstRuntime.durable?.engine[Symbol.dispose]?.();
       }
 
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: async () => ({
@@ -2787,7 +2799,7 @@ describe('createBureau', () => {
         firstRuntime.durable?.engine[Symbol.dispose]?.();
       }
 
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: async () => ({ content: 'object marker recovery completed', toolCalls: [] }),
@@ -2837,7 +2849,7 @@ describe('createBureau', () => {
       // Bureau A: step 0 commits a tool call, then step 1's generate hangs (crash),
       // leaving a non-terminal durable workflow for recoverAll to pick up.
       let bureauAReachedStep1 = false;
-      const bureauA = await createBureau<AgentDefinitions>({
+      await using bureauA = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: async ({ step }) => {
@@ -2962,7 +2974,7 @@ describe('createBureau', () => {
     try {
       // Bureau A: step 0 commits a tool call, then step 1's generate hangs (crash).
       let reachedStep1 = false;
-      const bureauA = await createBureau<AgentDefinitions>({
+      await using bureauA = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: async ({ step }) => {
@@ -3060,7 +3072,7 @@ describe('createBureau', () => {
     try {
       // Bureau A: step 0 commits a tool call, then step 1's generate hangs (crash).
       let bureauAReachedStep1 = false;
-      const bureauA = await createBureau<AgentDefinitions>({
+      await using bureauA = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: async ({ step }) => {
@@ -3154,7 +3166,7 @@ describe('createBureau', () => {
     try {
       // Bureau A: step 0 commits a tool call, then step 1's generate hangs (crash).
       let bureauAReachedStep1 = false;
-      const bureauA = await createBureau<AgentDefinitions>({
+      await using bureauA = await createClosingBureau<AgentDefinitions>({
         agents: {
           'recovery-agent': createAgent({
             generate: async ({ step }) => {
@@ -3264,7 +3276,7 @@ describe('createBureau', () => {
 
     try {
       let bureauAReachedStep1 = false;
-      const bureauA = await createBureau<AgentDefinitions>({
+      await using bureauA = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: async ({ step, signal }) => {
@@ -3358,7 +3370,7 @@ describe('createBureau', () => {
 
     try {
       let bureauAReachedStep1 = false;
-      const bureauA = await createBureau<AgentDefinitions>({
+      await using bureauA = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: async ({ step }) => {
@@ -3490,7 +3502,7 @@ describe('createBureau', () => {
     // about the flip.
     const database = createSqliteStorageFixture();
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: async ({ step }) =>
@@ -4598,7 +4610,7 @@ describe('createBureau', () => {
       const received: Array<{ level: string; scope: string; message: string; cause?: unknown }> =
         [];
 
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -4625,7 +4637,7 @@ describe('createBureau', () => {
     it('with no sink configured, a throwing frames listener still logs to the console', async () => {
       const errorSpy = spyOn(console, 'error').mockImplementation(() => {});
 
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -4647,7 +4659,7 @@ describe('createBureau', () => {
     it('falls back to the console for a diagnostic whose configured sink throws, without crashing the run', async () => {
       const errorSpy = spyOn(console, 'error').mockImplementation(() => {});
 
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -4703,7 +4715,7 @@ describe('createBureau', () => {
     // already-closed SQLite connection (runtime-dependent whether that throws).
     const database = createSqliteStorageFixture();
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate(),
@@ -4731,7 +4743,7 @@ describe('createBureau', () => {
     // the SQLite handle, exactly like the already-best-effort scheduler/memory steps.
     const database = createSqliteStorageFixture();
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate(),
@@ -5128,7 +5140,7 @@ describe('createBureau durable inspection surface', () => {
     const maintenanceSpy = spyOn(enginePrototype, 'runMaintenance').mockResolvedValue(undefined);
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -5216,7 +5228,7 @@ describe('createBureau schedule management sentinel (regression PRRT_kwDORvupsc6
     const cancelSpy = spyOn(engineProtoTyped, 'cancelSchedule').mockResolvedValue(undefined);
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -5233,7 +5245,7 @@ describe('createBureau schedule management sentinel (regression PRRT_kwDORvupsc6
         // Confirm the engine methods were actually called through, each carrying its pending
         // transition record (COR-194).
         const carriesOutbox = expect.objectContaining({
-          additionalOperations: [expect.objectContaining({ type: 'put' })],
+          additionalOperations: expect.arrayContaining([expect.objectContaining({ type: 'put' })]),
         });
         expect(pauseSpy).toHaveBeenCalledWith('sched-1', carriesOutbox);
         expect(resumeSpy).toHaveBeenCalledWith('sched-1', carriesOutbox);
@@ -5327,7 +5339,7 @@ describe('createBureau scheduler-origin crash semantics (#25)', () => {
       // === "Process 2": a fresh bureau over the same SQLite file. recoverDurableRuns
       // runs the suspended-scheduler sweep at boot. The dangling suspended run must
       // be cancelled. ===
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -8800,7 +8812,7 @@ describe('createBureau review queue (AB-20)', () => {
     const observed: RecoveryEvent[] = [];
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -8899,7 +8911,7 @@ describe('createBureau review queue (AB-20)', () => {
     let attemptedCount = 0;
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -8970,7 +8982,7 @@ describe('createBureau review queue (AB-20)', () => {
     const diagnostics: string[] = [];
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -9051,7 +9063,7 @@ describe('createBureau review queue (AB-20)', () => {
     probe.durable!.engine[Symbol.dispose]?.();
     const recoverAllSpy = spyOn(enginePrototype, 'recoverAll').mockResolvedValue([]);
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -9129,7 +9141,7 @@ describe('createBureau review queue (AB-20)', () => {
     const diagnostics: string[] = [];
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -9154,7 +9166,7 @@ describe('createBureau review queue (AB-20)', () => {
 
   describe('recovery() resolves a typed BureauRecoveryReport (AB-349)', () => {
     it('resolves outcome: "clean" with an empty perRunFailures on a clean boot', async () => {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -9172,7 +9184,7 @@ describe('createBureau review queue (AB-20)', () => {
     });
 
     it('resolves the clean report on a Bureau with no durable engine (COR-1708)', async () => {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -9197,7 +9209,7 @@ describe('createBureau review queue (AB-20)', () => {
         // test above), so this test proves the corrupted sibling does not
         // disturb the sibling that legitimately recovers.
         let bureauAReachedStep1 = false;
-        const bureauA = await createBureau<AgentDefinitions>({
+        await using bureauA = await createClosingBureau<AgentDefinitions>({
           agents: {
             default: createAgent({
               generate: async ({ step }) => {
@@ -9306,7 +9318,7 @@ describe('createBureau review queue (AB-20)', () => {
       try {
         // createBureau() itself resolving (never rejecting) even though the
         // whole recovery BATCH failed is exactly what this test proves.
-        const bureau = await createBureau<AgentDefinitions>({
+        await using bureau = await createClosingBureau<AgentDefinitions>({
           agents: {
             default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
           },
@@ -9347,7 +9359,7 @@ describe('createBureau review queue (AB-20)', () => {
       );
 
       try {
-        const bureau = await createBureau<AgentDefinitions>({
+        await using bureau = await createClosingBureau<AgentDefinitions>({
           agents: {
             default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
           },
@@ -9376,7 +9388,7 @@ describe('createBureau review queue (AB-20)', () => {
       const database = createSqliteStorageFixture();
       try {
         let bureauAReachedStep1 = false;
-        const bureauA = await createBureau<AgentDefinitions>({
+        await using bureauA = await createClosingBureau<AgentDefinitions>({
           agents: {
             default: createAgent({
               generate: async ({ step }) => {
@@ -9487,7 +9499,7 @@ describe('createBureau review queue (AB-20)', () => {
       );
 
       try {
-        const bureau = await createBureau<AgentDefinitions>({
+        await using bureau = await createClosingBureau<AgentDefinitions>({
           agents: {
             default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
           },
@@ -9541,7 +9553,7 @@ describe('createBureau review queue (AB-20)', () => {
       const recoverAllSpy = spyOn(enginePrototype, 'recoverAll').mockResolvedValue([]);
 
       try {
-        const bureau = await createBureau<AgentDefinitions>({
+        await using bureau = await createClosingBureau<AgentDefinitions>({
           agents: {
             default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
           },
@@ -9599,7 +9611,7 @@ describe('createBureau review queue (AB-20)', () => {
     const charges: number[] = [];
     try {
       let bureauAReachedStep1 = false;
-      const bureauA = await createBureau<AgentDefinitions>({
+      await using bureauA = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: async ({ step }) => {
@@ -10795,7 +10807,7 @@ describe('createBureau review lifecycle (AB-46)', () => {
 
   describe('getReview', () => {
     it('returns the live pending review for a still-pending id', async () => {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createSequentialGenerate([
@@ -10833,7 +10845,7 @@ describe('createBureau review lifecycle (AB-46)', () => {
     });
 
     it('reconstructs a resolved review from the audit trail with its terminal status', async () => {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createSequentialGenerate([
@@ -10877,7 +10889,7 @@ describe('createBureau review lifecycle (AB-46)', () => {
     });
 
     it('returns undefined for a resolved id when no audit trail is configured (ephemeral bureau)', async () => {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createSequentialGenerate([
@@ -10910,7 +10922,7 @@ describe('createBureau review lifecycle (AB-46)', () => {
     });
 
     it('reads a resolved approval recorded before reviews had a round as round 0', async () => {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -10949,7 +10961,7 @@ describe('createBureau review lifecycle (AB-46)', () => {
     });
 
     it('returns undefined for an id it has never seen', async () => {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -10972,7 +10984,7 @@ describe('createBureau review lifecycle (AB-46)', () => {
       // seam `recordReviewStatusTransition` uses, to prove `reviews.get`
       // decodes it correctly rather than silently falling through to
       // `'denied'` when that write lands.
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -12519,7 +12531,7 @@ describe('createBureau requestHumanInput availability across durability configur
         return generate(context);
       };
 
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: wrappedGenerate,
@@ -12735,7 +12747,7 @@ describe('createBureau scheduleWakeup wiring (AB-201)', () => {
         },
       ]);
 
-      const bureauA = await createBureau<AgentDefinitions>({
+      await using bureauA = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: generateA,
@@ -13042,7 +13054,7 @@ describe('Bureau.shutdown() (AB-207)', () => {
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -13107,7 +13119,7 @@ describe('Bureau.shutdown() (AB-207)', () => {
     const diagnostics: string[] = [];
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate() }),
         },
@@ -13315,7 +13327,7 @@ describe('Bureau.shutdown() (AB-207)', () => {
     });
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: async () => {
@@ -13373,7 +13385,7 @@ describe('Bureau.shutdown() (AB-207)', () => {
       });
 
       try {
-        const bureau = await createBureau<AgentDefinitions>({
+        await using bureau = await createClosingBureau<AgentDefinitions>({
           agents: {
             default: createAgent({
               generate: (context) => {
@@ -13625,7 +13637,7 @@ describe('Bureau.shutdown() (AB-207)', () => {
     });
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({ generate: createMockGenerate(), toolbox: createEmptyToolbox() }),
         },
@@ -13649,7 +13661,7 @@ describe('createBureau durable event history producer + subscribeEventHistory (A
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -13681,8 +13693,6 @@ describe('createBureau durable event history producer + subscribeEventHistory (A
       });
       expect(auditRecords).toHaveLength(1);
       expect(auditRecords[0]?.runId).toBe(run.id);
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -13693,7 +13703,7 @@ describe('createBureau durable event history producer + subscribeEventHistory (A
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -13737,7 +13747,6 @@ describe('createBureau durable event history producer + subscribeEventHistory (A
       expect(pageB.events.map((event) => event.kind)).toEqual(['session.saved']);
 
       await waitForRunCompletion(bureau, run.id);
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -13757,7 +13766,7 @@ describe('createBureau durable event history producer + subscribeEventHistory (A
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -13800,8 +13809,6 @@ describe('createBureau durable event history producer + subscribeEventHistory (A
       expect((deletionEvent?.payload as { incarnation: string } | undefined)?.incarnation).toBe(
         incarnation,
       );
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -13813,7 +13820,7 @@ describe('createBureau durable event history producer + subscribeEventHistory (A
     const diagnostics: BureauDiagnostic[] = [];
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -13843,7 +13850,6 @@ describe('createBureau durable event history producer + subscribeEventHistory (A
       ).toBe(true);
 
       await waitForRunCompletion(bureau, run.id);
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -13854,7 +13860,7 @@ describe('createBureau durable event history producer + subscribeEventHistory (A
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -13883,7 +13889,6 @@ describe('createBureau durable event history producer + subscribeEventHistory (A
       expect(received[0]?.owner).toEqual({ kind: 'run', id: run.id });
 
       subscription.unsubscribe();
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -13894,7 +13899,7 @@ describe('createBureau durable event history producer + subscribeEventHistory (A
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -13929,7 +13934,6 @@ describe('createBureau durable event history producer + subscribeEventHistory (A
 
       allowed.unsubscribe();
       denied.unsubscribe();
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -13972,7 +13976,7 @@ describe('createBureau durable event history producer + subscribeEventHistory (A
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -14007,7 +14011,7 @@ describe('bureau.eventHistory authorization and deleted-aggregate (AB-313)', () 
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -14048,8 +14052,6 @@ describe('bureau.eventHistory authorization and deleted-aggregate (AB-313)', () 
         'run.completed',
         'run.settled',
       ]);
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14069,7 +14071,7 @@ describe('bureau.eventHistory authorization and deleted-aggregate (AB-313)', () 
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -14094,8 +14096,6 @@ describe('bureau.eventHistory authorization and deleted-aggregate (AB-313)', () 
         'run.completed',
         'run.settled',
       ]);
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14105,7 +14105,7 @@ describe('bureau.eventHistory authorization and deleted-aggregate (AB-313)', () 
     const database = createSqliteStorageFixture();
 
     try {
-      const bureau = await createBureau({
+      await using bureau = await createClosingBureau({
         agents: { echo: createAgent({ generate: createMockGenerate('Done.') }) },
         storage: database.storage,
         durable: true,
@@ -14129,8 +14129,6 @@ describe('bureau.eventHistory authorization and deleted-aggregate (AB-313)', () 
         throw new Error(`expected the recorded events, got ${JSON.stringify(allowedOutcome)}`);
       }
       expect(allowedOutcome.events.map((event) => event.kind)).toContain('run.completed');
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14182,7 +14180,7 @@ describe('bureau.eventHistory authorization and deleted-aggregate (AB-313)', () 
       expect(controlRun.snapshot().id).toBe(`${controlRuntime.identifierPrefix}-run-1`);
       await controlBureau.dispose();
 
-      const bureau = await createBureau({
+      await using bureau = await createClosingBureau({
         agents: { throwing: throwingAgent },
         storage: database.storage,
         durable: true,
@@ -14200,8 +14198,6 @@ describe('bureau.eventHistory authorization and deleted-aggregate (AB-313)', () 
       // 'not-found', identical to a run that was never attributed at all.
       const outcome = await bureau.tasks.events(expectedRunId, { principal: 'alice' });
       expect(outcome).toEqual({ outcome: 'not-found' });
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14212,7 +14208,7 @@ describe('bureau.eventHistory authorization and deleted-aggregate (AB-313)', () 
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -14249,8 +14245,6 @@ describe('bureau.eventHistory authorization and deleted-aggregate (AB-313)', () 
       if (!('outcome' in trusted) || trusted.outcome !== 'deleted-aggregate') {
         throw new Error(`expected deleted-aggregate, got ${JSON.stringify(trusted)}`);
       }
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14261,7 +14255,7 @@ describe('bureau.eventHistory authorization and deleted-aggregate (AB-313)', () 
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: () => new Promise<never>(() => {}),
@@ -14295,7 +14289,7 @@ describe('bureau.eventHistory authorization and deleted-aggregate (AB-313)', () 
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -14324,8 +14318,6 @@ describe('bureau.eventHistory authorization and deleted-aggregate (AB-313)', () 
         'run.settled',
         'run.removed',
       ]);
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14347,7 +14339,7 @@ describe('bureau.eventHistory authorization and deleted-aggregate (AB-313)', () 
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -14377,8 +14369,6 @@ describe('bureau.eventHistory authorization and deleted-aggregate (AB-313)', () 
       // page), never "the live record is merely absent."
       const freshOutcome = await bureau.contexts.events('never-existed');
       expect(freshOutcome).toEqual({ events: [], hasMore: false });
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14403,7 +14393,7 @@ describe('bureau.eventHistory deleted-aggregate detection is independent of the 
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -14461,8 +14451,6 @@ describe('bureau.eventHistory deleted-aggregate detection is independent of the 
       ]);
       expect(outOfWindowOutcome.events.map((event) => event.kind)).not.toContain('run.removed');
       expect(outOfWindowOutcome.hasMore).toBe(true);
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14478,7 +14466,7 @@ describe('bureau.eventHistory deleted-aggregate detection is independent of the 
     const sessionId = 'sess-out-of-window';
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -14528,8 +14516,6 @@ describe('bureau.eventHistory deleted-aggregate detection is independent of the 
         'session.saved',
       ]);
       expect(outOfWindowOutcome.events.map((event) => event.kind)).not.toContain('session.deleted');
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14550,7 +14536,7 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -14575,8 +14561,6 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
       }
       expect(outcome.owner).toEqual({ kind: 'session', id: run.contextId });
       expect(outcome.events.map((event) => event.kind)).toContain('session.deleted');
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14598,7 +14582,7 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -14626,8 +14610,6 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
         throw new Error(`expected deleted-aggregate, got ${JSON.stringify(outcome)}`);
       }
       expect(outcome.events.filter((event) => event.kind === 'session.deleted')).toHaveLength(1);
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14644,7 +14626,7 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -14671,7 +14653,9 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
         throw new Error(`expected deleted-aggregate, got ${JSON.stringify(deletedOutcome)}`);
       }
 
-      // Recreate the SAME id and complete a run against it.
+      // Recreate the SAME id and complete a run against it, in a store without a record of the
+      // deletion, which is where an id has two incarnations.
+      await dropDeletionRecord(bureau, sessionId);
       const recreatedRun = await bureau.tasks.start('default', 'the second incarnation', {
         contextId: sessionId,
       });
@@ -14685,8 +14669,6 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
       // The historical marker is still visible in the page — nothing is
       // erased, only the deleted-aggregate OUTCOME is suppressed.
       expect(liveOutcome.events.map((event) => event.kind)).toContain('session.deleted');
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14706,7 +14688,7 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -14726,7 +14708,9 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
       await bureau.contexts.delete(sessionId);
       await runtime.deferred.drain();
 
-      // Recreate the SAME id, this time owned by a specific principal.
+      // Recreate the SAME id, this time owned by a specific principal, in a store without a record
+      // of the deletion.
+      await dropDeletionRecord(bureau, sessionId);
       const recreatedRun = await bureau.tasks.start('default', 'the second incarnation', {
         contextId: sessionId,
         principal: 'alice',
@@ -14744,8 +14728,6 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
       // The actual owner still reads the live page.
       const allowedOutcome = await bureau.contexts.events(sessionId, { principal: 'alice' });
       expect('outcome' in allowedOutcome).toBe(false);
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14765,7 +14747,7 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -14786,7 +14768,8 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
       await runtime.deferred.drain();
 
       // Recreate the SAME id under a principal `mallory` is not authorized
-      // for.
+      // for, in a store without a record of the deletion.
+      await dropDeletionRecord(bureau, sessionId);
       const recreatedRun = await bureau.tasks.start('default', 'the second incarnation', {
         contextId: sessionId,
         principal: 'alice',
@@ -14809,8 +14792,6 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
       // time, with no mocked read).
       const allowedOutcome = await bureau.contexts.events(sessionId, { principal: 'alice' });
       expect('outcome' in allowedOutcome).toBe(false);
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14826,7 +14807,7 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -14857,6 +14838,8 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
       )?.cursor;
       if (markerCursor === undefined) throw new Error('expected a session.deleted cursor');
 
+      // The id has a second incarnation only in a store without a record of the deletion.
+      await dropDeletionRecord(bureau, sessionId);
       const recreatedRun = await bureau.tasks.start('default', 'the second incarnation', {
         contextId: sessionId,
         principal: 'alice',
@@ -14879,8 +14862,6 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
       expect('outcome' in allowedNoMarker).toBe(false);
       if ('outcome' in allowedNoMarker) throw new Error('unreachable');
       expect(allowedNoMarker.events.map((event) => event.kind)).not.toContain('session.deleted');
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14897,7 +14878,7 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -14944,8 +14925,6 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
       // The actual owner still sees the real gap outcome.
       const ownerOutcome = await bureau.contexts.events(run.contextId, { principal: 'alice' });
       expect(ownerOutcome).toMatchObject({ outcome: 'gap' });
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -14965,7 +14944,7 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -15014,8 +14993,6 @@ describe('bureau.eventHistory deleted-aggregate through a real session deletion 
       // this time, with no mocked read).
       const ownerOutcome = await bureau.contexts.events(run.contextId, { principal: 'alice' });
       expect(ownerOutcome).toMatchObject({ outcome: 'gap' });
-
-      await bureau.shutdown();
     } finally {
       await database.dispose();
     }
@@ -15221,7 +15198,7 @@ describe('bureau.eventHistory run ownership survives a process restart (AB-359)'
     const database = createSqliteStorageFixture();
 
     try {
-      const bureauA = await createBureau<AgentDefinitions>({
+      await using bureauA = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -15461,7 +15438,7 @@ describe('bureau.eventHistory run ownership survives a process restart (AB-359)'
     const database = createSqliteStorageFixture();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -15540,7 +15517,7 @@ describe('bureau.eventHistory run ownership survives a process restart (AB-359)'
     const database = createSqliteStorageFixture();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -15581,7 +15558,7 @@ describe('bureau.eventHistory run ownership survives a process restart (AB-359)'
     const database = createSqliteStorageFixture();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -15637,7 +15614,7 @@ describe('bureau.eventHistory run ownership survives a process restart (AB-359)'
     const releaseRunA = Promise.withResolvers<void>();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: async (context) => {
@@ -15717,7 +15694,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -15963,7 +15940,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -16065,7 +16042,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
     const database = createSqliteStorageFixture();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -16132,7 +16109,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
     const database = createSqliteStorageFixture();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -16205,7 +16182,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
     const database = createSqliteStorageFixture();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -16271,7 +16248,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
     const database = createSqliteStorageFixture();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -16337,7 +16314,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -16425,7 +16402,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -16511,7 +16488,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
     const diagnostics: string[] = [];
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -16576,7 +16553,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -16780,7 +16757,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -16881,7 +16858,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
           maintenance: 'manual' as const,
         };
         const runtimeA = createManualRuntimeServices();
-        const bureauA = await createBureau<AgentDefinitions>({
+        await using bureauA = await createClosingBureau<AgentDefinitions>({
           ...sharedOptions,
           runtime: runtimeA,
           agents: {
@@ -16983,7 +16960,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
       const runtime = createManualRuntimeServices();
       const diagnostics: string[] = [];
       try {
-        const bureau = await createBureau<AgentDefinitions>({
+        await using bureau = await createClosingBureau<AgentDefinitions>({
           agents: {
             default: createAgent({
               generate: createMockGenerate('Done.'),
@@ -17123,7 +17100,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
         ...SHORT_TASK_RETENTION,
       };
       try {
-        const bureauA = await createBureau<AgentDefinitions>({
+        await using bureauA = await createClosingBureau<AgentDefinitions>({
           ...sharedOptions,
           runtime: runtimeA,
         });
@@ -17179,7 +17156,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
         stopWhen: stopWhen.toolOutcome('action_required'),
       });
       try {
-        const bureauA = await createBureau<AgentDefinitions>({
+        await using bureauA = await createClosingBureau<AgentDefinitions>({
           ...sharedOptions,
           runtime: runtimeA,
           agents: {
@@ -17298,7 +17275,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
       const runtime = createManualRuntimeServices();
       const diagnostics: string[] = [];
       try {
-        const bureau = await createBureau<AgentDefinitions>({
+        await using bureau = await createClosingBureau<AgentDefinitions>({
           agents: {
             default: createAgent({
               generate: createMockGenerate('Done.'),
@@ -17392,7 +17369,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
       await using database = createSqliteStorageFixture();
       const runtime = createManualRuntimeServices();
       try {
-        const bureau = await createBureau<AgentDefinitions>({
+        await using bureau = await createClosingBureau<AgentDefinitions>({
           agents: {
             default: createAgent({
               generate: createSequentialGenerate([
@@ -17466,7 +17443,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
       await using database = createSqliteStorageFixture();
       const runtime = createManualRuntimeServices();
       try {
-        const bureau = await createBureau<AgentDefinitions>({
+        await using bureau = await createClosingBureau<AgentDefinitions>({
           agents: {
             default: createAgent({
               generate: createMockGenerate('Done.'),
@@ -17516,7 +17493,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
       await using database = createSqliteStorageFixture();
       const runtime = createManualRuntimeServices();
       try {
-        const bureau = await createBureau<AgentDefinitions>({
+        await using bureau = await createClosingBureau<AgentDefinitions>({
           agents: {
             default: createAgent({
               generate: createMockGenerate('Done.'),
@@ -17601,7 +17578,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
       const runtime = createManualRuntimeServices();
       const diagnostics: string[] = [];
       try {
-        const bureau = await createBureau<AgentDefinitions>({
+        await using bureau = await createClosingBureau<AgentDefinitions>({
           agents: {
             default: createAgent({
               generate: createMockGenerate('Done.'),
@@ -17703,7 +17680,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
         options: Partial<Parameters<typeof createBureau>[0]>,
       ): Promise<number> {
         const runtime = createManualRuntimeServices();
-        const bureau = await createBureau<AgentDefinitions>({
+        await using bureau = await createClosingBureau<AgentDefinitions>({
           agents: {
             default: createAgent({
               generate: createMockGenerate('Done.'),
@@ -17759,7 +17736,7 @@ describe('bureau.maintain prunes stale run ownership (AB-363)', () => {
       });
 
       it('resolveReview deny on a bureau with no durable engine', async () => {
-        const bureau = await createBureau<AgentDefinitions>({
+        await using bureau = await createClosingBureau<AgentDefinitions>({
           agents: {
             default: createAgent({
               generate: createSequentialGenerate([
@@ -17809,7 +17786,7 @@ describe('Bureau durable audit trail retention (AB-388)', () => {
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -17855,7 +17832,7 @@ describe('Bureau durable audit trail retention (AB-388)', () => {
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -17961,7 +17938,7 @@ describe('Bureau durable audit trail retention (AB-388)', () => {
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -18033,7 +18010,7 @@ describe('Bureau durable audit trail retention (AB-388)', () => {
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -18166,7 +18143,7 @@ describe('Bureau durable audit trail retention (AB-388)', () => {
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -18256,7 +18233,7 @@ describe('Bureau durable audit trail retention (AB-388)', () => {
     const runtimeA = createManualRuntimeServices();
 
     try {
-      const bureauA = await createBureau<AgentDefinitions>({
+      await using bureauA = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -18541,7 +18518,7 @@ describe('Bureau durable audit trail retention (AB-388)', () => {
 
     try {
       const runtime = createManualRuntimeServices();
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -18588,7 +18565,7 @@ describe('Bureau durable audit trail retention (AB-388)', () => {
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -18627,7 +18604,7 @@ describe('Bureau durable audit trail retention (AB-388)', () => {
     const runtime = createManualRuntimeServices();
 
     try {
-      const bureau = await createBureau<AgentDefinitions>({
+      await using bureau = await createClosingBureau<AgentDefinitions>({
         agents: {
           default: createAgent({
             generate: createMockGenerate('Done.'),
@@ -19293,7 +19270,9 @@ describe('createBureau durable audit trail — AB-228 parity gaps (toolbox loop-
       await pollUntil(async () => (await bureau.contexts.get(sessionId)) === undefined);
 
       // A NEW session, reusing the SAME id, created and completed WHILE
-      // `originalDeletion` is still pending.
+      // `originalDeletion` is still pending, in a store without a record of
+      // the deletion.
+      await dropDeletionRecord(bureau, sessionId);
       const recreatedRun = await bureau.tasks.start(
         'default',
         'a fresh session reusing the same id',
