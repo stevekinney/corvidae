@@ -2327,9 +2327,7 @@ describe('sharing a memory', () => {
 
   test('names the memory, shares it with the owner typed, and says the ledger records it', async () => {
     const { served, view, dialog } = await shareDialog();
-    expect(dialog.textContent).toContain(
-      MEMORY_COPY.govern.share.dialog.description(AISLE.content),
-    );
+    expect(dialog.textContent).toContain(MEMORY_COPY.govern.share.dialog.quote(AISLE.content));
     await fireEvent.input(within(dialog).getByLabelText(MEMORY_COPY.govern.share.dialog.label), {
       target: { value: ' owner-two ' },
     });

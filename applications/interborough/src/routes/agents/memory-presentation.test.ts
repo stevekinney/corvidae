@@ -278,6 +278,9 @@ describe('excerpt', () => {
     expect(excerpt('x'.repeat(60))).toBe(`${'x'.repeat(48)}…`);
     // A cut that lands after a space leaves none before the ellipsis.
     expect(excerpt(`${'x'.repeat(47)} ${'y'.repeat(20)}`)).toBe(`${'x'.repeat(47)}…`);
+    // It ends after a whole word, and keeps a word that just fits.
+    expect(excerpt('one two three', 9)).toBe('one two…');
+    expect(excerpt('one two three', 7)).toBe('one two…');
   });
 });
 

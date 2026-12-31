@@ -104,6 +104,8 @@
   let reason = $state('');
   /** Whether the open dialog was submitted with its field empty, which says at the field what to write. */
   let attempted = $state(false);
+  /** How much of a memory a dialog quotes: about two lines of it. */
+  const QUOTE_LENGTH = 120;
   const GRANTEE_FIELD = 'ib-memory-grantee';
   const REASON_FIELD = 'ib-memory-quarantine-reason';
 
@@ -415,7 +417,10 @@
       submitShare('granted');
     }}
   >
-    <p>{words.share.dialog.description(excerpt(sharing?.content ?? ''))}</p>
+    <p class="ib-memory-governance__quote">
+      {words.share.dialog.quote(excerpt(sharing?.content ?? '', QUOTE_LENGTH))}
+    </p>
+    <p>{words.share.dialog.description}</p>
     {#if notice?.kind === 'failed'}
       {@render refused(notice.fault)}
     {/if}
@@ -451,7 +456,10 @@
     novalidate
     onsubmit={confirmQuarantine}
   >
-    <p>{words.quarantine.dialog.description(excerpt(quarantining?.content ?? ''))}</p>
+    <p class="ib-memory-governance__quote">
+      {words.quarantine.dialog.quote(excerpt(quarantining?.content ?? '', QUOTE_LENGTH))}
+    </p>
+    <p>{words.quarantine.dialog.description}</p>
     {#if notice?.kind === 'failed'}
       {@render refused(notice.fault)}
     {/if}
@@ -480,6 +488,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-4);
+  }
+
+  /* A memory can be one long word, such as an address. */
+  .ib-memory-governance__quote {
+    overflow-wrap: anywhere;
   }
 
   .ib-memory-governance__title {

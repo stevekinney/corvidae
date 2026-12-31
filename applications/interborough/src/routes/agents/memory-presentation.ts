@@ -193,10 +193,15 @@ export function quarantineWhy(quarantine: Memory['quarantine']): string {
     : words.recall(detector, category);
 }
 
-/** A short excerpt of a memory, to name the actions of its row. */
-export function excerpt(content: string): string {
+/** A short excerpt of a memory, to name the actions of its row, or to quote it at another `limit`. */
+export function excerpt(content: string, limit = 48): string {
   const text = content.trim().replace(/\s+/g, ' ');
-  return text.length > 48 ? `${text.slice(0, 48).trimEnd()}…` : text;
+  if (text.length <= limit) return text;
+  // Ends after a whole word, unless the excerpt is all one word.
+  return `${text
+    .slice(0, limit + 1)
+    .replace(/\s+\S*$/, '')
+    .slice(0, limit)}…`;
 }
 
 /** The kinds the list can be narrowed to. `all` shows every memory. */
