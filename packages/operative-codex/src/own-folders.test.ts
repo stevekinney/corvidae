@@ -1,10 +1,12 @@
 /** Which paths are in a folder of the host's own, with real folders and links. */
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
 import {
   mkdir,
   mkdtemp,
   open as openFile,
+  readFile,
   realpath,
   rename,
   rm,
@@ -13,7 +15,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { createOwnFolders } from './own-folders.ts';
 
@@ -235,6 +237,32 @@ describe.skipIf(process.platform !== 'darwin')('a folder in a spelling only macO
       expect(await own(home).overlaps(around)).toBe(true);
     }
     expect(await own(home).overlaps('/System/Library')).toBe(false);
+  });
+
+  // macOS lists each folder it joins from the data volume, with its path on both. Nothing is written.
+  test('below a folder that macOS joins, from every folder above it on both volumes', async () => {
+    const above = (path: string): string[] =>
+      path === dirname(path) ? [path] : [path, ...above(dirname(path))];
+    const unseen: string[] = [];
+    let deeper = 0;
+    for (const line of (await readFile('/usr/share/firmlinks', 'utf8')).trim().split('\n')) {
+      const [joined = '', onVolume = ''] = line.split('\t');
+      const spelled = [joined, join('/System/Volumes/Data', onVolume)];
+      if (!existsSync(joined)) continue;
+      if (dirname(joined) !== '/') deeper += 1;
+      // Left with `..`, it leads to the folder that `/` shows around it, in both spellings.
+      const besideJoined = own(join(dirname(joined), 'of-the-host'));
+      for (const path of spelled) {
+        if (!(await besideJoined.overlaps(`${path}/..`))) unseen.push(`beside ${path}`);
+      }
+      for (const folder of spelled.flatMap((path) => [`${path}/of-the-host`, `${path}/..`])) {
+        for (const around of new Set(spelled.flatMap(above))) {
+          if (!(await own(folder).overlaps(around))) unseen.push(`${folder} from ${around}`);
+        }
+      }
+    }
+    expect(unseen).toEqual([]);
+    expect(deeper).toBeGreaterThan(0);
   });
 });
 

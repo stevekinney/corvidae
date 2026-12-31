@@ -122,22 +122,25 @@ function createDisk() {
       return (await openedAs(`${DATA_VOLUME}${path}`)) === path;
     });
 
-  /** The place of the names `missing` below `existing`, a path without a link in it. */
-  async function placeOf(existing: string, missing: readonly string[]): Promise<Place> {
+  /**
+   * The place of the names `missing` below `path`, which has no link in it. Its spelling can still
+   * name another path, as macOS's `/dev/fd/<n>` does, so what the system opens for it counts.
+   */
+  async function placeOf(path: string, missing: readonly string[]): Promise<Place> {
+    const existing = (await openedAs(path)) ?? path;
     const nearest = { identity: await identityOf(existing), missing };
     const above = new Map([[nearest.identity, missing]]);
-    async function climb(from: string, names: readonly string[]) {
-      let below = names;
+    async function climb(from: string) {
+      let below = missing;
       for (let at = from; at !== dirname(at); at = dirname(at)) {
         below = [folded(basename(at)), ...below];
         above.set(await identityOf(dirname(at)), below);
       }
-      return below;
     }
-    const names = await climb(existing, missing);
+    await climb(existing);
+    // The data volume has folders of its own around what macOS joins, such as another `/usr`.
     if (process.platform === 'darwin' && (await isOnDataVolume(existing))) {
-      above.set(await identityOf(DATA_VOLUME), names);
-      await climb(DATA_VOLUME, names);
+      await climb(`${DATA_VOLUME}${existing}`);
     }
     return { above, nearest };
   }
@@ -155,7 +158,7 @@ function createDisk() {
       if (name === '..') {
         if (missing.length > 0) throw new Error('The path leaves a folder that does not exist.');
         turns.push(await placeOf(at, []));
-        at = dirname(at);
+        at = dirname((await openedAs(at)) ?? at);
         continue;
       }
       const next = join(at, name);
@@ -183,8 +186,7 @@ function createDisk() {
       if (root !== '') at = root;
       names = [...namesOf(target), ...names];
     }
-    // Without a link on the way, a path can still name another one, as macOS's `/dev/fd/<n>` does.
-    const end = await placeOf((await openedAs(at)) ?? at, missing.map(folded));
+    const end = await placeOf(at, missing.map(folded));
     return { end, entry: entry ?? end, turns };
   };
 }
