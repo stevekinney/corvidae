@@ -274,7 +274,13 @@ export const MEMORY_COPY = {
       description: (agent: string): string =>
         `${agent} reads this in every chat. You can correct or forget it later.`,
       label: (agent: string): string => `What should ${agent} remember?`,
-      kind: { label: 'Kind', fact: 'Fact', howTo: 'How-to' },
+      kind: {
+        label: 'Kind',
+        fact: 'Fact',
+        factDescription: (agent: string): string => `Something ${agent} should know.`,
+        howTo: 'How-to',
+        howToDescription: 'Steps or a rule to follow.',
+      },
       /** At the field when Add memory is pressed with nothing written: nothing is saved. */
       empty: (agent: string): string => `Write what ${agent} should remember.`,
       submit: 'Add memory',

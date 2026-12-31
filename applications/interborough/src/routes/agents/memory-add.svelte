@@ -221,11 +221,17 @@
       bind:value={draft}
     />
     <RadioGroup name="ib-memory-kind" label={words.dialog.kind.label} bind:value={kindChoice}>
-      <RadioGroup.Option id="ib-memory-kind-fact" value="fact" label={words.dialog.kind.fact} />
+      <RadioGroup.Option
+        id="ib-memory-kind-fact"
+        value="fact"
+        label={words.dialog.kind.fact}
+        description={words.dialog.kind.factDescription(agentName)}
+      />
       <RadioGroup.Option
         id="ib-memory-kind-how-to"
         value="how-to"
         label={words.dialog.kind.howTo}
+        description={words.dialog.kind.howToDescription}
       />
     </RadioGroup>
     {#if refusal !== undefined && failure !== undefined}

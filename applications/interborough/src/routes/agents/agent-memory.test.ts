@@ -2594,7 +2594,9 @@ describe('quarantining a memory', () => {
 
     await fireEvent.input(field, { target: { value: 'It is wrong.' } });
     await waitFor(() =>
-      expect(within(dialog).queryByText(MEMORY_COPY.govern.quarantine.dialog.empty)).toBeNull(),
+      expect(
+        within(dialog).queryByText(MEMORY_COPY.govern.quarantine.dialog.empty)?.outerHTML ?? null,
+      ).toBeNull(),
     );
   });
 
