@@ -6,7 +6,7 @@ import {
 } from '@lostgradient/operative';
 import { describe, expect, it } from 'bun:test';
 
-import { BureauError } from '../../bureau-errors.ts';
+import { BureauError, ContextDeletedError } from '../../bureau-errors.ts';
 import { createMemoryStorageFixture } from '../../test/storage-fixtures';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -26,6 +26,7 @@ import {
   rpc,
 } from './management-fixtures.test-support.ts';
 import { startTaskFrom } from '../../test/task-start-request.ts';
+import { deleteUnrecorded } from '../../testing/unrecorded-deletion.test-support.ts';
 
 async function withBureau<T>(
   options: Parameters<typeof openBureau>[0],
@@ -419,7 +420,7 @@ describe('bureau.contexts.delete receipts that depend on the cleanup acknowledge
 });
 
 describe('the fence around a context being deleted', () => {
-  it('refuses a new run on the context while its deletion is in flight, then allows the id as a new context', async () => {
+  it('refuses a new run on the context while its deletion is in flight, and once it is over', async () => {
     await withBureau({}, async (opened) => {
       const run = await startRun(opened);
 
@@ -434,20 +435,20 @@ describe('the fence around a context being deleted', () => {
 
       expect(refused).toBeInstanceOf(BureauError);
       expect((refused as BureauError).code).toBe('NOT_FOUND');
-      const again = await opened.bureau.tasks.start('default', 'fresh start', {
-        contextId: run.contextId,
-        principal: OWNER.alice,
+      // The id stays taken: its owner is told why, and anyone else that it isn't there.
+      const startAgain = (principal: string) =>
+        rejectionOf(
+          opened.bureau.tasks.start('default', 'fresh start', {
+            contextId: run.contextId,
+            principal,
+          }),
+        );
+      expect(await startAgain(OWNER.alice)).toBeInstanceOf(ContextDeletedError);
+      expect(await startAgain(OWNER.bob)).toMatchObject({
+        code: 'NOT_FOUND',
+        message: `Session "${run.contextId}" not found`,
       });
-      expect(again.contextId).toBe(run.contextId);
-      // The new context holds only its own task: the old incarnation's are not its own.
-      const listed = await rpc(
-        opened.handler,
-        'bureau.tasks.list',
-        { contextId: run.contextId },
-        'alice-key',
-      );
-      const listedTasks = (listed.result?.['tasks'] ?? []) as Array<{ id: string }>;
-      expect(listedTasks.map((task) => task.id)).toEqual([again.id]);
+      expect(await opened.bureau.contexts.get(run.contextId)).toBeUndefined();
     });
   });
 
@@ -603,7 +604,8 @@ describe('erasing the originating messages of a deleted context', () => {
 describe('a context id that is reused while a request for it is in flight', () => {
   /**
    * A Bureau where the first read of a session body completes and then, before its reader
-   * goes on, alice's context is deleted and created again for bob under the same id.
+   * goes on, alice's context is deleted and created again for bob under the same id, as a store
+   * without a record of the deletion allows.
    */
   async function withContextReusedAfterTheFirstRead<T>(
     body: (context: {
@@ -624,7 +626,7 @@ describe('a context id that is reused while a request for it is in flight', () =
     const interleaver = createStorageInterleaver(
       (verb, args) => verb === 'get' && String(args[0]).startsWith('agent-session'),
       async () => {
-        await bureau!.contexts.delete(contextId);
+        await deleteUnrecorded(bureau!, contextId);
         bobsRun = await bureau!.tasks.start('default', 'BOB-PRIVATE-OPENING', {
           contextId: contextId,
           principal: OWNER.bob,

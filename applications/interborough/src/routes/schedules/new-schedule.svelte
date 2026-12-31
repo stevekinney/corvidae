@@ -107,6 +107,7 @@
     endsSkippedRun,
     engineUpdateOf,
     messageIsCut,
+    noRunsReasonOf,
     type EditTarget,
   } from './schedule-edit-model.ts';
   import {
@@ -692,6 +693,10 @@
       draft.continueChat &&
       draft.agentName.trim() !== opened.agentName.trim(),
   );
+  /** Why saving leaves the schedule with no run coming, which Next runs says in place of times. */
+  const noRunsReason = $derived(
+    target === undefined ? undefined : noRunsReasonOf(target, draft, opened),
+  );
   const started = $derived(isDraftStarted(draft, opened));
   const leaveGuard = new LeaveGuard(() => started);
   $effect(() => leaveGuard.attach());
@@ -940,6 +945,7 @@
         label={copy.whenLabel}
         previewTimeZone={browserTimeZone()}
         relativeIntervalPreview={target === undefined}
+        {noRunsReason}
         overlap={draft.overlap}
         onOverlapChange={chooseOverlap}
         {overlapOptions}

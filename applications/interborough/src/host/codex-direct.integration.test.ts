@@ -250,37 +250,40 @@ describe('a host restart (AC8, AC9)', () => {
   }
 });
 
-describe('file changes allowed for the rest of a chat', () => {
-  test(
-    'lasts while the host runs, for that chat alone',
-    scenario({}, async (harness) => {
-      let asked = 0;
-      // Each send resolves the agent again, so each turn has a new runner.
-      const send = async (sessionId: string) => {
-        const before = asked;
-        const outcome = await harness.send('approve-file', {
-          sessionId,
-          approvals: {
-            request: async () => 'deny',
-            requestDecision: async () => {
-              asked += 1;
-              return { outcome: 'approve', remember: true };
+describe.each(['approve-file', 'approve-command'])(
+  '%s allowed for the rest of a chat',
+  (prompt) => {
+    test(
+      'lasts while the host runs, for that chat alone',
+      scenario({}, async (harness) => {
+        let asked = 0;
+        // Each send resolves the agent again, so each turn has a new runner.
+        const send = async (sessionId: string) => {
+          const before = asked;
+          const outcome = await harness.send(prompt, {
+            sessionId,
+            approvals: {
+              request: async () => 'deny',
+              requestDecision: async () => {
+                asked += 1;
+                return { outcome: 'approve', remember: true };
+              },
             },
-          },
-        });
-        expect(outcome.error).toBeUndefined();
-        expect(JSON.stringify(outcome.events)).toContain('accept');
-        expect(JSON.stringify(outcome.events)).not.toContain('acceptForSession');
-        return asked > before;
-      };
-      expect(await send('chat-1')).toBe(true);
-      expect(await send('chat-1')).toBe(false);
-      expect(await send('chat-2')).toBe(true);
-      await harness.restart();
-      expect(await send('chat-1')).toBe(true);
-    }),
-  );
-});
+          });
+          expect(outcome.error).toBeUndefined();
+          expect(JSON.stringify(outcome.events)).toContain('accept');
+          expect(JSON.stringify(outcome.events)).not.toContain('acceptForSession');
+          return asked > before;
+        };
+        expect(await send('chat-1')).toBe(true);
+        expect(await send('chat-1')).toBe(false);
+        expect(await send('chat-2')).toBe(true);
+        await harness.restart();
+        expect(await send('chat-1')).toBe(true);
+      }),
+    );
+  },
+);
 
 describe('a missing or wrong-release executable (AC10)', () => {
   for (const [version, reason] of [

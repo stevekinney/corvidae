@@ -86,6 +86,27 @@ try {
       );
       // Nothing of the first incarnation is read back once it is gone.
       assert.equal(await bureau.contexts.get(rebornId), undefined);
+      // The ID stays taken for the command that made it, until Temporal's retention removes the
+      // record of the deletion, which this removes at once.
+      await assert.rejects(() => start('first life'), { name: 'ContextDeletedError' });
+      await assert.rejects(() => start('second life'), { name: 'ContextDeletedError' });
+      const deletion = environment.client.workflow.getHandle(`${rebornId}-deleted`);
+      const recorded = await deletion.describe();
+      await environment.client.workflowService.deleteWorkflowExecution({
+        namespace: environment.client.options.namespace,
+        workflowExecution: { workflowId: recorded.workflowId, runId: recorded.runId },
+      });
+      await waitUntil(
+        async () => {
+          try {
+            await deletion.describe();
+            return false;
+          } catch {
+            return true;
+          }
+        },
+        { message: 'the record of the deletion to be gone' },
+      );
       const reborn = await start('second life');
       assert(reborn.status === 'admitted', JSON.stringify(reborn));
       await settled(reborn.reference);

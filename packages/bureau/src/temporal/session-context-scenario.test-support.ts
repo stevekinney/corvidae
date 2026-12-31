@@ -493,11 +493,24 @@ try {
         { status: 'completed' },
       ]);
       assert.equal(await bureau.contexts.get(live.reference.session.id), undefined);
+      // The ID stays taken: a new start on it, and the command that made it, are both refused, at
+      // once, whether or not the server has removed the deleted Workflow yet.
+      for (const refused of [
+        () => start('after-delete', 'hi', { contextId: live.reference.session.id }),
+        () =>
+          driver.start({ principal, agentName: 'reviewed', commandId: 'doomed', input: 'doomed' }),
+      ]) {
+        await assert.rejects(refused, { name: 'ContextDeletedError', reason: 'context-deleted' });
+      }
       assert.deepEqual(
-        await start('after-delete', 'hi', { contextId: live.reference.session.id }),
-        {
-          status: 'not-found',
-        },
+        await driver.start({
+          principal: 'intruder',
+          agentName: 'echo',
+          commandId: 'after-delete',
+          input: 'hi',
+          contextId: live.reference.session.id,
+        }),
+        { status: 'not-found' },
       );
 
       // A stale change on a context started again since is checked by

@@ -214,7 +214,7 @@
 
   .cinder-segmented-control-container[data-cinder-stacked]
     .cinder-segmented-control
-    .cinder-segmented-control-option[role='radio'] {
+    .cinder-segmented-control-option:is([role='radio'], :has(> [type='radio'])) {
     gap: var(--cinder-space-3);
     /* The radio sits on the column's own edge, as RadioGroup's does: the label above and the help
        text below start where the radios start. Focused or not, so a row does not shift. */
@@ -223,7 +223,10 @@
 
   .cinder-segmented-control-container[data-cinder-stacked]
     .cinder-segmented-control
-    .cinder-segmented-control-option[role='radio']:not(:focus-visible) {
+    .cinder-segmented-control-option:is([role='radio'], :has(> [type='radio'])):not(
+      :focus-visible,
+      :has(> :focus-visible)
+    ) {
     border: 0;
     border-radius: var(--cinder-radius-md);
     background: transparent;
@@ -238,7 +241,9 @@
 
   .cinder-segmented-control-container[data-cinder-stacked]
     .cinder-segmented-control
-    .cinder-segmented-control-option[role='radio']:not(:disabled):not([aria-disabled='true']) {
+    .cinder-segmented-control-option:is([role='radio'], :has(> [type='radio'])):not(:disabled):not(
+      [aria-disabled='true']
+    ) {
     color: var(--cinder-text-default);
   }
 
@@ -248,7 +253,9 @@
      so the public one applies, when no host sets one. */
   .cinder-segmented-control-container[data-cinder-stacked]
     .cinder-segmented-control
-    .cinder-segmented-control-option[role='radio']:not(:disabled):not([aria-disabled='true']):where(
+    .cinder-segmented-control-option:is([role='radio'], :has(> [type='radio'])):not(:disabled):not(
+      [aria-disabled='true']
+    ):where(
       :not(
         [data-cinder-selected],
         [data-cinder-current],
@@ -270,9 +277,12 @@
   /* The focused chosen row keeps the raised pill, so its label takes the pill's colour. */
   .cinder-segmented-control-container[data-cinder-stacked]
     .cinder-segmented-control
-    .cinder-segmented-control-option[role='radio'][data-cinder-selected]:focus-visible:not(
-      :disabled
-    ):not([aria-disabled='true']) {
+    .cinder-segmented-control-option:is(
+      [role='radio'],
+      :has(> [type='radio'])
+    )[data-cinder-selected]:is(:focus-visible, :has(> :focus-visible)):not(:disabled):not(
+      [aria-disabled='true']
+    ) {
     color: var(--_cinder-segmented-control-pill-label, var(--cinder-text-default));
   }
 
@@ -280,7 +290,7 @@
      the pill that appears with focus already marks the row. */
   .cinder-segmented-control-container[data-cinder-stacked]
     .cinder-segmented-control
-    .cinder-segmented-control-option[role='radio'] {
+    .cinder-segmented-control-option:is([role='radio'], :has(> [type='radio'])) {
     --_cinder-segmented-control-pill-focus-inset: initial;
   }
 
@@ -302,7 +312,7 @@
 
   .cinder-segmented-control-container[data-cinder-stacked]
     .cinder-segmented-control
-    .cinder-segmented-control-option[role='radio'] {
+    .cinder-segmented-control-option:is([role='radio'], :has(> [type='radio'])) {
     position: relative;
     /* A row is as tall as its label. The full-width rule's zero basis, and an explicit minimum
        that replaces a flex item's automatic one, sized a row in this column by a share of the
@@ -320,7 +330,7 @@
   @media (pointer: coarse) {
     .cinder-segmented-control-container[data-cinder-stacked]
       .cinder-segmented-control
-      .cinder-segmented-control-option[role='radio']::after {
+      .cinder-segmented-control-option:is([role='radio'], :has(> [type='radio']))::after {
       content: '';
       position: absolute;
       inset-inline: 0;
@@ -694,7 +704,9 @@
 
   /* ── Focus ──────────────────────────────────────────────────────────────── */
 
-  .cinder-segmented-control-option:focus-visible {
+  /* A named choice's focus is on its native input. `:has(> :focus-visible)` weighs what
+     `:focus-visible` does, so no other rule has to know which of the two an option is. */
+  .cinder-segmented-control-option:is(:focus-visible, :has(> :focus-visible)) {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow:
       0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
@@ -789,11 +801,11 @@
 
   /* Keep the keyboard ring above the resting selection styles, including detached options. */
   .cinder-segmented-control:not([data-cinder-variant='tablist'])
-    .cinder-segmented-control-option[data-cinder-selected]:focus-visible,
-  .cinder-segmented-control:not([data-cinder-variant='tablist'])
-    .cinder-segmented-control-option[data-cinder-pressed]:focus-visible,
-  .cinder-segmented-control:not([data-cinder-variant='tablist'])
-    .cinder-segmented-control-option[data-cinder-current]:focus-visible {
+    .cinder-segmented-control-option:is(
+      [data-cinder-selected],
+      [data-cinder-pressed],
+      [data-cinder-current]
+    ):is(:focus-visible, :has(> :focus-visible)) {
     /* The pill is a surface shift, not a fill (focus-ring-policy.md), so it keeps the tight ring.
        Move the contrast edge inside the pill to leave room for the focus indicator. */
     box-shadow:
@@ -821,7 +833,8 @@
           [data-cinder-pressed],
           [data-cinder-current],
           :has(> .cinder-segmented-control-native:checked),
-          :focus-visible
+          :focus-visible,
+          :has(> :focus-visible)
         )
       ) {
       outline: 1px solid ButtonText;
@@ -845,11 +858,11 @@
    * semantics apply (the segment represents a chosen option) → Highlight. */
   @media (forced-colors: active) {
     .cinder-segmented-control:not([data-cinder-variant='tablist'])
-      .cinder-segmented-control-option[data-cinder-selected]:focus-visible,
-    .cinder-segmented-control:not([data-cinder-variant='tablist'])
-      .cinder-segmented-control-option[data-cinder-pressed]:focus-visible,
-    .cinder-segmented-control:not([data-cinder-variant='tablist'])
-      .cinder-segmented-control-option[data-cinder-current]:focus-visible {
+      .cinder-segmented-control-option:is(
+        [data-cinder-selected],
+        [data-cinder-pressed],
+        [data-cinder-current]
+      ):is(:focus-visible, :has(> :focus-visible)) {
       outline: var(--cinder-ring-width) solid Highlight;
       outline-offset: 1px;
       box-shadow: none;
@@ -873,7 +886,8 @@
         [data-cinder-selected],
         [data-cinder-pressed],
         [data-cinder-current],
-        :focus-visible
+        :focus-visible,
+        :has(> :focus-visible)
       ) {
       outline: none;
     }
@@ -949,9 +963,20 @@
  * UA, so the base option focus ring (outline: transparent + box-shadow) becomes
  * invisible. Substitute a system-color outline, matching the Tabs component. */
   @media (forced-colors: active) {
-    .cinder-segmented-control-option:focus-visible {
+    .cinder-segmented-control-option:is(:focus-visible, :has(> :focus-visible)) {
       outline: var(--cinder-ring-width) solid Highlight;
       outline-offset: 1px;
+    }
+
+    /* A detached option has a border under its ring. Browsers color a focused button's border, each
+       its own way, and a label's not at all, so both kinds of option take the ring's color. */
+    .cinder-segmented-control[data-cinder-detached]
+      .cinder-segmented-control-option:is(:focus-visible, :has(> :focus-visible)):not(
+        [data-cinder-selected],
+        [data-cinder-pressed],
+        [data-cinder-current]
+      ) {
+      border-color: Highlight;
     }
 
     /* Forced-colors: selected+focused tab in tablist → selection semantics → Highlight. */
@@ -1104,7 +1129,7 @@
       [data-cinder-selected],
       [data-cinder-current],
       [data-cinder-pressed]
-    ):not(:focus-visible) {
+    ):not(:focus-visible, :has(> :focus-visible)) {
     box-shadow: var(--_cinder-segmented-control-disabled-edge);
   }
 
@@ -1131,7 +1156,7 @@
         [data-cinder-selected],
         [data-cinder-current],
         [data-cinder-pressed]
-      ):is(:disabled, [aria-disabled='true']):not(:focus-visible) {
+      ):is(:disabled, [aria-disabled='true']):not(:focus-visible, :has(> :focus-visible)) {
       outline: var(--cinder-ring-width) solid GrayText;
       outline-offset: -2px;
     }
@@ -1181,13 +1206,28 @@
 
   /* ── A named choice before mount ────────────────────────────────────────── */
 
-  /* A named choice is a label over a native input. Until mount the input holds the choice and takes
-     the focus, so the selected and focused looks are read from it; a mounted label carries the
-     attributes every rule above reads. The extra classes and attributes outrank the hover rules. */
-
+  /* A named choice is a label around a native input, which is the control before mount and after
+     it. The input lies over the whole option, unseen, so a pointer, a finger and a screen reader's
+     touch exploration all meet the control where the option is drawn. */
   .cinder-segmented-control-option:is(label) {
     user-select: none;
+    /* A label that wraps is centered line by line, as a button's is. */
+    text-align: center;
   }
+
+  .cinder-segmented-control-native {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    appearance: none;
+    cursor: inherit;
+    opacity: 0;
+  }
+
+  /* Until mount the selected and focused looks are read from the input; a mounted label carries the
+     attributes every rule above reads. The extra classes and attributes outrank the hover rules. */
 
   .cinder-segmented-control-container
     .cinder-segmented-control[data-cinder-variant]
@@ -1242,8 +1282,8 @@
     }
   }
 
-  /* A disabled option cannot be chosen. A label would hand its click to the input behind it, which
-     stays enabled when it is the chosen one, so that it is sent. */
+  /* With no script a chosen disabled radio stays enabled, so that it is sent, and a click would
+     choose it again after another took its place. */
   .cinder-segmented-control-option[data-cinder-unhydrated][aria-disabled='true'] {
     pointer-events: none;
   }

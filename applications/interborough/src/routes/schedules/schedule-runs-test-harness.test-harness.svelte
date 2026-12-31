@@ -36,6 +36,14 @@
 
 <SchedulesTestHarness {client} {connection}>
   {#snippet children()}
-    <ScheduleRuns {schedule} {row} {now} {canSkip} {busy} {onSkip} {onUnskip} />
+    <ScheduleRuns
+      {schedule}
+      row={{ ...row, stoppedForChat: false }}
+      {now}
+      {canSkip}
+      {busy}
+      {onSkip}
+      {onUnskip}
+    />
   {/snippet}
 </SchedulesTestHarness>

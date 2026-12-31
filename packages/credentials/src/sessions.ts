@@ -8,44 +8,30 @@
  */
 import { MAX_BATCH_OPERATIONS, storageConditionalBatch, type Storage } from '@lostgradient/storage';
 
+import { readCookie } from './cookie-header.ts';
+import {
+  equalHash,
+  hashText as hashSecret,
+  personSegment,
+  randomToken,
+  requirePersonId,
+} from './encoding.ts';
+
 const minute = 60_000;
 const hour = 60 * minute;
 const day = 24 * hour;
 const longestIdle = 30 * day;
 const longestMaximum = 90 * day;
 const recentProof = 10 * minute;
-const maximumPersonIdBytes = 256;
 const proofAttempts = 8;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
-const base64Url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replaceAll('=', '');
-const randomToken = (bytes: number) => base64Url(crypto.getRandomValues(new Uint8Array(bytes)));
-const personSegment = (personId: string) => base64Url(encoder.encode(personId));
 const recordKey = (person: SessionPerson, sessionId: string) =>
   `${personPrefix(person)}${sessionId}`;
 const personPrefix = ({ namespace, personId }: SessionPerson) =>
   `sessions:${namespace}:${personSegment(personId)}:`;
-
-/** SHA-256 of the ASCII characters of the cookie's secret, not of the bytes they encode. */
-async function hashSecret(secret: string): Promise<string> {
-  const hash = await crypto.subtle.digest('SHA-256', encoder.encode(secret));
-  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-/** Compares two strings in a time that depends only on their length. */
-function equalHash(left: string, right: string): boolean {
-  if (left.length !== right.length) return false;
-  let difference = 0;
-  for (let index = 0; index < left.length; index += 1)
-    difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
-  return difference === 0;
-}
 
 // Cookies
 
@@ -61,7 +47,10 @@ export interface OriginCookie {
   set(value: string, maximumAgeSeconds: number): string;
   /** The `Set-Cookie` value that removes the cookie: an empty value with `Max-Age=0`. */
   clear(): string;
-  /** The value the request sent under this name, or `null` if none or several. */
+  /**
+   * The value the request sent under this name, or `null` if none or several. Only a space or a tab
+   * around a cookie is ignored; every other character belongs to its name or its value.
+   */
   read(request: Request): string | null;
 }
 
@@ -99,13 +88,7 @@ export function originCookie(publicOrigin: string, name: string): OriginCookie {
       return header(value, maximumAgeSeconds);
     },
     clear: () => header('', 0),
-    read(request: Request) {
-      const matches = (request.headers.get('cookie') ?? '')
-        .split(';')
-        .map((part) => part.trim())
-        .filter((part) => part.startsWith(`${wireName}=`));
-      return matches.length === 1 ? matches[0]!.slice(wireName.length + 1) : null;
-    },
+    read: (request: Request) => readCookie(request.headers.get('cookie'), wireName),
   });
 }
 
@@ -880,15 +863,6 @@ function lifetime(value: number | undefined, longest: number): number {
   if (!Number.isSafeInteger(value) || value <= 0 || value > longest)
     throw new TypeError('A session lifetime may only be shortened');
   return value;
-}
-
-function requirePersonId(personId: string): void {
-  const valid =
-    typeof personId === 'string' &&
-    personId !== '' &&
-    personId.isWellFormed() &&
-    encoder.encode(personId).length <= maximumPersonIdBytes;
-  if (!valid) throw new TypeError('Invalid person id');
 }
 
 function requireMethod(method: string): void {

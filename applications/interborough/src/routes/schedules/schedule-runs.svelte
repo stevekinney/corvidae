@@ -56,7 +56,7 @@
 
   interface Props {
     schedule: ScheduleSummary;
-    row: Pick<ScheduleRow, 'status' | 'allBlockers' | 'workflowLabel'>;
+    row: Pick<ScheduleRow, 'status' | 'stoppedForChat' | 'allBlockers' | 'workflowLabel'>;
     /** Whether the workflow's file is paused, which starts nothing even while the schedule is on. */
     filePaused?: boolean;
     /** The clock the page counts from, read again whenever the schedule is. */
@@ -249,6 +249,8 @@
   // A schedule that will not start says why once, in the reasons above the summary line; the empty
   // state then says nothing more than that no run has happened.
   const emptyDescription = $derived.by(() => {
+    // Turning a schedule on doesn't give it a chat to go on in.
+    if (row.stoppedForChat) return undefined;
     if (!active) return copy.empty.paused;
     if (cannotStart) return undefined;
     const first = upcoming.at(-1);

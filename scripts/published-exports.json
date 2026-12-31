@@ -935,6 +935,10 @@
           "types": "./dist/index.d.ts",
           "default": "./dist/index.js"
         },
+        "./connection": {
+          "types": "./dist/connection.d.ts",
+          "default": "./dist/connection.js"
+        },
         "./testing": {
           "types": "./dist/testing.d.ts",
           "default": "./dist/testing.js"

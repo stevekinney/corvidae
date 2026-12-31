@@ -1050,6 +1050,7 @@ const agentDefinitionsAddReferenceOperation = defineOperation<
       const result = await definitions.agents.addReference(input.id, input.name, input.content, {
         expectedHash: input.expectedHash,
         savedBy: ownerOfPrincipal(principal),
+        approvalChanges: approvalChangesOf(principal),
       });
       await audit(host, principal, 'agent.updated', result, input.expectedHash);
       return result;

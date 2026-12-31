@@ -95,6 +95,7 @@ export class FakeAppServer {
   #nextServerRequest = 1000;
   /** The running turn of each thread: as in Codex, a turn on one thread leaves the others running. */
   readonly #active = new Map<string, ActiveTurn>();
+  readonly #folders = new Map<string, string>();
   #held: Message[] = [];
 
   constructor(input: Readable, output: Writable, options: FakeAppServerOptions = {}) {
@@ -136,6 +137,15 @@ export class FakeAppServer {
 
   #reply(id: number, result: unknown): void {
     this.send({ id, result });
+  }
+
+  /** Keeps the folder a client names for a thread, which is where its commands run. */
+  #workIn(threadId: string, { cwd }: Message): void {
+    if (typeof cwd === 'string') this.#folders.set(threadId, cwd);
+  }
+
+  #folderOf(threadId: string): string {
+    return this.#folders.get(threadId) ?? this.#options.home ?? process.cwd();
   }
 
   #marker(kind: 'threads' | 'rollouts', threadId: string): void {
@@ -184,6 +194,7 @@ export class FakeAppServer {
       case 'thread/start': {
         const threadId = `thread-${this.#nextThread++}`;
         this.#marker('threads', threadId);
+        this.#workIn(threadId, params);
         this.#reply(id, this.#session(threadId, null));
         return;
       }
@@ -198,6 +209,7 @@ export class FakeAppServer {
           });
           return;
         }
+        this.#workIn(String(params['threadId']), params);
         this.#reply(id, this.#session(String(params['threadId']), null));
         if (this.#options.reconnectable === true && params['excludeTurns'] === false) {
           for (const request of this.#pendingRequests.values()) this.send(request);
@@ -429,7 +441,7 @@ export class FakeAppServer {
         id: crypto.randomUUID(),
         type: 'commandExecution',
         command: failed ? 'missing-command' : 'printf ready',
-        cwd: this.#options.home ?? process.cwd(),
+        cwd: this.#folderOf(threadId),
         commandActions: [],
         status: 'inProgress',
         exitCode: null,
@@ -496,7 +508,7 @@ export class FakeAppServer {
             id: turn.approvalItemId,
             type: 'commandExecution',
             command: 'rm -rf build',
-            cwd: this.#options.home ?? process.cwd(),
+            cwd: this.#folderOf(threadId),
             commandActions: [],
             status: approved ? 'completed' : 'declined',
             exitCode: approved ? 0 : null,
@@ -573,7 +585,7 @@ export class FakeAppServer {
               kind: 'command',
               environmentId: null,
               command: 'rm -rf build',
-              cwd: this.#options.home ?? process.cwd(),
+              cwd: this.#folderOf(turn.threadId),
               reason: 'Clear the generated build before rebuilding.',
               proposedExecpolicyAmendment: ['rm', '-rf', 'build'],
             },

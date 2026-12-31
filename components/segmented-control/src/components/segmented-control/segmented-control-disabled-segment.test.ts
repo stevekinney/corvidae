@@ -27,7 +27,7 @@ describe('SegmentedControl disabled chosen segment', () => {
     );
     // The flat edge is drawn only while the segment is not keyboard focused: a focused segment
     // shows the focus ring instead, so a disabled choice that can take focus still shows where it is.
-    const edge = `${selector}:not(:focus-visible)`;
+    const edge = `${selector}:not(:focus-visible, :has(> :focus-visible))`;
     expect(css).toContain(edge);
     expect(declarationsFor(css, edge.replace(/\s+/g, ' ')).get('box-shadow')).toBe(
       'var(--_cinder-segmented-control-disabled-edge)',

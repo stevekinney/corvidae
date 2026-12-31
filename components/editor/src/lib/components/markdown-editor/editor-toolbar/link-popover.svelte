@@ -348,7 +348,10 @@
     gap: var(--cinder-space-2);
     margin: 0;
     font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-semibold);
+    font-weight: var(
+      --cinder-markdown-editor-link-panel-title-font-weight,
+      var(--cinder-font-semibold)
+    );
     color: var(--cinder-text-default);
   }
 

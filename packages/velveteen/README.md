@@ -36,6 +36,12 @@ A header that is present counts, whatever it holds. A refused request is answere
 
 The rule runs in `application.fetch`. A Worker or server that upgrades a WebSocket before calling it is not checked, and must compare `Origin` with its public origin itself.
 
+### Cookies
+
+`event.cookies` reads the request's `Cookie` header. Only a space or a tab around a cookie, its name or its value is ignored; every other character belongs to the cookie, so `get` answers only for the exact name. A value is percent-decoded, or read as it was sent when it isn't valid percent-encoding. `get` answers with the first cookie of a name, and `getAll` lists every one in the order of the header.
+
+`event.fetch` carries the same cookies to the application's own addresses, each exactly as the request holds it and in the same order. What `cookies.set`, `cookies.delete` or an earlier nested response changed takes the place of every cookie the request holds under that name. It comes first, only where its path, domain and `secure` allow it: a value from `cookies.set` is percent-encoded as in `Set-Cookie`, and one from a nested response is as that response sent it. A call that sends its own `Cookie` header, or `credentials: "omit"`, carries none of these.
+
 ### Mounts
 
 A mount's `start`, or the function form of a mount, receives the public origin and the path the mount answers under, including the base path:

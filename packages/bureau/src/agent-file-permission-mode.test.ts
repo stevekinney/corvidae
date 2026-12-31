@@ -31,6 +31,7 @@ import {
 } from './testing/agent-file-bureau.test-support';
 import { agentFileText, KNOWN_MODEL } from './testing/agent-file-fixtures.test-support';
 import { memberOf, serveCallers } from './testing/expired-reviews.test-support';
+import { deleteUnrecorded } from './testing/unrecorded-deletion.test-support';
 import type { Bureau } from './bureau-types/facade';
 
 const executed: string[] = [];
@@ -501,7 +502,7 @@ describe('two Bureau processes on one backend (COR-1936)', () => {
     const first = await ask(a.bureau, 'read-order', 'W1');
     await b.steer(first.contextId, 'b-read-only', { permissionMode: 'read-only' });
     const run = await generating(a, first.contextId, 'W2');
-    await b.bureau.contexts.delete(first.contextId);
+    await deleteUnrecorded(b.bureau, first.contextId);
     const recreated = await ask(b.bureau, 'read-order', 'W3', first.contextId);
     expect(recreated.contextId).toBe(first.contextId);
     run.release();

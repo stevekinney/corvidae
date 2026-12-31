@@ -206,6 +206,11 @@ export const REVIEWS_COPY = {
   artifactLabel: 'What the workflow asks you to review',
   answerRecorded: 'The answer was sent to the agent.',
   allowForChat: 'Allow for the rest of this chat',
+  /** Why Codex asks about something it could else be allowed for the rest of a chat. */
+  hostFolder: (known: true | 'unknown'): string =>
+    known === true
+      ? 'This can change Interborough’s own files, so you’re asked every time.'
+      : 'Interborough can’t tell whether this changes its own files, so you’re asked every time.',
   notRemembered: {
     title: 'Approved, but not remembered',
     message: 'The tool will ask again in this chat.',

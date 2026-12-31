@@ -1713,6 +1713,8 @@ export type AgentFileErrorCode =
   | AgentFileProblemCode
   // What a write or a start that names a Worker is refused with (COR-3670); never a file's state.
   | AgentWorkerErrorCode
+  // What a write by anybody but a person is refused with; never a file's state.
+  | 'working-folder-not-allowed'
   | 'agent-file-exists'
   | 'agent-file-changed'
   | 'agent-reference-changed'

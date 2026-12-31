@@ -142,7 +142,7 @@ try {
           sessionId: contextId,
           principal: 'intruder',
         }),
-        /Session not found/,
+        /Session "[^"]+" not found/,
       );
 
       // Each Bureau lists its own schedules, from visibility, and reads no other Bureau's.

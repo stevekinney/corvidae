@@ -164,10 +164,13 @@ describe('a session that already holds an id a browser would resolve away', () =
 });
 
 describe('a schedule', () => {
-  it('names an ordinary session without a read of the session store', async () => {
+  it('reads an ordinary session once, for whose it is', async () => {
     const counted = countingSessionReads();
     const bureau = await bootOver(counted.storage);
+    const atStart = counted.reads();
+    await bureau.internals.sessionStore!.load('recurring');
     const before = counted.reads();
+    const oneLoad = before - atStart;
 
     await bureau.schedules.create({
       agentName: 'worker',
@@ -176,7 +179,7 @@ describe('a schedule', () => {
       sessionId: 'recurring',
     });
 
-    expect(counted.reads()).toBe(before);
+    expect(counted.reads() - before).toBe(oneLoad);
   });
 
   it('reads the store before it refuses a dot-only id, which an existing session may hold', async () => {

@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3729",
+  "branch": "steve/cor-3729-deleted-chat",
+  "checkedAt": "160516e8521d06ceff21d0e7bc106f836ea9bf70",
+  "briefVersion": "fc748fc27f56",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "deleted-chat-stores.test-support.ts, 21 tests on each of SQLite and PostgreSQL: a person, A2A and a schedule, the owner's answer and anyone else's, a delete that commits between the check and the save, and an ID that was never used, which stays free. The condition itself: session-creation-fence.test.ts. On Temporal: temporal/driver.test.ts and temporal/session-contexts.integration.test.ts."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "schedule-chat.test.ts: a schedule whose chat was deleted is held, runs nothing, makes no chat, and goes on with continueChat; the shared suite repeats the hold on both stores, with a pause that meets an update and a table of fifteen ways to pause, resume or update a held schedule, each followed by the unarchive. The page: schedule-chat-blocker.test.ts."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "schedule-chat.test.ts and schedule-chat-blocker.test.ts run each of the four causes: one sentence, one action, Run now off; another owner's chat reads as not found. Run now on Temporal: temporal/schedules.test.ts."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "schedule-chat.test.ts: a schedule whose chat is fine, or not made yet, fires in it with no blocker and the same revision; schedule-chat-blocker.test.ts: its page has no reason and Run now is on."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "schedules-detail.spec.ts captures the page and the list at 320, 390 and 1280 in light and dark for the four causes, and the paused page and the edit form for a deleted chat. The independent design review is the coordinator's."
+    }
+  ]
+}
