@@ -14,7 +14,13 @@
  * saving something else and going back, but saving the same content again does not. A person's save
  * takes a record away only once their file is written, and only the one they marked: every write puts
  * a `mark` of its own on the record, and a key's puts one before its file and another after it, so a
- * key's in between stays. A person's save that ends in that moment can count as the key's.
+ * key's in between stays.
+ *
+ * The first of a key's two marks says that its file is still `writing`. A person's save that finds
+ * it so leaves the content the key's and takes only the `writing` away, because that file can yet
+ * land after theirs, from a host that stops before its second mark. Switching it on once more makes
+ * it the person's. Only a file that lands after both of those, from a host that then stops, counts
+ * as a person's though a key wrote it.
  *
  * @module workflow-file-starter
  */
@@ -97,18 +103,26 @@ function parseStarter(text: string): WorkflowFileStarter {
   return { startedBy, at };
 }
 
+/** A record as a write finds and leaves it. */
+interface FoundStarter extends WorkflowFileStarter {
+  /** Whether a file of theirs may still be on its way, from a host that said so and no more since. */
+  readonly writing?: boolean;
+}
+
 /** A stored record as a new write finds it: one that can't be read may be a key's, from any time. */
-function foundStarter(text: string): WorkflowFileStarter {
+function foundStarter(text: string): FoundStarter {
   try {
-    return parseStarter(text);
+    const starter = parseStarter(text);
+    return { ...starter, writing: Reflect.get(JSON.parse(text) as object, 'writing') === true };
   } catch {
     return { startedBy: 'api-key', at: 0 };
   }
 }
 
 /** The text of a record, which no other write of it has. */
-function marked({ startedBy, at }: WorkflowFileStarter): string {
-  return JSON.stringify({ version: 1, startedBy, at, mark: crypto.randomUUID() });
+function marked({ startedBy, at, writing }: FoundStarter): string {
+  const mark = crypto.randomUUID();
+  return JSON.stringify({ version: 1, startedBy, at, ...(writing ? { writing } : {}), mark });
 }
 
 /** The records in `store`, or, without one, in this process. */
@@ -143,11 +157,14 @@ export function createWorkflowFileStarters(options: {
         if (until === undefined) return async () => {};
         // The time stays: a run of this content that began since then is still theirs.
         const at = found?.at ?? options.now();
-        const mark = marked({ startedBy: until, at });
+        const writing = startedBy !== undefined || found?.writing === true;
+        const mark = marked({ startedBy: until, at, writing });
         // Another write came first: what it left is what this one goes on from.
         if (!(await replace(key, current, mark))) continue;
+        // A person's save leaves the record while the file of the other may still come.
+        const after = startedBy ?? (writing ? until : undefined);
         return async () => {
-          if (await replace(key, mark, startedBy && marked({ startedBy, at }))) return;
+          if (await replace(key, mark, after && marked({ startedBy: after, at }))) return;
           // Another write put its mark on the record since, which a person's save leaves alone.
           if (startedBy === undefined) return;
           for (;;) {
