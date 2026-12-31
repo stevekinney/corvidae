@@ -171,7 +171,7 @@
     const recovers = arriving && untrack(() => recoveryError !== undefined);
     if (!atCodeStep && !alerts && !recovers) return;
     // A person can be typing anywhere on a served page by the time its script arrives.
-    const yields = served && arriving && untrack(() => errorText !== undefined);
+    const yields = served && arriving;
     void moveFocus(form, alerts ? ':scope > [role="alert"]' : 'input[name="code"]', yields);
   });
 

@@ -52,6 +52,15 @@ const refusedHtml = await renderSvelteOnServer(
   refusedProps,
 );
 
+const codeProps = {
+  methods,
+  attempt: { ...attempt, step: 'email-code' as const, email: 'ada@example.com' },
+};
+const codeHtml = await renderSvelteOnServer(
+  new URL('./sign-in-form.svelte', import.meta.url).pathname,
+  codeProps,
+);
+
 /** Past the form's own `tick()`, after which it moves focus: microtasks only, so one turn is enough. */
 const settled = () => quietFor(0);
 
@@ -91,6 +100,25 @@ test('hydration leaves focus with what else on the page has it', async () => {
   } finally {
     await hydrated.cleanup();
     outside.remove();
+  }
+});
+
+test('hydration of a plain code step takes focus only when nothing else has it', async () => {
+  const outside = focusedOutside();
+  const beside = hydrateServerHtml(SignInForm, codeHtml, codeProps);
+  await settled();
+  try {
+    expect(focusedName()).toBe('search');
+  } finally {
+    await beside.cleanup();
+    outside.remove();
+  }
+  const alone = hydrateServerHtml(SignInForm, codeHtml, codeProps);
+  await settled();
+  try {
+    expect(focusedName()).toBe('code');
+  } finally {
+    await alone.cleanup();
   }
 });
 

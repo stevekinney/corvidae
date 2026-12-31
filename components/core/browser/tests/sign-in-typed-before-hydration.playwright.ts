@@ -1,8 +1,9 @@
 /// <reference lib="dom" />
 /**
  * COR-3536: what a person types into SignInForm's server HTML is still there, and is what the form
- * sends, once its client bundle has hydrated it. A form served with an error takes focus as it
- * hydrates when nothing else has it, and one the page adds always takes it (COR-3696).
+ * sends, once its client bundle has hydrated it. A form served at its code step or with an error
+ * takes focus as it hydrates when nothing else has it, and one the page adds always takes it
+ * (COR-3696).
  */
 
 import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
@@ -116,7 +117,7 @@ test('keeps a recovery code typed before hydration', async ({ page }) => {
 });
 
 /** The component by itself, so no other form on the page takes focus. */
-test.describe('a form that arrives with an error', () => {
+test.describe('a form that arrives alone', () => {
   const COMPONENT = new URL(
     '../../../sign-in-form/src/components/sign-in-form/sign-in-form.svelte',
     import.meta.url,
@@ -214,6 +215,23 @@ test.describe('a form that arrives with an error', () => {
     });
   }
 
+  test('a plain code step leaves focus with a person typing elsewhere on the page', async ({
+    page,
+  }) => {
+    await arrive(page, code, () => search(page).pressSequentially('invoices fr'));
+    await expect(search(page)).toBeFocused();
+    await page.keyboard.type('om 2026');
+    await expect(search(page)).toHaveValue('invoices from 2026');
+    await expect(page.locator('input[name="code"]')).toHaveValue('');
+  });
+
+  test('a plain code step puts focus on its code field when nothing else has it', async ({
+    page,
+  }) => {
+    await arrive(page, code);
+    await expect(page.locator('input[name="code"]')).toBeFocused();
+  });
+
   test('leaves focus on a button of the code step, with a wrong code', async ({ page }) => {
     const resend = page.getByRole('button', { name: 'Send a new code' });
     await arrive(page, { ...code, error: 'invalid-code' }, () => resend.focus());
@@ -260,7 +278,7 @@ test.describe('a form that arrives with an error', () => {
     });
   });
 
-  test('takes focus nowhere without an error', async ({ page }) => {
+  test('takes focus nowhere at the start step without an error', async ({ page }) => {
     await arrive(page, start);
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
   });
