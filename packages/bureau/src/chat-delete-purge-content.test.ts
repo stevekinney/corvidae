@@ -244,6 +244,12 @@ function purgedFamilyFindings(entries: Map<string, string>): string[] {
   return findings;
 }
 
+interface Plan {
+  current: Sentinels;
+  /** Awaited by a helper's run before it asks for its approval, while the run is still going. */
+  beforeAsking?: (() => Promise<void>) | undefined;
+}
+
 interface World {
   readonly bureau: Bureau;
   readonly fixture: BureauStorageFixture;
@@ -251,7 +257,7 @@ interface World {
   readonly receiver: ReturnType<typeof createReceiver>;
   readonly hookId: string;
   /** Which chat the scripted models are serving now. */
-  readonly plan: { current: Sentinels };
+  readonly plan: Plan;
   handle(request: Request): Promise<Response>;
 }
 
@@ -307,7 +313,7 @@ async function openWorld(
   const receiver = createReceiver(hooks.script);
   const fixture = hooks.restartOf ?? createSqliteStorageFixture();
   if (hooks.restartOf === undefined) fixtures.push(fixture);
-  const plan = { current: sentinelsOf('start', 'approval') };
+  const plan: Plan = { current: sentinelsOf('start', 'approval') };
   const lookup = createTool({
     name: 'lookup-order',
     version: '1.0.0',
@@ -339,8 +345,10 @@ async function openWorld(
     const call = nextCall();
     if (call === 1)
       return toolCall('call-1', 'lookup-order', { orderId: plan.current['toolParameters'] });
-    if (call === 2)
+    if (call === 2) {
+      await plan.beforeAsking?.();
       return toolCall('call-2', 'issue-refund', { orderId: plan.current['approvalAsked'] });
+    }
     return answer();
   };
   const asker: GenerateFunction = async () =>
@@ -548,13 +556,20 @@ async function useEveryFeature(
   world.plan.current = sentinels;
   const suffix = options.kept === true ? '-kept' : '';
   const agent = `${kind === 'approval' ? 'helper' : 'asker'}${suffix}`;
+  // The run that asks for an approval ends with the question, so a person's input reaches it while
+  // it is held just before that. A question to a person parks its run, which goes on taking input.
+  world.plan.beforeAsking = async () => {
+    const [going] = await bureau.internals.taskRegistry.unsettled();
+    await sendInput(world, { id: going!.taskId, contextId: going!.contextId }, sentinels['input']!);
+  };
   const task = await a2aSend(world, agent, sentinels['a2aMessage']!);
+  world.plan.beforeAsking = undefined;
   const reviewsOf = (runId: string) =>
     bureau.reviews.list().filter((entry) => entry.runId === runId);
   await waitForCondition(() => reviewsOf(task.id).length === 1, `chat ${tag} never parked`);
   const [review] = reviewsOf(task.id);
   await useSurface(world, task, sentinels);
-  await sendInput(world, task, sentinels['input']!);
+  if (kind === 'question') await sendInput(world, task, sentinels['input']!);
   const runIds = [task.id];
 
   if (kind === 'approval') {

@@ -914,8 +914,8 @@
           : { when: draftTime(restoredDraftAt, clock()), discard: forgetDraft },
       queuedFollowUps: codexAgent ? 0 : session.queuedFollowUps,
       note:
-        codexAgent && session.streaming
-          ? `A message sent now reaches ${agentShown} while it works.`
+        codexAgent && session.streaming && !session.runDropped
+          ? `A message sent now reaches ${agentShown} while it works, unless one is waiting under Up next.`
           : appliesNote,
       working: session.streaming && !choosing,
     }),
@@ -2107,6 +2107,7 @@
       return {
         toolCallId: result.callId,
         reviewId: reviewed?.id,
+        ofTask: reviewed?.caller?.task === true,
         approvalKey,
         action:
           result.action.type === 'approval'
@@ -2173,6 +2174,11 @@
   }
   /** Not reactive on purpose: it only remembers, so a render never reads its own write. */
   const shownRailIds = new Map<string, string>();
+  /**
+   * The calls whose review said they are a remote agent's, which a decision made here takes off the
+   * list before the outcome's row says so. Not reactive, as above.
+   */
+  const taskCalls = new Set<string>();
   function approvalIsLive(approval: (typeof approvals)[number]): boolean {
     const expiry = approval.action?.expiresAt;
     return expiry === undefined || Date.parse(expiry) > Date.now();
@@ -2183,6 +2189,8 @@
   const failureShownInTranscript = $derived(
     retryNoteId !== undefined ||
       reconnectOnTurn() ||
+      session.failureSaidByRow ||
+      (session.failureOnLine && lastStop?.state.kind === 'failed') ||
       (session.failureWasTransport &&
         Object.values(session.conversation.messages).some(
           (row) => row.metadata['_deliveryStatus'] === 'failed',
@@ -2440,7 +2448,16 @@
           }
     ) as ApprovalOperation | undefined;
     const denialOutcome = entry === undefined ? undefined : deniedApprovalOutcome(entry);
+    if (asked?.ofTask === true) taskCalls.add(callId);
+    const decision = entry?.decision;
+    const noteWithheld =
+      decision === undefined ? taskCalls.has(callId) : decision.noteWithheld === true;
     return {
+      // The note on a remote agent's task is kept for people, and its agent isn't given it.
+      ...(noteWithheld ? { noteDescription: REVIEWS_COPY.taskNote.field } : {}),
+      ...(noteWithheld && decision?.outcome !== 'approved'
+        ? { decisionNoteCaption: REVIEWS_COPY.taskNote.denied }
+        : {}),
       source: agentShown,
       // The tool's name for a person, in the card's own words ("Allow Update ticket for …").
       ...(entry?.title === undefined ? {} : { toolLabel: entry.title }),
@@ -3355,7 +3372,9 @@
         </Alert>
       {:else if session.failure !== undefined && !failureShownInTranscript && !choosing}
         <Alert variant="danger" dismissible onDismiss={() => session.dismissFailure()}>
-          <p class="weft-chat-approval__title">{CHAT_COPY.failureTitle}</p>
+          <p class="weft-chat-approval__title">
+            {session.failureHeading ?? CHAT_COPY.failureTitle}
+          </p>
           <p class="weft-chat-approval__message">{session.failure}</p>
         </Alert>
       {/if}
@@ -3410,7 +3429,7 @@
       </div>
     {/snippet}
     {#snippet regenerationStatus({ message }: ChatRowContext)}
-      {#if codexAgent && message.role === 'user' && message.metadata['_deliveryStatus'] !== 'failed' && (message.metadata[FOLLOW_UP_METADATA_KEY] === true || typeof message.metadata['sessionInputId'] === 'string')}
+      {#if codexAgent && message.role === 'user' && !session.openedTurns.has(message.id) && message.metadata['_deliveryStatus'] !== 'failed' && (message.metadata[FOLLOW_UP_METADATA_KEY] === true || typeof message.metadata['sessionInputId'] === 'string')}
         <span class="weft-chat-live-follow-up">Sent while {agentShown} was working</span>
       {/if}
       {#if session.regeneration?.messageId === message.id}
@@ -3473,7 +3492,7 @@
           emptyTitle={CHAT_COPY.emptyTranscript.title}
           {emptyDescription}
           {emptyPrompts}
-          streaming={session.streaming && !choosing}
+          streaming={(session.streaming || session.runDropped) && !choosing}
           trailingAskPending={!session.streaming && session.humanRequests.length > 0}
           lapsedApprovals={lapsedCalls}
           keepToolCallGroups
@@ -3492,7 +3511,11 @@
                 retryDisabled: true,
                 retryNote: CHAT_COPY.notSent.retryNote,
               }
-            : { summary: CHAT_COPY.notSent.online }}
+            : {
+                summary: CHAT_COPY.notSent.online,
+                summaryFor: (messageId) =>
+                  session.uncheckedRetries.has(messageId) ? CHAT_COPY.notSent.unchecked : undefined,
+              }}
           disabled={readOnly || session.disconnected || gone || answerHeld}
           composerHint={false}
           composerPlaceholder={answering
@@ -3543,7 +3566,8 @@
                 : undefined}
           composerStarting={startingFirstMessage ? CHAT_COPY.newChatWelcome.starting : undefined}
           clearComposerOnSubmit={!choosing}
-          liveFollowUps={codexAgent}
+          liveFollowUps={codexAgent && !session.runDropped}
+          sendNowUnavailable={session.runDropped}
           composerPlacement={choosing && !phone.current ? 'centered' : 'docked'}
           composerFormattingToolbar
           composerAnswering={answering}

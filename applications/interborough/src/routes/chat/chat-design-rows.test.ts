@@ -229,7 +229,7 @@ describe('Main.dc.html M3: identical calls collapse', () => {
     const row = container.querySelector('[data-cinder-tool-call-repeat="20"]')!;
     expect(textOf(row.querySelector('code.chat-tool-call-name'))).toBe('lookup-order ×20');
     expect(container.querySelectorAll('.chat-tool-call-item')).toHaveLength(1);
-    await fireEvent.click(row.querySelector('button.chat-tool-call-row')!);
+    await fireEvent.click(row.querySelector('summary.chat-tool-call-row')!);
     expect(container.querySelectorAll('.chat-tool-call-repeated-call')).toHaveLength(20);
   });
 });
@@ -517,11 +517,9 @@ describe('Approvals.dc.html A4 and A6: a decision stays as a receipt', () => {
     const step = container.querySelector('[data-cinder-tool-call-status="denied"]');
     expect(step).not.toBeNull();
     expect(
-      step
-        ?.closest('.chat-tool-call-timeline')
-        ?.querySelector('.chat-tool-call-toggle')
-        ?.getAttribute('aria-expanded'),
-    ).toBe('false');
+      step?.closest('.chat-tool-call-timeline')?.querySelector('.chat-tool-call-toggle')
+        ?.parentElement,
+    ).toHaveProperty('open', false);
   });
 });
 

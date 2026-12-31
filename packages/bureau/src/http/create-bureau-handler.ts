@@ -78,6 +78,7 @@ import {
   defineBureauEventsSubscriptionOperation,
 } from '../bureau-events-operation.ts';
 import { type AgentDefinitions, mediaCapabilitiesOf } from '../agent-catalog.ts';
+import { agentDisplayName } from '../agent-display-name.ts';
 import type { HiddenModel } from '../agent-models.ts';
 import { type WithheldAgentsHost, withholdingAgents } from './withheld-agents.ts';
 import { agentExamplesSchema } from '../agent-examples.ts';
@@ -95,6 +96,7 @@ import type { SaysHowRunsBegin } from '../run-starter.ts';
 import { isChatOrigin } from '../task-origin.ts';
 import { type AgUiOptions, createAgUiMount } from './ag-ui-mount.ts';
 import { forA2ACallers } from './a2a-caller-view.ts';
+import { withContinuedTasks } from './a2a-continued-tasks.ts';
 import { type BureauA2AMountOptions, createBureauA2AMount } from './a2a-mount.ts';
 import { type BureauMcpOptions, createBureauMcpMount } from './mcp-mount.ts';
 import {
@@ -438,6 +440,7 @@ export type BureauHandlerSource = Pick<
     | 'hasExplicitId'
     | 'approvals'
     | 'runStarter'
+    | 'a2aCallerNames'
     | 'lapsedApprovalOf'
     | 'reviewPolicy'
     | 'reviewedProvenance'
@@ -1181,10 +1184,7 @@ function listedAgentsOf(
       {
         name: listing.id,
         kind: 'code',
-        // A plugin's `title` (COR-2233) is the label it gave the agent, ahead of the agent's own name.
-        displayName:
-          listing.title ??
-          (agent.name === '' || agent.name === '(agent)' ? listing.id : agent.name),
+        displayName: agentDisplayName(listing, agent),
         description: agent.description ?? null,
         definitionRevision: readGenerationProfile(agent as never).revision,
         a2a: isOptedIntoA2A(overrides, listing, a2aAgents),
@@ -1203,7 +1203,7 @@ function listedAgentsOf(
       {
         name: listing.id,
         kind: 'file',
-        displayName: listing.name,
+        displayName: agentDisplayName(listing, agent),
         description: listing.description,
         definitionRevision: readGenerationProfile(agent as never).revision,
         a2a: isOptedIntoA2A(overrides, listing, a2aAgents),
@@ -1278,8 +1278,9 @@ function createA2AMount(
   options: BureauHandlerOptions,
   host: BureauHandlerHost,
 ): OperationHandlerMount {
-  // Everything below reads tasks as an A2A caller sees them (COR-3664).
-  const bureau = forA2ACallers(source);
+  // Everything below reads tasks as an A2A caller sees them (COR-3664): one task over the runs that
+  // carry it out, with no word of an approval someone else answers.
+  const bureau = forA2ACallers(withContinuedTasks(source));
   const a2aAgents = options.a2aAgents ?? [];
   const kv = bureau.internals.kv ?? textValueStore(new MemoryStorage());
   const records = createA2ATaskRecords(kv);
@@ -1486,6 +1487,11 @@ export function buildBureauHandlerHost(
       : { reviewPolicy: bureau.internals.reviewPolicy }),
     ...(bureau.internals.approvals === undefined ? {} : { approvals: bureau.internals.approvals }),
     runStarter: (runId) => bureau.internals.runStarter(runId),
+    remoteCallerNameOf: async (runId) => bureau.internals.a2aCallerNames?.nameOf(runId),
+    a2aTaskOf: async (runId) => {
+      const record = await bureau.internals.taskRegistry.record(runId);
+      return record?.a2aTask;
+    },
     lapsedApprovalOf: (id) => bureau.internals.lapsedApprovalOf(id),
     isChatRun: async (runId) => {
       const record = await bureau.internals.taskRegistry.record(runId);

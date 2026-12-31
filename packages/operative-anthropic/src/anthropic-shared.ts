@@ -8,6 +8,7 @@ import {
   unstatedCounts,
 } from '@lostgradient/operative/provider-kit';
 import { anthropicRows, resolveAnthropicEffort } from './anthropic-catalog.ts';
+import type { AnthropicOutputFormat } from './anthropic-response-format.ts';
 import {
   anthropicDisabledThinkingRule,
   anthropicRejectsManualThinking,
@@ -422,6 +423,7 @@ interface AnthropicRequestParts {
   stream?: boolean;
   system: AnthropicMessageCreateRequest['system'];
   effort: unknown;
+  format?: AnthropicOutputFormat | undefined;
   thinking: AnthropicMessageCreateRequest['thinking'];
   metadata: AnthropicMessageCreateRequest['metadata'];
   tools: unknown;
@@ -451,7 +453,12 @@ function addAnthropicOptionalFields(
   parts: AnthropicRequestParts,
 ): void {
   if (parts.system !== undefined) params['system'] = parts.system;
-  if (parts.effort !== undefined) params['output_config'] = { effort: parts.effort };
+  if (parts.effort !== undefined || parts.format !== undefined) {
+    params['output_config'] = {
+      ...(parts.effort !== undefined ? { effort: parts.effort } : {}),
+      ...(parts.format !== undefined ? { format: parts.format } : {}),
+    };
+  }
   if (parts.thinking) params['thinking'] = parts.thinking;
   if (parts.metadata) params['metadata'] = parts.metadata;
   if (parts.common.temperature !== undefined) params['temperature'] = parts.common.temperature;

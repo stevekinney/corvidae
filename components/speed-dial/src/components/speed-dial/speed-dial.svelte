@@ -33,6 +33,7 @@
     getFocusTargetBeforeSpeedDial,
     hasNegativeTabIndex,
     isRenderedCandidate,
+    isShowingPopover,
   } from './speed-dial-focus.ts';
   import type { SpeedDialDirection, SpeedDialProps } from './speed-dial.types.ts';
   import './speed-dial.css';
@@ -67,6 +68,12 @@
   let actionsScopeActive = $state(false);
   let retainedPositionStyle = $state('');
   let retainedDirection = $state<SpeedDialDirection | null>(null);
+  // True for the actions the server drew, in a native popover the trigger opens with no script
+  // (COR-3686), until this script has taken them over: at once when they are closed, and when they
+  // close if a person opened them first. The browser places, shows and dismisses them until then.
+  let served = $state(true);
+  // The browser reports a served trigger's state itself; a written one would contradict it.
+  const scripted = typeof document !== 'undefined';
   let wasOpen = open;
   let hasFocusedCurrentOpenSession = false;
   const actionButtons: HTMLButtonElement[] = [];
@@ -94,7 +101,7 @@
     target: () => actionsPortalScopeElement,
   });
   const anchoredActions = createAnchoredOverlay({
-    open: () => open && (!sideways || sidewaysChoice !== null),
+    open: () => !served && open && (!sideways || sidewaysChoice !== null),
     anchor: () => getTriggerElement(),
     panel: () => actionsElement,
     placement: () => placement,
@@ -114,7 +121,9 @@
         : direction,
   );
   const actionsPositionReady = $derived(
-    anchoredActions.positionReady || (actionsScopeActive && retainedPositionStyle.length > 0),
+    served ||
+      anchoredActions.positionReady ||
+      (actionsScopeActive && retainedPositionStyle.length > 0),
   );
   const actionsPositionStyle = $derived(
     anchoredActions.positionReady ? anchoredActions.positionStyle : retainedPositionStyle,
@@ -126,6 +135,35 @@
     () => getTriggerElement(),
     () => actionsScopeActive && !hidden,
   );
+
+  // Takes over the served actions. Ones a person opened before this script, the `toggle` delivered
+  // or still queued, stay as they are, reported open, until they close.
+  $effect(() => {
+    if (!served) return;
+    const panel = untrack(() => actionsElement);
+    if (!panel || !isShowingPopover(panel)) {
+      served = false;
+      return;
+    }
+    untrack(() => setOpen(true));
+    const release = (event: Event): void => {
+      if ((event as ToggleEvent).newState !== 'closed') return;
+      setOpen(false);
+      served = false;
+    };
+    panel.addEventListener('toggle', release);
+    return () => panel.removeEventListener('toggle', release);
+  });
+
+  // While the browser still shows them, a close that did not come from it has to reach it. A dial
+  // that is hidden keeps its `open`, and loses the popover with the takeover.
+  $effect(() => {
+    if (!served) return;
+    if (hidden) served = false;
+    else if (!open && actionsElement && isShowingPopover(actionsElement)) {
+      actionsElement.hidePopover();
+    }
+  });
 
   $effect(() => {
     if (!spacingProbeElement || typeof ResizeObserver === 'undefined') return;
@@ -246,6 +284,8 @@
   }
 
   function retainCurrentPosition(): void {
+    // The stylesheet places served actions: there is no position to hold through an exit.
+    if (served) return;
     retainedDirection = resolvedDirection;
     const currentPositionStyle =
       actionsPositionStyle ||
@@ -275,7 +315,8 @@
   }
 
   function toggleOpen(): void {
-    if (hidden) return;
+    // Served, the trigger's `popovertarget` does the toggling, and `toggle` reports it.
+    if (hidden || served) return;
     if (open) {
       close();
       return;
@@ -389,7 +430,8 @@
   }
 
   function bridgePortaledEvent(event: Event): void {
-    if (isRedispatchedPortaledEvent(event)) return;
+    // Served actions have not moved, so their events already bubble through the root.
+    if (served || isRedispatchedPortaledEvent(event)) return;
     redispatchPortaledEvent(event, rootElement);
   }
 
@@ -435,7 +477,7 @@
     const panel = actionsElement;
     const sourceUnavailable = hidden || sourceSubtreeUnavailable;
 
-    if (open && !sourceUnavailable) {
+    if (open && !sourceUnavailable && !served) {
       actionsScopeActive = true;
       return;
     }
@@ -538,14 +580,19 @@
     data-cinder-direction={resolvedDirection}
     data-cinder-position-ready={actionsPositionReady || undefined}
     data-cinder-closing={!open && actionsScopeActive ? '' : undefined}
-    style={actionsPositionStyle}
+    popover={served ? 'auto' : undefined}
+    data-cinder-served={served ? '' : undefined}
+    style={served ? `position-anchor: --${actionsId};` : actionsPositionStyle}
     aria-hidden={hidden ||
-    (!open && actionsScopeActive) ||
-    sourceSubtreeUnavailable ||
-    (open && !actionsPositionReady)
+    (!served &&
+      ((!open && actionsScopeActive) ||
+        sourceSubtreeUnavailable ||
+        (open && !actionsPositionReady)))
       ? 'true'
       : undefined}
-    inert={!open || hidden || sourceSubtreeUnavailable || !actionsPositionReady ? true : undefined}
+    inert={hidden || (!served && (!open || sourceSubtreeUnavailable || !actionsPositionReady))
+      ? true
+      : undefined}
     tabindex="-1"
     onclick={bridgePortaledEvent}
     onkeydown={handlePortaledActionsKeydown}
@@ -566,11 +613,16 @@
     {@render children?.()}
   </div>
 
-  <div bind:this={triggerWrapperElement} class="cinder-speed-dial__trigger">
+  <div
+    bind:this={triggerWrapperElement}
+    class="cinder-speed-dial__trigger"
+    style={served ? `anchor-name: --${actionsId};` : undefined}
+  >
     <FloatingAction
       aria-label={accessibleLabel}
-      aria-expanded={open ? 'true' : 'false'}
+      aria-expanded={scripted ? (open ? 'true' : 'false') : undefined}
       aria-controls={actionsId}
+      popovertarget={served && !hidden ? actionsId : undefined}
       disabled={hidden}
       tabindex={hidden ? -1 : undefined}
       onclick={toggleOpen}

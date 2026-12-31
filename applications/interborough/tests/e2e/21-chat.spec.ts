@@ -105,13 +105,11 @@ async function idleBarrierSession(
   return threadId;
 }
 
-/** The transcript's text, so the order of what it shows can be asserted. */
+/**
+ * The transcript's text, so the order of what it shows can be asserted. Take every position from
+ * one read: the header's lines go as a run ends, which moves everything below them (COR-3678).
+ */
 const transcript = (page: Page) => page.locator('[data-session]');
-
-async function indexIn(page: Page, text: string): Promise<number> {
-  const content = (await transcript(page).textContent()) ?? '';
-  return content.indexOf(text);
-}
 
 test.describe('a session', () => {
   test('answers a message and shows the header once', async ({ page, request }) => {
@@ -286,7 +284,7 @@ test.describe('a tool call', () => {
     expect(box?.height ?? 999).toBeLessThanOrEqual(48);
     // Choosing the row opens what the call was given and what it answered in the row, in place.
     await lookup.click();
-    await expect(lookup).toHaveAttribute('aria-expanded', 'true');
+    await expect(lookup.locator('xpath=..')).toHaveAttribute('open', '');
     const details = page.locator('.chat-tool-call-details:not([hidden])');
     await expect(details).toContainText('Input');
     await expect(details).toContainText('order-1001');
@@ -332,8 +330,10 @@ test.describe('a follow-up sent while the run is going', () => {
     await releaseBarrier(request);
 
     await expect(conversation(page).getByText(FOLLOW_UP_REPLY)).toBeVisible();
-    expect(await indexIn(page, FIRST_REPLY)).toBeLessThan(await indexIn(page, 'Also this'));
-    expect(await indexIn(page, 'Also this')).toBeLessThan(await indexIn(page, FOLLOW_UP_REPLY));
+    // The seeding turn said the same first reply, so the run's own is the last one.
+    const content = (await transcript(page).textContent()) ?? '';
+    expect(content.lastIndexOf(FIRST_REPLY)).toBeLessThan(content.indexOf('Also this'));
+    expect(content.indexOf('Also this')).toBeLessThan(content.indexOf(FOLLOW_UP_REPLY));
     await expect(conversation(page).getByText('Also this')).toHaveCount(1);
   });
 
@@ -356,7 +356,7 @@ test.describe('a follow-up sent while the run is going', () => {
     await expect(conversation(page).getByText(FIRST_REPLY)).toHaveCount(3);
     await expect(conversation(page).getByText('Also this')).toHaveCount(1);
     const content = (await transcript(page).textContent()) ?? '';
-    expect(await indexIn(page, 'Also this')).toBeLessThan(content.lastIndexOf(FIRST_REPLY));
+    expect(content.indexOf('Also this')).toBeLessThan(content.lastIndexOf(FIRST_REPLY));
   });
 
   test('is marked failed with a retry when this client stopped the run, and retrying sends it as a turn', async ({
@@ -379,6 +379,25 @@ test.describe('a follow-up sent while the run is going', () => {
     await releaseBarrier(request);
     await expect(conversation(page).getByText(FIRST_REPLY)).toHaveCount(2);
     await expect(conversation(page).getByText('Also this')).toHaveCount(1);
+  });
+
+  test('is removed by keyboard, leaving focus in the composer', async ({ page, request }) => {
+    const threadId = await idleBarrierSession(request, BARRIER, 'removed');
+    await page.goto(`/chats/${threadId}`);
+    await send(page, 'Start the work');
+    await expectWaiting(request, 1);
+    await sendFollowUp(page, 'Also this');
+    await page.getByRole('button', { name: /stop/i }).click();
+
+    await page.getByRole('button', { name: 'Not sent: details' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.getByRole('button', { name: 'Remove', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect(conversation(page).getByText('Also this')).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Message' })).toBeFocused();
   });
 });
 

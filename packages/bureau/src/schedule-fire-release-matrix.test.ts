@@ -278,7 +278,8 @@ describe('a fire with several approvals', () => {
       authorities: [fireId],
     });
 
-    expect(await expireReviews(bureau, Date.now())).toBe(1);
+    // The sweep ends it once the approval the session holds is past its time too.
+    expect(await expireReviews(bureau, approval.approvalBinding.expiresAt + 1)).toBe(1);
 
     await expectNothingRemains(bureau, fireId, options);
     expect(charges).toEqual([200]);

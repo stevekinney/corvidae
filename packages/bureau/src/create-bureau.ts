@@ -436,6 +436,12 @@ import {
 } from './bureau-seams/core';
 import { createEventHistoryReads, type EventHistoryPeers } from './bureau-seams/event-history';
 import { createTaskStart, type TaskStartPeers } from './bureau-seams/task-start';
+import {
+  createTaskContinuations,
+  type TaskContinuationPeers,
+} from './bureau-seams/a2a-continuations';
+import { createA2ACallerNames } from './a2a-caller-names';
+import { agentDisplayName } from './agent-display-name';
 import { createRunCreation, type RunCreationPeers } from './bureau-seams/run-creation';
 import { createShutdown, type ShutdownPeers } from './bureau-seams/shutdown';
 import { createDurableRecovery, type DurableRecoveryPeers } from './bureau-seams/durable-recovery';
@@ -508,6 +514,7 @@ import {
  */
 type BureauPeers = EventHistoryPeers &
   TaskStartPeers &
+  TaskContinuationPeers &
   RunCreationPeers &
   ShutdownPeers &
   DurableRecoveryPeers &
@@ -2458,6 +2465,63 @@ async function constructBureau<const D extends AgentDefinitions>(
     get removeSessionDeletionOwner() {
       return removeSessionDeletionOwner;
     },
+    get a2aTaskOf() {
+      return async (runId: string) => {
+        const record = await tasks.record(runId);
+        return record?.a2aTask;
+      };
+    },
+    get continueTask() {
+      return taskContinuations.continueTask;
+    },
+    get takeUpOwedTasks() {
+      return taskContinuations.takeUp;
+    },
+    get owesTaskRuns() {
+      return taskContinuations.owesRuns;
+    },
+    get releaseTaskContinuation() {
+      return taskContinuations.release;
+    },
+    get isA2ATaskOwed() {
+      return async (contextId: string, taskId: string) => {
+        const { continuation } = await taskContinuations.standingOf(contextId, taskId);
+        return continuation?.state === 'owed' || continuation?.state === 'starting';
+      };
+    },
+    get failA2ATask() {
+      return taskContinuations.fail;
+    },
+    get endA2ATaskOf() {
+      return taskContinuations.endTaskOf;
+    },
+    get closeRunApprovals() {
+      return closeRunApprovals;
+    },
+    get taskContinuationsIdle() {
+      return taskContinuations.idle;
+    },
+    get persistTaskApprovalExpiry() {
+      return persistTaskApprovalExpiry;
+    },
+    get startTask() {
+      return startTask;
+    },
+    get getDurableRun() {
+      return getDurableRun;
+    },
+    get cancelPreparedRun() {
+      return cancelPreparedRun;
+    },
+    get settleFromWorkflow() {
+      return settleFromWorkflow;
+    },
+    get noteUnrecordedEnd() {
+      return taskContinuations.noteUnrecordedEnd;
+    },
+    get whenRunRecorded() {
+      return whenRunRecorded;
+    },
     get prunePersistedInvalidApprovalReviewStateWithRetry() {
       return prunePersistedInvalidApprovalReviewStateWithRetry;
     },
@@ -2475,6 +2539,8 @@ async function constructBureau<const D extends AgentDefinitions>(
       // process on this storage may have changed who can, and nothing tells this one.
       return async (now?: number) => {
         const expired = await sweepExpiredReviews(now);
+        // Whatever put the start of a task's next run off may have passed since.
+        taskContinuations.lookAgain();
         await approvals?.closeUnanswerable();
         return expired;
       };
@@ -2653,10 +2719,15 @@ async function constructBureau<const D extends AgentDefinitions>(
     bindStartSignal,
     abortTask,
   } = createTaskStart<D>(core, peers);
+  const taskContinuations = createTaskContinuations<D>(core, peers);
+  const a2aCallerNames = createA2ACallerNames({
+    record: (runId) => core.tasks.record(runId),
+    trail: () => auditTrailInstance,
+  });
   const { createRunFromRequest, locateRunCreationReceipt, recoverExternalRun } =
     createRunCreation<D>(core, peers);
   const { shutdown, dispose } = createShutdown<D>(core, peers);
-  const { recoverDurableRuns } = createDurableRecovery<D>(core, peers);
+  const { recoverDurableRuns, settleFromWorkflow } = createDurableRecovery<D>(core, peers);
   const {
     createSchedule,
     createWorkflowSchedule,
@@ -2786,6 +2857,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     revokePendingApprovalsForRun,
     deleteRun,
     getDurableRun,
+    cancelPreparedRun,
     durableEngine,
     waitForDurableRun,
     cancelDurableRun,
@@ -2820,6 +2892,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     emitActionFrame,
   } = createReviewAnnouncements<D>(core, peers);
   const {
+    persistTaskApprovalExpiry,
     reviewAuditOutboxAttachment,
     prunePersistedPendingApprovalOverrides,
     retryRunDeletionPersistenceWrite,
@@ -4117,6 +4190,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         details: runOutcomeDetails,
         dispatch: (event) => emitter.dispatch(event),
       });
+      taskContinuations.lookAgain();
     },
     onCleanupAcknowledged: (taskId, cleanup) => {
       emitter.dispatch(new TaskCleanupAcknowledgedEvent(taskId, cleanup));
@@ -4235,6 +4309,17 @@ async function constructBureau<const D extends AgentDefinitions>(
     refusal: (message) => new BureauError(message, 'BAD_REQUEST'),
     source: emitter,
     tasks,
+    // `approvals` is assigned later in this function; a review is requested only once a run runs.
+    remoteApprovalOf: async (runId) => {
+      const notified = await approvals?.notifiedOf(runId);
+      if (notified === undefined) return undefined;
+      return { owner: notified.owner, callerName: await a2aCallerNames.nameOf(runId) };
+    },
+    agentDisplayName: (agentName) => {
+      const listing = agentCatalog.list().find((listed) => listed.id === agentName);
+      if (listing === undefined) return agentName;
+      return agentDisplayName(listing, agentCatalog.find(agentName, { includeDisabled: true }));
+    },
     onCreated: (notification) => {
       emitter.dispatch(new NotificationCreatedEvent(notification.id, notification.kind));
     },
@@ -5350,7 +5435,10 @@ async function constructBureau<const D extends AgentDefinitions>(
     runOf: approvalRunOf,
     closeRun: closeRunApprovals,
     isKeyRun,
-    taskOf: (runId) => tasks.record(runId),
+    isCanceled: async (runId) => {
+      const record = await tasks.record(runId);
+      return record?.settled?.status === 'canceled' || taskContinuations.isCanceled(runId);
+    },
     whenRequested: (listener) =>
       emitter.addEventListener('review.requested', (event) =>
         runtimeServices.deferred.track(listener(event), 'approval-close'),
@@ -5817,6 +5905,8 @@ async function constructBureau<const D extends AgentDefinitions>(
         return startedBy;
       },
       lapsedApprovalOf,
+      taskContinuations,
+      a2aCallerNames,
       reviewPolicy: options.reviewPolicy,
       // COR-3184: a review the execution engine holds carries no reviewed provenance of Weft's, so
       // it reads as an ordinary one, which the review policy alone governs.
@@ -6663,6 +6753,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         const runId = session.metadata['lastRunId'];
         const status = session.metadata['lastRunStatus'];
         const metadata = session.metadata;
+        taskContinuations.restore(session);
         // AB-359 (chatgpt-codex-connector review, PR #564, P1) — rehydrate
         // `runAttribution` for EVERY run this session ever dispatched with a
         // principal, not only the one `reattachRecoveredRun` happens to
@@ -6867,6 +6958,10 @@ async function constructBureau<const D extends AgentDefinitions>(
     // before this function returns costs a recovered run's first events. Shutdown waits for it.
     void trackCatalogAssetRelease(reconcileAssetClaims());
   }
+  // The A2A tasks a stopped process owed a run go on once recovery has said which of its runs still
+  // go. Looked at again as the lease is renewed: another process may have been starting one.
+  void durableRecoveryBarrier.then(() => taskContinuations.lookAgain());
+  stopForwarding.push(processLease.onRenewed(() => taskContinuations.lookAgain()));
 
   trackScheduledFireReviewState(bureau, scheduledFireReviewState);
   trackFireReviewSeeds(bureau, fireReviewSeeds);

@@ -1,7 +1,7 @@
 /**
  * Who answers the approvals of a run an API key began: a person who manages the workspace, for 24
- * hours. On a one-person host that is its owner; on a host with members, any administrator. Every
- * other run's approvals stay with the run's own owner.
+ * hours. On a one-person host that is its owner, who is notified; on a host with members, any
+ * administrator, and nobody is. Every other run's approvals stay with the run's own owner.
  *
  * A call an A2A caller's run waits on is canceled, with its task, once its agent stops being shared
  * or no A2A key works. {@link HostApprovals.watch} looks when either may have changed and at start;
@@ -32,6 +32,8 @@ type HostApprovalsDependencies = {
   /** The code-defined agents the host itself shares (`HostOptions.a2aAgents`). */
   readonly a2aAgents: readonly string[] | undefined;
   readonly hasUsableA2aKey: () => Promise<boolean>;
+  /** Whose notifications say that such a call waits; `undefined` on a host with members. */
+  readonly notifiedOwner: string | undefined;
   /** Told of a call that could not be canceled. Defaults to the console. */
   readonly warn: ((message: string) => void) | undefined;
 };
@@ -70,7 +72,7 @@ async function agentCalled(
 
 /** Composes the rules above over the host's directory, keys and settings. */
 export function createHostApprovals(dependencies: HostApprovalsDependencies): HostApprovals {
-  const { workspace, a2aAgents, hasUsableA2aKey } = dependencies;
+  const { workspace, a2aAgents, hasUsableA2aKey, notifiedOwner } = dependencies;
   const warn = dependencies.warn ?? ((message: string) => console.warn(message));
 
   async function mayAnswer(principal: Principal): Promise<boolean> {
@@ -118,7 +120,11 @@ export function createHostApprovals(dependencies: HostApprovalsDependencies): Ho
     ) {
       return 'closed';
     }
-    return { mayAnswer, lifetimeMilliseconds: KEY_RUN_APPROVAL_LIFETIME_MILLISECONDS };
+    return {
+      mayAnswer,
+      lifetimeMilliseconds: KEY_RUN_APPROVAL_LIFETIME_MILLISECONDS,
+      notifiedOwner,
+    };
   };
 
   async function closeAfter(earlier: Promise<void>): Promise<void> {

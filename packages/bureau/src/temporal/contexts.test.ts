@@ -174,6 +174,21 @@ it("keeps every concurrent Run's turns, in the order the Runs closed, as Weft co
   expect(conversation.id).toBe(rooted.id);
 });
 
+it('lists only the contexts a caller’s own test of their summaries takes', async () => {
+  const { contexts, committed } = await concurrentRuns();
+  const fork = await contexts.fork(contextId, {
+    owner: 'owner',
+    commandId: 'fork-listed',
+    throughMessageId: committed.get('a')!.ids.at(-1)!,
+  });
+  const idsOf = (listed: readonly { readonly id: string }[]) => listed.map(({ id }) => id);
+  const all = await contexts.list();
+  expect(idsOf(all).toSorted()).toEqual([contextId, fork.contextId].toSorted());
+  const taken = await contexts.list({ matches: ({ id }) => id === fork.contextId });
+  expect(idsOf(taken)).toEqual([fork.contextId]);
+  expect(await contexts.list({ matches: () => false })).toEqual([]);
+});
+
 it("forks through a concurrent Run's last reply with the context's merged conversation, as Weft cuts it", async () => {
   const { contexts, committed } = await concurrentRuns();
   const parent = await contexts.get(contextId);

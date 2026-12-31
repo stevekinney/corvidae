@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3685",
+  "branch": "steve/cor-3685-chat-tool-calls",
+  "checkedAt": "44ff3730c2",
+  "briefVersion": "b81249bfa236",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-chat-tool-calls.playwright.ts: red on main at c6aa3046ba (18 failed, 3 passed); in the suite of 886 passed at 1c665e997e."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Same spec, through-hydration cases and the early-against-late table in three engines, exit 0 at 1c665e997e: takeover moves nothing for a press still showing."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Same spec's arrival cases, exit 0 at 1c665e997e. A run's header going from two lines to one moves the rows below it about 21px, as main's header does."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Same spec, 'keeps a call that opens an inspector a button', exit 0 at 1c665e997e."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "chat.meta.json exemption removed; core unhydrated-contract 521 passed and examples contract 29 pass at dfd50a34c6."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Chat browser suite 886 passed at 1c665e997e; Interborough turn spec 18 passed at 19b73b07cb."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "components/chat/src/lib/components/chat/README.md 'Runs of tool calls'; components/core/CHANGELOG.md 0.45.0 Breaking entry."
+    }
+  ]
+}

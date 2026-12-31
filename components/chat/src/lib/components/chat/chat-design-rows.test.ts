@@ -239,7 +239,7 @@ describe('Main.dc.html M3: twenty identical calls collapse', () => {
     expect(textOf(rows[0]?.querySelector('.chat-tool-call-duration'))).toBe('20s');
 
     // Expanded, the row lists the twenty calls it stands for.
-    await fireEvent.click(rows[0]!.querySelector('button.chat-tool-call-row')!);
+    await fireEvent.click(rows[0]!.querySelector('summary.chat-tool-call-row')!);
     expect(timeline.querySelectorAll('.chat-tool-call-repeated-call')).toHaveLength(20);
   });
 });
@@ -607,9 +607,9 @@ describe('RunStates.dc.html R7: a failed step', () => {
     // The row opens on its failure, in view; its status is the header's "1 failed" and the danger
     // summary below, never a word the row's width could clip.
     expect(failedItem?.querySelector('.chat-tool-call-status')).toBeNull();
-    expect(
-      failedItem?.querySelector('button.chat-tool-call-row')?.getAttribute('aria-expanded'),
-    ).toBe('true');
+    expect(failedItem?.querySelector('summary.chat-tool-call-row')?.closest('details')?.open).toBe(
+      true,
+    );
     expect(textOf(failedItem?.querySelector('.chat-tool-call-failure-summary'))).toContain(
       'No reply from the source after 10s',
     );

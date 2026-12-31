@@ -147,7 +147,7 @@ const groupTime = (row: HTMLElement): string | undefined =>
  */
 const openToolCalls = async (container: HTMLElement): Promise<void> => {
   for (const toggle of container.querySelectorAll<HTMLElement>(
-    '.chat-tool-call-toggle[aria-expanded="false"]',
+    'details:not([open]) > .chat-tool-call-toggle',
   )) {
     await fireEvent.click(toggle);
   }

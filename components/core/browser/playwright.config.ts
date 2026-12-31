@@ -50,5 +50,17 @@ export default packageSuiteConfiguration({
       testMatch: '**/carousel-drag.playwright.ts',
       use: { ...devices['Desktop Safari'] },
     },
+    {
+      name: 'firefox-speed-dial',
+      testMatch: '**/unhydrated-speed-dial.playwright.ts',
+      grepInvert: /design review captures/u,
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit-speed-dial',
+      testMatch: '**/unhydrated-speed-dial.playwright.ts',
+      grepInvert: /design review captures/u,
+      use: { ...devices['Desktop Safari'] },
+    },
   ],
 });

@@ -254,7 +254,9 @@ export type ChatSessionControllerOptions = {
   sendRunInput?: ChatSessionRunInput;
   /**
    * Takes back a follow-up the host accepted and its run has not taken (the
-   * Remove on a queued row). Providing it, beside `sendRunInput`, makes the
+   * Remove on a queued row). It is also asked about a message that reads "Not
+   * sent" when the person removes it, a failed turn's own included, where
+   * `delivered` keeps the row. Providing it, beside `sendRunInput`, makes the
    * controller's adapter expose `ChatAdapter.removeRunInput`, and changes what
    * acceptance means: an accepted follow-up stays queued (pending) until the run
    * takes it, which the host reports with
@@ -263,6 +265,10 @@ export type ChatSessionControllerOptions = {
    * when the input will never be delivered, so its row leaves the transcript,
    * and `delivered` when the run already had it, so the row reads as sent.
    * Reject when the host could not say, and the row stays queued.
+   *
+   * Also asked when the person removes a follow-up that reads as not sent, since
+   * a send that failed may have arrived: on `delivered` the row stays, as sent;
+   * any other answer, or a rejection, removes it.
    */
   retractRunInput?: ChatSessionRetractRunInput;
   /**
@@ -333,9 +339,77 @@ export type ChatSessionController = {
    * The host's word that its run took these follow-ups (by row id) into the
    * conversation, as when its server announces the step that took them. Each
    * row reads as a sent message from then on, Remove no longer applies, and the
-   * run's end does not resend it. Ids the controller is not holding are ignored.
+   * run's end does not resend it. Unless an answer is already being drawn, the
+   * rows also move after everything drawn so far, ahead of the answer to them,
+   * so call this before the first frame of the step that took them. Ids the
+   * controller is not holding are ignored.
    */
   markFollowUpsDelivered: (messageIds: Iterable<string>) => void;
+  /**
+   * The host read its thread and found these rows, shown as not sent, in it:
+   * `threadIds` is the thread's own order. Each of them still marked not sent
+   * reads as sent and moves to where the thread holds it, and the run's end does
+   * not resend it. No other row changes and none is removed, so a read can be
+   * applied beside anything this session alone holds.
+   */
+  markFollowUpsStored: (messageIds: Iterable<string>, threadIds: readonly string[]) => void;
+  /**
+   * A request that starts a turn carries these messages and has had no answer. Each reads as the
+   * turn's own message does, and as not sent if the turn ends before `markTaken` names it.
+   */
+  markCarried: (messageIds: Iterable<string>) => void;
+  /**
+   * A request announced by `markCarried` is over, and did not take these: it was refused, lost or
+   * given up. Call it once for each request that `markTaken` did not answer. Until then a message
+   * it carries reads as sent, whether or not the person stopped its turn.
+   */
+  markCarryEnded: (messageIds: Iterable<string>) => void;
+  /** The host's thread holds these: they read as sent from now on, and are not sent again. */
+  markTaken: (messageIds: Iterable<string>) => void;
+  /**
+   * The thread was read and no run is going that would take these: each follow-up among them that
+   * was still on its way reads as not sent.
+   */
+  abandonWaiting: (messageIds: Iterable<string>) => void;
+  /**
+   * Whether the person removed this message and the thread has not been seen to hold it. A host
+   * that reads the thread names such a message in `markTaken` when the thread has it after all.
+   */
+  isRemoved: (messageId: string) => boolean;
+  /** Whether a request still carries this message, so it reads as sent with no word it is. */
+  isCarried: (messageId: string) => boolean;
+  /**
+   * `conversation` with each row's delivery status saying what the session knows of the message.
+   * A host that writes the conversation itself passes it through here.
+   */
+  settleDelivery: (conversation: ConversationHistory) => ConversationHistory;
+  /**
+   * Appends the row of a message the host is not ready to send, shown as being
+   * sent, and returns its identifier. Nothing is sent until `sendHeld`. The
+   * person may remove it meanwhile.
+   */
+  holdMessage: (message: MessageInput, attachments: ChatAttachment[]) => string | undefined;
+  /**
+   * Sends a held row as a turn of its own, or, if a turn of the person's is
+   * running by now, as input to it. Does nothing for a row no longer held.
+   * Rejects, leaving the row held, while a turn that cannot take it is working
+   * (a hidden turn, or any turn without `sendRunInput`) and while a tool
+   * approval waits.
+   */
+  sendHeld: (messageId: string) => Promise<void>;
+  /** Whether a row is still held: not removed, sent, or marked not sent. */
+  isHeld: (messageId: string) => boolean;
+  /** Marks a held row not sent, with Retry and Remove. */
+  failHeld: (messageId: string) => void;
+  /** Takes a held row out, for a message that goes out as something else, such as an answer. */
+  releaseHeld: (messageId: string) => void;
+  /**
+   * Marks the row of a turn that was stopped before the host heard of it as not
+   * sent, with Retry and Remove.
+   */
+  markUnsent: (messageId: string) => void;
+  /** The host took a row marked by `markUnsent` after all: it reads as sent, where it is. */
+  markSent: (messageId: string) => void;
   /**
    * Retires every outstanding token and aborts work in flight.
    *
