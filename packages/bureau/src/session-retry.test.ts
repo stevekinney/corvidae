@@ -14,7 +14,7 @@ import {
 import { createTool } from 'armorer';
 import { Conversation, createConversationHistory } from 'conversationalist';
 import { afterEach, describe, expect, it } from 'bun:test';
-import { MemoryStorage, type Storage } from '@lostgradient/storage';
+import { encodeStorageKeyComponent, MemoryStorage, type Storage } from '@lostgradient/storage';
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import { quietFor } from '@lostgradient/testing/wait-until';
 import { z } from 'zod';
@@ -379,6 +379,66 @@ describe('the lease on the thread', () => {
 
     await untilEnded(bureau, run.contextId, result.runId);
     expect(asked).toHaveLength(2);
+  });
+
+  it('that was lost before the start starts nothing, and the retry waits for it again', async () => {
+    const { bureau, run, lease, asked } = await heldThread();
+    await lease.release();
+    const kv = bureau.internals.kv!;
+    const key = `ag-ui-lease:v1:thread:${encodeStorageKeyComponent(run.contextId)}`;
+    const rival = JSON.stringify({ claimant: 'rival', expiresAt: Number.MAX_SAFE_INTEGER });
+    const waiting = Promise.withResolvers<void>();
+    const sessions = bureau.internals.sessionStore!;
+    const load = sessions.load.bind(sessions);
+    let taken = false;
+    // Another claimant takes the lease over once the retry holds it and has begun to judge the turn.
+    Object.defineProperty(sessions, 'load', {
+      configurable: true,
+      value: async (id: string) => {
+        const held = await kv.get(key);
+        if (held === rival) waiting.resolve();
+        else if (held !== null && !taken) {
+          taken = true;
+          await kv.conditionalBatch(
+            [{ key, expectedValue: held }],
+            [{ type: 'set', key, value: rival }],
+          );
+        }
+        return load(id);
+      },
+    });
+
+    const pending = retry(bureau, run.contextId, run.id);
+    await waiting.promise;
+    expect(await runsOf(bureau, run.contextId)).toEqual([run.id]);
+    expect(asked).toHaveLength(1);
+
+    await kv.conditionalBatch([{ key, expectedValue: rival }], [{ type: 'delete', key }]);
+    const result = await pending;
+    const after = await untilEnded(bureau, run.contextId, result.runId);
+    expect(await runsOf(bureau, run.contextId)).toEqual([result.runId, run.id]);
+    expect(personsRows(after)).toHaveLength(1);
+    expect(asked).toHaveLength(2);
+  });
+
+  it('is not needed to answer for a turn that already went on', async () => {
+    const { bureau, run, lease, asked } = await heldThread();
+    await lease.release();
+    const { runId } = await retry(bureau, run.contextId, run.id);
+    await untilEnded(bureau, run.contextId, runId);
+    const held = await createAgUiLeases({
+      kv: bureau.internals.kv!,
+      runtime: createDefaultRuntimeServices(),
+    }).acquire('thread', run.contextId);
+    expect(held === undefined).toBe(false);
+
+    // Neither answer waits: the lease is not given up until both have come.
+    expect((await retry(bureau, run.contextId, run.id)).runId).toBe(runId);
+    expect(await retry(bureau, run.contextId, run.id, 'other').catch(reasonOf)).toBe(
+      'not-latest-turn',
+    );
+    expect(asked).toHaveLength(2);
+    await held?.release();
   });
 
   it('is given up after the retry has started its run', async () => {

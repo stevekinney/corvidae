@@ -6,7 +6,7 @@
  */
 import type { Mailbox } from '@lostgradient/weft';
 import type { AgentDefinitions } from '../agent-catalog';
-import { isExternalSession } from '../external-runner-agent';
+import { externalRunnerOf, isExternalSession } from '../external-runner-agent';
 import type { BureauCore } from './core';
 import type { CreateRunRequest } from '../bureau-types/runs';
 import type { CreatedRunSummary } from '../command-ledger';
@@ -144,7 +144,7 @@ export function createSessionResume<D extends AgentDefinitions>(
           runtimeServices.clock.nowISO(),
         );
       }
-      const session = await loadResumable(sessions, sessionId);
+      const session = await loadResumable(sessions, sessionId, runId);
       const answered = await answeredAlready(sessions, session, runId, owner, commandId);
       if (answered !== undefined) return answered;
       const lease = await leases?.acquire('thread', sessionId);
@@ -183,12 +183,28 @@ export function createSessionResume<D extends AgentDefinitions>(
     if (record?.settled !== undefined) await peers.whenRunRecorded(runId).catch(() => undefined);
   }
 
-  /** {@link loadVisible}, refusing a chat whose agent Bureau does not run itself. */
-  async function loadResumable(sessions: SessionStore, sessionId: string): Promise<AgentSession> {
+  /**
+   * {@link loadVisible}, refusing a chat whose agent Bureau does not run itself: the one that ran
+   * its last turn, or the one the chat's name stands for now.
+   */
+  async function loadResumable(
+    sessions: SessionStore,
+    sessionId: string,
+    runId: string,
+  ): Promise<AgentSession> {
     const session = await loadVisible(sessions, sessionId);
     // COR-3134 — a stopped turn of an external agent cannot go on: its runner resumes from the
-    // state it saved, on the next turn, and never from a transcript Bureau replays.
-    if (await isExternalSession(core, session)) {
+    // state it saved, on the next turn, and never from a transcript Bureau replays. An agent that
+    // became external since is given no turn either: the continuation has no message for its runner.
+    if (
+      (await isExternalSession(core, session)) ||
+      externalRunnerOf(core.agentCatalog.find(session.agentName)) !== undefined
+    ) {
+      // COR-3702 — after the refusal below a caller may send the message again. One that names an
+      // earlier run has not seen the turn that did, so it is told that first.
+      if (session.metadata['lastRunId'] !== runId) {
+        return refuse('not-latest-turn', 'A later run is the last of this context.');
+      }
       throw new BureauError(
         `Session "${sessionId}" runs an agent outside Bureau, and its turn cannot be resumed.`,
         'UNSUPPORTED_CAPABILITY',
@@ -237,7 +253,7 @@ export function createSessionResume<D extends AgentDefinitions>(
     startedBy: ResumeTurnRequest['startedBy'],
     lease: AgUiLease | undefined,
   ): Promise<ResumeTurnResult | 'lease-lost'> {
-    let session = await loadResumable(sessions, sessionId);
+    let session = await loadResumable(sessions, sessionId, runId);
     if (await retireOrphanedContinuation(sessions, session, runId, owner, commandId)) {
       session = await loadVisible(sessions, sessionId);
     }

@@ -16,7 +16,7 @@ import {
   readDurableRunResult,
 } from '@lostgradient/operative';
 import type { BureauCore } from './core';
-import { BureauError, toBadRequest } from '../bureau-errors';
+import { BureauError, MissingAgentError, toBadRequest } from '../bureau-errors';
 import type { ContextDeletionReport } from '../bureau-types/contexts';
 import type { CreateRunRequest, RunDetail, RunSummary } from '../bureau-types/runs';
 import type {
@@ -165,11 +165,11 @@ export function createTaskStart<D extends AgentDefinitions>(
     const unavailable = core.agentCatalog
       .list()
       .find((listing) => listing.id === agentName)?.unavailable;
-    return new BureauError(
+    return new MissingAgentError(
       unavailable === undefined
         ? `Unknown agent "${agentName}"`
         : `Agent "${agentName}" is unavailable: ${unavailable.message}.`,
-      'NOT_FOUND',
+      agentName,
     );
   }
 

@@ -54,6 +54,17 @@ export class BureauError extends Error {
   }
 }
 
+/** A run was asked of an agent the catalog does not have, or that cannot run now: a `NOT_FOUND`. */
+export class MissingAgentError extends BureauError {
+  /** The name of the agent that was asked for. */
+  readonly agentName: string;
+
+  constructor(message: string, agentName: string) {
+    super(message, 'NOT_FOUND');
+    this.agentName = agentName;
+  }
+}
+
 /**
  * `resolveReview` resolved a tool approval, and the tool ran or was refused, but
  * the outcome could not be written into the session's conversation. The review is
