@@ -4,10 +4,30 @@ import type { Nodes } from 'hast';
 import { fromHtmlIsomorphic as fromHtml } from 'hast-util-from-html-isomorphic';
 import { visit } from 'unist-util-visit';
 import { renderMarkdownAsync } from './render-async.js';
+import { getBaseProcessor, parseMarkdown } from './render-parser.js';
 import type { MarkdownWorkerApi } from './render-worker.ts';
 import { renderMarkdown, renderMarkdownWithMath } from './render.js';
 
-const keep = { keepRawHtmlText: true };
+const keep = { rawHtml: 'words' } as const;
+const shownAsSource = { rawHtml: 'source' } as const;
+
+/** Everything a browser would build from `html` except paragraphs, with every attribute value. */
+function built(html: string): string[] {
+  const found: string[] = [];
+  visit(fromHtml(html, { fragment: true }), 'element', (node) => {
+    if (node.tagName !== 'p') found.push(`${node.tagName} ${JSON.stringify(node.properties)}`);
+  });
+  return found;
+}
+
+/** The text of `html` with its whitespace as it is. */
+function exactText(html: string): string {
+  let text = '';
+  visit(fromHtml(html, { fragment: true }), 'text', (node) => {
+    text += node.value;
+  });
+  return text;
+}
 
 /** The elements and attributes a browser would build from `html`. */
 function markup(html: string): { elements: string[]; attributes: string[] } {
@@ -94,16 +114,16 @@ const HOSTILE: readonly string[] = [
   '<!--><img src=x onerror=alert(1)>-->',
 ];
 
-describe('keepRawHtmlText', () => {
+describe("rawHtml: 'words'", () => {
   for (const [name, source, shown] of CASES) {
     it(`shows the words of ${name}`, () => {
       expect(words(renderMarkdown(source, keep).html)).toBe(shown);
     });
   }
 
-  it('is off by default', () => {
+  it('is not the default, which drops raw HTML', () => {
     for (const [, source] of CASES) {
-      expect(renderMarkdown(source)).toEqual(renderMarkdown(source, { keepRawHtmlText: false }));
+      expect(renderMarkdown(source)).toEqual(renderMarkdown(source, { rawHtml: 'drop' }));
     }
     expect(renderMarkdown('<div>Buy milk</div>').html).toBe('');
     expect(renderMarkdown('a<br>b').html).toBe('<p>ab</p>');
@@ -179,6 +199,138 @@ describe('keepRawHtmlText', () => {
       // The worker parses inside the nesting limit too (COR-3575).
       const nested = await renderer.renderMarkdown(`${'> '.repeat(64)}word`);
       expect(nested.html.split('<blockquote>')).toHaveLength(33);
+    } finally {
+      worker.terminate();
+    }
+  });
+});
+
+// Each source, and the exact HTML it renders to when raw HTML is shown as typed.
+const AS_TYPED: readonly (readonly [name: string, source: string, html: string])[] = [
+  ['a block', '<div>Buy milk</div>', '<p class="cinder-raw-html">&lt;div>Buy milk&lt;/div></p>'],
+  ['inline tags', 'a <b>bold</b> c', '<p>a &lt;b>bold&lt;/b> c</p>'],
+  ['Markdown between inline tags', '<b>**x**</b>', '<p>&lt;b><strong>x</strong>&lt;/b></p>'],
+  ['a comment', '<!-- hidden -->', '<p class="cinder-raw-html">&lt;!-- hidden --></p>'],
+  [
+    'a script',
+    '<script>alert(1)</script>',
+    '<p class="cinder-raw-html">&lt;script>alert(1)&lt;/script></p>',
+  ],
+  [
+    'a style',
+    '<style>p { color: red }</style>',
+    '<p class="cinder-raw-html">&lt;style>p { color: red }&lt;/style></p>',
+  ],
+  ['a doctype', '<!DOCTYPE html>', '<p class="cinder-raw-html">&lt;!DOCTYPE html></p>'],
+  ['CDATA', '<![CDATA[ x ]]>', '<p class="cinder-raw-html">&lt;![CDATA[ x ]]></p>'],
+  ['an instruction', '<?php y ?>', '<p class="cinder-raw-html">&lt;?php y ?></p>'],
+  [
+    'attributes and references',
+    '<div title="a>b" onclick="alert(1)">&amp; &lt;</div>',
+    '<p class="cinder-raw-html">&lt;div title="a>b" onclick="alert(1)">&amp;amp; &amp;lt;&lt;/div></p>',
+  ],
+  [
+    'spaces and tabs at both ends of lines',
+    '<div>  \n    four  \n\ttab\t\n</div>',
+    '<p class="cinder-raw-html">&lt;div>  \n    four  \n\ttab\t\n&lt;/div></p>',
+  ],
+  [
+    'Windows line endings',
+    '<div>\r\n  a\r\n</div>',
+    '<p class="cinder-raw-html">&lt;div>\n  a\n&lt;/div></p>',
+  ],
+  // A paragraph's continuation lines lose their indent before any node is made.
+  ['a tag split across lines', 'a <b\n  class="c">d', '<p>a &lt;b\nclass="c">d</p>'],
+  [
+    'a block in a quote',
+    '> <div>\n>   a\n> </div>',
+    '<blockquote>\n<p class="cinder-raw-html">&lt;div>\n  a\n&lt;/div></p>\n</blockquote>',
+  ],
+  [
+    'a block in a list',
+    '- <div>\n    a\n  </div>',
+    '<ul>\n<li>&lt;div>\n  a\n&lt;/div></li>\n</ul>',
+  ],
+  [
+    'a dollar sign in a block',
+    '<div>\\$5</div>',
+    '<p class="cinder-raw-html">&lt;div>\\$5&lt;/div></p>',
+  ],
+];
+
+describe("rawHtml: 'source'", () => {
+  for (const [name, source, html] of AS_TYPED) {
+    it(`shows ${name} as typed`, () => {
+      expect(renderMarkdown(source, shownAsSource).html).toBe(html);
+    });
+  }
+
+  it('shows every piece of raw HTML in every fixture', () => {
+    for (const source of [...CASES.map(([, written]) => written), ...HOSTILE]) {
+      const shown = exactText(renderMarkdown(source, shownAsSource).html);
+      const pieces: string[] = [];
+      visit(parseMarkdown(getBaseProcessor(), source), 'html', (node) => {
+        pieces.push(node.value);
+      });
+      for (const piece of pieces) expect(shown).toContain(piece);
+    }
+  });
+
+  it('builds nothing from raw HTML', () => {
+    for (const source of [...CASES.map(([, written]) => written), ...HOSTILE]) {
+      const { html } = renderMarkdown(source, shownAsSource);
+      expect({ source, built: built(html) }).toEqual({
+        source,
+        built: built(renderMarkdown(source).html),
+      });
+    }
+  });
+
+  it('reports no unsafe content for raw HTML alone', () => {
+    for (const source of HOSTILE) {
+      expect(renderMarkdown(source, shownAsSource).hadUnsafeContent).toBe(false);
+    }
+    const unsafe = '<div>a</div>\n\n[x](javascript:alert(1))';
+    expect(renderMarkdown(unsafe, shownAsSource).hadUnsafeContent).toBe(true);
+  });
+
+  it('shows the same text with math and in the async renderer', async () => {
+    const sources = [
+      ...AS_TYPED.map(([, source]) => source),
+      ...HOSTILE,
+      '<div>Lunch cost $5</div>',
+      '> <div>\n> $5 or \\$6\n> or $7</div>',
+      'Costs <b title="$1">\\$5</b> <!-- $2 -->',
+    ];
+    for (const source of sources) {
+      const plain = renderMarkdown(source, shownAsSource).html;
+      for (const render of [renderMarkdownWithMath, renderMarkdownAsync]) {
+        const { html } = await render(`$x$\n\n${source}`, shownAsSource);
+        // Everything but the added formula.
+        expect({ source, shown: html.slice(html.indexOf('</p>') + 5) }).toEqual({
+          source,
+          shown: plain,
+        });
+      }
+    }
+  });
+
+  it('works with suppressRemoteImages', () => {
+    const source =
+      '<img src="https://remote.example/a.png">\n\n![alt](https://remote.example/b.png)';
+    const { html } = renderMarkdown(source, { ...shownAsSource, suppressRemoteImages: true });
+
+    // The one attribute is the renderer's own class.
+    expect(markup(html)).toEqual({ elements: ['p', 'p'], attributes: ['className'] });
+    expect(exactText(html)).toBe('<img src="https://remote.example/a.png">\nalt');
+  });
+
+  it('keeps the source across the worker boundary', async () => {
+    const worker = new Worker(new URL('./render-worker.ts', import.meta.url), { type: 'module' });
+    try {
+      const renderer = wrap<MarkdownWorkerApi>(worker);
+      const { html } = await renderer.renderMarkdown('<div>Buy milk</div>', shownAsSource);
+      expect(html).toBe('<p class="cinder-raw-html">&lt;div>Buy milk&lt;/div></p>');
     } finally {
       worker.terminate();
     }

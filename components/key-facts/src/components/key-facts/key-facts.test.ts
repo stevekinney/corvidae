@@ -51,6 +51,34 @@ describe('KeyFacts', () => {
     expect(container.querySelector('.cinder-sr-only')).toBeNull();
   });
 
+  test('a drawn label and its value read as two words', () => {
+    const { container } = render(KeyFacts, {
+      labelsVisible: true,
+      items: [{ value: 'LoDo', label: 'Neighborhood' }],
+    });
+    expect(container.querySelector('li')?.textContent?.trim()).toBe('Neighborhood LoDo');
+  });
+
+  test('sets a marked value in the monospace font, linked or not, and leaves its label', () => {
+    const { container } = render(KeyFacts, {
+      labelsVisible: true,
+      items: [
+        { value: '/checkout', label: 'Route', monospace: true },
+        { value: '8f4708a', label: 'Commit', href: '/commits/8f4708a', monospace: true },
+        { value: 'LoDo', label: 'Neighborhood' },
+      ],
+    });
+    const marked = [...container.querySelectorAll('.cinder-key-facts__monospace')];
+    expect(marked.map((element) => [element.tagName, element.textContent])).toEqual([
+      ['SPAN', '/checkout'],
+      ['A', '8f4708a'],
+    ]);
+    const css = readFileSync(new URL('./key-facts.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\.cinder-key-facts__monospace \{[^}]*font-family: var\(--cinder-font-mono\)/,
+    );
+  });
+
   test('a linked fact keeps its underline in a row of muted text', () => {
     const { container } = render(KeyFacts, {
       items: [{ value: 'LoDo', href: '/lodo', label: 'Neighborhood' }],

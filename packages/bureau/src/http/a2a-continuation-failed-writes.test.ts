@@ -154,6 +154,62 @@ describe('a run that launched before the store refused to record its start', () 
     expect(statesOf(read).filter((state) => state !== WORKING)).toEqual([COMPLETED]);
   });
 
+  /** A task whose next run has failed, with the store still refusing to say that it started. */
+  async function failedUndecided() {
+    const store = stoppingStore();
+    const reports = chargesThenReports([]);
+    let turns = 0;
+    const served = await openServed({
+      storage: store.storage,
+      generate: async (context) => {
+        turns += 1;
+        if (turns === 2) throw new Error('The model is gone.');
+        return reports(context);
+      },
+    });
+    const { id, contextId, review } = await heldTask(served);
+    const read = await served.follow('SubscribeToTask', { id });
+    store.refuse(recordsTheStart, Number.POSITIVE_INFINITY);
+    await settle(served, review, 'approved');
+    await waitUntil(
+      async () => {
+        const going = await goingIn(served, contextId);
+        return turns === 2 && going.length === 0;
+      },
+      { message: 'the next run to fail' },
+    );
+    // Its end is not the task's until it is known to have begun. Whoever subscribes now reads the
+    // run's history at once, and its failure is in it.
+    const late = await served.follow('SubscribeToTask', { id });
+    await quietFor(50);
+    expect(await stateOf(served, id)).toBe(WORKING);
+    for (const stream of [read, late]) expect(statesOf(stream)).not.toContain(FAILED);
+    return { store, served, id, contextId, read, turns: () => turns };
+  }
+
+  it('fails the task once when it fails before its start is recorded', async () => {
+    const { store, served, id, contextId, read, turns } = await failedUndecided();
+
+    store.refuse(() => false);
+    await served.bureau.maintain();
+    await taskIn(served, id, FAILED);
+    await waitUntil(() => statesOf(read).includes(FAILED), { message: 'the end to be read' });
+    expect(statesOf(read).filter((state) => state !== WORKING)).toEqual([FAILED]);
+    expect(await runsOf(served, contextId)).toHaveLength(2);
+    expect(turns()).toBe(2);
+    expect(served.world.charges).toHaveLength(1);
+  });
+
+  it('is canceled by its caller when it fails before its start is recorded', async () => {
+    const { store, served, id, turns } = await failedUndecided();
+    const canceled = await served.rpc('CancelTask', { id });
+    expect(canceled.result.status.state).toBe(CANCELED);
+    store.refuse(() => false);
+    await served.bureau.maintain();
+    expect(await stateOf(served, id)).toBe(CANCELED);
+    expect(turns()).toBe(2);
+  });
+
   it('is stopped when the caller cancels the task meanwhile', async () => {
     const store = stoppingStore();
     const turn = gate();

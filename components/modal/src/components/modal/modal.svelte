@@ -302,6 +302,61 @@
     if (!dismissOnEscape) return;
     dismiss();
   }
+
+  // The browser closes a dialog on a repeated Escape whatever `cancel` does. Cancelling the key
+  // here, after everything inside has had it, asks the browser to close nothing. Cancelling also
+  // takes what the browser would do with the key, so it is left alone where that is something
+  // else: closing a menu, a second dialog or a select's list, or clearing a search input.
+  /**
+   * Set once a search input kept its words after the key was left to it, as in WebKit, and never
+   * unset: the browser counts the keys left to it, and in time closes the dialog.
+   */
+  let searchesKeepWords = false;
+  /** The search input the last Escape was left to, until the browser's answer is read. */
+  let offeredSearch: HTMLInputElement | null = null;
+
+  /**
+   * Called for any event after the key that isn't the browser's report of emptying the input.
+   * Chromium and Firefox report it before any other, so without it the browser cleared nothing,
+   * whatever the input holds now: the page may have emptied it. A timer would not do, since
+   * Chromium runs one after keys typed in the next 30ms.
+   */
+  function readSearchAnswer(): void {
+    if (offeredSearch) searchesKeepWords = true;
+    offeredSearch = null;
+  }
+
+  function handleInput() {
+    if (offeredSearch?.value === '') offeredSearch = null;
+    else readSearchAnswer();
+  }
+
+  function browserUsesEscape(target: EventTarget | null): boolean {
+    const layers = dialogElement?.querySelectorAll(
+      'dialog[open], [popover]:not([popover="manual"])',
+    );
+    if ([...(layers ?? [])].some((layer) => layer.matches('dialog, :popover-open'))) return true;
+    if (!(target instanceof Element)) return false;
+    if (target instanceof HTMLInputElement) {
+      if (searchesKeepWords || target.type !== 'search' || target.value === '') return false;
+      if (target.readOnly) return false;
+      offeredSearch = target;
+      return true;
+    }
+    const select = target.closest('select');
+    // An open customizable select's list sends its keys here. `:open` alone doesn't say a browser
+    // has one (Firefox draws its own list), and a browser without `:open` can't be asked.
+    return select !== null && CSS.supports('selector(:open)') && select.matches(':open');
+  }
+
+  function handleKeydown(event: KeyboardEvent) {
+    // A held key repeats with no release between.
+    readSearchAnswer();
+    if (dismissOnEscape || event.key !== 'Escape' || event.isComposing) return;
+    // A key something inside has canceled asks the browser for nothing.
+    if (event.defaultPrevented) return;
+    if (!browserUsesEscape(event.target)) event.preventDefault();
+  }
 </script>
 
 {#if mounted}
@@ -337,6 +392,9 @@
     {@attach (element) => dialogState.trackBackdropPress(element)}
     onclick={handleBackdropClick}
     oncancel={handleNativeCancel}
+    onkeydown={handleKeydown}
+    onkeyup={readSearchAnswer}
+    oninput={handleInput}
   >
     {#if dialogState.renderPanel}
       <!--
