@@ -15,9 +15,10 @@
    * Bureau has no way to bring a forgotten memory back, so nothing is sent while the toast shows:
    * the forget is sent when the toast closes (`onClose`), however it closes (the page left, a newer
    * toast pushing it out, a second forget taking its place), and Undo sends nothing and puts the
-   * memory back. A forget that was sent reports what the deletion came to in the words for its
-   * state (`MEMORY_COPY.forget.outcome`); once the page is gone, a forget that did not complete
-   * says so in a toast instead. Correcting is the details panel's own form (`memory-detail.svelte`),
+   * memory back. Every forget is sent as a request that outlives the page (`outlivingFetch`), so
+   * leaving before the answer does not cut it off. A forget that was sent reports what the deletion
+   * came to in the words for its state (`MEMORY_COPY.forget.outcome`); once the page is gone, a
+   * forget that did not complete says so in a toast instead. Correcting is the details panel's own form (`memory-detail.svelte`),
    * and sharing, holding, quarantining and exporting are `memory-governance.svelte`. Each change
    * names the memory it is for when it is asked, so a second request never changes what the first
    * one reports.
@@ -35,6 +36,7 @@
     type Memory,
     type MemoryFault,
   } from '~/src/lib/memory-client.ts';
+  import { outlivingFetch } from '~/src/lib/outliving-fetch.ts';
   import { memoryListingsFilter, queryKeys } from '~/src/lib/query.ts';
   import { excerpt, labelFor, refusalWords } from './memory-presentation.ts';
 
@@ -108,9 +110,21 @@
     );
   }
 
+  /** Sends one forget so that it arrives even when the page is left before its answer. */
+  function sendForget(owner: string, id: string): ReturnType<typeof forgetMemory> {
+    return forgetMemory(owner, id, { fetch: outlivingFetch });
+  }
+
+  /** Once the page is gone, only a forget that did not complete says so, in a toast. */
+  function sayOnceGone(deletion: ForgetResult['deletion'] | 'refused'): void {
+    if (!destroyed || !toasts || deletion === 'completed') return;
+    if (deletion === 'refused') showToast(MEMORY_COPY.forget.failed, { variant: 'danger' });
+    else showToast(MEMORY_COPY.forget.outcome[deletion].title, { variant: 'warning' });
+  }
+
   const forget = createMutation(() => ({
     mutationFn: (target: { readonly agentId: string; readonly id: string }) =>
-      forgetMemory(target.agentId, target.id),
+      sendForget(target.agentId, target.id),
     onMutate: () => {
       failure = undefined;
       outcome = undefined;
@@ -118,10 +132,12 @@
     onSuccess: (result, target) => {
       outcome = { id: target.id, result };
       settled(target.agentId, target.id, result);
+      sayOnceGone(result.deletion);
     },
     onError: (error, target) => {
       hidden.delete(target.id);
       failure = memoryFaultOf(error);
+      sayOnceGone('refused');
     },
   }));
 
@@ -144,18 +160,16 @@
     void sendAfterLeaving(entry);
   }
 
-  /** The forget the page held back, sent once it is gone: only one that did not complete says so. */
+  /** The forget the page held back, sent once it is gone. */
   async function sendAfterLeaving(entry: Waiting): Promise<void> {
     try {
-      const result = await forgetMemory(entry.agentId, entry.id);
+      const result = await sendForget(entry.agentId, entry.id);
       settled(entry.agentId, entry.id, result);
-      if (result.deletion !== 'completed' && toasts) {
-        showToast(MEMORY_COPY.forget.outcome[result.deletion].title, { variant: 'warning' });
-      }
+      sayOnceGone(result.deletion);
     } catch {
       // The memory is still there, so it goes back in the list and the count.
       hidden.delete(entry.id);
-      if (toasts) showToast(MEMORY_COPY.forget.failed, { variant: 'danger' });
+      sayOnceGone('refused');
     }
   }
 
@@ -199,14 +213,12 @@
   }
 
   /**
-   * The forget sent as the page goes, kept alive past the page's end. A page restored from the back
-   * and forward cache still holds the list, so a forget that did not complete puts its memory back.
+   * The forget sent as the page goes. A page restored from the back and forward cache still holds
+   * the list, so a forget that did not complete puts its memory back.
    */
   async function sendAsPageGoes(entry: Waiting): Promise<void> {
     try {
-      const result = await forgetMemory(entry.agentId, entry.id, {
-        fetch: (input, init) => fetch(input, { ...init, keepalive: true }),
-      });
+      const result = await sendForget(entry.agentId, entry.id);
       if (result.deletion !== 'completed') hidden.delete(entry.id);
     } catch {
       hidden.delete(entry.id);

@@ -139,7 +139,20 @@ export function armWriteGuard(
 ): () => void {
   const previousFetch = target.fetch;
   const previousRefusing = refusing;
-  const unreachable = (): boolean => untrack(isUnreachable);
+  // A navigation cuts the reads in flight, which looks like a server that stopped answering, just
+  // as the page sends what it held back from `pagehide`. A page that is going refuses nothing; one
+  // the back and forward cache shows again refuses as before. Captured, so this hears the event
+  // before the page's own listeners send anything.
+  let leaving = false;
+  const pageHidden = (): void => {
+    leaving = true;
+  };
+  const pageShown = (): void => {
+    leaving = false;
+  };
+  window.addEventListener('pagehide', pageHidden, true);
+  window.addEventListener('pageshow', pageShown, true);
+  const unreachable = (): boolean => !leaving && untrack(isUnreachable);
   const own = new Set(ownOrigins);
   const guarded = Object.assign(
     (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -195,6 +208,8 @@ export function armWriteGuard(
   target.fetch = guarded;
   refusing = unreachable;
   return () => {
+    window.removeEventListener('pagehide', pageHidden, true);
+    window.removeEventListener('pageshow', pageShown, true);
     if (target.fetch === guarded) target.fetch = previousFetch;
     refusing = previousRefusing;
   };
