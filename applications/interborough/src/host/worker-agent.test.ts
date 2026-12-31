@@ -525,11 +525,20 @@ describe('an agent on somebody else’s Worker (AC8)', () => {
       const own = await pair();
       const { installationId } = own;
       for (const id of [plainId, holderId]) await accepted(world.create('admin', id, onHost()));
-      for (const agent of [filed, control]) {
+      const agents = [filed, control];
+      for (const agent of agents) {
         await world.put(agent, `---\nname: Agent\nmodel: openai/${MODEL}\n---\nAnswer.\n`);
         await world.put(`parent-${agent}`, parentOf(agent));
-        const contextId = fresh('chat');
-        const text = await world.chat(actor, agent, contextId);
+      }
+      // Both chats must have a reply from the host before either agent moves to a Worker.
+      const replies = await Promise.all(
+        agents.map(async (agent) => {
+          const contextId = fresh('chat');
+          const text = await world.chat(actor, agent, contextId);
+          return { agent, contextId, text };
+        }),
+      );
+      for (const { agent, contextId, text } of replies) {
         expect(text).toContain('from the host');
         const throughMessageId = /"messageId":"([^"]+)"/u.exec(text)![1]!;
         chats.set(`${actor} ${agent}`, { contextId, throughMessageId });
