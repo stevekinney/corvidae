@@ -47,11 +47,14 @@ export function addressRequest(
     : { foreign: true, url };
 }
 
+/** Each entry of `Upgrade` is a protocol's name, with or without a version after a slash. */
 const isUpgrade = (request: Request) =>
   request.headers
     .get("upgrade")
     ?.split(",")
-    .some((token) => token.trim().toLowerCase() === "websocket") ?? false;
+    .some(
+      (entry) => entry.split("/")[0]!.trim().toLowerCase() === "websocket",
+    ) ?? false;
 
 /** A request that is neither a write nor a WebSocket upgrade needs no proof of where it is from. */
 export const isRead = (request: Request): boolean =>
