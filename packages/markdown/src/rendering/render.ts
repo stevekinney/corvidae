@@ -49,7 +49,7 @@ import { analyzeDollarMath } from '../utilities/dollar-math.js';
 import { extractCodeBlocks } from './extract-code-blocks.js';
 import { getHighlighterSync } from './highlighter.js';
 import { wrapNodePlaceholders } from './node-placeholders.js';
-import { htmlAsWritten, removeRawHtml } from './raw-html.js';
+import { htmlAsWritten, replaceRawHtml } from './raw-html.js';
 import { rehypeShikiSync } from './rehype-shiki-sync.js';
 import {
   ensureMathPipeline,
@@ -210,8 +210,9 @@ function renderFromMdast(
   rehypeKatex: RehypeKatexPlugin | null,
   htmlAsAuthored?: (node: Html) => string,
 ): RenderResult {
-  // Remove raw HTML nodes, or leave their words as text
-  const hadHtmlNodes = removeRawHtml(mdast, options.keepRawHtmlText ?? false, htmlAsAuthored);
+  // Remove raw HTML nodes, or leave their words or their markup as text
+  const rawHtml = options.rawHtml ?? 'drop';
+  const hadHtmlNodes = replaceRawHtml(mdast, rawHtml, htmlAsAuthored);
 
   // Replace remote images with their alt text before any URL is emitted
   if (options.suppressRemoteImages) {
@@ -237,7 +238,14 @@ function renderFromMdast(
   });
 
   // Keep the mdast-to-hast processor typed throughout the optional math pass.
-  const hastProcessor = unified().use(remarkRehype, { allowDangerousHtml: false });
+  const hastProcessor = unified().use(remarkRehype, {
+    allowDangerousHtml: false,
+    // Raw HTML shown as typed becomes a text node, which is escaped. It has its
+    // own handler because the text one trims the space around line endings.
+    ...(rawHtml === 'source' && {
+      handlers: { html: (_state: unknown, node: Html) => ({ type: 'text', value: node.value }) },
+    }),
+  });
   if (rehypeKatex !== null) hastProcessor.use(rehypeKatex);
   const mathRenderedHast = hastProcessor.runSync(mdast);
 
@@ -270,7 +278,8 @@ function renderFromMdast(
     rawMarkdown: markdown,
     html,
     codeBlocks,
-    hadUnsafeContent: hadHtmlNodes || hadUnsafeUrls,
+    // Nothing is stripped from raw HTML that is shown as typed.
+    hadUnsafeContent: (hadHtmlNodes && rawHtml !== 'source') || hadUnsafeUrls,
   };
 }
 
@@ -288,7 +297,7 @@ function renderFromMdast(
  *
  * Pipeline:
  * 1. Parse markdown to mdast using CommonMark + GFM (no math)
- * 2. Remove raw HTML nodes, or keep their text (injection prevention)
+ * 2. Remove raw HTML nodes, or keep them as text (injection prevention)
  * 3. Sanitize URLs in link/image nodes
  * 4. Extract code block metadata
  * 5. Convert mdast to hast via remark-rehype
@@ -441,7 +450,7 @@ export async function renderMarkdownWithMath(
     options,
     mdast,
     rehypeKatex,
-    options.keepRawHtmlText ? htmlAsWritten(markdown, analysis.source) : undefined,
+    (options.rawHtml ?? 'drop') === 'drop' ? undefined : htmlAsWritten(markdown, analysis.source),
   );
 
   if (cache.size >= CACHE_SIZE) {

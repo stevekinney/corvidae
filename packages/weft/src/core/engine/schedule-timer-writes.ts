@@ -203,11 +203,25 @@ function carriedSkips(ours: ScheduleState, base: ScheduleState, theirs: Schedule
   ];
 }
 
+/** Whether `error`, or what caused it, says the store could not be reached. */
+function isStoreUnavailable(error: unknown): boolean {
+  let current = error;
+  // Bounded, because a cause may lead back to its own error.
+  for (let depth = 0; depth < 8 && current instanceof Error; depth += 1) {
+    if (Reflect.get(current, 'code') === 'STORAGE_UNAVAILABLE') return true;
+    current = current.cause;
+  }
+  return false;
+}
+
 /**
  * Pauses `state` after its timer processing failed, conditioned on `stored`, the bytes the
  * schedule key last held for the tick. If the condition is lost the schedule is read again: it is
  * paused from what is stored now only if it is still as the tick left it, and otherwise left to
  * whatever changed it (COR-1594).
+ *
+ * A store that could not be reached says nothing against the schedule, so its error is thrown on
+ * instead: the scheduler keeps the timer and delivers it again on its next poll (COR-3730).
  */
 export async function pauseScheduleAfterTimerFailure(
   internals: EngineInternals,
@@ -215,6 +229,7 @@ export async function pauseScheduleAfterTimerFailure(
   stored: LoadedScheduleState,
   error: unknown,
 ): Promise<void> {
+  if (isStoreUnavailable(error)) throw error;
   let basis = state;
   let read = stored;
   for (;;) {

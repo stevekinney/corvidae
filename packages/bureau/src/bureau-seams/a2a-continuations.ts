@@ -33,7 +33,7 @@ import {
 } from '../a2a-continuation';
 import type { AgentDefinitions } from '../agent-catalog';
 import { detachBestEffortPromise } from '../bureau-construction-support';
-import { BureauError } from '../bureau-errors';
+import { BureauError, isStoreUnavailable, RunStartStoreUnavailableError } from '../bureau-errors';
 import type { TaskHandle } from '../bureau-types/tasks';
 import {
   ContinuationOutcomeNotWrittenError,
@@ -101,9 +101,10 @@ export interface TaskContinuations {
   standingOf(contextId: string, taskId: string): Promise<TaskStanding>;
   /**
    * What the task that `record`'s run continues says of it: `'starting'` while the run is named and
-   * its start is not known to have finished, `'canceled'` when it is the last run of a canceled
-   * task, and `undefined` otherwise. An external agent's run has no workflow that would say whether
-   * it began, so it is never `'starting'`.
+   * its start is not known to have finished, or is off the task because it never began and its record
+   * is still to be removed; `'canceled'` when it is such a run, or the last one, of a canceled task;
+   * and `undefined` otherwise. An external agent's run has no workflow that would say whether it
+   * began, so while its task names it, it is never `'starting'`.
    */
   stateOfRun(record: TaskRecord): Promise<'starting' | 'canceled' | undefined>;
   /** Records that the agent cannot go on after `runId`. */
@@ -168,13 +169,17 @@ function outcomeOfWorkflow(workflow: {
     : 'began';
 }
 
-/** Whether a start was refused by something that passes, so the task stays owed its run. */
+/**
+ * Whether a start was refused by something that passes, so the task stays owed its run. A store
+ * that could not record the receipt of a launched run is no such refusal: that run began.
+ */
 function passes(error: unknown): boolean {
+  if (error instanceof RunCreationReceiptUnrecordedError) return false;
   return (
     error instanceof ContinuationNotYetError ||
     error instanceof ContinuationOutcomeNotWrittenError ||
-    (error instanceof BureauError &&
-      (error.code === 'RATE_LIMITED' || error.code === 'STORAGE_UNAVAILABLE'))
+    (error instanceof BureauError && error.code === 'RATE_LIMITED') ||
+    isStoreUnavailable(error)
   );
 }
 
@@ -383,6 +388,16 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       return launched ? 'stopped' : 'neverBegan';
     }
     if (workflow !== null && workflow !== undefined) return outcomeOfWorkflow(workflow);
+    // A start its store refused throws only before the launch, so without a workflow the run never
+    // had one: its record is settled as failed because the workflow could not be prepared. An
+    // external agent's run never has a workflow, so there the record alone says.
+    if (
+      workflow === null &&
+      record?.external !== true &&
+      failedStarts.get(runId) instanceof RunStartStoreUnavailableError
+    ) {
+      return 'neverBegan';
+    }
     if (record?.settled !== undefined) return 'began';
     if (workflow === null && record?.external !== true) return 'neverBegan';
     // No workflow can say, so only a run that was never registered here is known to have taken no
@@ -623,15 +638,20 @@ export function createTaskContinuations<D extends AgentDefinitions>(
         return after?.state === 'starting' || after?.state === 'owed';
       }
       if (startedRunId !== undefined) failedStarts.delete(startedRunId);
+      let given = true;
       await amend(contextId, (current) => {
+        given = true;
         const latest = continuationsOf(current.metadata).get(taskId);
         if (latest === undefined || latest.state === 'canceled') return undefined;
+        // What refused the start here says nothing of the task once another process goes on with it.
+        given = latest.process === mine;
+        if (!given) return undefined;
         return again
           ? oweTask(current, taskId, lastRunId)
           : failTask(oweTask(current, taskId, lastRunId), taskId, lastRunId);
       });
       announce(taskId);
-      return again;
+      return again || !given;
     }
     return false;
   }
@@ -698,6 +718,7 @@ export function createTaskContinuations<D extends AgentDefinitions>(
         if (
           current === undefined ||
           latest?.state !== 'owed' ||
+          latest.process !== mine ||
           current.incarnation !== session.incarnation ||
           lastRunOf(taskId, latest) !== last.taskId ||
           current.metadata['lastRunId'] !== lastRunIdAtStart
@@ -736,12 +757,16 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       session,
     );
     let canceled = false;
-    await amend(contextId, (current) => {
+    await amend(contextId, async (current) => {
       canceled = false;
       const latest = continuationsOf(current.metadata).get(taskId);
       if (latest === undefined) return undefined;
       canceled = latest.state === 'canceled';
       if (latest.state === 'owed' && !latest.runs.includes(runId)) {
+        // Another process goes on with the task, or claimed the command and has not named its run.
+        if (latest.process !== mine || (await core.tasks.record(runId)) === undefined) {
+          throw new ContinuationNotYetError('Another host is starting the task’s next run.');
+        }
         // The command had started this run already: a start whose own save this one replays.
         const runs = [...latest.runs, runId];
         return withContinuation(current, taskId, startedContinuation(taskId, { ...latest, runs }));
@@ -801,16 +826,22 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       if (!canceled || latest?.state === 'canceled') return undefined;
       if (!held && latest?.state !== 'owed') {
         // A run that ended with nothing to follow has ended the task: that end stands. One that was
-        // canceled while it was being started never began, and ends nothing.
+        // canceled or failed while it was being started may never have begun, and ends nothing.
         const last = await core.tasks.record(lastRunId);
         const settled = last?.settled;
-        const stoppedAtStart = latest?.state === 'starting' && settled?.status === 'canceled';
+        const stoppedAtStart = latest?.state === 'starting' && settled?.status !== 'completed';
         if (settled !== undefined && !stoppedAtStart) {
           canceled = false;
           return undefined;
         }
       }
-      return withContinuation(current, taskId, { runs: latest?.runs ?? [], state: 'canceled' });
+      const { runs = [], neverBegan } = latest ?? {};
+      return withContinuation(current, taskId, {
+        runs,
+        state: 'canceled',
+        // A record that this run still has ends as the task does.
+        ...(neverBegan === undefined ? {} : { neverBegan }),
+      });
     });
     forget(contextId, taskId);
     announce(taskId);
@@ -866,10 +897,12 @@ export function createTaskContinuations<D extends AgentDefinitions>(
     async stateOfRun({ taskId: runId, contextId, a2aTask, external }) {
       if (a2aTask === undefined || a2aTask === runId) return undefined;
       const continuation = await storedContinuation(contextId, a2aTask);
-      if (continuation === undefined || lastRunOf(a2aTask, continuation) !== runId) {
-        return undefined;
-      }
+      if (continuation === undefined) return undefined;
+      // The host that took this run off the task stopped ahead of removing its record.
+      const takenOff = continuation.neverBegan === runId;
+      if (!takenOff && lastRunOf(a2aTask, continuation) !== runId) return undefined;
       if (continuation.state === 'canceled') return 'canceled';
+      if (takenOff) return continuation.state === 'owed' ? 'starting' : undefined;
       return continuation.state === 'starting' && external !== true ? 'starting' : undefined;
     },
     async fail(contextId, taskId, runId) {

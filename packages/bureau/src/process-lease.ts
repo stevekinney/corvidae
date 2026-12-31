@@ -239,9 +239,10 @@ export interface SettleAbandonedTasksOptions {
   /**
    * What the A2A task `record` continues says of that run, asked once its process is gone.
    * `'starting'` for a run its task names as one still being started: with no workflow it never
-   * began, and the task's own continuation takes it off and starts another, so nothing is settled
-   * here. `'canceled'` for the last run of a canceled task, which ends canceled. `undefined` for any
-   * other. Omitted, no record continues a task.
+   * began, and the task's own continuation takes it off, removes its record and starts another, so
+   * nothing is settled here, also when only the record is left. `'canceled'` for the last run of a
+   * canceled task, or one taken off it like that, which ends canceled. `undefined` for any other.
+   * Omitted, no record continues a task.
    */
   readonly continuationStateOf?: (
     record: TaskRecord,

@@ -42,6 +42,8 @@ function isTransientError(error: unknown): boolean {
     'ENETDOWN',
     'ENETUNREACH',
     'EHOSTUNREACH',
+    // A store adapter's lost or refused connection, which carries one of the above as its cause.
+    'STORAGE_UNAVAILABLE',
   ]);
   return (
     (code !== undefined && transientCodes.has(code)) ||
