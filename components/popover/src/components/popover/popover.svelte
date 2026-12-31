@@ -641,6 +641,9 @@
   // teardown so consumers can manage their own attributes through changes.
   $effect(() => {
     if (!wireTriggerAria) return;
+    // Written again once mounted: `popovertarget` leaving the button re-runs its attribute spread,
+    // which takes off what was set on it from outside.
+    void mounted;
     const target = anchorElement;
     if (!target) return;
     const prior = {

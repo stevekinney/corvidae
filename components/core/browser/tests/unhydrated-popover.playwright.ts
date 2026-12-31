@@ -647,9 +647,9 @@ test.describe('hydration', () => {
         });
         await page.evaluate(() => {
           const supports = CSS.supports.bind(CSS);
-          CSS.supports = (...query: [string] | [string, string]) =>
-            !/anchor|position-area/u.test(query.join(' ')) &&
-            (supports as (...values: string[]) => boolean)(...query);
+          CSS.supports = (property: string, value?: string) =>
+            !/anchor|position-area/u.test(`${property} ${value ?? ''}`) &&
+            (value === undefined ? supports(property) : supports(property, value));
         });
         await served.hydrate();
         await trigger(page, 'Account').click();
