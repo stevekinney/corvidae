@@ -14,7 +14,7 @@ export class InputFailure extends Error {
   constructor(
     /** Why the prompt was not answered. */
     readonly reason: InputFailureReason,
-    /** The signal that reached the process and interrupted the prompt. A key sends none. */
+    /** The signal that interrupted the prompt, `SIGHUP` when the terminal went. A key sends none. */
     readonly signal?: NodeJS.Signals,
   ) {
     super('The input could not be read.');
@@ -121,7 +121,11 @@ export function createTerminalPrompt(sources: TerminalPromptSources): TerminalPr
     terminal.off('end', onEnd);
     for (const [name, listener] of listeners) signalSource.off(name, listener);
     discardTyped();
-    terminal.setRawMode(false);
+    try {
+      terminal.setRawMode(false);
+    } catch {
+      // The terminal has gone, for example with its window, so there is nothing to restore.
+    }
     // What arrived between those two calls is not left for the next program either.
     discardTyped();
     terminal.pause();
@@ -145,8 +149,9 @@ export function createTerminalPrompt(sources: TerminalPromptSources): TerminalPr
       ] as const,
   );
 
+  /** A terminal's input ends when the terminal hangs up, whether or not the signal came first. */
   function onEnd(): void {
-    if (waiting) waiting.fail('interrupted');
+    if (waiting) waiting.fail('interrupted', 'SIGHUP');
     else end();
   }
 

@@ -140,7 +140,7 @@ describe('restores the terminal and names the signal, if one arrived, after', ()
     ['Ctrl-C', '', (terminal: ReturnType<typeof fakeTerminal>) => terminal.type('se\u0003cret\r')],
     ['Ctrl-\\', '', (terminal) => terminal.type('se\u001ccret\r')],
     ['Ctrl-D', '', (terminal) => terminal.type('\u0004')],
-    ['the end of input', '', (terminal) => terminal.events.emit('end')],
+    ['the end of input', ' by SIGHUP', (terminal) => terminal.events.emit('end')],
     ['SIGINT', ' by SIGINT', (terminal) => terminal.signalSource.emit('SIGINT')],
     ['SIGTERM', ' by SIGTERM', (terminal) => terminal.signalSource.emit('SIGTERM')],
     ['SIGHUP', ' by SIGHUP', (terminal) => terminal.signalSource.emit('SIGHUP')],
@@ -178,6 +178,17 @@ test('shows no prompt once the input has ended', async () => {
   expect(await failureOf(reading)).toBe('interrupted');
   expect(terminal.screen()).toBe('');
   expect(terminal.modes).toEqual([true, false]);
+});
+
+test('a terminal that has gone, and cannot be restored, interrupts the prompt', async () => {
+  const terminal = fakeTerminal();
+  const { reading } = await terminal.prompt('Code: ');
+  terminal.terminal.setRawMode = () => {
+    throw new Error('setRawMode failed with errno: 5');
+  };
+  terminal.events.emit('end');
+  expect(await failureOf(reading)).toBe('interrupted by SIGHUP');
+  expect(terminal.listeners()).toBe(0);
 });
 
 test.each([

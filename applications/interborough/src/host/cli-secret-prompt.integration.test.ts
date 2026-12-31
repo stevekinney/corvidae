@@ -155,6 +155,17 @@ for (const [name, act, ending] of endings) {
   test(`${name} at the prompt`, () => rethrow(ended));
 }
 
+const closed = await outcomeOf(async () => {
+  received.length = 0;
+  const run = onTerminal([executable, ...connect]);
+  await run.shows('Secret: ');
+  run.terminal.close();
+  await run.child.exited;
+  expect(run.child.signalCode).toBe('SIGHUP');
+  expect(received).toEqual([]);
+});
+test('the program ends when its terminal closes at the prompt', () => rethrow(closed));
+
 const MARKER = 'MARKER-unread';
 /** Runs the command, then reads the terminal as the next program on it would, between `<` and `>`. */
 const shell = '"$@"; stty -icanon -echo min 0 time 0; printf "Left behind: <"; cat; printf ">\\n"';

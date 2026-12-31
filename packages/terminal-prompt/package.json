@@ -1,6 +1,7 @@
 {
   "name": "@lostgradient/terminal-prompt",
   "private": true,
+  "registrySmokeRuntime": "bun",
   "description": "A prompt at a terminal that shows nothing typed unless asked to, and leaves nothing unread for the next program, for Bun on macOS and Linux",
   "type": "module",
   "exports": {
