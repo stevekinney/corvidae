@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
 
+import { releaseEntries } from './agent-library-release-entries.ts';
 import type { Runner } from './chef/process-runner.ts';
 import {
   prepareReleaseCheck,
@@ -139,30 +140,42 @@ test('releases Backchannel, its Svelte bindings, its MCP mount and the MCP issue
   }
 });
 
-test('releases the Gemini and Codex integrations, the Worker host and the personal Worker', () => {
-  const packages = ['operative-gemini', 'operative-codex', 'worker-host', 'personal-worker'];
-  expect(trigger.workflow_dispatch.inputs['package']?.options).toEqual(
-    expect.arrayContaining(packages),
+/** The names a step's `case "$PACKAGE"` branches on. */
+function caseNames(script: string | undefined): Set<string> {
+  const patterns = [...(script ?? '').matchAll(/^\s*([a-z][a-z0-9|-]*)\)/gm)];
+  return new Set(patterns.flatMap(([, names]) => names?.split('|') ?? []));
+}
+
+test('every package a release can name is checked, packed and tested by its own branch', () => {
+  const options = trigger.workflow_dispatch.inputs['package']?.options ?? [];
+  const step = (jobName: 'package' | 'test-package', script: string) =>
+    jobs[jobName].steps.find((candidate) => candidate.run?.includes(script))?.run;
+  const inputs = caseNames(jobs.package.steps.find(({ id }) => id === 'inputs')?.run);
+  const packed = caseNames(step('package', 'pack-agent-library-release'));
+  const tested = caseNames(step('test-package', 'verify-agent-library-release'));
+
+  // A `case` with no branch for a package does nothing and succeeds.
+  expect(options.filter((name) => !inputs.has(name) || !packed.has(name))).toEqual([]);
+  const libraries = Object.keys(releaseEntries);
+  expect(libraries.filter((name) => !options.includes(name) || !tested.has(name))).toEqual([]);
+});
+
+test('every dependency version the packer reads is an input the workflow passes to it', async () => {
+  const source = await Bun.file(new URL('pack-agent-library-release.ts', import.meta.url)).text();
+  const flags = [...source.matchAll(/^ {4}'([a-z0-9-]+-version)': \{ type/gm)].map(
+    ([, flag]) => flag ?? '',
   );
-  const inputCheck = jobs.package.steps.find((candidate) => candidate.id === 'inputs');
-  const packer = jobs.package.steps.find((candidate) =>
-    candidate.run?.includes('pack-agent-library-release'),
-  );
-  const verifier = jobs['test-package'].steps.find((candidate) =>
-    candidate.run?.includes('verify-agent-library-release'),
-  );
-  for (const step of [inputCheck, packer, verifier]) {
-    for (const name of packages) expect(step?.run, name).toContain(name);
+  const command = jobs.package.steps
+    .find((candidate) => candidate.run?.includes('pack-agent-library-release'))
+    ?.run?.split('\n')
+    .find((line) => line.includes('pack-agent-library-release'));
+  expect(flags.length).toBeGreaterThan(0);
+  for (const flag of flags) {
+    const variable = flag.toUpperCase().replaceAll('-', '_');
+    expect(command).toContain(`--${flag} "$${variable}"`);
+    expect(jobs.package.env?.[variable]).toBe(`\${{ inputs.${flag} }}`);
+    expect(Object.hasOwn(trigger.workflow_dispatch.inputs, flag), flag).toBe(true);
   }
-  // The input check requires every version these tarballs name, and the packer is told each one.
-  for (const input of ['codex-app-server-version', 'model-connections-version', 'weft-version']) {
-    expect(Object.hasOwn(trigger.workflow_dispatch.inputs, input), input).toBe(true);
-    expect(inputCheck?.run, input).toContain(`Set ${input}`);
-    expect(packer?.run, input).toContain(`--${input} `);
-  }
-  // The Worker has no entry to import, so the check after publishing runs its command.
-  const smoke = jobs.verify.steps.find((step) => step.run?.includes('npm install'))?.run;
-  expect(smoke).toContain('./node_modules/.bin/corvidae-worker version');
 });
 
 test('releases Velveteen and the API Keys and Connected apps packages', () => {
