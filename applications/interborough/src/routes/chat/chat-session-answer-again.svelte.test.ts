@@ -76,6 +76,8 @@ function bureau(rows: readonly Row[], ...script: ('answers' | 'fails' | 'goes' |
     before: undefined as (() => void) | undefined,
     after: undefined as (() => void) | undefined,
     refuses: undefined as Response | undefined,
+    /** Answers a Retry in the Bureau's place, once the test lets it. */
+    held: undefined as (() => Promise<Response>) | undefined,
     tasksUnreadable: false,
   };
   const reply = (runId: string): Row => ({
@@ -118,6 +120,7 @@ function bureau(rows: readonly Row[], ...script: ('answers' | 'fails' | 'goes' |
     }
     state.commands.push(body.params.commandId);
     state.before?.();
+    if (state.held !== undefined) return state.held();
     const answer = resume(body.params);
     state.after?.();
     return answer;
@@ -641,6 +644,71 @@ describe('a turn the Bureau does not go on with', () => {
     expect(session.failure).toBeUndefined();
     // The failed attempt keeps its line, in a turn of its own (B06).
     expect(failedStopNoteId(session.conversation)).toBeUndefined();
+  });
+
+  // The composer stays open while Retry asks, so the chat may go on before the answer comes.
+  test.each([
+    ['refuses to go on with the turn', () => refusal('run-not-resumable')],
+    ['does not run the agent', () => fault('UnsupportedCapability', 501, { httpStatus: 501 })],
+    ['names a newer run', () => refusal('not-latest-turn')],
+    ['has lost the run', () => fault('NotFound', 404, { resource: 'run', httpStatus: 404 })],
+    ['has lost the agent', () => fault('NotFound', 404, { resource: 'agent', httpStatus: 404 })],
+    ['is shutting down', () => fault('Unavailable', 503, { httpStatus: 503 })],
+    [
+      'gives no answer',
+      () => {
+        throw new TypeError('The network connection was lost.');
+      },
+    ],
+  ])(
+    'sends nothing after a newer message, and says nothing of Retry, when the Bureau %s',
+    async (_label, answer) => {
+      const { state, open } = bureau([QUESTION], 'answers');
+      const session = await open();
+      const asked = Promise.withResolvers<void>();
+      const answered = Promise.withResolvers<void>();
+      state.held = async () => {
+        asked.resolve();
+        await answered.promise;
+        return answer();
+      };
+      const retried = session.retryTurn();
+      await asked.promise;
+
+      await session.send('Never mind, what is the weather?');
+      answered.resolve();
+      await retried;
+
+      expect(state.sent).toHaveLength(1);
+      expect(state.sent[0]).toContain('Never mind');
+      const rowsShown = await shown(session);
+      expect(rowsShown.filter((row) => row === ASKED)).toHaveLength(1);
+      expect(session.failure).toBeUndefined();
+    },
+  );
+
+  test('keeps the failure of a newer message that went out while Retry asked', async () => {
+    const { state, open } = bureau([QUESTION]);
+    const session = await open();
+    const asked = Promise.withResolvers<void>();
+    const answered = Promise.withResolvers<void>();
+    state.held = async () => {
+      asked.resolve();
+      await answered.promise;
+      return refusal('run-not-resumable');
+    };
+    const retried = session.retryTurn();
+    await asked.promise;
+    state.unreadable = true;
+    await session.send('Never mind').catch(() => undefined);
+    const said = session.failure;
+    expect(said).toBeDefined();
+
+    answered.resolve();
+    await retried;
+
+    expect(session.failure).toBe(said);
+    expect(state.sent).toEqual([]);
   });
 
   const { retryNotStarted, retryWaits } = CHAT_COPY.stopLine;

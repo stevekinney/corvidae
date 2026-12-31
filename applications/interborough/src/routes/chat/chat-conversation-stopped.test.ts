@@ -5,13 +5,14 @@
  * because the Bureau answers no turn that stopped inside a call (COR-3702): the failed attempt stays
  * on record with its status line, and the interrupted tool goes back through its approval.
  */
+import { replaceTextIn } from '@lostgradient/testing/content-editable';
 import { quietFor } from '@lostgradient/testing/wait-until';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
-import { bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import { bureau, CONTEXT, landAt, loadedComposer } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import ChatToasts from '~/src/lib/toast-page.test-harness.svelte';
 import ChatConversation from './chat-conversation.svelte';
@@ -116,7 +117,7 @@ type Served = {
   calls: { method: string; params: Record<string, unknown> }[];
   readonly started: string[];
   /** Answers the held setting change as refused; set once the change is asked for. */
-  releaseSteer?: () => void;
+  releaseSteer?: (answer?: object) => void;
   thread: {
     id: string;
     role: string;
@@ -188,8 +189,9 @@ function open(
       'bureau.contexts.steer': () =>
         options.steer === 'held'
           ? new Promise((resolve) => {
-              served.releaseSteer = () =>
-                resolve({ outcome: 'rejected', failure: { reason: 'policy-denied' } });
+              served.releaseSteer = (
+                answer = { outcome: 'rejected', failure: { reason: 'policy-denied' } },
+              ) => resolve(answer);
             })
           : options.steer === 'rejected'
             ? { outcome: 'rejected', failure: { reason: 'policy-denied' } }
@@ -439,6 +441,30 @@ describe('a chat whose run failed on a call', () => {
     await findByText('This chat cannot use that mode.');
     expect(served.calls.some((call) => call.method === 'bureau.contexts.forgetgrants')).toBe(false);
     expect(served.started).toEqual([]);
+  });
+
+  test('Retry sends nothing when a newer message went out while that setting was changed (COR-3702)', async () => {
+    const { served, view } = open('dangerous', { permissionMode: 'allow-all', steer: 'held' });
+    await fireEvent.click(await view.findByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(served.releaseSteer).toBeDefined());
+
+    const box = await loadedComposer(view.container);
+    await replaceTextIn(box, 'Never mind, what is the weather?');
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(served.started).toHaveLength(1));
+    await view.findByText('Refunded.');
+    const reads = () => served.calls.filter((call) => call.method === 'bureau.contexts.get').length;
+    const before = reads();
+    served.releaseSteer?.({ outcome: 'accepted' });
+    // The setting was applied, which the page reads back before it goes on with Retry.
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    await quietFor(50);
+
+    expect(served.started).toHaveLength(1);
+    expect(served.started[0]).toContain('Never mind');
+    // Neither message goes out again, as a turn of its own or as a follow-up.
+    expect(served.calls.some((call) => call.method === 'bureau.contexts.input')).toBe(false);
+    expect(view.container.textContent?.split('Never mind').length).toBe(2);
   });
 
   test('a refusal of that setting that arrives after the person moved to another chat says nothing there (COR-2725)', async () => {

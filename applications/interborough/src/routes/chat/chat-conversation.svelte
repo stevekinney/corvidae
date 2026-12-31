@@ -1732,6 +1732,7 @@
   async function retryTurn(): Promise<void> {
     const changing = session.interruptedCallsThatMayChange(toolInfo);
     const data = context.data;
+    const question = session.lastQuestionId;
     if (changing.length > 0 && data?.permissionMode === 'allow-all') {
       const result = await changeSetting({
         commands: retryCommands,
@@ -1753,6 +1754,8 @@
       }
       const onChanges = SETTINGS.permissionOptions.find((entry) => entry.value === 'on-changes');
       noted('toolCall', SETTINGS.permission, onChanges?.label ?? 'On changes asks');
+      // The composer stayed open meanwhile, and a Retry now would be of the newer message (COR-3702).
+      if (session.lastQuestionId !== question) return;
     }
     await session.retryTurn({ tools: toolInfo });
   }

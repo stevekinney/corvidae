@@ -313,6 +313,8 @@ export class ChatSessionState {
     reason: string,
     heading: string | undefined = CHAT_COPY.stopLine.retryNotStartedTitle,
   ): void {
+    // The composer stays open while Retry asks, and a newer message has the chat's last word.
+    if (this.lastQuestionId !== this.#retryRow) return;
     this.failure = reason;
     this.#failureOfRetry = true;
     this.#failureHeading = heading;
@@ -1525,7 +1527,6 @@ export class ChatSessionState {
     let refusedOutright = false;
     let accepted = false;
     let reason: string | undefined;
-    this.#retryRow = this.#lastUserRowId();
     try {
       await resumeContextTurn(
         { contextId: this.sessionId, commandId: `retry:${runId}`, runId },
@@ -1552,7 +1553,7 @@ export class ChatSessionState {
       }
       refusedOutright = lostRun || reason === 'not-latest-turn';
     }
-    this.failure = undefined;
+    if (this.lastQuestionId === this.#retryRow) this.failure = undefined;
     if (accepted) this.#answeredRuns.add(runId);
     const refreshed = await this.refresh().catch(() => false);
     if (this.#abort.signal.aborted) return false;
@@ -1612,6 +1613,7 @@ export class ChatSessionState {
     const row = id === undefined ? undefined : this.conversation.messages[id];
     const text = row === undefined ? undefined : retryText(row);
     if (id === undefined || text === undefined) return undefined;
+    this.#retryRow = id;
     const tools = this.interruptedCallsThatMayChange(options.tools);
     const failedRun = this.#failedRun();
     if (failedRun !== undefined && !(await this.#answerFailedRun(failedRun))) return undefined;
@@ -1628,6 +1630,9 @@ export class ChatSessionState {
         return undefined;
       }
     }
+    // The chat went on while this waited: with a newer message, or with another run of the turn. The
+    // old one would then be answered a second time, unasked.
+    if (this.#lastUserRowId() !== id || this.#failedRun() !== failedRun) return undefined;
     this.failure = undefined;
     return text;
   }
@@ -1797,6 +1802,11 @@ export class ChatSessionState {
   async stopParkedRun(): Promise<void> {
     if (this.streaming || this.stopping) return;
     await this.#stopWhileReconnecting();
+  }
+
+  /** The person's last message, which is the one Retry is about. */
+  get lastQuestionId(): string | undefined {
+    return this.#lastUserRowId();
   }
 
   #lastUserRowId(): string | undefined {
