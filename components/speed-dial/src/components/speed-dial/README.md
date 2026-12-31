@@ -20,7 +20,7 @@ SpeedDial composes a `FloatingAction` trigger with a directional cluster of quic
 
 ## When the actions do not fit
 
-The actions go on the `direction` side where they fit, then on the opposite side; a `left` or `right` dial may also go below or above its trigger. Where no side holds them all, they go on the side that holds the most and are cut to the room there, never over the trigger, and the list scrolls: by the wheel or a swipe over an action, and as focus moves through them. A column scrolls up and down and a row sideways, so a mouse wheel moves a row only with Shift held. The space between actions does not scroll: a press or a wheel there belongs to the page.
+The actions go on the `direction` side where they fit, then on the opposite side; a `left` or `right` dial may also go below or above its trigger. Where no side holds them all, they go on the side that holds the most and are cut to the room there, never over the trigger, and the list scrolls: by the wheel or a swipe over an action, and as focus moves through them. A column scrolls up and down and a row sideways, so a mouse wheel moves a row only with Shift held. The space between actions does not scroll: a press or a wheel there belongs to the page. This is the dial once its script runs; the served one, below, is cut to half the screen's height and scrolls.
 
 ## Without a script
 
