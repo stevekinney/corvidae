@@ -316,13 +316,19 @@
   let offeredSearch: HTMLInputElement | null = null;
 
   /**
-   * Read at the first event after the key. Chromium and Firefox empty the input and report it
-   * before any other, so one still holding its words then was never emptied. A timer would not do:
+   * Called for any event after the key that isn't the browser's report of emptying the input.
+   * Chromium and Firefox report it before any other, so without it the browser cleared nothing,
+   * whatever the input holds now: the page may have emptied it. A timer would not do, since
    * Chromium runs one after keys typed in the next 30ms.
    */
   function readSearchAnswer(): void {
-    if (offeredSearch) searchesKeepWords ||= offeredSearch.value !== '';
+    if (offeredSearch) searchesKeepWords = true;
     offeredSearch = null;
+  }
+
+  function handleInput() {
+    if (offeredSearch?.value === '') offeredSearch = null;
+    else readSearchAnswer();
   }
 
   function browserUsesEscape(target: EventTarget | null): boolean {
@@ -388,7 +394,7 @@
     oncancel={handleNativeCancel}
     onkeydown={handleKeydown}
     onkeyup={readSearchAnswer}
-    oninput={readSearchAnswer}
+    oninput={handleInput}
   >
     {#if dialogState.renderPanel}
       <!--
