@@ -93,6 +93,51 @@ describe('overflowFadeEdges', () => {
     expect(node.hasAttribute('data-cinder-overflows-inline-end')).toBe(false);
   });
 
+  // A `-reverse` scroller starts at its bottom or right: it reads zero there and counts down.
+  test.each([
+    ['block', 'column-reverse', 'data-cinder-overflows-start', 'data-cinder-overflows'],
+    [
+      'inline',
+      'row-reverse',
+      'data-cinder-overflows-inline-start',
+      'data-cinder-overflows-inline-end',
+    ],
+  ] as const)(
+    '%s axis measures a %s scroller from its far end',
+    (axis, flexDirection, startAttribute, endAttribute) => {
+      const node = document.createElement('div');
+      node.style.flexDirection = flexDirection;
+      document.body.append(node);
+      const at = (position: number) =>
+        setScrollMeasurements(node, {
+          clientHeight: 100,
+          scrollHeight: 300,
+          scrollTop: position,
+          clientWidth: 100,
+          scrollWidth: 300,
+          scrollLeft: position,
+        });
+      const faded = () => [node.hasAttribute(startAttribute), node.hasAttribute(endAttribute)];
+
+      at(0);
+      const cleanup = overflowFadeEdges(axis)(node);
+      expect(faded()).toEqual([true, false]);
+
+      for (const [position, expected] of [
+        [-100, [true, true]],
+        [-200, [false, true]],
+      ] as const) {
+        at(position);
+        node.dispatchEvent(new Event('scroll'));
+        flushAnimationFrames();
+        expect(faded()).toEqual([...expected]);
+      }
+
+      if (typeof cleanup === 'function') cleanup();
+      node.remove();
+    },
+  );
+
   test('scrollEdgeFade names its axis for the mask and removes it with the measuring', () => {
     const node = document.createElement('div');
 

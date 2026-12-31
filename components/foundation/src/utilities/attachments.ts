@@ -367,11 +367,18 @@ export function overflowFadeEdges(axis: OverflowFadeEdgesAxis): Attachment<HTMLE
     }
 
     const update = () => {
-      // A right-to-left scroller counts `scrollLeft` from zero down to a negative number.
-      const scrollPosition = axis === 'block' ? node.scrollTop : Math.abs(node.scrollLeft);
+      // How far the scroller is from where it began. A right-to-left one, and a `-reverse` one,
+      // count from zero down to a negative number.
+      const travelled = Math.abs(axis === 'block' ? node.scrollTop : node.scrollLeft);
       const contentExtent = axis === 'block' ? node.scrollHeight : node.scrollWidth;
       const viewportExtent = axis === 'block' ? node.clientHeight : node.clientWidth;
       const overflows = contentExtent - viewportExtent > 1;
+      // A `-reverse` scroller begins at its end edge, so what it has travelled is measured from
+      // there.
+      const reversed =
+        getComputedStyle(node).flexDirection ===
+        (axis === 'block' ? 'column-reverse' : 'row-reverse');
+      const scrollPosition = reversed ? contentExtent - viewportExtent - travelled : travelled;
       const atStart = scrollPosition <= 1;
       const atEnd = scrollPosition + viewportExtent >= contentExtent - 1;
       node.toggleAttribute(startAttribute, overflows && !atStart);
