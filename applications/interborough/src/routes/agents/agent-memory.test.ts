@@ -2569,7 +2569,7 @@ describe('quarantining a memory', () => {
 
     expect(dialog.textContent).toContain(AISLE.content.slice(0, 20));
     expect(dialog.textContent).not.toContain('cannot be undone');
-    expect(dialog.textContent).toContain('anything derived from it stays out of use');
+    expect(dialog.textContent).toContain('but not what was derived from it');
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(served.callsTo('bureau.memory.quarantine')).toEqual([]);
   });

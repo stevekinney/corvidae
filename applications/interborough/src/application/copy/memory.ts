@@ -437,10 +437,10 @@ export const MEMORY_COPY = {
       dialog: {
         title: 'Quarantine this memory?',
         description: (excerpt: string): string =>
-          `“${excerpt}” and anything derived from it goes out of use. You can release this memory later, but anything derived from it stays out of use.`,
-        reasonLabel: 'Why is it quarantined?',
+          `Quarantining “${excerpt}” takes it, and anything derived from it, out of use. You can release this memory later, but not what was derived from it.`,
+        reasonLabel: 'Why quarantine it?',
         /** At the field when Quarantine memory is pressed with no reason written: nothing changes. */
-        empty: 'Write why it is quarantined.',
+        empty: 'Give a reason.',
         confirm: 'Quarantine memory',
         cancel: 'Cancel',
       },
