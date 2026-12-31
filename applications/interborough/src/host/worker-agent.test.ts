@@ -89,7 +89,7 @@ const statusOf = async (taskId: string) => {
 /** Every run of `agent` that was stored for whoever paired the Workers. */
 async function runsOf(agent: string) {
   const { tasks } = world.host().bureau;
-  const page = await tasks.list({ principal: world.owner, limit: 100 } as never);
+  const page = await tasks.list({ principal: world.owner, limit: 100 });
   return JSON.stringify(page).split(`"agentName":"${agent}"`).slice(1);
 }
 /** Whether a direct start is refused before any run exists. */
