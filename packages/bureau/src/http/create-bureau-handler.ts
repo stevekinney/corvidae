@@ -455,6 +455,7 @@ export type BureauHandlerSource = Pick<
     | 'hasDurableEngine'
     | 'auditTrail'
     | 'whenTaskRecorded'
+    | 'saveEndedRunRows'
     | 'diagnostics'
   >;
 } & {
