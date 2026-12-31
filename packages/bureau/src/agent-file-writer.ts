@@ -22,6 +22,7 @@ import {
   AGENT_REFERENCE_SIZE_LIMIT,
   AgentFileConflictError,
   AgentFileError,
+  AgentReferenceConflictError,
   type AgentFileDefinition,
   type AgentFileDefinitionInput,
   type AgentFileProblem,
@@ -38,6 +39,7 @@ import {
 } from './agent-file';
 import { workerChoiceOf, workerRowOf } from './agent-file-worker';
 import type { HiddenModel } from './agent-models';
+import { type AgentReferenceDigest, loadReferenceDocuments } from './agent-reference-documents';
 import {
   type ApprovalChanges,
   approvalsOfDefinition,
@@ -132,20 +134,26 @@ export interface AgentFileWriterDependencies {
    */
   expectSave?(id: string, hash: string, savedBy: string | undefined): () => void;
   /**
-   * COR-3421 — called once the catalog reflects a write, with the hash now on disk and who saved
-   * it, so the revision it made names its editor. Never rejects.
+   * COR-3421 — called once the catalog reflects a write, with the hash now on disk, who saved it
+   * and the documents they read, so the revision it made names its editor. A save records its author
+   * for the file and the documents they read (COR-3670): with `read` undefined it records nobody,
+   * and where the catalog now holds other documents it records nothing. Never rejects.
    */
-  recordEditor?(id: string, hash: string, savedBy: string | undefined): Promise<void>;
-  /**
-   * COR-3670 — whether `savedBy` may be named the author of the whole file `id` by a write that
-   * sends only a part of it. Where a Worker runs only its owner's words, that would pass off words
-   * somebody else put into the file as theirs, unless they already saved it as it is.
-   */
-  isAuthorOfPart?(
+  recordEditor?(
     id: string,
-    definition: AgentFileDefinition,
+    hash: string,
     savedBy: string | undefined,
-  ): Promise<boolean>;
+    read: readonly AgentReferenceDigest[] | undefined,
+  ): Promise<void>;
+  /**
+   * COR-3670 — the documents of the file `id` when `savedBy` is the recorded author of the file and
+   * those documents as they are now, and `undefined` when somebody else is, or nobody. A write that
+   * sends only a part of the file names its author by it.
+   */
+  documentsSavedBy?(
+    id: string,
+    savedBy: string | undefined,
+  ): Promise<readonly AgentReferenceDigest[] | undefined>;
   /** COR-3421 — drops the editor of the file `id` named: that file is gone. */
   forgetEditor?(id: string): Promise<() => Promise<void>>;
 }
@@ -170,6 +178,19 @@ export interface AgentFileSaveOptions {
    * an API key, which can choose none.
    */
   readonly hides?: HiddenModel | undefined;
+  /**
+   * COR-3670 — the reference documents as the saver read them, the `path` and `digest` a read
+   * returned. A document the definition lists that has another digest now, or that isn't here, is
+   * refused with an `AgentReferenceConflictError` that names it, and nothing is written. A save
+   * records its author for the file and the documents they read, so one that omits this, for a
+   * definition that lists documents, is saved and records nobody.
+   */
+  readonly expectedReferences?: readonly AgentReferenceDigest[] | undefined;
+  /**
+   * A listed document that `expectedReferences` lacks is no refusal, and the save records nobody: a
+   * restored version lists documents that a read of the current file doesn't show.
+   */
+  readonly acceptsUnreadReferences?: boolean | undefined;
 }
 
 /** What a create may say besides who saves it. Nothing of it is stored but the saver. */
@@ -251,8 +272,12 @@ export interface AgentFileWriter {
       readonly definition: AgentFileDefinitionInput;
       readonly referenceDocuments?: readonly AgentReferenceDocument[] | undefined;
       readonly frozen?: import('./agent-id-rename-store').AgentIdRenameRecord['target'];
-    } & Pick<AgentFileSaveOptions, 'approvalChanges' | 'hides'>,
-  ): Promise<NonNullable<import('./agent-id-rename-store').AgentIdRenameRecord['target']>>;
+    } & Pick<AgentFileSaveOptions, 'approvalChanges' | 'hides' | 'expectedReferences'>,
+  ): Promise<{
+    readonly target: NonNullable<import('./agent-id-rename-store').AgentIdRenameRecord['target']>;
+    /** The documents the caller read or sent, or `undefined` when they didn't say. */
+    readonly read: readonly AgentReferenceDigest[] | undefined;
+  }>;
   /** Retire the old source after every dependent reference has cut over. */
   retireRenameSource(
     id: string,
@@ -377,16 +402,48 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     return entry.bytes;
   }
 
+  /**
+   * COR-3670 — the documents `definition` lists, once they are the ones the saver read: `undefined`
+   * when they didn't say, and a refusal that names the first that isn't. `staged` are the ones they
+   * send with the save. `from` is the identifier the documents are read for.
+   */
+  async function readBySaver(
+    from: string,
+    definition: AgentFileDefinition,
+    {
+      expectedReferences: expected,
+      acceptsUnreadReferences: acceptsUnread = false,
+    }: Pick<AgentFileSaveOptions, 'expectedReferences' | 'acceptsUnreadReferences'>,
+    staged: readonly AgentReferenceDocument[] = [],
+  ): Promise<readonly AgentReferenceDigest[] | undefined> {
+    const paths = definition.references ?? [];
+    if (paths.length === 0) return [];
+    const sent = new Map(
+      staged.map(({ path, text }) => [path, hashAgentFileBytes(new TextEncoder().encode(text))]),
+    );
+    const beside = paths.filter((path) => !sent.has(path));
+    if (expected === undefined && beside.length > 0) return undefined;
+    const loaded = await loadReferenceDocuments(source, beside, undefined, from);
+    if (!loaded.ok) return refuse(loaded.problem);
+    const read = new Map(expected?.map(({ path, digest }) => [path, digest]));
+    for (const { path, digest } of loaded.documents) {
+      if (read.get(path) === digest) sent.set(path, digest);
+      else if (read.has(path) || !acceptsUnread) throw new AgentReferenceConflictError(path);
+    }
+    if (paths.some((path) => !sent.has(path))) return undefined;
+    return paths.map((path) => ({ path, digest: sent.get(path)! }));
+  }
+
   /** Replace the file, which must still hold `expectedHash`, with `bytes`. */
   async function replace(
     id: string,
     bytes: Uint8Array,
     expectedHash: string | null,
     savedBy: string | undefined,
+    read: readonly AgentReferenceDigest[] | undefined,
     confirmed?: () => void,
     cutoverWrite = false,
     renameFrom?: string,
-    namesAuthor = true,
   ): Promise<AgentFileWriteResult> {
     if (!cutoverWrite) await dependencies.assertWriteAllowed?.(id);
     const releaseAdmission = cutoverWrite ? undefined : await dependencies.admitSourceWrite?.(id);
@@ -408,7 +465,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       await dependencies.refresh();
       // A rename cutover records its editor when it retires the source.
       if (!cutoverWrite) {
-        await dependencies.recordEditor?.(id, written.hash, namesAuthor ? savedBy : undefined);
+        await dependencies.recordEditor?.(id, written.hash, savedBy, read);
       }
       return { id, hash: written.hash };
     } finally {
@@ -713,7 +770,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
 
     create(id, definition, saveOptions) {
       // COR-3421: who saves is read at the call, not after the queue: the caller owns the options.
-      const { savedBy, copyOf, hides, approvalChanges } = saveOptions ?? {};
+      const { savedBy, copyOf, hides, approvalChanges, expectedReferences } = saveOptions ?? {};
       return exclusive(async () => {
         checkIdentifier(id);
         const bytes = serializeNewAgentFile(withPayer(id, definition));
@@ -724,11 +781,14 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           worker: workerWriteOf({ approvalChanges, hides }),
         });
         await checkCreated(approvalChanges, id, next, copied);
-        return replace(id, bytes, null, savedBy);
+        const read = await readBySaver(id, next, { expectedReferences });
+        return replace(id, bytes, null, savedBy, read);
       });
     },
 
-    update(id, definition, { expectedHash, savedBy, approvalChanges, hides }) {
+    update(id, definition, updateOptions) {
+      const { expectedHash, savedBy, approvalChanges, hides } = updateOptions;
+      const { expectedReferences, acceptsUnreadReferences } = updateOptions;
       return exclusive(async () => {
         checkIdentifier(id);
         const current = await readExisting(id, expectedHash);
@@ -765,16 +825,29 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         if (problem !== undefined) refuse(problem);
         const next = serializeUpdatedAgentFile(id, parsed.file, definition);
         if (next === undefined) {
+          const read = await readBySaver(id, before, {
+            expectedReferences,
+            acceptsUnreadReferences,
+          });
           // Nothing to write, but a person who may use the Worker has now saved the file as it is
-          // (COR-3670): one edited by hand runs once they press Save, though they change nothing.
+          // (COR-3670): one edited by hand runs once they press Save, though they change nothing. A
+          // save by anybody else leaves whoever is recorded.
           const choice = workerChoiceOf(before);
-          if (choice !== undefined && !worker.byKey && worker.hides?.(workerRowOf(choice)) !== true)
-            await dependencies.recordEditor?.(id, expectedHash, savedBy);
+          if (
+            choice !== undefined &&
+            read !== undefined &&
+            !worker.byKey &&
+            worker.hides?.(workerRowOf(choice)) !== true
+          ) {
+            await dependencies.refresh();
+            await dependencies.recordEditor?.(id, expectedHash, savedBy, read);
+          }
           return { id, hash: expectedHash };
         }
         const after = await checkWritable(id, next, before, { kept, worker });
         await checkReplaced(approvalChanges, before, after);
-        return replace(id, next, expectedHash, savedBy);
+        const read = await readBySaver(id, after, { expectedReferences, acceptsUnreadReferences });
+        return replace(id, next, expectedHash, savedBy, read);
       });
     },
 
@@ -788,7 +861,8 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           worker: workerWriteOf({ approvalChanges, hides }),
         });
         await checkCreated(approvalChanges, name, copy);
-        return replace(name, bytes, null, savedBy);
+        // A plugin's agent that lists documents can't be copied.
+        return replace(name, bytes, null, savedBy, []);
       });
     },
 
@@ -846,18 +920,17 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
 
         let confirmed = false;
         try {
-          const namesAuthor = (await dependencies.isAuthorOfPart?.(id, before, savedBy)) ?? true;
+          const saved = await dependencies.documentsSavedBy?.(id, savedBy);
+          const read = saved && [...saved, { path, digest: hashAgentFileBytes(bytes) }];
           const result = await replace(
             id,
             next,
             expectedHash,
             savedBy,
+            read,
             () => {
               confirmed = true;
             },
-            false,
-            undefined,
-            namesAuthor,
           );
           return { ...result, path };
         } catch (error) {
@@ -942,7 +1015,8 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           await writeRenameReferences(to, parsed.file.definition, target.referenceDocuments, from);
         }
         await checkWritable(to, bytes, undefined, { referenceDefinitionId: from, kept, worker });
-        return replace(to, bytes, null, savedBy, undefined, true, from);
+        // Who changed the identifier is recorded when the change retires the source.
+        return replace(to, bytes, null, savedBy, undefined, undefined, true, from);
       });
     },
 
@@ -973,12 +1047,20 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           worker: workerWriteOf(options, before),
         });
         await checkReplaced(approvalChanges, before, next);
-        if (frozen !== undefined) return frozen;
+        // What an interrupted change froze was read when it was frozen, and may be published since.
+        if (frozen !== undefined) return { target: frozen, read: undefined };
+        const file = parseAgentFile(to, decodeAgentFile(bytes) ?? '');
+        const read = file.ok
+          ? await readBySaver(from, file.file.definition, options, referenceDocuments)
+          : undefined;
         return {
-          hash: hashAgentFileBytes(bytes),
-          inputHash,
-          text: decodeAgentFile(bytes) ?? '',
-          referenceDocuments: [...(referenceDocuments ?? [])],
+          target: {
+            hash: hashAgentFileBytes(bytes),
+            inputHash,
+            text: decodeAgentFile(bytes) ?? '',
+            referenceDocuments: [...(referenceDocuments ?? [])],
+          },
+          read,
         };
       });
     },

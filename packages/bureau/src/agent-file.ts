@@ -1715,6 +1715,7 @@ export type AgentFileErrorCode =
   | AgentWorkerErrorCode
   | 'agent-file-exists'
   | 'agent-file-changed'
+  | 'agent-reference-changed'
   | 'agent-file-not-found'
   | 'agent-file-unreadable'
   | 'agent-version-not-found'
@@ -1756,6 +1757,20 @@ export class AgentFileConflictError extends AgentFileError {
     super(code, message);
     this.name = 'AgentFileConflictError';
     this.currentHash = currentHash;
+  }
+}
+
+/**
+ * A save whose reference document isn't the one the caller read: `path` changed since, or was never
+ * read. Nothing was written.
+ */
+export class AgentReferenceConflictError extends AgentFileError {
+  constructor(readonly path: string) {
+    super(
+      'agent-reference-changed',
+      `The document "${path}" has changed since it was read, so nothing was saved. Read it, then save again.`,
+    );
+    this.name = 'AgentReferenceConflictError';
   }
 }
 

@@ -10,12 +10,16 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { principalFromApiKey } from '@lostgradient/backchannel';
 import { definePlugin } from '@lostgradient/interborough-plugin';
+import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import type { AgentFileDefinition } from './agent-file';
+import { allowsModelOverride, describeAgentModels } from './agent-models';
 import type { AgentWorkerChoice, WorkerFileAgents, WorkerStanding } from './agent-file-worker';
 import { createBureauHandler } from './http/create-bureau-handler';
+import { BUREAU_SCOPES } from './http/bureau-scopes';
 import {
   callAs,
   disposeServed,
@@ -266,6 +270,11 @@ describe('what the file says about its Worker', () => {
       selectable: false,
       models: [{ provider: 'worker', model: 'openai/gpt-5', displayName: 'gpt-5' }],
     });
+    // Nor by its own name, which a row of the host's catalog may carry too.
+    const { models: own } = describeAgentModels(served.bureau.agents.find('helper')!, []);
+    expect(own).toHaveLength(1);
+    expect(allowsModelOverride(own, { model: own[0]!.model })).toBe(false);
+    expect(allowsModelOverride(own, own[0]!)).toBe(false);
   });
 });
 
@@ -489,6 +498,31 @@ const stranger = (served: Served) =>
 /** The same call over an API key that may write agents. */
 const keyed = (served: Served): Handler =>
   Object.assign((request: Request) => served.keyed(request), {});
+
+/** A signed-in administrator, from whom every Worker they didn't pair is withheld. */
+const member = (served: Served, owner: string, paired: boolean): Handler =>
+  createBureauHandler(served.bureau, {
+    ...(paired ? {} : { hiddenModels: async () => (row) => row.worker !== undefined }),
+    authenticateRequest: async () => ({
+      method: 'browser-session' as const,
+      principal: {
+        ...principalFromApiKey({
+          subject: owner,
+          scopes: [...AUTHORIZATION_SCOPES, ...BUREAU_SCOPES],
+        }),
+        method: 'browser-session' as const,
+        workspace: {
+          version: 1 as const,
+          workspaceId: 'agents-bureau',
+          actorId: owner,
+          actorKind: 'user' as const,
+          owner,
+          membershipRevision: '1',
+          capabilities: ['workspace:use', 'workspace:manage'] as const,
+        },
+      },
+    }),
+  });
 
 describe('a Worker that can’t be used', () => {
   it.each([
@@ -735,6 +769,291 @@ describe('a Worker that runs only what its owner saved', () => {
     const [path] = (await agents.detail('own'))!.definition!.references!;
     await writeFile(join(served.directory, path!), 'Not her guide');
     expect(await get(served, 'own')).toMatchObject({ problem: { message: UNSAVED } });
+  });
+
+  /** Ann's agent with the document she saved it with, through the operations. */
+  async function withGuide() {
+    const opened = await openForAnn();
+    const { served, listed } = opened;
+    const ann = member(served, ANN, true);
+    await served.put('guide.md', 'Her guide');
+    type Detail = {
+      hash: string;
+      definition: object;
+      referenceDocuments: { path: string; digest: string; changed: boolean; text: string }[] | null;
+    };
+    const read = async (handler = ann, id = 'helper') =>
+      (await get(served, id, handler)) as unknown as Detail;
+    /** What a page sends with a save, from what it read. */
+    const stateOf = ({ hash, referenceDocuments }: Detail) => ({
+      expectedHash: hash,
+      expectedReferences: (referenceDocuments ?? []).map(({ path, digest }) => ({ path, digest })),
+    });
+    const digest = new Bun.CryptoHasher('sha256').update('Her guide').digest('hex');
+    await accepted(
+      callAs(ann, 'bureau.agents.definitions.create', {
+        id: 'helper',
+        definition: definition({ references: ['guide.md'] }),
+        expectedReferences: [{ path: 'guide.md', digest }],
+      }),
+    );
+    expect(listed()).toBe('ready');
+    const save = (more: object, input: object = {}, handler = ann) =>
+      callAs(handler, 'bureau.agents.definitions.update', {
+        id: 'helper',
+        definition: definition({ references: ['guide.md'], ...input }),
+        ...more,
+      });
+    return { ...opened, ann, read, stateOf, save };
+  }
+  const changedOf = (path: string) => ({
+    message: `The document "${path}" has changed since it was read, so nothing was saved. Read it, then save again.`,
+    data: { weftCode: 'Conflict', reason: 'agent-reference-changed' },
+  });
+
+  it('is saved over the documents its author read, and refused over any other', async () => {
+    const { served, listed, ann, read, stateOf, save } = await withGuide();
+    const held = await read();
+    expect(held.referenceDocuments).toMatchObject([{ changed: false, text: 'Her guide' }]);
+    await served.put('guide.md', 'Another guide');
+    await served.bureau.agents.refresh();
+    expect(listed()).toBe(needsSave);
+    const before = await contents(served);
+
+    const ways = {
+      'as it is': await save(stateOf(held)),
+      'with a change': await save(stateOf(held), { description: 'Edited' }),
+      'as a version': await callAs(ann, 'bureau.agents.versions.restore', {
+        id: 'helper',
+        revision: 1,
+        ...stateOf(held),
+      }),
+      'under a new name': await callAs(ann, 'bureau.agents.definitions.rename', {
+        id: 'helper',
+        to: 'renamed',
+        definition: definition({ references: ['guide.md'], description: 'Moved' }),
+        ...stateOf(held),
+      }),
+      'as a copy': await callAs(ann, 'bureau.agents.definitions.create', {
+        id: 'copied',
+        definition: definition({ references: ['guide.md'] }),
+        expectedReferences: stateOf(held).expectedReferences,
+      }),
+    };
+    for (const [way, answer] of Object.entries(ways)) {
+      expect(answer.error, way).toMatchObject(changedOf('guide.md'));
+    }
+    expect(await contents(served)).toEqual(before);
+    expect(listed()).toBe(needsSave);
+
+    // The page shows her the text, and a save over it is hers.
+    const seen = await read();
+    expect(seen).toMatchObject({
+      referenceSizes: [{ path: 'guide.md', size: 13 }],
+      referenceDocuments: [{ path: 'guide.md', changed: true, text: 'Another guide' }],
+    });
+    await accepted(save(stateOf(seen)));
+    expect(listed()).toBe('ready');
+    expect((await read()).referenceDocuments).toMatchObject([{ changed: false }]);
+    expect(await contents(served)).toEqual(before);
+  });
+
+  it('names no author for a save that doesn’t say which documents were read', async () => {
+    const { served, listed, ann, read, save } = await withGuide();
+    const { hash } = await read();
+    await accepted(save({ expectedHash: hash }, { description: 'Edited' }));
+    expect(listed()).toBe(needsSave);
+    // The same as it is, and as a restore.
+    await accepted(save({ expectedHash: (await read()).hash }, { description: 'Edited' }));
+    expect(listed()).toBe(needsSave);
+    await accepted(
+      callAs(ann, 'bureau.agents.versions.restore', {
+        id: 'helper',
+        revision: 1,
+        expectedHash: (await read()).hash,
+      }),
+    );
+    expect(listed()).toBe(needsSave);
+    // A definition with no documents is all that was read.
+    await accepted(save({ expectedHash: (await read()).hash }, { references: null }));
+    expect(listed()).toBe('ready');
+    expect(served.hashOf('helper')).not.toBe(hash);
+  });
+
+  /** An agent directory on which a hand can act in the middle of a write. */
+  async function openWithHand() {
+    const workers = fakeWorkers();
+    workers.runOnlyFor(ANN);
+    const directory = await mkdtemp(join(tmpdir(), 'bureau-worker-agent-'));
+    cleanups.push(() => rm(directory, { recursive: true, force: true }));
+    const files = agentFileDirectory(directory, { tools: {} });
+    const hand: { afterRead?: (count: number) => Promise<void>; afterWrite?: () => Promise<void> } =
+      {};
+    let reads = 0;
+    const served = await open(workers, {
+      directory,
+      overrides: {
+        agentSource: {
+          ...files,
+          async readSibling(path, options) {
+            const answer = await files.readSibling(path, options);
+            // A scan says what it read last; a write reads every document afresh.
+            if (hand.afterRead !== undefined && !('unlessStamp' in options)) {
+              reads += 1;
+              await hand.afterRead(reads);
+            }
+            return answer;
+          },
+          async write(id, bytes, options) {
+            const written = await files.write(id, bytes, options);
+            await hand.afterWrite?.();
+            return written;
+          },
+        },
+      },
+    });
+    const { agents } = served.bureau;
+    const listed = () => {
+      const { state, problem } = agents.list().find(({ id }) => id === 'helper')!;
+      return state === 'ready' ? state : `${problem?.code}: ${problem?.message}`;
+    };
+    const save = async (input: object = {}) => {
+      const { referenceDocuments: expectedReferences } = (await agents.detail('helper'))!;
+      reads = 0;
+      return agents
+        .update('helper', definition({ references: ['guide.md'], ...input }), {
+          savedBy: ANN,
+          expectedHash: served.hashOf('helper'),
+          expectedReferences,
+        })
+        .then(() => 'saved', String);
+    };
+    await served.put('guide.md', 'Guide');
+    await put(served, text('references: [guide.md]'));
+    return { served, hand, listed, save, directory };
+  }
+
+  it.each([
+    ['as it is', 2],
+    ['with a change', 3],
+  ])('is saved for nobody when a document changes during a save %s', async (_name, last) => {
+    const input = (description: string) => (last === 2 ? {} : { description });
+    const { served, hand, listed, save } = await openWithHand();
+    // The reads before the last check the definition; the last compares what the author read.
+    hand.afterRead = async (count) => {
+      if (count === last) await served.put('guide.md', 'Another guide');
+    };
+    expect(await save(input('first'))).toBe('saved');
+    await served.bureau.agents.refresh();
+    expect(listed()).toBe(needsSave);
+    hand.afterRead = async (count) => {
+      if (count === last - 1) await served.put('guide.md', 'A third guide');
+    };
+    expect(await save(input('second'))).toContain('The document "guide.md" has changed');
+    expect(listed()).toBe(needsSave);
+    delete hand.afterRead;
+    expect(await save(input('third'))).toBe('saved');
+    expect(listed()).toBe('ready');
+  });
+
+  it('is saved for nobody when the file changes during the save', async () => {
+    const { served, hand, listed, save, directory } = await openWithHand();
+    hand.afterWrite = async () => {
+      const saved = await fileOf(served);
+      await writeFile(join(directory, 'helper.md'), saved.replace('Work.', 'Rest.'));
+    };
+    expect(await save({ description: 'Edited' })).toBe('saved');
+    expect(listed()).toBe(needsSave);
+    delete hand.afterWrite;
+    expect(await fileOf(served)).toContain('Rest.');
+  });
+
+  it('has a parent whose author is only who saved all of it', async () => {
+    const { served, agents, by } = await openForAnn();
+    await agents.create('helper', definition(), { savedBy: ANN });
+    const lead = `---\nname: Lead\nmodel: ${KNOWN_MODEL}\nchildren: [helper]\n---\nLead.\n`;
+    const editorOf = (id: string) => served.bureau.editorOf({ kind: 'agent', id });
+    await put(served, lead, 'lead');
+    await agents.addReference('lead', 'guide.md', 'Guide', by(ANN, 'lead'));
+    await agents.rename('lead', 'chief', { expectedHash: served.hashOf('lead'), actor: ANN });
+    expect(await editorOf('chief')).toEqual({ by: 'unknown' });
+    // Over her own words both leave her the author.
+    const own = { name: 'Lead', model: KNOWN_MODEL, children: ['helper'], instructions: 'Lead.\n' };
+    await agents.create('own', own, { savedBy: ANN });
+    await agents.addReference('own', 'guide.md', 'Guide', by(ANN, 'own'));
+    await agents.rename('own', 'moved', { expectedHash: served.hashOf('own'), actor: ANN });
+    expect(await editorOf('moved')).toEqual({ by: 'person', principal: ANN });
+  });
+
+  it('names a document that was added, removed or renamed since', async () => {
+    const { served, agents, listed, read, stateOf, save } = await withGuide();
+    const held = await read();
+    await served.put('second.md', 'Second');
+    const both = { references: ['guide.md', 'second.md'] };
+    expect((await save(stateOf(held), both)).error).toMatchObject(changedOf('second.md'));
+
+    // By hand the file changes with its list, which the hash she holds already refuses.
+    const saved = await fileOf(served);
+    await put(served, saved.replace('  - guide.md', '  - guide.md\n  - second.md'));
+    expect((await save(stateOf(held))).error).toMatchObject({
+      data: { weftCode: 'StaleRevision' },
+    });
+    const seen = await read();
+    expect(seen.referenceDocuments).toMatchObject([
+      { path: 'guide.md', changed: false },
+      { path: 'second.md', changed: true, text: 'Second' },
+    ]);
+    await accepted(save(stateOf(seen), both));
+    expect(listed()).toBe('ready');
+
+    // Removed from the disk, and put back under another name.
+    await rm(join(served.directory, 'second.md'));
+    await agents.refresh();
+    expect((await save(stateOf(await read()), both)).error).toMatchObject({
+      message: expect.stringContaining('second.md'),
+      data: { reason: 'missing-reference' },
+    });
+    await served.put('third.md', 'Second');
+    const renamed = { references: ['guide.md', 'third.md'] };
+    expect((await save(stateOf(seen), renamed)).error).toMatchObject(changedOf('third.md'));
+  });
+
+  it('is under a new name for whoever read its documents', async () => {
+    const { served, listed, ann, read, stateOf } = await withGuide();
+    const state = stateOf(await read());
+    const as = (to: string, id: string, more: object) =>
+      accepted(callAs(ann, 'bureau.agents.definitions.rename', { id, to, ...more }));
+    const edited = definition({ references: ['guide.md'], description: 'Moved' });
+    await as('second', 'helper', { ...state, definition: edited });
+    expect(listed('second')).toBe('ready');
+    await as('third', 'second', { expectedHash: served.hashOf('second'), definition: edited });
+    expect(listed('third')).toBe(needsSave);
+  });
+
+  it('keeps its author through an unchanged save by anybody else', async () => {
+    const { served, listed, ann } = await withGuide();
+    const { hash, referenceDocuments } = (await get(served, 'helper', ann)) as never as {
+      hash: string;
+      referenceDocuments: { path: string; digest: string }[];
+    };
+    const input = {
+      id: 'helper',
+      expectedHash: hash,
+      expectedReferences: referenceDocuments.map(({ path, digest }) => ({ path, digest })),
+      definition: definition({ references: ['guide.md'] }),
+    };
+    const method = 'bureau.agents.definitions.update';
+    await accepted(callAs(member(served, BOB, false), method, input));
+    await served.bureau.agents.refresh();
+    expect(listed()).toBe('ready');
+    await accepted(rpc(keyed(served), method, input, 'agents-writer-key'));
+    await served.bureau.agents.refresh();
+    expect(listed()).toBe('ready');
+    // And Bob isn't told about the documents.
+    expect(await get(served, 'helper', member(served, BOB, false))).toMatchObject({
+      referenceSizes: null,
+      referenceDocuments: null,
+    });
   });
 
   it('is a change of its agent for nobody from whom it is withheld', async () => {

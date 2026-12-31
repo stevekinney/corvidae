@@ -123,6 +123,7 @@ import {
   serializeNewAgentFile,
 } from './agent-file';
 import {
+  type AgentReferenceDigest,
   type AgentReferenceDocument,
   digestsOf,
   loadReferenceDocuments,
@@ -130,6 +131,7 @@ import {
   referenceCacheKey,
   referenceIdentity,
   renderInstructions,
+  sameDigests,
 } from './agent-reference-documents';
 import { bindCompactionToRuns, createFileAgentCompactor } from './file-agent-compaction';
 import { isNamespacedIdentifier } from './namespaced-identifier';
@@ -173,6 +175,7 @@ import {
 import { type AgentRevisionRecord, createAgentRevisionStore } from './agent-revision-store';
 import {
   createDefinitionEditorStore,
+  definitionDigest,
   type DefinitionEditor,
   type DefinitionEditorStore,
   definitionEditorKey,
@@ -261,9 +264,23 @@ export interface AgentFileDetail extends AgentListing {
   /**
    * COR-2020 — the size of each reference document the agent read, in the order its `references`
    * lists them, so an editor can show "Refund policy.md 4 KB". Absent for a code agent, a file with
-   * no references, and a file that is not ready, whose documents were not all read.
+   * no references, and a file whose documents could not all be read.
    */
   readonly referenceSizes?: readonly AgentReferenceSize[] | undefined;
+  /**
+   * COR-3670 — each of those documents as it was read, in the same order: what a save sends back as
+   * `expectedReferences`. Absent where `referenceSizes` is.
+   */
+  readonly referenceDocuments?: readonly AgentReferenceState[] | undefined;
+}
+
+/** COR-3670 — one reference document as a person reads it before they save its agent. */
+export interface AgentReferenceState extends AgentReferenceDocument {
+  /**
+   * For an agent that has to be saved by whoever paired its Worker: that this document isn't the
+   * one they last saved the agent with. `false` for every other agent.
+   */
+  readonly changed: boolean;
 }
 
 /** COR-2020 — one reference document of a ready file agent, and how large it is. */
@@ -785,14 +802,24 @@ export interface AgentFileCatalog extends AgentFileWriter {
   workerProblemOf(id: string, hides?: HiddenModel): WorkerAgentProblem | undefined;
   /**
    * COR-3421 — records who changed `id`'s identifier, while the file still hashes to `hash`.
-   * `unedited` is the identifier it had, for a change that edited nothing else.
+   * `renamerOf` is asked for whoever changed it having read these documents (COR-3670).
    */
   recordRenamer(
     id: string,
     hash: string,
-    renamer: StoredDefinitionEditor | undefined,
-    unedited?: string,
+    renamerOf: (
+      read: readonly AgentReferenceDigest[],
+    ) => Promise<StoredDefinitionEditor | undefined>,
   ): Promise<void>;
+  /**
+   * COR-3670 — the documents of `id` when a change that sends only a part of the file may name
+   * `editor` its author, or `undefined`. Where a Worker runs only its owner's words, for `id` or an
+   * agent below it, that is only who is recorded for the file and those documents as they are now.
+   */
+  documentsSavedBy(
+    id: string,
+    editor: StoredDefinitionEditor | undefined,
+  ): Promise<readonly AgentReferenceDigest[] | undefined>;
   /** Every file in the directory that is an agent file, ready or invalid, by identifier. */
   list(): readonly AgentListing[];
   /**
@@ -2455,11 +2482,15 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
   /** The editors of files that went, dropped before any later write records one. */
   let forgetting: Promise<void> = Promise.resolve();
 
-  /** COR-3421 — records who saved the revision the catalog now has for the file at `hash`. */
+  /**
+   * COR-3421 — records who saved the revision the catalog now has for the file at `hash`, having read
+   * the documents `read`; nobody when `read` is undefined.
+   */
   async function recordEditor(
     id: string,
     hash: string,
     editor: StoredDefinitionEditor | undefined,
+    read: readonly AgentReferenceDigest[] | undefined,
     onlyRevision?: number,
   ): Promise<void> {
     await forgetting;
@@ -2468,9 +2499,11 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       const record = await revisions.read(id);
       // A file another hand changed since, or whose revision was not recorded, is nobody's.
       if (entry?.hash !== hash || record?.hash !== (entry.identity ?? entry.hash)) return;
+      // Nor is one whose documents another hand changed since the save read them (COR-3670).
+      if (read !== undefined && !sameDigests(read, entry.documents)) return;
       if (onlyRevision !== undefined && record.revision !== onlyRevision) return;
       const key = definitionEditorKey('agent', id, record.revision);
-      await editors.record(key, record.hash, editor);
+      await editors.record(key, record.hash, read === undefined ? undefined : editor);
       // COR-3670 — who saved it decides whether its Worker runs it, so it is judged again.
       if (isOnWorker(entry)) await refresh();
     } catch (error) {
@@ -2478,21 +2511,65 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     }
   }
 
-  /** COR-3670 — what `AgentFileWriterDependencies.isAuthorOfPart` says of `editor`. */
-  async function isAuthorOfPart(
+  /** COR-3670 — see {@link AgentFileCatalog.documentsSavedBy}. */
+  async function documentsSavedBy(
     id: string,
-    definition: AgentFileDefinition,
     editor: StoredDefinitionEditor | undefined,
-  ): Promise<boolean> {
-    const choice = workerChoiceOf(definition);
-    if (choice === undefined) return true;
-    if (options.workerFileAgents?.runsWordsOf(choice, undefined) !== false) return true;
+  ): Promise<readonly AgentReferenceDigest[] | undefined> {
     // The scan settles an edit made by hand as a revision of its own, which nobody saved.
     await refresh();
+    const entry = directoryWatcher.entries().get(id);
     const record = await revisions.read(id);
-    if (record === undefined || editor?.by !== 'person') return false;
+    if (entry === undefined || record === undefined) return undefined;
+    if (record.hash !== (entry.identity ?? entry.hash)) return undefined;
+    const documents = digestsOf(entry.documents ?? []);
+    if (!runsOnlyOwnersWords(entry)) return documents;
     const last = await editors.read(definitionEditorKey('agent', id, record.revision), record.hash);
-    return last?.by === 'person' && last.principal === editor.principal;
+    return last !== undefined && definitionDigest(last) === definitionDigest(editor)
+      ? documents
+      : undefined;
+  }
+
+  /** Whether `entry`, or an agent below it, is on a Worker that runs only its owner's words. */
+  function runsOnlyOwnersWords(entry: FileEntry): boolean {
+    const asked = new Set<FileEntry>();
+    const look = (one: FileEntry | undefined): boolean => {
+      if (one?.definition === undefined || asked.has(one)) return false;
+      asked.add(one);
+      const choice = workerChoiceOf(one.definition);
+      if (choice !== undefined) {
+        return options.workerFileAgents?.runsWordsOf(choice, undefined) === false;
+      }
+      return (one.definition.children ?? []).some((child) =>
+        look(directoryWatcher.entries().get(child)),
+      );
+    };
+    return look(entry);
+  }
+
+  /**
+   * COR-3670 — the documents of `entry` as somebody reads them before they save it. Where its Worker
+   * waits for a save, the ones that aren't as its owner last saved them are marked.
+   */
+  async function referenceStatesOf(entry: FileEntry): Promise<readonly AgentReferenceState[]> {
+    const documents = entry.documents ?? [];
+    const choice = entry.definition === undefined ? undefined : workerChoiceOf(entry.definition);
+    const runsWordsOf = (author: string | undefined) =>
+      choice === undefined || options.workerFileAgents?.runsWordsOf(choice, author) !== false;
+    if (documents.length === 0 || runsWordsOf(entry.author)) {
+      return documents.map((document) => ({ ...document, changed: false }));
+    }
+    const known = new Map<string, string>();
+    for (const version of await versionStore.list(entry.id)) {
+      const editor = await editors.read(definitionEditorKey('agent', entry.id, version.revision));
+      if (editor?.by !== 'person' || !runsWordsOf(editor.principal)) continue;
+      for (const { path, digest } of version.referenceDigests ?? []) known.set(path, digest);
+      break;
+    }
+    return documents.map((document) => ({
+      ...document,
+      changed: known.get(document.path) !== document.digest,
+    }));
   }
 
   /** Removes the editor of `id`'s current revision, and answers how to put it back. */
@@ -2551,9 +2628,9 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
         await store.finishSourceWrite(write);
       };
     },
-    recordEditor: (id, hash, savedBy) => recordEditor(id, hash, editorOfActor(savedBy)),
-    isAuthorOfPart: (id, definition, savedBy) =>
-      isAuthorOfPart(id, definition, editorOfActor(savedBy)),
+    recordEditor: (id, hash, savedBy, read) =>
+      recordEditor(id, hash, editorOfActor(savedBy), read),
+    documentsSavedBy: (id, savedBy) => documentsSavedBy(id, editorOfActor(savedBy)),
     forgetEditor,
     async reclaimRetirementMarker(id) {
       const source = await readFresh(id);
@@ -2627,7 +2704,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
 
     async restore(id, revision, restoreOptions) {
       // Read before the first await: the caller owns `restoreOptions`.
-      const { expectedHash, savedBy, approvalChanges, hides } = restoreOptions;
+      const { expectedHash, savedBy, approvalChanges, hides, expectedReferences } = restoreOptions;
       const version = await versionStore.read(id, revision);
       if (version === undefined) throw unknownAgentVersion(id, revision);
       return writer.update(id, agentFileInputOf(version.definition), {
@@ -2635,6 +2712,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
         savedBy,
         approvalChanges,
         hides,
+        expectedReferences,
+        acceptsUnreadReferences: true,
       });
     },
   };
@@ -2664,21 +2743,20 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       return (await editors.read(key, record.hash)) ?? UNKNOWN_EDITOR;
     },
 
-    async recordRenamer(id, hash, renamer, unedited) {
+    documentsSavedBy,
+
+    async recordRenamer(id, hash, renamerOf) {
+      // The last scan may still hide the new identifier, from before the cutover.
+      await refresh();
+      const read = digestsOf(directoryWatcher.entries().get(id)?.documents ?? []);
+      const renamer = await renamerOf(read);
       // No renamer is not a writer who is nobody: a call that completed the same change first
       // removed it after recording it. The identifier was never used before, so it has no other
       // editor to clear.
       if (renamer === undefined) return;
-      // The last scan may still hide the new identifier, from before the cutover.
-      await refresh();
-      const definition = publishedRenameView.entries.get(id)?.definition;
-      // COR-3670: a new name over a file somebody edited by hand makes nobody its author.
-      if (unedited !== undefined && definition !== undefined) {
-        if (!(await isAuthorOfPart(unedited, definition, renamer))) return;
-      }
       // The publication is the identifier's first revision. A later one is another write's, even
       // with the same content, and a late call must not take it.
-      await recordEditor(id, hash, renamer, 1);
+      await recordEditor(id, hash, renamer, read, 1);
     },
 
     async publishRenameTarget(from, to, renameOptions) {
@@ -2766,9 +2844,12 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
           ...toListing(entry),
           text: text ?? null,
           definition: entry.definition ?? null,
-          ...(entry.problem !== undefined || entry.documents === undefined
+          ...(entry.documents === undefined
             ? {}
-            : { referenceSizes: referenceSizesOf(entry.documents) }),
+            : {
+                referenceSizes: referenceSizesOf(entry.documents),
+                referenceDocuments: await referenceStatesOf(entry),
+              }),
         };
       }
     },

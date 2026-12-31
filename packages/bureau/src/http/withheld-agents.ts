@@ -98,7 +98,7 @@ function invalidView(view: unknown, withheld: Withheld): unknown {
       message: problem.message,
       issues: problem.issues?.map((issue) => ({ ...issue })) ?? null,
     },
-    ...('referenceSizes' in view ? { referenceSizes: null } : {}),
+    ...('referenceSizes' in view ? { referenceSizes: null, referenceDocuments: null } : {}),
   };
 }
 

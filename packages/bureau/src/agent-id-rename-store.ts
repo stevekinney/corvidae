@@ -11,6 +11,7 @@
 import type { ConditionalTextValueStore } from '@lostgradient/storage';
 import { z } from 'zod';
 
+import type { AgentReferenceDigest } from './agent-reference-documents.ts';
 import {
   createDefinitionEditorStore,
   definitionDigest,
@@ -149,10 +150,22 @@ function renamerKey(record: Pick<AgentIdRenameRecord, 'from'>): string {
   return definitionEditorKey('rename', record.from);
 }
 
-/** The change a renamer was recorded for, its edited target included. */
-function renamerDigest(record: Omit<AgentIdRenameRecord, 'phase'>): string {
+/**
+ * The change a renamer was recorded for, its edited target included, and the documents they read
+ * (COR-3670), so that they aren't named for a document that changed before the change was complete.
+ */
+function renamerDigest(
+  record: Omit<AgentIdRenameRecord, 'phase'>,
+  read: readonly AgentReferenceDigest[],
+): string {
   const { from, to, sourceHash, target } = record;
-  return definitionDigest({ from, to, sourceHash, target: target?.hash ?? null });
+  return definitionDigest({
+    from,
+    to,
+    sourceHash,
+    target: target?.hash ?? null,
+    ...(read.length === 0 ? {} : { read }),
+  });
 }
 
 /** A durable, two-name reservation. */
@@ -162,14 +175,18 @@ export interface AgentIdRenameStore {
   /**
    * Reserve both identifiers. A retry of the exact request returns its
    * existing record; an overlapping request never overwrites it. `renamer` is recorded only by
-   * the call that makes the record.
+   * the call that makes the record, with the documents they read.
    */
   reserve(
     record: Omit<AgentIdRenameRecord, 'phase'>,
     renamer?: StoredDefinitionEditor,
+    read?: readonly AgentReferenceDigest[],
   ): Promise<AgentIdRenameRecord>;
-  /** Who made the reservation `record`, or `undefined` when that is not recorded. */
-  renamer(record: AgentIdRenameRecord): Promise<StoredDefinitionEditor | undefined>;
+  /** Who made the reservation `record` having read `read`, or `undefined` when that is not recorded. */
+  renamer(
+    record: AgentIdRenameRecord,
+    read?: readonly AgentReferenceDigest[],
+  ): Promise<StoredDefinitionEditor | undefined>;
   /** Advance only the exact durable intent the caller read. */
   advance(record: AgentIdRenameRecord, phase: AgentIdRenamePhase): Promise<AgentIdRenameRecord>;
   /** Clear the exact finished intent from both keys. */
@@ -220,12 +237,12 @@ export function createAgentIdRenameStore(store: ConditionalTextValueStore): Agen
 
   return {
     get: entries,
-    renamer: async (record) =>
+    renamer: async (record, read = []) =>
       createDefinitionEditorStore(store, () => undefined).read(
         renamerKey(record),
-        renamerDigest(record),
+        renamerDigest(record, read),
       ),
-    async reserve(input, renamer) {
+    async reserve(input, renamer, read = []) {
       const record: AgentIdRenameRecord = {
         from: input.from,
         to: input.to,
@@ -268,7 +285,7 @@ export function createAgentIdRenameStore(store: ConditionalTextValueStore): Agen
             [
               { type: 'set', key: fromKey, value: serialized(record) },
               { type: 'set', key: toKey, value: serialized(record) },
-              definitionEditorOperation(renamerKey(record), renamerDigest(record), renamer),
+              definitionEditorOperation(renamerKey(record), renamerDigest(record, read), renamer),
             ],
           )
         )

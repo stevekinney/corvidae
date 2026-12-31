@@ -262,6 +262,7 @@ import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of
 import { approvalLifetimeOption, governReviews } from './approval-authority';
 import { sharedAgentFailures } from './http/a2a-opt-in';
 import { startedByField } from './run-starter';
+import type { AgentReferenceDigest } from './agent-reference-documents';
 import { createBureauDefinitionEditors, editorOfActor, UNKNOWN_EDITOR } from './definition-editor';
 import type { CodeAgentOverrides } from './code-agent-overrides';
 import {
@@ -2994,6 +2995,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         actor?: string,
         approvalChanges?: ApprovalChanges,
         hides?: HiddenModel,
+        expectedReferences?: readonly AgentReferenceDigest[],
       ) => Promise<import('./agent-id-rename-store').AgentIdRenameRecord>)
     | undefined;
   /** COR-2429 — which agents a person disabled: the gate `agentCatalog.find` consults. */
@@ -5420,6 +5422,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     actor,
     approvalChanges,
     hides,
+    expectedReferences,
   ) => {
     if (!savedAgentRenameAdmissionEnabled) {
       throw new BureauError(
@@ -5452,7 +5455,11 @@ async function constructBureau<const D extends AgentDefinitions>(
         'CONFLICT',
       );
     }
+    const files = fileAgents?.files;
+    const renamer = editorOfActor(actor);
     let target = existingTarget;
+    // COR-3670: what the renamer read. A change that edits nothing makes nobody an author.
+    let read = targetDefinition === undefined ? await files?.documentsSavedBy(from, renamer) : undefined;
     if (targetDefinition !== undefined) {
       if (inputHash === undefined) throw new Error('expected an edited rename input hash');
       // A target an interrupted change froze is judged again for whoever resumes it, until the
@@ -5461,7 +5468,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         (approvalChanges === 'stricter' || targetDefinition.worker != null) &&
         existing?.phase !== 'cutover';
       if (target === undefined || judged) {
-        target = await fileAgents?.files.prepareRenameTarget(from, to, {
+        const prepared = await files?.prepareRenameTarget(from, to, {
           expectedHash,
           inputHash,
           definition: targetDefinition,
@@ -5469,7 +5476,10 @@ async function constructBureau<const D extends AgentDefinitions>(
           frozen: existingTarget,
           approvalChanges,
           hides,
+          expectedReferences,
         });
+        target = prepared?.target;
+        read = prepared?.read;
       }
     }
     return await createAgentIdRenameExecutor(agentIdRenames, {
@@ -5584,15 +5594,14 @@ async function constructBureau<const D extends AgentDefinitions>(
         await fileAgents?.files.recordRenamer(
           record.to,
           record.target?.hash ?? record.sourceHash,
-          await agentIdRenames.renamer(record),
-          record.target === undefined ? record.from : undefined,
+          (documents) => agentIdRenames.renamer(record, documents),
         );
         if ((await fileAgents?.files.read(record.from)) === undefined) return;
         await fileAgents?.files.retireRenameSource(record.from, {
           expectedHash: record.sourceHash,
         });
       },
-    }).rename(from, to, expectedHash, target, editorOfActor(actor));
+    }).rename(from, to, expectedHash, target, read === undefined ? undefined : renamer, read);
   };
   // COR-1706: the context operations stay private implementations that share the session store,
   // the live runs, the steering gates, and the durable mailbox; `events` reads the `session` owner of

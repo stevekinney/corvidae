@@ -26,6 +26,7 @@ import {
 import type { Tool } from 'armorer';
 
 import { AgentFileError, type AgentFileDefinitionInput, type AgentFileProblem } from './agent-file';
+import type { AgentReferenceDigest } from './agent-reference-documents';
 import type { AgentIdRenameRecord } from './agent-id-rename-store';
 import { agentSkillNames } from './agent-skills';
 import {
@@ -420,6 +421,8 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
       readonly approvalChanges?: ApprovalChanges | undefined;
       /** The rows withheld from the caller, as `update` takes them. */
       readonly hides?: HiddenModel | undefined;
+      /** The documents as the caller read them, as `update` takes them. */
+      readonly expectedReferences?: readonly AgentReferenceDigest[] | undefined;
     },
   ): Promise<AgentIdRenameRecord>;
   /**
@@ -535,6 +538,7 @@ export interface CreateAgentCatalogOptions {
         actor?: string,
         approvalChanges?: ApprovalChanges,
         hides?: HiddenModel,
+        expectedReferences?: readonly AgentReferenceDigest[],
       ) => Promise<AgentIdRenameRecord>)
     | undefined;
   /** Where the last editor of each agent revision is kept (COR-3421). */
@@ -1027,6 +1031,7 @@ export function createAgentCatalog<D extends AgentDefinitions>(
         renameOptions.actor,
         renameOptions.approvalChanges,
         renameOptions.hides,
+        renameOptions.expectedReferences,
       );
     },
     duplicate: async (id, writeOptions) => {
