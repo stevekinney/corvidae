@@ -72,7 +72,13 @@
   const id = $props.id();
   const localeContext = getLocaleContext();
   const submission = createFormSubmission();
-  const copy = $derived(PURPOSE_COPY[attempt.purpose]);
+  // An application may pass on a name its types do not hold, and one such as `constructor` is on
+  // every object, so each lookup reads own keys only.
+  const copy = $derived(
+    Object.hasOwn(PURPOSE_COPY, attempt.purpose)
+      ? PURPOSE_COPY[attempt.purpose]
+      : PURPOSE_COPY['sign-in'],
+  );
 
   const email = $derived(
     methods.find((method): method is EmailSignInMethod => method.kind === 'email'),
@@ -128,6 +134,7 @@
     if (error === undefined) return undefined;
     const time = error === 'wait' && retryAt !== undefined ? formatTime(retryAt) : undefined;
     if (time !== undefined) return waitMessage(time);
+    if (!Object.hasOwn(ERROR_COPY, error)) return undefined;
     return errorMessages?.[error] ?? ERROR_COPY[error];
   });
   // An error about a code sits on the field that takes that code; any other stands above the form.

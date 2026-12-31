@@ -3,7 +3,12 @@ import { afterEach, describe, expect, mock, test } from 'bun:test';
 
 import { quietFor, setupHappyDom } from '@lostgradient/testing';
 
-import type { SignInAttempt, SignInError, SignInMethod } from './sign-in-form.types.ts';
+import type {
+  SignInAttempt,
+  SignInError,
+  SignInMethod,
+  SignInPurpose,
+} from './sign-in-form.types.ts';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import.
 setupHappyDom();
@@ -181,6 +186,33 @@ describe('errors (AC5, AC14)', () => {
     ).toContain('That code didn’t work. Check it and try again.');
     expect(container.querySelector('[role="alert"].cinder-alert')).toBeNull();
     expect(container.querySelector('details')?.open ?? true).toBe(true);
+  });
+});
+
+describe('a name from outside the types', () => {
+  // An application written in JavaScript can pass on whatever its server or address said.
+  const names = ['constructor', 'toString', '__proto__', 'unknown'];
+
+  test.each(names)('an error called %s draws no message', (name) => {
+    for (const errorMessages of [undefined, { refused: 'No.' }]) {
+      const { container } = render(SignInForm, {
+        methods: ALL,
+        attempt: { ...START, error: name as SignInError },
+        ...(errorMessages && { errorMessages }),
+      });
+      expect(announced(container)).toEqual([]);
+      expect(container.querySelectorAll('.cinder-alert')).toHaveLength(0);
+      cleanup();
+    }
+  });
+
+  test.each(names)('a purpose called %s is worded as signing in', (name) => {
+    const { container } = render(SignInForm, {
+      methods: ALL,
+      attempt: { ...START, purpose: name as SignInPurpose },
+    });
+    expect(container.querySelector('h2')?.textContent?.trim()).toBe('Sign in');
+    expect(screen.getByRole('link').textContent?.trim()).toBe('Continue with GitHub');
   });
 });
 
