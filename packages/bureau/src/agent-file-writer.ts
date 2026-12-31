@@ -157,7 +157,7 @@ export interface AgentFileWriterDependencies {
   ): Promise<void>;
   /**
    * COR-3670 — the documents of the file `id` when `savedBy` is the recorded author of the file, at
-   * `hash`, and those documents as they are now, and `undefined` when somebody else is, or nobody. A
+   * `hash`, and of those documents as they are, and `undefined` when somebody else is, or nobody. A
    * write that sends only a part of the file names its author by it.
    */
   documentsSavedBy?(

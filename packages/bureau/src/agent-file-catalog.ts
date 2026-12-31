@@ -856,7 +856,7 @@ export interface AgentFileCatalog extends AgentFileWriter {
   /**
    * COR-3670 — the documents of `id` when a change that sends only a part of the file at `hash` may
    * name `editor` its author, or `undefined`. Where a Worker runs only its owner's words that is only
-   * who is recorded for the file and those documents as they are now.
+   * who is recorded for the file and those documents as they are.
    */
   documentsSavedBy(
     id: string,

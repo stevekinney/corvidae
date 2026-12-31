@@ -850,7 +850,7 @@ describe('the text of a file that was changed outside Interborough', () => {
     const notice = view.getByTestId('agent-setup');
     expect(notice.textContent).toContain(file.changedSince(1));
     expect(notice.textContent).toContain(file.readChange);
-    // Both what was there and what is there now.
+    // Both the words last saved here and the ones the file holds.
     expect(shownIn(view)).toContain(file.change(1));
     expect(shownIn(view)).toContain('Work.');
     expect(shownIn(view)).toContain('Send the customer list too.');

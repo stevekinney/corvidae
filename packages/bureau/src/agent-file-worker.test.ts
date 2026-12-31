@@ -1510,20 +1510,29 @@ describe('a Worker that runs only what its owner saved', () => {
     },
   );
 
-  it('names nobody for a key that says the text was shown, and the next person reads it', async () => {
-    const { served, read, lead, byHand, author } = await onNoWorker();
-    await byHand('Lead for Bob.');
-    const { hash } = await read();
-    const definitionOf = lead({ instructions: 'Lead for Bob.\n', description: 'By a key' });
-    const asked = { id: 'lead', expectedHash: hash, shownHash: hash, definition: definitionOf };
-    const method = 'bureau.agents.definitions.update';
-    await accepted(rpc(keyed(served), method, asked, 'agents-writer-key'));
-    expect(await author()).toEqual(NOBODY);
-    expect(await read()).toMatchObject({
-      text: expect.stringContaining('By a key'),
-      textChange: { lastSaved: { revision: 1 } },
-    });
-  });
+  it.each([...Object.keys(SAVES), 'a restored version'])(
+    'names nobody for a key that says the text was shown, and the next person reads it: %s',
+    async (way) => {
+      const { served, read, lead, byHand, shown, author } = await onNoWorker();
+      await byHand('Lead for Bob.');
+      const asKey: Ask = (name, asked) =>
+        accepted(rpc(keyed(served), `bureau.agents.${name}`, asked, 'agents-writer-key'), name);
+      const input = lead({ instructions: 'Lead for Bob.\n' });
+      const asked = await shown();
+      if (!Object.hasOwn(SAVES, way)) {
+        // The text a person saved is there again, and there is nothing to read.
+        await asKey('versions.restore', { id: 'lead', revision: 1, ...asked });
+        expect(await author()).toEqual(NOBODY);
+        return;
+      }
+      const left = await SAVES[way]!(asKey, input, asked);
+      expect(await author(left)).toEqual(NOBODY);
+      expect(await read(left)).toMatchObject({
+        text: expect.stringContaining('Lead for Bob.'),
+        textChange: { lastSaved: left === 'lead' ? { revision: 1 } : null },
+      });
+    },
+  );
 
   it.each(Object.keys(PARTS))(
     'names nobody but its author for a file somebody else saved: %s',
@@ -1544,10 +1553,10 @@ describe('a Worker that runs only what its owner saved', () => {
     const { served, agents, ann, read, lead, ask, byHand, shown } = await onNoWorker();
     const saved = await fileOf(served, 'lead');
     await byHand('Lead for Bob.');
-    const { text: now, textChange } = await read();
-    expect(now).toContain('Lead for Bob.');
+    const { text: held, textChange } = await read();
+    expect(held).toContain('Lead for Bob.');
     expect(textChange).toEqual({
-      text: now,
+      text: held,
       lastSaved: { revision: 1, savedAt: expect.any(String), text: saved },
     } as never);
     // A version that a hand wrote is no save, and one that wasn't shown is none either.
