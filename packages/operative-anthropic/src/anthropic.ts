@@ -18,6 +18,7 @@ import {
 } from '@lostgradient/operative/provider-kit';
 import { anthropicPartsFromBlocks } from './anthropic-blocks.ts';
 import { resolveAnthropicEffort, resolveAnthropicModel } from './anthropic-catalog.ts';
+import { resolveAnthropicResponseFormat } from './anthropic-response-format.ts';
 import { createAnthropicSdkClient, isAnthropicClient } from './anthropic-sdk.ts';
 import {
   anthropicDescriptorsFor,
@@ -50,6 +51,12 @@ export {
  *
  * When no `client` is provided, lazily loads `@anthropic-ai/sdk` in Bun or Node.js
  * and constructs one using `apiKey` or the `ANTHROPIC_API_KEY` env var.
+ * Plain text requests with an injected client can omit the SDK. Native
+ * `responseFormat: { type: 'json_schema', schema }` requires the SDK schema helper
+ * even with an injected client, and requires an object root. Bare `type: 'json'`
+ * is rejected. The helper transforms a copy; Operative's loop validates the
+ * original output schema after generation. This factory returns response text
+ * without performing that local validation itself.
  *
  * Note: "Provider" here is distinct from the Vercel AI SDK's concept of
  * "provider". This factory returns a `GenerateFunction` — a plain async
@@ -103,6 +110,7 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): Gene
       resolvedModel,
       options.thinking,
     );
+    const format = await resolveAnthropicResponseFormat(context.responseFormat);
     const client = await getClient();
     const conversationForRequest = cacheAwareAssembly
       ? cacheAwareAssembly(context)
@@ -118,6 +126,7 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): Gene
       maxTokens: effectiveMaximumTokens,
       system,
       effort: stepEffort,
+      format,
       thinking: options.thinking,
       metadata: options.requestMetadata,
       tools,
