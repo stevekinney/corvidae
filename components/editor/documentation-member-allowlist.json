@@ -132,7 +132,6 @@
     ". DiffViewerLineAnnotationContext.diff",
     ". DiffViewerLineAnnotationContext.side",
     ". EditorState.editor",
-    ". EditorState.focus",
     ". EditorState.getMarkdown",
     ". EditorState.setMarkdown",
     ". EditorState.view",

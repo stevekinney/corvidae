@@ -15,6 +15,8 @@ export const editorAppFixtureDeclarations = {
   // `suppressed` shows the chosen toolbar buttons and a held-back image.
   // `sheet` is the field in a Modal, closed until its button opens it.
   'markdown-field': ['assertion', 'states', 'suppressed', 'sheet', 'loading', 'locked'],
+  // Fields that ask for the caret as they mount, opened by the page's buttons.
+  'markdown-field-caret': ['assertion'],
   'review-editor': ['assertion'],
   'review-editor-accessibility': ['assertion'],
   'review-editor-comments': ['assertion'],

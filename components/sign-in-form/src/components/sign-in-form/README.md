@@ -34,7 +34,7 @@ The forms and links prove nothing about who sent them, so the server checks:
 - Starting to link an account or to confirm is refused when another site asks for it. A service's link is a plain `GET`, which any site can send a person to.
 - An OAuth `state` belongs to the browser that started, so a service's answer in another browser is refused.
 - `use-existing-method` says that an address has an account. Send it only after the person has proved the address is theirs, with a code or through the service.
-- Attempts at a code are limited, for the address and for the caller, since a short code can be guessed. `wait` says so.
+- Attempts at a code are limited, for the address and for the caller, since a short code can be guessed. `wait` asks the person to try again later, and says there were too many tries only with a `retryAt`.
 
 Send the page that holds the form with `Content-Security-Policy: frame-ancestors 'none'`, so no other site can show it in a frame and lead a person to press its buttons.
 

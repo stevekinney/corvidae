@@ -277,7 +277,7 @@ describe('SegmentedControl falls back when its options do not fit (COR-2448 AC3)
   test('stacked, the chosen row has no face, border or ring, and no separator applies', () => {
     const flat = css.replace(/\s+/g, ' ');
     const row =
-      ".cinder-segmented-control-container[data-cinder-stacked] .cinder-segmented-control .cinder-segmented-control-option[role='radio']:not(:focus-visible) {";
+      ".cinder-segmented-control-container[data-cinder-stacked] .cinder-segmented-control .cinder-segmented-control-option:is([role='radio'], :has(> [type='radio'])):not( :focus-visible, :has(> :focus-visible) ) {";
     const rowRule = flat.slice(flat.indexOf(row), flat.indexOf('}', flat.indexOf(row)));
     expect(rowRule).toContain('background: transparent;');
     expect(rowRule).toContain('box-shadow: none;');
@@ -291,7 +291,7 @@ describe('SegmentedControl falls back when its options do not fit (COR-2448 AC3)
   test('stacked, the radio sits on the column edge, focused or not', () => {
     const flat = css.replace(/\s+/g, ' ');
     const row =
-      ".cinder-segmented-control-container[data-cinder-stacked] .cinder-segmented-control .cinder-segmented-control-option[role='radio'] {";
+      ".cinder-segmented-control-container[data-cinder-stacked] .cinder-segmented-control .cinder-segmented-control-option:is([role='radio'], :has(> [type='radio'])) {";
     const rowRule = flat.slice(flat.indexOf(row), flat.indexOf('}', flat.indexOf(row)));
     expect(flat).toContain(row);
     expect(rowRule).toContain('padding-inline: 0 var(--cinder-space-1);');

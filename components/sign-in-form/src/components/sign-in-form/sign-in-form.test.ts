@@ -193,6 +193,14 @@ describe('a name from outside the types', () => {
   // An application written in JavaScript can pass on whatever its server or address said.
   const names = ['constructor', 'toString', '__proto__', 'unknown'];
 
+  test('a wait without a time claims nothing about tries, which may not be the reason', () => {
+    const { container } = render(SignInForm, {
+      methods: ALL,
+      attempt: { ...START, error: 'wait' },
+    });
+    expect(announced(container)).toEqual(['Wait a while, then try again.']);
+  });
+
   test.each(names)('an error called %s draws no message', (name) => {
     for (const errorMessages of [undefined, { refused: 'No.' }]) {
       const { container } = render(SignInForm, {
