@@ -663,10 +663,10 @@ for (const viewport of VIEWPORTS) {
         viewport.width >= 500 ? await reviewsNavigationCount(page) : undefined;
       // The step opens its payload in place, and closes back.
       await expiredToolRow.click();
-      await expect(expiredToolRow).toHaveAttribute('aria-expanded', 'true');
+      await expect(expiredToolRow.locator('xpath=..')).toHaveAttribute('open', '');
       await expect(expiredToolRow).toContainText(EXPIRING_APPROVAL_TOOL);
       await expiredToolRow.click();
-      await expect(expiredToolRow).toHaveAttribute('aria-expanded', 'false');
+      await expect(expiredToolRow.locator('xpath=..')).not.toHaveAttribute('open');
       await expect(page.locator('[data-chat-composer-status="waiting"]')).toHaveCount(0);
       const expiredChatWaitingCount = await assertChatListStatus(page, threadId, false, chatTitle);
       if (initialChatWaitingCount !== undefined && expiredChatWaitingCount !== undefined) {
