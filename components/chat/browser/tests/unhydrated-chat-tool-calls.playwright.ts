@@ -692,16 +692,27 @@ test.describe('through hydration', () => {
         const jump = page.locator('.chat-jump-button');
         const top = () => timeline.evaluate((element) => Math.round(element.scrollTop));
         await server.hydrate();
-        await press(fold(page, 'run').trigger);
-        const { trigger, region } = fold(page, 'call');
-        await restAtBottomEdge(page, trigger);
-        const pressedAt = await top();
-        await press(trigger);
-        await expectDrawn(region, true);
-        const input = region.locator('.cinder-code-block').first();
-        await expect
-          .poll(() => beyondView(page, trigger, input))
-          .toEqual({ inputBelow: false, rowAbove: false });
+        let pressedAt: number;
+        if (from === 'where it was pressed') {
+          // A run of one call near the end: opening it hides little more than the Jump control is
+          // ever offered for without the press.
+          const run = page.locator('.chat-tool-call-timeline').last();
+          await nextFrames(page);
+          pressedAt = await top();
+          await press(run.locator('.chat-tool-call-toggle'));
+          await expectDrawn(run.locator('.chat-tool-call-list'), true);
+        } else {
+          await press(fold(page, 'run').trigger);
+          const { trigger, region } = fold(page, 'call');
+          await restAtBottomEdge(page, trigger);
+          pressedAt = await top();
+          await press(trigger);
+          await expectDrawn(region, true);
+          const input = region.locator('.cinder-code-block').first();
+          await expect
+            .poll(() => beyondView(page, trigger, input))
+            .toEqual({ inputBelow: false, rowAbove: false });
+        }
         await expect(jump).toBeVisible();
         await nextFrames(page);
         // Neither a wheel nor a key: a scrollbar, or the browser bringing something into view.
