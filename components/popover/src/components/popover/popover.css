@@ -219,16 +219,17 @@
     margin: 0;
   }
 
-  /* The list's flex column above would otherwise show a closed one. */
+  /* The list's flex column above would otherwise show a closed one. So would a caller's own
+     `display`, in no layer, which only `!important` outranks. */
   .cinder-popover[popover]:not(:popover-open) {
-    display: none;
+    display: none !important;
   }
 
   /* A browser with no popovers ignores the attribute, so the panel is hidden until a script draws
      it the old way. A rule of its own: there the selector above is dropped whole. */
   @supports not selector(:popover-open) {
     .cinder-popover[popover] {
-      display: none;
+      display: none !important;
     }
   }
 
@@ -246,6 +247,69 @@
     pointer-events: none;
   }
 
+  /* With no script nothing sets `aria-expanded`, so the open panel itself tints its button, as the
+     rule above does. A rule of its own, since a browser without `:popover-open` drops a whole
+     selector list that names it. */
+  .cinder-popover__trigger[data-cinder-served]:has(
+      + .cinder-popover:popover-open:not([data-cinder-closing])
+    )
+    > * {
+    background-image: linear-gradient(
+      color-mix(in oklch, currentColor, transparent 88%),
+      color-mix(in oklch, currentColor, transparent 88%)
+    );
+  }
+
+  /* A capped panel fades where more is below, since a scrollbar may be hidden. The fade's own
+     `position: relative` would take the panel out of the top layer's placing. */
+  .cinder-popover.cinder-_scroll-fade {
+    --_cinder-scroll-fade-color: var(--cinder-surface-raised);
+    --_cinder-scroll-fade-end-padding: var(--cinder-space-3);
+    position: fixed;
+  }
+
+  .cinder-popover[popover].cinder-_scroll-fade {
+    scroll-padding-block-end: calc(var(--cinder-space-6) + var(--cinder-space-3));
+  }
+
+  /* A long sheet keeps its title and Close button in view: a served panel scrolls as a whole. The
+     Close button takes no height in the flow and is drawn back into the sheet's corner. */
+  .cinder-popover[popover] > .cinder-popover__sheet-close {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 11;
+    margin-inline: auto calc(var(--cinder-space-1) - var(--cinder-space-3));
+    margin-block-end: calc(-1 * var(--_cinder-popover-close-size));
+    translate: 0 calc(var(--cinder-space-1) - var(--cinder-space-3));
+  }
+
+  :where(.cinder-popover[popover]) > .cinder-popover__sheet-close {
+    background: var(--cinder-surface-raised);
+  }
+
+  /* With no title the panel pads its start by the button's height. */
+  .cinder-popover[popover]:not(:has(> .cinder-popover__sheet-title))
+    > .cinder-popover__sheet-close {
+    translate: 0 calc(-1 * var(--_cinder-popover-close-size));
+  }
+
+  .cinder-popover[popover] > .cinder-popover__sheet-title {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 10;
+    background: var(--cinder-surface-raised);
+    /* What scrolls past the panel's padding goes under this too. */
+    box-shadow: 0 calc(-1 * var(--cinder-space-3)) 0 var(--cinder-surface-raised);
+  }
+
+  .cinder-popover[popover][data-cinder-sheet='docked'] {
+    scroll-padding-block-start: calc(var(--cinder-space-8) + var(--cinder-space-3));
+  }
+
+  .cinder-popover[popover][data-cinder-sheet='docked'] > .cinder-popover__sheet-close {
+    display: flex;
+  }
+
   /* The docked sheet's title and Close button are in the server's HTML, and only a docked sheet
      shows them. */
   .cinder-popover[data-cinder-served]
@@ -255,8 +319,11 @@
 
   /* Until a script takes a served panel over, nothing measures its trigger, so the stylesheet places
      it. The trigger's wrapper draws no box, so the button inside it is the anchor. */
-  .cinder-popover__trigger :is(button, input) {
-    anchor-name: var(--_cinder-popover-anchor, none);
+  /* The first button, as the script takes it, over an `anchor-name` of the caller's own, and only
+     while the stylesheet places the panel. */
+  .cinder-popover__trigger[data-cinder-anchor]
+    :is(button, input):not(:is(button, input) ~ :is(button, input)) {
+    anchor-name: var(--_cinder-popover-anchor) !important;
   }
 
   .cinder-popover[popover][data-cinder-served] {
@@ -394,6 +461,23 @@
   /* A phone's sheet, docked before any script at the default `sheetBelow`, which is the only width
      the stylesheet knows. It draws what the script's docked sheet does. */
   @media (width < 640px) {
+    /* A phone has little room beside a trigger, and a panel that fell back below it would keep its
+       side margin and touch it. So a side placement goes below or above, clear of the screen's
+       edges. */
+    @supports (anchor-name: --x) and (position-anchor: --x) and (position-area: top) {
+      .cinder-popover[popover][data-cinder-served]:is(
+          [data-cinder-placement^='left'],
+          [data-cinder-placement^='right']
+        ) {
+        position-area: bottom;
+        position-try-fallbacks:
+          flip-block,
+          bottom span-all,
+          top span-all;
+        margin: var(--_cinder-popover-offset) var(--cinder-space-2);
+      }
+    }
+
     .cinder-popover.cinder-popover[popover][data-cinder-served-sheet] {
       --_cinder-popover-close-size: 2.25rem;
       position: fixed;
@@ -414,8 +498,12 @@
       box-shadow: 0 -0.5rem 1.5rem -0.25rem color-mix(in oklch, black, transparent 80%);
     }
 
+    .cinder-popover[popover][data-cinder-served-sheet] {
+      scroll-padding-block-start: calc(var(--cinder-space-8) + var(--cinder-space-3));
+    }
+
     .cinder-popover[data-cinder-served-sheet] > .cinder-popover__sheet-close {
-      display: inline-flex;
+      display: flex;
     }
 
     .cinder-popover[data-cinder-served-sheet] > .cinder-popover__sheet-title {

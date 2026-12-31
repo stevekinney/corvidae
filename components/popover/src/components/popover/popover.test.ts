@@ -364,7 +364,7 @@ describe('Popover — served panel stylesheet', () => {
   test('hides the panel where :popover-open is not supported, in a rule of its own', () => {
     const css = readFileSync(new URL('./popover.css', import.meta.url), 'utf8');
     expect(css).toMatch(
-      /@supports not selector\(:popover-open\)\s*\{\s*\.cinder-popover\[popover\]\s*\{\s*display:\s*none;\s*\}\s*\}/,
+      /@supports not selector\(:popover-open\)\s*\{\s*\.cinder-popover\[popover\]\s*\{\s*display:\s*none\s*!important;\s*\}\s*\}/,
     );
   });
 });

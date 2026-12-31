@@ -25,7 +25,10 @@
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { restoreFocusTo } from '@lostgradient/foundation/utilities/focus.ts';
-  import { createClickOutside } from '@lostgradient/foundation/utilities/attachments.ts';
+  import {
+    createClickOutside,
+    overflowFade,
+  } from '@lostgradient/foundation/utilities/attachments.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import Drawer from '@lostgradient/drawer/components/drawer/drawer.svelte';
   import { createPortalAttachment } from '@lostgradient/portal/components/portal/index.ts';
@@ -35,6 +38,7 @@
     findNearestOpenTopLayer,
   } from '@lostgradient/portal/components/portal/portal.utilities.svelte.ts';
   import '@lostgradient/foundation/components/_floating-surface.css';
+  import '@lostgradient/foundation/components/_scroll-fade.css';
   import './popover.css';
 
   let {
@@ -74,10 +78,14 @@
   const FOCUSABLE_SELECTOR =
     'details > summary:first-of-type, button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
-  function findFirstFocusable(container: HTMLElement | undefined | null): HTMLElement | null {
+  function findFirstFocusable(
+    container: HTMLElement | undefined | null,
+    passOver?: string,
+  ): HTMLElement | null {
     if (!container) return null;
     const candidates = container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
     for (const el of candidates) {
+      if (passOver && el.matches(passOver)) continue;
       if (el.closest('[hidden], [inert], [aria-hidden="true"]')) continue;
       return el;
     }
@@ -370,6 +378,8 @@
   const inDrawer = $derived(sheetForm === 'drawer');
   // A panel the stylesheet still places is docked by the stylesheet too.
   const dockedByScript = $derived(sheetForm === 'docked' && !stylesheetPlaced);
+  // Whether a served panel is capped and scrolls: a scripted one that draws an arrow cannot clip.
+  const scrollsItself = $derived(stylesheetPlaced || dockedByScript || !arrowVisible);
 
   // A browser without popovers reads `:popover-open` as an invalid selector.
   function isShowing(panel: HTMLElement): boolean {
@@ -411,8 +421,12 @@
       return;
     }
     const wanted = exitState.renderPanel && Boolean(resolvedAnchorElement);
-    if (wanted && !isShowing(panel)) panel.showPopover();
-    else if (!wanted && isShowing(panel)) panel.hidePopover();
+    if (wanted && !isShowing(panel)) {
+      // Before showing, not after: the template writes this later, and changing the mode of an
+      // open popover closes it.
+      panel.popover = 'manual';
+      panel.showPopover();
+    } else if (!wanted && isShowing(panel)) panel.hidePopover();
   });
 
   const anchoredOverlay = createAnchoredOverlay({
@@ -526,7 +540,12 @@
 
   function moveFocusIntoPanel(): boolean {
     if (isDestroyed || !panelElement) return false;
-    const focusable = initialFocus?.(panelElement) ?? findFirstFocusable(panelElement);
+    // A docked sheet's Close button comes first in the panel, and is focused only when it is all
+    // there is: Enter just after opening would close the sheet.
+    const focusable =
+      initialFocus?.(panelElement) ??
+      findFirstFocusable(panelElement, '.cinder-popover__sheet-close') ??
+      findFirstFocusable(panelElement);
     const target = focusable && panelElement.contains(focusable) ? focusable : panelElement;
     target.focus();
     if (document.activeElement === target) return true;
@@ -721,6 +740,7 @@
     class="cinder-popover__trigger"
     style={stylesheetPlaced ? `--_cinder-popover-anchor: ${anchorName}` : undefined}
     data-cinder-served={served ? '' : undefined}
+    data-cinder-anchor={stylesheetPlaced ? '' : undefined}
     data-cinder-portal-owner={open ? `${panelId}-scope` : undefined}
   >
     {@render trigger({ popovertarget: served && !mounted ? panelId : undefined })}
@@ -745,7 +765,13 @@
       ? 'true'
       : undefined}
     inert={exitState.isClosing ? true : undefined}
-    class={classNames('cinder-_floating-surface', 'cinder-popover', className)}
+    class={classNames(
+      'cinder-_floating-surface',
+      'cinder-popover',
+      scrollsItself && 'cinder-_scroll-fade',
+      className,
+    )}
+    {@attach scrollsItself ? overflowFade() : undefined}
     data-cinder-portal-owner={`${panelId}-scope`}
     data-cinder-placement={anchoredOverlay.resolvedPlacement}
     data-cinder-width={widthMode}
