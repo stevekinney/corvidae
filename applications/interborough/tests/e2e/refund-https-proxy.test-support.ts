@@ -208,9 +208,11 @@ export async function startRefundProxy(directory: string) {
                 (phase === 'waiting-for-claims' || phase === 'warning-decision')))
           )
             cancellations.push(diagnostic);
-          else if (aborted && reading && senderLoaded && !(await senderLoaded))
+          else if (aborted && reading && senderLoaded && !(await senderLoaded)) {
             departed.push(diagnostic);
-          else failures.push(diagnostic);
+            // Printed so a run shows which reads its left and closed pages dropped.
+            console.log(`Refund proxy forgave a read with its document: ${diagnostic.message}`);
+          } else failures.push(diagnostic);
         },
       );
       active.add(settled);
