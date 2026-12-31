@@ -166,7 +166,7 @@ Everything else calls `allow`, which passes a caller only by answering `true`; a
 
 Compose it with `sequence` after the hook that fills `event.locals`, when `allow` reads them: `sequence(identify, protect(options))`.
 
-`returnTo` is the path and query that were asked for, and is left out when the path could name another site. Anyone can write the sign-in page's address by hand, so check it again before following it. Redirect to the resolved address, not to its `pathname`, which can begin with `//`:
+`returnTo` is the path and query that were asked for, and is left out when the path could name another site. Anyone can write the sign-in page's address by hand, so check it again before following it. Compare the scheme as well as the origin, since a `blob:` address reports the origin of the site that made it, and send an address that cannot be read to the home page. Redirect to the resolved address, not to its `pathname`, which can begin with `//`:
 
 ```ts
 // routes/sign-in/+page.server.ts
@@ -176,8 +176,10 @@ import type { RequestEvent } from "@lostgradient/velveteen/server";
 export const actions = {
   default: async ({ url }: RequestEvent) => {
     // Check the credentials and set the session cookie, then:
-    const target = new URL(url.searchParams.get("returnTo") ?? "/", url);
-    redirect(303, target.origin === url.origin ? target.href : "/");
+    const target = URL.parse(url.searchParams.get("returnTo") ?? "/", url);
+    const onThisSite =
+      target?.protocol === url.protocol && target.origin === url.origin;
+    redirect(303, onThisSite ? target.href : "/");
   },
 };
 ```
