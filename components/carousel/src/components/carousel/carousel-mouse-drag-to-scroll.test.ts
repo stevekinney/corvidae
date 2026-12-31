@@ -143,7 +143,7 @@ describe('mouse drag-to-scroll', () => {
     );
     layOut(viewport);
     const asked = jest.fn();
-    viewport.scrollTo = asked as unknown as typeof viewport.scrollTo;
+    viewport.scrollTo = asked;
 
     dispatchMousePointer(viewport, 'pointerdown', { clientX: 0 });
     dispatchMousePointer(viewport, 'pointermove', { clientX: -100 });
