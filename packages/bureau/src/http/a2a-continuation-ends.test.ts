@@ -13,6 +13,7 @@ import {
   askingToolbox,
   CANCELED,
   charge,
+  chargesThenReports,
   chargeTool,
   cleanUp,
   cleanups,
@@ -24,6 +25,7 @@ import {
   HOUR,
   type Json,
   message,
+  movableRuntime,
   person,
   stoppingStore,
 } from '../testing/expired-reviews.test-support.ts';
@@ -159,6 +161,63 @@ describe('the end of a task that goes on after its approval', () => {
     expect(states.filter((seen) => TERMINAL.includes(seen))).toEqual([CANCELED]);
     const read = await call(fixture, 'GetTask', { id });
     expect(read.result.status.state).toBe(CANCELED);
+  });
+
+  it('is told once, and no other end before it, when its host stops while it starts the next run', async () => {
+    const store = stoppingStore();
+    const agent = (charges: number[]) => ({
+      toolbox: askingToolbox(chargeTool(charges), createDefaultRuntimeServices()),
+      stopWhen: stopWhen.some(stopWhen.pendingApproval(), stopWhen.noToolCalls()),
+    });
+    const [charged, chargedAgain]: number[][] = [[], []];
+    const first = await openPushBureau(chargesThenReports(), {
+      bureauStorage: store.storage,
+      agent: agent(charged!),
+      bureauOptions: { approvalAuthority: dayForKeyRuns },
+    });
+    cleanups.push(() => first.dispose());
+    first.startDelivery();
+    const sent = await call(first, 'SendMessage', {
+      message: message('Charge it'),
+      configuration: { returnImmediately: true, taskPushNotificationConfig: webhook(first) },
+    });
+    const { id } = sent.result.task;
+    const review = await approvalOf(first.opened.bureau, id);
+    const stopped = store.leaveAfter(
+      (written) =>
+        written.includes('bureau-task:v1:') &&
+        written.includes(`"a2aTask":"${id}"`) &&
+        !written.includes(`"taskId":"${id}"`),
+    );
+    await decide(first.opened.bureau, review.id, person);
+    await stopped;
+    first.stopDelivery();
+
+    // The next host is held as it takes the run off, so what it told before that has been sent.
+    const next = stoppingStore(store.shared);
+    const withdrawal = next.hold(
+      (written) => written.includes('taskContinuations') && written.includes('"state":"owed"'),
+    );
+    const runtime = movableRuntime();
+    runtime.moveTo(60_000);
+    const second = await openPushBureau(chargesThenReports(), {
+      after: first,
+      bureauStorage: next.storage,
+      agent: agent(chargedAgain!),
+      bureauOptions: { approvalAuthority: dayForKeyRuns, runtime },
+    });
+    cleanups.push(() => second.dispose());
+    second.startDelivery();
+    cleanups.push(() => withdrawal.open());
+    await withdrawal.reached;
+    await quietFor(200);
+    expect(pushedEnds(second)).toEqual([]);
+
+    withdrawal.open();
+    await waitUntil(() => pushedEnds(second).length > 0, { message: 'the end to be pushed' });
+    await quietFor(200);
+    expect(pushedEnds(second)).toEqual([COMPLETED]);
+    expect([charged, chargedAgain]).toEqual([[4242], []]);
   });
 
   it('is not told to a webhook that is added after it', async () => {

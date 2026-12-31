@@ -1096,6 +1096,7 @@ export type {
   PopoverPlacement,
   PopoverProps,
   PopoverRole,
+  PopoverTriggerAttributes,
   PopoverWidthMode,
 } from '@lostgradient/popover/components/popover/index.ts';
 

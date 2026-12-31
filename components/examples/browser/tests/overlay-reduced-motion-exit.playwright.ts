@@ -52,7 +52,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-test('Popover unmounts immediately under reduced motion', async ({ page }) => {
+test('Popover closes immediately under reduced motion', async ({ page }) => {
   await openFixture(page, 'popover', { snapshot: false });
   const overview = page.getByRole('region', { name: 'Overview preview' });
   const overviewMount = page.locator('#overview-mount-basic');
@@ -77,11 +77,12 @@ test('Popover unmounts immediately under reduced motion', async ({ page }) => {
 
   await trigger.click();
 
-  const stillPresent = await panelHandle.evaluate(async (el) => {
+  // A served panel stays in the page once closed (COR-3698); it leaves the top layer instead.
+  const stillShown = await panelHandle.evaluate(async (el) => {
     await Promise.resolve();
-    return el.isConnected;
+    return el.matches(':popover-open');
   });
-  expect(stillPresent).toBe(false);
+  expect(stillShown).toBe(false);
 });
 
 test('Tooltip hides immediately under reduced motion', async ({ page }) => {

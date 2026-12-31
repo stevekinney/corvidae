@@ -596,7 +596,7 @@
 </script>
 
 {#snippet swatch()}
-  <Popover bind:open={pickerOpen} label="Choose a color" focusManagement="panel">
+  <Popover lazy bind:open={pickerOpen} label="Choose a color" focusManagement="panel">
     {#snippet trigger()}
       <!-- The swatch is the trigger itself: a flat, borderless square inset by the same space on
            every side of the field's trailing slot. A bordered Button here was taller than the

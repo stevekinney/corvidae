@@ -13,6 +13,14 @@
  * `tokens-base.css`, which `panel.test.ts` checks, and the pairs are the `PANEL_TOKEN_MAP`.
  */
 
+/*
+ * Cinder's foundation makes a page at least as tall as its window. A host sizes a panel's frame to
+ * the panel's content, so here that would report the frame's own height back and never shrink.
+ */
+body {
+  min-height: 0;
+}
+
 :root {
   --cinder-surface-canvas: var(
     --color-background-primary,

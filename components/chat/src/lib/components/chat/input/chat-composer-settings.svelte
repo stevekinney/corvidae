@@ -41,7 +41,7 @@
 </script>
 
 {#if folded}
-  <Popover bind:open placement="top-start" {label} focusManagement="panel">
+  <Popover lazy bind:open placement="top-start" {label} focusManagement="panel">
     {#snippet trigger()}
       <Button
         type="button"

@@ -28,8 +28,8 @@
     immediate keyboard interaction (e.g. a search input or date picker).
   -->
   <Popover bind:open ariaLabelledby={popoverHeadingId} arrowVisible focusManagement="preserve">
-    {#snippet trigger()}
-      <Button label="Account settings" onclick={() => (open = !open)} />
+    {#snippet trigger(attributes)}
+      <Button {...attributes} label="Account settings" onclick={() => (open = !open)} />
     {/snippet}
 
     <div

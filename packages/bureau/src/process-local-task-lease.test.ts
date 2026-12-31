@@ -439,6 +439,31 @@ describe('a crashed process’s local tasks are settled by the next boot', () =>
     expect(sweep.lookAgainAt).toBe(ORIGIN_MS + LOST_RACE_RETRY_MILLISECONDS);
   });
 
+  it('looks again soon at a run its task is still starting, and settles nothing', async () => {
+    const settled: string[] = [];
+    const sweep = await settleAbandonedTasks({
+      kv: textValueStore(new MemoryStorage()),
+      processId: 'booter',
+      now: () => ORIGIN_MS,
+      nowISO: () => new Date(ORIGIN_MS).toISOString(),
+      unsettled: async () => [{ taskId: 'task-1', ownerProcess: 'gone' } as TaskRecord],
+      hasLiveRun: () => false,
+      isDurablyRecorded: async () => false,
+      continuationStateOf: async () => 'starting',
+      settleAbandoned: async (taskId) => {
+        settled.push(taskId);
+        return 'written';
+      },
+      diagnose: () => undefined,
+    });
+
+    expect(settled).toEqual([]);
+    expect(sweep).toEqual({
+      settled: [],
+      lookAgainAt: ORIGIN_MS + LOST_RACE_RETRY_MILLISECONDS,
+    });
+  });
+
   it('writes nothing when the owner’s lease was renewed after it was read', async () => {
     const database = createSqliteStorageFixture();
     cleanups.push(() => database.dispose());

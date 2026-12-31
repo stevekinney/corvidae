@@ -31,6 +31,7 @@ function panelDeclarations(): Array<readonly [string, string]> {
   const declarations: Array<readonly [string, string]> = [];
   let rules = 0;
   parse(panelCss).walkRules((rule) => {
+    if (rule.selector === 'body') return;
     rules += 1;
     expect(rule.selector).toBe(':root');
     expect(rule.parent?.type).toBe('root');

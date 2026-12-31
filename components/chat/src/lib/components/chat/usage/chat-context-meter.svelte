@@ -46,7 +46,7 @@
   {const parts = $derived(
     windowParts(report.categories, report.usedTokens, report.maxTokens, labels.free),
   )}
-  <Popover bind:open placement="top-end" label={labels.window} focusManagement="preserve">
+  <Popover lazy bind:open placement="top-end" label={labels.window} focusManagement="preserve">
     {#snippet trigger()}
       <Tooltip text={labels.tooltip(shortUsed, shortMax)} describe={false}>
         <Button

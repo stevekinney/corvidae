@@ -16,6 +16,7 @@ import {
   type OperativeHookMap,
 } from '@lostgradient/operative';
 import type { BatchOperation, Storage } from '@lostgradient/storage';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createTool } from 'armorer';
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { z } from 'zod';
@@ -91,6 +92,11 @@ const savesTheTranscript: Match = (operations) => operations.some(({ key }) => i
 const commitsTheCancel: Match = (operations) =>
   operations.some(({ key, type }) => type === 'put' && key.startsWith('wf-idx-status:cancelled:'));
 
+/** What the engine warns with when it refuses a checkpoint whose claim is gone. */
+const CHECKPOINT_REFUSED = 'WeftWorkflowClaimLostWarning';
+/** What the engine warns with when it does not begin a run whose claim is gone. */
+const FIRST_TURN_REFUSED = 'WeftWorkflowWakeDiscardedWarning';
+
 /** A user row as the page sends it. */
 const userRow = (id: string, content: string): AgUiMessage => ({ id, role: 'user', content });
 
@@ -111,11 +117,16 @@ async function openChat(store: HistoryStore, turns: Turn[]) {
   /** Compacts the conversation of the next step, once, down to a summary and its last row. */
   const compaction = { due: false };
   /**
-   * How many warnings a stop gives for a checkpoint the engine refuses, because the cancel had
-   * released its claim: one for the checkpoint held at the scheduled save, and up to one after the
-   * launch, where the next checkpoint and the cancel race and only a fast store always settles it.
+   * How many warnings a stop gives, and which. A cancel that commits after the launch releases the
+   * run's claim, and what the run does next is refused with one warning and writes nothing: its first
+   * turn, or the checkpoint of a turn it has begun. Either may be first where the test holds neither,
+   * and a run that ends ahead of both gives none, as does one whose cancel commits before its launch.
    */
-  const refusedCheckpoints = { least: 0, most: 0 };
+  const refused: { least: number; most: number; names: string[] } = {
+    least: 0,
+    most: 0,
+    names: [CHECKPOINT_REFUSED],
+  };
   /** Holds the start hook of the next run, which runs after its record is written and before its launch. */
   let startHook: { readonly reached: () => void; readonly open: Promise<void> } | undefined;
   const hooks = new HookRegistry<OperativeHookMap>({ source: 'stopped-run-history' });
@@ -181,10 +192,20 @@ async function openChat(store: HistoryStore, turns: Turn[]) {
     const reader = new FrameReader(await handler(startRequest(input, {}, agent)));
     const started = await reader.until(EventType.RUN_STARTED);
     const runId = String(bureauMetadata(started.at(-1)!.event)['runId']);
-    /** Reads the stream to its end, and waits until the thread records the end of the run. */
+    /**
+     * Reads the stream to its end, and waits until the thread and the run's own record both say that
+     * the run has ended. Each has a write of its own, and a discard reads the run's record.
+     */
     async function ended() {
       const frames = await reader.rest();
       await bureau.internals.whenTaskRecorded(runId);
+      await waitUntil(
+        async () => {
+          const record = await bureau.internals.taskRegistry.record(runId);
+          return record?.settled !== undefined;
+        },
+        { message: 'the end of the run to be on its record' },
+      );
       return frames.map(({ event }) => event.type);
     }
     /** What the page's Stop does once the run has an identifier. */
@@ -253,8 +274,9 @@ async function openChat(store: HistoryStore, turns: Turn[]) {
     } else {
       canceled = seam.awaitWriteCommitted(commitsTheCancel);
     }
-    if (match === schedulesTheFirstSave) refusedCheckpoints.least += 1;
-    if (match !== savesTheTranscript) refusedCheckpoints.most += 1;
+    if (match === schedulesTheFirstSave) refused.least += 1;
+    if (match !== savesTheTranscript) refused.most += 1;
+    if (match === launchesTheRun) refused.names.push(FIRST_TURN_REFUSED);
     const stopping = run.stop();
     await canceled;
     held.release();
@@ -268,7 +290,7 @@ async function openChat(store: HistoryStore, turns: Turn[]) {
     seam,
     asked,
     compaction,
-    refusedCheckpoints,
+    refused,
     controlled,
     send,
     ask,
@@ -277,6 +299,8 @@ async function openChat(store: HistoryStore, turns: Turn[]) {
     lastRowId,
     rows,
     load,
+    /** The engine's checkpoint of a run, as the store holds it. */
+    checkpointOf: (runId: string) => store.storage.get(`wf:${runId}:ckpt`),
     statusOf: async (threadId = THREAD) =>
       (await bureau.contexts.get(threadId))!.metadata['lastRunStatus'],
     /** Holds the next run between its first event and its launch. */
@@ -320,9 +344,10 @@ export function describeStoppedRunHistory(label: string, openStore: () => Histor
       const names = engineWarnings.map((warning) =>
         warning instanceof Error ? warning.name : warning,
       );
-      expect(names.filter((name) => name !== 'WeftWorkflowClaimLostWarning')).toEqual([]);
-      expect(names.length).toBeGreaterThanOrEqual(chat.refusedCheckpoints.least);
-      expect(names.length).toBeLessThanOrEqual(chat.refusedCheckpoints.most);
+      const { least, most, names: allowed } = chat.refused;
+      expect(names.filter((name) => !allowed.includes(String(name)))).toEqual([]);
+      expect(names.length).toBeGreaterThanOrEqual(least);
+      expect(names.length).toBeLessThanOrEqual(most);
     });
     cleanups.push(() => chat.bureau.dispose());
     await chat.askAndFinish('user-1', 'First question.');
@@ -359,17 +384,59 @@ export function describeStoppedRunHistory(label: string, openStore: () => Histor
       });
     }
 
+    // A stop is answered before the engine has committed the cancel, so a run that is stopped before
+    // its launch meets the cancel on either side of that launch.
     it('are all of them when the run is stopped before its launch', async () => {
       const chat = await openAnsweredChat();
       const start = chat.holdStart();
       const run = await chat.ask('user-2', 'Second question.');
       await start.reached;
+      const canceled = chat.seam.awaitWriteCommitted(commitsTheCancel);
       await run.stop();
+      await canceled;
       start.release();
       await run.ended();
       expect(await chat.rows()).toEqual([...FIRST_TURN, SECOND_QUESTION]);
       expect(await chat.statusOf()).toBe('aborted');
     });
+
+    for (const [next, refusal] of [
+      ['its first turn', FIRST_TURN_REFUSED],
+      ['its first checkpoint', CHECKPOINT_REFUSED],
+    ] as const) {
+      it(`are all of them when the run launches ahead of a stop made before its launch, and the stop ahead of ${next}`, async () => {
+        const chat = await openAnsweredChat();
+        const start = chat.holdStart();
+        const run = await chat.ask('user-2', 'Second question.');
+        await start.reached;
+        // The cancel reads this before it commits, so the launch goes first.
+        const canceling = chat.seam.holdRead((key) => key === `wf-finalizer-state:${run.runId}`);
+        const canceled = chat.seam.awaitWriteCommitted(commitsTheCancel);
+        // Once launched, the engine reads who holds the run before it begins the first turn.
+        const held =
+          refusal === FIRST_TURN_REFUSED
+            ? chat.seam.holdRead(
+                (key) => key === `wf-owner-holder:${run.runId}`,
+                chat.seam.awaitWriteCommitted(launchesTheRun),
+              )
+            : chat.seam.holdWrite(schedulesTheFirstSave);
+        await run.stop();
+        await canceling.reached;
+        start.release();
+        await held.reached;
+        canceling.release();
+        await canceled;
+        const kept = await chat.checkpointOf(run.runId);
+        expect(kept).not.toBeNull();
+        held.release();
+        await run.ended();
+        expect(await chat.checkpointOf(run.runId)).toEqual(kept);
+        // The cancel has released the run's claim, so the engine refuses what comes next.
+        Object.assign(chat.refused, { least: 1, most: 1, names: [refusal] });
+        expect(await chat.rows()).toEqual([...FIRST_TURN, SECOND_QUESTION]);
+        expect(await chat.statusOf()).toBe('aborted');
+      });
+    }
 
     for (const [moment, before, written] of [
       ['while the model answers', [], []],
