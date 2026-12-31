@@ -4,6 +4,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import type { ScheduleSummary } from '@lostgradient/weft';
+
 import { scheduleFixture } from '~/src/lib/workflow-world.test-support.ts';
 import {
   countRows,
@@ -65,11 +67,8 @@ describe('the counts', () => {
   });
 
   test('count a schedule that missed runs and is held for its chat, and the chip keeps it', () => {
-    const summary = {
-      ...scheduleFixture('held', 'agentRun', { status: 'paused' }),
-      overlap: 'skip' as const,
-    };
-    const held = scheduleRowOf(summary, {
+    const summary = scheduleFixture('held', 'agentRun', { status: 'paused' });
+    const held = scheduleRowOf(summary as ScheduleSummary, {
       overlay: {
         agents: new Map([['held', 'assistant']]),
         inputs: undefined,
