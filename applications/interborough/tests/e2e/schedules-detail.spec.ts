@@ -1343,7 +1343,10 @@ for (const width of assertedWidths([1280, 390] as const, { phone: true })) {
       await expect(main.getByRole('switch')).toHaveCount(0);
       // Nothing is coming until its owner acts, so the page lists no run ahead of Now.
       await expect(main.locator('.cinder-page-header')).toContainText('No next run.');
-      await expect(runsList(page).locator('li[data-cinder-kind="event"]')).toHaveCount(0);
+      await expect(runsList(page).locator('li[data-cinder-kind]').first()).toHaveAttribute(
+        'data-cinder-kind',
+        'now',
+      );
       await expect(main.getByRole('button', { name: 'Run now' })).toHaveAccessibleDescription(
         `${says}.`,
       );
