@@ -106,11 +106,11 @@ function isMessagesSnapshot(event: unknown): event is MessagesSnapshotEvent {
 }
 
 /**
- * The key of a start's `forwardedProps` that names the failed run its message is sent again after,
- * and the refusal of a start whose thread has a later one: the Bureau's
- * (`packages/bureau/src/http/ag-ui-vocabulary.ts`), restated as the event names are.
+ * The key of a start's `forwardedProps` that names the failed run its message is sent again after:
+ * the Bureau's (`packages/bureau/src/http/ag-ui-vocabulary.ts`), restated as the event names are.
  */
 const AFTER_RUN_FORWARDED_PROP = 'bureau.afterRunId';
+/** The Bureau's refusal of such a start when the thread has a later run. */
 export const THREAD_ADVANCED = 'THREAD_ADVANCED';
 
 /** A request the mount turned away at the door, as its `RUN_ERROR` says it. */

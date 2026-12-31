@@ -784,6 +784,23 @@ describe('a turn the Bureau does not go on with', () => {
     expect(await shown(session)).toEqual([ASKED, ASKED, ANSWERED]);
   });
 
+  test('is not sent, nor drawn, when the page joins another run just before it goes out', async () => {
+    const { state, open } = bureau([QUESTION]);
+    const session = await open();
+    state.refuses = refusal('run-not-resumable');
+    const send = session.send.bind(session);
+    session.send = (text) => {
+      state.runs.push({ id: 'run-2', status: 'running' });
+      void session.attach({ rereading: true });
+      return send(text);
+    };
+
+    await session.retryTurn();
+
+    expect(await shown(session)).toEqual([ASKED, ANSWERED]);
+    expect(state.sent).toEqual([]);
+  });
+
   test('is not sent when another run of the turn failed while a grant was being forgotten', async () => {
     const CALL = {
       id: 'run-1:step:0',

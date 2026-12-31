@@ -20,6 +20,8 @@ const PARTIAL = { id: 'run-1:step:0', role: 'assistant', content: 'Order 4471 is
 type Row = { readonly id: string; readonly role: string; readonly content: string };
 
 const NOTHING_WRITTEN = 'The agent finished without writing an answer';
+/** The Bureau's own words for a refusal, which are for a log and never for the person. */
+const WENT_ON = 'Thread "session-1" went on after run "run-1"';
 
 let restore: (() => void) | undefined;
 afterEach(() => {
@@ -43,6 +45,8 @@ function open(
     /** The link drops once the Bureau has answered a Retry, and the reads since then. */
     drops: false,
     dropped: 0,
+    /** What another tab's Retry added to the chat, by the time this one sends the message again. */
+    wentOn: undefined as readonly Row[] | undefined,
     asked: Promise.withResolvers<void>(),
     answer: Promise.withResolvers<void>(),
     fail: Promise.withResolvers<void>(),
@@ -93,6 +97,9 @@ function open(
         if (served.refuses) {
           throw new StubFault('Unavailable', 503, 'not now', { reason: 'shutting-down' });
         }
+        if (served.wentOn !== undefined) {
+          throw new StubFault('Conflict', 409, 'no', { reason: 'run-not-resumable' });
+        }
         const resumedRunId = served.runs.at(-1)!.id;
         const runId = `run-${served.runs.length + 1}`;
         served.runs.push({ id: runId, status: 'running' });
@@ -108,6 +115,13 @@ function open(
       // A message sent again: its run has not begun.
       if (url.endsWith('/run') && url.includes('/agents/')) {
         served.asked.resolve();
+        if (served.wentOn !== undefined) {
+          served.runs.push({ id: `run-${served.runs.length + 1}`, status: 'completed' });
+          const refused = { type: 'RUN_ERROR', message: WENT_ON, code: 'THREAD_ADVANCED' };
+          return new Response(`data: ${JSON.stringify(refused)}\n\n`, {
+            headers: { 'content-type': 'text/event-stream' },
+          });
+        }
         return new Response(new ReadableStream(), {
           headers: { 'content-type': 'text/event-stream' },
         });
@@ -116,7 +130,7 @@ function open(
       // The run the Retry started has begun its reply and written nothing yet.
       const messages =
         going === undefined
-          ? rows
+          ? [...rows, ...(served.runs.length > before ? (served.wentOn ?? []) : [])]
           : [...rows, { id: `${going.id}:step:0`, role: 'assistant', content: '' }];
       if (url.endsWith('/messages')) return Response.json({ threadId: 'session-1', messages });
       if (!url.includes('/threads/')) return undefined;
@@ -225,6 +239,35 @@ describe('the Retry button while the Bureau is asked', () => {
     expect(retry.querySelector('svg')).not.toBeNull();
     // The shell holds every control so marked while the server does not answer.
     expect(retry.hasAttribute('data-changes')).toBe(true);
+  });
+});
+
+describe('a message another tab sent again first', () => {
+  test.each(TURNS)('shows how the chat went on, and no refusal, %s', async (_label, rows) => {
+    const { served, view } = open(rows);
+    served.wentOn = [
+      { ...QUESTION, id: 'u2' },
+      { id: 'run-2:step:0', role: 'assistant', content: 'The refund is on its way.' },
+    ];
+    const seen: string[] = [];
+    const observer = new MutationObserver(() => {
+      const text = document.body.textContent ?? '';
+      for (const words of [WENT_ON, 'Not sent']) if (text.includes(words)) seen.push(words);
+    });
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    const retry = await view.findByRole('button', { name: 'Retry' });
+    await waitFor(() => expect(retry.hasAttribute('disabled')).toBe(false));
+    served.answer.resolve();
+    await fireEvent.click(retry);
+
+    await view.findByText('The refund is on its way.');
+    await waitFor(() => expect(view.queryAllByRole('button', { name: 'Retry' })).toHaveLength(0));
+    observer.disconnect();
+    expect(seen).toEqual([]);
+    const messages = view.getByRole('log', { name: 'Messages' });
+    expect(messages.textContent?.split(QUESTION.content)).toHaveLength(3);
+    const alerts = view.queryAllByRole('alert').map((alert) => alert.textContent?.trim());
+    expect(alerts.join('')).toBe('');
   });
 });
 

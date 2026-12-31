@@ -900,10 +900,11 @@ export class ChatSessionState {
         this.#turnHadAttachments = attachments.length > 0;
         const outgoing = messageWithAttachments(message, attachments);
         // A rejoin can be slow, fail or never answer: the row is drawn before anything waits for
-        // it, and reads as being sent.
-        const held = this.attaching
-          ? this.controller.holdMessage(outgoing, attachments)
-          : undefined;
+        // it, and reads as being sent. One sent again may not go out at all, so it gets none yet.
+        const held =
+          this.attaching && resendAfter === undefined
+            ? this.controller.holdMessage(outgoing, attachments)
+            : undefined;
         if (held !== undefined) this.#followUpIds.add(held);
         // Removed or retried while it waited.
         const taken = () => held !== undefined && !this.controller.isHeld(held);
@@ -916,6 +917,10 @@ export class ChatSessionState {
           // after it, once, and not as a row of the resume, which the mount never reads.
           await this.#repeatOwedResume();
           if (taken()) return;
+          // The chat went on meanwhile: a message sent again is neither input to that run nor an
+          // answer to it.
+          if (resendAfter !== undefined && (this.streaming || this.#failedRun() !== resendAfter))
+            return;
           if (this.#answerWaitsForMore()) {
             if (held !== undefined) this.controller.releaseHeld(held);
             if (this.#holdsAsAnswer(message)) return;
@@ -926,11 +931,7 @@ export class ChatSessionState {
           // A turn that began while this waited would refuse the message, and the composer has
           // already let go of it: it takes a row, and goes to that turn as input.
           row = held !== undefined && this.controller.isHeld(held) ? held : undefined;
-          if (resendAfter !== undefined && row === undefined) {
-            // A run began meanwhile, so the chat went on: a message sent again is not input to it.
-            if (this.streaming) return;
-            this.#resendAfter = resendAfter;
-          }
+          this.#resendAfter = resendAfter;
           if (row === undefined && this.streaming) {
             row = this.controller.holdMessage(outgoing, attachments);
             if (row !== undefined) this.#followUpIds.add(row);
