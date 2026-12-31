@@ -18,7 +18,7 @@ import { flushSync, tick } from 'svelte';
 import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
 import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
 import { RETRY_LABEL } from '~/src/application/copy/views.ts';
-import { dismissToast } from '~/src/application/toast-host.svelte';
+import ToastHost, { dismissToast } from '~/src/application/toast-host.svelte';
 import {
   installBureauStub,
   StubFault,
@@ -1284,6 +1284,116 @@ describe('forgetting a memory', () => {
     expect(served.callsTo('bureau.memory.forget')).toEqual([]);
   });
 
+  test('sends the forget of a closed toast to outlive the page, and not again as the page goes', async () => {
+    const served = bureau();
+    const view = open();
+    const detail = await openDetails(view, AISLE.content);
+    await fireEvent.click(
+      within(detail).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
+    );
+
+    await closeForgetToast(view);
+    await waitFor(() => expect(served.callsTo('bureau.memory.forget')).toHaveLength(1));
+    // The person leaves before the answer: the request is already on its way, and stays the only one.
+    window.dispatchEvent(new window.Event('pagehide'));
+    view.unmount();
+
+    expect(served.keptAlive('bureau.memory.forget')).toEqual([true]);
+    expect(served.callsTo('bureau.memory.forget')).toHaveLength(1);
+  });
+
+  test('sends the forget to outlive the page when the page is left in the app, or closed', async () => {
+    const served = bureau();
+    for (const leave of [
+      (view: ReturnType<typeof open>) => view.unmount(),
+      () => window.dispatchEvent(new window.Event('pagehide')),
+    ]) {
+      const view = open();
+      const detail = await openDetails(view, AISLE.content);
+      await fireEvent.click(
+        within(detail).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
+      );
+      await forgetToastOf(view);
+      const before = served.callsTo('bureau.memory.forget').length;
+      leave(view);
+      await waitFor(() => expect(served.callsTo('bureau.memory.forget')).toHaveLength(before + 1));
+      cleanup();
+    }
+
+    expect(served.keptAlive('bureau.memory.forget')).toEqual([true, true]);
+  });
+
+  for (const [outcome, answer, words] of [
+    [
+      'was refused',
+      () => {
+        throw new StubFault('Forbidden', 403, 'No scope.', {});
+      },
+      MEMORY_COPY.forget.failed,
+    ],
+    [
+      'left the memory held',
+      () => ({ id: AISLE.id, deletion: 'exempt', receipt: RECEIPT }),
+      MEMORY_COPY.forget.outcome.exempt.title,
+    ],
+  ] as const) {
+    test(`says so when a forget still on its way as the page was left ${outcome}`, async () => {
+      // The shell's toast host, which stays when the person moves to another page.
+      const shell = render(ToastHost);
+      let release: () => void = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const served = bureau({
+        'bureau.memory.forget': async () => {
+          await held;
+          return answer();
+        },
+      });
+      const view = open();
+      const detail = await openDetails(view, AISLE.content);
+      await fireEvent.click(
+        within(detail).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
+      );
+      await closeForgetToast(view);
+      await waitFor(() => expect(served.callsTo('bureau.memory.forget')).toHaveLength(1));
+
+      view.unmount();
+      release();
+
+      await waitFor(() => expect(shell.baseElement.textContent).toContain(words));
+      expect(served.callsTo('bureau.memory.forget')).toHaveLength(1);
+      // Coming back, the memory is in the list again.
+      const back = open();
+      await waitFor(() => expect(rowOf(back, AISLE.id)).not.toBeNull());
+    });
+  }
+
+  test('puts the memory back on a restored page when the forget sent as it went was refused', async () => {
+    const served = bureau({
+      'bureau.memory.forget': () => {
+        throw new StubFault('Forbidden', 403, 'No scope.', {});
+      },
+    });
+    const view = open();
+    const detail = await openDetails(view, AISLE.content);
+    await fireEvent.click(
+      within(detail).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
+    );
+    await forgetToastOf(view);
+    await waitFor(() =>
+      expect(
+        view.container.querySelector(`[data-memory="${AISLE.id}"]`)?.outerHTML ?? null,
+      ).toBeNull(),
+    );
+
+    // The back and forward cache keeps the page, so it is still here after `pagehide`.
+    window.dispatchEvent(new window.Event('pagehide'));
+
+    await waitFor(() => expect(rowOf(view, AISLE.id)).not.toBeNull());
+    expect(served.callsTo('bureau.memory.forget')).toHaveLength(1);
+  });
+
   for (const state of ['completed', 'exempt', 'pending', 'failed', 'unknown'] as const) {
     test(`words a deletion that came to ${state}`, async () => {
       const { served, view } = await forgetWith(state);
@@ -1402,7 +1512,8 @@ describe('forgetting a memory', () => {
 
     // An empty state, not a status line, and the receipt is still there to read.
     expect(await view.findByText(MEMORY_COPY.nothing.title, { selector: 'h2' })).not.toBeNull();
-    expect(view.getByText(MEMORY_COPY.forget.outcome.completed.title)).not.toBeNull();
+    // The list is empty before the forget is answered; the receipt is what the answer brings.
+    expect(await view.findByText(MEMORY_COPY.forget.outcome.completed.title)).not.toBeNull();
     expect(view.container.querySelector('[data-view="agents"]')?.getAttribute('data-state')).toBe(
       'ready',
     );
@@ -1783,6 +1894,17 @@ describe('adding a memory', () => {
     await waitFor(() => expect(router.search.get('selected') ?? 'none').toBe('none'));
   });
 
+  test('sends the forget of Undo to outlive the page, which may be left right away', async () => {
+    const { served, view, submit } = await formWith(() => ({ outcome: 'added', memory: ADDED }));
+    await fireEvent.click(submit);
+    await view.findByText(ADDED_TOAST);
+
+    await fireEvent.click(view.getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => expect(served.callsTo('bureau.memory.forget')).toHaveLength(1));
+    expect(served.keptAlive('bureau.memory.forget')).toEqual([true]);
+  });
+
   test('keeps a memory added before its plugin is disabled when Undo is pressed', async () => {
     const { served, view, submit } = await formWith(() => ({ outcome: 'added', memory: ADDED }));
     await fireEvent.click(submit);
@@ -1947,6 +2069,7 @@ describe('adding a memory', () => {
         agentId: 'assistant',
         id: HELD_ID,
       });
+      expect(served.keptAlive('bureau.memory.forget')).toEqual([true]);
       expect(field.value).toBe(TEXT);
     });
 

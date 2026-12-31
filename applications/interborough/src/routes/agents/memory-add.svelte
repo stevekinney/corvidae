@@ -32,6 +32,7 @@
     type MemoryFault,
     type MemoryKind,
   } from '~/src/lib/memory-client.ts';
+  import { outlivingFetch } from '~/src/lib/outliving-fetch.ts';
   import { memoryListingsFilter } from '~/src/lib/query.ts';
   import { addRefusalWords } from './memory-presentation.ts';
 
@@ -71,7 +72,7 @@
 
   /** Removes the held copy; it is `heldId` that says whether one is still stored. */
   async function removeHeld(id: string): Promise<void> {
-    const forgotten = await forgetMemory(agentId, id);
+    const forgotten = await forgetMemory(agentId, id, { fetch: outlivingFetch });
     if (forgotten.deletion !== 'completed') throw new Error('The held copy was not removed.');
     if (heldId === id) heldId = undefined;
   }
@@ -97,7 +98,7 @@
   async function undoAdd(id: string): Promise<void> {
     if (readOnly) return;
     try {
-      const forgotten = await forgetMemory(agentId, id);
+      const forgotten = await forgetMemory(agentId, id, { fetch: outlivingFetch });
       if (forgotten.deletion !== 'completed') throw new Error('The memory was not removed.');
       void queryClient.invalidateQueries(memoryListingsFilter(agentId));
       onUndone(id);
