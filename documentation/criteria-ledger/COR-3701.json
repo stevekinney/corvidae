@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3701",
+  "branch": "steve/cor-3701-carousel-drag",
+  "checkedAt": "94bf7b6eb5721c9c585c647c3292b26cd94c9d18",
+  "briefVersion": "6cbfdbe31807",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/carousel/src/components/carousel/slide-places.ts, read by every move, comparison and choice in carousel.svelte; slide-places.test.ts, 18 cases: both directions, start and center, one to three and 2.5 in view, auto widths, scroll padding, a first slide moved by order, an unmeasured row, shared places"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/carousel-drag.playwright.ts, the table of 72 layouts and a row of five, three times in three engines; components/foundation/src/utilities/use-drag-scroll.svelte.test.ts, the landing cases"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/carousel-drag.playwright.ts, \"a press while the row moves by itself\": mouse, mouse drag, touch, pen, a finger the browser takes, a real finger that pans (Chromium only), Home, Next and a page button"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/carousel-drag.playwright.ts, the table reads what is drawn and the row's height on every frame, and the row of five that starts at its last slide with two in view"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/carousel-drag.playwright.ts, \"the slide beside the last can be used\": its button is clicked after the last page button, with two in view"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/carousel-drag.playwright.ts, \"the dot names the slide at rest\": arrow key, smooth and instant script scroll, and a centered row still on its first slide"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "the carousel, ScrollArea and keyboard-scroll browser suites, drag-click.playwright.ts and unhydrated-carousel-and-segments.playwright.ts; ScrollArea passes no places to useDragScroll, and its throwing tests are unedited"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "components/carousel/src/components/carousel/README.md, carousel.a11y.md and components/core/CHANGELOG.md under 0.45.0"
+    }
+  ]
+}
