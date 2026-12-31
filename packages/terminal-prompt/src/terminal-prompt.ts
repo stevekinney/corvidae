@@ -138,16 +138,32 @@ export function createTerminalPrompt(sources: TerminalPromptSources): TerminalPr
     raise(name);
   }
 
-  const listeners = signals.map(
-    (name) =>
-      [
-        name,
-        () => {
-          // An earlier listener of the same signal can have ended the prompt through its deadline.
-          if (open) interrupt(name, name);
-        },
-      ] as const,
-  );
+  const listeners: readonly (readonly [NodeJS.Signals, () => void])[] = [
+    ...signals.map(
+      (name) =>
+        [
+          name,
+          () => {
+            // An earlier listener of the same signal can have ended the prompt through its deadline.
+            if (open) interrupt(name, name);
+          },
+        ] as const,
+    ),
+    ['SIGCONT', onContinue],
+  ];
+
+  /** While a program is stopped its shell has the terminal, and gives it back with echo on. */
+  function onContinue(): void {
+    if (!open) return;
+    try {
+      // Raw mode still counts as on here, and turning on what is on changes nothing.
+      terminal.setRawMode(false);
+      terminal.setRawMode(true);
+    } catch {
+      // The rest of the line would be shown.
+      onEnd();
+    }
+  }
 
   /** A terminal's input ends when the terminal hangs up, whether or not the signal came first. */
   function onEnd(): void {

@@ -5,6 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { outcomeOf, rethrow } from '@lostgradient/testing/module-scope-scenario';
@@ -666,6 +667,105 @@ const signalled = await outcomeOf(async () => {
   }
 });
 
+const closed = await outcomeOf(async () => {
+  try {
+    const world = createWorld();
+    await world.run(['init']);
+    let screen = '';
+    const child = spawnWithHangGuard(
+      [main, 'pair', '--origin', world.origin, '--scope', scopeId, '--home', world.home],
+      {
+        env: world.environment,
+        terminal: {
+          data: (_terminal, data) => {
+            screen += Buffer.from(data).toString();
+          },
+        },
+      },
+    );
+    await waitUntil(() => screen.includes('Pairing code: ') || child.exitCode !== null, {
+      message: 'the prompt',
+    });
+    child.terminal!.close();
+    expect(await child.exited).toBe(3);
+  } finally {
+    cleanUp();
+  }
+});
+
+/** Half a code is typed, the command is stopped from elsewhere and continued with `fg`. */
+const continued = await outcomeOf(async () => {
+  try {
+    const world = createWorld();
+    await world.run(['init']);
+    const code = world.controller.issue('pair', 'MARKER-first-half-MARKER-second-half');
+    const middle = code.indexOf('MARKER-second-half');
+    const command = [
+      process.execPath,
+      '--no-env-file',
+      '--config=/dev/null',
+      '--preload',
+      fileURLToPath(import.meta.resolve('./terminal-notices.test-support.ts')),
+      main,
+      'pair',
+      '--origin',
+      world.origin,
+      '--scope',
+      scopeId,
+      '--home',
+      world.home,
+    ];
+    writeFileSync(
+      join(world.work, 'pair.sh'),
+      `echo "pid=$$."\nexec ${command.map((part) => `'${part}'`).join(' ')}\n`,
+    );
+    let screen = '';
+    const shell = spawnWithHangGuard(
+      ['/usr/bin/env', 'PS1=shell> ', '/bin/bash', '--noprofile', '--norc', '-i'],
+      {
+        cwd: world.work,
+        env: world.environment,
+        terminal: {
+          cols: 200,
+          rows: 50,
+          data: (_terminal, data) => {
+            screen += Buffer.from(data).toString();
+          },
+        },
+      },
+    );
+    const terminal = shell.terminal!;
+    const shows = (text: string, times = 1) =>
+      waitUntil(() => screen.split(text).length > times || shell.exitCode !== null, {
+        message: `${text}, ${times} times`,
+      });
+    await shows('shell> ');
+    terminal.write('sh pair.sh\r');
+    await shows('Pairing code: ');
+    const atPrompt = terminal.localFlags;
+    terminal.write(code.slice(0, middle));
+    await shows('Read.');
+    process.kill(Number(/pid=(\d+)\./.exec(screen)![1]), 'SIGTSTP');
+    await shows('shell> ', 2);
+    terminal.write('fg\r');
+    await shows('Continued.');
+    expect(terminal.localFlags).toBe(atPrompt);
+    terminal.write(`${code.slice(middle)}\r`);
+    await shows('Type yes to pair: ');
+    terminal.write('no\r');
+    await shows('shell> ', 3);
+    terminal.write('echo "exit=$?"; stty -a; exit\r');
+    await shell.exited;
+    terminal.close();
+    expect(screen).toContain('exit=3');
+    expect(screen).toContain('not confirmed');
+    expect(screen).not.toContain('MARKER');
+    expect(echo.exec(screen)?.[1]).toBe('echo');
+  } finally {
+    cleanUp();
+  }
+});
+
 /** Makes a certificate no client trusts. */
 async function selfSigned(): Promise<{ key: string; cert: string }> {
   const directory = freshDirectory('tls');
@@ -791,5 +891,13 @@ describe('pairing through the shipped command', () => {
 
   test('a code typed at the terminal is never shown, and echo is restored', () => {
     rethrow(terminal);
+  });
+
+  test('a code typed around a stop and `fg` is never shown, and echo is restored', () => {
+    rethrow(continued);
+  });
+
+  test('the command ends when its terminal closes at the prompt', () => {
+    rethrow(closed);
   });
 });

@@ -171,10 +171,39 @@ test('a signal that already ended the prompt through its deadline is not raised 
   expect(terminal.steps).toEqual(restoring);
 });
 
+test('a program continued after a stop hides the rest of the line again', async () => {
+  const terminal = fakeTerminal();
+  const { reading } = await terminal.prompt('Code: ');
+  terminal.type('half');
+  // The shell turned echo on meanwhile, and raw mode is set anew only once it has been left.
+  terminal.signalSource.emit('SIGCONT');
+  expect(terminal.modes).toEqual([true, false, true]);
+  terminal.type('rest\r');
+  expect(await reading).toBe('halfrest');
+  expect(terminal.screen()).toBe('Code: \n');
+  terminal.input.end();
+  terminal.signalSource.emit('SIGCONT');
+  expect(terminal.modes).toEqual([true, false, true, false]);
+  expect(terminal.listeners()).toBe(0);
+});
+
+test('a continued program that cannot hide the line again asks no further', async () => {
+  const terminal = fakeTerminal();
+  const { reading } = await terminal.prompt('Code: ');
+  terminal.terminal.setRawMode = () => {
+    throw new Error('setRawMode failed with errno: 5');
+  };
+  terminal.signalSource.emit('SIGCONT');
+  expect(terminal.listeners()).toBe(0);
+  expect(await failureOf(reading)).toBe('interrupted by SIGHUP');
+});
+
 test('shows no prompt once the input has ended', async () => {
   const terminal = fakeTerminal();
   const reading = terminal.input.readLine('Code: ', false, idle());
   terminal.events.emit('end');
+  // Checked before the wait, which would never end if the end of the input went unnoticed.
+  expect(terminal.listeners()).toBe(0);
   expect(await failureOf(reading)).toBe('interrupted');
   expect(terminal.screen()).toBe('');
   expect(terminal.modes).toEqual([true, false]);
@@ -187,8 +216,8 @@ test('a terminal that has gone, and cannot be restored, interrupts the prompt', 
     throw new Error('setRawMode failed with errno: 5');
   };
   terminal.events.emit('end');
-  expect(await failureOf(reading)).toBe('interrupted by SIGHUP');
   expect(terminal.listeners()).toBe(0);
+  expect(await failureOf(reading)).toBe('interrupted by SIGHUP');
 });
 
 test.each([

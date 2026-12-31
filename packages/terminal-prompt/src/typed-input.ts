@@ -1,10 +1,13 @@
 /** What has been typed at a terminal and not read, which only the system library can throw away. */
 import { dlopen, FFIType } from 'bun:ffi';
 
-/** `TCIFLUSH`, the input that was received and not read, has a number of its own on each system. */
+/**
+ * `TCIFLUSH`, the input that was received and not read, has a number of its own on each system.
+ * macOS also looks for a library without a path in the current directory, so its path is given.
+ */
 const system =
   process.platform === 'darwin'
-    ? { library: 'libSystem.B.dylib', unreadInput: 1 }
+    ? { library: '/usr/lib/libSystem.B.dylib', unreadInput: 1 }
     : { library: 'libc.so.6', unreadInput: 0 };
 
 /**

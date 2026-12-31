@@ -166,6 +166,62 @@ const closed = await outcomeOf(async () => {
 });
 test('the program ends when its terminal closes at the prompt', () => rethrow(closed));
 
+const early = await outcomeOf(async () => {
+  const cwd = mkdtempSync(join(directory, 'early-'));
+  writeFileSync(join(cwd, 'leave-by'), 'SIGINT before the question');
+  const run = onTerminal([process.execPath, '--preload', hold, source, ...connect], cwd);
+  await run.child.exited;
+  // The command answers the signal itself, so it does not die of it.
+  expect(run.child.signalCode ?? run.child.exitCode, run.screen()).toBe(130);
+  await waitUntil(() => run.screen().includes('Aborted'), { message: 'what the command says' });
+  run.terminal.close();
+});
+test('SIGINT before the question is asked ends the command as it does at the prompt', () => {
+  rethrow(early);
+});
+
+/** Half a secret is typed, the command is stopped from elsewhere and continued with `fg`. */
+const continued = await outcomeOf(async () => {
+  received.length = 0;
+  const cwd = mkdtempSync(join(directory, 'stopped-'));
+  writeFileSync(join(cwd, 'leave-by'), 'a stop');
+  const command = [process.execPath, '--preload', hold, source, ...connect];
+  writeFileSync(
+    join(cwd, 'connect.sh'),
+    `echo "pid=$$."\nexec ${command.map((part) => `'${part}'`).join(' ')}\n`,
+  );
+  const run = onTerminal(
+    ['/usr/bin/env', 'PS1=shell> ', '/bin/bash', '--noprofile', '--norc', '-i'],
+    cwd,
+  );
+  const shellAsks = (times: number) =>
+    waitUntil(() => run.screen().split('shell> ').length > times || run.child.exitCode !== null, {
+      message: `the shell's prompt, ${times} times`,
+    });
+  await shellAsks(1);
+  await run.type('sh connect.sh\r');
+  await run.shows('Secret: ');
+  const atPrompt = run.terminal.localFlags;
+  await run.type('MARKER-first');
+  await run.shows('Read.');
+  process.kill(Number(/pid=(\d+)\./.exec(run.screen())![1]), 'SIGTSTP');
+  await shellAsks(2);
+  await run.type('fg\r');
+  await run.shows('Continued.');
+  expect(run.terminal.localFlags).toBe(atPrompt);
+  await run.type('MARKER-second\r');
+  await shellAsks(3);
+  await run.type('stty -a; exit\r');
+  await run.child.exited;
+  run.terminal.close();
+  expect(received).toEqual(['MARKER-firstMARKER-second']);
+  expect(run.screen()).not.toContain('MARKER');
+  expect(run.screen()).toMatch(/\secho\s/);
+});
+test('a secret typed around a stop and `fg` arrives whole and is never shown', () => {
+  rethrow(continued);
+});
+
 const MARKER = 'MARKER-unread';
 /** Runs the command, then reads the terminal as the next program on it would, between `<` and `>`. */
 const shell = '"$@"; stty -icanon -echo min 0 time 0; printf "Left behind: <"; cat; printf ">\\n"';
