@@ -550,7 +550,13 @@ export function describeLostLaunch(
       const turn = gate();
       const task = await cutOff('landed', undefined, turn.opened);
       const other = await task.other();
-      await waitUntil(() => task.calls() === 1, { message: 'the other host to run it' });
+      await waitUntil(
+        async () => {
+          await maintain([other]);
+          return task.calls() === 1;
+        },
+        { message: 'the other host to run it' },
+      );
       await task.store.comeBack();
       // The first host has nothing left of the run once a pass has looked at its launch.
       await waitUntil(
