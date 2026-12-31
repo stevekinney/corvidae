@@ -94,6 +94,40 @@ describe('a durable run whose engine fails it (COR-1587)', () => {
   }
 });
 
+describe('a durable run that loses its store while it goes (COR-3730)', () => {
+  const driver = new Error('Connection terminated unexpectedly');
+  const unavailable = Object.assign(new Error('The store is away', { cause: driver }), {
+    code: 'STORAGE_UNAVAILABLE',
+  });
+  it.each([
+    ['the driver’s own error', driver],
+    ['an unreachable store', unavailable],
+  ])('ends the stream with the same code for %s', async (_name, error) => {
+    const refusing = refusingStorage({ error });
+    const generate = createScriptedGenerate([
+      { kind: 'block', barrier: 'hold' },
+      say('First.'),
+      say('Answer.'),
+    ]);
+    const opened = await openBureau({ generate, storage: refusing.storage });
+    const stream = await startStream(opened);
+    try {
+      await stream.until(EventType.STEP_STARTED);
+      await generate.reached('hold');
+      refusing.refuseWritesUnder(DURABLE_RUN_RECORD);
+      generate.release('hold');
+      await stream.rest();
+      expect(stream.received.at(-1)?.event).toMatchObject({
+        type: EventType.RUN_ERROR,
+        code: 'UNKNOWN',
+      });
+    } finally {
+      await stream.cancel().catch(() => undefined);
+      await opened.bureau.dispose();
+    }
+  });
+});
+
 describe('a durable run the engine times out (COR-1587)', () => {
   it('ends the stream with RUN_ERROR, and the run record and session read error', async () => {
     const generate = createScriptedGenerate([say('First.'), say('Second.'), say('Answer.')]);

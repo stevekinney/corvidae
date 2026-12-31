@@ -33,7 +33,9 @@ export const REFUSED_STORAGE_MESSAGE = 'This storage write is refused.';
  * every write whose keys satisfy a predicate. A refused write throws `message`, which a test
  * gives a distinctive text so it can check that the text never reaches a client.
  */
-export function refusingStorage(options: { readonly message?: string } = {}) {
+export function refusingStorage(
+  options: { readonly message?: string; readonly error?: Error } = {},
+) {
   const storage = new MemoryStorage();
   let refuses: ((keys: readonly string[]) => boolean) | undefined;
   let landFirst = false;
@@ -55,7 +57,7 @@ export function refusingStorage(options: { readonly message?: string } = {}) {
             landFirst = false;
             await call(...args);
           }
-          throw new Error(options.message ?? REFUSED_STORAGE_MESSAGE);
+          throw options.error ?? new Error(options.message ?? REFUSED_STORAGE_MESSAGE);
         }
         return call(...args);
       };
