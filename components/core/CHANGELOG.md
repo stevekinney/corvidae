@@ -2,6 +2,8 @@
 
 ## 0.45.0
 
+- Breaking: a `Popover` with a `trigger` snippet and without the new `lazy` prop keeps its panel in the server HTML, in a closed native popover, and no longer portals it: the panel stays where it is written, renders its content while closed, cannot sit in a paragraph, and docks to the bottom edge on a phone instead of opening a `Drawer`. `portalScopeClass` does not apply to it. Spread the snippet's new argument on the button (`{#snippet trigger(attributes)}`) and it opens on a page that is never hydrated. Pass `lazy` for the behavior of 0.44. `Citation` does, so its sources cannot be opened without a script.
+
 - A `Popover` that finishes closing no longer removes what the page, or an open dialog, gained after it opened, a popover opened while it was closing among them. Its portaled panel is now inside its portal scope from the start.
 - `SpeedDial` opens on a page that is never hydrated: its actions are in the server HTML in a closed native popover that the trigger opens, placed by CSS anchor positioning beside the trigger (up to `40rem` wide, a `left` or `right` dial is a column below or above it), and a dial opened before hydration stays open and reports `open` once. A served trigger has no `aria-expanded`, and one that starts `open` is served closed. An action that only calls a function does nothing without a script.
 - In WebKit, a press on the words or an icon inside a `Dropdown`, `MultiSelect`, `Navigation` or `SpeedDial` trigger no longer makes Tab skip what it opened. What such a trigger holds no longer takes the pointer; an element that needs it sets `pointer-events: auto`.
