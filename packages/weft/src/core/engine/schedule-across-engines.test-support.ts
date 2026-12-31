@@ -49,7 +49,7 @@ export function engineStorage(shared: Storage) {
         matches: (operations: readonly BatchOperation[]) => boolean;
       }
     | undefined;
-  let failRunStarts = false;
+  let runStartFailure: Error | undefined;
   let failScheduleWrites = false;
   let conditionalBatchCap: number | undefined;
   let conditionalBatches = 0;
@@ -74,12 +74,12 @@ export function engineStorage(shared: Storage) {
         }
         const operations = (property === 'batch' ? args[0] : args[1]) as BatchOperation[];
         if (
-          failRunStarts &&
+          runStartFailure !== undefined &&
           operations.some(
             (operation) => operation.type === 'put' && operation.key.startsWith('schedule-run:'),
           )
         ) {
-          return Promise.reject(new Error('simulated schedule start failure'));
+          return Promise.reject(runStartFailure);
         }
         if (failScheduleWrites && putsScheduleKey(operations)) {
           return Promise.reject(new Error('simulated schedule write failure'));
@@ -102,8 +102,11 @@ export function engineStorage(shared: Storage) {
     holdTimerRemoval(): Hold {
       return hold(removesTimer);
     },
-    failRunStarts(): void {
-      failRunStarts = true;
+    failRunStarts(error = new Error('simulated schedule start failure')): void {
+      runStartFailure = error;
+    },
+    allowRunStarts(): void {
+      runStartFailure = undefined;
     },
     /** Makes every write that puts the schedule key throw, as a storage fault does. */
     failScheduleWrites(): void {
