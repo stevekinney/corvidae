@@ -157,7 +157,7 @@ describe('createSessionPersistence', () => {
     ['this run’s end', 'run-1'],
     ['a newer run', 'run-2'],
   ] as const) {
-    it(`keeps the rows of a session that holds ${when}, and adds the ones it lacks`, async () => {
+    it(`keeps the run’s rows in a session that holds ${when}, and saves its edit of an earlier one`, async () => {
       const row = (id: string, position: number, content: string) => ({
         id,
         position,
@@ -175,7 +175,11 @@ describe('createSessionPersistence', () => {
       let storedSession: AgentSession | undefined = createAgentSession({
         id: 'session-late',
         agentName: 'default',
-        conversationHistory: history(row('question', 0, 'charged'), row('newer', 1, 'later')),
+        conversationHistory: history(
+          row('opening', 0, 'secret'),
+          row('question', 1, 'charged'),
+          row('newer', 2, 'later'),
+        ),
         metadata: { lastRunId, lastRunStatus: 'completed' },
       });
       const persistence = createSessionPersistence({
@@ -196,16 +200,27 @@ describe('createSessionPersistence', () => {
 
       await persistence.saveSession(
         'session-late',
-        new Conversation(history(row('question', 0, 'waits'), row('reply', 1, 'said'))),
+        new Conversation(
+          history(
+            row('opening', 0, 'redacted'),
+            row('question', 1, 'waits'),
+            row('reply', 2, 'said'),
+          ),
+        ),
         { lastRunId: 'run-1', lastRunStatus: 'completed' },
         undefined,
-        history(),
+        history(row('opening', 0, 'secret')),
         undefined,
         'run-1',
       );
 
       const { ids, messages } = storedSession.conversationHistory;
-      expect(ids.map((id) => messages[id]?.content)).toEqual(['charged', 'later', 'said']);
+      expect(ids.map((id) => messages[id]?.content)).toEqual([
+        'redacted',
+        'charged',
+        'later',
+        'said',
+      ]);
     });
   }
 });

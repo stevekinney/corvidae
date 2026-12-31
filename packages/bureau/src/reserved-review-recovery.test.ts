@@ -122,15 +122,19 @@ describe('endedReviewSessionOrListed (COR-3680)', () => {
     });
   });
 
-  it('leaves the rows the session already has as they are, and in their order', async () => {
+  it('saves what the run changed in a row the session has, once and in its place', async () => {
     const { sessions, transcript, read } = await stopped({ status: 'completed' });
     const [id] = transcript.ids;
+    const row = transcript.messages[id!]!;
     await sessions.update('session-1', (session) => ({
       ...session!,
       conversationHistory: {
         ...session!.conversationHistory,
-        ids: [...transcript.ids],
-        messages: { [id!]: { ...transcript.messages[id!]!, content: 'Charged.' } },
+        ids: [id!, 'later'],
+        messages: {
+          [id!]: { ...row, content: 'Not redacted.' },
+          later: { ...row, id: 'later', position: 1, content: 'Later.' },
+        },
       },
     }));
 
@@ -138,8 +142,8 @@ describe('endedReviewSessionOrListed (COR-3680)', () => {
 
     const stored = await sessions.load('session-1');
     expect(stored?.metadata['lastRunStatus']).toBe('completed');
-    expect(stored?.conversationHistory.ids).toEqual([id!]);
-    expect(stored?.conversationHistory.messages[id!]?.content).toBe('Charged.');
+    const { ids, messages } = stored!.conversationHistory;
+    expect(ids.map((key) => messages[key]?.content)).toEqual(['One charge to approve.', 'Later.']);
   });
 
   it('leaves a run that is still going to the host that has it', async () => {

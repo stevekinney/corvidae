@@ -7,7 +7,7 @@ import {
   type SessionSummary,
 } from '@lostgradient/operative';
 import type { RegistryAgnosticEngine } from '@lostgradient/weft';
-import { Conversation } from 'conversationalist';
+import { Conversation, createConversationHistory } from 'conversationalist';
 import { appendConversationMessages } from './provider-resolution.ts';
 import type { DiagnosticSink } from './bureau-types/options';
 import { BureauError } from './bureau-errors.ts';
@@ -131,12 +131,11 @@ async function recordEndOfReviewSession(
         const overrides = session.metadata['pendingApprovalOverrides'];
         return {
           ...session,
-          // With its own rows as the base, the transcript adds the rows the session lacks and leaves
-          // the ones it has.
+          // No host has listed the approval yet, so the run's rows are the newest there are.
           conversationHistory: appendConversationMessages(
             session.conversationHistory,
             conversationHistory,
-            conversationHistory,
+            createConversationHistory({ id: session.id }),
           ),
           metadata: {
             ...session.metadata,

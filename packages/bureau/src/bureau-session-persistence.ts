@@ -97,6 +97,18 @@ function appendConversationMessages(
   };
 }
 
+/** `base` with the rows it lacks from `candidate`, so a merge over it takes none of them as an edit. */
+function withRowsOf(
+  base: ConversationHistory,
+  candidate: ConversationHistory,
+): ConversationHistory {
+  return {
+    ...base,
+    ids: [...new Set([...base.ids, ...candidate.ids])],
+    messages: { ...candidate.messages, ...base.messages },
+  };
+}
+
 function enumerableRecord(
   value: JSONValue | undefined,
   includeArrays: boolean,
@@ -373,8 +385,9 @@ export function createSessionPersistence(dependencies: SessionPersistenceDepende
       const newerRunHoldsMarker =
         markerRunId !== undefined && typeof storedRunId === 'string' && storedRunId !== markerRunId;
       // Another host can have written this run's end from its checkpoint, and an approval been
-      // answered there since: the rows it holds are newer than this save's, which only adds the
-      // ones it lacks. So are those of a session a newer run has taken.
+      // answered there since. The stored copy of a row this run added is then the newer one, as it
+      // is once a newer run has the session, so this save only adds the ones that are missing. What
+      // the run changed in the rows it started from is still saved.
       const endStored =
         newerRunHoldsMarker ||
         (markerRunId !== undefined &&
@@ -403,7 +416,9 @@ export function createSessionPersistence(dependencies: SessionPersistenceDepende
           ? appendConversationMessages(
               existingSession.conversationHistory,
               conversation.current,
-              endStored ? conversation.current : baseConversationHistory,
+              endStored
+                ? withRowsOf(baseConversationHistory, conversation.current)
+                : baseConversationHistory,
             )
           : conversation.current,
         metadata: mergedMetadata,
