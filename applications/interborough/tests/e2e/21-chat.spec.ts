@@ -288,6 +288,12 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
     request,
     pageErrors,
   }) => {
+    pageErrors.expect({
+      pattern: /net::ERR_CONNECTION_RESET/,
+      reason: 'the test drops every read of a chat until it lets the page reconnect',
+      count: 6,
+      atMost: 40,
+    });
     for (const message of ['Fail 1 time, then refund.', 'Fail partway, then refund.']) {
       const threadId = newThreadId('retry-link-dropped');
       await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
@@ -307,12 +313,6 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
         if (!taken) return route.fallback();
         dropped += 1;
         return route.abort('connectionreset');
-      });
-      pageErrors.expect({
-        pattern: /net::ERR_CONNECTION_RESET|due to access control checks|Load failed|connection/iu,
-        reason: 'the test drops every read of the chat until it lets the page reconnect',
-        count: 1,
-        atMost: 40,
       });
 
       await retryButton(page).focus();
