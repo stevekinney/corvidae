@@ -12,6 +12,7 @@
   import { untrack } from 'svelte';
   import { createAnchoredOverlay } from '@lostgradient/foundation/_internal/anchored-overlay.svelte.ts';
   import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
+  import { scrollEdgeFade } from '@lostgradient/foundation/utilities/attachments.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { handleRovingKeydown } from '@lostgradient/foundation/utilities/roving-tabindex.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
@@ -27,7 +28,7 @@
   } from '@lostgradient/portal/components/portal/portal.utilities.svelte.ts';
   import { setSpeedDialContext } from './speed-dial.context.ts';
   import { waitForSpeedDialExit } from './speed-dial-exit.ts';
-  import { chooseSidewaysDirection } from './speed-dial-side.ts';
+  import { fitSpeedDial, revealAction, scrollByWheel } from './speed-dial-fit.ts';
   import {
     createQueuedFocusRestoration,
     getFocusTargetBeforeSpeedDial,
@@ -36,6 +37,7 @@
     isShowingPopover,
   } from './speed-dial-focus.ts';
   import type { SpeedDialDirection, SpeedDialProps } from './speed-dial.types.ts';
+  import '@lostgradient/foundation/components/_scroll-edge-fade.css';
   import './speed-dial.css';
 
   const actionsId = $props.id();
@@ -82,10 +84,15 @@
   const reducedMotion = useReducedMotion();
   const accessibleLabel = $derived(normalizeAriaLabel(ariaLabel));
   const sideways = $derived(direction === 'left' || direction === 'right');
-  // A sideways dial's side, chosen once when it opens and again only when the window changes size.
-  let sidewaysChoice = $state<SpeedDialDirection | null>(null);
+  // The side the open actions are on, and the style that keeps them to the room there. An `up` or
+  // `down` dial chooses again wherever its trigger goes; a `left` or `right` one holds its row's
+  // side by `fitSpeedDial`'s rule, and chooses afresh when the window changes size.
+  let chosenSide = $state<SpeedDialDirection | null>(null);
+  let roomStyle = $state('');
+  // Measures the open actions' room again, keeping a sideways dial's side.
+  let refit: (() => void) | null = null;
   const placement = $derived.by<Placement>(() => {
-    const side = sidewaysChoice ?? direction;
+    const side = chosenSide ?? direction;
     return side === 'up' ? 'top' : side === 'down' ? 'bottom' : side;
   });
 
@@ -101,12 +108,13 @@
     target: () => actionsPortalScopeElement,
   });
   const anchoredActions = createAnchoredOverlay({
-    open: () => !served && open && (!sideways || sidewaysChoice !== null),
+    open: () => !served && open && chosenSide !== null,
     anchor: () => getTriggerElement(),
     panel: () => actionsElement,
     placement: () => placement,
-    // The side is already chosen, so nothing may move it while the dial is open.
-    fallbackPlacements: () => (sideways ? [] : undefined),
+    // The side is already chosen. A positioner that flipped it would be answered with another cap,
+    // and flip again, on every frame in a dialog that clips.
+    fallbackPlacements: () => [],
     offset: () => {
       void spacingVersion;
       return getSpacingOffset();
@@ -128,9 +136,20 @@
   const actionsPositionStyle = $derived(
     anchoredActions.positionReady ? anchoredActions.positionStyle : retainedPositionStyle,
   );
+  // The room holds for as long as the actions are out, their exit included. The positioner has to
+  // find it there when it first measures them.
+  const actionsStyle = $derived(
+    [actionsPositionStyle, actionsScopeActive ? roomStyle : ''].filter(Boolean).join(' '),
+  );
   const orientation = $derived(
     resolvedDirection === 'left' || resolvedDirection === 'right' ? 'horizontal' : 'vertical',
   );
+  // Fades the end of the list that has more past it. A served dial is laid out by the stylesheet
+  // alone, and a list turned to another side is measured anew.
+  const edgeFade = $derived.by(() => {
+    void resolvedDirection;
+    return served ? false : scrollEdgeFade(orientation === 'horizontal' ? 'inline' : 'block');
+  });
   const inheritedPortalStyle = createInheritedPortalStyle(
     () => getTriggerElement(),
     () => actionsScopeActive && !hidden,
@@ -174,37 +193,82 @@
 
   $effect(() => {
     const panel = actionsElement;
-    if (!open || hidden || !sideways || !actionsScopeActive || !panel) {
-      sidewaysChoice = null;
+    if (!open || hidden || !actionsScopeActive || !panel) {
+      chosenSide = null;
       return;
     }
-    const requested = direction as 'left' | 'right';
-    const choose = () => {
+    const requested = direction;
+    const holdsSide = sideways;
+    // Text of another size needs other room.
+    void spacingVersion;
+    const fit = (held: SpeedDialDirection | null) => {
       const triggerElement = getTriggerElement();
       if (!triggerElement) return;
-      const around = triggerElement.getBoundingClientRect();
-      const { clientWidth, clientHeight } = document.documentElement;
-      // The offset, and the 8px the panel is kept inside the screen.
-      const spent = getSpacingOffset() + 8;
-      const drawnAs = panel.getAttribute('data-cinder-direction');
-      sidewaysChoice = chooseSidewaysDirection(
+      const fitted = fitSpeedDial({
+        panel,
+        trigger: triggerElement,
+        layer: getPortalTarget(),
         requested,
-        (side) => {
-          panel.setAttribute('data-cinder-direction', side);
-          return { width: panel.offsetWidth, height: panel.offsetHeight };
-        },
-        {
-          left: around.left - spent,
-          right: clientWidth - around.right - spent,
-          up: around.top - spent,
-          down: clientHeight - around.bottom - spent,
-        },
-      );
-      if (drawnAs !== null) panel.setAttribute('data-cinder-direction', drawnAs);
+        held,
+        offset: getSpacingOffset(),
+      });
+      chosenSide = fitted.direction;
+      roomStyle = fitted.style;
+    };
+    const choose = () => fit(null);
+    const follow = () => fit(holdsSide ? chosenSide : null);
+    // A dialog that scrolls carries the list along in the dialog's own box, so the positioner writes
+    // nothing new while the room changes. The list's own scrolling moves nothing.
+    const scrolled = (event: Event) => {
+      if (!(event.target instanceof Node) || !panel.contains(event.target)) follow();
     };
     untrack(choose);
+    refit = follow;
     window.addEventListener('resize', choose);
-    return () => window.removeEventListener('resize', choose);
+    window.addEventListener('scroll', scrolled, { capture: true, passive: true });
+    return () => {
+      refit = null;
+      window.removeEventListener('resize', choose);
+      window.removeEventListener('scroll', scrolled, { capture: true });
+    };
+  });
+
+  // The positioner also follows a trigger that moves with no scroll or resize, as when content
+  // above it grows. Its new place has other room.
+  $effect(() => {
+    void anchoredActions.positionStyle;
+    untrack(() => refit?.());
+  });
+
+  $effect(() => {
+    const panel = actionsElement;
+    if (!panel) return;
+    // After the engine's own scroll to the button.
+    const focused = (event: FocusEvent) => {
+      requestAnimationFrame(() => revealAction(panel, event.target));
+    };
+    panel.addEventListener('focusin', focused);
+    return () => panel.removeEventListener('focusin', focused);
+  });
+
+  // A new cap or side can leave the focused action out of the list's view.
+  $effect(() => {
+    const panel = actionsElement;
+    if (!panel || !open) return;
+    void roomStyle;
+    void resolvedDirection;
+    const frame = requestAnimationFrame(() => revealAction(panel, document.activeElement));
+    return () => cancelAnimationFrame(frame);
+  });
+
+  // WebKit alone needs the wheel given to the list, and `GestureEvent` is its own. Elsewhere the
+  // engine scrolls the list and holds a gesture on it, which cancelling a turn would give up.
+  $effect(() => {
+    const panel = actionsElement;
+    if (!panel || !open || !('GestureEvent' in window)) return;
+    const wheel = (event: WheelEvent) => scrollByWheel(panel, event);
+    panel.addEventListener('wheel', wheel, { passive: false });
+    return () => panel.removeEventListener('wheel', wheel);
   });
 
   $effect.pre(() => {
@@ -571,6 +635,7 @@
   <div
     bind:this={actionsElement}
     {@attach actionsPortal}
+    {@attach edgeFade}
     id={actionsId}
     role="toolbar"
     aria-label="Actions"
@@ -582,7 +647,7 @@
     data-cinder-closing={!open && actionsScopeActive ? '' : undefined}
     popover={served ? 'auto' : undefined}
     data-cinder-served={served ? '' : undefined}
-    style={served ? `position-anchor: --${actionsId};` : actionsPositionStyle}
+    style={served ? `position-anchor: --${actionsId};` : actionsStyle}
     aria-hidden={hidden ||
     (!served &&
       ((!open && actionsScopeActive) ||
