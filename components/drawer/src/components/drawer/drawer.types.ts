@@ -131,7 +131,7 @@ type DrawerComponentProps = {
   count?: string;
   /** Custom header. Falls back to a default header that renders `title`. */
   header?: Snippet;
-  /** Drawer body content. Required. */
+  /** The body. Its children sit 16px apart. The drawer's actions go in `footer`, not here. */
   children: Snippet;
   /** Optional footer (e.g. action buttons). */
   footer?: Snippet;

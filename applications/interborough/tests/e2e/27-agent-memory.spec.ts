@@ -1031,7 +1031,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
       .click();
     const dialog = page.getByRole('dialog', { name: MEMORY_COPY.govern.quarantine.dialog.title });
     await expect(dialog).not.toContainText('cannot be undone');
-    await expect(dialog).toContainText('It stays stored, and you can forget it.');
+    await expect(dialog).toContainText('but not what was derived from it');
     await expect(dialog).toContainText(label.slice(0, 20));
     await dialog.getByLabel(MEMORY_COPY.govern.quarantine.dialog.reasonLabel).fill('It is wrong.');
     await dialog

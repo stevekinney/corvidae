@@ -4,6 +4,12 @@ Generic modal shell for rich content, forms, and structured workflows. Use the m
 
 See the [dialog preset boundary](https://github.com/stevekinney/cinder/blob/main/docs/decisions/dialog-presets.md) for the durable distinction from ConfirmDialog and AlertDialog.
 
+## Body and footer
+
+The body's children sit 16px apart, so a sentence and what follows it never touch. A page that wants another distance sets its own margin on the child.
+
+The dialog's actions go in `footer`, which aligns them to the end, keeps them in view while the body scrolls, and lays them out on a phone. To submit a form in the body, give the form an `id` and the submit button a matching `form`. In development, a modal with no footer whose body, or whose form, ends in a row of buttons logs a warning.
+
 ## As a bottom sheet
 
 `sheetBelow` (a CSS length; `"760px"` by default, as for ConfirmDialog, so every dialog takes one narrow-screen presentation; `false` keeps the centred card) makes the modal dock to the bottom edge below that viewport width. It reads the viewport, not a container: a dialog opens in the top layer, where the viewport is the only container it has. Docked, it has a 20px top radius with a square bottom edge, a grabber, an upward shadow, 32px of padding under the last row (more where the device reports a bottom safe area), a height capped so the body scrolls inside the sheet, and a lift above the on-screen keyboard. Footer actions wrap as needed; secondary actions keep their intrinsic width while the final confirmation fills available space and can wrap its label instead of overflowing. DOM order is unchanged, so the first action keeps initial focus. Under reduced motion the sheet cross-fades instead of sliding.
@@ -108,10 +114,8 @@ This conditional requirement is expressed in the generated JSON Schema below via
 <Modal bind:open title="Rename item" {triggerRef}>
   <Input id="modal-name" bind:value={name} label="New name" placeholder="Enter a name…" autofocus />
   {#snippet footer()}
-    <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
-      <Button variant="secondary" label="Cancel" onclick={() => (open = false)} />
-      <Button variant="primary" label="Save" onclick={() => (open = false)} />
-    </div>
+    <Button variant="secondary" label="Cancel" onclick={() => (open = false)} />
+    <Button variant="primary" label="Save" onclick={() => (open = false)} />
   {/snippet}
 </Modal>
 ```
@@ -135,8 +139,8 @@ This conditional requirement is expressed in the generated JSON Schema below via
 | `role` | `"dialog"` \| `"alertdialog"` | no | — | ARIA role applied to the underlying dialog element. Default `dialog`. |
 | `sheetBelow` | `string` \| `false` | no | `"760px"` | Viewport width below which the modal opens as a bottom sheet instead of a centred card: it docks to the bottom edge with rounded top corners and, when a backdrop press can dismiss it, a grabber (an alertdialog draws none, since the handle would promise a gesture), its footer actions stack at full width, drawn at the button's painted height with the 44px reached through its hit area, with the last action (the confirmation) first, and it rides above the on-screen keyboard and the bottom safe area. A CSS length such as `"760px"`, or `false` for the centred card at every width. Ignored for `chrome="none"`. |
 | `title` | `string` | no | — | Text rendered as the modal's visible heading and used as its accessible label. |
-| `children` | `(opaque)` | yes | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
-| `footer` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
+| `children` | `(opaque)` | yes | — | The body. Its children sit 16px apart. The dialog's actions go in `footer`, not here. Not expressible in JSON Schema; see the component types for the signature. |
+| `footer` | `(opaque)` | no | — | The dialog's actions, such as Cancel and Save, as `Button`s with no wrapper: the footer aligns them to the end, keeps them in view while the body scrolls, and lays them out on a phone. To submit a form in the body, give the form an `id` and the submit button a matching `form`. Not expressible in JSON Schema; see the component types for the signature. |
 | `headerTrailing` | `(opaque)` | no | — | Content drawn at the trailing edge of the header, on the title's line (a count such as "3 of 9 chosen"). It is not part of the dialog's accessible name. With the close button hidden it sits at the panel's own padding; with the close button shown it stays clear of it. Ignored by `chrome="none"`, which draws no header. Not expressible in JSON Schema; see the component types for the signature. |
 | `onDismiss` | `(opaque)` | no | — | Fired on user-initiated dismissal. Includes: Escape key (native dialog 'cancel' event), backdrop click, and the close-X button. EXCLUDES: parent-driven open = false. Callbacks are not awaited and thrown callbacks do not block close. Not expressible in JSON Schema; see the component types for the signature. |
 | `onExitComplete` | `(opaque)` | no | — | Fired once the exit transition genuinely finishes and the panel actually unmounts — not when `open` first flips false. Modal keeps its children mounted for the whole exit-transition window (via `SlidingDialogState`), so a CONSUMER that composes Modal and wraps it in its own `{#if}` keyed directly on the same condition that flips `open` false would destroy the whole component instance before this exit ever gets a chance to play. Use this callback to decouple that wrapping condition from the live open state: keep the composing consumer's own mount gate true until this fires, then clear it. Fires immediately (no animation) when `prefers-reduced-motion: reduce` collapses the transition duration to zero. Does NOT fire if `open` flips back to true before the exit transition completes (a reopen-during-close) — the panel never actually unmounts in that case, so the composing consumer's mount gate must stay on. Same pattern as `PopoverProps`/`SelectionPopoverProps`' `onExitComplete` (CIN-376). Not expressible in JSON Schema; see the component types for the signature. |
