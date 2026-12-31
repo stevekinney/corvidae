@@ -6,6 +6,8 @@
 // certificate verification off or run other code.
 import { homedir } from 'node:os';
 
+import { openTypedInput } from '@lostgradient/terminal-prompt';
+
 import { openPage } from './browser.ts';
 import { endProcess, runCommandLine } from './command-line.ts';
 import { createCredentialInput, startDeadline } from './credential-input.ts';
@@ -34,6 +36,7 @@ const exitCode = await runCommandLine(Bun.argv.slice(2), {
     terminal: process.stdin,
     signalSource: process,
     write: (text) => process.stderr.write(text),
+    openTyped: () => openTypedInput(0),
     open: (source) => (source === 'stdin' ? Bun.stdin : Bun.file(source)).stream(),
   }),
   startDeadline,

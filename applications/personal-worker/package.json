@@ -27,6 +27,7 @@
     "@lostgradient/process-lease": "workspace:*",
     "@lostgradient/storage": "workspace:*",
     "@lostgradient/storage-bun-sqlite": "workspace:*",
+    "@lostgradient/terminal-prompt": "workspace:*",
     "@lostgradient/weft": "workspace:*",
     "@lostgradient/worker-host": "workspace:*",
     "armorer": "workspace:*",

@@ -145,7 +145,7 @@ Pairing with a different controller or scope is refused until `unpair`. It is al
 
 The code is sent to the origin you typed when the attempt starts, before the summary you confirm. Check `--origin` before entering a code.
 
-At a terminal, echo stays off from the first prompt until the command ends, and anything typed while no prompt is shown is discarded.
+At a terminal, echo stays off from the first prompt until the command ends, and anything typed while no prompt is shown is discarded. A code or key typed at a prompt is never shown, also when the command is stopped, and what the command had not read yet is discarded rather than left for the shell. Only what is typed or pasted after the command has given the terminal back goes to the shell.
 
 ## Unpairing
 
