@@ -86,6 +86,7 @@ import {
 } from '@lostgradient/storage';
 import { type WorkflowState } from '@lostgradient/weft';
 
+import { isStoreUnavailable } from './bureau-errors.ts';
 import type { RunSummary } from './bureau-types/runs';
 import { getOwn } from 'conversationalist';
 
@@ -1043,7 +1044,8 @@ export type RunCreationAttempt =
       /** Refuses a claimant superseded by a later reserved admission. */
       assertCurrent(): Promise<void>;
       /**
-       * Record the created run's receipt. Rejects with
+       * Record the created run's receipt, with one more try when the store could not be reached.
+       * Rejects with
        * {@link RunCreationReceiptUnrecordedError} when the record cannot be
        * written; the run still exists then, and the caller decides its fate.
        */
@@ -1555,11 +1557,16 @@ export function createRunCreationLedger(
             throw new Error('Run creation claim was superseded');
         },
         async complete(summary) {
+          const record = () =>
+            ledger.complete(entry, { receipt: receiptFor(entry, summary.status), summary });
           let recorded: CommandLedgerCompletedEntry<RunCreationClaim, RunCreationLedgerResult>;
           try {
-            recorded = await ledger.complete(entry, {
-              receipt: receiptFor(entry, summary.status),
-              summary,
+            // The run is going by now, and a receipt that is not recorded stops it. One lost
+            // connection does not decide that: the store opens another, and a write that had
+            // landed is found as this claim's own. A second failure means the store is away.
+            recorded = await record().catch((error: unknown) => {
+              if (!isStoreUnavailable(error)) throw error;
+              return record();
             });
           } catch (error) {
             const failure = new RunCreationReceiptUnrecordedError(
