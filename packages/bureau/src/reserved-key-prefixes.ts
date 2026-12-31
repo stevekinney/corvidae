@@ -220,6 +220,10 @@ export const BUREAU_RESERVED_KEY_FAMILIES: readonly ReservedKeyFamily[] = [
   ),
   kept('bureau-workflow-schedule:', 'a workflow’s schedule, not a chat’s'),
   kept('bureau-workflow-snapshot:v1:', 'a workflow’s definition snapshot, not a chat’s'),
+  kept(
+    'bureau-workflow-starter:v1:',
+    'whether an API key last saved a content of a workflow file or switched it on, not a chat’s',
+  ),
   contentFree(
     'chat-content-purge-pending:v1:',
     'the record of a purge that is owed: the chat’s id, incarnation and run ids',
