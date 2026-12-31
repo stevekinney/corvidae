@@ -43,7 +43,7 @@
         style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--cinder-space-4);"
       >
         {#each testimonials as item (item.name)}
-          <li>
+          <li style="display: grid;">
             <Card>
               <blockquote
                 style="margin: 0; font-size: var(--cinder-text-lg); line-height: var(--cinder-leading-relaxed);"
