@@ -14,7 +14,7 @@ export const editorAppFixtureDeclarations = {
   // hidden toolbar.
   // `suppressed` shows the chosen toolbar buttons and a held-back image.
   // `sheet` is the field in a Modal, closed until its button opens it.
-  'markdown-field': ['assertion', 'states', 'suppressed', 'sheet'],
+  'markdown-field': ['assertion', 'states', 'suppressed', 'sheet', 'loading', 'locked'],
   'review-editor': ['assertion'],
   'review-editor-accessibility': ['assertion'],
   'review-editor-comments': ['assertion'],

@@ -850,6 +850,160 @@ test('Escape closes the formatting panel first, then the Modal', async ({ compon
   await expect(sheet(page)).toBeHidden();
 });
 
+test('with text at twice its size, the link panel stays on a 320 pixel screen', async ({
+  componentPage,
+}) => {
+  const viewport = { name: 'mobile', width: 320, height: 640 } as const;
+  const page = await componentPage.open({
+    entry,
+    theme: 'light',
+    viewport,
+    fixtureName: 'sheet',
+  });
+  await page.addStyleTag({ content: 'html { font-size: 200% }' });
+  await page.getByRole('button', { name: 'Open sheet' }).click();
+  await surface(page, 'sheet-body').click();
+  await page.keyboard.press('ControlOrMeta+k');
+  const panel = page.getByRole('dialog', { name: 'Insert Link' });
+  const url = panel.getByRole('textbox', { name: 'URL' });
+  await expect(url).toBeFocused();
+
+  await expect(panel.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
+  await expect(url).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByRole('button', { name: 'Insert' })).toBeInViewport({ ratio: 1 });
+  const box = (await panel.boundingBox())!;
+  const insert = (await panel.getByRole('button', { name: 'Insert' }).boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+  expect(insert.x + insert.width).toBeLessThanOrEqual(box.x + box.width);
+});
+
+const UNDO = 'ControlOrMeta+z';
+
+/** The stored values, each in a form. */
+async function openLoading(componentPage: ComponentPage): Promise<Page> {
+  const page = await componentPage.open({
+    entry,
+    theme: 'light',
+    viewport: VIEWPORT,
+    fixtureName: 'loading',
+  });
+  await expect(page.locator('.markdown-editor-wrapper[data-ready="true"]')).toHaveCount(4);
+  return page;
+}
+
+const loaded = async (page: Page, id: string, what: 'value' | 'reports'): Promise<unknown> =>
+  JSON.parse((await page.getByTestId(`${id}-${what}`).textContent()) ?? 'null');
+
+for (const [id, stored] of [
+  ['emptied', 'one\n\n<br />\n\ntwo\n'],
+  ['ended', 'one\n'],
+] as const) {
+  test(`loading ${JSON.stringify(stored)} adds nothing to undo`, async ({ componentPage }) => {
+    const page = await openLoading(componentPage);
+    await expect(frame(page, id).getByRole('button', { name: /^Undo/ })).toBeDisabled();
+    await surface(page, id).focus();
+    await page.keyboard.press(UNDO);
+    await page.waitForTimeout(SETTLED_MILLISECONDS);
+    expect(await loaded(page, id, 'value')).toBe(stored);
+    expect(await entries(page, `${id}-form`)).toEqual([stored]);
+    expect(await loaded(page, id, 'reports')).toEqual([]);
+  });
+}
+
+test('typing into a stored value focused from script starts at its start', async ({
+  componentPage,
+}) => {
+  const page = await openLoading(componentPage);
+  await surface(page, 'ended').focus();
+  await page.keyboard.type('X');
+  await expect.poll(() => loaded(page, 'ended', 'value')).toBe('Xone');
+});
+
+test('another spelling adds nothing to undo, and a new value arrives and undoes', async ({
+  componentPage,
+}) => {
+  const page = await openLoading(componentPage);
+  const undo = frame(page, 'spelled').getByRole('button', { name: /^Undo/ });
+  await page.getByRole('button', { name: 'Respell' }).click();
+  await surface(page, 'spelled').focus();
+  await page.keyboard.press(UNDO);
+  await page.waitForTimeout(SETTLED_MILLISECONDS);
+  await expect(undo).toBeDisabled();
+  expect(await entries(page, 'spelled-form')).toEqual(['* a']);
+  expect(await loaded(page, 'spelled', 'reports')).toEqual([]);
+
+  await page.getByRole('button', { name: 'Replace' }).click();
+  await expect(surface(page, 'spelled')).toHaveText('new');
+  await page.waitForTimeout(SETTLED_MILLISECONDS);
+  await surface(page, 'spelled').focus();
+  await page.keyboard.press(UNDO);
+  await expect(surface(page, 'spelled')).toHaveText('a');
+  await page.waitForTimeout(SETTLED_MILLISECONDS);
+  const value = await loaded(page, 'spelled', 'value');
+  expect(await entries(page, 'spelled-form')).toEqual([value]);
+  expect(((await loaded(page, 'spelled', 'reports')) as string[]).at(-1)).toBe(value);
+});
+
+test('a page that adds a final newline to each report keeps the caret', async ({
+  componentPage,
+}) => {
+  const page = await openLoading(componentPage);
+  await surface(page, 'newlined').getByText('word').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('a');
+  await expect.poll(() => loaded(page, 'newlined', 'value')).toBe('worda\n');
+  await page.waitForTimeout(SETTLED_MILLISECONDS);
+  await page.keyboard.type('b');
+  await expect.poll(() => loaded(page, 'newlined', 'value')).toBe('wordab\n');
+});
+
+for (const [opener, name] of [
+  ['Open kept', 'Kept'],
+  ['Open busy', 'Busy'],
+] as const) {
+  test(`${name}: a dialog that takes no Escape leaves a search input and a select list theirs`, async ({
+    componentPage,
+    browserName,
+  }) => {
+    const page = await componentPage.open({
+      entry,
+      theme: 'light',
+      viewport: VIEWPORT,
+      fixtureName: 'locked',
+    });
+    await page.getByRole('button', { name: opener }).click();
+    const dialog = page.getByRole('dialog', { name });
+
+    for (const field of ['Native search', 'Find']) {
+      const search = dialog.getByRole('searchbox', { name: field });
+      await search.fill('words');
+      await search.press('Escape');
+      // WebKit clears no search input on Escape, in or out of a dialog.
+      if (browserName !== 'webkit') await expect(search).toHaveValue('');
+      await search.press('Escape');
+      await search.press('Escape');
+      await page.waitForTimeout(SETTLED_MILLISECONDS);
+      await expect(dialog).toBeVisible();
+    }
+
+    const select = dialog.getByRole('combobox', { name: 'Choose' });
+    // Firefox has no customizable select yet, so it draws its own list, outside the page.
+    if (await page.evaluate(() => CSS.supports('appearance', 'base-select'))) {
+      await select.click();
+      await expect.poll(() => select.evaluate((element) => element.matches(':open'))).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect.poll(() => select.evaluate((element) => element.matches(':open'))).toBe(false);
+    }
+    await select.focus();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(SETTLED_MILLISECONDS);
+    await expect(dialog).toBeVisible();
+  });
+}
+
 test('Escape closes the block type menu first, then the Modal', async ({ componentPage }) => {
   const page = await openSheet(componentPage);
   await sheet(page).getByRole('button', { name: 'Style: Paragraph' }).click();

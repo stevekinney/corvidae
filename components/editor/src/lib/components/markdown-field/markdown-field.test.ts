@@ -139,8 +139,9 @@ describe('MarkdownField', () => {
   for (const stored of ['one\n\n<br />\n\ntwo\n', 'one\n', '* one\n', '\n\none']) {
     test(`loading ${JSON.stringify(stored)} leaves nothing to undo`, async () => {
       const field = await mount({ initialValue: stored });
+      // load-proof: Undo must never come on, and a longer wait only gives it more time to.
       await quietFor(SETTLED_MILLISECONDS);
-      expect(field.getByRole<HTMLButtonElement>('button', { name: /^Undo/ }).disabled).toBe(true);
+      expect(field.getByRole('button', { name: /^Undo/ }).hasAttribute('disabled')).toBe(true);
       expect(field.component.getValue()).toBe(stored);
       expect(field.submitted()).toEqual([stored]);
     });
@@ -148,11 +149,12 @@ describe('MarkdownField', () => {
 
   test('a value in another spelling adds nothing to undo, and a new one arrives', async () => {
     const field = await mount({ initialValue: '- a' });
-    const undo = () => field.getByRole<HTMLButtonElement>('button', { name: /^Undo/ });
+    const undo = () => field.getByRole('button', { name: /^Undo/ });
     for (const spelling of ['* a', '- a\n', '+ a']) {
       field.component.setValue(spelling);
+      // load-proof: Undo must never come on, and a longer wait only gives it more time to.
       await quietFor(SETTLED_MILLISECONDS);
-      expect(undo().disabled).toBe(true);
+      expect(undo().hasAttribute('disabled')).toBe(true);
       expect(field.submitted()).toEqual([spelling]);
     }
     field.component.setValue('something else');

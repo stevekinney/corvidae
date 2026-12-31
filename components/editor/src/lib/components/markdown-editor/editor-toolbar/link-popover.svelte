@@ -72,6 +72,8 @@
     panel: () => popoverElement,
     placement: () => 'bottom-start' as Placement,
     offset: () => 8,
+    // With room neither above nor below, the panel covers its anchor to stay on the screen.
+    shiftCrossAxis: () => true,
     widthMode: () => 'content',
   });
 
@@ -423,10 +425,14 @@
     gap: var(--cinder-space-3);
     padding: var(--cinder-space-3);
     background: var(--cinder-surface);
+    /* The part that scrolls where large text outgrows the screen. */
+    min-height: 0;
+    overflow-y: auto;
   }
 
   .link-popover-footer {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--cinder-space-2);
@@ -443,6 +449,8 @@
 
   .link-popover-primary-actions {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: var(--cinder-space-2);
     margin-inline-start: auto;
   }
