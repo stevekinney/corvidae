@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3735",
+  "branch": "steve/cor-3735-launch-write",
+  "checkedAt": "62088c780f29b62814e9717323b5516c5a5d8beb",
+  "briefVersion": "5a3838735e6f",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "lost-launch.test-support.ts on SQLite and PostgreSQL: 'is made again when it is refused, and the task ends with its answer' and 'is made again once a store that stayed away is back, and no end is told before'. Both fail over main's product code. scheduler-poll-interval.test.ts: a timer poll that cannot reach the store no longer ends the process, which main does. With the store away for 75 seconds the task goes on, on both stores."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "lost-launch.test-support.ts on both stores: 'ends the task with its reason when it landed unheard after a call was approved, denied, expired, and a new message goes on' and 'ends the task with its reason once a store that stayed away after it landed is back'. All fail over main's product code. Each asserts no second model call and one charge."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "lost-launch.test-support.ts, 'the launch of the run a first message starts', on both stores: refused, landed, and the store away for either. All fail over main's product code. The reason is 'The agent did not start. You can send the message again.'"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "lost-launch.test-support.ts on both stores: a next host after a stop, another host that starts, and one that is open. Already held on main: a continuation that goes on in the next host, refused or landed, one that another host has after a refused write, and a first message that the next host takes up after it landed. The other two-host and restart cases fail over main's product code."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "lost-launch.test-support.ts on both stores: 'is found gone by a host that stalled, while the next one takes the run off' reads WORKING where main's product code reads CANCELED; the same with a host that was open, under automatic and manual maintenance; 'fails the task once when a host that stalled finds its run canceled' for a first message. All fail over main's product code."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "lost-launch.test-support.ts searches everything that is stored, GetTask and the stream for the engine's and the store's text, and finds the full error in the host's log. a2a-continuation-ends.test.ts does so for the webhook, for a continuation and a first message. A failure of the agent's own run keeps its text."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "a2a-continuation-recovery.test-support.ts on both stores: 'gives up a pending command' and 'a completed command that names a run without a record, whose workflow never began'. The test lays down the older host's data. Both fail over main's product code."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "lost-launch.test-support.ts, 'is not said to be of a run that never began when an external agent's start fails with its record ended, open': each rule removed fails at least one of them. a2a-continuation-recovery.test-support.ts, 'never says of an external agent's run that it never began': the order whose continuation comes first fails without the rule, the other two orders pass without it."
+    }
+  ]
+}
