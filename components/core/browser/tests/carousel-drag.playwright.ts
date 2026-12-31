@@ -328,10 +328,29 @@ for (const direction of ['ltr', 'rtl'] as const) {
   });
 }
 
-for (const width of [320, 390, 768, 1280]) {
-  test(`at ${width} no row changes its height as the script takes over`, async ({ page }) => {
+// The last four are the width of the row itself, on either side of where the styles count the third
+// slide and the fourth: two and three slides of 16rem, and their gaps.
+for (const [width, measured] of [
+  [320, 'window'],
+  [390, 'window'],
+  [768, 'window'],
+  [1280, 'window'],
+  [528, 'row'],
+  [544, 'row'],
+  [796, 'row'],
+  [812, 'row'],
+] as const) {
+  test(`with a ${measured} of ${width} no row changes its height as the script takes over`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height: 900 });
     const hydrate = await openServed(page);
+    if (measured === 'row') {
+      const row = page.locator('.cinder-carousel__viewport').first();
+      const around = width - (await row.evaluate((element) => element.clientWidth));
+      await page.setViewportSize({ width: width + around, height: 900 });
+      expect(await row.evaluate((element) => element.clientWidth)).toBe(width);
+    }
     // Less the native scrollbar, which a row has until then.
     const heights = () =>
       page
@@ -577,10 +596,14 @@ test.describe('a press while the row moves by itself', () => {
     await expect(currentDot(page, NAME)).toHaveAccessibleName(`Go to Slide ${slide}`);
   });
 
-  for (const frames of [0, 1, 2, 3]) {
-    test(`of the opposite arrow key ${frames} frames after the first`, async ({ page }) => {
+  for (const [name, frames] of ['ltr-start-1', 'rtl-start-1'].flatMap((row) =>
+    [0, 1, 2, 3].map((count) => [row, count] as const),
+  )) {
+    test(`of the opposite arrow key ${frames} frames after the first, ${name}`, async ({
+      page,
+    }) => {
       await open(page);
-      const row = rowOf(page, NAME);
+      const row = rowOf(page, name);
       await row.scrollIntoViewIfNeeded();
       await row.evaluate(async (element, wait) => {
         const press = (key: string) =>
@@ -593,7 +616,7 @@ test.describe('a press while the row moves by itself', () => {
       }, frames);
       await rest(row);
       expect(await positionOf(row)).toBeLessThanOrEqual(1);
-      await expect(currentDot(page, NAME)).toHaveAccessibleName('Go to Slide 1');
+      await expect(currentDot(page, name)).toHaveAccessibleName('Go to Slide 1');
     });
   }
 
@@ -611,10 +634,12 @@ test.describe('a press while the row moves by itself', () => {
     expect(
       await row.evaluate((element) => ({
         gliding: element.hasAttribute('data-cinder-gliding'),
-        cursor: getComputedStyle(element).cursor,
+        cursors: [element, element.children[1]!.querySelector('p')!].map(
+          (part) => getComputedStyle(part).cursor,
+        ),
         inert: [...element.children].slice(0, 3).map((slide) => (slide as HTMLElement).inert),
       })),
-    ).toEqual({ gliding: true, cursor: 'grab', inert: [true, false, true] });
+    ).toEqual({ gliding: true, cursors: ['grab', 'grab'], inert: [true, false, true] });
     await expect(scope.getByRole('button', { name: 'Previous', exact: true })).toBeEnabled();
     await expect(currentDot(page, NAME)).toHaveAccessibleName('Go to Slide 2');
     // Pressed where it is now: Playwright's own click would wait until the row is still.
@@ -624,6 +649,48 @@ test.describe('a press while the row moves by itself', () => {
     await rest(row);
     expect(Math.abs((await positionOf(row)) - (await placeOf(row, 2)))).toBeLessThanOrEqual(1);
   });
+
+  for (const pointerType of ['mouse', 'touch', 'pen']) {
+    test(`of a ${pointerType} pointer stops the glide after a drag`, async ({ page }) => {
+      await open(page);
+      const row = rowOf(page, NAME);
+      await row.scrollIntoViewIfNeeded();
+      const box = (await row.boundingBox())!;
+      await page.mouse.move(box.x + box.width * 0.9, box.y + 12);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.5, box.y + 12, { steps: 5 });
+      await page.mouse.up();
+      const send = async (type: 'pointerdown' | 'pointerup') => {
+        if (pointerType === 'mouse') {
+          await (type === 'pointerdown' ? page.mouse.down() : page.mouse.up());
+          return;
+        }
+        await row.evaluate(
+          (element, event) =>
+            element.children[1]!.dispatchEvent(
+              new PointerEvent(event.type, {
+                pointerType: event.pointerType,
+                pointerId: 41,
+                bubbles: true,
+              }),
+            ),
+          { type, pointerType },
+        );
+      };
+      await send('pointerdown');
+      expect(await movement(row)).toBeLessThanOrEqual(1);
+      const place = await placeOf(row, 2);
+      // It was still on its way, or the press would say nothing.
+      expect(await positionOf(row)).toBeLessThan(place - 1);
+      await expect(row).not.toHaveAttribute('data-cinder-gliding');
+      await send('pointerup');
+      await rest(row);
+      expect(Math.abs((await positionOf(row)) - place)).toBeLessThanOrEqual(1);
+      await expect(currentDot(page, NAME)).toHaveAccessibleName('Go to Slide 2');
+      await expect(row).not.toHaveAttribute('data-cinder-gliding');
+      await expect(row).not.toHaveAttribute('data-cinder-dragging');
+    });
+  }
 
   // The slide the drag lands on is current from the release, so Next goes on from it.
   for (const [button, slide] of [

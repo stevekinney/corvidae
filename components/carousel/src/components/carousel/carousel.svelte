@@ -489,7 +489,7 @@
       // A move to another slide has begun and not shown yet, as when a key is followed at once by
       // its opposite.
       if (motion.kind === 'programmatic' && motion.target !== currentIndex) {
-        cancelScroll(viewport, slide.place);
+        cancelScroll(viewport, slide.place, row.slides[motion.target]?.place ?? slide.place);
       }
       dragScroll.stop();
       setMotion({ kind: 'idle' });
@@ -517,11 +517,14 @@
     dragScroll.stop();
   }
 
-  /** Ends a smooth scroll at `place`, where the row still is: told only to be there, it goes on. */
-  function cancelScroll(viewport: HTMLElement, place: number): void {
+  /**
+   * Ends a smooth scroll to `toward` at `place`, where the row still is. Told only to be there, the
+   * row goes on, so it is first moved by a pixel, the way it was going: there it has room.
+   */
+  function cancelScroll(viewport: HTMLElement, place: number, toward: number): void {
     const { scrollSnapType } = viewport.style;
     viewport.style.scrollSnapType = 'none';
-    viewport.scrollLeft = place + (Math.abs(place) > 0 ? -Math.sign(place) : 1);
+    viewport.scrollLeft = place + Math.sign(toward - place);
     viewport.scrollLeft = place;
     viewport.style.scrollSnapType = scrollSnapType;
   }
