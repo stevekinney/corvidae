@@ -125,7 +125,10 @@ function invalidView(view: unknown, withheld: Withheld): unknown {
   };
 }
 
-/** How the operations that describe agents answer a caller who has withheld agents. */
+/**
+ * How the operations that describe agents answer a caller who has withheld agents. The test beside
+ * this file lists every operation that names agents, with why it says no more of a withheld one.
+ */
 const DESCRIPTIONS: Readonly<
   Record<string, (output: unknown, withheld: Withheld, input: unknown) => unknown>
 > = {
@@ -138,71 +141,6 @@ const DESCRIPTIONS: Readonly<
     isRecord(output) && isRecord(input) && lacksModel(withheld, String(input['id']))
       ? { ...output, versions: [] }
       : output,
-};
-
-/**
- * Every operation whose answer names agents, and why it says no more of a withheld agent than of one
- * whose model the deployment doesn't have. A test fails for one that isn't here, so an operation
- * added later is judged before it is served:
- *
- * - `catalog`: it reads the agents through the view above, which leaves withheld ones out.
- * - `definition`: its answer is one of the descriptions above.
- * - `record`: it names the agent that work or a saved record was made with. What that agent can do
- *   now is no part of it. A feed names them so too: the one event that says which agents changed is
- *   on the operator's feed, and a hook is told it as its owner sees it.
- * - `request`: it repeats the identifier it was given, or answers for a write the view above judges.
- */
-export const OPERATIONS_NAMING_AGENTS: Readonly<
-  Record<string, 'catalog' | 'definition' | 'record' | 'request'>
-> = {
-  'bureau.deployment.get': 'catalog',
-  'bureau.agents.list': 'catalog',
-  'bureau.agents.models': 'catalog',
-  'bureau.agents.catalog': 'catalog',
-  'bureau.agents.definitions.list': 'definition',
-  'bureau.agents.definitions.get': 'definition',
-  'bureau.agents.versions.list': 'definition',
-  'bureau.agents.definitions.revisions': 'record',
-  'bureau.agents.overrides.get': 'record',
-  'bureau.agents.references': 'request',
-  'bureau.agents.definitions.renameimpact': 'request',
-  'bureau.agents.definitions.create': 'request',
-  'bureau.agents.definitions.update': 'request',
-  'bureau.agents.definitions.addreference': 'request',
-  'bureau.agents.definitions.rename': 'request',
-  'bureau.agents.definitions.delete': 'request',
-  'bureau.agents.definitions.duplicate': 'request',
-  'bureau.agents.versions.restore': 'request',
-  'bureau.agents.overrides.update': 'request',
-  'bureau.agents.disable': 'request',
-  'bureau.agents.enable': 'request',
-  'bureau.agents.try': 'request',
-  'bureau.checks.list': 'record',
-  'bureau.contexts.get': 'record',
-  'bureau.contexts.list': 'record',
-  'bureau.contexts.share.status': 'record',
-  'bureau.goals.create': 'request',
-  'bureau.goals.get': 'record',
-  'bureau.goals.list': 'record',
-  'bureau.health.attention': 'record',
-  'bureau.notifications.list': 'record',
-  'bureau.reviews.get': 'record',
-  'bureau.reviews.list': 'record',
-  'bureau.schedules.create': 'request',
-  'bureau.schedules.get': 'record',
-  'bureau.schedules.list': 'record',
-  'bureau.tasks.cancel': 'record',
-  'bureau.tasks.get': 'record',
-  'bureau.tasks.inspect': 'record',
-  'bureau.tasks.list': 'record',
-  'bureau.workflows.get': 'record',
-  'bureau.workflows.list': 'record',
-  'bureau.workflows.runs.get': 'record',
-  'bureau.workflows.runs.list': 'record',
-  'bureau.events': 'record',
-  'bureau.tasks.events': 'record',
-  'operative.runs.events': 'record',
-  'bureau.settings.events': 'record',
 };
 
 /** `operation`, answering a caller who has withheld agents as though the deployment lacked them. */

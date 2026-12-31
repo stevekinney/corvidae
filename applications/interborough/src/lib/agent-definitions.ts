@@ -286,11 +286,13 @@ export const WORKER_PROVIDER = 'worker';
  * - `helper`: an agent it hands work to waits itself.
  * - `other`: anything else, which the host's own words say.
  */
-export type AgentSetupKind = 'codex' | 'save' | 'pair' | 'model' | 'plugin' | 'helper' | 'other';
+type AgentSetupKind = 'codex' | 'save' | 'pair' | 'model' | 'plugin' | 'helper' | 'other';
 
 /** What {@link agentSetupNeeded} answers: the kind, and the host's own sentence. */
 export interface AgentSetup {
+  /** What it is, which decides the way out a page offers. */
   readonly kind: AgentSetupKind;
+  /** The host's sentence for it. */
   readonly message: string;
 }
 

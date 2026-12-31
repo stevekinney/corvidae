@@ -783,6 +783,7 @@ export type SharedDescriptionExamplesId_fe67aedf = {
   readonly outputModes?: ReadonlyArray<string>;
   readonly tags: ReadonlyArray<string>;
 };
+export type SharedDigestPath_5b1ce5e6 = { readonly digest: string; readonly path: string };
 export type SharedDryRunEffectsTarget_b07628bd = {
   readonly dryRun: true;
   readonly effects: ReadonlyArray<{

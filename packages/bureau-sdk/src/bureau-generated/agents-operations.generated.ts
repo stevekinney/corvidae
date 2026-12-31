@@ -10,6 +10,7 @@ import type {
   SharedConfigurationId_7db0b255,
   SharedCostStepsTools_95f40410,
   SharedDescriptionExamplesId_fe67aedf,
+  SharedDigestPath_5b1ce5e6,
   SharedDryRunEffectsTarget_b07628bd,
   SharedDryRunExpectedHashId_50848f66,
   SharedHashId_cce87f20,
@@ -96,6 +97,7 @@ export type AgentsOperationTypes = {
     readonly input: {
       readonly copyOf?: string;
       readonly definition: SharedA2aApprovalsCard_d6c3c720;
+      readonly expectedReferences?: ReadonlyArray<SharedDigestPath_5b1ce5e6>;
       readonly id: string;
     };
     readonly output: SharedHashId_cce87f20;
@@ -152,6 +154,12 @@ export type AgentsOperationTypes = {
       readonly owner: string;
       readonly plugin: string | null;
       readonly problem: SharedCodeIssuesMessage_037571b6 | null;
+      readonly referenceDocuments: ReadonlyArray<{
+        readonly changed: boolean;
+        readonly digest: string;
+        readonly path: string;
+        readonly text: string | null;
+      }> | null;
       readonly referenceSizes: ReadonlyArray<{
         readonly path: string;
         readonly size: number;
@@ -192,6 +200,7 @@ export type AgentsOperationTypes = {
     readonly input: {
       readonly definition?: SharedA2aApprovalsCard_d6c3c720;
       readonly expectedHash: string;
+      readonly expectedReferences?: ReadonlyArray<SharedDigestPath_5b1ce5e6>;
       readonly id: string;
       readonly referenceDocuments?: ReadonlyArray<{ readonly path: string; readonly text: string }>;
       readonly to: string;
@@ -239,10 +248,12 @@ export type AgentsOperationTypes = {
     readonly input: {
       readonly definition: SharedA2aApprovalsCard_d6c3c720;
       readonly expectedHash: string;
+      readonly expectedReferences?: ReadonlyArray<SharedDigestPath_5b1ce5e6>;
       readonly id: string;
     };
     readonly output: SharedHashId_cce87f20;
     readonly faults:
+      | 'Conflict'
       | 'Forbidden'
       | 'InvalidParams'
       | 'NotFound'
@@ -344,10 +355,7 @@ export type AgentsOperationTypes = {
         readonly hash: string;
         readonly overrides: SharedApprovalsEffortEscalatio_e53f28b9 | null;
         readonly owner: string;
-        readonly referenceDigests: ReadonlyArray<{
-          readonly digest: string;
-          readonly path: string;
-        }> | null;
+        readonly referenceDigests: ReadonlyArray<SharedDigestPath_5b1ce5e6> | null;
         readonly revision: number;
         readonly savedAt: string;
         readonly savedBy: string | null;
@@ -359,6 +367,7 @@ export type AgentsOperationTypes = {
   'bureau.agents.versions.restore': {
     readonly input: {
       readonly expectedHash: string;
+      readonly expectedReferences?: ReadonlyArray<SharedDigestPath_5b1ce5e6>;
       readonly id: string;
       readonly revision: number;
     };
@@ -368,6 +377,7 @@ export type AgentsOperationTypes = {
       readonly revision: number | null;
     };
     readonly faults:
+      | 'Conflict'
       | 'Forbidden'
       | 'InvalidParams'
       | 'NotFound'

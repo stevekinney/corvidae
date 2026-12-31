@@ -16,9 +16,73 @@ import {
   disposeServed,
   serve,
 } from './management/agent-definitions-fixtures.test-support.ts';
-import { OPERATIONS_NAMING_AGENTS } from './withheld-agents.ts';
 
 afterEach(disposeServed);
+
+/**
+ * Every operation whose answer names agents, and why it says no more of a withheld agent than of one
+ * whose model the deployment doesn't have. The test below fails for one that isn't here, so an operation
+ * added later is judged before it is served:
+ *
+ * - `catalog`: it reads the agents through `seenBy()`, which leaves withheld ones out.
+ * - `definition`: its answer is one of `DESCRIPTIONS`.
+ * - `record`: it names the agent that work or a saved record was made with. What that agent can do
+ *   now is no part of it. A feed names them so too: the one event that says which agents changed is
+ *   on the operator's feed, and a hook is told it as its owner sees it.
+ * - `request`: it repeats the identifier it was given, or answers for a write `seenBy()` judges.
+ */
+const OPERATIONS_NAMING_AGENTS: Readonly<
+  Record<string, 'catalog' | 'definition' | 'record' | 'request'>
+> = {
+  'bureau.deployment.get': 'catalog',
+  'bureau.agents.list': 'catalog',
+  'bureau.agents.models': 'catalog',
+  'bureau.agents.catalog': 'catalog',
+  'bureau.agents.definitions.list': 'definition',
+  'bureau.agents.definitions.get': 'definition',
+  'bureau.agents.versions.list': 'definition',
+  'bureau.agents.definitions.revisions': 'record',
+  'bureau.agents.overrides.get': 'record',
+  'bureau.agents.references': 'request',
+  'bureau.agents.definitions.renameimpact': 'request',
+  'bureau.agents.definitions.create': 'request',
+  'bureau.agents.definitions.update': 'request',
+  'bureau.agents.definitions.addreference': 'request',
+  'bureau.agents.definitions.rename': 'request',
+  'bureau.agents.definitions.delete': 'request',
+  'bureau.agents.definitions.duplicate': 'request',
+  'bureau.agents.versions.restore': 'request',
+  'bureau.agents.overrides.update': 'request',
+  'bureau.agents.disable': 'request',
+  'bureau.agents.enable': 'request',
+  'bureau.agents.try': 'request',
+  'bureau.checks.list': 'record',
+  'bureau.contexts.get': 'record',
+  'bureau.contexts.list': 'record',
+  'bureau.contexts.share.status': 'record',
+  'bureau.goals.create': 'request',
+  'bureau.goals.get': 'record',
+  'bureau.goals.list': 'record',
+  'bureau.health.attention': 'record',
+  'bureau.notifications.list': 'record',
+  'bureau.reviews.get': 'record',
+  'bureau.reviews.list': 'record',
+  'bureau.schedules.create': 'request',
+  'bureau.schedules.get': 'record',
+  'bureau.schedules.list': 'record',
+  'bureau.tasks.cancel': 'record',
+  'bureau.tasks.get': 'record',
+  'bureau.tasks.inspect': 'record',
+  'bureau.tasks.list': 'record',
+  'bureau.workflows.get': 'record',
+  'bureau.workflows.list': 'record',
+  'bureau.workflows.runs.get': 'record',
+  'bureau.workflows.runs.list': 'record',
+  'bureau.events': 'record',
+  'bureau.tasks.events': 'record',
+  'operative.runs.events': 'record',
+  'bureau.settings.events': 'record',
+};
 
 /** The keys an answer names an agent under, anywhere in it. */
 function agentKeysOf(schema: unknown): string[] {

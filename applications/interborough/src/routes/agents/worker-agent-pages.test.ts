@@ -515,7 +515,7 @@ describe('the documents of an agent on a Worker, on a host with several people',
       const label = AGENT_PAGE_COPY.versions.restoreLabel(1);
       // The question is closed, and Restore answers again, once the page has read the document.
       await waitFor(() => {
-        expect(view.queryByRole('dialog')).toBeNull();
+        expect(view.queryByRole('dialog') === null).toBe(true);
         expect(view.getByRole('button', { name: label })).toHaveProperty('disabled', false);
       });
       await fireEvent.click(view.getByRole('button', { name: label }));
@@ -594,7 +594,7 @@ describe('the documents of an agent on a Worker, on a host with several people',
     await waitFor(() =>
       expect(view.getByTestId('agent-references').textContent).toContain('second.md'),
     );
-    await waitFor(() => expect(view.queryByTestId('agent-reference-arriving')).toBeNull());
+    await waitFor(() => expect(view.queryByTestId('agent-reference-arriving') === null).toBe(true));
     await type(view.getByRole('textbox', { name: /^Description/ }), 'Helps.');
     await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
     await waitFor(() => expect(router.pathname).toBe('/agents/helper'));
@@ -667,7 +667,7 @@ describe('an agent that waits', () => {
     await chooseOption(view.container, 'Claude Opus 5', 'agent-settings-model');
     await fireEvent.click(await view.findByRole('button', { name: settings.save }));
     await view.findByText('Saved. Helper can run now.');
-    await waitFor(() => expect(view.queryByTestId('agent-setup')).toBeNull());
+    await waitFor(() => expect(view.queryByTestId('agent-setup') === null).toBe(true));
     await view.findByRole('link', { name: 'New chat' });
   });
 

@@ -275,7 +275,7 @@ export interface AgentFileDetail extends AgentListing {
 }
 
 /** COR-3670 — one reference document as a person reads it before they save its agent. */
-export interface AgentReferenceState extends AgentReferenceDocument {
+interface AgentReferenceState extends AgentReferenceDocument {
   /**
    * For an agent that has to be saved by whoever paired its Worker: that this document isn't the
    * one they last saved the agent with. `false` for every other agent.
