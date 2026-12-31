@@ -108,6 +108,8 @@ describe('the cancel of a run that waits for an approval', () => {
 
         // Read at once: the cancel answers only after the session holds all of it.
         expect(await first.held(contextId)).toEqual(nothingHeldBut(review));
+        // The page reads the run to its end after Stop, and only then lets the person write.
+        await (elsewhere ? second : first).follow(runId);
         // The host that listed the approval before, and has not been told of the cancel.
         expect(await second.say(contextId, 'next-run', 'Just talk.')).toContain('Talking.');
         const third = await host();
@@ -430,6 +432,72 @@ describe('a cancel and an answer at the same time', () => {
     expect(await second.listed()).toEqual([]);
     expect(charges).toEqual([]);
   });
+
+  for (const [run, goesOn] of [
+    ['ended on the approval', false],
+    ['is still going', true],
+  ] as const) {
+    it(`closes such a call once the chat has gone on to a new message, when the run ${run}`, async () => {
+      const gating = deferred();
+      const mayGate = gate();
+      const { host, charges } = deployment({
+        goesOn,
+        beforeGate: async () => {
+          gating.resolve();
+          await mayGate.promise;
+        },
+      });
+      const first = await host();
+      const { runId, contextId, review } = await first.ask('a2a');
+      await (goesOn ? first.modelWaits : first.bureau.internals.whenTaskRecorded(runId));
+      // Another host answers only a run that has ended: one that goes on is answered where it runs.
+      const second = goesOn ? first : await host();
+
+      const decided = second.decide(review, 'approve', { arguments: { cents: CHANGED_CENTS } });
+      await gating.promise;
+      expect(await first.cancel('tasks.cancel', runId)).toBe('canceled');
+      await waitUntil(async () => (await first.statusOf(runId)) === 'canceled');
+      // The page waits for the answer under way. An A2A caller does not.
+      const next = await first.a2a('SendMessage', {
+        message: {
+          messageId: 'next',
+          role: 'ROLE_USER',
+          contextId,
+          parts: [{ text: 'Just talk.' }],
+        },
+      });
+      expect(next.error).toBeUndefined();
+      mayGate.resolve();
+
+      expect(await decided).toMatch(CANCELED);
+      const third = await host();
+      for (const each of [first, second, third]) {
+        expect(await each.listed()).toEqual([]);
+        expect(await each.decide(review)).toMatch(CANCELED);
+      }
+      expect(await third.held(contextId)).toMatchObject({ approvals: [], authorities: [] });
+      expect(charges).toEqual([]);
+    });
+  }
+
+  for (const decision of ['approve', 'deny'] as const) {
+    it(`leaves nothing waiting when another host was given ${decision} while the run is going`, async () => {
+      const { host, charges } = deployment({ goesOn: true });
+      const first = await host();
+      const { runId, contextId, review } = await first.ask();
+      await first.modelWaits;
+      const second = await host();
+
+      await second.decide(review, decision);
+      expect(await first.cancel('tasks.cancel', runId)).toBe('canceled');
+
+      expect(await first.held(contextId)).toMatchObject(nothingHeldBut(review));
+      const third = await host();
+      for (const each of [first, second, third]) expect(await each.listed()).toEqual([]);
+      expect(await third.decide(review)).not.toBe('accepted');
+      expect(charges).toEqual([]);
+    });
+  }
 });
 
 it('keeps the approval of a run that a closing host stopped, and an answer runs it once', async () => {
@@ -443,8 +511,35 @@ it('keeps the approval of a run that a closing host stopped, and an answer runs 
   const second = await host();
   expect(await second.listed()).toEqual([review]);
   expect(await second.held(contextId)).toMatchObject({ approvals: [review], resolved: [] });
+  const third = await host();
+  expect(await third.listed()).toEqual([review]);
   expect(await second.decide(review)).toBe('accepted');
+  // Answered, and nobody canceled the run: a second answer is not told that someone did.
+  for (const each of [third, await host()]) {
+    const late = await each.decide(review, 'deny');
+    expect(late).not.toBe('accepted');
+    expect(late).not.toMatch(CANCELED);
+  }
   expect(charges).toEqual([500]);
+});
+
+it('does not say that such a run was canceled once its approval has run out', async () => {
+  const { host, close, charges } = deployment({ goesOn: true });
+  const first = await host();
+  const { contextId, review } = await first.ask('a2a');
+  await first.modelWaits;
+  await close(first);
+  const second = await host();
+  expect(await second.listed()).toEqual([review]);
+
+  const later = await host({ ahead: 400 * 24 * 3_600_000 });
+  await later.bureau.maintain();
+  expect(await later.held(contextId)).toMatchObject({ approvals: [], resolved: [review] });
+
+  const late = await second.decide(review);
+  expect(late).not.toBe('accepted');
+  expect(late).not.toMatch(CANCELED);
+  expect(charges).toEqual([]);
 });
 
 it('keeps a call of such a run waiting when the policy asks about it again', async () => {

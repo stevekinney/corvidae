@@ -20,7 +20,7 @@ import {
   ReviewAlreadyResolvedError,
   ReviewRoundChangedError,
 } from '../bureau-errors';
-import { isClosedByCancelIn, isClosedUnansweredIn } from '../canceled-approvals';
+import { isClosedByCancelIn, isClosedUnansweredIn, wasCanceled } from '../canceled-approvals';
 import { chatIncarnationFrom } from '../run-contributors';
 import { settleCall } from '../a2a-continuation';
 import {
@@ -1000,16 +1000,27 @@ export function createReviewResolution<D extends AgentDefinitions>(
     runId,
     sessionId,
   }: ToolApprovalReview): Promise<BureauError> {
-    const session = await runtime.sessionStore?.load(sessionId);
-    const canceled =
-      (session !== undefined && isClosedByCancelIn(session, runId, id)) ||
-      (await isCanceledRun(runId));
+    const canceled = await isClosedByCancel(await runtime.sessionStore?.load(sessionId), runId, id);
     return new ReviewAlreadyResolvedError(
       canceled ? canceledReason(runId, id) : `Review with id "${id}" is already resolved`,
     );
   }
 
-  /** Whether `runId` was canceled, here or on another host, whatever has been recorded of it yet. */
+  /**
+   * Whether the cancel of `runId` closed the approval: its chat says so, or this host is stopping the
+   * run, or the task's record names a cancel. A run that its host left is no such run.
+   */
+  async function isClosedByCancel(
+    session: AgentSession | undefined,
+    runId: string,
+    reviewId: string,
+  ): Promise<boolean> {
+    if (session !== undefined && isClosedByCancelIn(session, runId, reviewId)) return true;
+    if (core.abortingRunIds.has(runId)) return true;
+    return wasCanceled(session?.metadata ?? {}, runId, await core.tasks.record(runId));
+  }
+
+  /** Whether `runId` was stopped, by a cancel or by its host, whatever has been recorded of it yet. */
   async function isCanceledRun(runId: string): Promise<boolean> {
     if (core.abortingRunIds.has(runId)) return true;
     const task = await core.tasks.record(runId);
@@ -1207,7 +1218,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
     if (task === undefined) return;
     const session = await runtime.sessionStore?.load(task.contextId);
     if (session === undefined || !isClosedUnansweredIn(session.metadata, reviewId)) return;
-    if (await isCanceledRun(runId))
+    if (await isClosedByCancel(session, runId, reviewId))
       throw new BureauError(canceledReason(runId, reviewId), 'NOT_FOUND');
   }
 
@@ -1884,7 +1895,12 @@ export function createReviewResolution<D extends AgentDefinitions>(
             // was already consumed. Only an issued, revocable binding needs
             // revocation; failure to revoke stale state must not lose the
             // operator's denial decision.
-            if (!isTerminalApprovalBindingError(error)) throw error;
+            if (!isTerminalApprovalBindingError(error)) {
+              // Nothing ran, and the denial is no longer under way: a cancel closes the approval.
+              pendingApprovalRounds.set(review.id, review.round);
+              await keepWaiting(review, review.approval);
+              throw error;
+            }
             diagnose({
               level: 'warn',
               scope: 'approval',

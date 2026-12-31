@@ -110,8 +110,9 @@ function isRunCanceledIn(metadata: Metadata, runId: string): boolean {
 }
 
 /**
- * Whether `session` says that the approval was closed by the cancel of `runId`: in the row of its
- * call, or in how the run ended. An approval that ran out is settled without an answer as well.
+ * Whether `session` says that the approval was closed by the cancel of `runId`. One that ran out is
+ * settled without an answer as well, and leaves what the agent is told: in the row of the call, or
+ * with the task until the run has stored that row.
  */
 export function isClosedByCancelIn(
   session: AgentSession,
@@ -122,9 +123,14 @@ export function isClosedByCancelIn(
   if (isRunCanceledIn(session.metadata, runId)) return true;
   const callId = reviewId.slice(`approval:${runId}:`.length);
   const { ids, messages } = session.conversationHistory;
-  return ids
+  const row = ids
     .map((id) => getOwn(messages, id)?.toolResult)
-    .some((row) => row?.callId === callId && row.content === APPROVAL_CANCELED_OUTCOME);
+    .find((result) => result?.callId === callId);
+  if (row !== undefined && row.outcome !== 'action_required')
+    return row.content === APPROVAL_CANCELED_OUTCOME;
+  return ![...continuationsOf(session.metadata).values()].some(
+    ({ outcomes }) => outcomes !== undefined && Object.hasOwn(outcomes, callId),
+  );
 }
 
 /**

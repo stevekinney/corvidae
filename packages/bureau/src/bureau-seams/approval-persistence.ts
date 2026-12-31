@@ -80,6 +80,13 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     sessionPersistenceSleep,
   } = core;
 
+  /**
+   * The approvals a cancel here left to an answer under way, which are closed if they are asked
+   * again. For a run that this host stops, since no other host answers one that is still going. The
+   * task's record says it of any other.
+   */
+  const canceledWhileDeciding = new Set<string>();
+
   function reviewAuditOutboxAttachment(
     attachment: ReviewAuditAttachment | undefined,
   ): readonly { namespace: string; payload: JSONValue }[] {
@@ -130,6 +137,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
         runId !== undefined &&
         !scheduledFireApprovalRuns.has(runId) &&
         (runCanceled ||
+          canceledWhileDeciding.has(reviewId) ||
           core.abortingRunIds.has(runId) ||
           wasCanceled(session!.metadata, runId, task))
       ) {
@@ -246,6 +254,7 @@ export function createApprovalPersistence<D extends AgentDefinitions>(
     for (let attempt = 1; attempt <= SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS; attempt += 1) {
       try {
         await runtime.sessionStore?.update(sessionId, close);
+        for (const id of outcome.deciding) canceledWhileDeciding.add(id);
         return outcome;
       } catch (error) {
         lastError = error;

@@ -263,6 +263,15 @@ export async function openCanceledApprovalHost(
       return body.result ?? { refused: body.error?.message };
     },
     stop,
+    /** Reads the run's events until they end, as the page does after Stop. */
+    follow: async (runId: string): Promise<string> => {
+      const response = await handler(
+        new Request(`http://localhost/ag-ui/runs/${encodeURIComponent(runId)}`, {
+          headers: { accept: 'text/event-stream' },
+        }),
+      );
+      return response.text();
+    },
     /** Cancels the run as `canceler` does. Answers `canceled`, or what the canceler was told. */
     cancel: async (canceler: (typeof CANCELERS)[number], runId: string): Promise<string> => {
       if (canceler === 'Stop on the page') {
