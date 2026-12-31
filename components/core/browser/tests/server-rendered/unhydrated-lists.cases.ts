@@ -24,7 +24,10 @@ export type ListCase = {
   outside?: boolean;
   /** What `onValueChangeRequest` answers: the value it is given back, or another. */
   answer?: 'refuse' | 'replace';
-  sheetBelow?: false;
+  /** Puts the field inside a `<label>`, with its options under a heading. */
+  wrapped?: boolean;
+  /** Its options failed to load, and "Try again" asks for them again. */
+  failed?: boolean;
 };
 
 /** The values no option can be chosen for by default, and one that an option holds. */
@@ -65,4 +68,14 @@ export const CASES: ListCase[] = [
   { id: 'combobox-loading', component: 'combobox', value: 'option-3', loading: true },
   { id: 'select-refuse', component: 'select', value: 'option-1', answer: 'refuse' },
   { id: 'select-replace', component: 'select', value: 'option-1', answer: 'replace' },
+  { id: 'combobox-failed', component: 'combobox', value: 'option-1', failed: true },
+  ...(['select', 'combobox'] as const).flatMap((component) =>
+    ['wrapped', 'wrapped-unnamed'].map((kind) => ({
+      id: `${component}-${kind}`,
+      component,
+      value: 'option-1',
+      footer: true,
+      wrapped: true,
+    })),
+  ),
 ];

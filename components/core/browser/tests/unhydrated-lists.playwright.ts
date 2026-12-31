@@ -29,7 +29,9 @@ const COMPONENTS: readonly ListComponent[] = ['select', 'combobox'];
 const DESKTOP = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 844 };
 
-type PageName = 'cases' | ListComponent;
+type PageName = 'cases' | 'modal' | ListComponent;
+const propsOf = (name: PageName) =>
+  name === 'cases' ? {} : name === 'modal' ? { modal: true } : { twins: name };
 const renderedBy = new Map<PageName, ServerRenderedPage>();
 let styles: string;
 /** The client build of `hydrate-unhydrated-lists.ts`. */
@@ -60,13 +62,18 @@ async function buildHydration() {
 
 test.beforeAll(async () => {
   [styles, scripts] = await Promise.all([allComponentStyles(), buildHydration()]);
-  renderedBy.set('cases', await renderServerPage(SOURCE));
-  for (const twins of COMPONENTS) renderedBy.set(twins, await renderServerPage(SOURCE, { twins }));
+  for (const name of ['cases', 'modal', ...COMPONENTS] as const) {
+    renderedBy.set(name, await renderServerPage(SOURCE, propsOf(name)));
+  }
 });
 
-async function open(page: Page, name: PageName = 'cases'): Promise<void> {
+async function open(
+  page: Page,
+  name: PageName = 'cases',
   // Boxes are only comparable once a panel has arrived.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+  reducedMotion: 'reduce' | 'no-preference' = 'reduce',
+): Promise<void> {
+  await page.emulateMedia({ reducedMotion });
   for (const script of scripts) {
     await page.route(new URL(`/${basename(script.path)}`, FIXTURE_ORIGIN).href, (route) =>
       route.fulfill({ contentType: 'text/javascript', body: script.body }),
@@ -87,10 +94,7 @@ async function open(page: Page, name: PageName = 'cases'): Promise<void> {
 async function hydrate(page: Page, name: PageName = 'cases'): Promise<void> {
   await page.addScriptTag({ url: '/hydrate-unhydrated-lists.js', type: 'module' });
   await page.waitForFunction(() => window.hydrateLists !== undefined);
-  await page.evaluate(
-    (twins) => window.hydrateLists!(twins === undefined ? {} : { twins }),
-    name === 'cases' ? undefined : name,
-  );
+  await page.evaluate((props) => window.hydrateLists!(props), propsOf(name));
 }
 
 const trigger = (page: Page, id: string) => page.locator(`#${id}`);
@@ -313,6 +317,39 @@ test.describe('unhydrated, JavaScript off', () => {
       row(page, id, number).locator('.cinder-combobox__option-check');
     await expect(check(4)).toHaveCSS('visibility', 'visible');
     await expect(check(3)).toHaveCSS('visibility', 'hidden');
+  });
+
+  for (const component of COMPONENTS) {
+    test(`${component}: a disabled option that was chosen cannot be chosen again`, async ({
+      page,
+    }) => {
+      const id = `${component}-disabled`;
+      await open(page);
+      await trigger(page, id).click();
+      const color = await row(page, id, 2).evaluate((node) => getComputedStyle(node).color);
+      await row(page, id, 4).click();
+      await row(page, id, 2).click();
+      await expect(radio(page, id, 4)).toBeChecked();
+      await radio(page, id, 4).focus();
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('ArrowUp');
+      await expect(radio(page, id, 1)).toBeChecked();
+      // Its row is still there, and still looks like one that is off.
+      await expect(row(page, id, 2)).toBeVisible();
+      await expect(row(page, id, 2)).toHaveCSS('color', color);
+      await page.keyboard.press('Escape');
+      expect(await submit(page, id)).toEqual(entries('option-1'));
+    });
+  }
+
+  test(`combobox-failed: "Try again" waits for the script ${CHROMIUM}`, async ({ page }) => {
+    await open(page);
+    const retry = page.getByRole('button', { name: 'Try again' });
+    await expect(page.getByText('Not loaded').first()).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    await trigger(page, 'combobox-failed').click();
+    await expect(panel(page, 'combobox-failed')).toContainText('Not loaded');
+    await expect(retry).toHaveCount(0);
   });
 });
 
@@ -558,3 +595,150 @@ for (const [screen, viewport] of [
     }
   });
 }
+
+/** Whether a field's list is open, and where the focus is, two frames after a press. */
+const state = (page: Page, id: string) =>
+  page.evaluate(async (field) => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const focused = document.activeElement;
+    const list = document.getElementById(`${field}-panel`);
+    return {
+      open: list?.checkVisibility({ visibilityProperty: true }) === true,
+      focused:
+        focused === document.body
+          ? 'body'
+          : (focused?.id || focused?.localName || '').replace(field, ''),
+    };
+  }, id);
+
+for (const [screen, viewport] of [
+  ['desktop', DESKTOP],
+  ['phone', PHONE],
+] as const) {
+  test.describe(`hydrated, on a ${screen}, keys and presses`, () => {
+    test.use({ viewport });
+
+    for (const component of COMPONENTS) {
+      const focusOwner = (page: Page, id: string) =>
+        component === 'select' ? trigger(page, id) : panel(page, id).getByRole('combobox');
+
+      for (const motion of ['reduce', 'no-preference'] as const) {
+        test(`${component}: Tab leaves an open list for the next control, motion ${motion}`, async ({
+          page,
+        }) => {
+          await open(page, component, motion);
+          await hydrate(page, component);
+          for (const id of ['named', 'unnamed']) {
+            for (const [key, next] of [
+              ['Tab', `Send ${id}`],
+              ['Shift+Tab', `Before ${id}`],
+            ] as const) {
+              await trigger(page, id).focus();
+              await page.keyboard.press('Enter');
+              await expect(focusOwner(page, id)).toBeFocused();
+              await expect(panel(page, id)).toBeVisible();
+              await page.keyboard.press(key);
+              await expect(page.getByRole('button', { name: next, exact: true })).toBeFocused();
+              await expect(panel(page, id)).toBeHidden();
+              await expect(page.getByRole('button', { name: next, exact: true })).toBeFocused();
+            }
+          }
+        });
+      }
+
+      test(`${component}: Tab goes through the footer of an open list, then leaves it`, async ({
+        page,
+      }) => {
+        const id = `${component}-footer`;
+        await open(page);
+        await hydrate(page);
+        await trigger(page, id).focus();
+        await page.keyboard.press('Enter');
+        await expect(focusOwner(page, id)).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(panel(page, id).getByRole('link')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('button', { name: `Send ${id}`, exact: true })).toBeFocused();
+        await expect(panel(page, id)).toBeHidden();
+      });
+
+      test(`${component}: Tab leaves a list opened before the script`, async ({ page }) => {
+        const id = `${component}-listed`;
+        await open(page);
+        await trigger(page, id).click();
+        await hydrate(page);
+        await focusOwner(page, id).focus();
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('button', { name: `Send ${id}`, exact: true })).toBeFocused();
+        await expect(panel(page, id)).toBeHidden();
+      });
+
+      // A label hands a press on its words, and on what it holds, to its first control.
+      test(`${component}: inside a label, presses do what they do in a list drawn outside the page`, async ({
+        page,
+      }) => {
+        await open(page);
+        await hydrate(page);
+        const parts: Record<string, (id: string) => Locator> = {
+          'an option': (id) => row(page, id, 4),
+          'a disabled option': (id) => row(page, id, 2),
+          'the heading': (id) => panel(page, id).getByText('Near', { exact: true }),
+          'the footer': (id) => panel(page, id).locator('[class$="__footer"]'),
+          "the label's words": (id) => page.getByText(`Words of ${id}`, { exact: true }),
+          ...(screen === 'phone'
+            ? { 'the title': (id) => panel(page, id).locator('.cinder-popover__sheet-title') }
+            : {}),
+        };
+        for (const [part, locate] of Object.entries(parts)) {
+          const after: Awaited<ReturnType<typeof state>>[] = [];
+          for (const id of [`${component}-wrapped`, `${component}-wrapped-unnamed`]) {
+            await trigger(page, id).click();
+            await expect(focusOwner(page, id)).toBeFocused();
+            await expect(panel(page, id)).toBeVisible();
+            // The footer's start holds its link, and the end of any part is bare.
+            const box = (await locate(id).boundingBox())!;
+            await page.mouse.click(box.x + box.width - 3, box.y + box.height / 2);
+            after.push(await state(page, id));
+            await page.keyboard.press('Escape');
+            if ((await state(page, id)).open) await trigger(page, id).click();
+            await expect(panel(page, id)).toBeHidden();
+          }
+          expect(after[0], part).toEqual(after[1]);
+          if (part === 'an option') expect(after[0]!.open, part).toBe(false);
+          if (part === 'a disabled option') expect(after[0]!.open, part).toBe(true);
+        }
+        await expect(trigger(page, `${component}-wrapped`)).toContainText('Option 4');
+        // A link in the footer still goes where it leads.
+        await trigger(page, `${component}-wrapped`).click();
+        await panel(page, `${component}-wrapped`).getByRole('link').click();
+        await expect(page).toHaveURL(/#all$/);
+      });
+    }
+
+    test(`combobox: its search is as tall in a Modal as one drawn outside it ${CHROMIUM}`, async ({
+      page,
+    }) => {
+      await open(page, 'modal');
+      await hydrate(page, 'modal');
+      const heights: number[] = [];
+      for (const id of ['named', 'unnamed']) {
+        await trigger(page, id).click();
+        const search = panel(page, id).getByRole('combobox');
+        await expect(search).toBeFocused();
+        heights.push((await search.boundingBox())!.height);
+        await page.keyboard.press('Escape');
+        await expect(panel(page, id)).toBeHidden();
+      }
+      expect(heights[0]).toBe(heights[1]!);
+    });
+  });
+}
+
+test(`combobox-failed: "Try again" works once mounted ${CHROMIUM}`, async ({ page }) => {
+  await open(page);
+  await hydrate(page);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await trigger(page, 'combobox-failed').click();
+  await panel(page, 'combobox-failed').getByRole('button', { name: 'Try again' }).click();
+  expect(await reports(page)).toEqual(['retry:combobox-failed', 'retry:combobox-failed']);
+});
