@@ -781,12 +781,26 @@ describe('a canceled fire’s tool approval, retried at boot', () => {
       ...payload,
       principal: 'system:replay',
     });
+    // One more request that was never committed, which nothing ended. The boot takes a fire's open
+    // requests in their order and then reports those it couldn't close, so its report of this one
+    // says that it's past the one above.
+    const unended = `approval:${fireId}:unended-call`;
+    await writer.record({ kind: 'run', id: fireId }, 'review.requested', {
+      ...payload,
+      reviewId: unended,
+    });
     await writer.dispose();
     await first.dispose();
 
-    const restarted = await openWaiting(path);
+    const reports: string[] = [];
+    const restarted = await openWaiting(path, undefined, ({ message }) => reports.push(message));
+    const reportOfUnended = await pollUntil(
+      () => reports.find((message) => message.includes(unended)),
+      'the boot to report the request it could not close',
+    );
+    expect(reportOfUnended).not.toContain(abandoned);
     // No canceled record may appear; a slow host can only delay one, never bring it forward.
-    await quietFor(1_500);
+    await quietFor(300);
 
     expect(
       await auditRecordsOf(restarted, fireId, 'review.tool-approval.canceled', abandoned),
