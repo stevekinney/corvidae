@@ -82,10 +82,13 @@ test('AC14: the button takes over from autofill that waits', async ({ page, base
   const asked = page.waitForResponse(/\/members\/access\/passkey\/options$/);
   await page.getByRole('button', { name: 'Offer passkeys' }).click();
   await asked;
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.locator('#autofill-result')).toHaveText('{"status":"cancelled"}');
+  // Only now can the authenticator answer, or it might have answered the autofill. A prompt that is
+  // open already stays unanswered, so the button is pressed again.
   await answers(devtools, authenticatorId, true);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('#button-result')).toHaveText('{"status":"ok"}');
-  await expect(page.locator('#autofill-result')).toHaveText('{"status":"cancelled"}');
   expect(await who()).toBe(personId);
 });
 
