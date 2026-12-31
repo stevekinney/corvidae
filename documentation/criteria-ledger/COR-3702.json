@@ -1,7 +1,7 @@
 {
   "issue": "COR-3702",
   "branch": "steve/cor-3702-retry-answers",
-  "checkedAt": "442611dc4554fad54c8a100078d283633be32f26",
+  "checkedAt": "7731472261e180b648b82261ab375c4445f2740d",
   "briefVersion": "74ad2050252e",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/session-retry.test.ts, \"retries that race\" (one and two Bureaus on one SQLite store, same and different commands) and \"the lease on the thread\"; packages/bureau/src/http/ag-ui-mount-retry.test.ts, \"a retry and a message sent at once\", both orders"
+      "evidence": "packages/bureau/src/session-retry.test.ts, \"retries that race\" (one and two Bureaus on one SQLite store, same and different commands) and \"the lease on the thread\"; packages/bureau/src/http/ag-ui-mount-retry.test.ts, \"a retry and a message sent at once\", both orders. A chat deleted between the press and the launch: \"starts nothing in a chat that is deleted while it is held at the ... write\" in the lost-store files"
     },
     {
       "id": "AC5",
