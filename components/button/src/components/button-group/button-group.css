@@ -234,6 +234,13 @@
     align-items: stretch;
   }
 
+  /* WebKit holds an icon-only button square inside that wrapper, short of the field. */
+  .cinder-button-group[data-cinder-orientation='horizontal']:has(> .cinder-input-field)
+    > [data-cinder-button-group-item]:not(.cinder-button, button, .cinder-input-field)
+    > .cinder-button {
+    aspect-ratio: auto;
+  }
+
   .cinder-button-group
     > .cinder-input-field[data-cinder-button-group-item]:not(:first-child)::before,
   .cinder-button-group
