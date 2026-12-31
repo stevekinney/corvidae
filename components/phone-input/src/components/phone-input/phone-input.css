@@ -65,7 +65,7 @@
 
   /* The country half takes the number input's height, whatever size the number's text is. */
   .cinder-phone-input__country .cinder-select-field,
-  .cinder-phone-input__country .cinder-select-field > *,
+  .cinder-phone-input__country .cinder-select-field > .cinder-select-field__control,
   .cinder-phone-input__country .cinder-select {
     block-size: 100%;
   }

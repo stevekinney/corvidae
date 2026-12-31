@@ -26,12 +26,15 @@
     ShortcutField,
     Textarea,
     TimeField,
+    Tooltip,
   } from '@lostgradient/cinder';
 
   // COR-3692: every part the eight type properties reach. The spec sets the values through the
   // page, before the components mount.
   const sizes = ['sm', 'md', 'lg'] as const;
   const units = [{ value: 'ms' }, { value: 'seconds' }];
+  // Drawn only when asked for, so no recorded line and no capture holds them.
+  const joinedCases = new URLSearchParams(globalThis.location.search).has('joined');
   let modalOpen = $state(false);
   let opener = $state<HTMLElement | null>(null);
 </script>
@@ -232,6 +235,40 @@
       <Collapsible trigger="Advanced settings" {variant}>Hidden until opened.</Collapsible>
     </div>
   {/each}
+
+  {#if joinedCases}
+    <div data-testid="joined-tooltip">
+      <ButtonGroup label="Token">
+        <Input id="type-joined-tooltip" aria-label="Token" value="token" />
+        <Tooltip text="Copies the token">
+          <Button variant="secondary">Copy</Button>
+        </Tooltip>
+      </ButtonGroup>
+    </div>
+    <div data-testid="joined-number">
+      <ButtonGroup label="Count">
+        <NumberInput id="type-joined-number" aria-label="Count" value={3} />
+        <Button variant="secondary">Apply</Button>
+      </ButtonGroup>
+    </div>
+    <div data-testid="joined-hidden">
+      <ButtonGroup label="Limit">
+        <Input id="type-joined-hidden" label="Limit" labelVisible={false} value="3" />
+        <Button variant="secondary">Apply</Button>
+      </ButtonGroup>
+    </div>
+    <div data-testid="joined-described">
+      <ButtonGroup label="Retries">
+        <NumberInput
+          id="type-joined-described"
+          aria-label="Retries"
+          description="Between 1 and 9."
+          value={3}
+        />
+        <Button variant="secondary">Apply</Button>
+      </ButtonGroup>
+    </div>
+  {/if}
 
   <button
     type="button"

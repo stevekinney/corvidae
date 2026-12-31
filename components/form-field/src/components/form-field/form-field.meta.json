@@ -18,7 +18,7 @@
   "settableVariables": [
     {
       "name": "--cinder-form-field-label-font-weight",
-      "description": "The weight of a field's visible label (default: medium, and semibold in a SettingRow). Set it on the field or an ancestor. A control with a label rule of its own, such as Checkbox or Select, keeps its own."
+      "description": "The weight of a field's visible label (default: medium, and semibold in a SettingRow). Set it on the field or an ancestor. A control with a label rule of its own, such as Checkbox or Select, keeps its own, except that in a SettingRow the labels of a Select, Combobox, MultiSelect and DatePicker follow."
     }
   ]
 }

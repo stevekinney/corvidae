@@ -182,11 +182,12 @@
  *
  * HEIGHT. The Input's surface and a Button of the same `size` both take their
  * height from the shared `--cinder-control-height-<size>` step (the Button
- * through its `--cinder-button-height-<size>` alias), so they match without the
- * group measuring anything. That only holds while the field wrapper contains
- * nothing but the control, so the group stops stretching its members when it
- * holds a field and every member keeps its own height. The label must come from
- * an enclosing FormField or be visually hidden, and the description and error
+ * through its `--cinder-button-height-<size>` alias). The field grows past it on
+ * touch and when its text size is set, so a member beside it stretches to the
+ * field, while the field wrapper draws nothing visible around the control. A
+ * wrapper that draws a label, description or error is taller than its control,
+ * so there every member keeps its own height. The label must come from an
+ * enclosing FormField or be visually hidden, and the description and error
  * belong outside the group (see button-group.a11y.md).
  *
  * BORDERS. The field keeps its own border on every side, including the side
@@ -208,21 +209,29 @@
     min-inline-size: 0;
   }
 
-  /* A field's text size can be set, and the field grows with it: what shares its border takes its
-     height. Only where the field draws the control and nothing else. */
+  /* A field grows with its text, on touch and when its size is set: what shares its border takes
+     its height. Only where the field draws the control and nothing visible around it. A NumberInput
+     holds its Input one level down and writes its own error beside it. */
   .cinder-button-group[data-cinder-orientation='horizontal']:has(> .cinder-input-field):not(
       :has(
         > .cinder-input-field
-          > :is(
+          :is(
             .cinder-form-field__label:not(.cinder-sr-only),
             .cinder-form-field__label-row,
             .cinder-form-field__description,
             .cinder-form-field__error[data-cinder-error]
-          )
+          ),
+        > .cinder-number-input-field > .cinder-input-field__error
       )
     )
     > [data-cinder-button-group-item]:not(.cinder-input-field) {
     align-self: stretch;
+  }
+
+  /* A wrapped member's button takes the wrapper's height, which a Tooltip would centre it in. */
+  .cinder-button-group[data-cinder-orientation='horizontal']:has(> .cinder-input-field)
+    > [data-cinder-button-group-item]:not(.cinder-button, button, .cinder-input-field) {
+    align-items: stretch;
   }
 
   .cinder-button-group

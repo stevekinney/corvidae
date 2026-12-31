@@ -64,7 +64,7 @@ const SET = {
   `,
 };
 
-async function open(page: Page, set?: keyof typeof SET, width = 1280) {
+async function open(page: Page, set?: keyof typeof SET, width = 1280, query = '') {
   // Before any script of the page's, so a control that measures itself at mount sees the values.
   if (set !== undefined)
     await page.addInitScript((css) => {
@@ -78,7 +78,7 @@ async function open(page: Page, set?: keyof typeof SET, width = 1280) {
       }).observe(document, { childList: true, subtree: true });
     }, SET[set]);
   await resizeAndSettle(page, { width, height: 900 });
-  await page.goto(`${fixtureRoute('drawer')}&type-properties=1`);
+  await page.goto(`${fixtureRoute('drawer')}&type-properties=1${query}`);
   await expect(page.getByTestId('segmented-stacked').locator('[data-cinder-stacked]')).toHaveCount(
     1,
   );
@@ -509,3 +509,56 @@ test.describe('set, by touch', () => {
     expect(sizeOf(drawn['input-md .cinder-input-group__leading 0'])).toBe('20px');
   });
 });
+
+/** Where a joined field's painted box and its button sit. */
+async function pair(page: Page, testId: string) {
+  const box = async (part: string) =>
+    (await page.getByTestId(testId).locator(part).first().boundingBox())!;
+  const field = await box('.cinder-input-group, input.cinder-input');
+  const button = await box('.cinder-button');
+  return { field, button };
+}
+
+for (const touch of [false, true]) {
+  test.describe(`joined buttons, ${touch ? 'by touch' : 'with a mouse'}`, () => {
+    if (touch) test.use({ hasTouch: true, isMobile: true });
+
+    for (const size of [undefined, '1.125rem']) {
+      const at = size === undefined ? 'nothing set' : size;
+      const openJoined = async (page: Page) => {
+        await open(page, undefined, touch ? 390 : 1280, '&joined');
+        if (size !== undefined)
+          await page.evaluate(
+            (value) =>
+              document.documentElement.style.setProperty('--cinder-input-font-size', value),
+            size,
+          );
+      };
+
+      test(`a button in a Tooltip is as tall as the field, ${at}`, async ({ page }) => {
+        await openJoined(page);
+        const { field, button } = await pair(page, 'joined-tooltip');
+        expect(button.height).toBe(field.height);
+        expect(button.y).toBe(field.y);
+      });
+
+      test(`a button keeps off what a NumberInput draws around itself, ${at}`, async ({ page }) => {
+        await openJoined(page);
+        for (const testId of ['joined-number', 'joined-hidden']) {
+          const { field, button } = await pair(page, testId);
+          expect(button.height, testId).toBe(field.height);
+        }
+        const input = page.getByTestId('joined-number').locator('input').first();
+        await input.fill('abc');
+        await input.press('Tab');
+        await expect(
+          page.getByTestId('joined-number').locator('.cinder-input-field__error:not(:empty)'),
+        ).toBeVisible();
+        for (const testId of ['joined-number', 'joined-described']) {
+          const { field, button } = await pair(page, testId);
+          expect(button.height, testId).toBeLessThanOrEqual(field.height);
+        }
+      });
+    }
+  });
+}
