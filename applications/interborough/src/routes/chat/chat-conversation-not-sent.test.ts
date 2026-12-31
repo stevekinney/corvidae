@@ -488,7 +488,7 @@ function flakyThread() {
       if (!url.endsWith('/messages')) return real(input, init);
       if (thread.mode === 'unreadable') throw new TypeError('Failed to fetch');
       if (thread.mode === 'late')
-        await new Promise<void>((answer) => void thread.reads.push(answer));
+        await new Promise<void>((resolve) => void thread.reads.push(resolve));
       return Response.json({ threadId: 'session-1', messages: [...TURNS, ...thread.stored] });
     },
     { preconnect: real.preconnect },
