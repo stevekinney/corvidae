@@ -110,8 +110,12 @@ async function openChat(store: HistoryStore, turns: Turn[]) {
   const asked: string[][] = [];
   /** Compacts the conversation of the next step, once, down to a summary and its last row. */
   const compaction = { due: false };
-  /** How many engine writes a stop made the engine refuse, each with one warning. */
-  const refusedWrites = { count: 0 };
+  /**
+   * How many warnings a stop gives for a checkpoint the engine refuses, because the cancel had
+   * released its claim: one for the checkpoint held at the scheduled save, and up to one after the
+   * launch, where the next checkpoint and the cancel race and only a fast store always settles it.
+   */
+  const refusedCheckpoints = { least: 0, most: 0 };
   /** Holds the start hook of the next run, which runs after its record is written and before its launch. */
   let startHook: { readonly reached: () => void; readonly open: Promise<void> } | undefined;
   const hooks = new HookRegistry<OperativeHookMap>({ source: 'stopped-run-history' });
@@ -249,8 +253,8 @@ async function openChat(store: HistoryStore, turns: Turn[]) {
     } else {
       canceled = seam.awaitWriteCommitted(commitsTheCancel);
     }
-    // The cancel releases the engine's claim, so the engine refuses the checkpoint held here.
-    if (match === schedulesTheFirstSave) refusedWrites.count += 1;
+    if (match === schedulesTheFirstSave) refusedCheckpoints.least += 1;
+    if (match !== savesTheTranscript) refusedCheckpoints.most += 1;
     const stopping = run.stop();
     await canceled;
     held.release();
@@ -264,7 +268,7 @@ async function openChat(store: HistoryStore, turns: Turn[]) {
     seam,
     asked,
     compaction,
-    refusedWrites,
+    refusedCheckpoints,
     controlled,
     send,
     ask,
@@ -313,11 +317,12 @@ export function describeStoppedRunHistory(label: string, openStore: () => Histor
     // Cleanups run last to first, so this reads the warnings once the Bureau is disposed.
     cleanups.push(async () => {
       watched.mockRestore();
-      expect(
-        engineWarnings.map((warning) => (warning instanceof Error ? warning.name : warning)),
-      ).toEqual(
-        Array.from({ length: chat.refusedWrites.count }, () => 'WeftWorkflowClaimLostWarning'),
+      const names = engineWarnings.map((warning) =>
+        warning instanceof Error ? warning.name : warning,
       );
+      expect(names.filter((name) => name !== 'WeftWorkflowClaimLostWarning')).toEqual([]);
+      expect(names.length).toBeGreaterThanOrEqual(chat.refusedCheckpoints.least);
+      expect(names.length).toBeLessThanOrEqual(chat.refusedCheckpoints.most);
     });
     cleanups.push(() => chat.bureau.dispose());
     await chat.askAndFinish('user-1', 'First question.');
