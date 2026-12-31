@@ -193,9 +193,7 @@ type Wrong = Partial<Ceremony>;
 type Options = { challenge: string; user: { id: string } };
 
 /** A browser: it keeps cookies and answers options with a passkey. */
-export function createBrowser(
-  handlers: Record<PasskeyRoute, (request: Request) => Promise<Response>>,
-) {
+function createBrowser(handlers: Record<PasskeyRoute, (request: Request) => Promise<Response>>) {
   const jar = new Map<string, string>();
   const send = async (
     route: PasskeyRoute,

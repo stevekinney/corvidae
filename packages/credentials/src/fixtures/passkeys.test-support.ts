@@ -21,6 +21,7 @@ import {
   MINUTE,
   ORIGIN,
   racing,
+  RELYING_PARTY,
   sessionCookie,
   tablesOf,
   type PasskeyEnvironment,
@@ -190,7 +191,7 @@ export function describePasskeyContract(
       const credential = await passkey.sign({
         challenge: options!.challenge,
         origin: ORIGIN,
-        relyingPartyId: 'app.example',
+        relyingPartyId: RELYING_PARTY,
       });
       credential.response.userHandle = 'A'.repeat(43);
       const refused = await browser.post('/passkey/verify', { credential });
@@ -225,7 +226,7 @@ export function describePasskeyContract(
       const credential = await passkey.sign({
         challenge: options!.challenge,
         origin: 'https://other.example',
-        relyingPartyId: 'app.example',
+        relyingPartyId: RELYING_PARTY,
       });
       const refused = await browser.send(
         '/passkey/verify',
@@ -291,7 +292,7 @@ export function describePasskeyContract(
     test('AC3: a challenge is refused for the other ceremony', async () => {
       const world = await start();
       const { browser, passkey } = await member(world);
-      const place = { origin: ORIGIN, relyingPartyId: 'app.example' };
+      const place = { origin: ORIGIN, relyingPartyId: RELYING_PARTY };
       // A sign-in's challenge, to confirm with.
       const signIn = await browser.begin('/passkey/options', {});
       const credential = await passkey.sign({ ...place, challenge: signIn.options!.challenge });
@@ -854,7 +855,7 @@ export function describePasskeyContract(
       const { options } = await browser.begin('/passkey/add/options', {});
       const key = await createSoftwarePasskey();
       const credential = await key.register(
-        { challenge: options!.challenge, origin: ORIGIN, relyingPartyId: 'app.example' },
+        { challenge: options!.challenge, origin: ORIGIN, relyingPartyId: RELYING_PARTY },
         options!.user.id,
       );
       const cookie = `${COOKIE.name}=${browser.jar.get(COOKIE.name)}`;
@@ -882,7 +883,7 @@ export function describePasskeyContract(
       const { options } = await ada.browser.begin('/passkey/add/options', {});
       const key = await createSoftwarePasskey();
       const credential = await key.register(
-        { challenge: options!.challenge, origin: ORIGIN, relyingPartyId: 'app.example' },
+        { challenge: options!.challenge, origin: ORIGIN, relyingPartyId: RELYING_PARTY },
         options!.user.id,
       );
       // The same browser, signed in as someone else by now.
@@ -1082,7 +1083,7 @@ export function describePasskeyContract(
     /** A body each route would accept, so that a case changes one thing. */
     const validBody = async (world: World, route: PasskeyRoute) => {
       const passkey = await createSoftwarePasskey();
-      const place = { challenge: 'A'.repeat(43), origin: ORIGIN, relyingPartyId: 'app.example' };
+      const place = { challenge: 'A'.repeat(43), origin: ORIGIN, relyingPartyId: RELYING_PARTY };
       const inviteCode = await world.invite();
       if (route === '/passkey/verify') return { credential: await passkey.sign(place) };
       const credential = await passkey.register(place, 'AAAA');

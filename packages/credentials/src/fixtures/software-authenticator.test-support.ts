@@ -7,7 +7,7 @@ const encoder = new TextEncoder();
 /** The authenticator's kind, as `authenticatorId` shows it. */
 export const AUTHENTICATOR_ID = '01020304-0506-0708-090a-0b0c0d0e0f10';
 
-export const base64Url = (bytes: Uint8Array) =>
+const base64Url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
     .replaceAll('+', '-')
     .replaceAll('/', '_')

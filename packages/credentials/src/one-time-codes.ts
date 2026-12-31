@@ -11,7 +11,7 @@ import { guard, type SqlDatabase, type SqlStatement } from './sql/index.ts';
 const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 /** How long a use of a recovery code holds it, if the use never finishes. */
-export const recoveryHold = 60_000;
+const recoveryHold = 60_000;
 
 /** A new code, as a person reads it. */
 export function createCode(): string {
