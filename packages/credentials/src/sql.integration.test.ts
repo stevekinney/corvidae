@@ -261,7 +261,7 @@ for (const [name, open] of [
           statement(database, 'INSERT INTO notes (body) VALUES (1); INSERT INTO notes VALUES (2)'),
         ]),
       );
-      expect(failure).toBeInstanceOf(TypeError);
+      expect(failure).toEqual(new TypeError('Each SQL statement holds exactly one command.'));
       expect(await rowsOf(database, 'SELECT body FROM notes')).toEqual([]);
     });
 
