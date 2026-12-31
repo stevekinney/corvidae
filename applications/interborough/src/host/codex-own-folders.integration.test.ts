@@ -179,19 +179,19 @@ const recorded = await withEmptyHome(async () => {
     // The same folders by their numbers, a spelling that only macOS opens.
     const spelled: Record<string, unknown> = {};
     for (const name of onMacOS ? SPELLED : []) {
-      const { dev, ino } = await stat(folders[name]!, { bigint: true });
-      const definition = definitionIn(`/.vol/${dev}/${ino}`, 'commands-only');
+      const { dev, ino } = await stat(folders[name], { bigint: true });
+      const spelling = `/.vol/${dev}/${ino}`;
       const id = `spelled-${name}`;
-      const byAKey = bureau.agents.create(`${id}-by-key`, definition, {
-        approvalChanges: 'stricter',
-      });
-      const savedByKey = await refusalOf(byAKey);
-      await bureau.agents.create(id, definition);
+      await bureau.agents.create(id, definitionIn(spelling, MODES[0]));
       spelled[name] = {
-        savedByKey,
-        startedByKey: await refusalOf(bureau.tasks.start(id, 'hello', byKey)),
+        savedByKey: await refusalOf(
+          bureau.agents.create(`${id}-by-key`, definitionIn(spelling, MODES[1]), {
+            approvalChanges: 'stricter',
+          }),
+        ),
         command: await askedTwice(home, id, 'approve-command', false),
         said: questions[`${id}-approve-command`],
+        startedByKey: await refusalOf(bureau.tasks.start(id, 'hello', byKey)),
       };
     }
 

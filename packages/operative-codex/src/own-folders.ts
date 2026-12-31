@@ -73,6 +73,7 @@ function createDisk() {
   const identities = new Map<string, Promise<string>>();
   const targets = new Map<string, Promise<string | false | undefined>>();
   const opened = new Map<string, Promise<string | undefined>>();
+  const onDataVolume = new Map<string, Promise<boolean>>();
 
   function once<Value>(
     known: Map<string, Promise<Value>>,
@@ -113,22 +114,30 @@ function createDisk() {
       }
     });
 
+  /** Whether macOS shows `path` below `/` though its data volume holds it, as it does `/Users`. */
+  const isOnDataVolume = (path: string): Promise<boolean> =>
+    once(onDataVolume, path, async () => {
+      if (path === dirname(path)) return false;
+      if (await isOnDataVolume(dirname(path))) return true;
+      return (await openedAs(`${DATA_VOLUME}${path}`)) === path;
+    });
+
   /** The place of the names `missing` below `existing`, a path without a link in it. */
   async function placeOf(existing: string, missing: readonly string[]): Promise<Place> {
     const nearest = { identity: await identityOf(existing), missing };
     const above = new Map([[nearest.identity, missing]]);
-    async function climb(from: string) {
-      let below = missing;
+    async function climb(from: string, names: readonly string[]) {
+      let below = names;
       for (let at = from; at !== dirname(at); at = dirname(at)) {
         below = [folded(basename(at)), ...below];
         above.set(await identityOf(dirname(at)), below);
       }
+      return below;
     }
-    await climb(existing);
-    // macOS shows the folders of its data volume below `/`, and the volume itself holds them too.
-    if (process.platform === 'darwin') {
-      const onVolume = `${DATA_VOLUME}${existing}`;
-      if ((await openedAs(onVolume)) === existing) await climb(onVolume);
+    const names = await climb(existing, missing);
+    if (process.platform === 'darwin' && (await isOnDataVolume(existing))) {
+      above.set(await identityOf(DATA_VOLUME), names);
+      await climb(DATA_VOLUME, names);
     }
     return { above, nearest };
   }

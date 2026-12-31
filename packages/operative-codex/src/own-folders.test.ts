@@ -193,6 +193,16 @@ test('a link deeper in one is held, and what it leads to is not', async () => {
   expect(await own(home).holds(join(project, 'index.ts'))).toBe(false);
 });
 
+test('a folder named by an open file is the folder that file is', async () => {
+  const open = await openFile(join(home, 'agents'));
+  try {
+    expect(await own(home).overlaps(`/dev/fd/${open.fd}`)).toBe(true);
+    expect(await own(join(root, 'project')).overlaps(`/dev/fd/${open.fd}`)).toBe(false);
+  } finally {
+    await open.close();
+  }
+});
+
 // Another system opens none of these spellings, so there is nothing to compare there.
 describe.skipIf(process.platform !== 'darwin')('a folder in a spelling only macOS opens', () => {
   const spellings: [name: string, spell: (path: string) => Promise<string>][] = [
@@ -218,16 +228,6 @@ describe.skipIf(process.platform !== 'darwin')('a folder in a spelling only macO
     expect(await own(home).overlaps(await spell(root))).toBe(true);
     expect(await own(home).overlaps(beside)).toBe(false);
     expect(await own(home).holds(`${beside}/new.md`)).toBe(false);
-  });
-
-  test('by an open file', async () => {
-    const open = await openFile(join(home, 'agents'));
-    try {
-      expect(await own(home).overlaps(`/dev/fd/${open.fd}`)).toBe(true);
-      expect(await own(join(root, 'project')).overlaps(`/dev/fd/${open.fd}`)).toBe(false);
-    } finally {
-      await open.close();
-    }
   });
 
   test('around one, as the whole data volume', async () => {
