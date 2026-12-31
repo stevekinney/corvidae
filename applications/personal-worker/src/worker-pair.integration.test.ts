@@ -5,6 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { outcomeOf, rethrow } from '@lostgradient/testing/module-scope-scenario';
@@ -490,7 +491,8 @@ const terminal = await outcomeOf(async () => {
 
 type Terminal = {
   readonly screen: () => string;
-  readonly write: (text: string) => void;
+  /** Types `text`, and settles once the terminal has it: a write alone only queues it. */
+  readonly write: (text: string) => Promise<void>;
   /** Waits for `prompt`, or for the command to end, which then fails on the screen it left. */
   readonly shows: (prompt: string) => Promise<void>;
   /** Signals the command itself, not the shell around it. */
@@ -507,6 +509,7 @@ async function driveTerminal(
   drive: (terminal: Terminal) => Promise<void>,
 ): Promise<string> {
   let screen = '';
+  let typed = Promise.withResolvers<void>();
   const child = spawnWithHangGuard(
     [
       '/bin/sh',
@@ -530,12 +533,17 @@ async function driveTerminal(
         data: (_terminal, data) => {
           screen += Buffer.from(data).toString();
         },
+        drain: () => typed.resolve(),
       },
     },
   );
   await drive({
     screen: () => screen,
-    write: (text) => child.terminal!.write(text),
+    write(text) {
+      typed = Promise.withResolvers<void>();
+      child.terminal!.write(text);
+      return typed.promise;
+    },
     async shows(prompt) {
       await waitUntil(() => screen.includes(prompt) || child.exitCode !== null, {
         message: prompt,
@@ -563,12 +571,12 @@ const typedAhead = await outcomeOf(async () => {
         source === 'prompt'
           ? await driveTerminal(world, [], async (terminal) => {
               await terminal.shows('Pairing code: ');
-              terminal.write(`${code}\r`);
+              await terminal.write(`${code}\r`);
               await held.entered;
-              terminal.write(`yes\r${code}\r`);
+              await terminal.write(`yes\r${code}\r`);
               held.release();
               await terminal.shows('Type yes to pair: ');
-              terminal.write('no\r');
+              await terminal.write('no\r');
             })
           : await onDescriptor(world, file, held);
       expect(screen).toContain('exit=3');
@@ -589,6 +597,7 @@ async function onDescriptor(
   held: ReturnType<World['controller']['hold']>,
 ): Promise<string> {
   let screen = '';
+  const typedAhead = Promise.withResolvers<void>();
   const child = spawnWithHangGuard(
     [
       '/bin/sh',
@@ -613,11 +622,14 @@ async function onDescriptor(
         data: (_terminal, data) => {
           screen += Buffer.from(data).toString();
         },
+        drain: () => typedAhead.resolve(),
       },
     },
   );
   await held.entered;
   child.terminal!.write('yes\r');
+  // `write` only queues the text. Released before the terminal has it, the question could come first.
+  await typedAhead.promise;
   held.release();
   await waitUntil(() => screen.includes('Type yes to pair: ') || child.exitCode !== null, {
     message: 'the confirmation',
@@ -643,13 +655,119 @@ const signalled = await outcomeOf(async () => {
     const held = world.controller.hold('start');
     const between = await driveTerminal(world, [], async (terminal) => {
       await terminal.shows('Pairing code: ');
-      terminal.write(`${world.controller.issue('pair')}\r`);
+      await terminal.write(`${world.controller.issue('pair')}\r`);
       await held.entered;
-      terminal.write('\u0003');
+      await terminal.write('\u0003');
     });
     held.release();
     expect(between).toContain('exit=130');
     expect(echo.exec(between)?.[1]).toBe('echo');
+  } finally {
+    cleanUp();
+  }
+});
+
+const closed = await outcomeOf(async () => {
+  try {
+    const world = createWorld();
+    await world.run(['init']);
+    let screen = '';
+    const child = spawnWithHangGuard(
+      [main, 'pair', '--origin', world.origin, '--scope', scopeId, '--home', world.home],
+      {
+        env: world.environment,
+        terminal: {
+          data: (_terminal, data) => {
+            screen += Buffer.from(data).toString();
+          },
+        },
+      },
+    );
+    await waitUntil(() => screen.includes('Pairing code: ') || child.exitCode !== null, {
+      message: 'the prompt',
+    });
+    child.terminal!.close();
+    expect(await child.exited).toBe(3);
+  } finally {
+    cleanUp();
+  }
+});
+
+/** macOS sets this flag itself when a program enters raw mode, and clears it at the next read. */
+const PENDIN = 0x20000000;
+
+/** Half a code is typed, the command is stopped from elsewhere and continued with `fg`. */
+const continued = await outcomeOf(async () => {
+  try {
+    const world = createWorld();
+    await world.run(['init']);
+    const code = world.controller.issue('pair', 'MARKER-first-half-MARKER-second-half');
+    const middle = code.indexOf('MARKER-second-half');
+    const command = [
+      process.execPath,
+      '--no-env-file',
+      '--config=/dev/null',
+      '--preload',
+      fileURLToPath(import.meta.resolve('./terminal-notices.test-support.ts')),
+      main,
+      'pair',
+      '--origin',
+      world.origin,
+      '--scope',
+      scopeId,
+      '--home',
+      world.home,
+    ];
+    writeFileSync(
+      join(world.work, 'pair.sh'),
+      `echo "pid=$$."\nexec ${command.map((part) => `'${part}'`).join(' ')}\n`,
+    );
+    let screen = '';
+    const shell = spawnWithHangGuard(
+      ['/usr/bin/env', 'PS1=shell> ', '/bin/bash', '--noprofile', '--norc', '-i'],
+      {
+        cwd: world.work,
+        env: world.environment,
+        terminal: {
+          cols: 200,
+          rows: 50,
+          data: (_terminal, data) => {
+            screen += Buffer.from(data).toString();
+          },
+        },
+      },
+    );
+    const terminal = shell.terminal!;
+    const shows = (text: string, times = 1) =>
+      waitUntil(() => screen.split(text).length > times || shell.exitCode !== null, {
+        message: `${text}, ${times} times`,
+      });
+    await shows('shell> ');
+    terminal.write('sh pair.sh\r');
+    await shows('Pairing code: ');
+    terminal.write(code.slice(0, middle));
+    await shows('Read.');
+    const atPrompt = terminal.localFlags;
+    process.kill(Number(/pid=(\d+)\./.exec(screen)![1]), 'SIGTSTP');
+    await shows('shell> ', 2);
+    terminal.write('fg\r');
+    await shows('Continued.');
+    expect(terminal.localFlags & ~PENDIN).toBe(atPrompt);
+    const reads = screen.split('Read.').length;
+    terminal.write(code.slice(middle, -1));
+    await shows('Read.', reads);
+    expect(terminal.localFlags).toBe(atPrompt);
+    terminal.write(`${code.slice(-1)}\r`);
+    await shows('Type yes to pair: ');
+    terminal.write('no\r');
+    await shows('shell> ', 3);
+    terminal.write('echo "exit=$?"; stty -a; exit\r');
+    await shell.exited;
+    terminal.close();
+    expect(screen).toContain('exit=3');
+    expect(screen).toContain('not confirmed');
+    expect(screen).not.toContain('MARKER');
+    expect(echo.exec(screen)?.[1]).toBe('echo');
   } finally {
     cleanUp();
   }
@@ -780,5 +898,13 @@ describe('pairing through the shipped command', () => {
 
   test('a code typed at the terminal is never shown, and echo is restored', () => {
     rethrow(terminal);
+  });
+
+  test('a code typed around a stop and `fg` is never shown, and echo is restored', () => {
+    rethrow(continued);
+  });
+
+  test('the command ends when its terminal closes at the prompt', () => {
+    rethrow(closed);
   });
 });

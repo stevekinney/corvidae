@@ -96,6 +96,18 @@
     "reason": "Testing entry starts storage fixtures through Bun."
   },
   {
+    "package": "@lostgradient/terminal-prompt",
+    "subpath": ".",
+    "finding": "bun:ffi",
+    "reason": "Only the system C library can throw away what was typed at a terminal and not read."
+  },
+  {
+    "package": "@lostgradient/terminal-prompt",
+    "subpath": ".",
+    "finding": "Bun.sleep",
+    "reason": "The prompt waits under Bun, which runs both commands that ask at a terminal."
+  },
+  {
     "package": "@lostgradient/velveteen",
     "subpath": "./build/inline-page",
     "finding": "Bun.build",
