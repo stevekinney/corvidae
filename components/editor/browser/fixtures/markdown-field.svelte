@@ -34,8 +34,10 @@
   let reports = $state<Record<string, string[]>>({});
   function report(id: (typeof loadingIds)[number], next: string): void {
     reports[id] = [...(reports[id] ?? []), next];
-    // This page stores a final newline, and hands the stored text back.
-    loading[id] = id === 'newlined' ? `${next}\n` : next;
+    loading[id] = next;
+    // This page stores a final newline, and hands the stored text back afterwards, as a save does.
+    // In the same task the editor would take it for its own report.
+    if (id === 'newlined') setTimeout(() => (loading.newlined = `${next}\n`));
   }
 
   const BUTTON_NAMES: NonNullable<MarkdownFieldProps['toolbarButtonLabels']> = {
