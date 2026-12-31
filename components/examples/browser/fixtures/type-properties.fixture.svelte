@@ -1,6 +1,10 @@
 <script lang="ts">
   import {
     Alert,
+    Button,
+    ButtonGroup,
+    DatePicker,
+    MultiSelect,
     Callout,
     Checkbox,
     Collapsible,
@@ -24,29 +28,8 @@
     TimeField,
   } from '@lostgradient/cinder';
 
-  // COR-3692: every part the eight type properties reach. `set` names the values: none, `large`
-  // ones that differ from every default, or `small` ones below the 16px touch floor.
-  const query = new URLSearchParams(globalThis.location.search);
-  const set = query.get('set');
-  const large = [
-    '--cinder-input-font-size: 1.25rem',
-    '--cinder-segmented-control-font-size: 1.125rem',
-    '--cinder-segmented-control-label-color: rgb(180, 0, 90)',
-    '--cinder-form-field-label-font-weight: 800',
-    '--cinder-alert-heading-font-weight: 500',
-    '--cinder-callout-title-font-weight: 500',
-    '--cinder-collapsible-label-font-weight: 500',
-    '--cinder-modal-title-font-size: 1.875rem',
-  ].join(';');
-  const small = [
-    '--cinder-input-font-size: 0.75rem',
-    '--cinder-segmented-control-font-size: 0.875rem',
-    '--cinder-modal-title-font-size: 0.875rem',
-  ].join(';');
-  const style = set === 'large' ? large : set === 'small' ? small : undefined;
-  /** The same values, set on a component instead of an ancestor. */
-  const onComponent = set === 'large';
-
+  // COR-3692: every part the eight type properties reach. The spec sets the values through the
+  // page, before the components mount.
   const sizes = ['sm', 'md', 'lg'] as const;
   const units = [{ value: 'ms' }, { value: 'seconds' }];
   let modalOpen = $state(false);
@@ -68,7 +51,7 @@
 {#snippet lead()}https://{/snippet}
 {#snippet trail()}.example{/snippet}
 
-<div class="type-properties" {style}>
+<div class="type-properties">
   {#each sizes as size (size)}
     <div data-testid="input-{size}">
       <Input
@@ -106,20 +89,10 @@
     <Input id="type-bare" variant="bare" aria-label="Title" value="A title" trailing={trail} />
   </div>
   <div data-testid="input-own">
-    <Input
-      id="type-own"
-      aria-label="Own size"
-      value="own"
-      style={onComponent ? '--cinder-input-font-size: 1.5rem' : undefined}
-    />
+    <Input id="type-own" aria-label="Own size" value="own" />
   </div>
   <div data-testid="search-own">
-    <SearchField
-      id="type-search-own"
-      value="own"
-      aria-label="Own search"
-      class={onComponent ? 'type-own-search' : ''}
-    />
+    <SearchField id="type-search-own" value="own" aria-label="Own search" />
   </div>
 
   <div data-testid="number">
@@ -147,6 +120,44 @@
         <Input id="type-setting" value="30" />
       {/snippet}
     </SettingRow>
+  </div>
+  <!-- A control with a visible label of its own inside a row: the row's weight reaches it too. -->
+  <div data-testid="setting-row-controls">
+    <SettingRow id="type-row-select" label="Region">
+      {#snippet control()}
+        <Select id="type-row-select" label="Primary" options={[{ value: 'one', label: 'One' }]} />
+      {/snippet}
+    </SettingRow>
+    <SettingRow id="type-row-combobox" label="Owner">
+      {#snippet control()}
+        <Combobox
+          id="type-row-combobox"
+          label="Person"
+          options={[{ value: 'one', label: 'One' }]}
+        />
+      {/snippet}
+    </SettingRow>
+    <SettingRow id="type-row-multiple" label="Teams">
+      {#snippet control()}
+        <MultiSelect
+          id="type-row-multiple"
+          label="Watching"
+          options={[{ value: 'one', label: 'One' }]}
+        />
+      {/snippet}
+    </SettingRow>
+    <SettingRow id="type-row-date" label="Expiry">
+      {#snippet control()}
+        <DatePicker id="type-row-date" label="Ends" />
+      {/snippet}
+    </SettingRow>
+  </div>
+  <!-- A field joined to a button in one border. -->
+  <div data-testid="button-group">
+    <ButtonGroup ariaLabel="Key">
+      <Input id="type-group" aria-label="API key" value="key" />
+      <Button variant="secondary">Test a key</Button>
+    </ButtonGroup>
   </div>
   <!-- Labels with a rule of their own, which the public weight does not reach. -->
   <div data-testid="own-select">
@@ -184,12 +195,7 @@
     </SegmentedControl>
   </div>
   <div data-testid="segmented-own">
-    <SegmentedControl
-      id="type-segmented-own"
-      label="Own"
-      value="alpha"
-      style={onComponent ? '--cinder-segmented-control-font-size: 1.25rem' : undefined}
-    >
+    <SegmentedControl id="type-segmented-own" label="Own" value="alpha">
       {@render segments()}
     </SegmentedControl>
   </div>
@@ -251,14 +257,10 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-4);
-    max-inline-size: 40rem;
+    max-inline-size: calc(var(--cinder-space-4) * 40);
   }
 
   .type-narrow {
-    max-inline-size: 11rem;
-  }
-
-  :global(.type-own-search) {
-    --cinder-input-font-size: 1.5rem;
+    max-inline-size: calc(var(--cinder-space-4) * 11);
   }
 </style>

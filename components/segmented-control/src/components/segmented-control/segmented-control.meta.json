@@ -41,7 +41,7 @@
       "description": "The size of the options at every size (default: 0.75rem at sm, 0.8125rem at md and lg), stacked rows included. Set it on the control or an ancestor. The Select of overflow=\"select\" keeps its own."
     },
     {
-      "name": "--cinder-segmented-control-label-color",
+      "name": "--cinder-segmented-control-option-color",
       "description": "The color of an option that is neither selected nor disabled, stacked rows included. A PageHeader accent or night band keeps its own labels. The Select of overflow=\"select\" keeps its own."
     }
   ]

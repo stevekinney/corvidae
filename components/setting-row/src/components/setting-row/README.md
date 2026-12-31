@@ -30,7 +30,7 @@ A setting saves when the person leaves its field and shows what happened on its 
 
 ## Label weight
 
-A row's label is semibold. `--cinder-form-field-label-font-weight`, on the row or an ancestor, sets it.
+A row's label is semibold, and so is the label of a control in the row, such as a `Select` or a `Combobox` with a visible one. `--cinder-form-field-label-font-weight`, on the row or an ancestor, sets them all.
 
 ## Props
 

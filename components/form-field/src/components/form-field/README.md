@@ -27,7 +27,7 @@ An `error` leads with a warning glyph (a triangle) and sits under the control in
 
 `--cinder-form-field-label-font-weight`, on the field or an ancestor, sets the weight of the visible label. Unset, each keeps its own default: medium, and semibold in a `SettingRow`.
 
-It reaches the labels that `FormField` draws the shared way: `FormField`, `SettingRow`, `Input`, `NumberInput`, `DurationField`, `ShortcutField`, `TimeField`, `MarkdownField`, and the start and end labels of a `DateRangeField`. `Checkbox`, `Radio`, `Select`, `Combobox`, `DatePicker`, `MultiSelect`, `Textarea`, `CodeEditor`, `JsonEditor`, `Toggle`, the group labels of `PhoneInput`, `DateRangeField` and `SegmentedControl` have a label rule of their own and don't follow it.
+It reaches the labels that `FormField` draws the shared way: `FormField`, `SettingRow`, `Input`, `Autocomplete`, `NumberInput`, `DurationField`, `ShortcutField`, `TimeField`, `MarkdownField`, and the start and end labels of a `DateRangeField`. `Checkbox`, `Radio`, `Select`, `Combobox`, `DatePicker`, `MultiSelect`, `Textarea`, `CodeEditor`, `JsonEditor`, `Toggle`, the group labels of `PhoneInput`, `DateRangeField` and `SegmentedControl` have a label rule of their own and don't follow it. Inside a `SettingRow` every label follows, a control's own included, because the row gives them all its weight.
 
 ```css
 .page {

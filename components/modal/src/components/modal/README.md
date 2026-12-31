@@ -12,6 +12,8 @@ See the [dialog preset boundary](https://github.com/stevekinney/cinder/blob/main
 
 `--cinder-modal-title-font-size` sizes the title, in the dialog and in the phone sheet. Set it on the `Modal` or an ancestor. The close button stays centered on the title's first line. Use `rem` or `px`: the button reads the value too, and `em` differs between the title and the button. Dialogs built on `Modal`, such as `ConfirmDialog`, take it.
 
+Give a large title a smaller size on phones: at 200% text a very long one can push the close button off the screen.
+
 ```css
 .capture {
   --cinder-modal-title-font-size: 1.5rem;

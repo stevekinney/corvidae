@@ -242,7 +242,7 @@
     color: var(--cinder-text-default);
   }
 
-  /* `--cinder-segmented-control-label-color` colours an idle row too; `:where` leaves hover to win.
+  /* `--cinder-segmented-control-option-color` colours an idle row too; `:where` leaves hover to win.
      On a host that sets the private label colour, such as a PageHeader band, an idle row keeps the
      default text colour: mixing none of the host's colour into it gives that colour, and is invalid,
      so the public one applies, when no host sets one. */
@@ -263,7 +263,7 @@
     );
     color: var(
       --_cinder-segmented-control-host-row-label,
-      var(--cinder-segmented-control-label-color, var(--cinder-text-default))
+      var(--cinder-segmented-control-option-color, var(--cinder-text-default))
     );
   }
 
@@ -384,7 +384,7 @@
     /* A host's private color is read first, so a band's labels keep theirs. */
     color: var(
       --_cinder-segmented-control-label,
-      var(--cinder-segmented-control-label-color, var(--cinder-text-muted))
+      var(--cinder-segmented-control-option-color, var(--cinder-text-muted))
     );
     cursor: pointer;
     font-weight: var(--cinder-font-medium);

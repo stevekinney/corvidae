@@ -63,6 +63,13 @@
     min-inline-size: 100%;
   }
 
+  /* The country half takes the number input's height, whatever size the number's text is. */
+  .cinder-phone-input__country .cinder-select-field,
+  .cinder-phone-input__country .cinder-select-field > *,
+  .cinder-phone-input__country .cinder-select {
+    block-size: 100%;
+  }
+
   .cinder-phone-input__country .cinder-select {
     color: transparent;
   }

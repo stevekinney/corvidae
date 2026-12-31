@@ -91,8 +91,11 @@
 
   .cinder-setting-row__field .cinder-form-field__label {
     font-size: var(--cinder-text-base);
-    /* A row's label is semibold by default; FormField's public property still sets it. */
+    /* A row's label is semibold by default; FormField's public property still sets it. Both
+       classes of this rule beat a control's own label rule, a Select's or a Combobox's, so every
+       label in the row takes the row's weight. */
     --_cinder-form-field-label-weight: var(--cinder-font-semibold);
+    font-weight: var(--_cinder-form-field-label-resolved-weight, var(--cinder-font-semibold));
   }
 
   .cinder-setting-row__field .cinder-form-field__label-row {

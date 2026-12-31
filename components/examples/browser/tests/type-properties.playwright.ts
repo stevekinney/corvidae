@@ -33,10 +33,47 @@ const PARTS = [
   'select',
 ];
 
-async function open(page: Page, set?: 'large' | 'small', width = 1280) {
+/** The values a set case gives the properties: `large` ones that differ from every default, or
+ * `small` ones below the 16px touch floor. Two parts take a value of their own, on the component. */
+const SET = {
+  large: `
+    .type-properties {
+      --cinder-input-font-size: 1.25rem;
+      --cinder-segmented-control-font-size: 1.125rem;
+      --cinder-segmented-control-option-color: rgb(180, 0, 90);
+      --cinder-form-field-label-font-weight: 800;
+      --cinder-alert-heading-font-weight: 500;
+      --cinder-callout-title-font-weight: 500;
+      --cinder-collapsible-label-font-weight: 500;
+      --cinder-modal-title-font-size: 1.875rem;
+    }
+    [data-testid='input-own'] input,
+    [data-testid='search-own'] .cinder-search-field {
+      --cinder-input-font-size: 1.5rem;
+    }
+    [data-testid='segmented-own'] .cinder-segmented-control {
+      --cinder-segmented-control-font-size: 1.25rem;
+    }
+  `,
+  small: `
+    .type-properties {
+      --cinder-input-font-size: 0.75rem;
+      --cinder-segmented-control-font-size: 0.875rem;
+      --cinder-modal-title-font-size: 0.875rem;
+    }
+  `,
+};
+
+async function open(page: Page, set?: keyof typeof SET, width = 1280) {
+  // Before any script of the page's, so a control that measures itself at mount sees the values.
+  if (set !== undefined)
+    await page.addInitScript((css) => {
+      const style = document.createElement('style');
+      style.textContent = css;
+      document.documentElement.append(style);
+    }, SET[set]);
   await resizeAndSettle(page, { width, height: 900 });
-  const query = set === undefined ? '' : `&set=${set}`;
-  await page.goto(`${fixtureRoute('drawer')}&type-properties=1${query}`);
+  await page.goto(`${fixtureRoute('drawer')}&type-properties=1`);
   await expect(page.getByTestId('segmented-stacked').locator('[data-cinder-stacked]')).toHaveCount(
     1,
   );
@@ -226,7 +263,27 @@ const sizeOf = (line: string | undefined) => line?.split(' | ')[0];
 const recorded = (name: string): Drawn =>
   (JSON.parse(readFileSync(expectedFile, 'utf8')) as Record<string, Drawn>)[name]!;
 
+/** The painted heights of the two halves of a field joined to a button. */
+const joined = (page: Page) =>
+  page
+    .getByTestId('button-group')
+    .evaluate((host) =>
+      ['.cinder-input', '.cinder-button'].map(
+        (part) => host.querySelector(part)!.getBoundingClientRect().height,
+      ),
+    );
+
 test.describe('set', () => {
+  test('a field joined to a button stays as tall as the button', async ({ page }) => {
+    await open(page);
+    const [field, button] = await joined(page);
+    expect(button).toBe(field);
+    await open(page, 'large');
+    const [larger, stretched] = await joined(page);
+    expect(larger).toBeGreaterThan(field!);
+    expect(stretched).toBe(larger);
+  });
+
   test('a field, its placeholder and the text beside it follow the size', async ({ page }) => {
     await open(page, 'large');
     const drawn = await read(page);

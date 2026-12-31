@@ -62,12 +62,14 @@ An attached horizontal option pads 12px inline at `sm` and `md`, which keeps a l
 
 ## Option text size and color
 
-`--cinder-segmented-control-font-size` sizes the options at every `size`, and `--cinder-segmented-control-label-color` colors an option that is neither selected nor disabled. Set either on the control or an ancestor. Hovered, selected, disabled and forced-colors options keep their own colors, and so do the labels on a `PageHeader` `accent` or `night` band. Stacked rows follow both, and grow with the size. The `Select` of `overflow="select"` follows neither.
+`--cinder-segmented-control-font-size` sizes the options at every `size`, and `--cinder-segmented-control-option-color` colors an option that is neither selected nor disabled. Set either on the control or an ancestor. Hovered, selected, disabled and forced-colors options keep their own colors, and so do the labels on a `PageHeader` `accent` or `night` band. Stacked rows follow both, and grow with the size. The `Select` of `overflow="select"` follows neither.
+
+Give the size in `rem` or `px`: `em` and `%` compound in stacked rows. An empty or invalid size does not fall back to the default: the options take the page's text size. `initial` resets it.
 
 ```css
 .filters {
   --cinder-segmented-control-font-size: 0.875rem;
-  --cinder-segmented-control-label-color: var(--cinder-text-default);
+  --cinder-segmented-control-option-color: var(--cinder-text-default);
 }
 ```
 
