@@ -129,7 +129,7 @@ export function describeLostStoreAtChatStart(
         expectUnavailable(await refusal());
         expect(calls()).toBe(0);
 
-        store.comeBack();
+        await store.comeBack();
         // The claim it could not give up is one nobody runs, so the message is a new command.
         const task = await send('again');
         expect(await task.result()).toHaveProperty('content', 'Hi.');

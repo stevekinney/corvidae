@@ -44,8 +44,8 @@ export interface LosingStore {
   lose(how: Loss, picks: Picks): void;
   /** From the next write `picks` names on, that one included, nothing is answered. */
   leave(picks: Picks): void;
-  /** Answers again. */
-  comeBack(): void;
+  /** Answers again, once no connection is left that was lost and not yet noticed. */
+  comeBack(): Promise<void>;
   /** What each write that was lost turned out to be, read back from the store. */
   readonly lost: readonly Loss[];
   /** Whether the store has gone since {@link leave}. */
@@ -56,8 +56,9 @@ export interface LosingStore {
 interface Connection {
   /** Runs `write`, which changes `key` first, and loses it. */
   lose<T>(how: Loss, key: string, write: () => Promise<T>): Promise<T>;
-  /** Whether the server can be reached. */
-  reachable(now: boolean): void;
+  /** The server cannot be reached from here on. */
+  leave(): void;
+  comeBack(): Promise<void>;
 }
 
 const decoder = new TextDecoder();
@@ -86,7 +87,7 @@ function losing(target: Storage, connection: Connection): LosingStore {
     next = undefined;
     if (loss.how === 'away') {
       away = true;
-      connection.reachable(false);
+      connection.leave();
       lost.push('refused');
       return write();
     }
@@ -131,9 +132,9 @@ function losing(target: Storage, connection: Connection): LosingStore {
     leave(picks) {
       next = { how: 'away', picks };
     },
-    comeBack() {
+    async comeBack() {
+      await connection.comeBack();
       away = false;
-      connection.reachable(true);
     },
   };
 }
@@ -168,8 +169,11 @@ export function openLosingSqlite(): LosingStore {
       if (how === 'landed') await write();
       throw unreachable();
     },
-    reachable(now) {
-      reachable = now;
+    leave() {
+      reachable = false;
+    },
+    async comeBack() {
+      reachable = true;
     },
   });
 }
@@ -187,15 +191,19 @@ interface Wire {
 async function cuttingProxy(url: string) {
   const server = new URL(url);
   const clients = new Set<Socket>();
+  const upstreams = new Set<Socket>();
   let reachable = true;
   let cut: { readonly how: Loss; readonly key: string } | undefined;
 
   const listener = createServer((client) => {
+    clients.add(client);
+    client.on('close', () => clients.delete(client));
     if (!reachable) {
-      client.destroy();
+      client.on('error', () => undefined);
+      client.resume();
+      client.end();
       return;
     }
-    clients.add(client);
     const upstream = connect(Number(server.port || 5432), server.hostname);
     const wire: Wire = { sent: '', inTransaction: false, holds: false };
     const close = (): void => {
@@ -203,6 +211,7 @@ async function cuttingProxy(url: string) {
       upstream.destroy();
     };
     client.on('data', (chunk) => {
+      if (!reachable) return;
       wire.sent += chunk.toString('latin1');
       if (wire.sent.includes('BEGIN') && !wire.sent.includes('READ ONLY')) {
         wire.inTransaction = true;
@@ -230,14 +239,14 @@ async function cuttingProxy(url: string) {
       wire.sent = '';
       client.write(chunk);
     });
-    for (const [socket, other] of [
-      [client, upstream],
-      [upstream, client],
-    ] as const) {
-      socket.on('error', () => other.destroy());
-      socket.on('close', () => other.destroy());
-    }
-    client.on('close', () => clients.delete(client));
+    // An error closes its own socket. The client's side is ended and not destroyed, so that it
+    // closes only when the adapter has closed its own.
+    client.on('error', () => undefined);
+    client.on('close', () => upstream.destroy());
+    upstream.on('error', () => undefined);
+    upstream.on('close', () => client.end());
+    upstreams.add(upstream);
+    upstream.on('close', () => upstreams.delete(upstream));
   });
   await new Promise<void>((resolve) => {
     listener.listen(0, '127.0.0.1', resolve);
@@ -252,9 +261,14 @@ async function cuttingProxy(url: string) {
     cutAt(how: Loss, key: string) {
       cut = { how, key };
     },
-    reachable(now: boolean) {
-      reachable = now;
-      if (!now) for (const client of clients) client.destroy();
+    leave() {
+      reachable = false;
+      for (const upstream of upstreams) upstream.destroy();
+    },
+    // A pool may hand out a connection it has not yet seen close, so each must have closed first.
+    async comeBack() {
+      await waitUntil(() => clients.size === 0, { message: 'the lost connections to close' });
+      reachable = true;
     },
     close: () =>
       new Promise<void>((resolve) => {
@@ -269,7 +283,6 @@ export async function openLosingPostgres(url: string, table: string): Promise<Lo
   const proxy = await cuttingProxy(url);
   const storage = new PostgresStorage({ url: proxy.url, table });
   cleanups.push(async () => {
-    proxy.reachable(true);
     await storage[Symbol.asyncDispose]();
     await proxy.close();
   });
@@ -278,7 +291,8 @@ export async function openLosingPostgres(url: string, table: string): Promise<Lo
       proxy.cutAt(how, key);
       return write();
     },
-    reachable: (now) => proxy.reachable(now),
+    leave: proxy.leave,
+    comeBack: proxy.comeBack,
   });
 }
 
@@ -410,7 +424,7 @@ export function describeLostStoreAtTaskStart(
         expect(task.seen).toEqual([]);
         expect(served.world.charges).toHaveLength(1);
 
-        store.comeBack();
+        await store.comeBack();
         const session = await served.bureau.internals.sessionStore!.load(task.contextId);
         const continuations = session!.metadata[TASK_CONTINUATIONS_METADATA_KEY];
         const named = write === 'claim' || write === 'session' ? 'owed' : 'starting';
