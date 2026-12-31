@@ -57,9 +57,10 @@ function open(
           description: 'Daily summary',
           cronExpression: '0 9 * * *',
           revision: 3,
-          // The engine holds it paused; the Bureau reads it as the active schedule it was.
+          // The engine holds it paused; the Bureau reads it as the active schedule it was. A paused
+          // schedule keeps the time of the run it would have made, which is days ago here.
           status: held ? 'paused' : 'active',
-          nextFireAt: held ? null : Date.now() + DAY,
+          nextFireAt: Date.now() + (held ? -3 * DAY : DAY),
         }),
       ],
       scheduleAgents: { [DAILY]: 'assistant' },
@@ -102,8 +103,10 @@ describe('a schedule that can’t go on in its chat', () => {
     ]);
 
     expect(headerStatus()).toBe('Needs attention');
-    // Its switch would claim that it is on.
+    // Its switch would claim that it is on, and it has no run coming, not even one that is overdue.
     expect(queryByRole('switch')).toBeNull();
+    expect(document.querySelector('.cinder-page-header')?.textContent).toContain('No next run.');
+    expect(document.querySelectorAll('li[data-cinder-kind="event"]')).toHaveLength(0);
     const runNow = await findByRole('button', { name: 'Run now' });
     expect(runNow.getAttribute('aria-disabled')).toBe('true');
     expect(

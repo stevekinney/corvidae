@@ -527,9 +527,7 @@
           {row}
           filePaused={file?.paused === true}
           {now}
-          canSkip={allowed.skip &&
-            !writeGate.disabled &&
-            !row.blockers.some((blocker) => blocker.kind === 'chat')}
+          canSkip={allowed.skip && !writeGate.disabled}
           busy={actions.busy}
           onSkip={(occurrence) => actions.skip.mutate({ target, occurrence })}
           onUnskip={(occurrence) => actions.unskip.mutate({ target, occurrence })}

@@ -141,6 +141,8 @@ describe('a schedule that can’t go on in its chat (COR-3729)', () => {
     expect(row.reasons).toEqual([{ text, tone: 'warning' }]);
     // The list and the page both say Needs attention of an active schedule with a blocker.
     expect(row.statusKey).toBe('active');
+    expect(row.next).toEqual({ text: 'No next run' });
+    expect(row.nextPhone).toBeUndefined();
   });
 });
 

@@ -56,7 +56,7 @@
 
   interface Props {
     schedule: ScheduleSummary;
-    row: Pick<ScheduleRow, 'status' | 'allBlockers' | 'workflowLabel'>;
+    row: Pick<ScheduleRow, 'status' | 'stoppedForChat' | 'allBlockers' | 'workflowLabel'>;
     /** Whether the workflow's file is paused, which starts nothing even while the schedule is on. */
     filePaused?: boolean;
     /** The clock the page counts from, read again whenever the schedule is. */

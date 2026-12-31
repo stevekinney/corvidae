@@ -86,6 +86,8 @@ export type ScheduleRow = {
    * the missing provider are both said on the schedule's own page, in that order.
    */
   readonly allBlockers: readonly RowBlocker[];
+  /** Whether it can't go on in its chat, so it has no run coming until a person acts (COR-3729). */
+  readonly stoppedForChat: boolean;
   /** The agents the schedule runs, by identifier. */
   readonly agentIds: readonly string[];
   /** The workflow type it starts, which the Workflow filter reads. */
@@ -255,7 +257,7 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
   } else if (served !== undefined && served.kind !== 'workflow-cannot-load') {
     blockers.push({ kind: 'chat', cause: served.kind });
   }
-  const heldForChat = blockers.some((blocker) => blocker.kind === 'chat');
+  const stoppedForChat = blockers.some((blocker) => blocker.kind === 'chat');
   const modelAgent = agentIds.some((id) => needsModel(id, context));
   if (context.attention?.noProvider === true && modelAgent && blockers.length === 0) {
     blockers.push({ kind: 'provider' });
@@ -276,7 +278,7 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
     : status === 'paused'
       ? 'paused'
       : // A schedule held for its chat runs nothing until a person acts, which outranks what it missed.
-        missed.count > 0 && !heldForChat
+        missed.count > 0 && !stoppedForChat
         ? 'missed'
         : 'active';
   const statusWord: StatusDotWordLabel =
@@ -323,7 +325,9 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
   });
 
   const blocked = blockers.length > 0;
-  const next = nextText(schedule, status, blocked, context.now);
+  // The engine keeps the time of the run the hold came before, which is no run to come.
+  const coming = stoppedForChat ? { ...schedule, nextFireAt: null } : schedule;
+  const next = nextText(coming, status, blocked, context.now);
   return {
     id: schedule.id,
     schedule,
@@ -336,6 +340,7 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
     missedSince: missed.since,
     blockers,
     allBlockers: phoneBlockers,
+    stoppedForChat,
     agentIds,
     workflowType: type,
     workflowLabel,

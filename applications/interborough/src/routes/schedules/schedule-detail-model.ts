@@ -40,9 +40,10 @@ export function sentenceCadence(schedule: ScheduleSummary, now: number): string 
 /** Whether nothing more will run, though the schedule is not paused (which its status says). */
 export function hasNoNextRun(
   schedule: Pick<ScheduleSummary, 'nextFireAt'>,
-  row: Pick<ScheduleRow, 'status'>,
+  row: Pick<ScheduleRow, 'status' | 'stoppedForChat'>,
 ): boolean {
-  return row.status !== 'paused' && (row.status !== 'active' || schedule.nextFireAt === null);
+  if (row.status === 'paused') return false;
+  return row.status !== 'active' || row.stoppedForChat || schedule.nextFireAt === null;
 }
 
 /**
