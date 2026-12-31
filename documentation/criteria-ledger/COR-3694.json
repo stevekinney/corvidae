@@ -1,7 +1,7 @@
 {
   "issue": "COR-3694",
   "branch": "steve/cor-3694-credentials-sql",
-  "checkedAt": "4c10d522d269c489ca63388421d411df8afd973e",
+  "checkedAt": "f62bd009997143ff4d5cd45e6755ae00bc99b10b",
   "briefVersion": "0ba5e6ec59a1",
   "status": "READY",
   "criteria": [
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "sql.test-support.ts, 'creates its two tables, applies in order and records each id', 'changes nothing when it runs again', 'runs at once apply each migration once' and \"applies a second module's migration beside the first's\"; sql.integration.test.ts, 'runs that start on an empty database at once all succeed'."
+      "evidence": "sql.test-support.ts, 'creates its two tables, applies in order and records each id', 'changes nothing when it runs again', 'runs at once apply each migration once' and \"applies a second module's migration beside the first's\"; sql.integration.test.ts, 'runs that start on an empty database at once all succeed' and 'modules that start in separate pools at once all migrate a fresh database', which fails without the table lock."
     },
     {
       "id": "AC6",
