@@ -6,7 +6,7 @@
   "tags": ["overlay", "dialog"],
   "useWhen": [
     "Presenting rich or structured content that requires user interaction before returning to the page — forms, multi-step wizards, detail views.",
-    "Collecting structured input (forms, multi-field workflows) inside an overlay."
+    "Collecting structured input inside an overlay."
   ],
   "avoidWhen": [
     { "reason": "Only a two-action confirm/cancel prompt is needed — use confirm-dialog instead." },
@@ -15,9 +15,7 @@
     {
       "reason": "Presenting a small contextual surface anchored to a trigger — use a popover or a bottom-placed drawer instead."
     },
-    {
-      "reason": "Putting the dialog's action buttons in the body — use the footer snippet, with a matching form attribute on a submit button."
-    }
+    { "reason": "Putting action buttons in the body — use the footer snippet." }
   ],
   "related": ["confirm-dialog", "alert-dialog", "drawer", "popover"],
   "unhydratedExemptions": [
