@@ -73,6 +73,34 @@ describe('a tick whose own start faults after it started the queued run ahead of
   }
 });
 
+describe('a tick whose start could not reach the store (COR-3730)', () => {
+  it('leaves the schedule active, and the next poll starts the occurrence once', async () => {
+    const errors = spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { clock, shared, a, engineA } = await openEngines();
+      const before = await stateOf(shared);
+      const lost = Object.assign(new Error('The store could not be reached.'), {
+        code: 'STORAGE_UNAVAILABLE',
+      });
+      a.failRunStarts(new Error('The start failed.', { cause: lost }));
+      clock.now = before.nextFireAt!;
+      await engineA.scheduler.tick(clock.now);
+      await drainEngine();
+      expect(await stateOf(shared)).toEqual(before);
+      expect(await listRunningWorkflowIds(engineA)).toEqual([]);
+
+      a.allowRunStarts();
+      await engineA.scheduler.tick(clock.now);
+      await engineA.scheduler.tick(clock.now);
+      await drainEngine();
+      expect(await stateOf(shared)).toMatchObject({ status: 'active', lastFireAt: clock.now });
+      expect(await listRunningWorkflowIds(engineA)).toHaveLength(1);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+});
+
 describe('a tick that decides an occurrence again after losing its start, and then faults', () => {
   it('pauses with what the other engine recorded in between, which the retry carried in', async () => {
     const errors = spyOn(console, 'error').mockImplementation(() => {});

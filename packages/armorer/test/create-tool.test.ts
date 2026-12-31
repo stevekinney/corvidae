@@ -3124,6 +3124,23 @@ describe('isTool', () => {
     expect(result.toolCallId).toBeDefined();
   });
 
+  it('says a store that could not be reached may be tried again', async () => {
+    const tool = createTool({
+      name: 'read-store',
+      description: 'reads a store',
+      input: z.object({ a: z.string() }),
+      async execute() {
+        throw Object.assign(new Error('The store could not be reached'), {
+          code: 'STORAGE_UNAVAILABLE',
+          cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }),
+        });
+      },
+    });
+
+    const result = await (tool as any).executeWith({ params: { a: 'x' } });
+    expect(result.error).toMatchObject({ category: 'transient', retryable: true });
+  });
+
   it('classifies transient errors by code and message', async () => {
     const tool = createTool({
       name: 'transient-code',

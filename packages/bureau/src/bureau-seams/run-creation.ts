@@ -46,7 +46,13 @@ import { owedRunsOf } from '../a2a-continuation';
 import { continuedRunOf } from '../disabled-agent-admission';
 import { BUREAU_AGENT_NAME, detachBestEffortPromise } from '../bureau-construction-support';
 import type { BureauCore, ChatRunSpend } from './core';
-import { BureauError, ContextArchivedError, toBadRequest } from '../bureau-errors';
+import {
+  BureauError,
+  ContextArchivedError,
+  isStoreUnavailable,
+  RunStartStoreUnavailableError,
+  toBadRequest,
+} from '../bureau-errors';
 import { reservedStartCapability } from '../reserved-review-recovery.ts';
 import type { BureauSteeringGate } from '../steering';
 import {
@@ -78,6 +84,7 @@ import {
   type CreatedRunSummary,
   type RunCreationAttempt,
   type RunCreationReceiptLocation,
+  RunCreationReceiptUnrecordedError,
   digestRunCreationPayload,
   serializeTaskInput,
   serializeTaskRequestContext,
@@ -2312,5 +2319,26 @@ export function createRunCreation<D extends AgentDefinitions>(
     }
   }
 
-  return { createRunFromRequest, locateRunCreationReceipt, recoverExternalRun };
+  /**
+   * COR-3730 — a start that could not reach its store, at whichever step, says that. A run whose
+   * receipt could not be recorded had started, and its own error says so.
+   */
+  async function startRun(
+    request: CreateRunRequest & SessionTaskFields,
+  ): Promise<CreatedRunSummary> {
+    try {
+      return await createRunFromRequest(request);
+    } catch (error) {
+      if (
+        error instanceof BureauError ||
+        error instanceof RunCreationReceiptUnrecordedError ||
+        !isStoreUnavailable(error)
+      ) {
+        throw error;
+      }
+      throw new RunStartStoreUnavailableError(error);
+    }
+  }
+
+  return { createRunFromRequest: startRun, locateRunCreationReceipt, recoverExternalRun };
 }
