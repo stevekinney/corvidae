@@ -253,8 +253,8 @@ for (const direction of DIRECTIONS) {
 }
 
 test.describe('by a swipe', () => {
+  // Chromium's alone: the other engines' projects leave this group out, as only it can swipe.
   test.use({ hasTouch: true });
-  test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chromium synthesizes a swipe.');
 
   for (const { width, height, text } of SCREENS) {
     test(`each direction's farthest action, ${width}x${height} at ${text}%`, async ({ page }) => {

@@ -18,11 +18,13 @@ export default packageSuiteConfiguration({
     {
       name: 'firefox-speed-dial-fit',
       testMatch: '**/speed-dial-fit.playwright.ts',
+      grepInvert: /by a swipe/u,
       use: { ...devices['Desktop Firefox'] },
     },
     {
       name: 'webkit-speed-dial-fit',
       testMatch: '**/speed-dial-fit.playwright.ts',
+      grepInvert: /by a swipe/u,
       use: { ...devices['Desktop Safari'] },
     },
   ],
