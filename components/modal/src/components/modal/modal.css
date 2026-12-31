@@ -256,7 +256,7 @@
 
   .cinder-modal__title {
     margin: 0;
-    font-size: var(--cinder-text-lg);
+    font-size: var(--cinder-modal-title-font-size, var(--cinder-text-lg));
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-snug);
     color: var(--cinder-text-default);
@@ -279,8 +279,8 @@
       var(--_cinder-modal-grabber-height, 0px) +
         var(--_cinder-modal-header-top, var(--cinder-space-5)) +
         (
-          var(--cinder-text-lg) * var(--cinder-leading-snug) - var(--cinder-space-8) -
-            var(--cinder-space-1)
+          var(--cinder-modal-title-font-size, var(--cinder-text-lg)) * var(--cinder-leading-snug) -
+            var(--cinder-space-8) - var(--cinder-space-1)
         ) /
         2
     );

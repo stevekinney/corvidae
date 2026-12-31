@@ -55,6 +55,18 @@ On touch, the field is at least 44px tall. With an addon, tapping the top or bot
 />
 ```
 
+## Text size
+
+`--cinder-input-font-size` sizes the text and placeholder, with the leading and trailing text and the unit menu on the same line. Set it on an ancestor: `Input` puts `class` and `style` on the native `<input>`, so a property set there reaches the input alone, not the text beside it. Unset, the field keeps its own sizes. On a touch screen the text is never smaller than 16px. The `code` variant follows the size; a `bare` field keeps its own.
+
+The fields that draw an `Input` follow an ancestor's size too: `NumberInput`, `DurationField`, `PhoneInput`, `TimeField`, `DateRangeField` and `ColorField`. The selects beside those inputs, such as a duration's unit, a phone number's country and a time zone, keep their size.
+
+```css
+.compose {
+  --cinder-input-font-size: 0.875rem;
+}
+```
+
 ## Props
 
 <!-- generated:props:start -->

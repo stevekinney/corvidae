@@ -2,6 +2,7 @@
 
 ## 0.45.0
 
+- Eight custom properties set type that only shared tokens or internal classes could change. `--cinder-input-font-size` sizes a field's text, placeholder, leading and trailing text and unit menu; `--cinder-segmented-control-font-size` and `--cinder-segmented-control-label-color` set a segment's size and resting color; `--cinder-form-field-label-font-weight`, `--cinder-alert-heading-font-weight`, `--cinder-callout-title-font-weight` and `--cinder-collapsible-label-font-weight` set those weights; `--cinder-modal-title-font-size` sizes a `Modal`'s title. Unset, nothing changes.
 - A `SchemaForm` with `action` or `method` sends the validated value on the first submit. A click, or Enter in Chromium and WebKit, sent nothing, and the next submit sent an empty value. A submit listener on the form no longer sees the unvalidated submit.
 - On a page with no script, every `Carousel` slide can be scrolled to, with the row's scrollbar showing until mount, and a slide scrolled to before hydration stays current.
 - Breaking: a `SegmentedControl` tab `Segment` is a link to the panel its `controls` names, no longer a `button`, so it opens the panel with no script. Hide the other panels with `hidden="until-found"` and select one on `beforematch`, as the README shows.

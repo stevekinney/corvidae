@@ -28,6 +28,10 @@ A setting saves when the person leaves its field and shows what happened on its 
 - `loadError` says that what the control offers did not load, such as the options of a select ("Couldn't load the models. Try again"). It is an advisory in the warning tone, so the control is not marked invalid, and it takes the place of `warning` while it is set. With `onRetry` it ends in the same quiet "Try again" as a failed save, named by `retryLabel`, which repeats a read or a save (a job that failed and is run again, such as "Retry delivery", names its own thing); while `error` is also set, that "Try again" stays beside the error.
 - `managed` with a `message` draws a locked setting with the lock glyph. The control is the page's to make read-only.
 
+## Label weight
+
+A row's label is semibold. `--cinder-form-field-label-font-weight`, on the row or an ancestor, sets it.
+
 ## Props
 
 <!-- generated:props:start -->

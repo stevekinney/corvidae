@@ -22,5 +22,11 @@
       "rule": "content-in-html",
       "reason": "A modal interaction needs a script, and the rest of the page stays usable without it. Content a person must reach on a page without a script belongs in the page."
     }
+  ],
+  "settableVariables": [
+    {
+      "name": "--cinder-modal-title-font-size",
+      "description": "The title's size, in the dialog and the phone sheet (default: 1rem). Set it on the Modal or an ancestor, in rem or px: the close button reads it too, and em differs between them. Dialogs built on Modal take it."
+    }
   ]
 }

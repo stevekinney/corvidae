@@ -1155,8 +1155,17 @@ describe('TagInput CSS contract', () => {
     // `.cinder-input` types at `--cinder-text-sm`, raised to the touch floor on a coarse pointer;
     // inheriting took the page's larger body size.
     const inputSize = /\.cinder-input \{[^}]*font-size: ([^;]+);/.exec(inputCss)?.[1];
-    expect(inputSize).toContain('var(--cinder-text-sm)');
-    expect(typed.get('font-size')).toBe(inputSize);
+    // Input's default is `--cinder-text-sm`, which its own public property can replace; both put
+    // the same floor under it.
+    expect(inputSize?.replaceAll(/\s+/g, ' ')).toBe(
+      'max(var(--_cinder-input-text-size), var(--_cinder-field-text-floor))',
+    );
+    expect(inputCss).toContain(
+      '--_cinder-input-text-size: var(--cinder-input-font-size, var(--cinder-text-sm));',
+    );
+    expect(typed.get('font-size')).toBe(
+      'max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-sm))',
+    );
     expect(typed.has('font')).toBe(false);
   });
 });

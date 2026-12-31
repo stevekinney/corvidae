@@ -464,7 +464,9 @@ describe('Collapsible variant', () => {
       css,
       `${flat} > .cinder-collapsible__trigger > .cinder-collapsible__label`,
     );
-    expect(label.get('font-weight')).toBe('var(--cinder-font-semibold)');
+    expect(label.get('font-weight')).toBe(
+      'var(--cinder-collapsible-label-font-weight, var(--cinder-font-semibold))',
+    );
     const panel = declarationsFor(
       css,
       `${flat} > .cinder-collapsible__panel > .cinder-collapsible__panel-inner`,
