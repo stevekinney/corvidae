@@ -13,7 +13,9 @@
   const names = Object.keys(VALUES) as (keyof typeof VALUES)[];
 
   type Focusable = { focus(caret?: 'start' | 'end'): void };
-  type Kind = keyof typeof VALUES | 'wrapped' | 'editor' | 'late' | 'start' | 'stored';
+  type Kind = keyof typeof VALUES | 'wrapped' | 'editor' | 'late' | 'start' | 'stored' | 'long';
+  /** Taller than the window. */
+  const LONG = Array.from({ length: 24 }, (_, index) => `Paragraph ${index + 1}`).join('\n\n');
 
   let kind = $state<Kind>();
   let value = $state('');
@@ -23,6 +25,7 @@
 
   function open(next: Kind): void {
     value = next in VALUES ? VALUES[next as keyof typeof VALUES] : VALUES.paragraph;
+    if (next === 'long') value = LONG;
     // Stored text that arrives in the task after the field is on the page.
     if (next === 'late') {
       value = '';
@@ -38,9 +41,11 @@
   const askInSheet: Attachment = () => sheetField?.focus('end');
 </script>
 
-{#each [...names, 'wrapped', 'editor', 'late', 'start', 'stored'] as const as name (name)}
+{#each [...names, 'wrapped', 'editor', 'late', 'start', 'stored', 'long'] as const as name (name)}
   <Button onclick={() => open(name)}>Open {name}</Button>
 {/each}
+<Button onclick={() => field?.focus('start')}>Caret to the start</Button>
+<Button onclick={() => field?.focus('end')}>Caret to the end</Button>
 <Button onclick={() => (sheetOpen = true)}>Open sheet</Button>
 <Input id="elsewhere" aria-label="Elsewhere" value="" />
 

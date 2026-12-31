@@ -46,6 +46,37 @@ for (const [name, typed] of [
   });
 }
 
+test.describe('in a field taller than the window', () => {
+  test.use({ viewport: { width: 1280, height: 700 } });
+
+  test('the caret asked for is on the screen before a key is pressed', async ({ page }) => {
+    await openPage(page);
+    await open(page, 'long');
+    await expect(surface(page)).toBeFocused();
+    const first = surface(page).locator('p').first();
+    const last = surface(page).locator('p').last();
+    await expect(last, 'asked for while the editor loads').toBeInViewport({ ratio: 1 });
+    await expect(first).not.toBeInViewport();
+
+    // Clicked by the page, so that no pointer scrolls it.
+    const ask = (name: string) =>
+      page
+        .getByRole('button', { name: `Caret to the ${name}` })
+        .evaluate((button: HTMLElement) => button.click());
+    await ask('start');
+    await expect(first).toBeInViewport({ ratio: 1 });
+    await expect(last).not.toBeInViewport();
+    await page.waitForTimeout(WATCHED_MILLISECONDS);
+    await page.keyboard.type('XX ');
+    await expect(first).toHaveText('XX Paragraph 1');
+    await ask('end');
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await page.waitForTimeout(WATCHED_MILLISECONDS);
+    await page.keyboard.type(' XX');
+    await expect(last).toHaveText('Paragraph 24 XX');
+  });
+});
+
 test('in a Modal that opens with it, the field gets the focus, not the dialog', async ({
   page,
 }) => {

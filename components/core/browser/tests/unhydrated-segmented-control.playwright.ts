@@ -386,6 +386,96 @@ test.describe('hydration', () => {
     await expect(page.locator('input[type="hidden"][name="panel"]')).toHaveCount(0);
   });
 
+  for (const direction of ['ltr', 'rtl'] as const) {
+    for (const axis of ['across', 'down'] as const) {
+      test(`every arrow does what it does on an unnamed control: ${axis}, ${direction}`, async ({
+        page,
+      }) => {
+        const hydrate = await openHydratable(page);
+        await hydrate();
+        await page.evaluate((dir) => (document.documentElement.dir = dir), direction);
+
+        /** The chosen and the focused option after each arrow, from the middle one. */
+        const read = async (kind: 'named' | 'unnamed') => {
+          const radios = control(page, `${axis}-${kind}`).getByRole('radio');
+          const found: Record<string, unknown> = {};
+          for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+            await radios.nth(1).focus();
+            await page.keyboard.press('Space');
+            await expect(radios.nth(1)).toBeChecked();
+            await page.keyboard.press(key);
+            found[key] = await radios.evaluateAll((elements) => {
+              const chosen = elements.findIndex((element) =>
+                element instanceof HTMLInputElement
+                  ? element.checked
+                  : element.getAttribute('aria-checked') === 'true',
+              );
+              const focused = elements.indexOf(document.activeElement as HTMLElement);
+              return { chosen, focused, ring: elements[focused]?.matches(':focus-visible') };
+            });
+          }
+          return found;
+        };
+
+        const unnamed = await read('unnamed');
+        const stays = { chosen: 1, focused: 1, ring: true };
+        const next = { chosen: 2, focused: 2, ring: true };
+        const previous = { chosen: 0, focused: 0, ring: true };
+        expect(unnamed).toEqual({
+          ArrowLeft: axis === 'down' ? stays : previous,
+          ArrowRight: axis === 'down' ? stays : next,
+          ArrowUp: previous,
+          ArrowDown: next,
+        });
+        expect(await read('named')).toEqual(unnamed);
+      });
+    }
+  }
+
+  test('a label of two lines sits in its option as an unnamed one does', async ({ page }) => {
+    const hydrate = await openHydratable(page);
+    /** Each line of the first option's label, from the option's left and top edge. */
+    const lines = (kind: 'named' | 'unnamed') =>
+      option(page, `wide-${kind}`, 'one').evaluate((element) => {
+        const edge = element.getBoundingClientRect();
+        const text = document
+          .createTreeWalker(element, NodeFilter.SHOW_TEXT, (node) =>
+            node.nodeValue?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+          )
+          .nextNode()!;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        return [...range.getClientRects()].map(({ left, top }) => [
+          Math.round(left - edge.left),
+          Math.round(top - edge.top),
+        ]);
+      });
+    const unnamed = await lines('unnamed');
+    expect(new Set(unnamed.map(([, top]) => top)).size, 'the label wraps').toBeGreaterThan(1);
+    expect(await lines('named')).toEqual(unnamed);
+    await hydrate();
+    expect(await lines('named')).toEqual(unnamed);
+  });
+
+  test('forced colors draws a focused detached option as an unnamed one', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    const hydrate = await openHydratable(page);
+    await hydrate();
+    // An unchosen option takes the focus alone from a script; the key makes it a keyboard's.
+    await page.keyboard.press('Tab');
+    const edge = async (kind: 'named' | 'unnamed') => {
+      await control(page, `wide-${kind}`).getByRole('radio').nth(1).focus();
+      const drawn = option(page, `wide-${kind}`, 'two');
+      await expect(drawn).toHaveCSS('outline-width', '2px');
+      return drawn.evaluate((element) => {
+        const { borderTopColor, borderTopWidth, outlineColor, outlineOffset } =
+          getComputedStyle(element);
+        return { borderTopColor, borderTopWidth, outlineColor, outlineOffset };
+      });
+    };
+    expect(await edge('named')).toEqual(await edge('unnamed'));
+  });
+
   test('a choice the browser restores on the way back is the choice, and posts', async ({
     page,
   }) => {

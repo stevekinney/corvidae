@@ -127,12 +127,43 @@ describe('focus before the editor is ready', () => {
     document.body.append(other);
     const editor = await mountEditor({ value: 'word' });
     editor.component.focus('end');
-    other.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    // A key, not a press: a press alone ends the request (below).
+    other.dispatchEvent(new Event('keydown', { bubbles: true }));
     other.focus();
     await ready(editor.container);
 
     expect(isFocused(other)).toBe(true);
     other.remove();
+  });
+
+  test('a request made as the editor reports ready replaces one that still waits', async () => {
+    const editor = await mountEditor({
+      value: 'Ring the plumber',
+      onReady: () => editor.component.focus('end'),
+    });
+    editor.component.focus('start');
+    await ready(editor.container);
+
+    expect(editor.caret()).toEqual(['Ring the plumber', '']);
+  });
+
+  test('a press on an empty part of the page in between ends it', async () => {
+    const editor = await mountEditor({ value: 'word' });
+    editor.component.focus('end');
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    const surface = await ready(editor.container);
+
+    expect(isFocused(surface)).toBe(false);
+  });
+
+  test('a press on the place the editor loads in does not', async () => {
+    const editor = await mountEditor({ value: 'word' });
+    editor.component.focus('end');
+    editor.container
+      .querySelector('.markdown-editor-surface')!
+      .dispatchEvent(new Event('pointerdown', { bubbles: true }));
+
+    expect(isFocused(await ready(editor.container))).toBe(true);
   });
 
   test('an effect that asks does not ask again once the editor is ready', async () => {

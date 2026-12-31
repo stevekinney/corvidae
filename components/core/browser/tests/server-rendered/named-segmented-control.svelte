@@ -139,6 +139,40 @@
     <button type="submit">Save</button>
     <button type="reset">Reset</button>
   </form>
+
+  <!-- A named control beside the same one unnamed: keys, and how an option is drawn. -->
+  {#each ['named', 'unnamed'] as kind (kind)}
+    {@const name = (id: string) => (kind === 'named' ? { name: id } : {})}
+    <div data-testid="across-{kind}">
+      <SegmentedControl id="across-{kind}" label="Across, {kind}" value="one" {...name('across')}>
+        {#each ['one', 'two', 'three'] as value (value)}<Segment {value}>{value}</Segment>{/each}
+      </SegmentedControl>
+    </div>
+    <div data-testid="down-{kind}">
+      <SegmentedControl
+        id="down-{kind}"
+        label="Down, {kind}"
+        orientation="vertical"
+        value="one"
+        {...name('down')}
+      >
+        {#each ['one', 'two', 'three'] as value (value)}<Segment {value}>{value}</Segment>{/each}
+      </SegmentedControl>
+    </div>
+    <div data-testid="wide-{kind}" style="inline-size: 14rem">
+      <SegmentedControl
+        id="wide-{kind}"
+        label="Wide, {kind}"
+        fullWidth
+        detached
+        value="one"
+        {...name('wide')}
+      >
+        <Segment value="one">Only when somebody asks</Segment>
+        <Segment value="two">Every time it runs</Segment>
+      </SegmentedControl>
+    </div>
+  {/each}
 </main>
 
 <output data-testid="value">{view}</output>

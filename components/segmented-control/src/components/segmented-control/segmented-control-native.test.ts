@@ -60,6 +60,27 @@ describe('a named SegmentedControl', () => {
     }
   });
 
+  test('a vertical one leaves Left and Right without effect, also the browser’s own', async () => {
+    render(Fixture, {
+      props: {
+        id: 'view',
+        name: 'view',
+        value: 'list',
+        label: 'View',
+        options,
+        orientation: 'vertical',
+      },
+    });
+    radio('List').focus();
+    for (const key of ['ArrowLeft', 'ArrowRight']) {
+      const allowed = await fireEvent.keyDown(radio('List'), { key });
+      expect([key, allowed]).toEqual([key, false]);
+      expect(chosen()).toEqual(['list']);
+    }
+    await fireEvent.keyDown(radio('List'), { key: 'ArrowDown' });
+    expect(chosen()).toEqual(['board']);
+  });
+
   test('a choice reaches a form as input and change, by pointer and by key', async () => {
     const form = document.createElement('form');
     document.body.append(form);
