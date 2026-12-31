@@ -1,14 +1,14 @@
 {
   "issue": "COR-3719",
   "branch": "steve/cor-3719-speed-dial-fits",
-  "checkedAt": "6c634724dd8e04f6b474d8bf0e2753694d5c0fe7",
+  "checkedAt": "fa63fb601da448fdf60c5106b7302a5f2e5a4a7f",
   "briefVersion": "8a9c1d1ca32e",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "full matrix of the first round on a Sprite: 371 passed at 3b25975707 and again against the product code at 6de5071f59; the committed spec (127 cases in three engines, swipe in Chromium) passed at f35c6f194a; with the old component source the first-round matrix failed 91 of 127 in Chromium"
+      "evidence": "full matrix of the first round: its 127 Chromium cases passed in the Chromium fixtures shards of run 52915694408 at 3b25975707, and 371 cases in three engines passed on a Sprite at 3b25975707 and again against the product code of 6de5071f59; the committed spec passed on a Sprite at fa63fb601d; with the old component source the first-round matrix failed 91 of 127 in Chromium"
     },
     {
       "id": "AC2",
