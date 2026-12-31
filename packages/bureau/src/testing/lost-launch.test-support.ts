@@ -40,7 +40,13 @@ import {
   textOf,
   WORKING,
 } from './expired-reviews.test-support.ts';
-import { launchesTheRun, type LosingStore, type Loss, LOSSES } from './lost-store.test-support.ts';
+import {
+  launchesTheRun,
+  type LosingStore,
+  type Loss,
+  LOSSES,
+  startWrite,
+} from './lost-store.test-support.ts';
 
 /** How far ahead of a stalled host's clock its lease has run out. */
 const LEASE_OVER = 60_000;
@@ -50,9 +56,6 @@ const TOOL_RAN =
 const ANSWER_LOST =
   'The agent’s answer was lost. Send a new message in this conversation to go on.';
 const DID_NOT_START = 'The agent did not start. You can send the message again.';
-
-/** A message that asks the agent to go on in a conversation whose last answer is lost. */
-const GO_ON = 'Go on from there';
 
 /** What an engine or a store says of a launch, none of which a caller reads. */
 const INTERNAL =
@@ -172,10 +175,11 @@ export function describeLostLaunch(
       const seen: Seen = [];
       const generate = chargesThenReports(seen);
       const host = await firstHost(async (context) => {
+        // Told in words to go on, it goes by the result that the conversation has.
         const rows = context.conversation.getMessages();
-        if (!JSON.stringify(rows.at(-1)).includes(GO_ON)) return generate(context);
         const result = rows.findLast(({ toolResult }) => toolResult !== undefined)?.toolResult;
-        return { content: `The call was a ${result?.outcome}.`, toolCalls: [] };
+        if (result === undefined || rows.at(-1)?.toolResult !== undefined) return generate(context);
+        return { content: `The call was a ${result.outcome}.`, toolCalls: [] };
       });
       const task = await heldTask(host.first);
       const stream = await host.first.follow('SubscribeToTask', { id: task.id });
@@ -252,7 +256,7 @@ export function describeLostLaunch(
         expect(task.seen).toEqual([]);
 
         // The next message goes on from the result, and nothing is run again for it.
-        const sent = await first.rpc('SendMessage', { message: message(GO_ON, { contextId }) });
+        const sent = await first.rpc('SendMessage', { message: message('Go on', { contextId }) });
         const next = sent.result.task;
         expect(next.id).not.toBe(id);
         const outcome = settled === 'approved' ? 'success' : 'error';
@@ -315,6 +319,45 @@ export function describeLostLaunch(
       expect(await stateOf(task.first, task.id)).toBe(CANCELED);
       expect(task.seen).toEqual([]);
     });
+
+    it.each(['ended', 'open'] as const)(
+      'is not said to be of a run that never began when an external agent’s start fails with its record %s',
+      async (left) => {
+        const task = await held();
+        const { shared, first, id } = task;
+        // Its record says that the run is an external agent's before anything looks at the failure.
+        const prefix = 'bureau-task:v1:';
+        const heard = async (): Promise<void> => {
+          for await (const [key, value] of shared.scan(prefix)) {
+            if (key === `${prefix}${id}`) continue;
+            const record = JSON.parse(new TextDecoder().decode(value));
+            const external = { ...record, external: true };
+            await shared.put(key, new TextEncoder().encode(JSON.stringify(external)));
+          }
+        };
+        const endsIt = (operation: Parameters<typeof writtenText>[0]): boolean => {
+          const text = writtenText(operation);
+          return text.includes('"external":true') && text.includes('"settled"');
+        };
+        if (left === 'open') {
+          const refusal = new Error('The store refused this write.');
+          task.seam.failWrites((operations) => operations.some(endsIt), refusal);
+        }
+        const said: string[] = [];
+        void task.seam.holdWrite((operations) => {
+          said.push(...operations.map(writtenText));
+          return false;
+        });
+        const starting = (written: string) => written.includes('"state":"starting"');
+        task.store.lose('refused', startWrite('workflow', starting, id), heard);
+        await settle(first, task.review, 'approved');
+        const read = await endOf(first, id);
+        expect(read.status.state).toBe(left === 'open' ? COMPLETED : FAILED);
+        expect(task.store.lost).toEqual(['refused']);
+        expect(said.join('\n')).toContain(TASK_CONTINUATIONS_METADATA_KEY);
+        expect(said.join('\n')).not.toContain('"neverBegan"');
+      },
+    );
 
     it.each([...LOSSES])(
       'lets its host close while the launch, %s, is undecided, and the next host answers',

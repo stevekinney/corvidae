@@ -272,7 +272,7 @@ export function createRunLaunches<D extends AgentDefinitions>(
     forget,
     lookAgain() {
       rounds += 1;
-      for (const wake of [...waiting]) wake();
+      for (const wake of waiting) wake();
     },
     areUndecided: () => waiting.size > 0,
   };

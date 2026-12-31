@@ -605,6 +605,16 @@ export function createRunCreation<D extends AgentDefinitions>(
     if (core.detachableExternalRuns.get(activeRun)?.signal.aborted !== true) {
       peers.settleAbandonedRun(sessionId, runId, activeRun);
     }
+    // A run that did not launch here holds nothing here, whichever host has it now.
+    if (peers.launches.isOpen(runId)) {
+      activeRuns.delete(activeRun);
+      core.flowController?.settle(runId);
+    }
+    peers.launches.over(runId);
+  }
+
+  function observeLaunch({ a2aTask }: SessionTaskFields, runId: string, contextId: string) {
+    return peers.launches.observe({ runId, contextId, a2aTask: a2aTask?.(runId) });
   }
 
   /**
@@ -1698,11 +1708,7 @@ export function createRunCreation<D extends AgentDefinitions>(
                           ? []
                           : [steeringSessionRunTag(sessionId, steeringSession.incarnation)]),
                       ],
-                      launchObserver: peers.launches.observe({
-                        runId,
-                        contextId: sessionId,
-                        a2aTask: request.a2aTask?.(runId),
-                      }),
+                      launchObserver: observeLaunch(request, runId, sessionId),
                       ...(humanInputEmitter ? { emitter: humanInputEmitter } : {}),
                       ...(durableServicesOnServices
                         ? { onServices: durableServicesOnServices }
@@ -2068,12 +2074,6 @@ export function createRunCreation<D extends AgentDefinitions>(
           // A quietly settled run can stay `running` in the store. Only an abandoned one is
           // handled: a terminal event already left `running` before the result settled.
           settleIfAbandoned(sessionId, runId, activeRun);
-          // A run that did not launch here holds nothing here, whichever host has it now.
-          if (peers.launches.isOpen(runId)) {
-            activeRuns.delete(activeRun);
-            core.flowController?.settle(runId);
-          }
-          peers.launches.over(runId);
         }),
       );
 

@@ -436,7 +436,8 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       return 'neverBegan';
     }
     if (record?.settled !== undefined) return 'began';
-    if (workflow === null && record?.external !== true) return 'neverBegan';
+    if (record?.external === true) return 'stopped';
+    if (workflow === null) return 'neverBegan';
     // No workflow can say, so only a run that was never registered here is known to have taken no
     // step.
     return core.store.getRun(runId) === undefined ? 'neverBegan' : 'stopped';
