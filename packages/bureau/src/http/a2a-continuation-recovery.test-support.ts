@@ -575,8 +575,11 @@ export function describeContinuationRecovery(label: string, openStore: () => Rec
       expect(kept.runs).toEqual(runs);
       recorded.release();
       turn.open();
-      await answeredOnce([next], { id, contextId, seen });
-      expect(await runsOf(next, contextId)).toContain(runs[0]);
+      // The first host's claim on the run has lapsed by the next host's clock, so that one's engine
+      // may take the run's turn as well. The turns are not counted here: the run stays the only one.
+      expect(textOf(await endedOn(next, id))).toBe('It ended as success.');
+      expect(await runsOf(next, contextId)).toEqual([id, runs[0]]);
+      expect([...stalled.first.world.charges, ...next.world.charges]).toEqual([4242]);
     });
 
     it('goes on when a host that only stalled prepares the run as the start is taken over', async () => {
@@ -635,10 +638,17 @@ export function describeContinuationRecovery(label: string, openStore: () => Rec
       });
       const { id, contextId, review } = await heldTask(first);
       // A run whose receipt is refused is stopped, and takes its task with it while the host is open.
+      // The receipt is refused once the run has launched: a stop that came first would prevent that.
+      const launched = seam.awaitWriteCommitted(launches);
+      const receipt = seam.holdWrite(savesTheCommand('completed'));
+      cleanups.push(() => receipt.release());
       seam.failWrites(savesTheCommand('completed'), new Error('The store refused this write.'));
       const failing = seam.holdWrite(leaves('failed'));
       cleanups.push(() => failing.release());
       await settle(first, review, 'approved');
+      await receipt.reached;
+      await launched;
+      receipt.release();
       await failing.reached;
       const closed = first.bureau.shutdown();
       const sessions = createSessionStore(textValueStore(opened.storage));
