@@ -437,6 +437,9 @@ describe('the agent a goal starts with', () => {
     expect(needsProvider(agents, 'tool-runner', true)).toBe(false);
     expect(needsProvider(agents, 'tool-runner', undefined)).toBe(false);
     expect(needsProvider(agents, 'assistant', false)).toBe(false);
+    // One on a paired Worker runs on a model that this host needs no key for.
+    const onWorker = { name: 'reader', media: MODEL, worker: true as const };
+    expect(needsProvider([onWorker], 'reader', false)).toBe(false);
     expect(needsProvider(agents, 'missing', false)).toBe(false);
     expect(needsProvider(undefined, 'tool-runner', false)).toBe(false);
   });

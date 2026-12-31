@@ -103,7 +103,12 @@ import {
   UNKNOWN_EDITOR,
 } from '../definition-editor.ts';
 import { hookDigest, hooksDoTheSame, hookWriterOf } from './hook-editor.ts';
-import type { HookDeliveryFailedEvent, HookDeliveryGaveUpEvent } from '../events.ts';
+import type {
+  DefinitionsChangedEvent,
+  HookDeliveryFailedEvent,
+  HookDeliveryGaveUpEvent,
+} from '../events.ts';
+import type { HookEventAudience } from './workspace-hook-events.ts';
 import { ownerFromPrincipal, ownerOrLocal } from '../owner-of-record.ts';
 import type { BureauNotifications } from '../notifications/notification-types.ts';
 import { NOTIFICATION_FIELD_LIMITS } from '../notifications/notification-types.ts';
@@ -503,7 +508,11 @@ export interface HooksDependencies {
   readonly workspace?: WorkspaceRuntimeAuthority | undefined;
   /** Workspace privacy projection applied before any delivery is persisted. */
   readonly eventForHookOwner?:
-    | ((owner: string, event: HookEventToDeliver) => Promise<HookEventToDeliver | undefined>)
+    | ((
+        owner: string,
+        event: HookEventToDeliver,
+        delivery: HookEventAudience,
+      ) => Promise<HookEventToDeliver | undefined>)
     | undefined;
   /** The Bureau's key-value store. */
   readonly kv: ConditionalTextValueStore;
@@ -619,8 +628,9 @@ export interface CreatedHooks {
    * Delivers a published event to every enabled hook that lists its kind and whose scope, if it has
    * one, is the event's subject. Never throws. Until
    * {@link CreatedHooks.resume} is first called the event is held, not delivered (see `resume`).
+   * `seenBy` is {@link DefinitionsChangedEvent.seenBy} of the event, when it has one.
    */
-  dispatch(envelope: BureauEventEnvelope): void;
+  dispatch(envelope: BureauEventEnvelope, seenBy?: DefinitionsChangedEvent['seenBy']): void;
   /**
    * Opens the hooks to events and resumes every pending delivery whose lease has expired; resolves
    * with how many. The Bureau calls it once its workflow files are loaded. Events published before
@@ -2494,7 +2504,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
 
   // Events published before `resume()` opens the hooks, in the order they happened. `undefined`
   // once open.
-  let held: BureauEventEnvelope[] | undefined = [];
+  let held: Parameters<CreatedHooks['dispatch']>[] | undefined = [];
 
   // A secret saved, or removed, makes a plugin's reactions available, or not (COR-2176). The
   // deliveries that waited for it released their leases, so a resume takes them without a restart.
@@ -2517,9 +2527,12 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
     });
   }
 
-  function dispatch(envelope: BureauEventEnvelope): void {
+  function dispatch(
+    envelope: BureauEventEnvelope,
+    seenBy?: DefinitionsChangedEvent['seenBy'],
+  ): void {
     if (held !== undefined) {
-      held.push(envelope);
+      held.push([envelope, seenBy]);
       return;
     }
     // A Bureau that is shutting down starts no new delivery: its storage is about to close, and an
@@ -2565,7 +2578,12 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
           const projected =
             dependencies.eventForHookOwner === undefined
               ? event
-              : await dependencies.eventForHookOwner(hook.owner, event);
+              : await dependencies.eventForHookOwner(hook.owner, event, {
+                  // Another administrator can point a webhook elsewhere, and a plugin's reaction
+                  // tells whom it likes: only a notification stays its owner's.
+                  toOwnerOnly: hook.action.type === 'notify',
+                  seenBy,
+                });
           if (projected === undefined) continue;
           if (hook.scope !== undefined) {
             // Asked once per event, and only when a scoped hook lists its kind.
@@ -2619,7 +2637,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
       // Opened first, so an event published while the held ones are dispatched is not held behind them.
       const waiting = held ?? [];
       held = undefined;
-      for (const envelope of waiting) dispatch(envelope);
+      for (const event of waiting) dispatch(...event);
       return deliveries.resume();
     },
     prune: (olderThanMilliseconds) => deliveries.prune(olderThanMilliseconds),

@@ -10,6 +10,8 @@
  * @module agent-version-summary
  */
 
+import { isDeepStrictEqual } from 'node:util';
+
 /** The longest quoted line a summary holds before it is cut with an ellipsis. */
 const QUOTE_LIMIT = 60;
 
@@ -177,18 +179,35 @@ function recordOf(value: unknown): Readonly<Record<string, unknown>> {
     : {};
 }
 
+/** The digests of a version's reference documents, by path. */
+type Documents = readonly { readonly path: string; readonly digest: string }[];
+
+/** The documents that kept their place in the list and hold another text (COR-3670). */
+function documentsChange(current: Documents = [], previous: Documents = []): string | undefined {
+  const before = new Map(previous.map(({ path, digest }) => [path, digest]));
+  const changed = current
+    .filter(({ path, digest }) => before.has(path) && before.get(path) !== digest)
+    .map(({ path }) => path);
+  return changed.length === 0 ? undefined : `${listed(changed)} changed`;
+}
+
 /**
  * The summary of a version that changed `changedKeys` from `previous` to `current`: `Created` for
  * an agent's first version (`first`), `Saved with no change` for a save that changed nothing, and
  * otherwise each changed key's change, in `changedKeys` order, joined by semicolons. `previous` is
  * `undefined` when the version before it is no longer kept, and each key then says only that it
- * changed.
+ * changed. `documents` are the digests of the two versions' reference documents: the list can be the
+ * same while a document in it isn't.
  */
 export function summarizeVersion(input: {
   readonly changedKeys: readonly string[];
   readonly current: unknown;
   readonly previous: unknown;
   readonly first: boolean;
+  readonly documents?: {
+    readonly current: Documents | undefined;
+    readonly previous: Documents | undefined;
+  };
 }): string {
   if (input.first) return 'Created';
   if (input.changedKeys.length === 0) return 'Saved with no change';
@@ -200,7 +219,13 @@ export function summarizeVersion(input: {
       if (previous === undefined) return `${label}: changed`;
       const now = Object.hasOwn(current, key) ? current[key] : undefined;
       const before = Object.hasOwn(previous, key) ? previous[key] : undefined;
-      return `${label}: ${changeOf(key, now, before)}`;
+      const texts =
+        key === 'references'
+          ? documentsChange(input.documents?.current, input.documents?.previous)
+          : undefined;
+      if (texts !== undefined && isDeepStrictEqual(now, before)) return `${label}: ${texts}`;
+      const change = changeOf(key, now, before);
+      return `${label}: ${texts === undefined ? change : `${change}, ${texts}`}`;
     })
     .join('; ');
 }
