@@ -1,9 +1,9 @@
 {
   "issue": "COR-3701",
   "branch": "steve/cor-3701-carousel-drag",
-  "checkedAt": "77fc330337da925049fba1bc5a0cdebc1105d6aa",
+  "checkedAt": "73ee0ed73c8177bffc3cc55bdfccea4e4b9efe41",
   "briefVersion": "6cbfdbe31807",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/carousel-drag.playwright.ts, the table of 42 cases in three engines and drags of 10, 11 and 18 pixels in steps of one; components/foundation/src/utilities/drag-scroll-physics.test.ts, landingPlace from the first, middle and last slide; use-drag-scroll.svelte.test.ts, the small steps"
+      "evidence": "components/core/browser/tests/carousel-drag.playwright.ts, the table of 42 cases in three engines and drags of 10, 11 and 18 pixels in steps of one; components/foundation/src/utilities/drag-scroll-physics.test.ts, landingPlace from the first, middle and last slide; use-drag-scroll.svelte.test.ts, the small steps; \"and a quick drag after Next goes one slide on\", also after a page button, let go before a frame is drawn"
     },
     {
       "id": "AC3",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/carousel-drag.playwright.ts, the table reads what is drawn and the row's height on every frame, and \"no row changes its height as the script takes over\" in four windows and at seven row widths at the limits; with a custom gap a row near a limit still changes its height once as the script arrives, which waits for a decision"
+      "evidence": "components/core/browser/tests/carousel-drag.playwright.ts, the table reads what is drawn and the row's height on every frame, and \"no row changes its height as the script takes over\" in four windows and at seven row widths at the limits; with a custom gap, or eight or nine slides in view, a row can still change its height once as the script arrives, which the README names"
     },
     {
       "id": "AC5",
