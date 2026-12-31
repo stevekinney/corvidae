@@ -5,16 +5,24 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 
 import { createCredentialInput, InputFailure, startDeadline } from './credential-input.ts';
 
+/** Restoring a terminal: unread text goes before echo comes back, and what came meanwhile after. */
+const restoring = ['discard', 'restore', 'discard'];
+
 /** A terminal that records each change of raw mode and everything written to it. */
 function fakeTerminal(isTTY = true) {
   const events = new EventEmitter();
   const signalSource = new EventEmitter();
   const modes: boolean[] = [];
+  /** What was done to the terminal once it was in raw mode. */
+  const steps: string[] = [];
   const raised: string[] = [];
   let screen = '';
   const terminal = Object.assign(events, {
     isTTY,
-    setRawMode: (raw: boolean) => modes.push(raw),
+    setRawMode: (raw: boolean) => {
+      modes.push(raw);
+      if (!raw) steps.push('restore');
+    },
     resume: () => undefined,
     pause: () => undefined,
   });
@@ -27,6 +35,7 @@ function fakeTerminal(isTTY = true) {
       if (screen === '') expect(modes).toEqual([true]);
       screen += text;
     },
+    openTyped: () => () => void steps.push('discard'),
     open: () => source(''),
     isTerminalDescriptor: () => false,
     raise: (signal) => {
@@ -49,6 +58,7 @@ function fakeTerminal(isTTY = true) {
     events,
     signalSource,
     modes,
+    steps,
     raised,
     screen: () => screen,
     type,
@@ -77,9 +87,11 @@ describe('a terminal read', () => {
     expect(await reading).toBe('secret');
     expect(terminal.screen()).toBe('Code: \n');
     expect(terminal.modes).toEqual([true]);
+    expect(terminal.steps).toEqual([]);
     terminal.input.end();
     terminal.input.end();
     expect(terminal.modes).toEqual([true, false]);
+    expect(terminal.steps).toEqual(restoring);
     expect(terminal.listeners()).toBe(0);
   });
 
@@ -121,6 +133,7 @@ describe('a terminal read', () => {
     interrupt(terminal);
     // Restored at once, so an unhandled signal fails here rather than at the hang guard.
     expect(terminal.modes).toEqual([true, false]);
+    expect(terminal.steps).toEqual(restoring);
     // The command handles an interrupted prompt itself.
     expect(terminal.raised).toEqual([]);
     expect(await reasonOf(reading)).toBe('interrupted');
@@ -148,6 +161,7 @@ describe('a terminal read', () => {
     await reading;
     send(terminal);
     expect(terminal.raised).toEqual([`${name} false`]);
+    expect(terminal.steps).toEqual(restoring);
     expect(terminal.listeners()).toBe(0);
   });
 
@@ -158,6 +172,7 @@ describe('a terminal read', () => {
     abort.abort();
     expect(await reasonOf(reading)).toBe('timed_out');
     expect(passed.modes).toEqual([true, false]);
+    expect(passed.steps).toEqual(restoring);
 
     const already = fakeTerminal();
     const late = already.input.readTerminal('Code: ', false, AbortSignal.abort());
@@ -165,12 +180,38 @@ describe('a terminal read', () => {
     expect(already.modes).toEqual([true, false]);
   });
 
-  test('stops at an absurdly long line', async () => {
+  test('refuses an absurdly long line at its end, with echo off until then', async () => {
     const terminal = fakeTerminal();
-    const { reading } = await terminal.prompt('Code: ');
+    const { reading } = await terminal.prompt('Yes? ', true);
     terminal.type('x'.repeat(5000));
+    // The rest of a paste arrives in pieces, and erasing does not make the line short again.
+    terminal.type(`rest of the paste${'\u007f'.repeat(5000)}`);
+    expect(terminal.modes).toEqual([true]);
+    expect(terminal.screen()).toBe(`Yes? ${'x'.repeat(4096)}`);
+    terminal.type('\r');
     expect(terminal.modes).toEqual([true, false]);
+    expect(terminal.steps).toEqual(restoring);
     expect(await reasonOf(reading)).toBe('too_long');
+  });
+
+  test('shows no prompt when unread input could not be thrown away', async () => {
+    const terminal = fakeTerminal();
+    let written = '';
+    const input = createCredentialInput({
+      terminal: terminal.events as never,
+      signalSource: terminal.signalSource,
+      write: (text) => {
+        written += text;
+      },
+      openTyped: () => {
+        throw new Error('no such library');
+      },
+      open: () => new Blob([]).stream(),
+    });
+    expect(await reasonOf(input.readTerminal('Code: ', false, idle()))).toBe('unreadable');
+    expect(written).toBe('');
+    expect(terminal.modes).toEqual([]);
+    expect(terminal.listeners()).toBe(0);
   });
 });
 
@@ -180,6 +221,7 @@ describe('a protected read', () => {
       terminal: fakeTerminal(false).events as never,
       signalSource: new EventEmitter(),
       write: () => undefined,
+      openTyped: () => () => undefined,
       open: () => new Blob([text]).stream(),
       isTerminalDescriptor,
     });
@@ -205,6 +247,7 @@ describe('a protected read', () => {
       terminal: fakeTerminal(false).events as never,
       signalSource: new EventEmitter(),
       write: () => undefined,
+      openTyped: () => () => undefined,
       open: () => new ReadableStream<Uint8Array>(),
       isTerminalDescriptor: () => false,
     });
@@ -222,6 +265,7 @@ describe('a protected read', () => {
       terminal: fakeTerminal(false).events as never,
       signalSource: new EventEmitter(),
       write: () => undefined,
+      openTyped: () => () => undefined,
       open: () => {
         throw new Error('EBADF /private/path');
       },

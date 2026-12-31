@@ -10,6 +10,7 @@ import { homedir } from 'node:os';
 
 import { runCommandLine } from './command-line.ts';
 import { createCredentialInput, startDeadline } from './credential-input.ts';
+import { openTypedInput } from './typed-input.ts';
 import { personalMachine } from './worker.test-support.ts';
 
 const [server, dieAfter, ...argumentList] = Bun.argv.slice(2);
@@ -24,6 +25,7 @@ process.exitCode = await runCommandLine(argumentList, {
     terminal: process.stdin,
     signalSource: process,
     write: (text) => process.stderr.write(text),
+    openTyped: () => openTypedInput(0),
     open: (source) => (source === 'stdin' ? Bun.stdin : Bun.file(source)).stream(),
   }),
   startDeadline,

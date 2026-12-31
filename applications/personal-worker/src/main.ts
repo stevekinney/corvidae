@@ -15,6 +15,7 @@ import {
   readHomeEnvironment,
 } from './environment-configuration.ts';
 import { inspectPath } from './host-profile.ts';
+import { openTypedInput } from './typed-input.ts';
 
 bypassProxyForLoopback();
 
@@ -34,6 +35,7 @@ const exitCode = await runCommandLine(Bun.argv.slice(2), {
     terminal: process.stdin,
     signalSource: process,
     write: (text) => process.stderr.write(text),
+    openTyped: () => openTypedInput(0),
     open: (source) => (source === 'stdin' ? Bun.stdin : Bun.file(source)).stream(),
   }),
   startDeadline,

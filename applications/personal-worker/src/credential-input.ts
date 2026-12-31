@@ -80,15 +80,19 @@ type Waiting = {
 /**
  * The terminal from the first prompt until `end`. It stays in raw mode, which echoes nothing, and
  * is read all along, so what is typed while no prompt is shown is neither shown nor taken as an
- * answer. It is restored by `end`, by a failed prompt, and by a signal or its key.
+ * answer. It is restored by `end`, by a failed prompt, and by a signal or its key. What was typed
+ * and not read is thrown away first: a terminal echoes text as it arrives, not as it is read, and
+ * keeps what nobody read for the next program, such as the shell.
  */
 function terminalSession(
   stream: TerminalStream,
   signalSource: SignalSource,
   write: (text: string) => void,
+  openTyped: () => () => void,
   raise: (signal: Signal) => void,
 ) {
   let open = false;
+  let discardTyped: () => void = () => undefined;
   let waiting: Waiting | undefined;
 
   function end(): void {
@@ -97,7 +101,10 @@ function terminalSession(
     stream.off('data', onData);
     stream.off('end', onEnd);
     for (const [name, listener] of listeners) signalSource.off(name, listener);
+    discardTyped();
     stream.setRawMode(false);
+    // What arrived between those two calls is not left for the next program either.
+    discardTyped();
     stream.pause();
   }
 
@@ -126,6 +133,12 @@ function terminalSession(
 
   function begin(): void {
     if (open) return;
+    try {
+      discardTyped = openTyped();
+    } catch {
+      // Without it an interrupted prompt could show what was typed, so no prompt is shown.
+      throw new InputFailure('unreadable');
+    }
     open = true;
     for (const [name, listener] of listeners) signalSource.on(name, listener);
     stream.setRawMode(true);
@@ -142,6 +155,7 @@ function terminalSession(
 
     const { promise, resolve, reject } = Promise.withResolvers<string>();
     let typed = '';
+    let tooLong = false;
 
     const settle = (answer: () => void) => {
       waiting = undefined;
@@ -155,15 +169,20 @@ function terminalSession(
     };
     const onAbort = () => fail('timed_out');
     const type = (character: string) => {
-      if (character === '\r' || character === '\n') settle(() => resolve(typed));
-      else if (character === '\u0004') fail('interrupted');
+      if (character === '\r' || character === '\n') {
+        if (tooLong) fail('too_long');
+        else settle(() => resolve(typed));
+      } else if (character === '\u0004') fail('interrupted');
+      // Read to its end before it is refused: the rest of a paste is still on its way, and would be
+      // shown if echo came back now.
+      else if (tooLong) return;
       else if (character === '\u007f' || character === '\b') {
         if (typed !== '' && echo) write('\b \b');
         typed = typed.slice(0, -1);
       } else if (character >= ' ') {
         typed += character;
-        if (typed.length > maximumCharacters) fail('too_long');
-        else if (echo) write(character);
+        tooLong = typed.length > maximumCharacters;
+        if (echo && !tooLong) write(character);
       }
     };
 
@@ -209,6 +228,8 @@ export type CredentialInputSources = {
   readonly terminal: TerminalStream;
   readonly signalSource: SignalSource;
   readonly write: (text: string) => void;
+  /** Prepares to throw away what was typed at `terminal` and not read. */
+  readonly openTyped: () => () => void;
   readonly open: (source: 'stdin' | number) => ReadableStream<Uint8Array>;
   readonly isTerminalDescriptor?: (descriptor: number) => boolean;
   /** Delivers a signal to this process again, once nothing here listens for it. */
@@ -219,7 +240,7 @@ export function createCredentialInput(sources: CredentialInputSources): Credenti
   const { terminal, signalSource, write, open } = sources;
   const isTerminalDescriptor = sources.isTerminalDescriptor ?? isatty;
   const raise = sources.raise ?? ((name) => void process.kill(process.pid, name));
-  const session = terminalSession(terminal, signalSource, write, raise);
+  const session = terminalSession(terminal, signalSource, write, sources.openTyped, raise);
   return {
     isTerminal: terminal.isTTY === true,
     readTerminal: session.readLine,
