@@ -146,8 +146,8 @@ export function createScheduleOperations<D extends AgentDefinitions>(
   );
 
   /**
-   * Under a workspace Bureau a schedule may continue only a chat its own owner holds, so a session
-   * that is another owner's, or that does not exist, is answered as not found. Creating and
+   * A schedule may continue only a chat its own owner holds, so a session that is another owner's,
+   * or, under a workspace Bureau, one that does not exist, is answered as not found. Creating and
    * updating a schedule share this check, because every fire of one that fails it is `unavailable`.
    */
   async function refuseScheduleSessionOfAnotherOwner(
@@ -317,7 +317,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     if (definition.sessionId !== undefined) {
       rejectReservedIdentifier('"sessionId"', definition.sessionId.trim());
       // A schedule's session is made by its first fire when none exists yet. Only `.` and `..` are
-      // refused for one that does not, so any other id costs no read of the store.
+      // refused for one that does not, so any other id is read only for its owner, below.
       if (unopenableNewSessionIdentifierReason('"sessionId"', definition.sessionId.trim())) {
         const held = await runtime.sessionStore?.load(definition.sessionId.trim());
         rejectUnopenableNewSessionIdentifier(
