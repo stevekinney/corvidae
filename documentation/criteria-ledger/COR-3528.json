@@ -1,14 +1,14 @@
 {
   "issue": "COR-3528",
   "branch": "steve/cor-3528-passkeys",
-  "checkedAt": "35300abd6767bd30859f4b675f0ee9a6b2fd8971",
+  "checkedAt": "f7841c9f7bd90a34515fd67f8b8fd4598f60e38c",
   "briefVersion": "0418f7ca5245",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "fixtures/passkeys.test-support.ts, run on D1 in workerd and on Postgres: 'registers and signs in with ES256' and 'RS256'; 'registration refuses a wrong ...' and 'sign-in refuses a wrong ...' for challenge, origin, relying party, missing user verification and signature; 'sign-in refuses a sign count lower than the stored one, or equal to it'; 'a sign count that stays at 0 is accepted'. A registration without attestation has no count to compare and no signature, so its signature case uses a self-signed one, with a passing control."
+      "evidence": "fixtures/passkeys.test-support.ts, run on D1 in workerd and on Postgres: 'registers and signs in with ES256' and 'RS256'; 'registration refuses a wrong ...' and 'sign-in refuses a wrong ...' for challenge, origin, relying party, missing user verification and signature; 'sign-in refuses a sign count lower than the stored one, or equal to it'; 'a sign count that stays at 0 is accepted'. A registration without attestation has no count to compare and no signature, so its signature case uses a self-signed one, with a passing control. 'a credential id has 1 to 1,023 bytes, and is the one the authenticator signed'."
     },
     {
       "id": "AC2",
@@ -48,7 +48,7 @@
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "'a code typed ... is accepted', one test each for lower case, spaces, without and with hyphens, O for 0, I for 1 and l for 1."
+      "evidence": "'a code typed ... is accepted', one test each for lower case, spaces, without and with hyphens, with en dashes, with non-breaking hyphens, O for 0, I for 1 and l for 1."
     },
     {
       "id": "AC10",
@@ -58,7 +58,7 @@
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "'one call deletes every row with the person id, then their entries' reads every table with a person_id from the catalog; 'when it stops between the two writes, no passkey can sign in'."
+      "evidence": "'one call deletes every row with the person id, then their entries' reads every table with a person_id from the catalog; 'when it stops between the two writes, no passkey can sign in'; 'nobody stays in who is deleted while they ...' for join, sign in, confirm, add a passkey, recover and make a recovery code; 'a passkey added by a session that slipped into a deletion lets nobody in'."
     },
     {
       "id": "AC12",
@@ -73,7 +73,7 @@
     {
       "id": "AC14",
       "status": "met-on-branch",
-      "evidence": "browser/tests/passkeys.playwright.ts in Chromium at /members/access: 'signs in from a button', 'signs in from autofill', 'a cancelled attempt stays signed out'; passkeys.test.ts 'the browser entry imports no server module'; browser.test.ts 'passkeyRemoved tells a browser that can be told, and no other'."
+      "evidence": "browser/tests/passkeys.playwright.ts in Chromium at /members/access: 'signs in from a button', 'signs in from autofill', 'a cancelled attempt stays signed out'; passkeys.test.ts 'the browser entry imports no server module'; browser.test.ts 'passkeyRemoved tells a browser that can be told, and no other' and 'passkeyRemoved never throws, whatever the browser does'."
     },
     {
       "id": "AC15",
@@ -98,12 +98,12 @@
     {
       "id": "AC19",
       "status": "met-on-branch",
-      "evidence": "'each error name has its case' covers invalid-code, expired, passkey-failed, refused, recent-sign-in-required and last-way-in."
+      "evidence": "'each error name has its case' covers invalid-code, expired, passkey-failed, wait, refused, recent-sign-in-required and last-way-in. 'a batch the database gave up on asks to try again, never says a wrong code' shows passkey-failed at the passkey routes and wait at the recovery route."
     },
     {
       "id": "AC20",
       "status": "met-on-branch",
-      "evidence": "release:check compiles the README's D1, Postgres and browser examples: 12 blocks, 0 problems. The README lists every table and column and says a passkey belongs to one domain."
+      "evidence": "release:check compiles the README's D1, Postgres and browser examples: 13 blocks, 0 problems. Both server examples run from an empty database. The README lists every table and column and says a passkey belongs to one domain."
     }
   ]
 }
