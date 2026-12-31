@@ -6912,8 +6912,9 @@ async function constructBureau<const D extends AgentDefinitions>(
   pluginRegistry.observe({
     agents: () => bureau.agents.list(),
     agentReferences: async () => {
-      const ready = bureau.agents.list().filter(({ state }) => state === 'ready');
-      const details = await Promise.all(ready.map(({ id }) => bureau.agents.detail(id)));
+      // An agent that waits, or whose child does, names what it names all the same (COR-3670).
+      const loaded = bureau.agents.list().filter(({ state }) => state === 'ready' || state === 'invalid');
+      const details = await Promise.all(loaded.map(({ id }) => bureau.agents.detail(id)));
       return details.flatMap((detail) =>
         detail === undefined
           ? []
