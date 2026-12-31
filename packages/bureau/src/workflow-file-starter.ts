@@ -17,10 +17,10 @@
  * key's in between stays.
  *
  * The first of a key's two marks adds its save to those still `writing`, and the second takes it
- * out. A person's save that finds one there leaves the content the key's and empties the list, because that file can yet
- * land after theirs, from a host that stops before its second mark. Switching it on once more makes
- * it the person's. Only a file that lands after both of those, from a host that then stops, counts
- * as a person's though a key wrote it.
+ * out. A person's save that finds one there leaves the content the key's and empties the list,
+ * because that file can yet land after theirs, from a host that stops before its second mark.
+ * Switching it on once more makes it the person's. Only a file that lands after both of those, from
+ * a host that then stops, counts as a person's though a key wrote it.
  *
  * @module workflow-file-starter
  */
