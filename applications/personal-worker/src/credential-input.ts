@@ -94,6 +94,8 @@ function terminalSession(
   let open = false;
   let discardTyped: () => void = () => undefined;
   let waiting: Waiting | undefined;
+  /** Keeps the start of a character whose rest arrives with the next chunk. */
+  const decoder = new TextDecoder();
 
   function end(): void {
     if (!open) return;
@@ -123,7 +125,8 @@ function terminalSession(
   }
 
   function onData(chunk: Buffer | string): void {
-    for (const character of chunk.toString()) {
+    const text = typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true });
+    for (const character of text) {
       if (!open) return;
       const key = signalKeys.get(character);
       if (key !== undefined) interrupt(key);

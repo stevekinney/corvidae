@@ -95,6 +95,13 @@ describe('a terminal read', () => {
     expect(terminal.listeners()).toBe(0);
   });
 
+  test('reads a character whose bytes arrive apart', async () => {
+    const terminal = fakeTerminal();
+    const { reading } = await terminal.prompt('Code: ');
+    for (const byte of Buffer.from('pä🔑\r')) terminal.events.emit('data', Buffer.from([byte]));
+    expect(await reading).toBe('pä🔑');
+  });
+
   test('echoes when asked to, and ignores control characters', async () => {
     const terminal = fakeTerminal();
     const { reading } = await terminal.prompt('Yes? ', true);
