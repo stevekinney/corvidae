@@ -118,9 +118,10 @@ export async function buildInlinePage(
     .join("\n");
   const references = new Set(
     [
-      ...Object.values(result.metafile?.inputs ?? {})
-        .flatMap((input) => input.imports)
-        .filter(({ external }) => external)
+      // The finished script, not the metafile: Bun also marks as external a re-export it dropped,
+      // which the page never loads.
+      ...new Bun.Transpiler({ loader: "js" })
+        .scanImports(code)
         .map(({ path }) => path),
       ...styleReferences(styles),
     ].filter(loads),

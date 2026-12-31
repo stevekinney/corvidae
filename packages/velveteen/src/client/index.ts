@@ -533,7 +533,7 @@ export async function startClient(
     preloadData,
     preloadCode,
     report,
-    link: (url) => request(url, { type: "link" }),
+    link: (url, settings) => request(url, { type: "link", ...settings }),
     pop: async (value) => {
       const pop = historyOwner.pop(value);
       if (pop)
