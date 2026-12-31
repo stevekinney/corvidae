@@ -44,6 +44,8 @@ type FollowUp = {
     | 'failed'
     | 'promoted'
     | 'removed';
+  /** It has been handed to the hook at least once, so the host may hold it. */
+  handed?: boolean;
   /** The host said the run took it while its acknowledgement was still owed. */
   reportedDelivered?: boolean;
   /** The thread was read after its run and did not have it, so it is held nowhere. */
@@ -233,6 +235,7 @@ export function createFollowUpQueue({
       return;
     }
     record.state = 'handed';
+    record.handed = true;
     try {
       const receipt = await options.sendRunInput?.(
         record.conversationId,
@@ -522,6 +525,9 @@ export function createFollowUpQueue({
         try {
           // An acknowledgement in flight decides whether the host holds it.
           if (record.state === 'handed') await record.settled.promise.catch(() => undefined);
+          // Sent again and not yet handed over: the host may hold it from before, so it is kept
+          // back here and asked about there.
+          if (record.state === 'queued' && record.handed) record.state = 'failed';
           const settled = stateOf(record);
           if (settled === 'delivered') return;
           // A send that failed may have reached the host all the same. One that says the run

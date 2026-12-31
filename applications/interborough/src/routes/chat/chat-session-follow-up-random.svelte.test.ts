@@ -1164,6 +1164,24 @@ describe('messages sent during a run, in random orders with faults', () => {
     expect(result.threadAtRest).toContain('msg-9');
   });
 
+  test('take back a message removed while its Retry waits behind another input', async () => {
+    const result = await play(1, [
+      'send ~3',
+      'lost msg-0 ~3',
+      'send ~3',
+      'retry msg-0 ~3',
+      'remove msg-0 ~3',
+      'step ~3',
+    ]);
+    expect(result.threadAtRest).not.toContain('msg-0');
+    expect(wrongIn(result)).toBeUndefined();
+  });
+
+  // A drawn order kept by its seed: the refusal needs two Retries on reads taken at different times.
+  test('tell no refusal of a Retry sent on a read the thread has moved past', async () => {
+    expect(wrongIn(await play(31654))).toBeUndefined();
+  });
+
   test('leave a row Retry could not check, and say so', async () => {
     const script = [
       'error ~5',

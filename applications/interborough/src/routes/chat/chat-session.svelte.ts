@@ -898,7 +898,12 @@ export class ChatSessionState {
       this.uncheckedRetry = true;
       return;
     }
-    if (!ids.includes(messageId)) return retry?.(messageId);
+    if (!ids.includes(messageId)) {
+      // The read may be behind a start the thread took since: a refusal of this one as repeated is
+      // then asked of the thread before it is told.
+      this.#followUpIds.add(messageId);
+      return retry?.(messageId);
+    }
     this.controller.markFollowUpsStored([messageId], ids);
     await this.#readForItsAnswer();
   }
