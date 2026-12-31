@@ -196,6 +196,15 @@ const recordsAnEnd =
           (except === undefined || !line.includes(`"taskId":"${except}"`)),
       );
 
+/** The states `ListTasks` gives for a context's tasks. */
+async function listedStates(
+  served: Awaited<ReturnType<typeof openServed>>,
+  contextId: string,
+): Promise<string[]> {
+  const listed = await served.rpc('ListTasks', { contextId });
+  return statesOf(listed.result.tasks.map((entry: Json) => ({ task: entry })));
+}
+
 describe('a run whose end the store refused to record', () => {
   for (const settled of SETTLED) {
     it(`is continued once when it asked first and its approval is ${settled}`, async () => {
@@ -209,6 +218,7 @@ describe('a run whose end the store refused to record', () => {
       const { id, contextId, review } = await heldTask(served);
       await waitUntil(() => store.stillRefused() === 0, { message: 'the end to be refused' });
       expect(await stateOf(served, id)).toBe(WORKING);
+      expect(await listedStates(served, contextId)).toEqual([WORKING]);
       const read = await served.follow('SubscribeToTask', { id });
       await settle(served, review, settled);
 
@@ -218,10 +228,7 @@ describe('a run whose end the store refused to record', () => {
       expect(await goingIn(served, contextId)).toEqual([]);
       expect(seen).toHaveLength(1);
       expect(served.world.charges).toEqual(settled === 'approved' ? [4242] : []);
-      const listed = await served.rpc('ListTasks', { contextId });
-      expect(statesOf(listed.result.tasks.map((entry: Json) => ({ task: entry })))).toEqual([
-        COMPLETED,
-      ]);
+      expect(await listedStates(served, contextId)).toEqual([COMPLETED]);
       await waitUntil(() => statesOf(read).includes(COMPLETED), { message: 'the end to be read' });
       expect(statesOf(read).filter((state) => state !== WORKING)).toEqual([COMPLETED]);
     });
@@ -248,6 +255,7 @@ describe('a run whose end the store refused to record', () => {
       await served.bureau.maintain();
 
       expect(textOf(await taskIn(served, id, COMPLETED))).toStartWith('It ended as ');
+      expect(await listedStates(served, contextId)).toEqual([COMPLETED]);
       await waitUntil(() => statesOf(read).includes(COMPLETED), { message: 'the end to be read' });
       await waitUntil(
         async () => {
@@ -274,6 +282,7 @@ describe('a run whose end the store refused to record', () => {
       await settle(served, second.id, settled);
 
       expect(textOf(await taskIn(served, id, COMPLETED))).toBe('Asked 2 times.');
+      expect(await listedStates(served, contextId)).toEqual([COMPLETED]);
       await waitUntil(() => statesOf(read).includes(COMPLETED), { message: 'the end to be read' });
       expect(await runsOf(served, contextId)).toHaveLength(3);
       expect(await goingIn(served, contextId)).toEqual([]);

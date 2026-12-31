@@ -213,7 +213,7 @@ describe('a fire review a peer closes, with no stream open', () => {
 });
 
 describe('a fire’s question that a peer asks again while the holder expires it', () => {
-  for (const landed of ['before the pass', 'during the pass'] as const) {
+  for (const landed of ['ahead of the pass', 'during the pass'] as const) {
     it(`stays with both when it landed ${landed}`, async () => {
       const hold = holdingWrites('"pendingApprovalOverrides":{}');
       harness.onDispose(() => hold.release());
@@ -228,7 +228,7 @@ describe('a fire’s question that a peer asks again while the holder expires it
       peerGate.revision = 2;
       const askAgain = () =>
         peer.reviews.resolve({ id: review.id, decision: 'approve', principal: OWNER.alice });
-      if (landed === 'before the pass') await askAgain();
+      if (landed === 'ahead of the pass') await askAgain();
       else hold.arm();
       const expiring = expireReviews(holder, review.approval.approvalBinding!.expiresAt + 1);
       if (landed === 'during the pass') {

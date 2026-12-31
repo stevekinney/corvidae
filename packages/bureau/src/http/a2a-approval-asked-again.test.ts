@@ -147,7 +147,7 @@ describe('a task’s question that is asked again while a pass expires it', () =
 
   it('is left alone by a host that holds nothing of the task', async () => {
     const hosts = await twoHosts('opened later');
-    // Open before anything is asked, so it knows the question from the store alone.
+    // Open while nothing is asked yet, so it knows the question from the store alone.
     const pair = await hosts.open();
     const { id, review } = await heldTask(hosts.first);
     await askedAgainDuringThePass(hosts, pair, review);
@@ -176,7 +176,7 @@ describe('a key’s run outside A2A whose question is asked again', () => {
     expect(passes.world.charges).toEqual([4242]);
   });
 
-  it('keeps the newer question when it landed before the pass of the host that asked', async () => {
+  it('keeps the newer question when it lands ahead of the pass of the host that asked', async () => {
     const hosts = await twoHosts('asked');
     const { id: review } = await approvalOf(
       hosts.first.bureau,

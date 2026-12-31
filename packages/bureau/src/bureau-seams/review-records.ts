@@ -1415,8 +1415,9 @@ export function createReviewRecords<D extends AgentDefinitions>(
   /**
    * Settles an approval that was past its time at `expiryNow`, and answers whether it expired here.
    * An A2A task's is settled in its session first, with the intent to go on, and any other ends by
-   * `end`, which answers false for one that was asked again. So nothing says it expired before that
-   * is kept, and a write that fails leaves the approval waiting for the next sweep.
+   * `end`, which answers false for one that was asked again. Its expiry is recorded only
+   * once that is kept, so a host that hears of it never lets go of a newer question, and a write that
+   * fails leaves the approval waiting for the next sweep.
    */
   async function expireReview(
     review: Extract<PendingReview, { kind: 'tool-approval' }>,

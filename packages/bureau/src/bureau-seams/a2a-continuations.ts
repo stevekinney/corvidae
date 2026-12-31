@@ -466,7 +466,7 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       if (continuation.state === 'starting') return true;
     }
     const lastRunId = lastRunOf(taskId, continuation);
-    // Before anything is left to another process: this one may be the only one that saw it end.
+    // Read ahead of leaving anything to another process: only this one may have seen it end.
     const last = await recordOfRun(lastRunId);
     if (continuation.state !== 'owed') return lacksItsEnd(last);
     if (await startsElsewhere(continuation)) return true;
