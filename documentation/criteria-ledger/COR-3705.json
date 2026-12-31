@@ -1,39 +1,39 @@
 {
   "issue": "COR-3705",
   "branch": "steve/cor-3705-stop-keeps-history",
-  "checkedAt": "2b5253ef80823fe77431da9aac105182b0afcd16",
+  "checkedAt": "6424a0d4102aa76338d3bb971bcd0b32ad144bb4",
   "briefVersion": "437443f1c7e3",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
-      "status": "needs-decision",
-      "evidence": "Probe on main: rows survive a stop during the first saveConversation write; they are lost during the launch write and during the engine checkpoint that schedules it."
+      "status": "met-on-branch",
+      "evidence": "stopped-run-history.test-support.ts, 'the rows a thread keeps': stops during the launch write and while the first save is scheduled fail on main and pass; before the launch, during the first save, while the model answers and after one step pass on both."
     },
     {
       "id": "AC2",
-      "status": "needs-decision",
-      "evidence": "Probe on main: the earlier rows are lost when the transcript cannot be read at the finish, and no warning is logged today."
+      "status": "met-on-branch",
+      "evidence": "stopped-run-history.test-support.ts, 'a checkpoint that cannot be read when the run finishes' (2 cases), and active-run-adapter.test.ts, 'settling with no readable transcript'; they fail on main."
     },
     {
       "id": "AC3",
-      "status": "not-met",
-      "evidence": "Not built; the probe stopped the work."
+      "status": "met-on-branch",
+      "evidence": "'are all of them on a branch, whose parent is unchanged' fails on main; 'are all of them when a Codex turn is stopped' already passes there."
     },
     {
       "id": "AC4",
-      "status": "not-met",
-      "evidence": "Not built; the probe stopped the work."
+      "status": "met-on-branch",
+      "evidence": "'the message after an early stop': 4 cases, both losing moments with and without a reload, check the history the model is given and the stored order; all fail on main."
     },
     {
       "id": "AC5",
-      "status": "not-met",
-      "evidence": "Not built; the probe stopped the work."
+      "status": "met-on-branch",
+      "evidence": "'a row removed on purpose': a compaction by the stopped run, and an earlier compaction, discard and regenerate; plus the compaction in 'only a step cannot be read'."
     },
     {
       "id": "AC6",
-      "status": "not-met",
-      "evidence": "No pull request yet. By reading only: an earlier run's durable-run transcript is not removed by checkpoint retention."
+      "status": "met-on-branch",
+      "evidence": "The pull request text: the last finished durable run's transcript still holds the lost rows until that run is purged. Seen in a probe of a finished run's stored transcript."
     }
   ]
 }
