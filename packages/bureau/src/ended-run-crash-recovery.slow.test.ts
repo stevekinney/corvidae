@@ -17,7 +17,7 @@ import { openPostgresTestDatabase } from '@lostgradient/testing/postgres-server'
 import { afterAll, describe, expect, it } from 'bun:test';
 
 import { readAgUiStream, typesOf } from './http/ag-ui-stream.test-support.ts';
-import { type EndedRunStore, FOLLOW_UP, openEndedRunHost } from './test/ended-run-host.ts';
+import { CHARGE, type EndedRunStore, FOLLOW_UP, openEndedRunHost } from './test/ended-run-host.ts';
 import {
   expectScenarioPassed,
   type ScenarioOutcome,
@@ -104,7 +104,42 @@ async function secondHost(scope: ScenarioScope, store: EndedRunStore): Promise<v
   }
 }
 
-const SCENARIOS = { killed: killedHost, second: secondHost };
+/**
+ * The first host's run ends on an approval. Its save lands after the second host has read the chat
+ * and before that host adds the run's rows: the approval stays, and nothing runs past it.
+ */
+async function approvalKept(scope: ScenarioScope, store: EndedRunStore): Promise<void> {
+  const first = await openEndedRunHost(store, [CHARGE]);
+  const second = await openEndedRunHost(store, ['Second run.']);
+  scope.onHang(() => Promise.all([first.close(), second.close()]));
+  const save = await first.askWithSaveHeld();
+  second.answer();
+  const ended = await first.lastRunId();
+  const read = second.holdTranscriptRead(ended);
+  try {
+    const started = second.start('client-run-2', NEW_MESSAGE);
+    await read.reached;
+    save.release();
+    await first.bureau.internals.whenTaskRecorded(ended);
+    const saved = await first.metadata();
+    expect(Object.keys(saved['pendingApprovalOverrides'] as object)).toHaveLength(1);
+    read.release();
+
+    const refused = await readAgUiStream(await started);
+    expect(refused.map(({ event }) => event)).toMatchObject([
+      { type: EventType.RUN_ERROR, code: 'THREAD_BUSY' },
+    ]);
+    expect(second.requests).toEqual([]);
+    expect(await second.metadata()).toEqual(saved);
+  } finally {
+    save.release();
+    read.release();
+    await second.close();
+    await first.close();
+  }
+}
+
+const SCENARIOS = { killed: killedHost, second: secondHost, approval: approvalKept };
 const outcomes = new Map<string, ScenarioOutcome>();
 for (const [name, run] of Object.entries(SCENARIOS)) {
   outcomes.set(
@@ -135,6 +170,10 @@ for (const [backend, name] of [
 
     it('takes the rows of a run another host has yet to save', () => {
       expectScenarioPassed(outcomes.get(`${backend} second`));
+    });
+
+    it('keeps the approval of a run another host saves before the rows are added', () => {
+      expectScenarioPassed(outcomes.get(`${backend} approval`));
     });
   });
 }

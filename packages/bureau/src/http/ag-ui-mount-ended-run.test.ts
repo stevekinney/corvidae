@@ -11,7 +11,8 @@ import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { describe, expect, it } from 'bun:test';
 
-import { type HeldWrite, savesSessionAs } from '../test/session-input-fixtures.ts';
+import { approvalToolbox, CHARGE } from '../test/ended-run-host.ts';
+import { type HeldWrite, logsRunEnded, savesSessionAs } from '../test/session-input-fixtures.ts';
 import {
   type Harness,
   type HarnessOptions,
@@ -34,6 +35,8 @@ const say = (content: string) => ({
   response: { content, toolCalls: [] },
 });
 const BLOCK = { kind: 'block' as const, barrier: 'hold' };
+
+const chargeOnce = { kind: 'respond' as const, response: CHARGE };
 
 const heldSaves: HeldWrite[] = [];
 
@@ -433,6 +436,91 @@ describe('a start where there is no save to wait for', () => {
         );
         expect(requestOf(peer.generate.calls.at(-1)!.context)).toEqual(['hello', 'Something else']);
       });
+    });
+  });
+
+  it.each<[string, (stored: string) => string]>([
+    ['is not JSON', (stored) => stored.slice(0, -1)],
+    ['is no conversation', () => '{"ids":["user-1"]}'],
+    ['is a number', () => '7'],
+    ['lacks a part', (stored) => stored.replace('"currentPath"', '"path"')],
+  ])('takes a transcript that %s for one that is gone', async (_, damage) => {
+    await withHarness({}, async (harness) => {
+      await endWithSaveHeld(harness);
+      const { storage } = harness.seam!;
+      const key = transcriptOf(await lastRunOf(harness));
+      const damaged = damage(new TextDecoder().decode((await storage.get(key))!));
+      await storage.put(key, new TextEncoder().encode(damaged));
+      await withPeer(harness, async (peer) => {
+        const { id } = await startIdleTurn(peer.bureau, {
+          threadId: THREAD,
+          input: 'Something else',
+          principal: OWNER,
+          startedBy: undefined,
+        });
+        await peer.bureau.internals.whenTaskRecorded(id);
+        expect(await rowsOf(peer)).toEqual(['hello', 'Something else', 'Second run.']);
+      });
+    });
+  });
+
+  it('keeps the approval of a run whose own save lands before the rows do', async () => {
+    const script = [chargeOnce];
+    await withHarness({ script, toolbox: approvalToolbox() }, async (harness) => {
+      const save = harness.seam!.holdWrite(savesSessionAs('completed'));
+      heldSaves.push(save);
+      const stream = await harness.handler(startRequest(runAgentInput({ threadId: THREAD })));
+      await save.reached;
+      await stream.body?.cancel();
+      const runId = await lastRunOf(harness);
+      await withPeer(harness, async (peer) => {
+        // The second host has read the chat of a run that is not saved yet.
+        const read = peer.seam!.holdRead((key) => key === transcriptOf(runId));
+        const started = start(peer, 'client-run-2', NEW_MESSAGE);
+        await read.reached;
+        save.release();
+        await harness.bureau.internals.whenTaskRecorded(runId);
+        const { metadata } = await sessionOf(harness);
+        expect(Object.keys(metadata['pendingApprovalOverrides'] as object)).toHaveLength(1);
+        read.release();
+
+        expect(refusal(await started)).toEqual(['THREAD_BUSY']);
+        expect(peer.generate.calls.length).toBe(0);
+        expect(await sessionOf(peer)).toMatchObject({ metadata });
+      });
+    });
+  });
+});
+
+describe('a start after a run that ended without taking its follow-up', () => {
+  // The follow-up is still open in the chat's mailbox, which gives it to the next run, until the
+  // ended run's input is settled. A start that went ahead at the save would hold it twice.
+  it('waits until the follow-up is settled, and answers it once when it is sent again', async () => {
+    const script = [
+      BLOCK,
+      { kind: 'fail' as const, error: new Error('No model.') },
+      say('Second run.'),
+    ];
+    await withHarness({ script }, async (harness) => {
+      const failing = harness.seam!.failWrites(logsRunEnded, new Error('The log is away.'));
+      const save = await endWithSaveHeld(harness, 'error');
+      const calls = harness.generate.calls.length;
+      const started = start(harness, 'client-run-2', FOLLOW_UP);
+      expect(await staysPending(started)).toBe(true);
+      save.release();
+      await waitUntil(() => failing.attempts() > 1, { message: 'the settlement tries again' });
+      const waited = await staysPending(started);
+      failing.stop();
+
+      expect(typesOf(await started).at(-1)).toBe(EventType.RUN_FINISHED);
+      await harness.bureau.internals.whenTaskRecorded(await lastRunOf(harness));
+      expect(harness.generate.calls.length).toBe(calls + 1);
+      expect(requestOf(harness.generate.calls.at(-1)!.context)).toEqual([
+        'hello',
+        'One more thing',
+      ]);
+      expect(await rowsOf(harness)).toEqual(['hello', 'One more thing', 'Second run.']);
+      expect(waited).toBe(true);
     });
   });
 });

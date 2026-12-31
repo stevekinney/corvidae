@@ -58,7 +58,9 @@ export async function readAfterEndedRun(
     const durable = await bureau.tasks.workflow(runId);
     if (durable === undefined || durable === null) return { session: current, live: false };
     if (isDurableRunUnsettled(durable.status)) return { session: current, live: true };
-    // This process's own save, however long it takes. It rejects when the end is another's to save.
+    // This process's own save, however long it takes, and the settling of the input the run never
+    // took: until then the next run is given that input, and a start that sends it again would hold
+    // it twice. It rejects when the end is another's to save.
     await bureau.internals.whenTaskRecorded(runId).catch(() => undefined);
     current = await bureau.contexts.get(session.id);
     if (current !== undefined && runningRunOf(current) === runId) {

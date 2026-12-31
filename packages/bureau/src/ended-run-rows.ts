@@ -16,8 +16,8 @@ import type { createSessionPersistence } from './bureau-session-persistence';
  * Only rows are written. How the run ended stays the run's own save to record, which can still land
  * after this one on another host, and an approval the run is waiting for keeps its record.
  *
- * It rejects when the transcript cannot be read. A transcript that is gone (retention removed it)
- * adds nothing.
+ * It rejects when storage cannot be read. A transcript that is gone, or that holds no conversation,
+ * adds nothing: were it to reject, no start could ever get past it.
  */
 export function createEndedRunRows(dependencies: {
   readonly durable:
@@ -27,9 +27,15 @@ export function createEndedRunRows(dependencies: {
 }): (session: AgentSession, runId: string) => Promise<void> {
   const { durable, saveSession, runtime } = dependencies;
   return async (session, runId) => {
-    const snapshot = await durable?.checkpointStore.loadConversation(runId, { strict: true });
+    const snapshot = await durable?.checkpointStore.loadConversation(runId);
     if (snapshot === undefined || snapshot === null) return;
-    const conversation = Conversation.from(snapshot, { runtime });
+    let conversation: Conversation;
+    try {
+      conversation = Conversation.from(snapshot, { runtime });
+    } catch {
+      // Damaged, which no later read repairs: as good as gone.
+      return;
+    }
     const stored = new Set(session.conversationHistory.ids);
     if (conversation.current.ids.every((id) => stored.has(id))) return;
     // Fenced to the chat the run was read from. With its own rows as the base, the save adds the

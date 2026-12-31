@@ -3,11 +3,12 @@
  * over SQLite or PostgreSQL. The test opens hosts with it, and so does the child that dies between
  * a run's last commit and the save of its rows.
  */
-import { stopWhen, createAgent } from '@lostgradient/operative';
+import { createAgent, stopWhen, type Toolbox } from '@lostgradient/operative';
 import type { Storage } from '@lostgradient/storage';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { PostgresStorage } from '@lostgradient/storage-postgres';
-import { createToolbox } from 'armorer';
+import { createTool, createToolbox } from 'armorer';
+import { z } from 'zod';
 
 import type { AgentDefinitions } from '../agent-catalog';
 import { createMemoryAssetStorage } from '../assets/storage';
@@ -36,8 +37,43 @@ function openStorage(store: EndedRunStore): {
   return { storage, close: async () => await storage[Symbol.asyncDispose]() };
 }
 
+/** The answer that calls the tool of {@link approvalToolbox}. */
+export const CHARGE = {
+  content: 'Charging.',
+  toolCalls: [{ id: 'call-1', name: 'charge-card', arguments: { cents: 500 } }],
+};
+
+/** One tool, every call of which waits for a person's approval. */
+export function approvalToolbox(): Toolbox {
+  return createToolbox(
+    [
+      createTool({
+        name: 'charge-card',
+        version: '1.0.0',
+        description: 'Charge a payment card',
+        input: z.object({ cents: z.number() }),
+        execute: async ({ cents }) => ({ charged: cents }),
+      }),
+    ],
+    {
+      approvalSecret: 'ended-run-secret',
+      policy: {
+        beforeExecute: () => ({
+          allow: false,
+          status: 'needs_approval',
+          reason: 'Operator approval required',
+          action: { message: 'Approve charge' },
+        }),
+      },
+    },
+  ) as unknown as Toolbox;
+}
+
 /** Opens a host on `store`, whose model answers each turn with the next of `answers`. */
-export async function openEndedRunHost(store: EndedRunStore, answers: readonly string[]) {
+export async function openEndedRunHost(
+  store: EndedRunStore,
+  answers: readonly (string | typeof CHARGE)[],
+) {
   const { storage, close } = openStorage(store);
   const seam = seamStorage(storage);
   const asked = deferred();
@@ -49,14 +85,14 @@ export async function openEndedRunHost(store: EndedRunStore, answers: readonly s
       default: createAgent({
         generate: async ({ conversation }) => {
           requests.push(conversation.getMessages().map((message) => message.content));
-          const content = answers[requests.length - 1];
-          if (content === undefined) throw new Error('The model was asked once too often.');
+          const next = answers[requests.length - 1];
+          if (next === undefined) throw new Error('The model was asked once too often.');
           asked.resolve();
           await answer.promise;
-          return { content, toolCalls: [] };
+          return typeof next === 'string' ? { content: next, toolCalls: [] } : next;
         },
-        toolbox: createToolbox([]),
-        stopWhen: stopWhen.noToolCalls(),
+        toolbox: approvalToolbox(),
+        stopWhen: stopWhen.some(stopWhen.pendingApproval(), stopWhen.noToolCalls()),
       }),
     },
     storage: seam.storage,
@@ -99,9 +135,25 @@ export async function openEndedRunHost(store: EndedRunStore, answers: readonly s
       const { ids, messages } = session!.conversationHistory;
       return ids.map((id) => messages[id]!.content);
     },
+    async metadata() {
+      const session = await bureau.contexts.get(THREAD);
+      return session!.metadata;
+    },
     async lastRunId() {
       const session = await bureau.contexts.get(THREAD);
       return session!.metadata['lastRunId'] as string;
+    },
+    /** Holds this host's next read of the transcript of `runId`. */
+    holdTranscriptRead: (runId: string) =>
+      seam.holdRead((key) => key === `durable-run:${runId}:transcript`),
+    /** Runs the opening message to an approval, and resolves with the save of the run's end held. */
+    async askWithSaveHeld() {
+      const save = seam.holdWrite(savesSessionAs('completed'));
+      answer.resolve();
+      const response = await start('client-run-1');
+      await save.reached;
+      await response.body?.cancel();
+      return save;
     },
     /**
      * Runs the opening message and the follow-up to the end, and resolves with the save of the
