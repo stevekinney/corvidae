@@ -28,6 +28,13 @@ Signs a person in with an emailed code, a passkey, another service or a recovery
 
 > [!WARNING] The component writes addresses out as given The application validates `returnTo`: accept same-site paths only, and `//evil.example` is not one. Every address in `methods` must come from the application's own configuration, never from the request.
 
+The forms and links prove nothing about who sent them, so the server checks:
+
+- A code works only for the address and the `purpose` it was sent for, whatever `email` and `purpose` the form posts.
+- Starting to link an account or to confirm is refused when another site asks for it. A service's link is a plain `GET`, which any site can send a person to.
+- An OAuth `state` belongs to the browser that started, so a service's answer in another browser is refused.
+- `use-existing-method` says that an address has an account. Send it only after the person has proved the address is theirs, with a code or through the service.
+
 `methods` is drawn in its own order, with `dividerLabel` between the email form and the other methods. Each form posts to an address from a method, with `purpose` and, when given, `returnTo`. A service's link has `returnTo` set in its query, in place of one the address already has. The recovery code form sends no `purpose`, and with other methods beside it sits behind a disclosure.
 
 `attempt` says where the sign-in stands. `step: 'email-code'` draws an eight-digit code field, the address in `email`, and buttons that send a new code (to `startAction`) or go back to another address (to `restartAction`). Each sends `email`. `error` draws its message: a wrong or expired code on the field that takes it, anything else above the form. `wait` with `retryAt` names the time, in UTC from the server and in the person's own zone once mounted. `purpose: 'confirm'` and `'link'` change the wording.
