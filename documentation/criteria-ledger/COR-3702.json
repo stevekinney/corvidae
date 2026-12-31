@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3702",
+  "branch": "steve/cor-3702-retry-answers",
+  "checkedAt": "9bd131013fc78e4c1458f50a270b7e0fac5ee5c1",
+  "briefVersion": "74ad2050252e",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/chat/chat-session-answer-again.svelte.test.ts, \"Retry on a turn whose run failed\" (rows 20b and 20c); packages/bureau/src/session-retry.test.ts, \"a run that failed before it wrote a row\"; applications/interborough/tests/e2e/21-chat.spec.ts, \"Retry on a turn whose run failed (COR-3702)\""
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/session-retry.test.ts: \"which run without a row may be answered again\", \"a run that failed before it wrote a row is not answered\" and \"a discard\"; the external agent in packages/bureau/src/external-session-runs.test.ts; the owner in packages/bureau/src/http/management/contexts-resume-turn.test.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/session-retry.test.ts: \"is answered after two retries failed too, with one hidden row for each\" and \"is answered when it continued a partial reply\""
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/session-retry.test.ts, \"retries that race\" (one and two Bureaus on one SQLite store, same and different commands) and \"the lease on the thread\"; packages/bureau/src/http/ag-ui-mount-retry.test.ts, \"a retry and a message sent at once\", both orders"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/chat/chat-session-answer-again.svelte.test.ts, \"a Retry whose answer did not arrive\" and \"Retry in a second tab\"; applications/interborough/tests/e2e/21-chat.spec.ts, \"joins the run when its answer is lost, and when a second tab presses too\""
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/chat/chat-session-answer-again.svelte.test.ts, \"a turn the Bureau does not go on with\"; applications/interborough/src/host/worker-model-step.test.ts, \"a retry of a turn whose call failed (COR-3702)\", shows that paired computers are served by resumeturn"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "The Continue, Discard and Try again tests in applications/interborough/src/routes/chat/chat-conversation-states.test.ts and chat-states-board.test.ts pass unedited; event-notes.test.ts, \"stay for a run the person stopped, which Continue went on from\""
+    }
+  ]
+}
