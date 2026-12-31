@@ -52,7 +52,8 @@ function faultyStorage(storage: Storage, faults: Faults): Storage {
         };
       if (property === 'conditionalBatch')
         return async (...values: Parameters<NonNullable<Storage['conditionalBatch']>>) => {
-          for (const { key } of values[0]) await faults.write?.(key);
+          // The keys it writes, so that a hook runs whatever conditions the call has or lacks.
+          for (const { key } of values[1]) await faults.write?.(key);
           return target.conditionalBatch!(...values);
         };
       return method.bind(target);

@@ -19,9 +19,13 @@ const bytes = (encoded: string) => new Uint8Array(Buffer.from(encoded, 'base64ur
 
 type Handler = (options: CredentialRequestOptions & CredentialCreationOptions) => Promise<unknown>;
 
+const ownFetch = globalThis.fetch;
 const restores: (() => void)[] = [];
 afterEach(() => {
-  for (const restore of restores.splice(0)) restore();
+  // The last first: a case that defines a global twice kept its own first stand-in to put back.
+  for (const restore of restores.splice(0).toReversed()) restore();
+  // A stand-in left behind would fail the files that run after this one.
+  expect(globalThis.fetch).toBe(ownFetch);
 });
 /** Defines a global for one case. */
 function define(name: 'fetch' | 'navigator' | 'PublicKeyCredential', value: unknown) {
