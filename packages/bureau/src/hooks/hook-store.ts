@@ -217,6 +217,7 @@ function parseDelivery(raw: string): HookDeliveryRecord | undefined {
       readRunWorkspaceAuthority(value['workspaceAuthority']) === undefined) ||
     (value['startedBy'] !== undefined && !isRunStarter(value['startedBy'])) ||
     (value['eventStarter'] !== undefined && !isEventStarter(value['eventStarter'])) ||
+    (value['sentAgain'] !== undefined && value['sentAgain'] !== true) ||
     typeof value['status'] !== 'string' ||
     !Array.isArray(value['attempts']) ||
     typeof value['revision'] !== 'number' ||

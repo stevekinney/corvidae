@@ -7,7 +7,7 @@ import { type AuthenticatedPrincipal, principalFromApiKey } from '@lostgradient/
 import type { GenerateFunction } from '@lostgradient/operative';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
-import { waitUntil } from '@lostgradient/testing/wait-until';
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import {
   approvalOnlyPolicy,
   createProcessLocalApprovalStateStore,
@@ -985,6 +985,16 @@ describe('a workflow that a hook or a workflow file starts', () => {
     ['administrator', undefined],
   ] as const;
 
+  /** Has an hourly schedule miss runs: one is missed when the clock is past it, as after a stop. */
+  async function runsAreMissed({ bureau }: Automation, time: number): Promise<void> {
+    setSystemTime(Date.now() + time * 5 * HOUR);
+    try {
+      await bureau.maintain();
+    } finally {
+      setSystemTime();
+    }
+  }
+
   /** What sets work off with nobody there: `make` has `who` write it, and `goOff` sets it off. */
   const UNATTENDED: Readonly<
     Record<
@@ -1016,15 +1026,7 @@ describe('a workflow that a hook or a workflow file starts', () => {
           spec: '1h',
         });
       },
-      // An occurrence is missed when the clock itself is past it, as after a stop.
-      goOff: async ({ bureau }, time) => {
-        setSystemTime(Date.now() + time * 5 * HOUR);
-        try {
-          await bureau.maintain();
-        } finally {
-          setSystemTime();
-        }
-      },
+      goOff: runsAreMissed,
     },
     'a file’s own schedule': {
       starts: 'made',
@@ -1351,24 +1353,119 @@ describe('a workflow that a hook or a workflow file starts', () => {
     expect(await automation.bureau.internals.runStarter(instance)).toBeUndefined();
   });
 
-  for (const [writer, begins, starter] of [
-    ['administrator', undefined, undefined],
-    ['administrator', 'api-key', 'api-key'],
-    ['administrator', 'a2a', 'a2a'],
-    ['key', undefined, 'api-key'],
-    ['key', 'api-key', 'api-key'],
-    ['key', 'a2a', 'api-key'],
+  /** A person's hook on the end of runs, and a person's file it starts, each then written so. */
+  async function hookAndFile(
+    hook: RunStarter | undefined,
+    file: RunStarter | undefined,
+    events: readonly string[] = ['run.settled'],
+  ) {
+    const automation = await openAutomation();
+    const { hooks, workflows } = automation.bureau;
+    const hookId = await createHook(automation, ['run.removed']);
+    await hooks!.update(hookId, { events, startedBy: hook });
+    const { hash } = await readFile(automation, 'target');
+    await workflows!.update('target', definitionOf({ kind: 'manual' }, 'written') as never, {
+      expectedHash: hash,
+      startedBy: file,
+    });
+    return { automation, hookId };
+  }
+
+  // Nobody is there as a hook starts a workflow: it is a key's when any of the three is one's.
+  for (const [hook, file, begins, starter] of [
+    [undefined, undefined, undefined, undefined],
+    [undefined, undefined, 'api-key', 'api-key'],
+    [undefined, undefined, 'a2a', 'a2a'],
+    [undefined, 'api-key', undefined, 'api-key'],
+    [undefined, 'api-key', 'a2a', 'api-key'],
+    [undefined, 'a2a', undefined, 'a2a'],
+    ['api-key', undefined, undefined, 'api-key'],
+    ['api-key', undefined, 'api-key', 'api-key'],
+    ['api-key', undefined, 'a2a', 'api-key'],
+    ['api-key', 'api-key', undefined, 'api-key'],
+    ['a2a', undefined, undefined, 'a2a'],
+    ['a2a', undefined, 'api-key', 'api-key'],
+    ['a2a', 'api-key', undefined, 'api-key'],
   ] as const) {
-    it(`belongs to ${starter ?? 'a person'} for a hook the ${writer} wrote and a run ${begins ?? 'a person'} began`, async () => {
-      const automation = await openAutomation();
-      const hookId = await createHook(automation, ['run.removed']);
-      await updateHook(automation, writer, hookId, { events: ['run.settled'] });
+    const named = (value: RunStarter | undefined) => value ?? 'a person';
+    it(`belongs to ${named(starter)} for a hook of ${named(hook)}, a file of ${named(file)} and a run ${named(begins)} began`, async () => {
+      const { automation } = await hookAndFile(hook, file);
 
       const instance = await startedBy(automation, 'target', () => aRunEnds(automation, begins));
 
       expect(await automation.bureau.internals.runStarter(instance)).toBe(starter);
     });
   }
+
+  it('belongs to a key for a person’s hook on missed runs that starts a file a key wrote', async () => {
+    const { automation } = await hookAndFile(undefined, 'api-key', ['schedule.missed']);
+    await call(automation.served, 'administrator', 'bureau.schedules.create', {
+      agentName: 'payer',
+      input: 'Hello',
+      spec: '1h',
+    });
+
+    const instance = await startedBy(automation, 'target', () => runsAreMissed(automation, 1));
+
+    expect(await automation.bureau.internals.runStarter(instance)).toBe('api-key');
+  });
+
+  for (const [who, starter] of WRITERS) {
+    it(`belongs to the ${who} who sends a delivery again that starts a file a key wrote`, async () => {
+      const { automation, hookId } = await hookAndFile(undefined, 'api-key');
+      await switchFile(automation, 'key', 'target', 'pause');
+      await aRunEnds(automation);
+      const { id: deliveryId } = await deliveryOf(automation, hookId);
+      await switchFile(automation, 'key', 'target', 'resume');
+
+      const instance = await startedBy(automation, 'target', () =>
+        call(automation.served, who, 'bureau.hooks.deliveries.retry', { hookId, deliveryId }),
+      );
+
+      expect(await automation.bureau.internals.runStarter(instance)).toBe(starter);
+    });
+  }
+
+  it('belongs to the person whose file it runs while a key saves the file', async () => {
+    const { automation } = await hookAndFile(undefined, undefined);
+    const reached = Promise.withResolvers<void>();
+    const saved = Promise.withResolvers<void>();
+    automation.store.holds = {
+      fragment: FILE_RECORD,
+      until: saved.promise,
+      reached: reached.resolve,
+    };
+    const started = startedBy(automation, 'target', () => aRunEnds(automation));
+    await reached.promise;
+    const saving = saveFile(
+      automation,
+      'key',
+      'target',
+      definitionOf({ kind: 'manual' }, 'the key’s'),
+    );
+    await Promise.race([saving, quietFor(100)]);
+    saved.resolve();
+
+    const instance = await started;
+    await saving;
+    expect(automation.ran).toEqual(['written']);
+    expect(await automation.bureau.internals.runStarter(instance)).toBeUndefined();
+  });
+
+  it('starts nothing from a hook when who wrote the file cannot be read, and says so', async () => {
+    const { automation, hookId } = await hookAndFile(undefined, 'api-key');
+    await unreadable(automation);
+
+    await aRunEnds(automation);
+
+    const { status, attempts } = await deliveryOf(automation, hookId);
+    expect(status).toBe('failed');
+    expect(attempts[0].error).toContain('who last wrote a workflow file is not readable');
+    expect(automation.reported).toContainEqual(
+      expect.stringContaining('Could not tell who last wrote workflow "target"'),
+    );
+    expect(await instancesOf(automation, 'target')).toEqual([]);
+  });
 
   it('belongs to a key while a run of its schedule goes on and a person saves the file', async () => {
     const automation = await openAutomation();
@@ -1576,7 +1673,17 @@ describe('a workflow that a hook or a workflow file starts', () => {
     };
     for (const to of ['pause', 'resume'] as const)
       await switchFile(automation, 'administrator', 'made', to);
+    // One delivery that someone sent again, whose record says more than a first one's.
+    await switchFile(automation, 'administrator', 'target', 'pause');
+    await aRunEnds(automation);
+    const { id: deliveryId } = await deliveryOf(automation, hookId);
+    await switchFile(automation, 'administrator', 'target', 'resume');
+    await call(served, 'administrator', 'bureau.hooks.deliveries.retry', { hookId, deliveryId });
     const ofAPerson = await answers();
+    const told = JSON.stringify(ofAPerson);
+    for (const field of ['startedBy', 'eventStarter', 'sentAgain', 'lastWriter', 'mark']) {
+      expect(told).not.toContain(`.${field}`);
+    }
 
     await updateHook(automation, 'key', hookId, { enabled: false });
     await updateHook(automation, 'key', hookId, { enabled: true });

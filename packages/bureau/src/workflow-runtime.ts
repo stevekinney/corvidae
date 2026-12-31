@@ -64,7 +64,7 @@ import { z } from 'zod';
 
 import { auditTrailWorkflowOwnerId } from './audit-trail';
 import type { Contribution, RunContributorStore } from './run-contributors';
-import { type RunStarter, starterOfWriter } from './run-starter';
+import { nearerToAKey, type RunStarter, starterOfWriter } from './run-starter';
 import {
   createWorkflowFileStarters,
   filesDoTheSame,
@@ -894,12 +894,14 @@ export interface WorkflowRuntime {
   readonly recordContributors: (runId: string) => Promise<void>;
   /**
    * COR-3422 — {@link BureauWorkflows.start} for a hook's `start-workflow` action: the instance
-   * records the hook's editor, as the delivery stored it, and nobody as its starter.
+   * records the hook's editor, as the delivery stored it, and nobody as its starter. An instance of a
+   * file is also whoever's last wrote that file ({@link nearerToAKey}), unless the delivery was sent
+   * again by hand; when they can't be read this rejects and nothing starts.
    */
   readonly startFromHook: (
     id: string,
     options: WorkflowStartOptions,
-    storedEditor: unknown,
+    delivery: { readonly definitionEditor?: unknown; readonly sentAgain?: boolean | undefined },
   ) => Promise<WorkflowStartResult>;
   /**
    * Register everything and reconcile the schedules. Call once, before the engine recovers.
@@ -3407,7 +3409,7 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
   /** COR-3422 — the starts a hook made, keyed by their own options. */
   const hookStarts = new WeakMap<
     WorkflowStartOptions,
-    { readonly editor: StoredDefinitionEditor | undefined }
+    { readonly editor: StoredDefinitionEditor | undefined; readonly sentAgain: boolean }
   >();
 
   const workflows: BureauWorkflows = {
@@ -4183,24 +4185,39 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
       };
       const trigger = { kind: 'manual', input, origin, ...(await triggerAuthority(starter)) };
       assertSendable('input', trigger);
-      const starterTags = await starterTagsOf(givenStarter, origin);
-      // An agent run's start takes that run's people, from the instance's origin, and no starter.
-      const handle = await startRecorded(
-        weftNameOf(id),
-        trigger,
-        {
-          tags: [taskOriginTag(origin), ...starterTags, ...extraTags],
-          ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
-        },
-        hook === undefined
-          ? startedBy(origin.kind === 'agent-run' ? undefined : starter)
-          : async () =>
-              options.contributors?.editorContribution(
-                hook.editor === undefined ? undefined : [hook.editor],
-                '',
-              ),
-        () => workflows.assertStartable(id),
-      );
+      const startAs = async (begins: RunStarter | undefined) => {
+        const starterTags = await starterTagsOf(begins, origin);
+        // An agent run's start takes that run's people, from the instance's origin, and no starter.
+        return startRecorded(
+          weftNameOf(id),
+          trigger,
+          {
+            tags: [taskOriginTag(origin), ...starterTags, ...extraTags],
+            ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+          },
+          hook === undefined
+            ? startedBy(origin.kind === 'agent-run' ? undefined : starter)
+            : async () =>
+                options.contributors?.editorContribution(
+                  hook.editor === undefined ? undefined : [hook.editor],
+                  '',
+                ),
+          () => workflows.assertStartable(id),
+        );
+      };
+      // Nobody is there as a hook starts a file, so whoever wrote the file counts too. The file is
+      // the one the engine has registered, which stays so until the instance is made.
+      const handle =
+        hook === undefined || hook.sentAgain || file === undefined
+          ? await startAs(givenStarter)
+          : await withRegistration(async () => {
+              if (registrationFailure !== undefined) {
+                throw new WorkflowApplyError(registrationFailure);
+              }
+              const runs = revisionContentOf(appliedFiles.get(id) ?? file);
+              const writer = await starterOfFile(id, runs);
+              return startAs(nearerToAKey(givenStarter, writer?.startedBy));
+            });
       if (options.audit !== undefined && origin.kind === 'agent-run') {
         try {
           await options.audit({
@@ -4291,11 +4308,14 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     workflows,
     start,
     recordContributors: (runId) => recordContributors(runId),
-    startFromHook(id, startOptions, storedEditor) {
+    startFromHook(id, startOptions, delivery) {
       // A copy, so the entry is this start's alone.
       const own = { ...startOptions };
       // Read before the first await: the delivery record is the caller's.
-      hookStarts.set(own, { editor: readStoredEditor(storedEditor) });
+      hookStarts.set(own, {
+        editor: readStoredEditor(delivery.definitionEditor),
+        sentAgain: delivery.sentAgain === true,
+      });
       return workflows.start(id, own);
     },
 

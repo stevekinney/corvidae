@@ -133,8 +133,14 @@ export interface TamperedStorage {
   readonly storage: Storage;
   /** Refuses to write any key which contains this. */
   refuses: string | undefined;
-  /** Awaited before a write of any key that contains `fragment`. */
-  holds: { readonly fragment: string; readonly until: Promise<unknown> } | undefined;
+  /** Has the next read or write of a key that contains `fragment` wait; `reached` hears of it. */
+  holds:
+    | {
+        readonly fragment: string;
+        readonly until: Promise<unknown>;
+        readonly reached?: () => void;
+      }
+    | undefined;
 }
 
 function keysOf(operations: unknown): readonly string[] {
@@ -154,15 +160,18 @@ export function tampered(target: Storage): TamperedStorage {
         if (property === 'scoped') return undefined;
         const member = Reflect.get(base, property) as unknown;
         if (typeof member !== 'function') return member;
-        if (!WRITES.has(property)) return member.bind(base) as unknown;
+        const writes = WRITES.has(property);
+        if (!writes && property !== 'get') return member.bind(base) as unknown;
         return async (...given: unknown[]) => {
           const keys = keysOf(property === 'conditionalBatch' ? given[1] : given[0]);
           const { holds } = view;
           if (holds !== undefined && keys.some((key) => key.includes(holds.fragment))) {
+            view.holds = undefined;
+            holds.reached?.();
             await holds.until;
           }
           const { refuses } = view;
-          if (refuses !== undefined && keys.some((key) => key.includes(refuses))) {
+          if (writes && refuses !== undefined && keys.some((key) => key.includes(refuses))) {
             throw new Error('the store does not answer');
           }
           return Reflect.apply(member, base, given) as unknown;

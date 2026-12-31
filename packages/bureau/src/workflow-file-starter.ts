@@ -66,8 +66,22 @@ export function filesDoTheSame(
   return contentDigestOf(one) === contentDigestOf(other);
 }
 
+/** A stored record that does not say who last wrote the file, however often it is read. */
+class WorkflowWriterUnreadableError extends Error {
+  readonly code = 'workflow-writer-unreadable';
+  constructor() {
+    super('The record of who last wrote a workflow file is not readable');
+    this.name = 'WorkflowWriterUnreadableError';
+  }
+}
+
 function parseStarter(text: string): WorkflowFileStarter {
-  const value: unknown = JSON.parse(text);
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new WorkflowWriterUnreadableError();
+  }
   const field = (name: string): unknown =>
     typeof value === 'object' && value !== null && Object.hasOwn(value, name)
       ? Reflect.get(value, name)
@@ -75,7 +89,7 @@ function parseStarter(text: string): WorkflowFileStarter {
   const startedBy = field('startedBy');
   const at = field('at');
   if (field('version') !== 1 || !isRunStarter(startedBy) || typeof at !== 'number') {
-    throw new Error('The record of who last wrote a workflow file is not readable');
+    throw new WorkflowWriterUnreadableError();
   }
   return { startedBy, at };
 }

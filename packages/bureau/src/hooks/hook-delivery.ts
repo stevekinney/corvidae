@@ -125,6 +125,8 @@ export interface HookActionRunner {
       readonly definitionEditor?: unknown;
       /** How the workflow it starts begins, when a person does not begin it. */
       readonly startedBy?: RunStarter | undefined;
+      /** Whether someone sent the delivery again by hand, which makes what it starts theirs. */
+      readonly sentAgain?: boolean;
     },
   ): Promise<HookActionReceipt>;
 }
@@ -353,12 +355,12 @@ interface SentAgain {
 function sentAgain(
   record: HookDeliveryRecord,
   { startedBy }: SentAgain,
-): Partial<Pick<HookDeliveryRecord, 'startedBy' | 'eventStarter'>> {
-  if (startedBy !== undefined) return { startedBy, eventStarter: undefined };
+): Partial<Pick<HookDeliveryRecord, 'startedBy' | 'eventStarter' | 'sentAgain'>> {
+  if (startedBy !== undefined) return { startedBy, eventStarter: undefined, sentAgain: true };
   const { eventStarter } = record;
   return eventStarter === undefined
-    ? {}
-    : { startedBy: eventStarter.startedBy, eventStarter: undefined };
+    ? { sentAgain: true }
+    : { startedBy: eventStarter.startedBy, eventStarter: undefined, sentAgain: true };
 }
 
 /** The first {@link HOOK_RESPONSE_EXCERPT_BYTES} bytes of a response body, and whether there were more. */
@@ -558,6 +560,7 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
         | 'nextAttemptAt'
         | 'startedBy'
         | 'eventStarter'
+        | 'sentAgain'
       >
     >,
   ): HookDeliveryRecord {
@@ -806,6 +809,7 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
           ? {}
           : { definitionEditor: record.definitionEditor }),
         ...startedByField(record.startedBy),
+        sentAgain: record.sentAgain === true,
       });
       const receipt = signal === engine.signal ? await running : await endedBy(running, signal);
       return { attempt: { outcome: 'completed', receipt }, permanent: false };

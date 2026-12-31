@@ -663,6 +663,7 @@ function deliveryViewOf(record: HookDeliveryRecord): HookDelivery {
     definitionEditor: _editor,
     startedBy: _startedBy,
     eventStarter: _eventStarter,
+    sentAgain: _sentAgain,
     leaseUntil: _lease,
     revision: _revision,
     ...delivery
@@ -1047,7 +1048,8 @@ function assertNoUnplacedStart(action: HookAction, events: readonly string[]): v
 /**
  * The error codes of a start that a retry cannot change: input the workflow refuses
  * (`input-invalid`), a workflow that is missing or paused (`NOT_FOUND`), a value the engine cannot
- * send (`BAD_REQUEST`), and a key whose run was purged by retention
+ * send (`BAD_REQUEST`), a record of who wrote the workflow's file that does not say who
+ * (`workflow-writer-unreadable`), and a key whose run was purged by retention
  * (`IdempotencyKeyPurgedError`, Weft's: the same key answers the same way). Anything else, such as
  * `workflow-apply-failed` (the engine has not followed a file change yet), is retried.
  */
@@ -1055,6 +1057,7 @@ const PERMANENT_ACTION_FAILURES: ReadonlySet<unknown> = new Set([
   'input-invalid',
   'NOT_FOUND',
   'BAD_REQUEST',
+  'workflow-writer-unreadable',
   'IdempotencyKeyPurgedError',
 ]);
 
@@ -1489,7 +1492,10 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
           const started =
             startFromHook === undefined
               ? await workflows.start(work.workflowId, startOptions)
-              : await startFromHook(work.workflowId, startOptions, context.definitionEditor);
+              : await startFromHook(work.workflowId, startOptions, {
+                  definitionEditor: context.definitionEditor,
+                  sentAgain: context.sentAgain,
+                });
           return { runId: started.runId };
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
