@@ -306,7 +306,7 @@ describe('schedule:fired event', () => {
       const order: string[] = [];
       let runId: string | undefined;
       engine.addEventListener('schedule:fired', (event) => {
-        runId = (event as ScheduleFiredEvent).workflowId;
+        runId = event.workflowId;
         order.push('fired');
       });
       engine.addEventListener('workflow:failed', () => order.push('failed'));
@@ -338,7 +338,8 @@ describe('schedule:fired event', () => {
         });
         await engine.recoverAll();
         await settleInlineLaunches();
-        expect((await engine.get(runId!))?.status).toBe('failed');
+        const recovered = await engine.get(runId!);
+        expect(recovered?.status).toBe('failed');
         expect(steps).toEqual([]);
       }
     });

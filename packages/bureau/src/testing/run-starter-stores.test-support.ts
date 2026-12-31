@@ -161,8 +161,6 @@ export function describeRunStarterOn(name: string, openStore: () => () => Storag
     ]);
 
     for (const { by, wins, savedBefore, stops = false, belongsTo } of ROWS) {
-      const first = by[wins];
-      const second = by[1 - wins]!;
       it(`belongs to ${belongsTo === undefined ? 'a person' : 'a key'} when the ${by[0]} and then the ${by[1]} save the same content, the ${wins === 0 ? 'first' : 'second'} is taken${stops ? ' and the other host stops' : ''}${savedBefore ? ', which a key saved before' : ''}`, async () => {
         const hosts = await twoHosts();
         const { one, other } = hosts;
@@ -188,9 +186,11 @@ export function describeRunStarterOn(name: string, openStore: () => () => Storag
 
         const [taken, refused] = [saves[wins]!, saves[1 - wins]!];
         taken.release();
-        expect((await taken.answered).error, first).toBeUndefined();
+        const { error: ofTheTaken } = await taken.answered;
+        expect(ofTheTaken).toBeUndefined();
         refused.release();
-        expect((await refused.answered).error, second).toBeDefined();
+        const { error: ofTheRefused } = await refused.answered;
+        expect(ofTheRefused?.data?.httpStatus).toBe(409);
         pair[1 - wins]!.automation.store.refuses = undefined;
 
         expect(await hosts.runBelongsTo()).toBe(belongsTo);
