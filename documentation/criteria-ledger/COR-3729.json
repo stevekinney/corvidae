@@ -1,7 +1,7 @@
 {
   "issue": "COR-3729",
   "branch": "steve/cor-3729-deleted-chat",
-  "checkedAt": "1296e4f68ef2228efcb244b058dabff30602a15e",
+  "checkedAt": "160516e8521d06ceff21d0e7bc106f836ea9bf70",
   "briefVersion": "fc748fc27f56",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "schedule-chat.test.ts: a schedule whose chat was deleted is held, runs nothing, makes no chat, and goes on with continueChat; the shared suite repeats the hold on both stores, with a pause that meets an update. The page: schedule-chat-blocker.test.ts."
+      "evidence": "schedule-chat.test.ts: a schedule whose chat was deleted is held, runs nothing, makes no chat, and goes on with continueChat; the shared suite repeats the hold on both stores, with a pause that meets an update and a table of fifteen ways to pause, resume or update a held schedule, each followed by the unarchive. The page: schedule-chat-blocker.test.ts."
     },
     {
       "id": "AC3",
