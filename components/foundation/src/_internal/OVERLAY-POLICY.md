@@ -29,7 +29,7 @@ Dialog-owned anchored surfaces use the open native `<dialog>` as their portal bo
 
 ## SSR rule (hard constraint)
 
-This rule governs the overlay _surface_ — the floating panel, listbox, or dialog — not the host component around it. A menu a button opens is in the server HTML in a closed native popover, which the button opens with no script (COR-3654). An overlay that needs a script to open or to dismiss draws nothing on the server, regardless of its initial `open` state: composite components (Combobox, Autocomplete) SSR their normal control markup and no popup surface. Navigation's links are page navigation, so they too are served in a closed native popover that the toggle opens. The standard idiom for an overlay that draws nothing, in a [Svelte 5](https://svelte.dev/docs/svelte/overview) component:
+This rule governs the overlay _surface_ — the floating panel, listbox, or dialog — not the host component around it. A menu a button opens is in the server HTML in a closed native popover, which the button opens with no script (COR-3654), and so is the panel of a `Popover` with a `trigger` snippet and without `lazy` (COR-3698). An overlay that needs a script to open or to dismiss draws nothing on the server, regardless of its initial `open` state: composite components (Combobox, Autocomplete) SSR their normal control markup and no popup surface. Navigation's links are page navigation, so they too are served in a closed native popover that the toggle opens. The standard idiom for an overlay that draws nothing, in a [Svelte 5](https://svelte.dev/docs/svelte/overview) component:
 
 ```svelte
 <script>
@@ -47,6 +47,8 @@ This rule governs the overlay _surface_ — the floating panel, listbox, or dial
 `$effect` only runs on the client, so `hydrated` stays `false` through SSR. The conditional block keeps the server output empty whether `open` is `true` or `false`. The trade-off is a one-frame render delay on the client when an overlay starts open; the gain is a single, predictable hydration model with no `open={true}` server/client mismatch.
 
 `Dropdown`'s compound menu is the menu case. `Dropdown.Trigger` carries `popovertarget`, `Dropdown.Menu` and its items are served closed, and mounted it is the same element. It assumes popovers and CSS anchor positioning until mount; where either is missing it then renders only while open, as before, and a menu a person opened first stays as it is until it closes. A menu that was open at mount keeps its focus. No script places a served menu, so the stylesheet does: it carries `data-cinder-served` with its `sheetBelow` until the script has taken it over (at once when nobody is in it, otherwise when it closes), docks at the default width, and elsewhere may also flip to the far corner and is short enough for one side of its button to hold it. A takeover must move nothing: at another width an open served menu docks only after it closes. A served trigger has no `aria-expanded` and an enabled served item no `tabindex`, so the browser reports the state and Tab walks the menu. The legacy `trigger` snippet's menu is served too, but the caller's own button cannot open it without a script, so one that starts with `open` is served without `popover`, drawn open. `ContextMenu` and `MenuBar` open and position their menus by script, so they serve none.
+
+`Popover` serves a panel its own button opens (COR-3698): `popover="auto"`, placed by CSS anchor positioning beside the button or docked below 640px, with the sheet's title and Close button in the HTML and shown only when docked. The `trigger` snippet's argument holds `popovertarget` until mount. The served element is the panel for good: it is never portaled, replaced or drawn again, so on a phone it docks itself where a `lazy` popover opens a `Drawer`. Mounted, a closed one becomes `popover="manual"` and the script places it; one a person opened first stays the browser's, unmoved, until it closes. Without `showPopover` the hydrated popover takes the `lazy` path. A `Popover` with only `triggerRef` has no button to open it, and draws nothing on the server.
 
 `SpeedDial` serves its actions the same way (COR-3686): a `popover="auto"` the trigger opens, placed by CSS anchor positioning. Mounted, a closed one loses `popover` at once and is the portaled, script-placed surface it always was; one a person opened first stays the browser's until it closes. One that starts `open` is served closed.
 
@@ -208,7 +210,7 @@ These existing overlays contradict the contract above and are listed here rather
 
 Every overlay component whose surface is the component itself must have hydration tests (using the `hydrateServerHtml`, `renderSvelteOnServer`, `prepareSvelteServerSource` and `setupHappyDom` helpers from `@lostgradient/testing`; `src/test/hydrate.integration.test.ts` is the reference pattern); for composite components the assertions below apply to the popup surface, not the SSR'd host markup. The tests assert:
 
-1. SSR renders empty markup with `open={false}`, or for a menu a button opens, a closed native popover.
+1. SSR renders empty markup with `open={false}`, or for a menu or `Popover` panel a button opens, a closed native popover.
 2. SSR renders the same with `open={true}` (no warning in production, dev warning emitted).
 3. Client hydration produces the correct overlay markup post-mount.
 4. No console hydration warnings during the hydrate.
@@ -218,7 +220,7 @@ Every overlay component whose surface is the component itself must have hydratio
 When introducing a new overlay component:
 
 1. Add a Z-layer entry to `tokens-base.css` and `Z_LAYERS` in `overlay.ts` if the layer is novel.
-2. Implement the `hydrated`-gated render pattern, or serve a button's menu in a closed native popover (see "SSR rule" above).
+2. Implement the `hydrated`-gated render pattern, or serve what a button opens in a closed native popover (see "SSR rule" above).
 3. Wire `pushEscapeHandler` on open and call its release on close.
 4. For light-dismiss (anchored overlays), use the shared `createClickOutside` attachment — see "Outside-click" above. Do not hand-roll a `document` listener.
 5. If the overlay is full-viewport, wire `lockBodyScroll` on open and release on close.

@@ -225,3 +225,19 @@ export function terminalActionTimestamp(
 ): number | undefined {
   return actions.findLast((action) => TERMINAL_RUN_ACTION_TYPES.has(action.type))?.timestamp;
 }
+
+/**
+ * When each step of a run completed, by the step's place in `steps`. A run resumed from its
+ * checkpoint holds steps this process never saw complete, ahead of the ones it did: those read as
+ * the time the run ended here, which does not move between two reads.
+ */
+export function stepCompletionTimes(run: {
+  readonly steps: readonly unknown[];
+  readonly actions: readonly { readonly type: string; readonly timestamp: number }[];
+}): readonly (number | undefined)[] {
+  const seen = run.actions
+    .filter((action) => action.type === 'step.completed')
+    .map((action) => action.timestamp);
+  const unseen = Math.max(0, run.steps.length - seen.length);
+  return [...Array.from({ length: unseen }, () => terminalActionTimestamp(run.actions)), ...seen];
+}

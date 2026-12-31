@@ -359,6 +359,16 @@ describe('Popover — rendering', () => {
 // Portal and arrow
 // ---------------------------------------------------------------------------
 
+describe('Popover — served panel stylesheet', () => {
+  // The browser spec shows the rest; no engine it runs lacks `:popover-open`.
+  test('hides the panel where :popover-open is not supported, in a rule of its own', () => {
+    const css = readFileSync(new URL('./popover.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /@supports not selector\(:popover-open\)\s*\{\s*\.cinder-popover\[popover\]\s*\{\s*display:\s*none\s*!important;\s*\}\s*\}/,
+    );
+  });
+});
+
 describe('Popover — portal and arrow', () => {
   test('overlaps the panel border in every arrow placement', () => {
     const css = readFileSync(new URL('./popover.css', import.meta.url), 'utf8');

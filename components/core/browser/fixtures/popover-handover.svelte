@@ -20,11 +20,11 @@
   setRight: (open: boolean) => void,
 )}
   <div class="row">
-    <Popover bind:open={() => left, setLeft} label="{where} first">
+    <Popover lazy bind:open={() => left, setLeft} label="{where} first">
       {#snippet trigger()}<Button label="{where} first" onclick={toggleLeft} />{/snippet}
       <button type="button">Inside {where} first</button>
     </Popover>
-    <Popover bind:open={() => right, setRight} label="{where} second" placement="bottom-end">
+    <Popover lazy bind:open={() => right, setRight} label="{where} second" placement="bottom-end">
       {#snippet trigger()}<Button label="{where} second" onclick={toggleRight} />{/snippet}
       <button type="button">Inside {where} second</button>
     </Popover>

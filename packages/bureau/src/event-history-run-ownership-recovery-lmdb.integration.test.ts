@@ -221,7 +221,8 @@ const outcome = await settleScenario(async (scope) => {
       sessionId: run.contextId,
       status: 'completed',
       principal: 'alice',
-      steps: 1,
+      // Step 0, which bureau A saved before it was killed, and step 1, which bureau B took.
+      steps: 2,
       finishReason: 'stop-condition',
       usage: { prompt: 0, completion: 0, total: 0 },
     });
