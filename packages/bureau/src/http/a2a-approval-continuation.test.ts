@@ -50,6 +50,7 @@ import {
   TASK_CONTINUATIONS_METADATA_KEY,
   taskIn,
   textOf,
+  withTakeover,
   WORKING,
 } from '../testing/expired-reviews.test-support.ts';
 import { call as callPush, openPushBureau, webhook } from './a2a-push.test-support.ts';
@@ -398,7 +399,7 @@ describe('a host that stops', () => {
   });
 
   it('during the run that continues a task leaves that run to the next host', async () => {
-    const { opened } = gate();
+    const { opened, open } = gate();
     const store = stoppingStore();
     const first = await openServed({
       storage: store.storage,
@@ -417,12 +418,16 @@ describe('a host that stops', () => {
     );
 
     const seen: Seen = [];
-    const next = await nextHost(await store.stop(), { generate: chargesThenReports(seen) });
+    const left = await store.stop();
+    const next = await withTakeover(() => nextHost(left, { generate: chargesThenReports(seen) }));
+    next.takeOver();
     expect(textOf(await taskIn(next, id, COMPLETED))).toBe('It ended as success.');
     expect(seen).toHaveLength(1);
     const runIds = await runsOf(next, contextId);
     expect(runIds.toSorted()).toEqual([id, second].toSorted());
     expect(next.world.charges).toEqual([]);
+    // The stopped host closes once its model has answered.
+    open();
   });
 
   it('leaves a task that ended without an intent as it ended', async () => {

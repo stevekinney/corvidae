@@ -117,6 +117,8 @@ describe('a run that launched before the store refused to record its start', () 
     expect(textOf(await taskIn(next, id, COMPLETED))).toBe(ANSWER);
     expect(await runsOf(next, contextId)).toEqual(runs);
     expect(seen).toHaveLength(1);
+    // The first host closes once its model has answered.
+    turn.open();
   });
 
   it('answers for the task when it ends before its start is recorded', async () => {
@@ -370,10 +372,10 @@ describe('a start that is refused once the run is named', () => {
 });
 
 describe('a store that refuses one write while the next run starts', () => {
-  it('leaves no ended task with a run going, no second run and no answer unread, whichever it is', async () => {
+  // Two writes further each time, from the one that names the run to the one that records its start.
+  const refusesFrom = (from: number) => async () => {
     const ends: string[] = [];
-    // One write further each time, from the one that names the run to the one that records its start.
-    for (let turnedDown = 1, last = false; !last; turnedDown += 1) {
+    for (let turnedDown = from, last = false; !last; turnedDown += 2) {
       const store = stoppingStore();
       const seen: Seen = [];
       const served = await openServed({
@@ -422,6 +424,9 @@ describe('a store that refuses one write while the next run starts', () => {
       });
       await served.world.dispose();
     }
-    expect(ends.length).toBeGreaterThan(5);
-  });
+    expect(ends.length).toBeGreaterThan(3);
+  };
+  const outcome = 'leaves no ended task with a run going, no second run and no answer unread';
+  it(`${outcome}, whichever odd one it is`, refusesFrom(1));
+  it(`${outcome}, whichever even one it is`, refusesFrom(2));
 });
