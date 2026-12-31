@@ -28,7 +28,9 @@
     | 'deferred'
     | 'open'
     | 'sides'
-    | 'anchors';
+    | 'anchors'
+    | 'titled'
+    | 'wordy';
 
   let { scenario = 'pair' }: { scenario?: Scenario } = $props();
 
@@ -36,7 +38,8 @@
     { name: 'Right', placement: 'right', corner: 'top: 1rem; left: 1rem' },
     { name: 'Left', placement: 'left', corner: 'top: 1rem; right: 1rem' },
     { name: 'Right start', placement: 'right-start', corner: 'bottom: 1rem; left: 1rem' },
-    { name: 'Left end', placement: 'left-end', corner: 'bottom: 1rem; right: 1rem' },
+    // Near the top, where a panel that ends at its trigger's bottom has to be slid down.
+    { name: 'Left end', placement: 'left-end', corner: 'top: 1rem; left: 60%' },
   ] as const;
   const FIELDS = ['Name', 'Email', 'Team', 'Role', 'City'];
 
@@ -201,10 +204,33 @@
     </Popover>
     <Popover bind:open={split} label="Split">
       {#snippet trigger(attributes)}
-        <Button {...attributes} label="Split" onclick={() => (split = !split)} />
-        <Button label="More" />
+        <!-- Each in a box of its own, as a Tooltip around each would put them. -->
+        <span><Button {...attributes} label="Split" onclick={() => (split = !split)} /></span>
+        <span><Button label="More" /></span>
       {/snippet}
       <p style="margin: 0">Beside the first button.</p>
+    </Popover>
+  </div>
+  <span
+    data-badge
+    style="position: fixed; position-anchor: --a-caller-s-own; top: anchor(top); left: anchor(right)"
+  >
+    New
+  </span>
+{:else if scenario === 'titled' || scenario === 'wordy'}
+  <div style="position: fixed; top: 1rem; left: 1rem">
+    <Popover
+      bind:open={long}
+      label={scenario === 'titled'
+        ? 'Every row of the quarterly report for the northern region and its people'
+        : 'Every row of the report'}
+    >
+      {#snippet trigger(attributes)}
+        <Button {...attributes} label="Rows" onclick={() => (long = !long)} />
+      {/snippet}
+      {#each ROWS as row (row)}
+        <div><button type="button">Row {row}</button></div>
+      {/each}
     </Popover>
   </div>
 {:else}

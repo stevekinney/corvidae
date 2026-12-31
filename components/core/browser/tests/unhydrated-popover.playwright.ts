@@ -41,6 +41,8 @@ const SCENARIOS = [
   'open',
   'sides',
   'anchors',
+  'titled',
+  'wordy',
 ] as const;
 type Scenario = (typeof SCENARIOS)[number];
 
@@ -538,6 +540,21 @@ test.describe('hydration', () => {
   test.describe(`on a desktop`, { tag: CHROMIUM }, () => {
     test.use({ viewport: { width: DESKTOP_WIDTH, height: HEIGHT } });
 
+    test('opening one and then the other removes neither', async ({ page }) => {
+      const served = await openForHydration(page);
+      await served.hydrate();
+      for (const name of ['Account', 'Help', 'Account'] as const) {
+        await trigger(page, name).focus();
+        await page.keyboard.press('Enter');
+        await settle(page);
+      }
+      for (const { label } of POPOVERS) {
+        await expect(panel(page, label)).toHaveCount(1);
+        await expect(panel(page, label)).toHaveAttribute('data-from-server', '');
+      }
+      expect(served.warnings).toEqual([]);
+    });
+
     test('draws the arrow at its trigger', async ({ page }) => {
       const served = await openForHydration(page);
       await served.hydrate();
@@ -847,4 +864,113 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
       expect(Math.abs(drawn.x - at.x)).toBeLessThanOrEqual(1);
     });
   }
+
+  // Chrome before 144 and Safari before 27 have no `position-anchor: none`, and take a name.
+  test('where the invoker is not the anchor, a panel still sits by its first button', async ({
+    page,
+  }) => {
+    await open(page, {
+      scenario: 'anchors',
+      restyle: (css) =>
+        css.replaceAll(/\(position-anchor:\s*none\)/gu, '(position-anchor: never-supported)'),
+    });
+    for (const name of ['Named', 'Split']) {
+      await trigger(page, name).click();
+      expect(
+        await panel(page, name).evaluate((element) =>
+          getComputedStyle(element).getPropertyValue('position-anchor'),
+        ),
+      ).toMatch(/^--cinder-popover-/u);
+      const drawn = await box(panel(page, name));
+      const at = await box(trigger(page, name));
+      expect(Math.abs(drawn.x - at.x)).toBeLessThanOrEqual(1);
+      expectBeside(drawn, at, DESKTOP_WIDTH);
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  for (const state of ['served', 'hydrated'] as const) {
+    test(`a badge keeps the trigger's own anchor name, ${state}`, async ({ page }) => {
+      const served = await openForHydration(page, { scenario: 'anchors' });
+      if (state === 'hydrated') await served.hydrate();
+      const at = await box(trigger(page, 'Named'));
+      const badge = await box(page.locator('[data-badge]'));
+      expect(Math.abs(badge.x - (at.x + at.width))).toBeLessThanOrEqual(1);
+      expect(Math.abs(badge.y - at.y)).toBeLessThanOrEqual(1);
+    });
+  }
+
+  for (const state of ['served', 'hydrated'] as const) {
+    test(`in forced colors, a ${state} sheet shows no row above its title`, async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await resizeAndSettle(page, { width: PHONE_WIDTH, height: 360 });
+      const served = await openForHydration(page, { scenario: 'long' });
+      if (state === 'hydrated') await served.hydrate();
+      await trigger(page, 'Rows').click();
+      const long = panel(page, 'Every row');
+      await expect(long).toBeVisible();
+      // Every row in turn passes under the strip between the sheet's edge and its title.
+      const shown = await long.evaluate((element) => {
+        const title = element.querySelector('.cinder-popover__sheet-title')!;
+        let rows = 0;
+        for (let at = 0; at <= element.scrollHeight - element.clientHeight; at += 4) {
+          element.scrollTop = at;
+          const bounds = title.getBoundingClientRect();
+          const above = document.elementFromPoint(bounds.x + 8, bounds.y - 4);
+          if (above !== title) rows += 1;
+        }
+        return rows;
+      });
+      expect(shown).toBe(0);
+    });
+  }
+
+  /** Walks back from the last row, counting the focused controls the sheet's title lies over. */
+  async function coveredOnTheWayBack(page: Page, label: RegExp): Promise<number> {
+    const long = page.locator('.cinder-popover').filter({ hasText: label });
+    await long.getByRole('button', { name: 'Row 20', exact: true }).focus();
+    let covered = 0;
+    for (let row = 19; row >= 1; row -= 1) {
+      await page.keyboard.press('Shift+Tab');
+      await settle(page);
+      covered += await page.evaluate(() => {
+        const control = document.activeElement!;
+        const bounds = control.getBoundingClientRect();
+        const top = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + 1);
+        return control === top ? 0 : 1;
+      });
+    }
+    await expect(long.getByRole('button', { name: 'Row 1', exact: true })).toBeFocused();
+    return covered;
+  }
+
+  for (const { state, scenario, textSize } of [
+    { state: 'served', scenario: 'wordy', textSize: '200%' },
+    { state: 'hydrated', scenario: 'titled', textSize: '200%' },
+    { state: 'hydrated', scenario: 'titled', textSize: '100%' },
+  ] as const) {
+    test(`Shift+Tab is never under a ${state} sheet's title, ${scenario} at ${textSize}`, async ({
+      page,
+    }) => {
+      await resizeAndSettle(page, { width: PHONE_WIDTH, height: 640 });
+      const served = await openForHydration(page, { scenario, textSize });
+      if (state === 'hydrated') await served.hydrate();
+      await trigger(page, 'Rows').click();
+      await settle(page);
+      expect(await coveredOnTheWayBack(page, /Every row/u)).toBe(0);
+    });
+  }
+
+  test('a title that takes more than half its sheet scrolls with the rows', async ({ page }) => {
+    await resizeAndSettle(page, { width: PHONE_WIDTH, height: 360 });
+    const served = await openForHydration(page, { scenario: 'titled', textSize: '200%' });
+    await served.hydrate();
+    await trigger(page, 'Rows').click();
+    const title = page.locator('.cinder-popover__sheet-title');
+    await expect(title).toHaveCSS('position', 'relative');
+    expect(await coveredOnTheWayBack(page, /Every row/u)).toBe(0);
+    // Given room, it sticks again.
+    await resizeAndSettle(page, { width: DESKTOP_WIDTH / 2, height: 1600 });
+    await expect(title).toHaveCSS('position', 'sticky');
+  });
 });
