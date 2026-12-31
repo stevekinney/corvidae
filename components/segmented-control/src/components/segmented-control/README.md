@@ -104,7 +104,7 @@ A named option is a `<label>` around a native radio button or checkbox, which ha
 
 A lookup by role finds the inputs: `getByRole('radio', { name: 'List' })`, or `checkbox` with `selectionMode="multiple"`, where an unnamed option is a button with `aria-pressed`. Read `checked` on the input. A `Segment`'s `class`, `style`, `id` and `data-*` attributes are on the label; its `aria-*` attributes, `title`, `onfocus` and `onblur` are on the input.
 
-Radio buttons that share a name are one group within a form, or outside any form within the page, as with `RadioGroup`. Give two single-choice controls on such a page different names. With `selectionMode="multiple"` the entries submit in the order the options are drawn.
+Single-choice controls that share a `name` in one form, or outside any form on one page, are one radio group, as with `RadioGroup`: only one of them keeps a choice, Tab stops at one, and the form sends one value. Give each its own name. With `selectionMode="multiple"` the entries submit in the order the options are drawn.
 
 ## Tabs without a script
 
