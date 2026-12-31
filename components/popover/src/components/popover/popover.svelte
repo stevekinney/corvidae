@@ -378,6 +378,28 @@
   const inDrawer = $derived(sheetForm === 'drawer');
   // A panel the stylesheet still places is docked by the stylesheet too.
   const dockedByScript = $derived(sheetForm === 'docked' && !stylesheetPlaced);
+  /** How much of the top of a docked sheet its title or Close button lies over. */
+  let titleCover = $state<{ pixels: number; scrolls: boolean }>();
+
+  /** Measures a sheet's title again whenever it, or the sheet, changes size. */
+  const measureSheetTitle: Attachment<HTMLElement> = (title) => {
+    const panel = title.parentElement;
+    if (!panel || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      // A closed sheet has no size to measure.
+      if (!title.offsetHeight) return;
+      const padding = parseFloat(getComputedStyle(panel).paddingBlockStart) || 0;
+      const cover = title.offsetHeight + padding;
+      const scrolls = cover > panel.clientHeight / 2;
+      // With the title gone, only the Close button stays.
+      const close = panel.querySelector<HTMLElement>(':scope > .cinder-popover__sheet-close');
+      titleCover = { pixels: scrolls ? (close?.offsetHeight ?? 0) + padding : cover, scrolls };
+    });
+    observer.observe(title);
+    observer.observe(panel);
+    return () => observer.disconnect();
+  };
+
   // Whether a served panel is capped and scrolls: a scripted one that draws an arrow cannot clip.
   const scrollsItself = $derived(stylesheetPlaced || dockedByScript || !arrowVisible);
 
@@ -718,7 +740,9 @@
   {/if}
   {#if label && titleVisible}
     <!-- The panel already carries `label` as its accessible name; the visible title repeats it. -->
-    <div class="cinder-popover__sheet-title" aria-hidden="true">{label}</div>
+    <div class="cinder-popover__sheet-title" aria-hidden="true" {@attach measureSheetTitle}>
+      {label}
+    </div>
   {/if}
 {/snippet}
 
@@ -786,8 +810,10 @@
     data-cinder-closing={exitState.isClosing ? '' : undefined}
     data-cinder-has-position={!stylesheetPlaced && resolvedPositionStyle ? '' : undefined}
     data-cinder-sheet={dockedByScript ? 'docked' : undefined}
+    data-cinder-title-scrolls={titleCover?.scrolls ? '' : undefined}
+    style:--_cinder-popover-title-cover={titleCover && `${titleCover.pixels}px`}
     style={stylesheetPlaced
-      ? `position-anchor: ${anchorName}; --_cinder-popover-offset: ${offset}px;`
+      ? `--_cinder-popover-anchor: ${anchorName}; --_cinder-popover-offset: ${offset}px;`
       : dockedByScript
         ? undefined
         : resolvedPositionStyle || undefined}

@@ -298,12 +298,32 @@
     inset-block-start: 0;
     z-index: 10;
     background: var(--cinder-surface-raised);
-    /* What scrolls past the panel's padding goes under this too. */
-    box-shadow: 0 calc(-1 * var(--cinder-space-3)) 0 var(--cinder-surface-raised);
   }
 
+  /* What scrolls past the panel's padding goes under this too. A box, not a shadow, which forced
+     colors removes. */
+  .cinder-popover[popover] > .cinder-popover__sheet-title::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--cinder-space-3)) 0 100%;
+    background: var(--cinder-surface-raised);
+  }
+
+  /* A title that would take more than half its sheet scrolls with the content. */
+  .cinder-popover[popover][data-cinder-title-scrolls] > .cinder-popover__sheet-title {
+    position: relative;
+  }
+
+  /* Room above a focused control for the title: what the script measured, and before it enough for
+     two lines of title. */
   .cinder-popover[popover][data-cinder-sheet='docked'] {
-    scroll-padding-block-start: calc(var(--cinder-space-8) + var(--cinder-space-3));
+    scroll-padding-block-start: var(
+      --_cinder-popover-title-cover,
+      calc(
+        var(--cinder-space-3) + 2 * var(--cinder-leading-snug) * var(--cinder-text-sm) +
+          var(--cinder-space-2)
+      )
+    );
   }
 
   .cinder-popover[popover][data-cinder-sheet='docked'] > .cinder-popover__sheet-close {
@@ -319,11 +339,30 @@
 
   /* Until a script takes a served panel over, nothing measures its trigger, so the stylesheet places
      it. The trigger's wrapper draws no box, so the button inside it is the anchor. */
-  /* The first button, as the script takes it, over an `anchor-name` of the caller's own, and only
-     while the stylesheet places the panel. */
-  .cinder-popover__trigger[data-cinder-anchor]
-    :is(button, input):not(:is(button, input) ~ :is(button, input)) {
-    anchor-name: var(--_cinder-popover-anchor) !important;
+  /* Where the engine has `position-anchor: none` (Chrome 144, Firefox 147, Safari 27), the button
+     that opens a popover is its anchor, however it is wrapped, and keeps any `anchor-name` of the
+     caller's. */
+  @supports (position-anchor: none) {
+    .cinder-popover[popover][data-cinder-served] {
+      position-anchor: auto;
+    }
+  }
+
+  /* An older one may not make the opening button the anchor, so the first button in the trigger is
+     named, over an `anchor-name` of the caller's own, while the stylesheet places the panel. */
+  @supports not (position-anchor: none) {
+    .cinder-popover[popover][data-cinder-served] {
+      position-anchor: var(--_cinder-popover-anchor);
+    }
+
+    /* First in tree order: nothing before it, or before a box around it, is or holds a button. */
+    .cinder-popover__trigger[data-cinder-anchor]
+      :is(button, input):not(
+        .cinder-popover__trigger :is(button, input, :has(button, input)) ~ *,
+        .cinder-popover__trigger :is(button, input, :has(button, input)) ~ * *
+      ) {
+      anchor-name: var(--_cinder-popover-anchor) !important;
+    }
   }
 
   .cinder-popover[popover][data-cinder-served] {
@@ -499,7 +538,13 @@
     }
 
     .cinder-popover[popover][data-cinder-served-sheet] {
-      scroll-padding-block-start: calc(var(--cinder-space-8) + var(--cinder-space-3));
+      scroll-padding-block-start: var(
+        --_cinder-popover-title-cover,
+        calc(
+          var(--cinder-space-3) + 2 * var(--cinder-leading-snug) * var(--cinder-text-sm) +
+            var(--cinder-space-2)
+        )
+      );
     }
 
     .cinder-popover[data-cinder-served-sheet] > .cinder-popover__sheet-close {
