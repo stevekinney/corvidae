@@ -505,6 +505,32 @@ export function describeContinuationRecovery(label: string, openStore: () => Rec
       });
     }
 
+    it('goes on when a host that stalled wakes to a command whose run is off the task', async () => {
+      const stalled = await stalledAt(() => savesTheCommand('pending'));
+      const { id, contextId, shared, seen } = stalled;
+      const store = stoppingStore(shared);
+      const stopped = store.leaveAfter(savesNextRecord(id));
+      const second = await nextHost(store.storage, { generate: chargesThenReports() });
+      await stopped;
+      const { runs } = await keptOf(second, contextId, id);
+      const removes: Match = (operations) =>
+        operations.some(
+          ({ key, type }) => type === 'delete' && key === `bureau-task:v1:${runs[0]}`,
+        );
+      const third = await nextHeldAt(shared, seen, removes, 2 * LEASE_OVER);
+
+      // The command still names the run that never began, and so does its record.
+      stalled.write.release();
+      await quietFor(200);
+      expect(await keptOf(third.host, contextId, id)).toEqual({
+        runs: [],
+        state: 'owed',
+        neverBegan: runs[0],
+      });
+      third.write.release();
+      await answeredOnce([third.host], { id, contextId, seen });
+    });
+
     it('goes on when the next host finds the command claimed by a host that names no run', async () => {
       const stalled = await stalledAt(() => savesTheCommand('pending'));
       const { id, contextId, shared, seen, slow } = stalled;
@@ -562,6 +588,14 @@ export function describeContinuationRecovery(label: string, openStore: () => Rec
       stalled.write.release();
       await launch.reached;
       write.release();
+      // No pass of the host's is needed: whoever took the start over cancels what was prepared.
+      await waitUntil(
+        async () => {
+          const workflow = await next.bureau.durableEngine()!.get(runs[0]);
+          return workflow?.status === 'cancelled';
+        },
+        { message: 'the prepared run to be canceled' },
+      );
 
       await answeredOnce([next], { id, contextId, seen });
       expect(await runsOf(next, contextId)).not.toContain(runs[0]);
