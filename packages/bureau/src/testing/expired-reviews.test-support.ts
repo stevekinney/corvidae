@@ -105,7 +105,7 @@ export function memberOf(
 }
 
 /** Real services whose clock a test moves ahead at once: the timers stay the process's own. */
-function movableRuntime(): RuntimeServices & { moveTo(milliseconds: number): void } {
+export function movableRuntime(): RuntimeServices & { moveTo(milliseconds: number): void } {
   const runtime = createDefaultRuntimeServices();
   let ahead = 0;
   const now = () => runtime.clock.now() + ahead;
@@ -719,6 +719,16 @@ export async function runsOf(served: Pick<Served, 'bureau'>, contextId: string):
   return [...(await taskRegistry.taskIdsOfContext(contextId, session!.incarnation))];
 }
 
+/** What the session keeps of the task's continuation. */
+export async function keptOf(
+  served: Pick<Served, 'bureau'>,
+  contextId: string,
+  id: string,
+): Promise<Json> {
+  const session = await served.bureau.internals.sessionStore!.load(contextId);
+  return (session?.metadata[TASK_CONTINUATIONS_METADATA_KEY] as Json)?.[id];
+}
+
 /** The run that continues the task `id`, once it is there. */
 export async function nextRunOf(served: Served, contextId: string, id: string): Promise<string> {
   let next: string | undefined;
@@ -781,15 +791,16 @@ const PLAIN_WRITES: ReadonlySet<string | symbol> = new Set([
 
 /**
  * A store one host writes through, so a test decides when that host stops and what it was doing.
- * Another host opens `shared`, the same store as it goes on, or what `stop` kept of it.
+ * Another host opens `shared`, the same store as it goes on, or what `stop` kept of it. The store is
+ * one of SQLite's own, or the `shared` one a test opened and closes.
  */
-export function stoppingStore() {
+export function stoppingStore(shared?: Storage) {
   const open = () => {
     const fixture = createSqliteStorageFixture({ runtime: createDefaultRuntimeServices() });
     cleanups.push(() => fixture.dispose());
     return fixture.storage;
   };
-  const target = open();
+  const target = shared ?? open();
   let side: 'before' | 'after' | undefined;
   let gone = false;
   let refused: { matches(written: string): boolean; times: number } | undefined;

@@ -56,6 +56,13 @@ export interface TaskContinuation {
   readonly state: (typeof STATES)[number];
   /** The process that is starting the next run, when the Bureau has a persistent store. */
   readonly process?: string | undefined;
+  /**
+   * The run that was named last, never began, and is off `runs` again. It added nothing to the
+   * conversation, so the next run goes on from the call's result. Written with the removal itself and
+   * kept until another run is named. Without it, nothing is known of such a run: the next one is told
+   * in words that the call has its result.
+   */
+  readonly neverBegan?: string | undefined;
   /** Outcomes settled while the asking run was still going, by call id. */
   readonly outcomes?: Readonly<Record<string, UnplacedOutcome>> | undefined;
 }
@@ -77,7 +84,7 @@ function outcomesOf(value: JSONValue | undefined): Record<string, UnplacedOutcom
 /** Reads one stored continuation, or `undefined` for a value that is not one. */
 function parseContinuation(value: JSONValue | undefined): TaskContinuation | undefined {
   if (!isJsonObject(value)) return undefined;
-  const { runs, process } = value;
+  const { runs, process, neverBegan } = value;
   const state = STATES.find((candidate) => candidate === value['state']);
   if (state === undefined || !Array.isArray(runs)) return undefined;
   if (!runs.every((run): run is string => typeof run === 'string')) return undefined;
@@ -86,6 +93,7 @@ function parseContinuation(value: JSONValue | undefined): TaskContinuation | und
     runs,
     state,
     ...(typeof process === 'string' ? { process } : {}),
+    ...(typeof neverBegan === 'string' ? { neverBegan } : {}),
     ...(outcomes === undefined ? {} : { outcomes }),
   };
 }
@@ -331,7 +339,7 @@ export function unplacedOutcomesOf(session: AgentSession, taskId: string): reado
 /** The continuation once its last run has started: nobody is starting it, and it was told all. */
 export function startedContinuation(
   taskId: string,
-  { process: _process, ...continuation }: TaskContinuation,
+  { process: _process, neverBegan: _neverBegan, ...continuation }: TaskContinuation,
 ): TaskContinuation {
   // An outcome that names no run is of the run that asked, which this one continues.
   const named = Object.entries(continuation.outcomes ?? {}).filter(
