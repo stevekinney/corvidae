@@ -1,19 +1,19 @@
 {
   "issue": "COR-3665",
   "branch": "steve/cor-3665-a2a-continue",
-  "checkedAt": "7f6bf8786c8681d7faff7a58ab406dded733fef3",
+  "checkedAt": "9281cf377da32265646686a219536226c071d533",
   "briefVersion": "3a977e42fb5d",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "a2a-approval-continuation.test.ts, and a2a-continuation-interleavings.test.ts for a host that stops while it runs the approved call; exit 0"
+      "evidence": "a2a-approval-continuation.test.ts; a2a-continuation-interleavings.test.ts for a host that stops while it runs the approved call; a2a-continuation-failed-writes.test.ts for a run whose end the store refused to record; exit 0"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "a2a-continuation-ends.test.ts: every end is pushed, streamed and read once; a2a-continuation-interleavings.test.ts: one task when its owner decides in the chat; exit 0"
+      "evidence": "a2a-continuation-ends.test.ts: every end is pushed, streamed and read once; a2a-continuation-failed-writes.test.ts: GetTask, ListTasks and the stream agree when the end of a run is refused; exit 0"
     },
     {
       "id": "AC3",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "a2a-continuation-stops.integration.test.ts: a stop at each write from the decision to the launch, on SQLite and PostgreSQL; a2a-approval-continuation.test.ts and a2a-continuation-interleavings.test.ts: repeats, races, a refused start, a run that was named and never launched; a2a-continuation-failed-writes.test.ts: a refused write at each point of the start; exit 0"
+      "evidence": "a2a-continuation-stops.integration.test.ts: a stop at each write from the decision to the launch, on SQLite and PostgreSQL; a2a-continuation-interleavings.test.ts: repeats, races, a run that was named and never launched; a2a-continuation-failed-writes.test.ts: a refused write at each point of the start and at the end; exit 0"
     },
     {
       "id": "AC5",
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "a2a-approval-continuation.test.ts, and a2a-continuation-interleavings.test.ts for an answer sent again; exit 0"
+      "evidence": "a2a-approval-continuation.test.ts; a2a-approval-asked-again.test.ts: a question that is asked again while it expires, on two hosts; exit 0"
     },
     {
       "id": "AC7",
@@ -48,12 +48,12 @@
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "bureau-reviews-operations.test.ts, a2a-caller-names.test.ts, reviews-panes.test.ts, reviews-time-and-asker.test.ts; exit 0"
+      "evidence": "bureau-reviews-operations.test.ts and a2a-caller-names.test.ts at this head; reviews-panes.test.ts and reviews-time-and-asker.test.ts at cea6a3e56e; exit 0"
     },
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "built-in-notifications.test.ts and host-a2a-approvals.test.ts; exit 0"
+      "evidence": "built-in-notifications.test.ts at cea6a3e56e and host-a2a-approvals.test.ts at this head; exit 0"
     }
   ]
 }
