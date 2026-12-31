@@ -245,7 +245,8 @@ describe.skipIf(process.platform !== 'darwin')('a folder in a spelling only macO
       path === dirname(path) ? [path] : [path, ...above(dirname(path))];
     const unseen: string[] = [];
     let deeper = 0;
-    for (const line of (await readFile('/usr/share/firmlinks', 'utf8')).trim().split('\n')) {
+    const list = await readFile('/usr/share/firmlinks', 'utf8');
+    for (const line of list.trim().split('\n')) {
       const [joined = '', onVolume = ''] = line.split('\t');
       const spelled = [joined, join('/System/Volumes/Data', onVolume)];
       if (!existsSync(joined)) continue;
