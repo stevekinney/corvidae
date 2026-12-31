@@ -98,6 +98,10 @@ const LISTED: Readonly<Record<string, { readonly count: number; readonly why: st
     count: 2,
     why: 'a session run restored after it started: gated-durable-run evidence, its durable workflow',
   },
+  'bureau-seams/session-resume.ts': {
+    count: 1,
+    why: 'whether the agent of a failed turn became external since (COR-3702): find(), which starts nothing; the run that goes on starts in run-creation.ts',
+  },
   'bureau-seams/child-runs.ts': {
     count: 1,
     why: 'a workflow step: findToStart(), which reads the gate from the store, refused',
