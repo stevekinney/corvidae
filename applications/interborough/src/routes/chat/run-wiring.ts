@@ -110,7 +110,7 @@ function isMessagesSnapshot(event: unknown): event is MessagesSnapshotEvent {
  * and the refusal of a start whose thread has a later one: the Bureau's
  * (`packages/bureau/src/http/ag-ui-vocabulary.ts`), restated as the event names are.
  */
-export const AFTER_RUN_FORWARDED_PROP = 'bureau.afterRunId';
+const AFTER_RUN_FORWARDED_PROP = 'bureau.afterRunId';
 export const THREAD_ADVANCED = 'THREAD_ADVANCED';
 
 /** A request the mount turned away at the door, as its `RUN_ERROR` says it. */

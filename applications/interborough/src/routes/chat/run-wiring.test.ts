@@ -28,22 +28,7 @@ import { RESUME_ROUND_CHANGED_MESSAGE } from '@lostgradient/bureau';
 import { quietFor, waitUntil, yieldEventLoopTurn } from '@lostgradient/testing/wait-until';
 import type { Fetcher } from '~/src/lib/bureau-client.ts';
 import { assetsOf, messageAssetsOf } from './chat-assets.ts';
-import {
-  AFTER_RUN_FORWARDED_PROP,
-  AG_UI_PATH,
-  createChatRunWiring,
-  openingTurn,
-  THREAD_ADVANCED,
-} from './run-wiring.ts';
-
-test('names the run a message is sent again after as the Bureau’s vocabulary does', () => {
-  const vocabulary = readFileSync(
-    join(import.meta.dir, '../../../../../packages/bureau/src/http/ag-ui-vocabulary.ts'),
-    'utf8',
-  );
-  expect(vocabulary).toContain(`AFTER_RUN_FORWARDED_PROP = '${AFTER_RUN_FORWARDED_PROP}'`);
-  expect(vocabulary).toContain(`'${THREAD_ADVANCED}'`);
-});
+import { AG_UI_PATH, createChatRunWiring, openingTurn, THREAD_ADVANCED } from './run-wiring.ts';
 
 const THREAD = 'thread-1';
 
@@ -168,6 +153,25 @@ function wiringOver(
 const empty = () => createConversationHistory({ id: THREAD });
 
 describe('a start', () => {
+  test('of a message sent again names the failed run, in the words of the Bureau’s vocabulary', async () => {
+    const vocabulary = readFileSync(
+      join(import.meta.dir, '../../../../../packages/bureau/src/http/ag-ui-vocabulary.ts'),
+      'utf8',
+    );
+    const name = /export const AFTER_RUN_FORWARDED_PROP = '([^']+)'/.exec(vocabulary)?.[1] ?? '';
+    const conversation = appendUserMessage(empty(), 'Hello');
+    const { sent, fetch } = mount([stream([started(), finished()])]);
+    const wiring = createChatRunWiring({
+      agentName: () => 'assistant',
+      fetch,
+      conversation: () => conversation,
+      sentAgainAfter: (messageId) => (messageId === conversation.ids[0] ? 'run-0' : undefined),
+    });
+    await frames(wiring, conversation);
+    expect(inputOf(sent[0])).toMatchObject({ forwardedProps: { [name]: 'run-0' } });
+    expect(vocabulary).toContain(`'${THREAD_ADVANCED}'`);
+  });
+
   test('posts the thread to the agent’s run route as a RunAgentInput, and maps the reply', async () => {
     const conversation = appendUserMessage(empty(), 'Hello');
     const { wiring, sent } = wiringOver(
