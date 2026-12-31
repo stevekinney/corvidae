@@ -819,14 +819,16 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
     await open(page, { scenario: 'long' });
     await trigger(page, 'Rows').click();
     // 50vh less 2rem.
-    expect((await box(panel(page, 'Every row'))).height).toBeLessThanOrEqual(218.5);
+    const drawn = await box(panel(page, 'Every row'));
+    expect(drawn.height).toBeLessThanOrEqual(218.5);
   });
 
   test("with no script, `end` follows the page's direction", async ({ page }) => {
     await open(page, { scenario: 'anchored', direction: 'rtl' });
     await trigger(page, 'Help').click();
     const drawn = await box(panel(page, 'Help'));
-    expect(Math.abs(drawn.x - (await box(trigger(page, 'Help'))).x)).toBeLessThanOrEqual(1);
+    const at = await box(trigger(page, 'Help'));
+    expect(Math.abs(drawn.x - at.x)).toBeLessThanOrEqual(1);
   });
 
   for (const [name, button] of [

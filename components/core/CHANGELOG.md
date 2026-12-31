@@ -24,6 +24,7 @@
 - A `TagInput` that has focus as it hydrates keeps what was typed as a draft, where it made a tag of a half-typed word.
 - Focus shows on a `SegmentedControl`'s chosen disabled option and, in forced colors, on an unchosen one.
 - `ApprovalCard`'s `noteDescription` sets the words under the note field in every layout. A host's `approval` facts in `Chat` accept it, and `decisionNoteCaption`.
+- A `CommandMenu` with a `left` or `right` placement is slid onto the screen before its height is capped, so near the top or bottom it keeps the height there is room for.
 
 ## 0.44.0
 
