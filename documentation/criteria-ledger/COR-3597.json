@@ -1,14 +1,14 @@
 {
   "issue": "COR-3597",
   "branch": "steve/markdown-raw-html-and-field",
-  "checkedAt": "a869b980964b5d7f97c686d8845bdce5cf8e0c3f",
+  "checkedAt": "1ed1b751a4d591bb85c56c8bac8618a4c4675249",
   "briefVersion": "1afb5ab53298",
   "status": "READY",
   "criteria": [
     {
       "id": "AC-1",
       "status": "met-on-branch",
-      "evidence": "editor.escape.test.ts; modal-dismissal-options.test.ts; markdown-field.playwright.ts Escape cases and the locked dialog cases (Kept, Busy). A shown tooltip is its own Escape layer and takes the first press"
+      "evidence": "editor.escape.test.ts; modal-dismissal-options.test.ts; markdown-field.playwright.ts Escape cases and the locked dialog cases (Kept, Busy). A shown tooltip is its own Escape layer and takes the first press; \"stays open over\" cases, 8 red in WebKit on 8715bd56c6"
     },
     {
       "id": "AC-2",
