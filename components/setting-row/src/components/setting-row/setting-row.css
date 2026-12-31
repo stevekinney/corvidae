@@ -116,7 +116,14 @@
   .cinder-setting-row__field .cinder-form-field__note,
   .cinder-setting-row__field .cinder-form-field__warning {
     margin-block-start: var(--cinder-space-0-5);
-    font-size: var(--cinder-text-sm);
+  }
+
+  /* What a row says is one size: its guidance, and the problem that takes the reader from it. */
+  .cinder-setting-row__field .cinder-form-field__description,
+  .cinder-setting-row__field .cinder-form-field__note,
+  .cinder-setting-row__field .cinder-form-field__warning,
+  .cinder-setting-row__field .cinder-form-field__error {
+    font-size: var(--cinder-setting-row-message-font-size, var(--cinder-text-sm));
   }
 
   /* A setting can sit in a wide page column, but its explanatory sentence stays at a readable

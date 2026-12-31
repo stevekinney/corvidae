@@ -156,6 +156,8 @@ export interface ExternalTurnInput {
 export interface ExternalRunner {
   /** Name of the external runtime. */
   readonly name: string;
+  /** The folder its turns work in, for a runtime that works in one. */
+  readonly directory?: string | undefined;
   /** Executes one turn and yields its events. */
   runTurn(input: ExternalTurnInput): AsyncIterable<ExternalTurnEvent>;
   /** Reattaches to an existing remote turn without issuing new user input. */

@@ -74,8 +74,46 @@ describe('overflowFadeEdges', () => {
     expect(node.hasAttribute('data-cinder-overflows-inline-end')).toBe(false);
   });
 
+  // Safari bounces past the start, reading a position on the other side of zero.
+  test.each([
+    ['block', 'column', 'ltr', -20, [false, true]],
+    ['block', 'column-reverse', 'ltr', 20, [true, false]],
+    ['inline', 'row', 'ltr', -20, [false, true]],
+    ['inline', 'row', 'rtl', 20, [false, true]],
+    ['inline', 'row-reverse', 'ltr', 20, [true, false]],
+    ['inline', 'row-reverse', 'rtl', -20, [true, false]],
+  ] as const)(
+    '%s axis: a %s scroller read %s bouncing past its start marks nothing behind the start',
+    (axis, flexDirection, direction, position, expected) => {
+      const node = document.createElement('div');
+      node.style.flexDirection = flexDirection;
+      node.style.direction = direction;
+      document.body.append(node);
+      setScrollMeasurements(node, {
+        clientHeight: 100,
+        scrollHeight: 300,
+        scrollTop: position,
+        clientWidth: 100,
+        scrollWidth: 300,
+        scrollLeft: position,
+      });
+
+      const cleanup = overflowFadeEdges(axis)(node);
+      const [start, end] =
+        axis === 'block'
+          ? ['data-cinder-overflows-start', 'data-cinder-overflows']
+          : ['data-cinder-overflows-inline-start', 'data-cinder-overflows-inline-end'];
+      expect([node.hasAttribute(start), node.hasAttribute(end)]).toEqual([...expected]);
+
+      if (typeof cleanup === 'function') cleanup();
+      node.remove();
+    },
+  );
+
   test('inline axis counts a right-to-left scroller by the size of its negative scrollLeft', () => {
     const node = document.createElement('div');
+    node.style.direction = 'rtl';
+    document.body.append(node);
 
     overflowFadeEdges('inline')(node);
 
@@ -91,7 +129,53 @@ describe('overflowFadeEdges', () => {
     flushAnimationFrames();
     expect(node.hasAttribute('data-cinder-overflows-inline-start')).toBe(true);
     expect(node.hasAttribute('data-cinder-overflows-inline-end')).toBe(false);
+    node.remove();
   });
+
+  // A `-reverse` scroller starts at its bottom or right: it reads zero there and counts down.
+  test.each([
+    ['block', 'column-reverse', 'data-cinder-overflows-start', 'data-cinder-overflows'],
+    [
+      'inline',
+      'row-reverse',
+      'data-cinder-overflows-inline-start',
+      'data-cinder-overflows-inline-end',
+    ],
+  ] as const)(
+    '%s axis measures a %s scroller from its far end',
+    (axis, flexDirection, startAttribute, endAttribute) => {
+      const node = document.createElement('div');
+      node.style.flexDirection = flexDirection;
+      document.body.append(node);
+      const at = (position: number) =>
+        setScrollMeasurements(node, {
+          clientHeight: 100,
+          scrollHeight: 300,
+          scrollTop: position,
+          clientWidth: 100,
+          scrollWidth: 300,
+          scrollLeft: position,
+        });
+      const faded = () => [node.hasAttribute(startAttribute), node.hasAttribute(endAttribute)];
+
+      at(0);
+      const cleanup = overflowFadeEdges(axis)(node);
+      expect(faded()).toEqual([true, false]);
+
+      for (const [position, expected] of [
+        [-100, [true, true]],
+        [-200, [false, true]],
+      ] as const) {
+        at(position);
+        node.dispatchEvent(new Event('scroll'));
+        flushAnimationFrames();
+        expect(faded()).toEqual([...expected]);
+      }
+
+      if (typeof cleanup === 'function') cleanup();
+      node.remove();
+    },
+  );
 
   test('scrollEdgeFade names its axis for the mask and removes it with the measuring', () => {
     const node = document.createElement('div');
@@ -152,8 +236,11 @@ describe('overflowFadeEdges', () => {
     const cleanup = overflowFadeEdges('block')(node);
     if (typeof cleanup !== 'function') throw new Error('Expected attachment cleanup');
     expect(FakeResizeObserver.instances[0]?.disconnected).toBe(false);
+    expect(node.hasAttribute('data-cinder-overflows')).toBe(true);
 
     cleanup();
+    // A scroller that changes axis is attached anew, so nothing of the old axis may stay.
+    expect(node.hasAttribute('data-cinder-overflows')).toBe(false);
     expect(FakeResizeObserver.instances[0]?.disconnected).toBe(true);
     expect(FakeMutationObserver.instances[0]?.disconnected).toBe(true);
 

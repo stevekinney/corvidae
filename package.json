@@ -59,6 +59,7 @@
     "@shikijs/langs": "^3.21.0",
     "@shikijs/themes": "^3.21.0",
     "@shikijs/types": "^3.21.0",
+    "@simplewebauthn/server": "^14.2.1",
     "@standard-schema/spec": "^1.1.0",
     "@tanstack/ai": "^1.0.0",
     "@tanstack/ai-typesafe": "^1.0.0",

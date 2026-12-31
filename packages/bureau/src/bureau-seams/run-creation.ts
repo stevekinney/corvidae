@@ -138,7 +138,8 @@ import { isTryAgentName } from '../agent-try';
 import { announceSteeringTransitions } from '../steering-transition-events';
 import { normalizeRunRequestContext, persistedRequestAuthority } from '../session-request-context';
 import { ownerFromPrincipal, ownerOrLocal } from '../owner-of-record';
-import { startedByField } from '../run-starter';
+import { recordedStarter, startedByField } from '../run-starter';
+import { workingFolderRefusal } from '../agent-working-folder';
 import { chatRunAttribution, serializeRunState, serializeUnknownError } from '../serialization';
 
 /** The callables run creation reads from elsewhere in `constructBureau`. */
@@ -905,6 +906,16 @@ export function createRunCreation<D extends AgentDefinitions>(
     if (knownRunner !== undefined) {
       const startable = triedRun ? known : await core.agentCatalog.findToStart(agentName);
       if (startable !== undefined && externalRunnerOf(startable) === knownRunner) {
+        const byPerson =
+          recordedStarter(request.startedBy, owner) === undefined &&
+          request.approvalChanges !== 'stricter';
+        if (!byPerson) {
+          const folder = await workingFolderRefusal(
+            knownRunner.directory,
+            core.options.overlapsOwnFolder,
+          );
+          if (folder !== undefined) throw new BureauError(folder, 'BAD_REQUEST');
+        }
         return {
           agentName,
           sessionAgent: externalSessionAgent(agentName, startable),

@@ -278,6 +278,18 @@
     </div>
   {/if}
 
+  <!-- By id, not test id: the recorded parts of the other controls are read by test id. -->
+  <div id="type-messages">
+    <SettingRow
+      id="type-message-row"
+      label="Quiet hours"
+      description="Between ten and seven."
+      error="Pick an earlier end."
+    >
+      {#snippet control()}<Input id="type-message-row" value="22" />{/snippet}
+    </SettingRow>
+  </div>
+
   <button
     type="button"
     data-testid="open-modal"

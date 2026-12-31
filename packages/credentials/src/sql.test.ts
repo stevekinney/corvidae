@@ -1,6 +1,6 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { Pool as NeonPool } from '@neondatabase/serverless';
-import { describe, expect, expectTypeOf, test } from 'bun:test';
+import { describe, expect, expectTypeOf, spyOn, test } from 'bun:test';
 import type { Pool } from 'pg';
 
 import { exports } from '../package.json';
@@ -193,6 +193,35 @@ describe('the client goes back to the pool', () => {
       { milliseconds: 25, clientsOut: 0 },
       { milliseconds: 50, clientsOut: 0 },
     ]);
+  });
+
+  test('the published adapter waits on the clock, for as long as chance says', async () => {
+    const waits: unknown[] = [];
+    const chances = [0.2, 0.9, 0.4];
+    const random = spyOn(Math, 'random').mockImplementation(() => chances.shift()!);
+    const timer = spyOn(globalThis, 'setTimeout').mockImplementation(((
+      done: () => void,
+      milliseconds: number,
+    ) => {
+      waits.push(milliseconds);
+      done();
+    }) as unknown as typeof setTimeout);
+    try {
+      const database = postgresDatabase({
+        connect: async () => ({
+          async query(sql) {
+            if (sql === 'COMMIT') throw failed('40001');
+            return { command: 'SELECT', rowCount: 0, rows: [], fields: [] };
+          },
+          release: () => {},
+        }),
+      });
+      expect(await failureOf(database.batch(one))).toHaveProperty('code', '40001');
+    } finally {
+      random.mockRestore();
+      timer.mockRestore();
+    }
+    expect(waits).toEqual([5, 45, 40]);
   });
 
   test('nothing waits for another failure, and an empty batch takes no client', async () => {

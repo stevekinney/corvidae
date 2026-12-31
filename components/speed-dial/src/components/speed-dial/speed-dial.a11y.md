@@ -11,6 +11,8 @@ Keyboard behavior:
 - Shift+Tab from the first sequentially tabbable action, or from an earlier arrow-focused action, returns focus to the nearest sequentially focusable element before the SpeedDial. Shift+Tab from the open trigger focuses the last sequentially tabbable action.
 - Escape closes the dial and returns focus to the trigger.
 
+A list with more actions than its side of the trigger holds scrolls, and moving focus scrolls to the action, so every action is reachable by keyboard.
+
 Closed actions are kept mounted but inert so exit motion can complete without leaving focusable descendants behind.
 
 ## Unhydrated pages

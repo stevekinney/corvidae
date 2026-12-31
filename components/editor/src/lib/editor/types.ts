@@ -101,8 +101,12 @@ export interface EditorConfig {
  * Exposed via bind:this on the component.
  */
 export interface EditorHandle {
-  /** Focus the editor */
-  focus(): void;
+  /**
+   * Focus the editor, with the caret where it was, or before the first character for `start` and
+   * after the last for `end`. Before the editor is ready the focus waits for it, and is dropped
+   * once focus moves to another element or the person presses elsewhere.
+   */
+  focus(caret?: 'start' | 'end'): void;
 
   /** Get current markdown content */
   getMarkdown(): string;
@@ -151,7 +155,8 @@ export interface EditorHandle {
 export interface EditorState {
   editor: Editor;
   view: EditorView;
-  focus(): void;
+  /** Focus the surface, with the caret where it was, or at the document's `start` or `end`. */
+  focus(caret?: 'start' | 'end'): void;
   getMarkdown(): string;
   /** Whether a live document change is awaiting the debounced onchange callback. */
   hasPendingInternalChange(): boolean;

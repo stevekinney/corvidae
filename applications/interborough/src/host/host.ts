@@ -263,6 +263,7 @@ import {
   writeInstanceRecord,
 } from './instance-record.ts';
 import { resolveLaunchCommand } from './launch-command.ts';
+import { createLoadedFolders } from './loaded-folders.ts';
 import {
   canStoreLocalCredential,
   claimWorkspaceBinding,
@@ -1602,6 +1603,18 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     const codexUnavailable = codexRefusal(options);
     const codex = createCodexHost({
       home: localDatabaseHome(bungalow.database, databaseKinds),
+      loadedFolders: createLoadedFolders({
+        bungalow,
+        contentKinds,
+        contentNames: [
+          AGENT_DIRECTORY_NAME,
+          WORKFLOW_DIRECTORY_NAME,
+          VALIDATOR_DIRECTORY_NAME,
+          GUARDRAIL_DIRECTORY_NAME,
+          PLUGIN_FOLDER_NAME,
+        ],
+        developmentPlugins,
+      }),
       unavailable: codexUnavailable,
       plan: connectionGate.codexPlan(),
       enabled: () =>
@@ -1982,6 +1995,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       },
       recoverableStartedApprovals,
       codexFileAgent: codex.resolveFileAgent,
+      overlapsOwnFolder: (folder) => codex.ownFolders.overlaps(folder),
       workerFileAgents: workerAgents.workerFileAgents,
       unsupportedTools: codex.unsupportedTools,
       savedToolApprovals: () => toolSources.savedToolApprovals(),

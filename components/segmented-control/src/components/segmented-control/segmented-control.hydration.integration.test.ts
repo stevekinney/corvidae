@@ -62,14 +62,37 @@ describe('SegmentedControl before its script runs', () => {
     expect(servedEntries(html.held)).toEqual([]);
   });
 
-  test('only a multiple choice holds its chosen disabled option inert', () => {
-    const inertOf = (markup: string) => {
+  test('only a multiple choice disables its chosen disabled option', () => {
+    const disabledIn = (markup: string) => {
       const container = document.createElement('div');
       container.innerHTML = markup;
-      return container.querySelector('input[value="old"]')?.hasAttribute('inert');
+      return container.querySelector('label > input[value="old"]')?.hasAttribute('disabled');
     };
-    expect(inertOf(html.several)).toBe(true);
-    expect(inertOf(html.plan)).toBe(false);
+    expect(disabledIn(html.several)).toBe(true);
+    // The chosen radio is its group's one Tab stop.
+    expect(disabledIn(html.plan)).toBe(false);
+  });
+
+  test('mounting replaces no element and changes no role', async () => {
+    for (const name of ['view', 'plan', 'several', 'held'] as const) {
+      let before: Element[] = [];
+      let tags: (string | null)[] = [];
+      const read = (elements: Element[]) =>
+        elements.map((element) => `${element.localName} ${element.getAttribute('role')}`);
+      const result = hydrateServerHtml(Fixture, html[name], served[name], (container) => {
+        before = Array.from(container.querySelectorAll('label, input'));
+        tags = read(before);
+      });
+      try {
+        await tick();
+        const after = Array.from(result.container.querySelectorAll('label, input'));
+        expect(after.length).toBe(before.length);
+        expect(after.every((element, index) => element === before[index])).toBe(true);
+        expect(read(after)).toEqual(tags as string[]);
+      } finally {
+        await result.cleanup();
+      }
+    }
   });
 
   test('a value with no option is kept when another option of a multiple choice changes', async () => {
