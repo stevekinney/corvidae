@@ -172,16 +172,19 @@
     if (!atCodeStep && !alerts && !recovers) return;
     // A person can be typing anywhere on a served page by the time its script arrives.
     const yields = served && arriving && untrack(() => errorText !== undefined);
-    // After a tick the recovery section is open, so its field takes focus, and the alert says the
-    // person's own time.
-    void tick().then(() => {
-      const active = document.activeElement;
-      if (yields && active !== null && active !== document.body) return;
-      form
-        .querySelector<HTMLElement>(alerts ? ':scope > [role="alert"]' : 'input[name="code"]')
-        ?.focus();
-    });
+    void moveFocus(form, alerts ? ':scope > [role="alert"]' : 'input[name="code"]', yields);
   });
+
+  /**
+   * After a tick the recovery section is open, so its field takes focus, and the alert says the
+   * person's own time. With `yields`, whatever else has focus by then keeps it.
+   */
+  async function moveFocus(form: HTMLElement, target: string, yields: boolean): Promise<void> {
+    await tick();
+    const active = document.activeElement;
+    if (yields && active !== null && active !== document.body) return;
+    form.querySelector<HTMLElement>(target)?.focus();
+  }
 
   // Once for each mounted form, however often it renders again.
   let offeredAutofill = false;
