@@ -1,7 +1,7 @@
 {
   "issue": "COR-3722",
   "branch": "steve/cor-3722-agent-folders",
-  "checkedAt": "a454996a8f20eceaa12a21ca00f86e5d28087491",
+  "checkedAt": "8b9b4963203c0a874382fe763e4375fa66b978cf",
   "briefVersion": "4ce0dd35b19a",
   "status": "READY",
   "criteria": [
@@ -38,7 +38,7 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/host/codex-own-folders.integration.test.ts, the rows development, skills, linked and awaited, each a folder outside the home, and \"a folder with a link that a plugin link passes through: each command is asked about\"; packages/operative-codex/src/own-folders.test.ts, \"a folder with a link on the way to one\""
+      "evidence": "applications/interborough/src/host/codex-own-folders.integration.test.ts, the rows development, skills, linked and awaited, each a folder outside the home, and \"a folder with a link that a plugin link passes through: each command is asked about\"; packages/operative-codex/src/own-folders.test.ts, \"a folder with a link on the way to one\" and, on macOS, \"a folder in a spelling only macOS opens\""
     }
   ]
 }
