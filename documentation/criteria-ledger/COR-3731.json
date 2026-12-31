@@ -1,19 +1,19 @@
 {
   "issue": "COR-3731",
   "branch": "steve/cor-3731-approved-task-recovery",
-  "checkedAt": "072ca96b32c9efb77eb845780860f7c0daf77c76",
+  "checkedAt": "1f7bcf2be41726be5cafe8eebed99b6c5e7af06a",
   "briefVersion": "9b804e4fde31",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "a2a-continuation-recovery.test-support.ts, 'goes on in a host that starts, whose sweep comes first': the next host's sweep ends the named run before the continuation takes it off; fails on main with TASK_STATE_FAILED. stopped-run-history.test-support.ts, 'are all of them when the run launches ahead of a stop made before its launch' (2 cases): the launch commits before the cancel, and the engine refuses the run's first turn or its first checkpoint."
+      "evidence": "a2a-continuation-recovery.test-support.ts, 'goes on in a host that starts, whose sweep comes first': the next host's sweep ends the named run before the continuation takes it off; fails on main with TASK_STATE_FAILED. stopped-run-history.test-support.ts, 'are all of them when the run launches ahead of a stop made before its launch' (2 cases): the launch commits before the cancel, and the engine refuses the run's first turn or its first checkpoint. The discard case reads the run's own record, which is written apart from the thread's, so its helper waits for both."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "a2a-continuation-recovery.test-support.ts, 13 cases over SQLite and PostgreSQL: three orders of sweep and continuation, two hosts at once, a second host that stops again, a host that only stalled, a cancel. Each counts one call, one charge and one answer. Two hosts at once: 75 of 75 PostgreSQL rounds. a2a-continuation-ends.test.ts: the webhook is told only the real end."
+      "evidence": "a2a-continuation-recovery.test-support.ts, 23 cases over SQLite and PostgreSQL: three orders of sweep and continuation, two and three hosts, hosts that stop again, a host that stalls at each write that starts the run and wakes late, a cancel. a2a-continuation-ends.test.ts: the webhook is told only the real end. The rules for an external agent's run have no case of their own."
     },
     {
       "id": "AC3",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "On PostgreSQL on a Sprite, six runs at a time, before the push: a2a-continuation-stops 54 of 54, a2a-continuation-recovery 54 of 54, stopped-run-history 72 of 72 after its last correction. The repeats at the pushed head are a comment on the pull request. No timeout, retry count or limit changed."
+      "evidence": "On PostgreSQL on a Sprite, six runs at a time, before the push: stopped-run-history 54 of 54 with its last correction, a2a-continuation-recovery 90 of 90. The repeats at the pushed head are in the pull request's description. No timeout, retry count or limit changed."
     }
   ]
 }
