@@ -1,14 +1,14 @@
 {
   "issue": "COR-3698",
   "branch": "steve/cor-3698-popover-served",
-  "checkedAt": "e9f020bff664d37b5242b4e2515802afb3098901",
+  "checkedAt": "b214bb4a64fb1333ab6ca44906e727a96001d332",
   "briefVersion": "d489ad7aad95",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "unhydrated-popover.playwright.ts, 158 passed in Chromium, Firefox and WebKit on the Sprite; its JavaScript-off cases fail with the Popover sources of 2f5895898e."
+      "evidence": "unhydrated-popover.playwright.ts, 160 cases pass in Chromium, Firefox and WebKit on the Sprite; its JavaScript-off cases fail with the Popover sources of 2f5895898e."
     },
     {
       "id": "AC2",
