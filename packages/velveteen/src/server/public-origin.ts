@@ -53,7 +53,7 @@ const isUpgrade = (request: Request) =>
     .get("upgrade")
     ?.split(",")
     .some(
-      (entry) => entry.split("/")[0]!.trim().toLowerCase() === "websocket",
+      (entry) => entry.split("/")[0].trim().toLowerCase() === "websocket",
     ) ?? false;
 
 /** A request that is neither a write nor a WebSocket upgrade needs no proof of where it is from. */
