@@ -1,8 +1,9 @@
 import { spawnWithHangGuard } from "@lostgradient/testing/hang-guard";
 import { afterAll, expect, test } from "bun:test";
 import { chromium, expect as browserExpect, type Page } from "@playwright/test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { makeTemporaryDirectory } from "../../temporary-directory.ts";
 
 type Readiness = {
   kind: "ready";
@@ -28,7 +29,7 @@ const sourceFiles = [
 ];
 
 const createSourceDirectory = async () => {
-  const sourceDirectory = await mkdtemp(
+  const sourceDirectory = await makeTemporaryDirectory(
     join(projectRoot, ".velveteen/candidate-development-"),
   );
   await Promise.all(

@@ -2,7 +2,7 @@
 
 Velveteen is a Bun-native Svelte compiler and application framework. Install `@lostgradient/velveteen` from npm (Corvidae workspaces depend on it with `workspace:*`) and import `@lostgradient/velveteen/compiler` to use its Bun build plugin. The package ships its TypeScript source: the build bundles the framework's own client sources by path, and a consumer's type check needs `allowImportingTsExtensions`.
 
-From this directory, run `bun run test` for the workspace tests and `bun run test:package-consumer` to verify the packed compiler and TypeScript starter in independent applications. Run `bun run prepare:reference` before `bun run typecheck:reference` or `bun run test:batch-j`, which includes the pinned SvelteKit comparisons.
+From this directory, run `bun run test` for the tests that start no process and no browser, `bun run test:slow` for the `*.integration.test.ts` and `*.slow.test.ts` files (it prepares the pinned SvelteKit reference first), and `bun run test:package-consumer` to verify the packed compiler and TypeScript starter in independent applications. Run `bun run prepare:reference` before `bun run typecheck:reference` or `bun run test:batch-ef`, which includes the pinned SvelteKit comparisons.
 
 Production builds write `velveteen-manifest.js` and `velveteen-registry.js` alongside `manifest.json`. A host can import both modules and pass their `manifest` and `registry` values to `createApplication`, avoiding a runtime filesystem import of the generation. Supply an `assets` source when the host owns static assets. `fetchAssetSource(env.ASSETS)` adapts a Fetch binding such as a Cloudflare Workers `ASSETS` binding and delegates asset responses without Velveteen compression.
 

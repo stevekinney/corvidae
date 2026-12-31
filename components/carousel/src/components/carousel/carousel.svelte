@@ -11,11 +11,12 @@
 <script lang="ts" generics="TSlide extends CarouselSlide = CarouselSlide">
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import { onDestroy, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
 
   import { observeTextDirection } from '@lostgradient/foundation/_internal/text-direction.ts';
+  import { UNHYDRATED_ATTRIBUTE } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import { useDragScroll } from '@lostgradient/foundation/utilities/use-drag-scroll.svelte.ts';
@@ -91,6 +92,8 @@
   // back once the gesture settles — see `handleSettle`.
   let visualIndex = $state(untrack(() => settledIndex));
   let viewportElement = $state<HTMLElement | null>(null);
+  /** False in the server HTML and until mount, where every slide is served to be scrolled to. */
+  let mounted = $state(false);
   const activePointerIds = new SvelteSet<number>();
   let nativeScrollEndTimer: ReturnType<typeof setTimeout> | null = null;
   let scrollFrame: number | null = null;
@@ -151,6 +154,12 @@
   const rangeEnd = $derived(Math.min(clampedLength - 1, currentIndex + visibleRangeSize - 1));
   function isSlideInRange(index: number): boolean {
     return isInRangeOfAnchor(index, currentIndex);
+  }
+  // With `'auto'` the number of slides in view is the row's to decide, so none is put away: every
+  // slide stays drawn and usable, and the row keeps the height of its tallest.
+  const collapses = $derived(mounted && slidesPerView !== 'auto');
+  function isSlideHidden(index: number): boolean {
+    return collapses && !isSlideInRange(index);
   }
   // slidesPerView > 1 rotates a partial-width slide across the wrap boundary,
   // leaving a visible gap — unsupported in v1 (see the devWarn effect below).
@@ -381,6 +390,12 @@
     // including tapping the active slide's own link — must not pop a taller
     // neighbor's height in and back out.
     if (motion.kind === 'idle') return false;
+    // A mouse drag can be pulled past any slide. Those in view are drawn and those beside them,
+    // following the row, so a slide far away does not change the height.
+    if (motion.kind === 'user' && motion.source === 'drag') {
+      const distance = initialSlideOrder(index) - initialSlideOrder(visualIndex);
+      return distance >= -1 && distance <= visibleRangeSize;
+    }
     const currentOrder = initialSlideOrder(currentIndex);
     const settledOrder = initialSlideOrder(settledIndex);
     const lowerBound = Math.max(0, Math.min(currentOrder, settledOrder) - 1);
@@ -389,8 +404,14 @@
     return slideOrder >= lowerBound && slideOrder <= upperBound;
   }
 
-  function slideAnchor(rect: { left: number; width: number }): number {
-    return align === 'center' ? rect.left + rect.width / 2 : rect.left;
+  /** The point of a box that a slide lines up by: its starting edge, or its middle. */
+  function slideAnchor(rect: DOMRect, rightToLeft: boolean): number {
+    if (align === 'center') return rect.left + rect.width / 2;
+    return rightToLeft ? rect.right : rect.left;
+  }
+
+  function isRightToLeft(viewport: HTMLElement): boolean {
+    return typeof window !== 'undefined' && window.getComputedStyle(viewport).direction === 'rtl';
   }
 
   function scrollToActiveSlide(
@@ -404,22 +425,19 @@
     const viewportRect = viewport.getBoundingClientRect();
     const slideRect = slide.getBoundingClientRect();
     if (viewportRect.width === 0 || slideRect.width === 0) return;
-    if (Math.abs(slideAnchor(slideRect) - slideAnchor(viewportRect)) <= 1) {
+    const rightToLeft = isRightToLeft(viewport);
+    const offset = slideAnchor(slideRect, rightToLeft) - slideAnchor(viewportRect, rightToLeft);
+    if (Math.abs(offset) <= 1) {
       setMotion({ kind: 'idle' });
       settledIndex = currentIndex;
       return;
     }
     setMotion({ kind: 'programmatic', target: currentIndex, source });
-    const direction =
-      typeof window !== 'undefined' ? window.getComputedStyle(viewport).direction : 'ltr';
-    // RTL is left at its existing left-edge destination — no test coverage to
-    // validate a centered RTL destination, matching the snapport-math scoping.
-    const centeringOffset =
-      align === 'center' && direction !== 'rtl' ? (viewportRect.width - slideRect.width) / 2 : 0;
-    const destination =
-      direction === 'rtl'
-        ? viewport.scrollLeft + slideRect.left - viewportRect.left
-        : slide.offsetLeft - centeringOffset;
+    const centeringOffset = align === 'center' ? (viewportRect.width - slideRect.width) / 2 : 0;
+    // Right to left, the row scrolls through negative positions, so the distance is added.
+    const destination = rightToLeft
+      ? viewport.scrollLeft + offset
+      : slide.offsetLeft - centeringOffset;
     if (typeof viewport.scrollTo === 'function') {
       viewport.scrollTo({
         left: destination,
@@ -434,7 +452,7 @@
     // The comparison point is the snapport's leading edge (or, with
     // `align: 'center'`, the viewport's center) — not the border-box edge —
     // since a consumer-set `scroll-padding-inline-start` shrinks where a
-    // slide reads as "nearest". RTL stays at the border-box edge — no
+    // slide reads as "nearest". RTL reads from the border-box edge — no
     // existing consumer sets scroll-padding, and there's no test coverage to
     // validate a physical-side mapping for it yet.
     const viewportRect = viewport.getBoundingClientRect();
@@ -442,17 +460,16 @@
     const scrollPaddingInlineStart = computed
       ? Number.parseFloat(computed.scrollPaddingInlineStart)
       : Number.NaN;
+    const rightToLeft = computed?.direction === 'rtl';
     const referencePoint =
-      align === 'center'
-        ? viewportRect.left + viewportRect.width / 2
-        : computed?.direction !== 'rtl' && Number.isFinite(scrollPaddingInlineStart)
-          ? viewportRect.left + scrollPaddingInlineStart
-          : viewportRect.left;
+      align !== 'center' && !rightToLeft && Number.isFinite(scrollPaddingInlineStart)
+        ? viewportRect.left + scrollPaddingInlineStart
+        : slideAnchor(viewportRect, rightToLeft);
     return [...viewport.children].reduce((nearestIndex, slide, index) => {
       const nearest = viewport.children[nearestIndex];
       if (!nearest) return index;
-      const slidePoint = slideAnchor(slide.getBoundingClientRect());
-      const nearestPoint = slideAnchor(nearest.getBoundingClientRect());
+      const slidePoint = slideAnchor(slide.getBoundingClientRect(), rightToLeft);
+      const nearestPoint = slideAnchor(nearest.getBoundingClientRect(), rightToLeft);
       return Math.abs(slidePoint - referencePoint) < Math.abs(nearestPoint - referencePoint)
         ? index
         : nearestIndex;
@@ -544,7 +561,7 @@
     settledIndex = nextIndex;
     visualIndex = nextIndex;
     if (nextIndex !== currentIndex && nextIndex >= 0 && nextIndex < clampedLength) {
-      transferFocusFromOutgoingSlide();
+      if (slidesPerView !== 'auto') transferFocusFromOutgoingSlide();
       activeIndex = nextIndex;
       const slide = slides[nextIndex];
       if (slide) onActiveIndexChange?.(nextIndex, slide);
@@ -655,6 +672,8 @@
         : 'touch';
       setMotion({ kind: 'user', source });
       observedActiveIndex = currentIndex;
+      // Until the next frame reads the row, what is drawn follows the slide it starts at.
+      visualIndex = currentIndex;
     }
     scheduleNativeScrollEnd();
     if (scrollFrame !== null) return;
@@ -676,6 +695,43 @@
       viewportElement?.focus();
     }
   }
+
+  /**
+   * The server HTML is one row a person can scroll with no script, so by the time this mounts they
+   * may have moved it, or have focus in a slide that would turn inert. That slide becomes the
+   * current one, as a finished scroll does.
+   */
+  function adoptPositionBeforeMount(): void {
+    const viewport = viewportElement;
+    if (viewport === null || clampedLength < 2) return;
+    const focused = [...viewport.children].findIndex((child) =>
+      child.contains(document.activeElement),
+    );
+    let index =
+      Math.abs(viewport.scrollLeft) >= 1 ? nearestVisibleSlideIndex(viewport) : currentIndex;
+    // A slide that stays usable keeps its focus without becoming current.
+    if (focused >= 0 && slidesPerView !== 'auto' && !isInRangeOfAnchor(focused, index)) {
+      index = focused;
+    }
+    // A slide is focused only while it scrolls on its own, which ends here, so the row takes over.
+    if ([...viewport.children].includes(document.activeElement as Element)) {
+      viewport.focus({ preventScroll: true });
+    }
+    // Focus that arrived before the script paused nothing, and autoplay would rotate away from it.
+    if (focused >= 0 && autoplay) userPaused = true;
+    if (index === currentIndex) return;
+    settledIndex = index;
+    visualIndex = index;
+    activeIndex = index;
+    const slide = slides[index];
+    if (slide) onActiveIndexChange?.(index, slide);
+  }
+
+  // Declared before the effect that scrolls to the current slide, so it cannot scroll the row back.
+  onMount(() => {
+    adoptPositionBeforeMount();
+    mounted = true;
+  });
 
   $effect(() => {
     if (viewportElement === null || clampedLength < 1) return;
@@ -768,6 +824,7 @@
       role="group"
       aria-label={`${label} slides`}
       tabindex="0"
+      {...{ [UNHYDRATED_ATTRIBUTE]: mounted ? undefined : '' }}
       bind:this={viewportElement}
       style:gap={isMultiView ? 'var(--cinder-carousel-gap, var(--cinder-space-3))' : undefined}
       {@attach observeViewport}
@@ -783,9 +840,12 @@
             role="group"
             aria-roledescription="slide"
             aria-label={`${index + 1} of ${slides.length}: ${slide.label}`}
-            aria-hidden={isSlideInRange(index) ? undefined : 'true'}
-            inert={!isSlideInRange(index)}
-            data-cinder-collapsed={!isInteractionLayoutSlide(index) ? '' : undefined}
+            aria-hidden={isSlideHidden(index) ? 'true' : undefined}
+            inert={isSlideHidden(index)}
+            data-cinder-collapsed={collapses && !isInteractionLayoutSlide(index) ? '' : undefined}
+            data-cinder-outside-view={!mounted && slidesPerView !== 'auto' && !isSlideInRange(index)
+              ? ''
+              : undefined}
             style:order={initialSlideOrder(index)}
           >
             {#if slideSnippet}
