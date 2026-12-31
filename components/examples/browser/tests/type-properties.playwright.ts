@@ -268,7 +268,7 @@ test('a SettingRow draws its error at the size of its description, and an ancest
       .locator('.cinder-form-field__description, .cinder-form-field__error')
       .evaluateAll((messages) => messages.map((message) => getComputedStyle(message).fontSize));
   await expect(page.getByText('Pick an earlier end.')).toBeVisible();
-  expect(await sizes()).toEqual(['14px', '14px']);
+  expect(await sizes()).toEqual(['13px', '13px']);
   await page.addStyleTag({
     content: '.type-properties { --cinder-setting-row-message-font-size: 1.125rem; }',
   });
