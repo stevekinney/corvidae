@@ -1,7 +1,7 @@
 {
   "issue": "COR-3702",
   "branch": "steve/cor-3702-retry-answers",
-  "checkedAt": "9bd131013fc78e4c1458f50a270b7e0fac5ee5c1",
+  "checkedAt": "05c8e3a8baa28fbc2343d12c13fb346706225497",
   "briefVersion": "74ad2050252e",
   "status": "READY",
   "criteria": [
