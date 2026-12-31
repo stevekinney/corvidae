@@ -22,6 +22,8 @@
     onchange?: (type: BlockType) => void;
     /** Additional CSS classes */
     class?: string;
+    /** What the trigger is called, before the current value. Defaults to "Block type". */
+    label?: string;
   };
 </script>
 
@@ -36,6 +38,7 @@
     disabled = false,
     onchange,
     class: className,
+    label = 'Block type',
   }: ToolbarDropdownProps = $props();
 
   const currentOption = $derived(options.find((opt) => opt.type === value) ?? options[0]);
@@ -49,7 +52,7 @@
   <DropdownTrigger
     class={classNames('toolbar-dropdown-trigger', className)}
     {disabled}
-    aria-label={`Block type: ${currentOption?.label ?? 'Paragraph'}`}
+    aria-label={`${label}: ${currentOption?.label ?? 'Paragraph'}`}
   >
     {#if currentOption}
       <currentOption.icon class="cinder-icon-sm" />
