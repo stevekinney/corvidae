@@ -10,6 +10,7 @@ import { AGENT_SETUP_COPY } from '~/src/application/copy/agents.ts';
 import { AGENT_TABS, agentTabPath } from '~/src/lib/agent-paths.ts';
 import {
   agentDirectory,
+  listedStateOf,
   readAgent,
   removeAgent,
   writeAgentFileAtomically,
@@ -78,7 +79,7 @@ const READER = 'reads-changed-text';
 const readerWith = (instructions: string) => `---
 name: Contract reader
 description: Reads contracts and lists their terms.
-model: anthropic/claude-opus-5
+model: anthropic/sonnet
 ---
 ${instructions}
 `;
@@ -120,12 +121,7 @@ test('the changed text of an agent’s file is read whole on its Settings tab', 
     await route.fulfill({ response, json: body });
   });
   try {
-    await expect
-      .poll(async () => {
-        const agent = await readAgent(request, READER).catch(() => undefined);
-        return agent?.id;
-      })
-      .toBe(READER);
+    await expect.poll(() => listedStateOf(request, READER)).toBe('ready');
     for (const [state, after] of Object.entries(CHANGES)) {
       textChange =
         after === null

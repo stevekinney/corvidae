@@ -287,7 +287,7 @@ export interface AgentFileDetail extends AgentListing {
 }
 
 /** COR-3736 — how a file's text differs from what a person last saved here. */
-export interface AgentTextChange {
+interface AgentTextChange {
   /**
    * What to read: beside {@link AgentLastSavedText.text} the definition as it is, written the same
    * way, and with nothing to compare the file's exact text.
@@ -298,7 +298,7 @@ export interface AgentTextChange {
 }
 
 /** COR-3736 — the newest version of an agent that a person saved. */
-export interface AgentLastSavedText {
+interface AgentLastSavedText {
   /** The version's `revision`. */
   readonly revision: number;
   /** When it was saved, as an ISO timestamp. */
