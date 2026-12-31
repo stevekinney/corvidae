@@ -1,19 +1,19 @@
 {
   "issue": "COR-3729",
   "branch": "steve/cor-3729-deleted-chat",
-  "checkedAt": "8bcaf6d58f4cf4ec8d86dff4919bcd08f5b18a8f",
+  "checkedAt": "9d59d090fae4cb824a377c53da42bb9b80620694",
   "briefVersion": "fc748fc27f56",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "deleted-chat-stores.test-support.ts, 10 tests on SQLite and 10 on PostgreSQL: a person, A2A and a schedule, the owner's answer and anyone else's, a delete that commits between the check and the save, and an ID that was never used, which stays free. The condition itself: session-creation-fence.test.ts. On Temporal: temporal/driver.test.ts and temporal/session-contexts.integration.test.ts."
+      "evidence": "deleted-chat-stores.test-support.ts, 13 tests on SQLite and 13 on PostgreSQL: a person, A2A and a schedule, the owner's answer and anyone else's, a delete that commits between the check and the save, and an ID that was never used, which stays free. The condition itself: session-creation-fence.test.ts. On Temporal: temporal/driver.test.ts and temporal/session-contexts.integration.test.ts."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "schedule-chat.test.ts: a schedule whose chat was deleted is held, runs nothing, makes no chat, and goes on with continueChat; the shared suite repeats the hold on both stores. The page: schedule-chat-blocker.test.ts."
+      "evidence": "schedule-chat.test.ts: a schedule whose chat was deleted is held, runs nothing, makes no chat, and goes on with continueChat; the shared suite repeats the hold on both stores, with a pause that meets an update. The page: schedule-chat-blocker.test.ts."
     },
     {
       "id": "AC3",
