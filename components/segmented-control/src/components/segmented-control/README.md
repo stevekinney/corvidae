@@ -178,7 +178,7 @@ A `Segment` takes a `count`, drawn after its label in a muted, tabular figure ("
 | `id` | `string` | yes | — | Unique identifier for the control. |
 | `label` | `string` | yes | — | Accessible label for the group. |
 | `labelVisible` | `boolean` | no | `true` | Whether the label is visibly rendered. Set `false` to visually hide it while keeping it available to assistive technology. |
-| `name` | `string` | no | — | Native form field name. Renders hidden input(s) carrying the selected value(s). |
+| `name` | `string` | no | — | Native form field name, carried by a radio button or checkbox in each option. Give each single-choice control its own. |
 | `note` | `string` | no | — | Neutral explanation under the helper text, wired into `aria-describedby`. Not an error and not a warning. |
 | `orientation` | `"horizontal"` \| `"vertical"` | no | — | Layout orientation. |
 | `overflow` | `"scroll"` \| `"select"` | no | `"scroll"` | What the control does when its segments are wider than the room it has (COR-2181). `scroll` (the default) keeps the strip and lets it scroll sideways, as it always has. `select` draws the same options as a Select with the same accessible name, so every option stays on screen on a phone; the segments stay in the document, hidden, so the control knows how much room they need and returns to the strip when the room is there. It applies to a single-choice `radiogroup` only. |
