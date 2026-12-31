@@ -25,11 +25,12 @@ export function createCode(): string {
 
 /**
  * The hash a typed code is stored under, or `null` when it can't be a code. Case, spaces and
- * hyphens don't matter, and neither does `O` for `0` or `I` or `L` for `1`.
+ * hyphens don't matter, and neither does `O` for `0` or `I` or `L` for `1`. Any Unicode dash is a
+ * hyphen, because editors and mail programs turn hyphens into other dashes.
  */
 export async function hashCode(typed: string): Promise<string | null> {
   const characters = typed
-    .replace(/[\s-]/g, '')
+    .replace(/[\s\p{Dash_Punctuation}]/gu, '')
     .toUpperCase()
     .replaceAll('O', '0')
     .replace(/[IL]/g, '1');

@@ -7,6 +7,8 @@ import {
 
 const maximumBodyBytes = 64 * 1024;
 const base64UrlText = /^[\w-]+$/;
+/** 1 byte and 1,023 bytes, the bounds WebAuthn gives a credential id, in base64url. */
+const credentialIdLength = { shortest: 2, longest: 1364 };
 
 type Fields = Record<string, unknown>;
 
@@ -85,6 +87,8 @@ function readCredential(value: unknown): (Answered<Fields> & { response: Fields 
   if (!isObject(value) || !isObject(value['response'])) return null;
   const { id, rawId, type, response } = value;
   if (!isBase64Url(id) || rawId !== id || type !== 'public-key') return null;
+  if (id.length < credentialIdLength.shortest || id.length > credentialIdLength.longest)
+    return null;
   const clientData = response['clientDataJSON'];
   const challenge = isBase64Url(clientData) ? answeredChallenge(clientData) : null;
   return challenge === null ? null : { credential: value, challenge, response };
@@ -145,7 +149,9 @@ export function answerForm(
     const parsed = new URL(returnTo, origin);
     if (parsed.origin === origin && !parsed.pathname.startsWith('//')) target = parsed;
   }
+  // `returnTo` may be the address of an earlier refusal.
   if (error !== null) target.searchParams.set('error', error);
+  else if (target.searchParams.has('error')) target.searchParams.delete('error');
   return new Response(null, {
     status: 303,
     headers: headersWith(cookies, { location: `${target.pathname}${target.search}${target.hash}` }),

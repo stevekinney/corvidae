@@ -81,15 +81,28 @@ export async function runBatch(
     const results = await database.batch([...own, ...application]);
     return results.slice(0, own.length);
   }
-  const results = await database.batch([
-    statement('postgres', 'SET LOCAL enable_seqscan = off'),
-    ...own,
-    ...(application.length === 0
-      ? []
-      : [statement('postgres', 'SET LOCAL enable_seqscan TO DEFAULT'), ...application]),
-  ]);
+  const results = await database.batch(
+    application.length === 0
+      ? [statement('postgres', 'SET LOCAL enable_seqscan = off'), ...own]
+      : [
+          statement('postgres', fullReadsOff),
+          ...own,
+          statement('postgres', fullReadsAsBefore),
+          ...application,
+        ],
+  );
   return results.slice(1, own.length + 1);
 }
+
+/**
+ * Turns full reads off for a transaction and keeps the value the session had, in a setting of this
+ * package's that ends with the transaction. `CASE` makes Postgres keep the value first.
+ */
+const fullReadsOff = `SELECT set_config('enable_seqscan',
+  CASE WHEN set_config('credentials.enable_seqscan', current_setting('enable_seqscan'), true) IS NOT NULL
+    THEN 'off' END, true)`;
+const fullReadsAsBefore =
+  "SELECT set_config('enable_seqscan', current_setting('credentials.enable_seqscan'), true)";
 
 /**
  * Whether Postgres gave up on a batch because of others at the same moment. Nothing was kept and

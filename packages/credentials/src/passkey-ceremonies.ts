@@ -237,6 +237,8 @@ export async function verifyRegistration(
   }
   if (!verified.verified) return null;
   const { credential: made, aaguid, credentialBackedUp } = verified.registrationInfo;
+  // The library doesn't compare them. The request's id is checked for its length, this one isn't.
+  if (made.id !== credential.id) return null;
   return {
     credentialId: made.id,
     publicKey: base64Url(made.publicKey),

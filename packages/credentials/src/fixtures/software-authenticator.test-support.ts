@@ -114,13 +114,13 @@ export type SoftwarePasskey = Awaited<ReturnType<typeof createSoftwarePasskey>>;
 /** Makes a passkey. It answers a registration with `register` and a sign-in with `sign`. */
 export async function createSoftwarePasskey(
   algorithm: keyof typeof algorithms = 'ES256',
-  { synced = true }: { synced?: boolean } = {},
+  { synced = true, idBytes = 32 }: { synced?: boolean; idBytes?: number } = {},
 ) {
   const keys = await crypto.subtle.generateKey(algorithms[algorithm].generate, true, [
     'sign',
     'verify',
   ]);
-  const credentialId = crypto.getRandomValues(new Uint8Array(32));
+  const credentialId = crypto.getRandomValues(new Uint8Array(idBytes));
   const id = base64Url(credentialId);
   let userHandle = '';
 
@@ -163,7 +163,7 @@ export async function createSoftwarePasskey(
         ceremony,
         concatenate(
           fromBase64Url('AQIDBAUGBwgJCgsMDQ4PEA'),
-          [0, credentialId.length],
+          [credentialId.length >> 8, credentialId.length & 255],
           credentialId,
           await coseKey(algorithm, keys.publicKey),
         ),

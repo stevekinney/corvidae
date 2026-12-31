@@ -113,7 +113,7 @@ export async function createWorld(
   const sessions = createSessions({
     publicOrigin: ORIGIN,
     cookieName: 'app',
-    store: storageSessions(environment.storage),
+    store: storageSessions(storage),
     now,
   });
   const service = passkeys({

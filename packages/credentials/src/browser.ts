@@ -233,7 +233,7 @@ export const addPasskey = (actions: PasskeyActions): Promise<PasskeyResult> =>
 
 /**
  * Tells the browser that a passkey was removed, so that it stops offering it. `id` is the
- * `PasskeySummary` id. Does nothing in a browser that can't be told.
+ * `PasskeySummary` id. It never throws: the passkey is removed whether or not the browser listens.
  */
 export async function passkeyRemoved({
   relyingPartyId,
@@ -246,5 +246,9 @@ export async function passkeyRemoved({
 }): Promise<void> {
   const credentials = globalThis.PublicKeyCredential as unknown as
     { signalUnknownCredential?: (options: object) => Promise<void> } | undefined;
-  await credentials?.signalUnknownCredential?.({ rpId: relyingPartyId, credentialId: id });
+  try {
+    await credentials?.signalUnknownCredential?.({ rpId: relyingPartyId, credentialId: id });
+  } catch {
+    // The browser goes on offering the passkey, and signing in with it is refused.
+  }
 }

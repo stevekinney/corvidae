@@ -31,6 +31,7 @@ import {
   AUTHENTICATOR_ID,
   createSoftwarePasskey,
   type Ceremony,
+  type SoftwarePasskey,
 } from './software-authenticator.test-support.ts';
 import { failureOf, statement } from './sql.test-support.ts';
 
@@ -168,6 +169,49 @@ export function describePasskeyContract(
         .browser()
         .join(await createSoftwarePasskey(), await world.invite(), { selfAttested: true });
       expect(joined.status).toBe(200);
+    });
+
+    test('a credential id has 1 to 1,023 bytes, and is the one the authenticator signed', async () => {
+      const world = await start();
+      const joining = async (idBytes: number, change: Record<string, unknown> = {}) => {
+        const passkey = await createSoftwarePasskey('ES256', { idBytes });
+        const browser = world.browser();
+        const inviteCode = await world.invite();
+        const { options } = await browser.begin('/passkey/join/options', { inviteCode });
+        const credential = await passkey.register(
+          { challenge: options!.challenge, origin: ORIGIN, relyingPartyId: RELYING_PARTY },
+          options!.user.id,
+        );
+        const answer = await browser.post('/passkey/join/verify', {
+          inviteCode,
+          credential: { ...credential, ...change },
+        });
+        return { passkey, answer };
+      };
+      for (const size of [1, 1023]) {
+        const { passkey, answer } = await joining(size);
+        expect(answer.status).toBe(200);
+        expect(await partOf(world.browser().signIn(passkey), 'status')).toBe(200);
+      }
+      const refusals = [
+        await joining(0),
+        await joining(1024),
+        // One character is six bits, which is no byte.
+        await joining(32, { id: 'A', rawId: 'A' }),
+        // The request names an id of the right size, and what was signed says another.
+        await joining(0, { id: 'AAAA', rawId: 'AAAA' }),
+        await joining(6000, { id: 'AAAA', rawId: 'AAAA' }),
+        await joining(32, { id: 'AAAA', rawId: 'AAAA' }),
+      ];
+      expect(refusals.map(({ answer }) => answer.body['error'])).toEqual([
+        'refused',
+        'refused',
+        'refused',
+        'passkey-failed',
+        'passkey-failed',
+        'passkey-failed',
+      ]);
+      expect(await world.read('SELECT * FROM credentials_passkeys')).toHaveLength(2);
     });
 
     test('AC1: sign-in refuses a sign count lower than the stored one, or equal to it', async () => {
@@ -691,7 +735,7 @@ export function describePasskeyContract(
       world.clock.time += MINUTE - 1;
       // Not `invalid-code`: the person must keep the code.
       expect(await partOf(world.browser().recover(recoveryCode), 'location')).toBe(
-        '/home?error=refused',
+        '/home?error=wait',
       );
       world.clock.time += 1;
       const recovered = await world.browser().recover(recoveryCode);
@@ -699,7 +743,7 @@ export function describePasskeyContract(
       // The first use comes back late. Its cookie would be a second session from one code.
       stopped.resolve({ setCookie: '__Host-app=late' });
       const late = await stuck;
-      expect(late).toMatchObject({ location: '/home?error=refused', cookies: [] });
+      expect(late).toMatchObject({ location: '/home?error=wait', cookies: [] });
     });
 
     test('AC8: a failure while the code is claimed or marked leaves a code or a session', async () => {
@@ -744,7 +788,7 @@ export function describePasskeyContract(
       const proven = session();
       replace = () => world.service.makeRecoveryCode(proven);
       const answer = await world.browser().recover(recoveryCode);
-      expect(answer).toMatchObject({ location: '/home?error=refused', cookies: [] });
+      expect(answer).toMatchObject({ location: '/home?error=wait', cookies: [] });
     });
 
     const typed: [string, (code: string) => string][] = [
@@ -752,6 +796,8 @@ export function describePasskeyContract(
       ['with spaces', (code) => ` ${code.replaceAll('-', ' ')} `],
       ['without hyphens', (code) => code.replaceAll('-', '')],
       ['with hyphens', (code) => code],
+      ['with en dashes', (code) => code.replaceAll('-', '\u2013')],
+      ['with non-breaking hyphens', (code) => code.replaceAll('-', '\u2011')],
       ['with O for 0', (code) => code.replaceAll('0', 'O')],
       ['with I for 1', (code) => code.replaceAll('1', 'I')],
       ['with l for 1', (code) => code.replaceAll('1', 'l')],
@@ -861,12 +907,14 @@ export function describePasskeyContract(
       );
       const cookie = `${COOKIE.name}=${browser.jar.get(COOKIE.name)}`;
       const request = new Request(ORIGIN, { method: 'POST', headers: { cookie } });
-      const proven = session();
+      const [current] = await world.sessions.list(personId);
+      const proven = { ...session(), id: current!.id };
       expect(await world.service.addPasskey(proven, request, { id: 1 })).toEqual({
         error: 'refused',
       });
       const adding = world.service.addPasskey(proven, request, credential);
       // What the caller does to its objects afterwards changes nothing.
+      proven.id = 'another session';
       proven.personId = 'someone else';
       credential.response.attestationObject = '';
       expect(await adding).toEqual({ status: 'ok' });
@@ -1075,6 +1123,246 @@ export function describePasskeyContract(
     });
   });
 
+  describe(`passkeys on ${name}: deleting a person while they send a request`, () => {
+    type Browser = ReturnType<World['browser']>;
+    type Person = Awaited<ReturnType<typeof member>>;
+    /** A request, and everything that could let its sender in afterwards. */
+    type Attempt = {
+      send: () => Promise<unknown>;
+      /** `undefined` until the application knows the person. */
+      personId: () => string | undefined;
+      browsers: Browser[];
+      passkeys: SoftwarePasskey[];
+      codes: string[];
+    };
+
+    /** An application that deletes people the way the README says. */
+    const deleting = async () => {
+      const deleted = new Set<string>();
+      /** Everyone whose join was kept. Before that the application has nobody to delete. */
+      const joined: string[] = [];
+      let joining = '';
+      let usual: StartSession | undefined;
+      const world = await start({
+        onJoin: (personId) => {
+          joining = personId;
+          return [];
+        },
+        startSession: async (verified) =>
+          deleted.has(verified.personId) ? refusing(verified) : usual!(verified),
+      });
+      usual = startVerifiedSession(world.sessions);
+      world.faults.batched = (sql) => {
+        if (/UPDATE credentials_invites/.test(sql)) joined.push(joining);
+      };
+      /** The steps of a deletion, in their order. */
+      const steps = [
+        async (personId: string) => {
+          deleted.add(personId);
+          await world.sessions.endAll(personId);
+        },
+        (personId: string) => world.service.deleteAll(personId),
+        (personId: string) => world.sessions.endAll(personId),
+      ] as const;
+      /** Whether a browser's cookie still opens a session. */
+      const isIn = async (browser: Browser) => {
+        const cookie = `__Host-app=${browser.jar.get('__Host-app')}`;
+        return (await world.sessions.lookup(new Request(ORIGIN, { headers: { cookie } }))) !== null;
+      };
+      /** What is left of anyone's passkeys, codes and entries. */
+      const left = async () => [
+        ...(await world.read('SELECT person_id FROM credentials_passkeys')),
+        ...(await world.read('SELECT person_id FROM credentials_recovery_codes')),
+        ...(await world.storageRows('ways-in:')),
+      ];
+      return { world, joined, steps, isIn, left };
+    };
+    type Application = Awaited<ReturnType<typeof deleting>>;
+
+    const ofMember = (person: Person, browser: Browser): Omit<Attempt, 'send'> => ({
+      personId: () => person.personId,
+      browsers: [person.browser, browser],
+      passkeys: [person.passkey],
+      codes: [person.recoveryCode],
+    });
+    const attempts: [string, (application: Application) => Promise<Attempt>][] = [
+      [
+        'join',
+        async ({ world, joined }) => {
+          const before = joined.length;
+          const browser = world.browser();
+          const passkey = await createSoftwarePasskey();
+          const send = await browser.prepare.join(passkey, await world.invite());
+          const personId = () => joined[before];
+          return { send, personId, browsers: [browser], passkeys: [passkey], codes: [] };
+        },
+      ],
+      [
+        'sign in',
+        async ({ world }) => {
+          const person = await member(world);
+          const browser = world.browser();
+          const send = await browser.prepare.signIn(person.passkey);
+          return { ...ofMember(person, browser), send };
+        },
+      ],
+      [
+        'confirm',
+        async ({ world }) => {
+          const person = await member(world);
+          const send = await person.browser.prepare.signIn(person.passkey, {}, 'confirm');
+          return { ...ofMember(person, person.browser), send };
+        },
+      ],
+      [
+        'add a passkey',
+        async ({ world }) => {
+          const person = await member(world);
+          const added = await createSoftwarePasskey();
+          const send = await person.browser.prepare.add(added);
+          return {
+            ...ofMember(person, person.browser),
+            send,
+            passkeys: [person.passkey, added],
+          };
+        },
+      ],
+      [
+        'recover',
+        async ({ world }) => {
+          const person = await member(world);
+          const browser = world.browser();
+          return {
+            ...ofMember(person, browser),
+            send: () => browser.recover(person.recoveryCode),
+          };
+        },
+      ],
+      [
+        'make a recovery code',
+        async ({ world }) => {
+          const person = await member(world);
+          const attempt = ofMember(person, person.browser);
+          const send = async () => {
+            const made = await world.service.makeRecoveryCode(person.session());
+            if ('recoveryCode' in made) attempt.codes.push(made.recoveryCode);
+          };
+          return { ...attempt, send };
+        },
+      ],
+    ];
+
+    /**
+     * Sends a request and runs step `n` of the deletion when the request makes its call number
+     * `places[n]` to the database, or its write number to the storage. A step whose place never
+     * comes runs after the answer. Returns how many places there were.
+     */
+    const sendDuring = async (
+      { world, steps }: Application,
+      { send, personId }: Attempt,
+      places: readonly number[],
+    ): Promise<number> => {
+      let place = 0;
+      let done = 0;
+      const until = async (last: number) => {
+        while (done < steps.length && places[done]! <= last) {
+          done += 1;
+          await steps[done - 1]!(personId()!);
+        }
+      };
+      let isDeleting = false;
+      const hold = async () => {
+        // The deletion's own calls pass, and so do those from before the person existed.
+        if (isDeleting || personId() === undefined) return;
+        isDeleting = true;
+        await until(place);
+        isDeleting = false;
+        place += 1;
+      };
+      world.faults.batch = hold;
+      world.faults.write = hold;
+      await send();
+      world.faults.batch = undefined;
+      world.faults.write = undefined;
+      await until(Infinity);
+      return place;
+    };
+
+    for (const [request, prepare] of attempts)
+      test(`nobody stays in who is deleted while they ${request}`, async () => {
+        const application = await deleting();
+        const { world, isIn, left } = application;
+        const stayed: string[] = [];
+        const run = async (places: readonly number[]) => {
+          const attempt = await prepare(application);
+          const count = await sendDuring(application, attempt, places);
+          const note = (what: string) => stayed.push(`${what}, with the steps at ${places.join()}`);
+          for (const browser of attempt.browsers) if (await isIn(browser)) note('a cookie works');
+          for (const passkey of attempt.passkeys)
+            if (sessionCookie(await world.browser().signIn(passkey))) note('a passkey signs in');
+          for (const code of attempt.codes)
+            if (sessionCookie(await world.browser().recover(code))) note('a code signs in');
+          return count;
+        };
+        // The first run deletes after the answer, and counts the places.
+        const count = await run([Infinity, Infinity, Infinity]);
+        expect(count).toBeGreaterThan(0);
+        for (let first = 0; first <= count; first += 1)
+          for (let second = first; second <= count; second += 1)
+            for (let third = second; third <= count; third += 1) await run([first, second, third]);
+        expect(stayed).toEqual([]);
+        // A new code can outlive the deletion as a row, but it was just shown to let nobody in.
+        if (request !== 'make a recovery code') expect(await left()).toEqual([]);
+      });
+
+    test('a passkey added by a session that slipped into a deletion lets nobody in', async () => {
+      const { world, steps, isIn, left } = await deleting();
+      const { passkey, personId } = await member(world);
+      const [recordAndEnd, deleteAll, endAgain] = steps;
+      const browser = world.browser();
+      const signIn = await browser.prepare.signIn(passkey);
+      // `startSession` has let the person through, and their session is not written yet.
+      world.faults.write = async (key) => {
+        if (!key.startsWith('sessions:')) return;
+        world.faults.write = undefined;
+        await recordAndEnd(personId);
+      };
+      expect(await partOf(signIn(), 'status')).toBe(200);
+      const added = await createSoftwarePasskey();
+      const add = await browser.prepare.add(added);
+      await deleteAll(personId);
+      expect(await partOf(add(), 'status')).toBe(200);
+      await endAgain(personId);
+      expect(await isIn(browser)).toBe(false);
+      // The passkey is still there. Only the application's refusal keeps the person out.
+      expect(await partOf(world.browser().signIn(added), 'body')).toEqual({ error: 'refused' });
+      expect(await left()).toHaveLength(2);
+      await deleteAll(personId);
+      expect(await left()).toEqual([]);
+    });
+
+    test('a passkey deleted and added again is not the one that signed in before', async () => {
+      const { world, steps } = await deleting();
+      const { browser, passkey, personId } = await member(world);
+      const [recordAndEnd, deleteAll, endAgain] = steps;
+      const add = await browser.prepare.add(passkey);
+      const signIn = await world.browser().prepare.signIn(passkey);
+      world.faults.write = async (key) => {
+        if (!key.startsWith('sessions:')) return;
+        world.faults.write = undefined;
+        await recordAndEnd(personId);
+        await deleteAll(personId);
+        world.clock.time += MINUTE;
+        // Another session that slipped in, as in the case above.
+        const { setCookie } = await world.sessions.start(personId, 'passkey');
+        browser.jar.set('__Host-app', /=([^;]*)/.exec(setCookie)![1]!);
+        expect(await partOf(add(), 'status')).toBe(200);
+        await endAgain(personId);
+      };
+      expect(await signIn()).toMatchObject({ body: { error: 'passkey-failed' }, cookies: [] });
+    });
+  });
+
   describe(`passkeys on ${name}: routes`, () => {
     const passkeyRoutes = new Set<PasskeyRoute>([
       '/passkey/verify',
@@ -1152,7 +1440,7 @@ export function describePasskeyContract(
 
     test('AC17: the two forms answer 303 to returnTo, with a refusal in its query', async () => {
       const world = await start();
-      const { browser, passkey, recoveryCode } = await member(world);
+      const { browser, passkey, recoveryCode, session } = await member(world);
       const back = '/settings?tab=security#passkeys';
       expect(await browser.remove(passkey.id, back)).toMatchObject({
         status: 303,
@@ -1162,7 +1450,14 @@ export function describePasskeyContract(
         status: 303,
         location: '/settings?tab=security&error=invalid-code#passkeys',
       });
-      expect(await partOf(browser.recover(recoveryCode, back), 'location')).toBe(back);
+      // The form of a page that shows a refusal comes back without it.
+      expect(
+        await partOf(browser.recover(recoveryCode, '/in?a=b%20c&error=wait'), 'location'),
+      ).toBe('/in?a=b+c');
+      const code = await world.service.makeRecoveryCode(session());
+      expect(code).toHaveProperty('recoveryCode');
+      const { recoveryCode: next } = code as { recoveryCode: string };
+      expect(await partOf(browser.recover(next, '/in?a=b%20c'), 'location')).toBe('/in?a=b%20c');
       for (const route of ['/passkeys/remove', '/recovery'] as const) {
         expect(await partOf(browser.form(route, { returnTo: '/here' }), 'location')).toBe(
           '/here?error=refused',
@@ -1306,7 +1601,15 @@ export function describePasskeyContract(
       expect(await partOf(browser.remove(passkey.id), 'location')).toBe(
         '/security?error=last-way-in',
       );
+      // A second use of the code while the first one holds it.
+      let second: string | null = null;
+      world.faults.batch = async (sql) => {
+        if (!SPEND.test(sql)) return;
+        world.faults.batch = undefined;
+        second = await partOf(world.browser().recover(recoveryCode), 'location');
+      };
       expect(await partOf(world.browser().recover(recoveryCode), 'location')).toBe('/home');
+      expect(second as string | null).toBe('/home?error=wait');
       expect(await partOf(world.browser().recover(recoveryCode), 'location')).toBe(
         '/home?error=invalid-code',
       );
@@ -1320,31 +1623,32 @@ export function describePasskeyContract(
       };
       gaveUp(CLAIM);
       expect(await partOf(world.browser().recover(recoveryCode), 'location')).toBe(
-        '/home?error=refused',
+        '/home?error=wait',
       );
       expect(await partOf(world.browser().recover(recoveryCode), 'location')).toBe('/home');
       const code = await world.invite();
       const joining = await createSoftwarePasskey();
+      const again = { error: 'passkey-failed' } as const;
       gaveUp(JOIN);
-      expect(await partOf(world.browser().join(joining, code), 'body')).toEqual({
-        error: 'refused',
-      });
+      expect(await partOf(world.browser().join(joining, code), 'body')).toEqual(again);
       expect(await partOf(world.browser().join(joining, code), 'status')).toBe(200);
       const added = await createSoftwarePasskey();
       gaveUp(JOIN);
-      expect(await partOf(browser.add(added), 'body')).toEqual({ error: 'refused' });
+      expect(await partOf(browser.add(added), 'body')).toEqual(again);
       expect(await partOf(browser.add(added), 'status')).toBe(200);
       gaveUp(/SET sign_count/);
-      expect(await partOf(world.browser().signIn(passkey), 'body')).toEqual({ error: 'refused' });
+      expect(await partOf(world.browser().signIn(passkey), 'body')).toEqual(again);
       gaveUp(/DELETE FROM credentials_passkeys/);
-      expect(await world.service.removePasskey(session(), added.id)).toEqual({
-        error: 'refused',
-      });
+      expect(await partOf(browser.remove(added.id), 'location')).toBe(
+        '/security?error=passkey-failed',
+      );
+      gaveUp(/DELETE FROM credentials_passkeys/);
+      expect(await world.service.removePasskey(session(), added.id)).toEqual(again);
       expect(await world.service.removePasskey(session(), added.id)).toEqual({
         status: 'ok',
       });
       gaveUp(/INSERT INTO credentials_recovery_codes/);
-      expect(await world.service.makeRecoveryCode(session())).toEqual({ error: 'refused' });
+      expect(await world.service.makeRecoveryCode(session())).toEqual({ error: 'wait' });
     });
 
     test('an answer is never cached', async () => {

@@ -279,3 +279,17 @@ test('AC14: passkeyRemoved tells a browser that can be told, and no other', asyn
   await passkeyRemoved(removed);
   expect(told).toHaveLength(1);
 });
+
+test('AC14: passkeyRemoved never throws, whatever the browser does', async () => {
+  const removed = { relyingPartyId: 'app.example', id: 'AQID' };
+  const refusals = [
+    async () => Promise.reject(new DOMException('no', 'SecurityError')),
+    () => {
+      throw new TypeError('no');
+    },
+  ];
+  for (const signalUnknownCredential of refusals) {
+    define('PublicKeyCredential', { signalUnknownCredential });
+    expect(await passkeyRemoved(removed)).toBeUndefined();
+  }
+});

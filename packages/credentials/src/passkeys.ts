@@ -183,6 +183,9 @@ export type PasskeyRoute =
 /** The part of a session that a sensitive change needs: whose it is, and when they proved it. */
 export type ProvenSession = Pick<Session, 'personId' | 'proofs'>;
 
+/** A session as `sessions.lookup` returns it, with the id that says whether it has ended since. */
+export type LiveSession = ProvenSession & Pick<Session, 'id'>;
+
 /** The passkey service. */
 export interface Passkeys {
   /**
@@ -195,21 +198,19 @@ export interface Passkeys {
   /**
    * Adds a passkey to the session's person, who must have signed in recently. `credential` is the
    * browser's JSON for options that `/passkey/add/options` gave, and `request` carries that
-   * route's cookie.
+   * route's cookie. When the session ends meanwhile, the passkey is taken out again.
    */
-  addPasskey(
-    session: ProvenSession,
-    request: Request,
-    credential: unknown,
-  ): Promise<PasskeyOutcome>;
+  addPasskey(session: LiveSession, request: Request, credential: unknown): Promise<PasskeyOutcome>;
   /**
    * Removes a passkey of the session's person, who must have signed in recently. Refused with
    * `last-way-in` when nothing else in the record of ways in would let them in.
    */
   removePasskey(session: ProvenSession, id: string): Promise<PasskeyOutcome>;
   /**
-   * Deletes every row of a person's, then their passkeys from the record of ways in. It ends no
-   * session: end those first, or a person who is adding a passkey can still finish.
+   * Deletes every row of a person's, then their passkeys from the record of ways in. It is one step
+   * of deleting a person, and lets nobody back in only in this order: record that the person is
+   * deleted, so that `startSession` refuses them, then `sessions.endAll`, `deleteAll` and
+   * `sessions.endAll` again. After an error it can be called again.
    */
   deleteAll(personId: string): Promise<void>;
   /**
@@ -255,16 +256,39 @@ const nameOf = (
   { authenticatorId, synced }: Pick<PasskeyRow, 'authenticatorId' | 'synced'>,
 ) => service.passkeyName({ authenticatorId, synced });
 
-/** Turns a batch that Postgres gave up on into an answer that says to try again. */
+/**
+ * Turns a batch that Postgres gave up on into `answer`, which asks the person to try again:
+ * `passkey-failed` where they used or changed a passkey, and `wait` for a recovery code.
+ */
 async function unlessConflict<Answer>(
+  answer: 'passkey-failed' | 'wait',
   run: () => Promise<Answer>,
-): Promise<Answer | { error: 'refused' }> {
+): Promise<Answer | { error: SignInError }> {
   try {
     return await run();
   } catch (error) {
-    if (isConflict(error)) return { error: 'refused' };
+    if (isConflict(error)) return { error: answer };
     throw error;
   }
+}
+
+/**
+ * Starts or proves a session for someone who used a passkey. The passkey is read again once the
+ * session is stored, and without it the cookie is kept back. A deletion takes the passkeys first
+ * and ends the sessions last, so it either ends this session or is seen here. The time tells the
+ * passkey from one with the same id that was added after the deletion.
+ */
+async function startPasskeySession(
+  service: Service,
+  request: Request,
+  purpose: VerifiedPerson['purpose'],
+  { personId, credentialId, createdAt }: PasskeyRow,
+): Promise<PasskeyOutcome<{ setCookie: string }>> {
+  const started = await service.startSession({ personId, method: 'passkey', purpose, request });
+  if ('refused' in started) return { error: started.refused };
+  const stored = await readPasskey(service.database, credentialId);
+  if (stored?.createdAt !== createdAt) return { error: 'passkey-failed' };
+  return { ...done, setCookie: started.setCookie };
 }
 
 /**
@@ -295,7 +319,7 @@ async function verifyPasskey(
   request: Request,
   answered: NonNullable<ReturnType<typeof readAuthentication>>,
   purpose: VerifiedPerson['purpose'],
-): Promise<PasskeyOutcome<{ personId: string }>> {
+): Promise<PasskeyOutcome<{ passkey: PasskeyRow }>> {
   const { credential, challenge } = answered;
   const begun = await takeChallenge(service, request, challenge, purpose);
   if (!begun) return { error: 'expired' };
@@ -314,7 +338,7 @@ async function verifyPasskey(
   if (!recorded) return failed;
   // A join or an addition stopped before it wrote the entry.
   if (entry === 'missing' && !(await recordPasskey(service, personId, passkey))) return failed;
-  return { ...done, personId };
+  return { ...done, passkey };
 }
 
 // Joining
@@ -408,13 +432,8 @@ async function answerJoin(
     console.error('A new passkey is not in the record of ways in until its next sign-in', error);
   }
   try {
-    const started = await service.startSession({
-      personId,
-      method: 'passkey',
-      purpose: 'sign-in',
-      request,
-    });
-    if ('refused' in started) return answerJson(notSignedIn);
+    const started = await startPasskeySession(service, request, 'sign-in', passkey);
+    if ('error' in started) return answerJson(notSignedIn);
     return answerJson({ ...done, recoveryCode }, [started.setCookie]);
   } catch (error) {
     console.error('A person joined, but no session could be started', error);
@@ -426,12 +445,12 @@ async function answerJoin(
 
 async function addPasskey(
   service: Service,
-  session: ProvenSession,
+  session: LiveSession,
   request: Request,
   answered: { credential: RegistrationCredential; challenge: string },
 ): Promise<PasskeyOutcome> {
   if (!isRecent(service, session)) return { error: 'recent-sign-in-required' };
-  const { personId } = session;
+  const { personId, id: sessionId } = session;
   const { credential, challenge } = answered;
   const begun = await takeChallenge(service, request, challenge, 'add');
   if (!begun?.userHandle || begun.personId !== personId) return { error: 'expired' };
@@ -457,7 +476,14 @@ async function addPasskey(
     if (!stored) throw error;
     if (stored.personId !== personId || stored.publicKey !== passkey.publicKey) return failed;
   }
-  return (await recordPasskey(service, personId, passkey)) ? done : failed;
+  if (!(await recordPasskey(service, personId, passkey))) return failed;
+  // The session may have ended since it was read, because the person was deleted or signed out
+  // elsewhere. Then the passkey goes too, or it would let the session's holder back in.
+  const live = await service.sessions.list(personId);
+  if (live.some(({ id }) => id === sessionId)) return done;
+  await deletePasskey(database, personId, passkey.credentialId);
+  await erasePasskeyEntries(storage, personId, passkey.credentialId);
+  return { error: 'recent-sign-in-required' };
 }
 
 async function removePasskey(
@@ -512,7 +538,7 @@ async function useRecoveryCode(
   const claim = await claimRecoveryCode(database, hash, service.now());
   if (claim === 'unknown') return { error: 'invalid-code' };
   // The code is good and may work again in a minute, so it must not read as a wrong one.
-  if (claim === 'held') return { error: 'refused' };
+  if (claim === 'held') return { error: 'wait' };
   // A release that fails is no loss: the hold ends by itself.
   const release = () => releaseRecoveryCode(database, claim).catch(() => undefined);
   let started: Awaited<ReturnType<StartSession>>;
@@ -532,13 +558,14 @@ async function useRecoveryCode(
     return { error: started.refused };
   }
   const { setCookie } = started;
-  return (await spend(service, claim)) ? { ...done, setCookie } : { error: 'refused' };
+  return (await spend(service, claim)) ? { ...done, setCookie } : { error: 'wait' };
 }
 
 /**
  * Marks the held code used. `false` when the hold was lost meanwhile, and then the session's cookie
- * must not be sent, since the code may have started another. When the database fails twice nobody
- * can say, and the person keeps the session: with neither, they would be locked out.
+ * must not be sent, since the code may have started another, or the person was deleted. When the
+ * database fails twice nobody can say, and the person keeps the session: with neither, they would
+ * be locked out.
  */
 async function spend(service: Service, claim: RecoveryClaim): Promise<boolean> {
   const run = () => spendRecoveryCode(service.database, claim, service.now());
@@ -569,16 +596,17 @@ function jsonRoute(
     if (!isSameOriginWrite(request, service.origin)) return forbidden();
     const fields = await readJson(request);
     if (!fields) return answerJson({ error: 'refused' });
-    const answer = await unlessConflict(() => handle(request, fields));
+    const answer = await unlessConflict('passkey-failed', () => handle(request, fields));
     if (answer instanceof Response) return answer;
     return 'error' in answer ? answerJson(answer) : answerJson(answer.body, answer.cookies);
   };
 }
 
-/** A form route: it always goes back to `returnTo`. */
+/** A form route: it always goes back to `returnTo`. `conflict` is its answer to a lost batch. */
 function formRoute(
   service: Service,
   field: string,
+  conflict: 'passkey-failed' | 'wait',
   handle: (
     request: Request,
     value: string,
@@ -588,7 +616,7 @@ function formRoute(
     if (!isSameOriginWrite(request, service.origin)) return forbidden();
     const { value, returnTo } = await readForm(request, field);
     if (value === null) return answerForm(service.origin, returnTo, 'refused');
-    const answer = await unlessConflict(() => handle(request, value));
+    const answer = await unlessConflict(conflict, () => handle(request, value));
     if ('error' in answer) return answerForm(service.origin, returnTo, answer.error);
     const { outcome, cookies } = answer;
     return answerForm(service.origin, returnTo, 'error' in outcome ? outcome.error : null, cookies);
@@ -621,9 +649,8 @@ function createHandlers(service: Service): Passkeys['handlers'] {
       if (!purpose || !answered) return refuse('refused');
       const verified = await verifyPasskey(service, request, answered, purpose);
       if ('error' in verified) return refuse(verified.error);
-      const { personId } = verified;
-      const started = await service.startSession({ personId, method: 'passkey', purpose, request });
-      if ('refused' in started) return refuse(started.refused);
+      const started = await startPasskeySession(service, request, purpose, verified.passkey);
+      if ('error' in started) return refuse(started.error);
       return { body: done, cookies: [started.setCookie] };
     }),
 
@@ -672,14 +699,14 @@ function createHandlers(service: Service): Passkeys['handlers'] {
       return { body, cookies: [found.setCookie] };
     }),
 
-    '/passkeys/remove': formRoute(service, 'id', async (request, id) => {
+    '/passkeys/remove': formRoute(service, 'id', 'passkey-failed', async (request, id) => {
       const found = await sessions.lookup(request);
       if (!found) return { outcome: { error: 'recent-sign-in-required' }, cookies: [] };
       const outcome = await removePasskey(service, found.session, id);
       return { outcome, cookies: [found.setCookie] };
     }),
 
-    '/recovery': formRoute(service, 'code', async (request, code) => {
+    '/recovery': formRoute(service, 'code', 'wait', async (request, code) => {
       const outcome = await useRecoveryCode(service, request, code);
       return { outcome, cookies: 'error' in outcome ? [] : [outcome.setCookie] };
     }),
@@ -739,12 +766,12 @@ export function passkeys(options: PasskeysOptions): Passkeys {
     async addPasskey(session, request, credential) {
       const answered = readRegistration(structuredClone(credential));
       if (!answered) return { error: 'refused' };
-      const copy = copySession(session);
-      return unlessConflict(() => addPasskey(service, copy, request, answered));
+      const copy = { ...copySession(session), id: session.id };
+      return unlessConflict('passkey-failed', () => addPasskey(service, copy, request, answered));
     },
     async removePasskey(session, id) {
       const copy = copySession(session);
-      return unlessConflict(() => removePasskey(service, copy, id));
+      return unlessConflict('passkey-failed', () => removePasskey(service, copy, id));
     },
     async deleteAll(personId) {
       requirePersonId(personId);
@@ -753,7 +780,7 @@ export function passkeys(options: PasskeysOptions): Passkeys {
     },
     async makeRecoveryCode(session) {
       const copy = copySession(session);
-      return unlessConflict(() => makeRecoveryCode(service, copy));
+      return unlessConflict('wait', () => makeRecoveryCode(service, copy));
     },
     async recoveryCodeStatus(personId) {
       const code = await readRecoveryCode(database, personId);

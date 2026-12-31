@@ -156,19 +156,28 @@ describe('passkeys on Postgres: transactions that overlap', () => {
     expect(codes).toEqual([]);
   });
 
-  test("the application's statements in a join get the planner's own settings back", async () => {
-    const environment = await emptied({ database: postgresDatabase(shared.pool), storage });
-    // Fails with the setting's value as its message.
-    const world = await createWorld(async () => environment, {
-      onJoin: () => [
-        {
-          sql: "SELECT ('enable_seqscan is ' || current_setting('enable_seqscan'))::integer",
-          parameters: [],
-        },
-      ],
-    });
-    const code = await world.invite();
-    const failure = await failureOf(world.browser().join(await createSoftwarePasskey(), code));
-    expect((failure as Error).message).toContain('enable_seqscan is on');
-  });
+  test.each(['on', 'off'])(
+    'a join gives enable_seqscan back as the session had it: %s',
+    async (setting) => {
+      // One connection, whose session chose the value itself.
+      await using pool = trackPostgresPool(new Pool({ connectionString: url.href, max: 1 }));
+      await pool.pool.query(`SET enable_seqscan = ${setting}`);
+      const environment = await emptied({ database: postgresDatabase(pool.pool), storage });
+      // Fails with the setting's value as its message.
+      const world = await createWorld(async () => environment, {
+        onJoin: () => [
+          {
+            sql: "SELECT ('enable_seqscan is ' || current_setting('enable_seqscan'))::integer",
+            parameters: [],
+          },
+        ],
+      });
+      const code = await world.invite();
+      const failure = await failureOf(world.browser().join(await createSoftwarePasskey(), code));
+      expect((failure as Error).message).toContain(`enable_seqscan is ${setting}`);
+      // Nothing of it outlasts the transaction.
+      const after = await pool.pool.query('SHOW enable_seqscan');
+      expect(after.rows).toEqual([{ enable_seqscan: setting }]);
+    },
+  );
 });
