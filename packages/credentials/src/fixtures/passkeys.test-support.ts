@@ -1052,6 +1052,140 @@ export function describePasskeyContract(
       expect(await world.service.listPasskeys(personId)).toHaveLength(1);
     });
 
+    /** Someone with one passkey, about to add a second in a browser whose session then ends. */
+    const addingWhileEnded = async () => {
+      const world = await start();
+      const { browser, passkey, personId } = await member(world);
+      const [session] = await world.sessions.list(personId);
+      const other = world.browser();
+      expect(await partOf(other.signIn(passkey), 'status')).toBe(200);
+      const added = await createSoftwarePasskey();
+      const send = await browser.prepare.add(added);
+      const add = async () => {
+        world.faults.batched = async (sql) => {
+          if (!JOIN.test(sql)) return;
+          world.faults.batched = undefined;
+          await world.sessions.end(personId, session!.id);
+        };
+        const { status, body } = await send();
+        return { status, body };
+      };
+      /** Which of the two passkeys sign in. */
+      const signIn = async () => [
+        (await partOf(world.browser().signIn(passkey), 'status')) === 200,
+        (await partOf(world.browser().signIn(added), 'status')) === 200,
+      ];
+      /** Takes the first passkey away in the browser that is still signed in. */
+      const removeFirst = () => partOf(other.remove(passkey.id), 'location');
+      return { world, personId, passkey, added, add, removeFirst, signIn };
+    };
+    const undone = { status: 400, body: { error: 'recent-sign-in-required' } };
+    const LAST = '/security?error=last-way-in';
+    const DELETE = /DELETE FROM credentials_passkeys/;
+
+    test('AC12: an addition stays when the old passkey was removed because it counted', async () => {
+      const { world, personId, add, removeFirst, signIn } = await addingWhileEnded();
+      let removal: string | null = null;
+      let entries = 0;
+      // The first write is the entry of the new passkey, and the second its undoing.
+      world.faults.write = async (key) => {
+        if (!key.startsWith('ways-in:')) return;
+        entries += 1;
+        if (entries !== 2) return;
+        world.faults.write = undefined;
+        removal = await removeFirst();
+      };
+      expect(await add()).toEqual({ status: 200, body: { status: 'ok' } });
+      expect(removal as string | null).toBe('/security');
+      expect(await signIn()).toEqual([false, true]);
+      expect(await world.service.listPasskeys(personId)).toHaveLength(1);
+    });
+
+    test('AC12: the old passkey stays once the addition is being undone', async () => {
+      const { world, personId, add, removeFirst, signIn } = await addingWhileEnded();
+      let removal: string | null = null;
+      world.faults.batch = async (sql) => {
+        if (!DELETE.test(sql)) return;
+        world.faults.batch = undefined;
+        removal = await removeFirst();
+      };
+      expect(await add()).toEqual(undone);
+      expect(removal as string | null).toBe(LAST);
+      expect(await removeFirst()).toBe(LAST);
+      expect(await signIn()).toEqual([true, false]);
+      expect(await world.service.listPasskeys(personId)).toHaveLength(1);
+    });
+
+    test('AC12: a sign-in with a passkey whose addition is undone brings back no entry to count', async () => {
+      const { world, added, add, removeFirst, signIn } = await addingWhileEnded();
+      const early = await world.browser().prepare.signIn(added);
+      const gate = () => Promise.withResolvers<void>();
+      const [signInReads, signInWrites, removalReads, removalWrites] = [
+        gate(),
+        gate(),
+        gate(),
+        gate(),
+      ];
+      let signingIn: Promise<Awaited<ReturnType<typeof early>>> | undefined;
+      let removing: Promise<string | null> | undefined;
+      let writes = 0;
+      world.faults.write = async (key) => {
+        if (!key.startsWith('ways-in:')) return;
+        writes += 1;
+        if (writes === 1) {
+          // The addition writes the entry. The sign-in reads the record before that.
+          signingIn = early();
+          await signInReads.promise;
+        } else if (writes === 2) {
+          signInReads.resolve();
+          await signInWrites.promise;
+        }
+      };
+      world.faults.batch = async (sql) => {
+        if (!DELETE.test(sql)) return;
+        // The addition is undone. The removal has read both passkeys and not the record yet.
+        world.faults.batch = undefined;
+        world.faults.batched = async () => {
+          world.faults.batched = undefined;
+          removalReads.resolve();
+          await removalWrites.promise;
+        };
+        removing = removeFirst();
+        await removalReads.promise;
+      };
+      expect(await add()).toEqual(undone);
+      // The sign-in now writes its entry, if it may. The removal goes on before it looks again.
+      const goOn = async () => {
+        world.faults.batch = undefined;
+        removalWrites.resolve();
+        await removing;
+      };
+      world.faults.batch = goOn;
+      signInWrites.resolve();
+      expect(await partOf(signingIn!, 'body')).toEqual({ error: 'passkey-failed' });
+      await goOn();
+      expect(await removing!).toBe(LAST);
+      expect(await signIn()).toEqual([true, false]);
+    });
+
+    test('AC12: a passkey that signed in before its addition was undone does not lock out', async () => {
+      const { world, added, add, removeFirst, signIn } = await addingWhileEnded();
+      const early = await world.browser().prepare.signIn(added);
+      let status = 0;
+      let entries = 0;
+      world.faults.write = async (key) => {
+        if (!key.startsWith('ways-in:')) return;
+        entries += 1;
+        if (entries !== 2) return;
+        world.faults.write = undefined;
+        status = await partOf(early(), 'status');
+      };
+      expect(await add()).toEqual(undone);
+      expect(status).toBe(200);
+      expect(await removeFirst()).toBe(LAST);
+      expect(await signIn()).toEqual([true, false]);
+    });
+
     test('AC12: an entry whose passkey is gone is no way in', async () => {
       const world = await start();
       const { browser, passkey, personId } = await member(world);
@@ -1163,6 +1297,7 @@ export function describePasskeyContract(
         },
         (personId: string) => world.service.deleteAll(personId),
         (personId: string) => world.sessions.endAll(personId),
+        (personId: string) => world.service.deleteAll(personId),
       ] as const;
       /** Whether a browser's cookie still opens a session. */
       const isIn = async (browser: Browser) => {
@@ -1218,6 +1353,10 @@ export function describePasskeyContract(
         'add a passkey',
         async ({ world }) => {
           const person = await member(world);
+          // A way in that was removed long ago says nothing about the addition.
+          const email = { kind: 'email', id: 'a@b.example', label: 'a' } as const;
+          await addWayIn(world.storage, person.personId, email);
+          await removeWayIn(world.storage, person.personId, email);
           const added = await createSoftwarePasskey();
           const send = await person.browser.prepare.add(added);
           return {
@@ -1305,11 +1444,13 @@ export function describePasskeyContract(
           return count;
         };
         // The first run deletes after the answer, and counts the places.
-        const count = await run([Infinity, Infinity, Infinity]);
+        const count = await run([Infinity, Infinity, Infinity, Infinity]);
         expect(count).toBeGreaterThan(0);
         for (let first = 0; first <= count; first += 1)
           for (let second = first; second <= count; second += 1)
-            for (let third = second; third <= count; third += 1) await run([first, second, third]);
+            for (let third = second; third <= count; third += 1)
+              // The last step directly after the third, or after the answer.
+              for (const last of new Set([third, count])) await run([first, second, third, last]);
         expect(stayed).toEqual([]);
         // A new code can outlive the deletion as a row, but it was just shown to let nobody in.
         if (request !== 'make a recovery code') expect(await left()).toEqual([]);
@@ -1318,7 +1459,7 @@ export function describePasskeyContract(
     test('a passkey added by a session that slipped into a deletion lets nobody in', async () => {
       const { world, steps, isIn, left } = await deleting();
       const { passkey, personId } = await member(world);
-      const [recordAndEnd, deleteAll, endAgain] = steps;
+      const [recordAndEnd, deleteAll, endAgain, deleteAgain] = steps;
       const browser = world.browser();
       const signIn = await browser.prepare.signIn(passkey);
       // `startSession` has let the person through, and their session is not written yet.
@@ -1337,7 +1478,7 @@ export function describePasskeyContract(
       // The passkey is still there. Only the application's refusal keeps the person out.
       expect(await partOf(world.browser().signIn(added), 'body')).toEqual({ error: 'refused' });
       expect(await left()).toHaveLength(2);
-      await deleteAll(personId);
+      await deleteAgain(personId);
       expect(await left()).toEqual([]);
     });
 

@@ -412,13 +412,14 @@ export async function deleteMember(binding: D1Database, personId: string): Promi
   await sessions.endAll(personId);
   await service.deleteAll(personId);
   await sessions.endAll(personId);
+  await service.deleteAll(personId);
 }
 ```
 
-On Postgres the adapters, the dialect and the application's own SQL differ. The routes, `startSession` and the deletion stay as above.
+On Postgres the adapters, the dialect and the application's own SQL differ. The routes and `deleteMember` stay as above, with `$1` and `$2` for the parameters.
 
 ```ts
-import { migrations, passkeys } from '@lostgradient/credentials/passkeys';
+import { migrations, passkeys, startVerifiedSession } from '@lostgradient/credentials/passkeys';
 import { createSessions, storageSessions } from '@lostgradient/credentials/sessions';
 import { migrate } from '@lostgradient/credentials/sql';
 import { postgresDatabase } from '@lostgradient/credentials/sql/postgres';
@@ -440,25 +441,35 @@ await migrate(database, [
   },
 ]);
 
+const sessions = createSessions({
+  publicOrigin: origin,
+  cookieName: 'my_app',
+  store: storageSessions(storage),
+});
+const startSession = startVerifiedSession(sessions);
 const service = passkeys({
   database,
   storage,
-  sessions: createSessions({
-    publicOrigin: origin,
-    cookieName: 'my_app',
-    store: storageSessions(storage),
-  }),
+  sessions,
   origin,
   relyingParty: { id: 'app.example', name: 'My app' },
   passkeyName: ({ synced }) => (synced ? 'Synced passkey' : 'Security key'),
   onJoin: (personId) => [{ sql: 'INSERT INTO members (id) VALUES ($1)', parameters: [personId] }],
+  // Only a member who isn't deleted gets a session.
+  async startSession(verified) {
+    const [found] = await database.batch([
+      { sql: 'SELECT deleted_at FROM members WHERE id = $1', parameters: [verified.personId] },
+    ]);
+    if (found?.rows[0]?.['deleted_at'] !== null) return { refused: 'refused' };
+    return startSession(verified);
+  },
 });
 
 const { id, code } = await service.createInvite({ expiresAt: Date.now() + 7 * 86_400_000 });
 console.log(`Send ${code}. To take it back: revokeInvite('${id}')`);
 ```
 
-A passkey belongs to one domain. One made for a `relyingParty.id` never works for another, so choose the domain before anyone joins. The `id` is the origin's host or a parent domain of it. With a parent domain, a script on any of its subdomains can ask for the same passkeys; the service accepts only answers from `origin`, but use a parent only when you control every subdomain. The browser labels a passkey with `relyingParty.name` alone, so two accounts of one site look alike on one device.
+A passkey belongs to one domain. One made for a `relyingParty.id` never works for another, so choose the domain before anyone joins. The `id` is the origin's host or a parent domain of it. A page on any subdomain of the `id` can ask for the same passkeys, also when the `id` is the origin's own host. The service accepts only answers from `origin`, but give no subdomain to anyone you don't trust, and use a parent domain only when you control everything below it. The browser labels a passkey with `relyingParty.name` alone, so two accounts of one site look alike on one device.
 
 ### What the application does itself
 
@@ -488,7 +499,7 @@ A JSON route answers 200 with `status: 'ok'`, or 400 with `error`. A form route 
 - `invalid-code`: the invite or recovery code is unknown, used or revoked.
 - `expired`: the invite expired, or the attempt took over five minutes, was already used, or began in another browser.
 - `passkey-failed`: the passkey didn't verify, or was removed. On Postgres it also covers a database too busy to finish, so ask the person to try again or to choose another way.
-- `wait`: another request is using the recovery code, or Postgres was too busy to finish. The code may still be good, so ask the person to try again in a minute, and never tell them that it is wrong.
+- `wait`: another request is using the recovery code, or Postgres was too busy to finish. The code may still be good, so ask the person to try again in a minute, and never tell them that it is wrong. A code that was replaced while it was in use, or whose person was deleted, answers this once, too. The next try says `invalid-code`.
 - `recent-sign-in-required`: adding, removing and making a recovery code need a sign-in in the last ten minutes. Send the person through `/passkey/verify` with the `purpose` `confirm`. An addition answers this, too, when the session ended before it was done.
 - `last-way-in`: nothing else would let the person in.
 - `refused`: the request was malformed, or `startSession` refused.
@@ -514,20 +525,21 @@ Show the person their `recoveryCode` when they join, because nothing returns it 
 
 A recovery code signs a person in once. It is held while the session starts, marked used once it has, and given back when it didn't. If the process stops in between, the code works again after a minute. `makeRecoveryCode` replaces it and `recoveryCodeStatus` says when it was made and used.
 
-`startSession` decides who gets a session, for all four ways of proving oneself. Leave it out for the usual one, or wrap `startVerifiedSession(sessions)` to refuse some people first.
+`startSession` decides who gets a session, for all four ways of proving oneself. An application that deletes people needs one that refuses them, as both examples show: check first, then call `startVerifiedSession(sessions)`. Only an application that never deletes anyone can leave it out.
 
 Run `purge()` now and then to clear out attempts that nobody finished.
 
 ### Deleting a person
 
-`deleteAll(personId)` deletes a person's passkeys, codes and used invite. That alone doesn't keep someone out who is signed in and sending requests at that moment. These four steps do, in this order, as `deleteMember` above shows:
+`deleteAll(personId)` deletes a person's passkeys, codes and used invite. That alone doesn't keep someone out who is signed in and sending requests at that moment. These five steps do, in this order, as `deleteMember` above shows:
 
 1. Record in the application's own table that the person is deleted. `startSession` refuses them from then on, for good, so keep that record.
 2. `sessions.endAll(personId)` ends the sessions they have.
 3. `deleteAll(personId)` deletes what they could sign in with. A route that starts a session at that moment looks for the passkey or the code again, and sends no cookie without it.
 4. `sessions.endAll(personId)` again ends a session that started since the first time.
+5. `deleteAll(personId)` again deletes a passkey that such a session added.
 
-If a step fails, run all of them again. `deleteAll` can fail with "changed too often at once" when the person sends many requests. A request that was on its way can still store a passkey or a recovery code afterwards. It lets nobody in, because `startSession` refuses, and calling `deleteAll` once more later deletes it.
+If a step fails, run all of them again. `deleteAll` can fail with "changed too often at once" when the person sends many requests. A request that was still on its way can leave a row behind even then, most often a recovery code. It lets nobody in: the refusal in `startSession` is what keeps the person out. Calling `deleteAll` once more later deletes the row.
 
 ### Ways in
 
@@ -535,7 +547,7 @@ Each person has one record of the ways they can sign in: passkeys, and any email
 
 That holds only between calls of this package. An application that deletes a way in through a transaction of its own, or without `removeWayIn`, can still leave a person with none. Call `removeWayIn` first and delete what it stands for afterwards.
 
-A removed passkey stays in the record, marked, so it can never sign in or be added again.
+A removed passkey stays in the record, marked, so it can never sign in or be added again. The same goes for one whose addition was undone because its session ended. When the person's other ways in were removed in the meantime, that passkey is their last one, so it stays and the addition succeeds.
 
 ### The tables
 

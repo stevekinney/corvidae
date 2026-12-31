@@ -195,8 +195,45 @@ export async function passkeyEntry(
 }
 
 /**
- * Erases a person's passkey entries, marks included, or with `id` the one entry of a passkey that
- * was deleted while it was being added.
+ * Marks a passkey that was just added as removed, because its addition is undone. `false`, changing
+ * nothing, when every other way in was removed: that was allowed because this one counted, so it
+ * stays. Without any other entry the person was deleted, or their first passkey has no entry yet.
+ */
+export async function withdrawPasskeyEntry(
+  storage: Storage,
+  personId: string,
+  id: string,
+): Promise<boolean> {
+  return change(storage, personId, (waysIn) => {
+    const own = waysIn.find((entry) => same(entry, { kind: 'passkey', id }));
+    if (!own || own.removed) return { answer: true };
+    const others = waysIn.filter((entry) => entry !== own);
+    if (others.length > 0 && others.every(({ removed }) => removed)) return { answer: false };
+    return {
+      answer: true,
+      next: waysIn.map((entry) => (entry === own ? { ...own, removed: true } : entry)),
+    };
+  });
+}
+
+/**
+ * Erases the mark of an undone passkey when no way in remains, as after a deletion, so that nothing
+ * of a deleted person stays. Beside another way in the mark stays, as after any removal: a sign-in
+ * that read the passkey before it went could otherwise write its entry back, and a removal at that
+ * moment would count it.
+ */
+export async function eraseLoneMark(storage: Storage, personId: string, id: string): Promise<void> {
+  await change(storage, personId, (waysIn) => {
+    const next = waysIn.filter((entry) => !same(entry, { kind: 'passkey', id }));
+    const isLone = next.length < waysIn.length && next.every(({ removed }) => removed);
+    return { answer: undefined, ...(isLone ? { next } : {}) };
+  });
+}
+
+/**
+ * Erases a person's passkey entries and every mark of a removed way in, or with `id` the one entry
+ * of a passkey that was deleted while it was being added. Without marks, {@link withdrawPasskeyEntry}
+ * keeps no passkey of a deleted person.
  */
 export async function erasePasskeyEntries(
   storage: Storage,
@@ -204,9 +241,10 @@ export async function erasePasskeyEntries(
   id?: string,
 ): Promise<void> {
   await change(storage, personId, (waysIn) => {
-    const next = waysIn.filter(
-      (entry) =>
-        entry.kind !== 'passkey' || (id !== undefined && (entry.id !== id || entry.removed)),
+    const next = waysIn.filter((entry) =>
+      id === undefined
+        ? entry.kind !== 'passkey' && !entry.removed
+        : entry.removed || !same(entry, { kind: 'passkey', id }),
     );
     return { answer: undefined, ...(next.length === waysIn.length ? {} : { next }) };
   });

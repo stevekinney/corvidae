@@ -65,10 +65,12 @@ import {
 import { BatchRefused, type SqlDatabase, type SqlStatement } from './sql/index.ts';
 import {
   addWayIn,
+  eraseLoneMark,
   erasePasskeyEntries,
   passkeyEntry,
   removePasskeyEntry,
   requireAtomicStorage,
+  withdrawPasskeyEntry,
 } from './ways-in.ts';
 
 export { migrations } from './passkey-tables.ts';
@@ -163,7 +165,11 @@ export type PasskeysOptions = {
    * batch as the join, so either both happen or neither does.
    */
   onJoin?: (personId: string) => readonly SqlStatement[] | Promise<readonly SqlStatement[]>;
-  /** Decides whether a verified person gets a session. Defaults to {@link startVerifiedSession}. */
+  /**
+   * Decides whether a verified person gets a session. An application that deletes people needs one
+   * that refuses them, since nothing else keeps out a request on its way during the deletion.
+   * Defaults to {@link startVerifiedSession}, which refuses nobody who signs in.
+   */
   startSession?: StartSession;
   /** Clock in epoch milliseconds. Defaults to `Date.now`. */
   now?: () => number;
@@ -198,7 +204,8 @@ export interface Passkeys {
   /**
    * Adds a passkey to the session's person, who must have signed in recently. `credential` is the
    * browser's JSON for options that `/passkey/add/options` gave, and `request` carries that
-   * route's cookie. When the session ends meanwhile, the passkey is taken out again.
+   * route's cookie. When the session ends meanwhile, the passkey is taken out again, unless it has
+   * become the person's last way in.
    */
   addPasskey(session: LiveSession, request: Request, credential: unknown): Promise<PasskeyOutcome>;
   /**
@@ -207,10 +214,10 @@ export interface Passkeys {
    */
   removePasskey(session: ProvenSession, id: string): Promise<PasskeyOutcome>;
   /**
-   * Deletes every row of a person's, then their passkeys from the record of ways in. It is one step
-   * of deleting a person, and lets nobody back in only in this order: record that the person is
-   * deleted, so that `startSession` refuses them, then `sessions.endAll`, `deleteAll` and
-   * `sessions.endAll` again. After an error it can be called again.
+   * Deletes every row of a person's, then their passkeys and all marks of removed ways in from the
+   * record. It is one step of deleting a person, and lets nobody back in only in this order: record
+   * that the person is deleted, so that `startSession` refuses them, then `sessions.endAll`,
+   * `deleteAll`, `sessions.endAll` and `deleteAll` again. After an error it can be called again.
    */
   deleteAll(personId: string): Promise<void>;
   /**
@@ -481,8 +488,10 @@ async function addPasskey(
   // elsewhere. Then the passkey goes too, or it would let the session's holder back in.
   const live = await service.sessions.list(personId);
   if (live.some(({ id }) => id === sessionId)) return done;
+  // It stays when another way in was removed meanwhile because this one counted.
+  if (!(await withdrawPasskeyEntry(storage, personId, passkey.credentialId))) return done;
   await deletePasskey(database, personId, passkey.credentialId);
-  await erasePasskeyEntries(storage, personId, passkey.credentialId);
+  await eraseLoneMark(storage, personId, passkey.credentialId);
   return { error: 'recent-sign-in-required' };
 }
 
