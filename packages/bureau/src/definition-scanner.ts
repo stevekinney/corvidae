@@ -16,7 +16,7 @@ import type { RuntimeServices } from '@lostgradient/lifecycle';
 
 import type { DefinitionEntry, DefinitionSource } from './sources/definition-source';
 
-/** What changed in one rescan, by identifier. */
+/** What changed in one rescan, by identifier, each list in the identifiers' order. */
 export interface DefinitionChange {
   readonly added: readonly string[];
   readonly changed: readonly string[];
@@ -165,7 +165,10 @@ export function createDefinitionScanner<TEntry extends ScannedEntry>(
     const loaded = await source.load();
     const revision = options.revision();
     const scanned = new Map<string, TEntry>();
-    for (const raw of loaded) {
+    // A directory lists its files in whatever order its file system keeps them.
+    for (const raw of loaded.toSorted((left, right) =>
+      left.id < right.id ? -1 : left.id > right.id ? 1 : 0,
+    )) {
       scanned.set(raw.id, entryOf(raw, revision));
     }
     const next = options.settle === undefined ? scanned : await options.settle(scanned, entries);

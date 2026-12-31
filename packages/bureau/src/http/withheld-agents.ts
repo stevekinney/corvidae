@@ -10,6 +10,7 @@ import { defineOperation, type Principal } from '@lostgradient/backchannel';
 import type { RegistrableOperation } from '@lostgradient/backchannel/internals';
 
 import { unknownAgentVersion } from '../agent-file-catalog.ts';
+import type { AgentToolDescription } from '../agent-file-catalog.ts';
 import type { AgentFileProblem } from '../agent-file.ts';
 import type { HiddenModel } from '../agent-models.ts';
 
@@ -19,10 +20,12 @@ export interface WithheldAgentsHost {
   readonly withheldAgents: (
     hides: HiddenModel,
   ) => ReadonlyMap<string, AgentFileProblem | undefined>;
+  readonly deployment?: { readonly agents: () => readonly { readonly name: string }[] };
   readonly schedules?: { readonly hasAgent: (name: string) => boolean };
   readonly memory?: { readonly hasAgent: (name: string) => boolean } | undefined;
   readonly agentDefinitions?: {
     readonly agents: {
+      readonly tools: () => readonly AgentToolDescription[];
       readonly versions: {
         readonly restore: (id: string, revision: number, options: never) => Promise<unknown>;
       };
@@ -56,7 +59,7 @@ function overlaid<Target extends object>(target: Target, members: object): Targe
  * asked at each lookup, since the catalog changes under an operation, as when an account signs in.
  */
 function seenBy<Host extends WithheldAgentsHost>(host: Host, withheld: () => Withheld): Host {
-  const { schedules, memory, agentDefinitions } = host;
+  const { deployment, schedules, memory, agentDefinitions } = host;
   const finding = <Lookup extends { readonly hasAgent: (name: string) => boolean }>(
     lookup: Lookup,
   ): Lookup =>
@@ -64,6 +67,16 @@ function seenBy<Host extends WithheldAgentsHost>(host: Host, withheld: () => Wit
       hasAgent: (name: string) => !withheld().has(name) && lookup.hasAgent(name),
     });
   return overlaid(host, {
+    ...(deployment === undefined
+      ? {}
+      : {
+          deployment: overlaid(deployment, {
+            agents: () => {
+              const missing = withheld();
+              return deployment.agents().filter(({ name }) => !missing.has(name));
+            },
+          }),
+        }),
     ...(schedules === undefined ? {} : { schedules: finding(schedules) }),
     ...(memory === undefined ? {} : { memory: finding(memory) }),
     ...(agentDefinitions === undefined
@@ -71,6 +84,16 @@ function seenBy<Host extends WithheldAgentsHost>(host: Host, withheld: () => Wit
       : {
           agentDefinitions: overlaid(agentDefinitions, {
             agents: overlaid(agentDefinitions.agents, {
+              tools: () => {
+                const missing = withheld();
+                return agentDefinitions.agents.tools().map((tool) => ({
+                  ...tool,
+                  users: tool.users.filter((user) => !missing.has(user)),
+                  userApprovals: Object.fromEntries(
+                    Object.entries(tool.userApprovals).filter(([user]) => !missing.has(user)),
+                  ),
+                }));
+              },
               versions: overlaid(agentDefinitions.agents.versions, {
                 restore: async (id: string, revision: number, options: never) => {
                   if (lacksModel(withheld(), id)) throw unknownAgentVersion(id, revision);
@@ -98,23 +121,17 @@ function invalidView(view: unknown, withheld: Withheld): unknown {
       message: problem.message,
       issues: problem.issues?.map((issue) => ({ ...issue })) ?? null,
     },
-    ...('referenceSizes' in view ? { referenceSizes: null } : {}),
+    ...('referenceSizes' in view ? { referenceSizes: null, referenceDocuments: null } : {}),
   };
 }
 
-/** How the operations that describe agents answer a caller who has withheld agents. */
+/**
+ * How the operations that describe agents answer a caller who has withheld agents. The test beside
+ * this file lists every operation that names agents, with why it says no more of a withheld one.
+ */
 const DESCRIPTIONS: Readonly<
   Record<string, (output: unknown, withheld: Withheld, input: unknown) => unknown>
 > = {
-  'bureau.agents.list': (output, withheld) => {
-    if (!isRecord(output) || !Array.isArray(output['agents'])) return output;
-    return {
-      ...output,
-      agents: output['agents'].filter(
-        (agent) => !isRecord(agent) || !withheld.has(String(agent['name'])),
-      ),
-    };
-  },
   'bureau.agents.definitions.list': (output, withheld) => {
     if (!isRecord(output) || !Array.isArray(output['agents'])) return output;
     return { ...output, agents: output['agents'].map((agent) => invalidView(agent, withheld)) };

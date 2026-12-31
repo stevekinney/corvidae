@@ -13,6 +13,7 @@ import type {
   StreamingConfiguration,
   CacheConfiguration,
 } from './bureau-types/options';
+import { ModelSetupError } from './models/model-setup-error';
 import type { MediaRunOptions, SessionAgentRun } from './runtime-composition-types';
 
 /**
@@ -23,8 +24,9 @@ import type { MediaRunOptions, SessionAgentRun } from './runtime-composition-typ
  * method otherwise. The configuration reaches the definition whole, so a field the shared
  * configuration type does not name (an injected `client`, say) arrives unchanged.
  *
- * @throws {Error} When two definitions carry one name, whether or not the configuration selects
- * it, or when no definition carries `configuration.provider`.
+ * @throws {ModelSetupError} When two definitions carry one name, whether or not the configuration
+ * selects it, when no definition carries `configuration.provider`, or when the one that does only
+ * decides.
  */
 export function resolveProviderGenerate(
   definitions: readonly ProviderDefinition[],
@@ -35,19 +37,21 @@ export function resolveProviderGenerate(
 ): GenerateFunction {
   const seen = new Set<string>();
   for (const { name } of definitions) {
-    if (seen.has(name)) throw new Error(`Duplicate provider definition "${name}".`);
+    if (seen.has(name)) throw new ModelSetupError(`Duplicate provider definition "${name}".`);
     seen.add(name);
   }
   const definition = definitions.find(({ name }) => name === configuration.provider);
   if (definition === undefined) {
     const registered = definitions.map(({ name }) => name).join(', ');
-    throw new Error(
+    throw new ModelSetupError(
       `Unknown provider "${configuration.provider}". Registered providers: ${registered === '' ? 'none' : registered}.`,
     );
   }
   if (streamEventTarget === undefined) {
     if (definition.generate === undefined) {
-      throw new TypeError(`Provider "${definition.name}" does not provide generate capability.`);
+      throw new ModelSetupError(
+        `Provider "${definition.name}" does not provide generate capability.`,
+      );
     }
     return definition.generate(configuration, pluginConfiguration);
   }

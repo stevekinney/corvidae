@@ -100,8 +100,8 @@ export const E2E_SHOWCASE_URL = `http://127.0.0.1:${E2E_SHOWCASE_PORT}`;
  * The eighth host, on the port after the showcase host's, which the plugin-page specification
  * (`plugin-page.spec.ts`) opens. It loads the workspace's own plugins beside fixture plugins that
  * place pages in the sidebar (`page-panel-plugins.ts`), so the main host's sidebar, which other
- * specifications count, stays what it is. No Worker connects to it but the one that
- * `health-workers-pairing.spec.ts` pairs, to be the only one there.
+ * specifications count, stays what it is. No Worker connects to it but the ones that
+ * `health-workers-pairing.spec.ts` pairs, one at a time, and no provider is connected there.
  */
 export const E2E_PLUGIN_PAGES_PORT = E2E_PORT + 7;
 export const E2E_PLUGIN_PAGES_URL = `http://127.0.0.1:${E2E_PLUGIN_PAGES_PORT}`;

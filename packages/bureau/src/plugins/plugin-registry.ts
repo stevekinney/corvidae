@@ -173,7 +173,7 @@ export interface PluginRegistry {
   knownPlugins(): ReadonlySet<string>;
 }
 
-/** What one ready agent's definition names. */
+/** What one agent's definition names. */
 export interface PluginAgentReferences {
   /** The agent's identifier, as a schedule or a run names it. */
   readonly id: string;
@@ -199,7 +199,7 @@ export interface PluginWaitingRun {
 export interface PluginReferenceReads {
   /** The agent listing. */
   readonly agents: () => readonly AgentListing[];
-  /** What each ready agent's definition names. */
+  /** What the definition of each agent that is ready, or whose file is invalid, names. */
   readonly agentReferences: () => Promise<readonly PluginAgentReferences[]>;
   /** The agent of each schedule not cancelled; empty without a durable engine. */
   readonly scheduleAgents: () => Promise<readonly string[]>;

@@ -592,7 +592,7 @@ describe('the list of agents, and the agent editor', () => {
     const message = 'This agent is set to use your ChatGPT plan, but Codex isn’t using it now.';
     const agents = [
       { id: 'notes', issues: [{ path: 'codex.billing', message }] },
-      // Another thing that needs setup, whose file does need a look.
+      // Nor is anything wrong with the file of one that waits for something else (COR-3670).
       { id: 'tools', issues: [{ path: 'tools', message: 'Its plugin is disabled.' }] },
     ];
     restore = bureau(
@@ -618,9 +618,9 @@ describe('the list of agents, and the agent editor', () => {
     expect(row?.querySelector('.cinder-badge')?.textContent?.trim()).toBe('Codex needs setup');
     expect(row?.textContent).toContain(message);
     expect(row?.textContent).not.toMatch(/invalid|fix|reload|needs-setup|codex\.billing/i);
-    expect(row?.querySelector('a')?.getAttribute('href')).toBe('/agents/notes/edit');
-    expect(container.querySelector('[data-agent="tools"]')?.textContent).toContain(
-      AGENT_EDITOR_COPY.invalidBadge,
+    expect(row?.querySelector('a')?.getAttribute('href')).toBe('/agents/notes');
+    expect(container.querySelector('[data-agent="tools"] .cinder-badge')?.textContent?.trim()).toBe(
+      AGENTS_COPY.needsSetupBadge,
     );
 
     await fireEvent.input(getByRole('searchbox'), { target: { value: 'agent notes' } });

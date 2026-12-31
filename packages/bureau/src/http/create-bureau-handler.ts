@@ -469,6 +469,7 @@ export type BureauHandlerSource = Pick<
     | 'detail'
     | 'models'
     | 'withheld'
+    | 'workerRefusal'
     | 'tools'
     | 'revisions'
     | 'versions'
@@ -654,6 +655,12 @@ export type BureauHandlerOptions = {
    * Omitted, or when it fails, nobody is told.
    */
   readonly readsRunRefusals?: (principal: Principal) => Promise<boolean>;
+  /**
+   * Whether a caller may be told that a run billed a plan (COR-3643). When it fails, nobody is told.
+   * Omitted, a caller from whom `hiddenModels` withholds nothing is; a host that withholds rows that
+   * are not the plan's (an agent on somebody else's Worker, COR-3670) says it here.
+   */
+  readonly readsPlanBilling?: (principal: Principal) => Promise<boolean>;
   /** Server-supplied current membership for this runtime's workspace, resolved after authentication. */
   readonly workspace?: WorkspaceMembershipOptions;
   /**
@@ -741,6 +748,7 @@ const OPTION_NAMES: ReadonlySet<string> = new Set([
   'reviewEffects',
   'hiddenModels',
   'readsRunRefusals',
+  'readsPlanBilling',
   'workspace',
   'unauthenticatedAccess',
   'mounts',
@@ -1209,6 +1217,9 @@ function listedAgentsOf(
         definitionRevision: readGenerationProfile(agent as never).revision,
         a2a: isOptedIntoA2A(overrides, listing, a2aAgents),
         media: mediaCapabilitiesOf(readGenerationProfile(agent as never).descriptors),
+        ...(readFileAgentBinding(agent)?.definition.worker === undefined
+          ? {}
+          : { worker: true as const }),
         ...toolsOf(readFileAgentBinding(agent)?.definition.tools),
         ...examplesOf(readFileAgentBinding(agent)?.definition.examples),
       },
@@ -1236,10 +1247,17 @@ function createStartable(
   hiddenModels: BureauHandlerOptions['hiddenModels'],
 ): {
   readonly includes: (agentName: string, principal: Principal) => Promise<boolean>;
+  readonly refusalOf: (agentName: string, principal: Principal) => Promise<string | undefined>;
 } {
   return {
+    refusalOf: async (agentName, principal) =>
+      mayNameAgent(principal, agentName, () => listedAgentsOf(bureau, a2aAgents))
+        ? bureau.agents.workerRefusal(agentName, await hiddenModels?.(principal))
+        : undefined,
     includes: async (agentName, principal) => {
       if (isTryAgentName(agentName)) return true;
+      // Asked first: a host may judge its agents again before it answers (COR-3670).
+      const hides = await hiddenModels?.(principal);
       const agent = bureau.agents.find(agentName);
       if (
         agent === undefined ||
@@ -1247,7 +1265,6 @@ function createStartable(
       ) {
         return false;
       }
-      const hides = await hiddenModels?.(principal);
       return hides === undefined || !bureau.agents.withheld(hides).has(agentName);
     },
   };
@@ -1469,6 +1486,7 @@ export function buildBureauHandlerHost(
   effects: readonly z.ZodObject[] = [],
   hiddenModels?: BureauHandlerOptions['hiddenModels'],
   readsRunRefusals?: BureauHandlerOptions['readsRunRefusals'],
+  readsPlanBilling?: BureauHandlerOptions['readsPlanBilling'],
 ): BureauHandlerHost {
   const operations = describeOperations(composeBureauOperations(contributions, effects));
   return {
@@ -1578,6 +1596,7 @@ export function buildBureauHandlerHost(
       internals: bureau.internals,
     },
     hiddenModels: async (principal) => hiddenModels?.(principal),
+    ...(readsPlanBilling === undefined ? {} : { readsPlanBilling }),
     readsRunRefusals: async (principal) => {
       try {
         return (await readsRunRefusals?.(principal)) === true;
@@ -1663,6 +1682,8 @@ export function buildBureauHandlerHost(
     agentVisibility: {
       mayName: (principal, agentName) =>
         mayNameAgent(principal, agentName, () => listedAgentsOf(bureau, a2aAgents)),
+      refusalOf: async (principal, agentName) =>
+        bureau.agents.workerRefusal(agentName, await hiddenModels?.(principal)),
     },
     memory: {
       governed: bureau.memory,
@@ -1777,6 +1798,7 @@ export function createBureauHandler(
     options.reviewEffects,
     options.hiddenModels,
     options.readsRunRefusals,
+    options.readsPlanBilling,
   );
   const authenticate =
     options.authenticateRequest ??
@@ -1800,6 +1822,7 @@ export function createBureauHandler(
                 mayAccess: host.ownership.mayAccess,
                 ownerOf: (resource) => bureau.ownerOf(resource),
                 hiddenModels: host.hiddenModels,
+                readsPlanBilling: options.readsPlanBilling,
               },
               createStartable(bureau, options.a2aAgents ?? [], options.hiddenModels),
               options.agUi,

@@ -25,6 +25,7 @@ import type {
   SkillLoadedEvent,
   SkillRejectedEvent,
 } from './skills';
+import type { AgentCatalogChange } from './agent-file-catalog';
 import type { HookDeliveryFailureOutcome } from './hooks/hook-types';
 import type { PluginProblemCode } from './plugins/plugin-problem-codes';
 import type { PluginStatus } from './plugins/plugin-types';
@@ -1055,6 +1056,11 @@ export class DefinitionsChangedEvent extends Event {
   readonly changed: readonly string[];
   readonly removed: readonly string[];
   readonly rejected: readonly string[];
+  /**
+   * COR-3670 — the same change to a caller from whom `hides` withholds rows, or `undefined` for no
+   * change. In this process only: it is never published. Set when an agent names a paired Worker.
+   */
+  readonly seenBy?: AgentCatalogChange['seenBy'];
 
   constructor(
     catalog: DefinitionCatalogKind,
@@ -1063,9 +1069,11 @@ export class DefinitionsChangedEvent extends Event {
       readonly changed: readonly string[];
       readonly removed: readonly string[];
       readonly rejected: readonly string[];
+      readonly seenBy?: AgentCatalogChange['seenBy'];
     },
   ) {
     super(DefinitionsChangedEvent.type);
+    this.seenBy = change.seenBy;
     this.catalog = catalog;
     this.added = [...change.added];
     this.changed = [...change.changed];

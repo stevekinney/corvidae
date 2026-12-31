@@ -207,6 +207,32 @@ async function createWorld(kind: HomeKind) {
   return world;
 }
 
+/** What the older host recorded when the person chose the plan, under its fixed identifier. */
+async function choosePlan(world: World): Promise<void> {
+  const selection = {
+    selectionId: `${CHATGPT_CONNECTION_ID}:1`,
+    connectionId: CHATGPT_CONNECTION_ID,
+    mode: 'plan',
+    billing: 'plan',
+    accountId: ACCOUNT.subject,
+    generation: 1,
+  };
+  await writeFile(
+    join(world.directory, 'secrets', secretNameOf('eligibility-state')),
+    await sealedText(
+      'eligibility-state',
+      {
+        version: 1,
+        generation: 1,
+        blocked: {},
+        selections: { [CHATGPT_CONNECTION_ID]: selection },
+      },
+      HOME_KEY,
+    ),
+    { mode: 0o600 },
+  );
+}
+
 async function closeHost(world: World, host: Host): Promise<void> {
   await host.close();
   world.hosts.splice(world.hosts.indexOf(host), 1);
@@ -283,9 +309,9 @@ async function startAt(world: World, options: StartOptions = {}): Promise<Host> 
   return host;
 }
 
-/** One chat turn with the code agent, on `threadId`: the session of the home. */
-async function chat(host: Host, threadId: string): Promise<void> {
-  const response = await fetch(new URL('/bureau/ag-ui/agents/writer/run', host.url), {
+/** One chat turn on `threadId`. With the code agent, `writer`, it is the session of the home. */
+async function chat(host: Host, threadId: string, agent = 'writer'): Promise<void> {
+  const response = await fetch(new URL(`/bureau/ag-ui/agents/${agent}/run`, host.url), {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
     body: JSON.stringify({
@@ -586,29 +612,7 @@ describe('a home with a granted plan and an API key', () => {
 
   test('keeps a saved plan selection across the upgrade and two restarts, on the connection the registry names', async () => {
     const world = await createWorld('plan-and-key');
-    // What the older host recorded when the person chose the plan, under its fixed identifier.
-    const selection = {
-      selectionId: `${CHATGPT_CONNECTION_ID}:1`,
-      connectionId: CHATGPT_CONNECTION_ID,
-      mode: 'plan',
-      billing: 'plan',
-      accountId: ACCOUNT.subject,
-      generation: 1,
-    };
-    await writeFile(
-      join(world.directory, 'secrets', secretNameOf('eligibility-state')),
-      await sealedText(
-        'eligibility-state',
-        {
-          version: 1,
-          generation: 1,
-          blocked: {},
-          selections: { [CHATGPT_CONNECTION_ID]: selection },
-        },
-        HOME_KEY,
-      ),
-      { mode: 0o600 },
-    );
+    await choosePlan(world);
     const resolved: unknown[] = [];
     const captures: Capture[] = [];
     const sealed: string[][] = [];
@@ -649,6 +653,47 @@ describe('a home with a granted plan and an API key', () => {
     for (const request of world.plan.requests)
       expect(request.authorization).toBe(`Bearer ${SENTINELS.accessToken}`);
     expect(world.key.requests).toEqual([]);
+  });
+
+  test('leaves every agent file as it was, and each agent asks the connection it asked before (COR-3670)', async () => {
+    const world = await createWorld('plan-and-key');
+    await choosePlan(world);
+    // Written by hand, with a comment and a key no build knows, and by an older build's editor.
+    const files = {
+      'keyed.md': '---\n# By hand.\nmodel: "openai/gpt-4.1"\nteam: billing\n---\nAnswer.\n',
+      'listed.md':
+        '---\nname: Listed\nmodel: openai/gpt-4.1\nmodels:\n  - openai/gpt-4.1\n---\nAnswer.\n',
+    };
+    for (const [name, text] of Object.entries(files))
+      await writeFile(join(world.directory, 'agents', name), text);
+    const before = await snapshot(world.directory);
+    expect([...before.keys()].filter((path) => path.startsWith('agents/')).toSorted()).toEqual([
+      'agents/assistant.md',
+      'agents/keyed.md',
+      'agents/listed.md',
+    ]);
+
+    for (const start of ['first', 'restart']) {
+      const host = await startAt(world);
+      await waitUntil(() => rowsOf(host, 'chatgpt').some((row) => row.endsWith(':available')));
+      const askedBy = async (agent: string) => {
+        const [plan, key] = [world.plan.requests.length, world.key.requests.length];
+        await chat(host, `${start}-${agent}`, agent);
+        const answered = (requests: readonly Request[]) =>
+          requests.filter(({ path }) => !path.endsWith('/models')).length;
+        return {
+          plan: answered(world.plan.requests.slice(plan)),
+          key: answered(world.key.requests.slice(key)),
+        };
+      };
+      expect(await askedBy('assistant'), start).toEqual({ plan: 1, key: 0 });
+      expect(await askedBy('keyed'), start).toEqual({ plan: 0, key: 1 });
+      expect(await askedBy('listed'), start).toEqual({ plan: 0, key: 1 });
+      await closeHost(world, host);
+      const after = await snapshot(world.directory);
+      for (const [path, text] of before)
+        if (path.startsWith('agents/')) expect(after.get(path), path).toBe(text);
+    }
   });
 
   test('uses the plan ahead of the saved key once the person has chosen it again, on the same account', async () => {

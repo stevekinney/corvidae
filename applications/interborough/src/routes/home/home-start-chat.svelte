@@ -20,7 +20,11 @@
 
   import { CHAT_COPY } from '~/src/application/copy/chat.ts';
   import { HOME_COPY } from '~/src/application/copy/home.ts';
-  import { CHAT_READINESS_PATHS, chatReadiness } from '~/src/application/first-run.ts';
+  import {
+    agentNeedsProvider,
+    CHAT_READINESS_PATHS,
+    chatReadiness,
+  } from '~/src/application/first-run.ts';
   import { getConnection } from '~/src/application/connection.svelte.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
   import { router } from '~/src/lib/router.svelte.ts';
@@ -43,10 +47,9 @@
   const assistant = $derived(startingAgent(agents.data ?? []));
   const selected = $derived(chosen ?? assistant);
   const summary = $derived((agents.data ?? []).find((agent) => agent.name === selected));
-  // A scripted agent names no model (`media` is null), so it needs no provider.
-  const usesModel = $derived(summary !== undefined && summary.media !== null);
   const noProvider = $derived(
-    usesModel &&
+    summary !== undefined &&
+      agentNeedsProvider(summary) &&
       providers.data !== undefined &&
       !providers.data.providers.some((provider) => provider.connected),
   );
