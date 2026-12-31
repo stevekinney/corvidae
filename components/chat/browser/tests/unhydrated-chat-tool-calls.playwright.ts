@@ -732,8 +732,10 @@ test.describe('through hydration', () => {
     }
   });
 
-  for (const reader of ['at the end', 'sent to the end by scrollToBottom'] as const) {
-    test(`follows a reader ${reader} who opened a run before the script`, async ({ browser }) => {
+  for (const reader of ['scrolled', 'sent by scrollToBottom'] as const) {
+    test(`follows a reader who opened a run before the script and was then ${reader} to the end`, async ({
+      browser,
+    }) => {
       const server = await openHydratable(browser);
       try {
         const { page } = server;
@@ -744,7 +746,7 @@ test.describe('through hydration', () => {
           );
         await press(fold(page, 'run').trigger);
         await expectDrawn(fold(page, 'run').region, true);
-        if (reader === 'at the end') {
+        if (reader === 'scrolled') {
           await timeline.hover();
           // Firefox drops, or cuts short, a wheel sent before a new page has drawn.
           await expect(async () => {
@@ -753,7 +755,7 @@ test.describe('through hydration', () => {
           }).toPass();
         }
         await server.hydrate();
-        if (reader !== 'at the end') {
+        if (reader !== 'scrolled') {
           await change(page, 'toEnd');
           await expect.poll(distanceFromEnd).toBeLessThanOrEqual(40);
         }
