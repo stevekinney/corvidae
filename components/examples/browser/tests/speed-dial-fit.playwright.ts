@@ -185,7 +185,7 @@ async function missedByWheel(page: Page, count: number): Promise<string[]> {
   const missed: string[] = [];
   // From the far end to the near one and back, so each way is turned.
   const indexes = [...Array(count).keys()];
-  for (const index of [...indexes.reverse(), 0]) {
+  for (const index of [...indexes.toReversed(), 0]) {
     const found = where(await wheelTo(page, index));
     if (JSON.stringify(found) !== JSON.stringify(inView)) {
       missed.push(`wheel ${index}: ${JSON.stringify(found)}`);
@@ -411,7 +411,7 @@ for (const direction of DIRECTIONS) {
     await start(page, { direction, count: 8, spot: 'middle' });
     const buttons = panel(page).locator('button');
     await expect(buttons.first()).toBeFocused();
-    const side = (await shape(page)).direction;
+    const { direction: side } = await shape(page);
     // The arrow that points away from the trigger.
     const away = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[
       side as Direction
