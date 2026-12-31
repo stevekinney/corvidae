@@ -236,6 +236,33 @@ describe('bureau.contexts.resumeturn on a chat whose agent it cannot run', () =>
     expect(turns).toHaveLength(0);
   });
 
+  it.each(['this Bureau', 'another Bureau on its store'])(
+    'names the agent, not the chat, when %s disabled the agent',
+    async (by) => {
+      const storage = new MemoryStorage();
+      const open = () => openBureau({ agents: { helper: failing }, storage });
+      const opened = await open();
+      const other = await open();
+      try {
+        const run = await opened.bureau.tasks.start('helper', 'go', { principal: OWNER.alice });
+        await recordedFailure(opened, run.contextId);
+        const disabler = by === 'this Bureau' ? opened : other;
+        await disabler.bureau.agents.disable('helper', { disabledBy: 'operator' });
+
+        const body = await resumeCall(opened, run.contextId, 'alice-key', { runId: run.id });
+
+        expect(body.error?.data).toMatchObject({
+          weftCode: 'NotFound',
+          resource: 'agent',
+          identifier: 'helper',
+        });
+      } finally {
+        await other.dispose();
+        await opened.dispose();
+      }
+    },
+  );
+
   it('names the agent, not the chat, when the agent was deleted', async () => {
     const body = await askedElsewhere({});
 

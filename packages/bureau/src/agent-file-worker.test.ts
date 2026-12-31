@@ -68,9 +68,9 @@ function fakeWorkers() {
   return {
     option,
     asked,
-    /** From here every model step on a Worker fails. */
-    fail() {
-      failing = true;
+    /** Whether every model step on a Worker fails from here. */
+    fail(value: boolean) {
+      failing = value;
     },
     /** From here every Worker runs only what `owner` saved, as on a host with several people. */
     runOnlyFor(owner: string) {
@@ -534,6 +534,28 @@ const member = (served: Served, owner: string, paired: boolean): Handler =>
     }),
   });
 
+/** A turn of Bob's that failed on Ann's agent, whose Worker has recovered since, and his Retry of it. */
+async function failedOnWorker() {
+  const workers = fakeWorkers();
+  const served = await open(workers);
+  const { agents, contexts, tasks } = served.bureau;
+  await agents.create('helper', definition(), { savedBy: 'team:ann' });
+  workers.fail(true);
+  const failed = await tasks.start('helper', 'go', { principal: 'team:bob' });
+  await waitUntil(async () => {
+    const stored = await contexts.get(failed.contextId);
+    return stored?.metadata['lastRunStatus'] === 'error';
+  });
+  workers.fail(false);
+  const retry = () =>
+    callAs(member(served, 'team:bob', true), 'bureau.contexts.resumeturn', {
+      contextId: failed.contextId,
+      commandId: `retry:${failed.id}`,
+      runId: failed.id,
+    });
+  return { workers, served, retry };
+}
+
 describe('a Worker that can’t be used', () => {
   it.each([
     ['worker-not-paired', NOT_PAIRED],
@@ -749,25 +771,11 @@ describe('a Worker that can’t be used', () => {
       (workers: FakeWorkers) => workers.runOnlyFor('team:ann'),
     ],
   ])('says the agent, not the chat, is missing on a Retry when it %s', async (_label, change) => {
-    const workers = fakeWorkers();
-    const served = await open(workers);
-    const { agents, contexts, tasks } = served.bureau;
-    await agents.create('helper', definition(), { savedBy: 'team:ann' });
-    workers.fail();
-    const BOB = 'team:bob';
-    const failed = await tasks.start('helper', 'go', { principal: BOB });
-    await waitUntil(async () => {
-      const stored = await contexts.get(failed.contextId);
-      return stored?.metadata['lastRunStatus'] === 'error';
-    });
+    const { workers, served, retry } = await failedOnWorker();
     change(workers);
-    await agents.refresh();
+    await served.bureau.agents.refresh();
 
-    const { error } = await callAs(member(served, BOB, true), 'bureau.contexts.resumeturn', {
-      contextId: failed.contextId,
-      commandId: `retry:${failed.id}`,
-      runId: failed.id,
-    });
+    const { error } = await retry();
 
     expect(error?.data).toMatchObject({
       weftCode: 'NotFound',
@@ -775,6 +783,20 @@ describe('a Worker that can’t be used', () => {
       identifier: 'helper',
     });
     expect(workers.asked).toHaveLength(1);
+  });
+
+  it('answers a Retry while it can be used, as an agent of Bureau’s own', async () => {
+    const { workers, served, retry } = await failedOnWorker();
+
+    const { error, result } = await retry();
+
+    expect(error).toBeUndefined();
+    const runId = String(result!['runId']);
+    await waitUntil(async () => {
+      const task = await served.bureau.tasks.get(runId);
+      return task?.status === 'completed';
+    });
+    expect(workers.asked).toHaveLength(2);
   });
 
   it('is not paired on a Bureau whose host has no Workers', async () => {
