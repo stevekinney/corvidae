@@ -27,6 +27,12 @@
     UNHYDRATED_ATTRIBUTE,
     unhydratedElement,
   } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
+  import {
+    readServedChoice,
+    revealChosenOption,
+    servedRadioHasFocus,
+    whenPanelReady,
+  } from '@lostgradient/foundation/_internal/served-list.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
   import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
@@ -39,6 +45,7 @@
   } from '@lostgradient/foundation/components/_internal/group-options.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Popover from '@lostgradient/popover/components/popover/popover.svelte';
+  import type { PopoverTriggerAttributes } from '@lostgradient/popover/components/popover/popover.types.ts';
   import ComboboxSearch from './combobox-search.svelte';
   import Skeleton from '@lostgradient/skeleton/components/skeleton/skeleton.svelte';
   import Spinner from '@lostgradient/spinner/components/spinner/spinner.svelte';
@@ -233,6 +240,14 @@
   let mounted = $state(false);
   // Read before the template writes the input's value over what a person typed into server HTML.
   const typedBeforeHydration = untrack(() => unhydratedElement(id, 'input')?.value);
+  // A picker with a `name` has its list in the server's HTML, in a native popover its trigger
+  // opens, and each option is a native radio, so a form with no script submits what was chosen. At
+  // mount the radios lose their `name` to the hidden input, and the options become the listbox's.
+  const native = $derived(isPicker && !!name && !mounted);
+  // With no script the trigger is a plain button that opens the panel. One that cannot open it is
+  // announced as it is once mounted.
+  const nativeTrigger = $derived(native && interactive);
+  const chosenBeforeMount = untrack(() => readServedChoice(id));
   // Text typed before hydration that names no option: it stays on screen, invalid, and `value`
   // is empty so the form never sends the old choice in its place.
   // Anything that answers it (a pick, a commit, other text, a reset, the parent's value) drops it
@@ -313,7 +328,17 @@
   // Declared after the mirror effect, so what was typed lands last.
   $effect(() => {
     mounted = true;
-    if (typedBeforeHydration !== undefined) untrack(() => adoptTypedText(typedBeforeHydration));
+    untrack(() => {
+      if (typedBeforeHydration !== undefined) adoptTypedText(typedBeforeHydration);
+      if (!isPicker) return;
+      const chosen =
+        chosenBeforeMount === undefined
+          ? undefined
+          : options.find((option) => option.value === chosenBeforeMount);
+      if (chosen && chosen.value !== value && !chosen.disabled && interactive) choose(chosen);
+      // A list a person left open stays open, with the cursor on its chosen option.
+      if (open) setActiveIndex(filteredOptions.findIndex((option) => option.value === value));
+    });
   });
 
   // Escape ownership.
@@ -392,10 +417,12 @@
    * finishes. What the panel draws (options or the empty message) depends on
    * the filtered list, not on `open`, so it keeps rendering the same content
    * through its own exit rather than switching mid-fade.
+   *
+   * A picker's Popover draws its trigger too, so it is never unmounted.
    */
   let panelMounted = $state(false);
   $effect(() => {
-    if (panelVisible) panelMounted = true;
+    if (panelVisible && !isPicker) panelMounted = true;
   });
   // The field cannot stay open once it is disabled or loading.
   $effect(() => {
@@ -466,7 +493,8 @@
   $effect(() => {
     const listbox = listboxElement;
     if (!listbox || !listboxVisible) return;
-    const optionNodes = listbox.querySelectorAll<HTMLElement>('[role="option"]');
+    // By class: in a list left open before the script, the rows are not options yet.
+    const optionNodes = listbox.querySelectorAll<HTMLElement>('.cinder-combobox__option');
     commandList.syncItems(
       filteredOptions.flatMap((option, index) => {
         const node = optionNodes[index];
@@ -488,6 +516,12 @@
   $effect(() => {
     if (!listboxVisible) return;
     commandList.scrollActiveItemIntoView();
+  });
+
+  $effect(() => {
+    const listbox = listboxElement;
+    if (!panelVisible || !listbox || !isPicker || !name) return;
+    return revealChosenOption(listbox, () => untrack(() => commandList.scrollActiveItemIntoView()));
   });
 
   function findCommittedOption(rawValue: string): ComboboxOption<T> | undefined {
@@ -578,12 +612,16 @@
 
   function selectOption(option: ComboboxOption<T>) {
     if (option.disabled) return;
+    open = false;
+    choose(option);
+  }
+
+  function choose(option: ComboboxOption<T>): void {
     refusedText = undefined;
     hasUserCommittedValue = true;
     value = option.value;
     textInputValue = option.label;
     committedLabel = option.label;
-    open = false;
     onValueChange?.(option.value);
   }
 
@@ -679,7 +717,13 @@
   /** The element that holds focus while the list is open: the input, or the picker's search field. */
   function focusOwner(): HTMLElement | null {
     if (!isPicker) return inputElement;
-    return contentElement?.querySelector<HTMLInputElement>('input') ?? null;
+    return searchInput();
+  }
+
+  function searchInput(): HTMLInputElement | null {
+    return (
+      contentElement?.querySelector<HTMLInputElement>('.cinder-combobox__search input') ?? null
+    );
   }
 
   function handleKeydown(event: KeyboardEvent) {
@@ -769,15 +813,15 @@
     if (!panelVisible || !isPicker) return;
     const content = contentElement;
     if (!content) return;
-    const panel = content.closest<HTMLElement>('.cinder-popover');
-    let observer: MutationObserver | undefined;
+    // In a list a person opened before the script, they may be on a control of its footer.
+    const focused = document.activeElement;
+    if (content.contains(focused) && !servedRadioHasFocus(content)) return;
+    let release: (() => void) | undefined;
     let cancelled = false;
     // The panel is hidden until it has been positioned, and a hidden control cannot take focus,
     // so focus lands as soon as Popover marks the panel ready.
     const focusSearch = (): boolean => {
-      if (cancelled) return true;
-      if (panel?.getAttribute('data-cinder-position-ready') === 'false') return false;
-      const search = content.querySelector<HTMLInputElement>('input');
+      const search = searchInput();
       if (!search) return false;
       if (document.activeElement !== search) search.focus();
       return document.activeElement === search;
@@ -785,18 +829,11 @@
     void (async () => {
       // The search input mounts after the panel does.
       await tick();
-      if (focusSearch() || !panel) return;
-      observer = new MutationObserver(() => {
-        if (focusSearch()) observer?.disconnect();
-      });
-      observer.observe(panel, {
-        attributes: true,
-        attributeFilter: ['data-cinder-position-ready'],
-      });
+      if (!cancelled) release = whenPanelReady(content, focusSearch);
     })();
     return () => {
       cancelled = true;
-      observer?.disconnect();
+      release?.();
     };
   });
   $effect(() => {
@@ -833,6 +870,21 @@
     event.preventDefault();
   }
 
+  const PANEL_CLASS = 'cinder-combobox__panel cinder-anchored-fits-space';
+  /** What the Popover of a typed field and that of a picker share. */
+  const panelProps = $derived({
+    id: `${id}-panel`,
+    triggerRef: panelAnchor,
+    role: 'group' as const,
+    ...(panelLabel ? { label: panelLabel } : {}),
+    focusManagement: 'preserve' as const,
+    wireTriggerAria: false,
+    closeOnEscape: false,
+    widthMode: 'match-anchor' as const,
+    sheetBelow,
+    portalScopeClass: classNames('cinder-combobox', className),
+  });
+
   /**
    * Accessible name of an option: its pieces joined by a pause, so a reader hears the reason a row
    * is off. The row draws no comma between them.
@@ -851,7 +903,10 @@
 
 {#snippet checkMark(visible: boolean)}
   <svg
-    class="cinder-combobox__option-check"
+    class={classNames(
+      'cinder-combobox__option-check',
+      selectedIndicator === 'end' && 'cinder-_option-check',
+    )}
     data-cinder-visible={visible || undefined}
     viewBox="0 0 24 24"
     width="16"
@@ -869,11 +924,11 @@
   <li
     {@attach rowDividerAttachment}
     id="{id}-option-{index}"
-    role="option"
+    role={native ? 'presentation' : 'option'}
     class="cinder-_option-row cinder-combobox__option"
-    aria-selected={value === option.value}
+    aria-selected={native ? undefined : value === option.value}
     aria-disabled={option.disabled || undefined}
-    aria-label={optionName(option)}
+    aria-label={native ? undefined : optionName(option)}
     data-cinder-active={index === activeIndex || undefined}
     onmousedown={(event) => {
       // mousedown rather than click so the option fires before the
@@ -889,13 +944,31 @@
       setActiveIndex(index);
     }}
   >
+    {#if isPicker && name}
+      <!-- Covers the row until mount. A chosen option that is disabled is neither `disabled`, so it
+           still submits, nor `inert`: it is its group's one tab stop. -->
+      <input
+        type="radio"
+        class="cinder-_option-radio"
+        name={native ? name : undefined}
+        value={option.value}
+        checked={value === option.value}
+        disabled={resolvedDisabled || (!!option.disabled && value !== option.value)}
+        inert={!native}
+        aria-hidden={native ? undefined : 'true'}
+        aria-disabled={(native && option.disabled) || undefined}
+        aria-label={native ? (optionName(option) ?? option.label) : undefined}
+        tabindex={native ? undefined : -1}
+      />
+    {/if}
     {#if selectedIndicator === 'start'}
       {@render checkMark(value === option.value)}
     {/if}
     {#if option.avatar?.trim()}
       <img class="cinder-combobox__option-avatar" src={option.avatar} alt="" loading="lazy" />
     {/if}
-    <span class="cinder-combobox__option-text">
+    <!-- Until mount the radio's name says all of it, so a reader does not hear it twice. -->
+    <span class="cinder-combobox__option-text" aria-hidden={native ? 'true' : undefined}>
       <span class="cinder-combobox__option-heading">
         <span class="cinder-combobox__option-label"
           >{option.label}{#if option.suffix}{' '}<span class="cinder-combobox__option-suffix"
@@ -917,7 +990,9 @@
     {#if optionMeta}
       <span class="cinder-combobox__option-meta">{@render optionMeta(option)}</span>
     {:else if option.meta}
-      <span class="cinder-combobox__option-meta">{option.meta}</span>
+      <span class="cinder-combobox__option-meta" aria-hidden={native ? 'true' : undefined}
+        >{option.meta}</span
+      >
     {/if}
     {#if selectedIndicator === 'end' && value === option.value}
       {@render checkMark(true)}
@@ -926,12 +1001,26 @@
 {/snippet}
 
 {#snippet optionList()}
+  {#if native && !filteredOptions.some((option) => option.value === value)}
+    <!-- No listed option holds the value, so this radio does: it submits what the field was given
+         until an option is chosen. -->
+    <input
+      type="radio"
+      class="cinder-_option-none cinder-sr-only"
+      {name}
+      value={value ?? ''}
+      checked
+      disabled={resolvedDisabled}
+      aria-label={placeholder || panelLabel}
+      aria-labelledby={placeholder || panelLabel ? undefined : context?.labelId}
+    />
+  {/if}
   <ul
     bind:this={listboxElement}
     id={listboxId}
-    role="listbox"
+    role={native ? 'presentation' : 'listbox'}
     class="cinder-combobox__listbox cinder-anchored-scroller"
-    aria-label={label ?? (ariaLabel?.trim() || undefined)}
+    aria-label={native ? undefined : (label ?? (ariaLabel?.trim() || undefined))}
     hidden={filteredOptions.length === 0 || undefined}
   >
     {#each optionSections as section (section.group ?? '')}
@@ -973,14 +1062,18 @@
     class="cinder-combobox__content"
     data-cinder-monospace={monospace ? '' : undefined}
     data-cinder-presentation={presentation}
+    data-cinder-indicator={native ? selectedIndicator : undefined}
     onkeydown={handlePanelKeydown}
     onmousedown={handlePanelMousedown}
   >
-    {#if isPicker}
+    {#if isPicker && !native}
       <label class="cinder-combobox__search-label" for="{id}-search">{searchPlaceholder}</label>
       <div class="cinder-combobox__search">
+        <!-- The panel of a picker with a `name` sits in the page's own form. An empty `form` keeps the
+             search out of it, so Enter in the search does not submit it. -->
         <ComboboxSearch
           id="{id}-search"
+          form={name ? '' : undefined}
           class="cinder-combobox__search-field"
           value={searchQuery}
           role="combobox"
@@ -1031,7 +1124,9 @@
     {/if}
     {#if capped && capNoteVisible}
       <div class="cinder-combobox__cap-note" data-testid="combobox-cap-note">
-        Showing {filteredOptions.length} of {matchedOptions.length}. Type to narrow.
+        Showing {filteredOptions.length} of {matchedOptions.length}.{native
+          ? ''
+          : ' Type to narrow.'}
       </div>
     {/if}
     {#if footer}
@@ -1042,53 +1137,80 @@
   </div>
 {/snippet}
 
+{#snippet fieldMarks()}
+  {#if loading}
+    <!-- Beside the chevron, not instead of it: a turning ring says the list is on its way, and
+         the field's own busy state and loading text carry the announcement. -->
+    <span class="cinder-combobox__spinner" aria-hidden="true"><Spinner size="sm" /></span>
+  {/if}
+  <span class="cinder-_field-chevron cinder-combobox__chevron" aria-hidden="true"></span>
+{/snippet}
+
+{#snippet pickerField(attributes: PopoverTriggerAttributes)}
+  <button
+    bind:this={triggerElement}
+    {...attributes}
+    popovertarget={interactive ? attributes.popovertarget : undefined}
+    data-cinder-popover-opener={undefined}
+    {...{ [UNHYDRATED_ATTRIBUTE]: native ? '' : undefined }}
+    {id}
+    type="button"
+    role={nativeTrigger ? undefined : 'combobox'}
+    class="cinder-combobox__input cinder-combobox__trigger"
+    data-cinder-size={size}
+    data-cinder-appearance={appearance}
+    data-cinder-open={open || undefined}
+    disabled={resolvedDisabled}
+    aria-haspopup={nativeTrigger ? undefined : 'listbox'}
+    aria-expanded={nativeTrigger ? undefined : open}
+    aria-controls={open ? listboxId : undefined}
+    aria-label={ariaLabel?.trim() || undefined}
+    aria-invalid={fieldAriaInvalid}
+    aria-required={(!nativeTrigger && resolvedRequired) || undefined}
+    aria-busy={loading || undefined}
+    aria-describedby={fieldDescribedBy}
+    onclick={handleTriggerClick}
+    onmousedown={handleTriggerMousedown}
+    onkeydown={handleTriggerKeydown}
+  >
+    {#if loading}
+      <span class="cinder-combobox__trigger-value" data-cinder-placeholder>{loadingLabel}</span>
+    {:else if selectedOption}
+      <span class="cinder-combobox__trigger-heading">
+        <span class="cinder-combobox__trigger-value"
+          >{selectedOption.triggerLabel ?? selectedOption.label}</span
+        >
+        {#if selectedOption.code}
+          <code class="cinder-combobox__option-code">{selectedOption.code}</code>
+        {/if}
+      </span>
+      {#if selectedOption.triggerDescription ?? selectedOption.description}
+        <span class="cinder-combobox__trigger-description"
+          >{selectedOption.triggerDescription ?? selectedOption.description}</span
+        >
+      {/if}
+    {:else}
+      <span class="cinder-combobox__trigger-value" data-cinder-placeholder>{placeholder ?? ''}</span
+      >
+    {/if}
+  </button>
+  {@render fieldMarks()}
+{/snippet}
+
 {#snippet comboboxControl()}
   <div class="cinder-combobox__control" data-cinder-open={open || undefined}>
     {#if isPicker}
-      <button
-        bind:this={triggerElement}
-        {id}
-        type="button"
-        role="combobox"
-        class="cinder-combobox__input cinder-combobox__trigger"
-        data-cinder-size={size}
-        data-cinder-appearance={appearance}
-        data-cinder-open={open || undefined}
-        disabled={resolvedDisabled}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={open ? listboxId : undefined}
-        aria-label={ariaLabel?.trim() || undefined}
-        aria-invalid={fieldAriaInvalid}
-        aria-required={resolvedRequired || undefined}
-        aria-busy={loading || undefined}
-        aria-describedby={fieldDescribedBy}
-        onclick={handleTriggerClick}
-        onmousedown={handleTriggerMousedown}
-        onkeydown={handleTriggerKeydown}
+      <!-- Without a `name` the field submits nothing, so its list waits for the script. A picker is
+           filtered from inside its panel, so its trigger may be covered. -->
+      <Popover
+        bind:open
+        {...panelProps}
+        trigger={pickerField}
+        lazy={!name}
+        class="{PANEL_CLASS} cinder-anchored-covers-when-cramped"
       >
-        {#if loading}
-          <span class="cinder-combobox__trigger-value" data-cinder-placeholder>{loadingLabel}</span>
-        {:else if selectedOption}
-          <span class="cinder-combobox__trigger-heading">
-            <span class="cinder-combobox__trigger-value"
-              >{selectedOption.triggerLabel ?? selectedOption.label}</span
-            >
-            {#if selectedOption.code}
-              <code class="cinder-combobox__option-code">{selectedOption.code}</code>
-            {/if}
-          </span>
-          {#if selectedOption.triggerDescription ?? selectedOption.description}
-            <span class="cinder-combobox__trigger-description"
-              >{selectedOption.triggerDescription ?? selectedOption.description}</span
-            >
-          {/if}
-        {:else}
-          <span class="cinder-combobox__trigger-value" data-cinder-placeholder
-            >{placeholder ?? ''}</span
-          >
-        {/if}
-      </button>
+        {@render panelBody()}
+      </Popover>
     {:else}
       <!-- svelte-ignore a11y_no_redundant_roles (the role is implicit only until mount removes `list`) -->
       <input
@@ -1128,13 +1250,8 @@
         onblur={handleBlur}
         onkeydown={handleKeydown}
       />
+      {@render fieldMarks()}
     {/if}
-    {#if loading}
-      <!-- Beside the chevron, not instead of it: a turning ring says the list is on its way, and
-           the field's own busy state and loading text carry the announcement. -->
-      <span class="cinder-combobox__spinner" aria-hidden="true"><Spinner size="sm" /></span>
-    {/if}
-    <span class="cinder-_field-chevron cinder-combobox__chevron" aria-hidden="true"></span>
   </div>
 
   {#if loadError && loadErrorInlineVisible}
@@ -1180,21 +1297,8 @@
   {#if panelMounted}
     <Popover
       bind:open
-      id="{id}-panel"
-      triggerRef={panelAnchor}
-      role="group"
-      {...panelLabel ? { label: panelLabel } : {}}
-      focusManagement="preserve"
-      wireTriggerAria={false}
-      closeOnEscape={false}
-      widthMode="match-anchor"
-      {sheetBelow}
-      portalScopeClass={classNames('cinder-combobox', className)}
-      class={classNames(
-        'cinder-combobox__panel cinder-anchored-fits-space',
-        // A picker is filtered from inside its panel, so its trigger may be covered.
-        isPicker && 'cinder-anchored-covers-when-cramped',
-      )}
+      {...panelProps}
+      class={PANEL_CLASS}
       onExitComplete={() => {
         panelMounted = false;
       }}

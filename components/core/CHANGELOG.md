@@ -37,6 +37,7 @@
 - `ApprovalCard`'s `noteDescription` sets the words under the note field in every layout. A host's `approval` facts in `Chat` accept it, and `decisionNoteCaption`.
 - With `labelsVisible`, a `KeyFacts` label and value read as one run of text, so a fact too long for its row continues from the row's edge instead of splitting into two columns. A fact with an icon is unchanged.
 - A `KeyFact` takes `monospace`, which sets its value in the code face.
+- Breaking: a `Select` with `presentation="listbox"` and a `Combobox` with `presentation="picker"` that have a `name` serve their list, so a page that never hydrates opens it, and a form submits what a person chose. A choice made before hydration is kept, shown and reported once, and a list left open stays open. The panel is no longer portaled: it stays inside the field, in the server HTML and in the page while closed, so a lookup of `[role="option"]` or of the panel finds closed lists too, a search field's `input` events and a footer's reach the form around the field, and a footer `<button>` with no `type` submits it. The server HTML grows with every option. Until mount, two of these fields in one form can't share a `name`. Without a `name`, nothing changes.
 - A page that loads `@lostgradient/cinder/panel` is as tall as its content: its `body` no longer keeps the foundation's `min-height: 100dvh`, so a host that sizes the frame to its content can shrink it.
 
 ## 0.44.0

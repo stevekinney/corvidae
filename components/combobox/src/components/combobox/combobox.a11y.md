@@ -13,6 +13,8 @@
 
 In server HTML that no script has hydrated, the text input points at a `datalist` of the enabled option labels, which the browser presents. The attribute is removed at mount, so the listbox is the only list.
 
+A `presentation="picker"` with a `name` serves its list instead. Until mount the field is a plain button that opens a group named by the field, holding one native radio button per option; each is named by its label and description, and the drawn text is hidden so it isn't read twice. When no listed option holds the value, one more radio button comes first, checked and named with the `placeholder`, or with the field's label when there is none. While it has the focus, the focus ring is around the list. Tab from the field reaches the checked radio button, and the arrow keys choose. At mount the radio buttons leave the accessibility tree and the Tab order, and the roles are those above. A list left open stays open, and focus on one of its radio buttons moves to the search field, with the chosen option active.
+
 ## Keyboard
 
 | Key       | Behavior                                                            |

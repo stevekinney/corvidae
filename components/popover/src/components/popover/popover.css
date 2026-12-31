@@ -337,6 +337,39 @@
     display: flex;
   }
 
+  /* A list's panel holds a scroller of its own with the options in it (COR-3717). So the panel does
+     not scroll beside its field, never fades over an option, and does not hold its title over one.
+     Its text is set as it is in a panel drawn outside the page: in lines as tall as the field's,
+     and with none of the alignment, case or wrapping of what is around the field. */
+  .cinder-popover.cinder-anchored-fits-space[popover] {
+    line-height: 1lh;
+    text-align: start;
+    text-indent: 0;
+    text-transform: none;
+    white-space: normal;
+    word-spacing: normal;
+    cursor: auto;
+  }
+
+  .cinder-popover.cinder-_scroll-fade.cinder-anchored-fits-space[popover] {
+    scroll-padding-block: auto;
+  }
+
+  .cinder-popover.cinder-anchored-fits-space[popover]:not(
+      [data-cinder-sheet],
+      [data-cinder-served]
+    ) {
+    overflow-y: hidden;
+  }
+
+  .cinder-popover.cinder-anchored-fits-space[popover]::after {
+    content: none;
+  }
+
+  .cinder-popover.cinder-anchored-fits-space[popover] > .cinder-popover__sheet-title {
+    position: relative;
+  }
+
   /* The docked sheet's title and Close button are in the server's HTML, and only a docked sheet
      shows them. */
   .cinder-popover[data-cinder-served]
