@@ -51,7 +51,11 @@ test('the notice keeps its distance from what follows it on every tab', async ({
         const notice = page.locator('.ib-agent-setup');
         await expect(notice).toBeVisible();
         await expect(notice).toContainText(AGENT_SETUP_COPY.title);
-        const next = page.locator('.ib-agent-setup + *');
+        // What the tab draws once it is read. Memory's stands in a stale region, which has no box.
+        await expect(page.getByTestId('agent-tab-loading')).toHaveCount(0);
+        const next = page.locator(
+          '.ib-agent-setup + :not(.cinder-stale-region), .ib-agent-setup + .cinder-stale-region > .ib-memory',
+        );
         await expect(next).toBeVisible();
         const boxes = await readBoxes(page, { notice, next });
         const gap = boxes.next.y - (boxes.notice.y + boxes.notice.height);
