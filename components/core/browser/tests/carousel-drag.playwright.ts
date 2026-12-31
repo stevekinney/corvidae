@@ -835,8 +835,36 @@ test.describe('a press while the row moves by itself', () => {
     });
   }
 
-  // Let go before the row has drawn a frame, or nearly. The change of slide before it is not the
-  // page's word against the drag.
+  /** Runs no animation frame until the function returned is called, as on a page that is busy. */
+  async function holdFrames(page: Page): Promise<() => Promise<void>> {
+    const release = await page.evaluateHandle(() => {
+      const request = window.requestAnimationFrame.bind(window);
+      const cancel = window.cancelAnimationFrame.bind(window);
+      const held = new Map<number, FrameRequestCallback>();
+      let holding = true;
+      window.requestAnimationFrame = (callback) => {
+        if (!holding) return request(callback);
+        // Below zero, where the browser gives no number of its own.
+        const id = -held.size - 1;
+        held.set(id, callback);
+        return id;
+      };
+      window.cancelAnimationFrame = (id) => {
+        if (held.has(id)) held.set(id, () => {});
+        else cancel(id);
+      };
+      return () => {
+        holding = false;
+        request((time) => {
+          for (const id of held.keys()) held.get(id)!(time);
+        });
+      };
+    });
+    return () => release.evaluate((draw) => draw());
+  }
+
+  // Let go before the row has drawn a frame. The change of slide before it is not the page's word
+  // against the drag.
   for (const [button, slide] of [
     ['Next', 3],
     ['Go to Slide 5', 6],
@@ -850,9 +878,11 @@ test.describe('a press while the row moves by itself', () => {
       await page.getByTestId(NAME).getByRole('button', { name: button, exact: true }).click();
       await rest(row);
       await page.mouse.move(from, box.y + 12);
+      const drawAgain = await holdFrames(page);
       await page.mouse.down();
       await page.mouse.move(from - 150, box.y + 12, { steps: 2 });
       await page.mouse.up();
+      await drawAgain();
       await rest(row);
       expect(Math.abs((await positionOf(row)) - (await placeOf(row, slide)))).toBeLessThanOrEqual(
         1,
