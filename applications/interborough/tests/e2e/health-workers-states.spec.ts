@@ -135,9 +135,6 @@ interface Fleet {
   /** Retry requests are held until `release` is called, for the moment the buttons read "Retrying 2…". */
   holdRetries: boolean;
   releases: (() => void)[];
-  /** Reads of the tasks list are left unanswered, and counted. */
-  holdTaskReads: boolean;
-  heldTaskReads: number;
   cleared: string[];
   retried: string[];
 }
@@ -150,8 +147,6 @@ function newFleet(overrides: Partial<Fleet> = {}): Fleet {
     pageSize: 25,
     holdRetries: false,
     releases: [],
-    holdTaskReads: false,
-    heldTaskReads: 0,
     cleared: [],
     retried: [],
     ...overrides,
@@ -286,10 +281,6 @@ async function answerFleet(page: Page, fleet: Fleet): Promise<void> {
       await new Promise<void>((resolve) => {
         fleet.releases.push(resolve);
       });
-    }
-    if (method === 'weft.task.queues.tasks' && fleet.holdTaskReads) {
-      fleet.heldTaskReads += 1;
-      return;
     }
     const result = answer(fleet, method, body.params ?? {});
     if (result === undefined) {
@@ -491,21 +482,26 @@ test('Clear all holds the tasks for an Undo toast, and sends nothing until the p
   expect(fleet.cleared).toEqual([]);
 });
 
-// A reload cuts the unanswered read, which reads as a server gone, just before `pagehide`.
-test('a held Clear all is sent when a reload cuts a read that is still unanswered', async ({
+// A navigation cuts the reads in flight, so a page can believe the server gone as it leaves.
+test('a held Clear all is sent by a page that leaves while it believes the server is gone', async ({
   context,
   page,
+  pageErrors,
 }) => {
+  // The health probe the test refuses, however often the page asks before and after the reload.
+  pageErrors.expectEvery({
+    pattern: /\/v1\/health|ERR_CONNECTION_REFUSED/,
+    reason: 'the test refuses the health probe so that the server stays gone',
+  });
   await resizeAndSettle(page, { width: 1280, height: 900 });
   const fleet = newFleet();
   await answerFleet(page, fleet);
   const sentDeletes = await noteDeletes(context, '/v1/tasks/diagnostics/dead-letter/');
   await page.goto('/health/workers?worker=reports-worker');
   await page.getByRole('button', { name: 'Clear all (2)' }).click();
-  fleet.holdTaskReads = true;
-  await page.getByRole('radio', { name: /^Waiting/ }).click();
-  await expect.poll(() => fleet.heldTaskReads).toBeGreaterThan(0);
-  fleet.holdTaskReads = false;
+  await page.route('**/v1/health', (route) => route.abort('connectionrefused'));
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await expect(page.getByText('You’re offline.').first()).toBeVisible();
 
   await page.reload();
 
