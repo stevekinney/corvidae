@@ -693,6 +693,9 @@ const closed = await outcomeOf(async () => {
   }
 });
 
+/** macOS sets this flag itself when a program enters raw mode, and clears it at the next read. */
+const PENDIN = 0x20000000;
+
 /** Half a code is typed, the command is stopped from elsewhere and continued with `fg`. */
 const continued = await outcomeOf(async () => {
   try {
@@ -742,15 +745,19 @@ const continued = await outcomeOf(async () => {
     await shows('shell> ');
     terminal.write('sh pair.sh\r');
     await shows('Pairing code: ');
-    const atPrompt = terminal.localFlags;
     terminal.write(code.slice(0, middle));
     await shows('Read.');
+    const atPrompt = terminal.localFlags;
     process.kill(Number(/pid=(\d+)\./.exec(screen)![1]), 'SIGTSTP');
     await shows('shell> ', 2);
     terminal.write('fg\r');
     await shows('Continued.');
+    expect(terminal.localFlags & ~PENDIN).toBe(atPrompt);
+    const reads = screen.split('Read.').length;
+    terminal.write(code.slice(middle, -1));
+    await shows('Read.', reads);
     expect(terminal.localFlags).toBe(atPrompt);
-    terminal.write(`${code.slice(middle)}\r`);
+    terminal.write(`${code.slice(-1)}\r`);
     await shows('Type yes to pair: ');
     terminal.write('no\r');
     await shows('shell> ', 3);

@@ -180,6 +180,9 @@ test('SIGINT before the question is asked ends the command as it does at the pro
   rethrow(early);
 });
 
+/** macOS sets this flag itself when a program enters raw mode, and clears it at the next read. */
+const PENDIN = 0x20000000;
+
 /** Half a secret is typed, the command is stopped from elsewhere and continued with `fg`. */
 const continued = await outcomeOf(async () => {
   received.length = 0;
@@ -201,15 +204,21 @@ const continued = await outcomeOf(async () => {
   await shellAsks(1);
   await run.type('sh connect.sh\r');
   await run.shows('Secret: ');
-  const atPrompt = run.terminal.localFlags;
   await run.type('MARKER-first');
   await run.shows('Read.');
+  const atPrompt = run.terminal.localFlags;
   process.kill(Number(/pid=(\d+)\./.exec(run.screen())![1]), 'SIGTSTP');
   await shellAsks(2);
   await run.type('fg\r');
   await run.shows('Continued.');
+  expect(run.terminal.localFlags & ~PENDIN).toBe(atPrompt);
+  const reads = run.screen().split('Read.').length;
+  await run.type('MARKER-');
+  await waitUntil(() => run.screen().split('Read.').length > reads || run.child.exitCode !== null, {
+    message: 'the command reading on',
+  });
   expect(run.terminal.localFlags).toBe(atPrompt);
-  await run.type('MARKER-second\r');
+  await run.type('second\r');
   await shellAsks(3);
   await run.type('stty -a; exit\r');
   await run.child.exited;
