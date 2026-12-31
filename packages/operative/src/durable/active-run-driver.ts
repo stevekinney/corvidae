@@ -26,7 +26,6 @@ import {
   settleRejectedRun,
 } from './active-run-result-reconstruction';
 import {
-  AGENT_RUN_WORKFLOW_RESULT_SCHEMA_VERSION,
   type AgentRunWorkflowResult,
   normalizeAgentRunWorkflowResult,
 } from './run-workflow-result';
@@ -374,35 +373,15 @@ export async function driveDurableRun(
     //
     // Reconstruct from the checkpoint so any steps completed before cancel() won
     // the race are preserved in the abort result — matching the normal durable
-    // completion path. Fall back to an empty run state if the checkpoint is
-    // unavailable (e.g. aborted before any step committed).
+    // completion path. A cancel that lands after the launch and before the first
+    // `saveConversation` starts leaves no checkpoint at all, and the run then
+    // settles from the conversation it was launched with (COR-3705).
     if (error instanceof Error && error.message === 'Workflow cancelled') {
-      let cancelledRunState = emptyRunState();
-      let cancelledConversation = conversation;
-      try {
-        const reconstructed = await reconstructRunResult(
-          context,
-          runId,
-          {
-            schemaVersion: AGENT_RUN_WORKFLOW_RESULT_SCHEMA_VERSION,
-            runId,
-            steps: 0,
-            content: '',
-            parts: [],
-            finishReason: 'aborted',
-          },
-          runtime,
-        );
-        cancelledRunState = reconstructed.runState;
-        cancelledConversation = reconstructed.conversation;
-      } catch {
-        // Checkpoint unavailable — fall back to the seed conversation and an
-        // empty run state (no steps committed before cancel won the race).
-      }
+      const cancelled = await loadSettlementState(context, runId, runtime, conversation);
       return finalizeRunResult({
         finishReason: 'aborted',
-        runState: cancelledRunState,
-        conversation: cancelledConversation,
+        runState: cancelled.runState,
+        conversation: cancelled.conversation,
         hooks,
         emitter,
         runStartTime,
@@ -461,12 +440,15 @@ export async function driveDurableRun(
   // The authoritative conversation on the durable path is the one rehydrated
   // from the checkpoint — the workflow mutates rehydrated snapshots per step,
   // never the input instance (which stays empty). Use the reconstructed one
-  // for the result AND the completion lifecycle so they agree.
+  // for the result AND the completion lifecycle so they agree. A transcript that
+  // cannot be read falls back to the input instance, never to an empty one (COR-3705).
   const {
     result,
     runState,
     conversation: durableConversation,
-  } = await reconstructRunResult(context, runId, summary, runtime);
+  } = await reconstructRunResult(context, runId, summary, runtime, {
+    launchConversation: conversation,
+  });
 
   // COR-1627: a run that stopped at its step limit announces it with `run.error` before
   // `run.completed`, like every other failure. The workflow body does not dispatch it (it would

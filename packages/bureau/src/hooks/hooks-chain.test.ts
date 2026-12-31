@@ -280,6 +280,97 @@ describe('how the workflow a hook starts begins', () => {
     expect(run.starts.map((start) => start.startedBy)).toEqual(['api-key']);
   });
 
+  const PERSON = undefined;
+  const KEY = 'api-key';
+  const NEXT_INPUT = { type: 'start-workflow', workflowId: 'lookup', input: 'event' } as const;
+
+  /** Fires `hook` for a person's run, with a first try that fails, and does `during` before the next. */
+  async function whileWaiting(
+    writer: RunStarter | undefined,
+    during: (run: ReturnType<typeof setup>, hookId: string) => Promise<unknown>,
+  ) {
+    const over = Promise.withResolvers<void>();
+    let waiting = false;
+    const run = setup(NO_HOOK, {
+      failingStarts: 1,
+      wait: () => {
+        waiting = true;
+        return over.promise;
+      },
+    });
+    const hook = await run.hooks.create({ ...LOOKUP, startedBy: writer });
+    const fired = run.fire('run.settled', { runId: 'r1' });
+    await waitForCondition(() => waiting, 'the delivery never waited for its next try');
+    await during(run, hook.id);
+    over.resolve();
+    await fired;
+    return { run, hook };
+  }
+
+  it.each([
+    ['a person’s hook that a key edits', PERSON, KEY],
+    ['a key’s hook that a person edits', KEY, PERSON],
+  ] as const)(
+    'is as when the delivery was queued, for %s before the next try',
+    async (...given) => {
+      const [, writer, editor] = given;
+      const { run } = await whileWaiting(writer, (setUp, hookId) =>
+        setUp.hooks.update(hookId, { action: NEXT_INPUT, startedBy: editor }),
+      );
+      await run.fire('run.settled', { runId: 'r2' });
+
+      expect(run.starts.map((start) => start.startedBy)).toEqual([writer, editor]);
+    },
+  );
+
+  it.each([
+    ['a person’s', PERSON, PERSON],
+    ['a key’s', KEY, KEY],
+  ] as const)('is as whoever sends again a delivery of a key’s hook, %s', async (...given) => {
+    const [, sender, expected] = given;
+    const { run } = await whileWaiting(KEY, async (setUp, hookId) => {
+      const [waiting] = await setUp.hooks.deliveries(hookId);
+      await setUp.hooks.retryDelivery(hookId, waiting!.id, { startedBy: sender });
+    });
+
+    expect(run.starts.map((start) => start.startedBy)).toEqual([expected]);
+  });
+
+  // Each sends the delivery after the one before failed, and the last one's goes through.
+  const A2A = 'a2a';
+  it.each([
+    [KEY, A2A, [KEY], KEY],
+    [KEY, A2A, [PERSON], A2A],
+    [KEY, A2A, [KEY, PERSON], A2A],
+    [KEY, A2A, [KEY, PERSON, KEY], KEY],
+    [KEY, A2A, [KEY, PERSON, KEY, PERSON], A2A],
+    [KEY, A2A, [PERSON, KEY, PERSON], A2A],
+    [PERSON, A2A, [KEY, PERSON], A2A],
+    [KEY, PERSON, [KEY, PERSON], PERSON],
+    [PERSON, PERSON, [KEY, PERSON], PERSON],
+    [KEY, KEY, [PERSON], KEY],
+    [PERSON, KEY, [PERSON, PERSON], KEY],
+  ] as const)(
+    'is told by the event’s run and the last to send it: hook %p, run %p, sent by %p, begun by %p',
+    async (...given) => {
+      const [writer, begins, senders, expected] = given;
+      const run = setup(NO_HOOK, {
+        // The three tries of the delivery itself, and every sender's but the last.
+        failingStarts: 3 + senders.length - 1,
+        runStarter: () => Promise.resolve(begins),
+      });
+      const hook = await run.hooks.create({ ...LOOKUP, startedBy: writer });
+      await run.fire('run.settled', { runId: 'r1' });
+      const [failed] = await run.hooks.deliveries(hook.id);
+      expect(failed).not.toHaveProperty('eventStarter');
+      for (const sender of senders) {
+        await run.hooks.retryDelivery(hook.id, failed!.id, { startedBy: sender });
+      }
+
+      expect(run.starts.map((start) => start.startedBy)).toEqual([expected]);
+    },
+  );
+
   it('reads a delivery stored without it, and none stored with a value it does not know', async () => {
     const run = setup(NO_HOOK);
     const hook = await run.hooks.create(LOOKUP);

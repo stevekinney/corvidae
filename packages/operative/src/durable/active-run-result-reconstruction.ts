@@ -35,11 +35,15 @@ import { type AgentRunWorkflowResult } from './run-workflow-result';
  * Goal accounting and validation use this, because an empty state fabricated
  * from a transient read failure would undercount budget and let a validator
  * judge a conversation that never existed.
+ *
+ * `uncommitted` is the conversation of a run that has not committed a transcript yet, an empty
+ * one unless a caller that holds the conversation the run was launched with passes it.
  */
 export async function readRunStateFromCheckpoint(
   context: DurableActiveRunContext,
   runId: string,
   runtime: RuntimeServices,
+  uncommitted?: Conversation,
 ): Promise<{ runState: RunState; conversation: Conversation }> {
   {
     const checkpoint = await context.checkpointStore.loadCheckpoint(runId, { strict: true });
@@ -51,7 +55,7 @@ export async function readRunStateFromCheckpoint(
           // OWN id is unaffected either way (`Conversation.from` restores
           // it verbatim).
           Conversation.from(checkpoint.conversation, { runtime })
-        : new Conversation(undefined, { runtime });
+        : (uncommitted ?? new Conversation(undefined, { runtime }));
 
     const runState = createRunState();
     runState.totalUsage = { ...checkpoint.cursor.totalUsage };
@@ -90,7 +94,9 @@ export async function readRunStateFromCheckpoint(
 /**
  * The tolerant read the live reattach and result entry points use: a checkpoint
  * that cannot be read yields an empty state rather than failing the run. Goal
- * code must not use this; see {@link readRunStateFromCheckpoint}.
+ * code must not use this; see {@link readRunStateFromCheckpoint}. Neither must a
+ * driver that holds the conversation the run was launched with: an empty
+ * conversation reads as a run that removed every row; see {@link loadSettlementState}.
  */
 export async function loadRunStateFromCheckpoint(
   context: DurableActiveRunContext,
@@ -115,18 +121,28 @@ export async function loadRunStateFromCheckpoint(
  * Every `StepResult.conversation` is set to the single final rehydrated
  * instance — matching `executeLoop`, where each step's `conversation` is the one
  * live run conversation — so gateway's step/snapshot mapping sees the same shape.
+ *
+ * With `launchConversation`, the state comes from {@link loadSettlementState}, so a run whose
+ * transcript cannot be read keeps the rows it was launched with (COR-3705).
  */
 export async function reconstructRunResult(
   context: DurableActiveRunContext,
   runId: string,
   summary: AgentRunWorkflowResult,
   runtime: RuntimeServices,
-  options: { readonly strictCheckpointRead?: boolean } = {},
+  options: {
+    readonly strictCheckpointRead?: boolean;
+    readonly launchConversation?: Conversation;
+  } = {},
 ): Promise<{ result: RunResult; runState: RunState; conversation: Conversation }> {
-  const load = options.strictCheckpointRead
-    ? readRunStateFromCheckpoint
-    : loadRunStateFromCheckpoint;
-  const { runState, conversation } = await load(context, runId, runtime);
+  const { strictCheckpointRead, launchConversation } = options;
+  const load = strictCheckpointRead ? readRunStateFromCheckpoint : loadRunStateFromCheckpoint;
+  const { runState, conversation } =
+    launchConversation === undefined
+      ? await load(context, runId, runtime)
+      : await loadSettlementState(context, runId, runtime, launchConversation, {
+          refuseOlderRecords: true,
+        });
   const terminalError = reconstructTerminalRunError({
     finishReason: summary.finishReason,
     steps: summary.steps,
@@ -394,39 +410,64 @@ export function settleRejectedRun(args: SettleRejectedRunArgs): RunResult {
 }
 
 /**
- * The state a failed run settles from: what its checkpoint committed (COR-1587). The checkpoint is
- * the authoritative transcript on the durable path, because the workflow mutates rehydrated
- * snapshots per step and never the instance the run was launched with. A settlement from the
- * launch conversation and an empty state would carry no steps and zero usage, and the terminal
- * save a host makes from `run.completed` would drop the committed rows, and any follow-up the run
- * delivered, from the session for good.
+ * The state a run settles from, however it ended: what its checkpoint committed (COR-1587). The
+ * checkpoint is the authoritative transcript on the durable path, because the workflow mutates
+ * rehydrated snapshots per step and never the instance the run was launched with. A settlement
+ * from the launch conversation and an empty state would carry no steps and zero usage, and the
+ * terminal save a host makes would drop the committed rows, and any follow-up the run delivered,
+ * from the session for good.
  *
- * Falls back to the launch conversation and an empty state when the checkpoint holds neither a
- * step nor a transcript (the run failed before it committed anything). Also falls back when the
- * checkpoint cannot be read, and says so with one warning that names the run: failing the settle
- * instead would leave the run `running` with no terminal event, but the terminal record then
- * carries no steps, so the fallback is never silent.
+ * A run that ended before it committed a transcript settles from the launch conversation, never
+ * from an empty one: a host reads a row missing from the settled conversation as one the run
+ * removed, and deletes it from the thread (COR-3705). A committed transcript always wins, so a
+ * row the run removed, as a compaction does, stays removed.
+ *
+ * A checkpoint that cannot be read costs the run its steps and usage, and one warning that names
+ * the run says so: failing the settle instead would leave the run `running` with no terminal
+ * event. The transcript is then read on its own, because a damaged step or cursor says nothing
+ * against it, and the launch conversation is used only when the transcript cannot be read either.
+ *
+ * `refuseOlderRecords` rejects for a checkpoint an older build wrote, as
+ * {@link loadRunStateFromCheckpoint} does (COR-713), instead of settling without its steps.
  */
 export async function loadSettlementState(
   context: DurableActiveRunContext,
   runId: string,
   runtime: RuntimeServices,
   launchConversation: Conversation,
+  options: { readonly refuseOlderRecords?: boolean } = {},
 ): Promise<{ runState: RunState; conversation: Conversation }> {
   try {
-    const loaded = await readRunStateFromCheckpoint(context, runId, runtime);
-    if (loaded.runState.steps.length > 0 || loaded.conversation.getMessages().length > 0) {
-      return loaded;
-    }
+    return await readRunStateFromCheckpoint(context, runId, runtime, launchConversation);
   } catch (error) {
+    if (options.refuseOlderRecords && error instanceof UnsupportedCheckpointRecordVersionError) {
+      throw error;
+    }
+    const committed = await readCommittedTranscript(context, runId, runtime);
     console.warn(
-      `[operative] Could not read the checkpoint of durable run "${runId}" to settle it as failed; ` +
-        `settling from the launch conversation, so its terminal record may omit steps it committed: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
+      `[operative] Could not read the checkpoint of durable run "${runId}" to settle it; ` +
+        (committed === undefined
+          ? 'settling from the conversation it was launched with, so rows and steps it committed may be missing'
+          : 'settling from its transcript alone, so its terminal record omits the steps it committed') +
+        `: ${error instanceof Error ? error.message : String(error)}`,
     );
+    return { runState: emptyRunState(), conversation: committed ?? launchConversation };
   }
-  return { runState: emptyRunState(), conversation: launchConversation };
+}
+
+/** The transcript a run committed, or `undefined` when there is none or it cannot be read. */
+async function readCommittedTranscript(
+  context: DurableActiveRunContext,
+  runId: string,
+  runtime: RuntimeServices,
+): Promise<Conversation | undefined> {
+  try {
+    const snapshot = await context.checkpointStore.loadConversation(runId, { strict: true });
+    return snapshot === null ? undefined : Conversation.from(snapshot, { runtime });
+  } catch {
+    // The caller already reports the checkpoint it could not read.
+    return undefined;
+  }
 }
 
 /**
