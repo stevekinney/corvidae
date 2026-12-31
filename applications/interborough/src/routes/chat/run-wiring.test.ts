@@ -2960,3 +2960,86 @@ describe('what a reloaded thread says of its last run', () => {
     });
   });
 });
+
+describe('the row a refused start was to open its turn with (COR-3678)', () => {
+  const busy = () => stream([{ type: 'RUN_ERROR', code: 'INVALID_INPUT', message: 'No.' }]);
+
+  /** Starts the same turn once for each answer, and reads what each was refused with. */
+  async function startedTwice(answers: Response[]) {
+    const conversation = appendUserMessage(empty(), 'Refund it');
+    // Counted first: the mount takes each answer off the list as it gives it.
+    const starts = answers.length;
+    const stubbed = mount(answers);
+    const wiring = createChatRunWiring({
+      agentName: () => 'request-human-input',
+      fetch: stubbed.fetch,
+      conversation: () => conversation,
+    });
+    const openers: Array<string | undefined> = [];
+    for (let start = 0; start < starts; start += 1) {
+      await frames(wiring, conversation).catch(() => undefined);
+      openers.push(wiring.takeRefusal()?.opener);
+    }
+    return { openers, row: conversation.ids.at(-1) };
+  }
+
+  test('is named when no start has been admitted with it', async () => {
+    const { openers, row } = await startedTwice([busy()]);
+    expect(openers).toEqual([row]);
+  });
+
+  test('is not named once a start has been admitted with it, so the refusal is shown', async () => {
+    const { openers } = await startedTwice([stream([started(), finished()]), busy()]);
+    expect(openers).toEqual([undefined, undefined]);
+  });
+});
+
+describe('a Stop before the mount answers a start (COR-3678)', () => {
+  const asked = () => appendUserMessage(empty(), 'Refund it');
+
+  test('never issues a start that has not left', async () => {
+    const conversation = asked();
+    const { wiring, sent } = wiringOver([stream([started(), finished()])], () => conversation);
+    const events = (await wiring.transport(
+      request(conversation),
+    )) as AsyncIterable<ChatStreamEvent>;
+
+    const cut = wiring.cutStart();
+    await Array.fromAsync(events).catch(() => undefined);
+
+    expect(cut?.opener).toBe(conversation.ids.at(-1));
+    expect(await cut?.went).toBe(false);
+    expect(sent).toEqual([]);
+  });
+
+  test.each([
+    ['taken', () => stream([started(), finished()]), true],
+    ['refused', () => stream([{ type: 'RUN_ERROR', code: 'THREAD_BUSY', message: 'No.' }]), false],
+    ['unanswered', () => new Response('', { status: 503 }), false],
+  ] as const)('says whether the mount took one that had: %s', async (_name, answer, went) => {
+    const conversation = asked();
+    let cut: ReturnType<ReturnType<typeof createChatRunWiring>['cutStart']>;
+    const { wiring } = wiringOver(
+      [
+        () => {
+          cut = wiring.cutStart();
+          return answer();
+        },
+      ],
+      () => conversation,
+    );
+
+    await frames(wiring, conversation).catch(() => undefined);
+
+    expect(await cut?.went).toBe(went);
+  });
+
+  test('has nothing to cut once the start is answered', async () => {
+    const conversation = asked();
+    const { wiring } = wiringOver([stream([started(), finished()])], () => conversation);
+
+    await frames(wiring, conversation);
+
+    expect(wiring.cutStart()).toBeUndefined();
+  });
+});
