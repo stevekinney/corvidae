@@ -340,6 +340,26 @@ const agentDetailSchema = agentListingSchema.extend({
       }),
     )
     .nullable(),
+  /**
+   * What to read before a save (COR-3736): the agent's text was changed outside the operations since
+   * it was last saved. `null` when it wasn't, for a caller who may not write agents, and for a code
+   * agent.
+   */
+  textChange: z
+    .object({
+      /** The definition as it is, to compare with `lastSaved.text`; the file's text without one. */
+      text: z.string(),
+      /** The newest version a person saved; `null` when nobody has. */
+      lastSaved: z
+        .object({
+          revision: z.number().int().positive(),
+          savedAt: z.string(),
+          /** `null` when the change is in something no operation writes. */
+          text: z.string().nullable(),
+        })
+        .nullable(),
+    })
+    .nullable(),
 });
 
 /**
@@ -506,6 +526,13 @@ const expectedReferencesInput = z
     'The reference documents as the caller read them: the `path` and `digest` of each entry of `referenceDocuments`. A document the definition lists that has another digest now, or that is left out here, refuses the write as a `Conflict` with the reason `agent-reference-changed`, whose message names it, and nothing is written. A save records its author for the file and the documents they read, so a save that omits this for a definition with documents records no author.',
   );
 
+/** COR-3736 — the file a save is made over, as its saver was shown it. */
+const shownHashInput = hash
+  .optional()
+  .describe(
+    'The `hash` of the file whose text, with its `textChange`, was shown to the person who saves: the file the write replaces, or the one `copyOf` names. Where a `textChange` is there to read, a save that omits this, or that names another file, is made and records no author.',
+  );
+
 const referenceDocumentInputSchema = z
   .object({
     path: z.string().min(1),
@@ -666,6 +693,10 @@ function detailView(
             changed,
             text: readsDocuments ? content : null,
           })),
+    textChange:
+      detail.textChange === undefined || !readsDocuments
+        ? null
+        : { text: detail.textChange.text, lastSaved: detail.textChange.lastSaved },
   };
 }
 
@@ -861,6 +892,7 @@ const createInput = z.object({
       'The identifier of the agent this definition is a copy of, which is not stored. A copy of a Codex agent that keeps its `codex.billing` is saved while Codex uses the other payer. A source that is missing, that the caller cannot read, or that names another `billing` changes nothing.',
     ),
   expectedReferences: expectedReferencesInput,
+  shownHash: shownHashInput,
 });
 
 /**
@@ -915,6 +947,7 @@ export const agentDefinitionsCreateOperation = defineOperation<
         approvalChanges: approvalChangesOf(principal),
         hides: await host.hiddenModels(principal),
         expectedReferences: input.expectedReferences,
+        shownHash: input.shownHash,
         ...readableSource(host, principal, input.copyOf),
       });
       await audit(host, principal, 'agent.created', result);
@@ -930,6 +963,7 @@ const updateInput = z.object({
   expectedHash: hash,
   definition: definitionInputSchema,
   expectedReferences: expectedReferencesInput,
+  shownHash: shownHashInput,
 });
 
 const addReferenceInput = z.object({
@@ -948,6 +982,7 @@ const renameInput = z.object({
   definition: definitionInputSchema.optional(),
   referenceDocuments: referenceDocumentsInput.optional(),
   expectedReferences: expectedReferencesInput,
+  shownHash: shownHashInput,
 });
 const renameResultSchema = z.object({
   from: z.string(),
@@ -967,7 +1002,7 @@ const agentDefinitionsRenameOperation = defineOperation<
   mcpExposable: false,
   summary: 'Change a saved agent identifier',
   description:
-    'Changes a saved file agent identifier if it still has expectedHash. Supplying definition saves those staged edits and reference documents in the same durable operation. Schedules, workflow agent references and agent-scoped hooks move to the new identifier from the caller perspective; retained schedule chats keep their existing chat. Code and plugin agents cannot be changed this way. Only a signed-in person can loosen an agent’s approvals: from any other caller, a definition that asks for less than the saved agent is Forbidden, and neither the edits nor the identifier change is made.',
+    'Changes a saved file agent identifier if it still has expectedHash. Supplying definition saves those staged edits and reference documents in the same durable operation. Schedules, workflow agent references and agent-scoped hooks move to the new identifier from the caller perspective; retained schedule chats keep their existing chat. Without a definition the change records its author only when they are the recorded author of the whole file. Code and plugin agents cannot be changed this way. Only a signed-in person can loosen an agent’s approvals: from any other caller, a definition that asks for less than the saved agent is Forbidden, and neither the edits nor the identifier change is made.',
   destructive: true,
   tags: ['Agents'],
   inputSchema: renameInput,
@@ -1004,6 +1039,7 @@ const agentDefinitionsRenameOperation = defineOperation<
           ? {}
           : { referenceDocuments: input.referenceDocuments }),
         expectedReferences: input.expectedReferences,
+        shownHash: input.shownHash,
       });
       const { from, to, sourceHash, phase } = result;
       if (phase !== 'cutover') {
@@ -1034,7 +1070,7 @@ const agentDefinitionsAddReferenceOperation = defineOperation<
   mcpExposable: false,
   summary: 'Add an agent reference document',
   description:
-    'Adds a UTF-8 text document up to 64 KiB beside an editable saved agent and records its reserved path in that agent’s definition. PDF files and a document with a name already used by that agent are refused. The caller sends the hash it read; a changed agent file is answered StaleRevision and is not replaced. Requires bureau.agents:write unless the caller owns the deployment’s agents.',
+    'Adds a UTF-8 text document up to 64 KiB beside an editable saved agent and records its reserved path in that agent’s definition. PDF files and a document with a name already used by that agent are refused. The caller sends the hash it read; a changed agent file is answered StaleRevision and is not replaced. The save records its author only when they are the recorded author of the whole file. Requires bureau.agents:write unless the caller owns the deployment’s agents.',
   destructive: true,
   tags: ['Agents'],
   inputSchema: addReferenceInput,
@@ -1070,7 +1106,7 @@ export const agentDefinitionsUpdateOperation = defineOperation<
   mcpExposable: false,
   summary: 'Replace an agent definition',
   description:
-    'Replaces the agent file for `id` with `definition`, if it still hashes to `expectedHash` (the `hash` a read returned). Frontmatter keys Bureau does not know stay in the file, and an omitted `effort`, `skills`, `a2a`, `limits`, `retry`, `compaction`, `references`, `guardrails`, `escalations`, `interceptors` or `approvals` keeps the file’s value, and a `limits` that omits `steps`, `cost` or `tools` keeps that limit (`null` removes any but `a2a`). An omitted `codex` keeps the file’s, and a `codex` that omits `billing` keeps the file’s payer; a changed `billing` that is not the payer Codex uses now is refused `Unprocessable` with the reason `needs-setup`, while a kept one is saved. An `effort` the `model` does not support, including a kept one after a change of `model`, is refused `Unprocessable` with the reason `effort-not-supported`. A `skills` entry the file does not already list must be a skill the deployment can grant: one from a source it does not trust, or one its catalog lacks, is refused `Unprocessable` with the reason `skill-not-grantable`. A `model` or `models` entry the `modelPolicy` deployment or Bureau layer forbids is refused `Unprocessable` with the reason `model-policy-denied`, though the file already names it: an update that keeps a model the policy has since come to forbid is refused, and one that changes it saves. A changed `model` or `worker` that names a paired Worker is checked as for `create` (`worker-not-paired`, `worker-choice-not-offered`), an added setting a Worker cannot honor is refused with the reason `worker-setting-not-supported`, and a `definition` that keeps both is saved even when that Worker is gone. On a deployment that several people share, the Worker runs the file and its reference documents only as the person who paired it last saved them, and a save by them that changes nothing counts; an omitted `worker` is no Worker, so a `worker/` model needs it sent. A `definition` that omits `models` removes the file’s list, as omitting `tools` removes its tools. A file that changed since is a `StaleRevision` fault whose `currentRevision` is the hash now on disk, and nothing is written. A definition that changes nothing writes nothing and returns the same hash. A run in progress keeps the definition it started with. Only a signed-in person can loosen an agent’s approvals: from any other caller, a `definition` that makes a tool, or Codex, ask for less than the file does is `Forbidden` as a whole, where a tool the file gives no `approvals` entry asks at its default and an added tool is compared with its default. The same caller sets a tool whose level is stricter than its default to `blocked` instead of removing it; a tool the deployment does not hold cannot be set, so a signed-in person saves the agent without it. Requires `bureau.agents:write` unless the caller owns the deployment’s agents; anyone else is answered `NotFound`, as is an update of a code-defined key, before any file is read.',
+    'Replaces the agent file for `id` with `definition`, if it still hashes to `expectedHash` (the `hash` a read returned). Frontmatter keys Bureau does not know stay in the file, and an omitted `effort`, `skills`, `a2a`, `limits`, `retry`, `compaction`, `references`, `guardrails`, `escalations`, `interceptors` or `approvals` keeps the file’s value, and a `limits` that omits `steps`, `cost` or `tools` keeps that limit (`null` removes any but `a2a`). An omitted `codex` keeps the file’s, and a `codex` that omits `billing` keeps the file’s payer; a changed `billing` that is not the payer Codex uses now is refused `Unprocessable` with the reason `needs-setup`, while a kept one is saved. An `effort` the `model` does not support, including a kept one after a change of `model`, is refused `Unprocessable` with the reason `effort-not-supported`. A `skills` entry the file does not already list must be a skill the deployment can grant: one from a source it does not trust, or one its catalog lacks, is refused `Unprocessable` with the reason `skill-not-grantable`. A `model` or `models` entry the `modelPolicy` deployment or Bureau layer forbids is refused `Unprocessable` with the reason `model-policy-denied`, though the file already names it: an update that keeps a model the policy has since come to forbid is refused, and one that changes it saves. A changed `model` or `worker` that names a paired Worker is checked as for `create` (`worker-not-paired`, `worker-choice-not-offered`), an added setting a Worker cannot honor is refused with the reason `worker-setting-not-supported`, and a `definition` that keeps both is saved even when that Worker is gone. On a deployment that several people share, the Worker runs the file and its reference documents only as the person who paired it last saved them, and a save by them that changes nothing counts; where the file was changed outside the operations, a save counts only with the `shownHash` of what was shown; an omitted `worker` is no Worker, so a `worker/` model needs it sent. A `definition` that omits `models` removes the file’s list, as omitting `tools` removes its tools. A file that changed since is a `StaleRevision` fault whose `currentRevision` is the hash now on disk, and nothing is written. A definition that changes nothing writes nothing and returns the same hash. A run in progress keeps the definition it started with. Only a signed-in person can loosen an agent’s approvals: from any other caller, a `definition` that makes a tool, or Codex, ask for less than the file does is `Forbidden` as a whole, where a tool the file gives no `approvals` entry asks at its default and an added tool is compared with its default. The same caller sets a tool whose level is stricter than its default to `blocked` instead of removing it; a tool the deployment does not hold cannot be set, so a signed-in person saves the agent without it. Requires `bureau.agents:write` unless the caller owns the deployment’s agents; anyone else is answered `NotFound`, as is an update of a code-defined key, before any file is read.',
   destructive: true,
   tags: ['Agents'],
   inputSchema: updateInput,
@@ -1100,6 +1136,7 @@ export const agentDefinitionsUpdateOperation = defineOperation<
         approvalChanges: approvalChangesOf(principal),
         hides: await host.hiddenModels(principal),
         expectedReferences: input.expectedReferences,
+        shownHash: input.shownHash,
       });
       if (result.hash !== input.expectedHash) {
         await audit(host, principal, 'agent.updated', result, input.expectedHash);
@@ -1230,7 +1267,7 @@ export const agentDefinitionsGetOperation = defineOperation<
   mcpExposable: false,
   summary: 'Read one agent definition',
   description:
-    'Returns one agent: whether it is `ready`, `invalid` (with the `problem` that makes it so), or `unavailable` (a code agent of a disabled plugin, with the `unavailable` reason, such as `Plugin Demo is disabled`, and the `plugin`; it can be read and duplicated, and no run can start on it), whether it opts into A2A (`a2a`: the handler’s `a2a` allowlist for a code-defined agent, its own file for a persisted one; an invalid file never opts in, even when its `a2a` key says so), its `definitionRevision` (`null` for an invalid file), and, for a file, its `hash`, exact `text`, and parsed `definition` (its `from`, COR-2234, is the agent a copy was made from and its version then, a file agent’s `hash` or a code agent’s version, `null` for a file that is not a copy). A file agent with reference documents also has `referenceSizes`, each document’s `path` and its `size` in bytes (its text as UTF-8), in the order its `references` lists them, and `referenceDocuments`, the same documents with the `digest` of each, whether it `changed` since the caller last saved the agent, or they never saved it with that document (always `false` on a deployment where a paired Worker runs what anybody saved), and its `text`, which is `null` for a caller without `bureau.agents:write`; both are `null` for a code agent, a file with no references, and a file whose documents could not all be read. An editor writes a change back with `expectedHash` set to `hash` and `expectedReferences` set to the `path` and `digest` of each entry of `referenceDocuments`. A code-defined agent has `source: "code"`, no hash, no `text`, and no `definition`; its `codeDefinition` is what the agent states about itself, read-only, with a code agent’s saved overrides in force applied (`bureau.agents.overrides.get` reads them apart): its `instructions`, its `model` (`<provider>/<model>`, `null` for a scripted or routed agent) and the `models` a session may switch to, its `tools` and executable `skills` by name, and its `card`. A file agent has `codeDefinition: null`. `dropped` states, before any write, what a copy of the agent would lose, from the same function `bureau.agents.definitions.duplicate` answers its own `dropped` from (`generate` where a code agent names no model, `stopWhen`, `approvals`, `outputSchema`, `guardrails`, each only when the agent has it); it is empty for a file agent and a built-in agent. `fromNow`, for a copy whose file records a source (`definition.from`), is the version that source is at now (a code agent’s own `version` else its plugin’s, or a file agent’s `hash`), which `definition.from.version` is compared with; it is `null` when the file is not a copy or its source is not loaded. Requires `bureau.agents:read` unless the caller owns the deployment’s agents; anyone else is answered `NotFound`.',
+    'Returns one agent: whether it is `ready`, `invalid` (with the `problem` that makes it so), or `unavailable` (a code agent of a disabled plugin, with the `unavailable` reason, such as `Plugin Demo is disabled`, and the `plugin`; it can be read and duplicated, and no run can start on it), whether it opts into A2A (`a2a`: the handler’s `a2a` allowlist for a code-defined agent, its own file for a persisted one; an invalid file never opts in, even when its `a2a` key says so), its `definitionRevision` (`null` for an invalid file), and, for a file, its `hash`, exact `text`, and parsed `definition` (its `from`, COR-2234, is the agent a copy was made from and its version then, a file agent’s `hash` or a code agent’s version, `null` for a file that is not a copy). A file agent with reference documents also has `referenceSizes`, each document’s `path` and its `size` in bytes (its text as UTF-8), in the order its `references` lists them, and `referenceDocuments`, the same documents with the `digest` of each, whether it `changed` since the caller last saved the agent, or they never saved it with that document (always `false` on a deployment where a paired Worker runs what anybody saved), and its `text`, which is `null` for a caller without `bureau.agents:write`; both are `null` for a code agent, a file with no references, and a file whose documents could not all be read. `textChange` is what a person reads before they save a file whose text was changed outside the operations since it was last saved, on a deployment where a paired Worker runs only what the person who paired it saved: `lastSaved` is the newest version a person saved (its `revision`, `savedAt` and definition as `text`, which is `null` when the change is in something no operation writes, such as `examples`), or `null` when nobody has, and `text` is the definition as it is now, written the same way, or the file’s exact text when there is nothing to compare; it is `null` when there is nothing to read, and for a caller without `bureau.agents:write`. An editor writes a change back with `expectedHash` set to `hash`, `expectedReferences` set to the `path` and `digest` of each entry of `referenceDocuments`, and `shownHash` set to `hash` once it has shown the `textChange`. A code-defined agent has `source: "code"`, no hash, no `text`, and no `definition`; its `codeDefinition` is what the agent states about itself, read-only, with a code agent’s saved overrides in force applied (`bureau.agents.overrides.get` reads them apart): its `instructions`, its `model` (`<provider>/<model>`, `null` for a scripted or routed agent) and the `models` a session may switch to, its `tools` and executable `skills` by name, and its `card`. A file agent has `codeDefinition: null`. `dropped` states, before any write, what a copy of the agent would lose, from the same function `bureau.agents.definitions.duplicate` answers its own `dropped` from (`generate` where a code agent names no model, `stopWhen`, `approvals`, `outputSchema`, `guardrails`, each only when the agent has it); it is empty for a file agent and a built-in agent. `fromNow`, for a copy whose file records a source (`definition.from`), is the version that source is at now (a code agent’s own `version` else its plugin’s, or a file agent’s `hash`), which `definition.from.version` is compared with; it is `null` when the file is not a copy or its source is not loaded. Requires `bureau.agents:read` unless the caller owns the deployment’s agents; anyone else is answered `NotFound`.',
   destructive: false,
   tags: ['Agents'],
   inputSchema: getInput,
@@ -1450,6 +1487,7 @@ const restoreInput = z.object({
   revision: z.number().int().positive().describe('The `revision` of the version to restore.'),
   expectedHash: hash,
   expectedReferences: expectedReferencesInput,
+  shownHash: shownHashInput,
 });
 const restoreOutput = writeResultSchema.extend({
   /** The definition revision the file is at now; `null` if the catalog does not list it. */
@@ -1466,7 +1504,7 @@ export const agentVersionsRestoreOperation = defineOperation<
   mcpExposable: false,
   summary: 'Restore a saved version of an agent',
   description:
-    'Writes the definition of version `revision` back to the agent’s file as a new revision, if the file still hashes to `expectedHash`, and returns the new `hash` and `revision`. The restore is itself a save, so it appends a new version equal in content to the one restored and leaves the older versions as they were. `expectedHash` is the hash of the file’s bytes as `bureau.agents.definitions.get` returns it (`hash`), never the `hash` of a version from `versions.list`, which for an agent with references is an identity hash that also folds in the reference documents; sending it is a `StaleRevision` fault. The definition’s `references` list is restored, but the documents are not: they are whatever those paths name when the file is read again (the version’s `referenceDigests` say what they were), and `examples` are not restored either; the file keeps what it has. A file that moved since is a `StaleRevision` fault whose `currentRevision` is the hash now on disk; a definition that no longer resolves (its model or a tool is gone from the deployment, a reference document is missing or too large (`missing-reference`, `reference-too-large`), a guardrail or interceptor it lists is no longer contributed (`reference-unresolved`), a guardrail’s schema no longer accepts the configuration it gives (`invalid-guardrail-configuration`), it enables compaction with no summarizer, the `modelPolicy` deployment or Bureau layer now forbids its model (`model-policy-denied`), its model does not support its `effort` (`effort-not-supported`), or it names another paired Worker than the file does and the caller did not pair that one (`worker-not-paired`) or it does not offer the model (`worker-choice-not-offered`)) is `Unprocessable`; an unknown version is `NotFound`; each writes nothing. A document in `expectedReferences` that changed since is a `Conflict` with the reason `agent-reference-changed`; one the version lists and `expectedReferences` lacks is accepted, and the restore then records no author. Restoring the definition the file already has writes nothing and returns the same hash. For a code agent the catalog runs (a built-in agent, or the agent of a running plugin, COR-2009, COR-2228) the version’s overrides are saved again as a new version under the checks of `bureau.agents.overrides.update`, `expectedHash` is the hash `bureau.agents.overrides.get` returns, and `revision` in the answer is the new version; the restore is audited as `agent.updated`. Only a signed-in person can loosen an agent’s approvals: from any other caller, a version that asks for less than the agent does is `Forbidden` and nothing is written. Requires `bureau.agents:write` unless the caller owns the deployment’s agents; anyone else is answered `NotFound`.',
+    'Writes the definition of version `revision` back to the agent’s file as a new revision, if the file still hashes to `expectedHash`, and returns the new `hash` and `revision`. The restore is itself a save, so it appends a new version equal in content to the one restored and leaves the older versions as they were. `expectedHash` is the hash of the file’s bytes as `bureau.agents.definitions.get` returns it (`hash`), never the `hash` of a version from `versions.list`, which for an agent with references is an identity hash that also folds in the reference documents; sending it is a `StaleRevision` fault. The definition’s `references` list is restored, but the documents are not: they are whatever those paths name when the file is read again (the version’s `referenceDigests` say what they were), and `examples` are not restored either; the file keeps what it has. A file that moved since is a `StaleRevision` fault whose `currentRevision` is the hash now on disk; a definition that no longer resolves (its model or a tool is gone from the deployment, a reference document is missing or too large (`missing-reference`, `reference-too-large`), a guardrail or interceptor it lists is no longer contributed (`reference-unresolved`), a guardrail’s schema no longer accepts the configuration it gives (`invalid-guardrail-configuration`), it enables compaction with no summarizer, the `modelPolicy` deployment or Bureau layer now forbids its model (`model-policy-denied`), its model does not support its `effort` (`effort-not-supported`), or it names another paired Worker than the file does and the caller did not pair that one (`worker-not-paired`) or it does not offer the model (`worker-choice-not-offered`)) is `Unprocessable`; an unknown version is `NotFound`; each writes nothing. A document in `expectedReferences` that changed since is a `Conflict` with the reason `agent-reference-changed`; one the version lists and `expectedReferences` lacks is accepted, and the restore then records no author. A version whose text was written outside the operations is restored and records no author either. Restoring the definition the file already has writes nothing and returns the same hash. For a code agent the catalog runs (a built-in agent, or the agent of a running plugin, COR-2009, COR-2228) the version’s overrides are saved again as a new version under the checks of `bureau.agents.overrides.update`, `expectedHash` is the hash `bureau.agents.overrides.get` returns, and `revision` in the answer is the new version; the restore is audited as `agent.updated`. Only a signed-in person can loosen an agent’s approvals: from any other caller, a version that asks for less than the agent does is `Forbidden` and nothing is written. Requires `bureau.agents:write` unless the caller owns the deployment’s agents; anyone else is answered `NotFound`.',
   destructive: true,
   tags: ['Agents'],
   inputSchema: restoreInput,
@@ -1507,6 +1545,7 @@ export const agentVersionsRestoreOperation = defineOperation<
         approvalChanges: approvalChangesOf(principal),
         hides: await host.hiddenModels(principal),
         expectedReferences: input.expectedReferences,
+        shownHash: input.shownHash,
       });
       // Read before the audit write is awaited, so a save that settles during it is not reported
       // as this restore's revision.

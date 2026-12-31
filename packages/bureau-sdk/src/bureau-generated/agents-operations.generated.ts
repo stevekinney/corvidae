@@ -99,6 +99,7 @@ export type AgentsOperationTypes = {
       readonly definition: SharedA2aApprovalsCard_d6c3c720;
       readonly expectedReferences?: ReadonlyArray<SharedDigestPath_5b1ce5e6>;
       readonly id: string;
+      readonly shownHash?: string;
     };
     readonly output: SharedHashId_cce87f20;
     readonly faults:
@@ -168,6 +169,14 @@ export type AgentsOperationTypes = {
       readonly source: 'code' | 'file';
       readonly state: 'ready' | 'invalid' | 'unavailable' | 'disabled';
       readonly text: string | null;
+      readonly textChange: {
+        readonly lastSaved: {
+          readonly revision: number;
+          readonly savedAt: string;
+          readonly text: string | null;
+        } | null;
+        readonly text: string;
+      } | null;
       readonly unavailable: { readonly code: 'plugin-disabled'; readonly message: string } | null;
       readonly visibility?: 'hidden';
     };
@@ -203,6 +212,7 @@ export type AgentsOperationTypes = {
       readonly expectedReferences?: ReadonlyArray<SharedDigestPath_5b1ce5e6>;
       readonly id: string;
       readonly referenceDocuments?: ReadonlyArray<{ readonly path: string; readonly text: string }>;
+      readonly shownHash?: string;
       readonly to: string;
     };
     readonly output: {
@@ -250,6 +260,7 @@ export type AgentsOperationTypes = {
       readonly expectedHash: string;
       readonly expectedReferences?: ReadonlyArray<SharedDigestPath_5b1ce5e6>;
       readonly id: string;
+      readonly shownHash?: string;
     };
     readonly output: SharedHashId_cce87f20;
     readonly faults:
@@ -370,6 +381,7 @@ export type AgentsOperationTypes = {
       readonly expectedReferences?: ReadonlyArray<SharedDigestPath_5b1ce5e6>;
       readonly id: string;
       readonly revision: number;
+      readonly shownHash?: string;
     };
     readonly output: {
       readonly hash: string;

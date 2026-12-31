@@ -160,6 +160,8 @@ describe('a stored version', () => {
       changedKeys: ['instructions'],
     };
     expect(parseAgentVersion(encodeAgentVersion(record))).toEqual(record);
+    const unread = { ...record, textUnread: true as const };
+    expect(parseAgentVersion(encodeAgentVersion(unread))).toEqual(unread);
     expect(parseAgentVersion(null)).toBeUndefined();
     expect(parseAgentVersion('not json')).toBeUndefined();
     expect(
