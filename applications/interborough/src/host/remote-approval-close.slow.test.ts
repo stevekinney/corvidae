@@ -149,9 +149,10 @@ async function listed(host: Host) {
     engineRuns: false,
     limit: 10,
   });
+  const pending = await host.bureau.reviews.listPending();
   return {
     tasks: tasks.map((task) => task.status),
-    approvals: (await host.bureau.reviews.listPending()).map((review) => review.id),
+    approvals: pending.map((review) => review.id),
   };
 }
 
@@ -193,6 +194,7 @@ for (const mode of MODES) {
           ({ point, moment }) =>
             mode === 'remote' ||
             moment === 'after' ||
+            point === 'approval' ||
             point === 'step' ||
             point === 'next model call',
         );
@@ -234,9 +236,13 @@ for (const mode of MODES) {
         const environment = await environmentOf(mode);
         const first = await start({ environment, name: 'first', goesOn: false });
         await requestCharge(first, kind);
-        await waitUntil(async () => (await listed(first)).approvals.length === 1, {
-          message: 'the task to wait on its approval',
-        });
+        await waitUntil(
+          async () => {
+            const { approvals } = await listed(first);
+            return approvals.length === 1;
+          },
+          { message: 'the task to wait on its approval' },
+        );
 
         await close(first);
 

@@ -97,12 +97,14 @@ describe('endedReviewSessionOrListed (COR-3680)', () => {
     });
     expect(session.metadata['pendingApprovalOverrides']).not.toHaveProperty(ABANDONED);
     expect(session.updatedAt).toBe(listed.updatedAt);
-    expect((await sessions.load('session-1'))?.conversationHistory.ids).toHaveLength(1);
+    const stored = await sessions.load('session-1');
+    expect(stored?.conversationHistory.ids).toHaveLength(1);
   });
 
   it('records a run that ended on a failure as one', async () => {
     const { read } = await stopped({ status: 'completed', finishReason: 'error' });
-    expect((await read()).metadata['lastRunStatus']).toBe('error');
+    const session = await read();
+    expect(session.metadata['lastRunStatus']).toBe('error');
   });
 
   it('leaves a run that is still going to the host that has it', async () => {
@@ -116,15 +118,17 @@ describe('endedReviewSessionOrListed (COR-3680)', () => {
       ...session!,
       metadata: { ...session!.metadata, lastRunStatus: 'completed', savedBy: 'closing host' },
     }));
-    expect((await read()).metadata['savedBy']).toBe('closing host');
+    const session = await read();
+    expect(session.metadata['savedBy']).toBe('closing host');
   });
 
   it('reports a checkpoint it cannot read, and leaves the session as it was listed', async () => {
     const { store, listed, read, reported } = await stopped({ status: 'completed' });
-    const transcripts = (await store.list('durable-run:')).filter((key) =>
-      key.endsWith(':transcript'),
+    const keys = await store.list('durable-run:');
+    await store.set(
+      keys.find((key) => key.endsWith(':transcript'))!,
+      '{',
     );
-    await store.set(transcripts[0]!, '{');
 
     expect(await read()).toBe(listed);
     expect(reported).toEqual([expect.stringContaining('session-1')]);

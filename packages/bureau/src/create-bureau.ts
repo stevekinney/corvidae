@@ -6587,9 +6587,9 @@ async function constructBureau<const D extends AgentDefinitions>(
   async function restoreUnheldFireApprovals(runId: string): Promise<void> {
     const prefix = `approval:${runId}:`;
     for (const id of pendingApprovalOverrides.keys()) if (id.startsWith(prefix)) return;
-    const sessionId = (await tasks.record(runId))?.contextId;
+    const task = await tasks.record(runId);
     const session =
-      sessionId === undefined ? undefined : await runtime.sessionStore?.load(sessionId);
+      task === undefined ? undefined : await runtime.sessionStore?.load(task.contextId);
     if (session === undefined || !persistedApprovalRunIds(session.metadata).has(runId)) return;
     await restoreEndedRunApprovals(session, runId);
   }
