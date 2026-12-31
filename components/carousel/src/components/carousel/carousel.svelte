@@ -599,6 +599,8 @@
    */
   function onMousePress(): number | null {
     arrived = false;
+    // A drag may be let go before a frame is drawn. Only what the page chooses from here on wins.
+    if (motion.kind !== 'user') observedActiveIndex = currentIndex;
     if (motion.kind !== 'programmatic' || viewportElement === null) return null;
     const row = readSlideRow(viewportElement, align);
     const place = row.slides[motion.target]?.place ?? null;

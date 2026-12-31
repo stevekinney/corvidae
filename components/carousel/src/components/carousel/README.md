@@ -32,7 +32,13 @@ Previous and Next are chevron buttons in gutters at the inline start and end of 
 
 ## Without a script
 
-The server HTML holds every slide in the row that already scrolls, so a page that never hydrates reaches each one by wheel, by touch, by the arrow keys from the focused row and by the row's native scrollbar, which shows until mount. Previous, Next, the page buttons and autoplay need the script. The slides in the first view set the row's height, before the script and after it, and a taller slide outside it scrolls inside its own box. A row too narrow for all of `slidesPerView` counts the ones it shows, by the default gap: with a `gap` of your own, a row near the width that fits one more may count one slide too many or too few, and change its height once as the script arrives. In Safari so may a row within half a pixel of that width. With `slidesPerView="auto"` the row is as tall as its tallest slide, before the script and after it, and no slide is made `inert` or collapsed. A slide a person scrolled to, or put focus in, before the script arrived becomes the current one, and `onActiveIndexChange` is called once. You write nothing for this.
+The server HTML holds every slide in the row that already scrolls, so a page that never hydrates reaches each one by wheel, by touch, by the arrow keys from the focused row and by the row's native scrollbar, which shows until mount. Previous, Next, the page buttons and autoplay need the script. The slides in the first view set the row's height, before the script and after it, and a taller slide outside it scrolls inside its own box. A row too narrow for all of `slidesPerView` counts the ones it shows, for up to seven slides in view with the default gap. In three cases it may count one too many or too few, and change its height once as the script arrives:
+
+- **A `gap` of your own:** near a width that fits one more slide, over a wider range the larger the gap. With three in view that is a row 538 to 544 pixels wide at `1rem`, and 538 to 608 at `3rem`. With two in view and a `3rem` gap it is a page 360 to 412 pixels wide, which is most phones; `2rem` and `2.5rem` keep still there.
+- **Eight or nine slides in view:** with the default gap too, as on a page 1700, 1800 or 2000 pixels wide, because only the first seven are counted by the row's width.
+- **Safari:** within half a pixel of a width that fits one more.
+
+With `slidesPerView="auto"` the row is as tall as its tallest slide, before the script and after it, and no slide is made `inert` or collapsed. A slide a person scrolled to, or put focus in, before the script arrived becomes the current one, and `onActiveIndexChange` is called once. You write nothing for this.
 
 ## Props
 

@@ -176,6 +176,56 @@ describe('mouse drag-to-scroll', () => {
     expect(asked).toHaveBeenLastCalledWith(expect.objectContaining({ left: 600 }));
   });
 
+  test('a drag let go before a frame is drawn counts from the slide Next went to', async () => {
+    const changes: number[] = [];
+    const { container, getByRole } = render(Carousel, {
+      slides,
+      onActiveIndexChange: (index: number) => changes.push(index),
+    });
+    const viewport = requiredInstance(
+      container.querySelector('.cinder-carousel__viewport'),
+      HTMLElement,
+    );
+    layOut(viewport);
+    viewport.scrollTo = jest.fn(() => (viewport.scrollLeft = 300));
+
+    getByRole('button', { name: 'Next' }).click();
+    await tick();
+    // The row comes to rest on the second slide.
+    await frame();
+    await frame();
+    dispatchMousePointer(viewport, 'pointerdown', { clientX: 0 });
+    dispatchMousePointer(viewport, 'pointermove', { clientX: -40 });
+    dispatchMousePointer(window, 'pointerup', { clientX: -40 });
+    await tick();
+
+    expect(changes).toEqual([1, 2]);
+  });
+
+  test.each([
+    ['later', 2, 301],
+    ['earlier', 0, 299],
+  ])('a move to a %s slide is called off from a pixel on its way', async (_name, to, nudge) => {
+    const { container, rerender } = render(Carousel, { slides, activeIndex: 1 });
+    const viewport = requiredInstance(
+      container.querySelector('.cinder-carousel__viewport'),
+      HTMLElement,
+    );
+    layOut(viewport);
+    viewport.scrollTo = jest.fn();
+    const written: number[] = [];
+    Object.defineProperty(viewport, 'scrollLeft', {
+      configurable: true,
+      get: () => written.at(-1) ?? 300,
+      set: (value: number) => written.push(value),
+    });
+
+    await rerender({ slides, activeIndex: to });
+    await rerender({ slides, activeIndex: 1 });
+
+    expect(written.slice(0, 2)).toEqual([nudge, 300]);
+  });
+
   test('a slide out of view has no say in the height during a drag or its glide', async () => {
     const { container } = render(Carousel, { slides, activeIndex: 1 });
     const viewport = requiredInstance(

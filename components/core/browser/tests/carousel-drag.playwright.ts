@@ -835,6 +835,32 @@ test.describe('a press while the row moves by itself', () => {
     });
   }
 
+  // Let go before the row has drawn a frame, or nearly. The change of slide before it is not the
+  // page's word against the drag.
+  for (const [button, slide] of [
+    ['Next', 3],
+    ['Go to Slide 5', 6],
+  ] as const) {
+    test(`and a quick drag after ${button} goes one slide on`, async ({ page }) => {
+      await open(page);
+      const row = rowOf(page, NAME);
+      await row.scrollIntoViewIfNeeded();
+      const box = (await row.boundingBox())!;
+      const from = box.x + box.width * 0.8;
+      await page.getByTestId(NAME).getByRole('button', { name: button, exact: true }).click();
+      await rest(row);
+      await page.mouse.move(from, box.y + 12);
+      await page.mouse.down();
+      await page.mouse.move(from - 150, box.y + 12, { steps: 2 });
+      await page.mouse.up();
+      await rest(row);
+      expect(Math.abs((await positionOf(row)) - (await placeOf(row, slide)))).toBeLessThanOrEqual(
+        1,
+      );
+      await expect(currentDot(page, NAME)).toHaveAccessibleName(`Go to Slide ${slide}`);
+    });
+  }
+
   // The slide the drag lands on is current from the release, so Next goes on from it.
   for (const [button, slide] of [
     ['Next', 3],
