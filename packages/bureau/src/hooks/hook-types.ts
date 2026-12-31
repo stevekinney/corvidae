@@ -468,8 +468,9 @@ export interface HookDeliveryRecord extends HookDelivery {
    */
   readonly eventStarter?: { readonly startedBy?: RunStarter | undefined } | undefined;
   /**
-   * That someone sent the delivery again by hand: every attempt from then on is theirs, and whoever
-   * wrote the workflow file it starts has no part in it. No view of a delivery carries it.
+   * That someone sent the delivery again by hand: `startedBy` then says all there is to say of how
+   * its workflow begins, and whoever wrote the workflow file it starts has no part in it. No view of
+   * a delivery carries it.
    */
   readonly sentAgain?: true | undefined;
   /** The stored shape's version. */

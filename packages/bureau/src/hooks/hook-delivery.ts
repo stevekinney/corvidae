@@ -125,7 +125,7 @@ export interface HookActionRunner {
       readonly definitionEditor?: unknown;
       /** How the workflow it starts begins, when a person does not begin it. */
       readonly startedBy?: RunStarter | undefined;
-      /** Whether someone sent the delivery again by hand, which makes what it starts theirs. */
+      /** Whether someone sent the delivery again by hand, in the place of whoever wrote the file. */
       readonly sentAgain?: boolean;
     },
   ): Promise<HookActionReceipt>;
@@ -286,7 +286,8 @@ export interface HookDeliveries {
    * is not awaited; one whose lease has expired is taken and driven, as `resume` would; one whose
    * attempt is in flight, here or in another process, is left as it is. A `delivered` delivery,
    * and one that is not stored, are left as they are. `startedBy` is how the attempt is asked for,
-   * when a person does not ask for it: the delivery keeps it, and what it starts begins so.
+   * when a person does not ask for it. What the delivery starts is told by it and by how the run
+   * its event is about began, whoever sent the delivery before.
    */
   retry(deliveryId: string, startedBy?: RunStarter): Promise<void>;
   /**
