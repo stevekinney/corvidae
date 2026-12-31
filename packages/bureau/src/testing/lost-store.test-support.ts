@@ -9,7 +9,7 @@
 import { connect, createServer, type Socket } from 'node:net';
 
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
-import { type BatchOperation, type Storage } from '@lostgradient/storage';
+import { type BatchOperation, type Storage, storageValuesEqual } from '@lostgradient/storage';
 import { PostgresStorage } from '@lostgradient/storage-postgres';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { describe, expect, it } from 'bun:test';
@@ -45,8 +45,8 @@ export interface LosingStore {
   leave(picks: Picks): void;
   /** Answers again. */
   comeBack(): void;
-  /** The first key of each write that was lost. */
-  readonly lost: readonly string[];
+  /** What each write that was lost turned out to be, read back from the store. */
+  readonly lost: readonly Loss[];
   /** Whether the store has gone since {@link leave}. */
   readonly away: () => boolean;
 }
@@ -70,7 +70,7 @@ const writtenBy = (operations: readonly BatchOperation[]): string =>
     .join('\n');
 
 function losing(target: Storage, connection: Connection): LosingStore {
-  const lost: string[] = [];
+  const lost: Loss[] = [];
   let next: { readonly how: Loss | 'away'; readonly picks: Picks } | undefined;
   let away = false;
   async function watched<T>(
@@ -83,11 +83,20 @@ function losing(target: Storage, connection: Connection): LosingStore {
       return write();
     }
     next = undefined;
-    lost.push(first);
-    if (loss.how !== 'away') return connection.lose(loss.how, first, write);
-    away = true;
-    connection.reachable(false);
-    return write();
+    if (loss.how === 'away') {
+      away = true;
+      connection.reachable(false);
+      lost.push('refused');
+      return write();
+    }
+    try {
+      return await connection.lose(loss.how, first, write);
+    } catch (error) {
+      const put = operations.find((operation) => operation.type === 'put');
+      const kept = put === undefined ? null : await target.get(put.key);
+      lost.push(storageValuesEqual(kept, put?.value ?? null) ? 'landed' : 'refused');
+      throw error;
+    }
   }
   const storage = new Proxy(target, {
     get(base, property) {
@@ -379,6 +388,7 @@ export function describeLostStoreAtTaskStart(
           const task = await approved((store, id) =>
             store.lose(how, startWrite(write, namesTheNextRun, id)),
           );
+          expect(task.store.lost).toEqual([how]);
           await expectOneAnswer(task);
         },
       );

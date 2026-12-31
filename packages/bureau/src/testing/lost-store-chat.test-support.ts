@@ -78,7 +78,7 @@ export function describeLostStoreAtChatStart(
         const { store, send, refusal, calls } = await chat();
         store.lose(how, startWrite(write, namesTheRun));
         expectUnavailable(await refusal());
-        expect(store.lost).toHaveLength(1);
+        expect(store.lost).toEqual([how]);
         expect(calls()).toBe(0);
 
         const task = await send();
