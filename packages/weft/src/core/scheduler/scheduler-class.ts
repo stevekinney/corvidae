@@ -155,8 +155,7 @@ export class Scheduler implements Disposable {
 
   #armPollInterval(): void {
     this.#intervalHandle = setInterval(() => {
-      // Nobody awaits a poll, and an unhandled rejection would end the process. One that fails
-      // once the scheduler has stopped may have lost its storage to the host's own close.
+      // An unhandled rejection would end the process. Once stopped, the host may close the storage.
       this.tick().catch((error: unknown) => {
         if (!this.#stopped) this.#onPollFailed(error);
       });
