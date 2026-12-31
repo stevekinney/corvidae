@@ -1,7 +1,7 @@
 {
   "issue": "COR-3678",
   "branch": "steve/cor-3678-chat-order",
-  "checkedAt": "e02e1ed9cdff46c6d17fcbc5fa01f30682f61bb1",
+  "checkedAt": "1156480a5dbdfa3d5facf2d9cfacc4b75c104d8e",
   "briefVersion": "07eddc38b898",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "The random test checks after every step that each message sent is on the page, and in the thread once, on its way, or marked not sent, with no exception but a removed one, across 8,000 orders per replay shape. Named orders for a send during a rejoin (never, early, late, error, removed) and for Stop before and during a start; session-controller-follow-up-held.test.ts.. Round 8: Retry reads the thread first; the random test retries any unsent row and compares the page with the thread, and failed on 5c110649bc for both named cases.. Round 9: one function answers what a row says; the random test checks it after every step; 35, 39 and 40 tests fail on 5749fbdd71.. Round 10 (amendment 14): a message the thread holds stays on the page and a removed one is not sent. Open, outside the amendment: seed 79836, a Retry can read as sent without a request being made (also at 53863e2b0f)."
+      "evidence": "The random test checks after every step that each message sent is on the page, and in the thread once, on its way, or marked not sent, with no exception but a removed one, across 8,000 orders per replay shape. Named orders for a send during a rejoin (never, early, late, error, removed) and for Stop before and during a start; session-controller-follow-up-held.test.ts.. Round 8: Retry reads the thread first; the random test retries any unsent row and compares the page with the thread, and failed on 5c110649bc for both named cases.. Round 9: one function answers what a row says; the random test checks it after every step; 35, 39 and 40 tests fail on 5749fbdd71.. Round 10 (amendment 14): a message the thread holds stays on the page and a removed one is not sent. Last corrections (48-51): seed 79836 fixed and a removed message the thread holds comes back at the end of the next turn."
     },
     {
       "id": "AC5",
