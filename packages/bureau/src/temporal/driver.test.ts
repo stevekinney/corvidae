@@ -91,7 +91,7 @@ const principal = 'owner';
  * `hold`, the first start of a `holdType` Workflow, by default a continuing Run's after its claim,
  * waits until the test releases it.
  */
-function harness({ hold = false, holdType = contextSessionWorkflowName as string } = {}) {
+function harness({ hold = false, holdType = contextSessionWorkflowName } = {}) {
   const held = Promise.withResolvers<string>();
   const released = Promise.withResolvers<void>();
   let holding = !hold;
