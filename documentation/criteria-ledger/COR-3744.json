@@ -1,14 +1,14 @@
 {
   "issue": "COR-3744",
   "branch": "steve/cor-3744-application-gaps",
-  "checkedAt": "50ca5a8ed8424bb4158e4afac9fcc947d75eefb1",
+  "checkedAt": "18b3c412f17065e3f8efd43a16241c876e16f170",
   "briefVersion": "d0c0f9e20084",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "components/editor/browser/tests/markdown-field-caret.playwright.ts (paragraph, empty, list, code, wrapped, MarkdownEditor, late value, start, Modal, focus moved elsewhere) and markdown-field.focus.test.ts. Three engines, three repeats at fe257e503b: 144 of 144 with the AC7 spec."
+      "evidence": "components/editor/browser/tests/markdown-field-caret.playwright.ts (paragraph, empty, list, code, wrapped, MarkdownEditor, late value, start, Modal, focus moved elsewhere) and markdown-field.focus.test.ts. Three engines, three repeats at fe257e503b: 144 of 144 with the AC7 spec. Corrections 1: a request made in onReady replaces one that waits, and a press elsewhere ends it (markdown-field.focus.test.ts); the caret is on screen in a field of 24 paragraphs in a 700px window, both ends (the caret spec). 102 of 102 in three engines at 039b89ceb3."
     },
     {
       "id": "AC2",
@@ -18,12 +18,12 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/unhydrated-segmented-control.playwright.ts in three engines: axe with default rules as served, at the takeover and after; 40 elements kept with their roles; keys, submission, reset and a choice the browser restores. A narrow control with overflow=\"select\" still becomes a select when it mounts, as before. No screen reader was run: the roles, names and states were read."
+      "evidence": "components/core/browser/tests/unhydrated-segmented-control.playwright.ts in three engines: axe with default rules as served, at the takeover and after; 40 elements kept with their roles; keys, submission, reset and a choice the browser restores. A narrow control with overflow=\"select\" still becomes a select when it mounts, as before. No screen reader was run: the roles, names and states were read. Corrections 1: every arrow on a named horizontal and vertical control does what it does on an unnamed one, left to right and right to left, focus ring included; two-line labels and the forced-colors border match. 156 of 156 in three engines at 039b89ceb3. Controls that share a name are one radio group: documented in the README and the changelog."
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/named-controls-axe.playwright.ts: 24 controls, plain, disabled and in error, before and after the script, and opened where one opens. Only SegmentedControl had the violation. The table is in the pull request."
+      "evidence": "components/core/browser/tests/named-controls-axe.playwright.ts: 24 controls, plain, disabled and in error, before and after the script, and opened where one opens. Only SegmentedControl had the violation. The table is in the pull request. MarkdownField and ReviewEditor were read by the reviewer: no violation."
     },
     {
       "id": "AC5",
