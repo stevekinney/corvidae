@@ -63,14 +63,14 @@ import {
 } from './testing/goal-fixtures.test-support.ts';
 
 /**
- * Every call that starts work, sends words to a run, or changes what a schedule or a goal starts
- * later. `says` files hold the methods through `SaysHowRunsBegin`, so a call that leaves `startedBy`
+ * Every call that starts work, sends words to a run, or changes what a schedule, a goal, a hook or a
+ * workflow file starts later. `says` files hold the methods through `SaysHowRunsBegin`, so a call that leaves `startedBy`
  * out fails the type check, however its options are written (`leavesItOut`). The others
  * have no request of a caller behind them, for the reason given. The starts of Interborough's host
  * are listed in its `run-starts.test.ts`.
  */
 const STARTING_CALL =
-  /\b(?:(?:tasks|reviewedTasks|execution)[?!]?\s*\.\s*start|workflows[?!]?\s*\.\s*(?:start|signal|retryRun)|hooks[?!]?\s*\.\s*retryDelivery|goals[?!]?\s*\.\s*(?:create|update)|schedules[?!]?\s*\.\s*(?:create|createWorkflow|update|resume|unskip|runNow)|agents[?!]?\s*\.\s*try|contexts[?!]?\s*\.\s*(?:fork|input|resumeTurn))\(/g;
+  /\b(?:(?:tasks|reviewedTasks|execution)[?!]?\s*\.\s*start|workflows[?!]?\s*\.\s*(?:start|signal|retryRun|create|update|resume)|hooks[?!]?\s*\.\s*(?:retryDelivery|create|update|duplicate)|goals[?!]?\s*\.\s*(?:create|update)|schedules[?!]?\s*\.\s*(?:create|createWorkflow|update|resume|unskip|runNow)|agents[?!]?\s*\.\s*try|contexts[?!]?\s*\.\s*(?:fork|input|resumeTurn))\(/g;
 const STARTING_CALLS: Readonly<Record<string, { readonly count: number; readonly why: string }>> = {
   'http/a2a-request-handler.ts': { count: 1, why: 'says: a message sent to a running task' },
   'http/ag-ui-mount.ts': { count: 1, why: 'says: a message sent to a chat' },
@@ -88,10 +88,17 @@ const STARTING_CALLS: Readonly<Record<string, { readonly count: number; readonly
   'http/management/contexts-resume-turn-operation.ts': { count: 1, why: 'says: a resumed turn' },
   'http/management/goals-operations.ts': { count: 2, why: 'says: create and update' },
   'http/management/schedules-operations.ts': { count: 6, why: 'says: six writes of a schedule' },
-  'http/management/hooks-operations.ts': { count: 1, why: 'says: a delivery sent again' },
+  'http/management/hooks-operations.ts': {
+    count: 4,
+    why: 'says: three writes of a hook, and a delivery sent again',
+  },
   'http/management/workflows-operations.ts': {
-    count: 3,
-    why: 'says: a start, a signal and a retry',
+    count: 6,
+    why: 'says: a start, a signal, a retry and three writes of a file',
+  },
+  'create-bureau.ts': {
+    count: 2,
+    why: 'an agent’s new name in a file and a hook, which stay whose they are',
   },
   'http/review-continuation.ts': {
     count: 1,
@@ -99,15 +106,16 @@ const STARTING_CALLS: Readonly<Record<string, { readonly count: number; readonly
   },
   'tool-operations.ts': { count: 2, why: 'says: a reviewed tool call, asked for or reserved' },
   'hooks/create-hooks.ts': {
-    count: 1,
-    why: 'an event starts it: the delivery says who wrote the hook and how the event’s run began',
+    count: 3,
+    why: 'an event starts it: the delivery says who wrote the hook and how the event’s run began; a copy passes on who copies, and a new secret changes nothing a hook does',
   },
+  'hooks/recipient-recovery-child.ts': { count: 1, why: 'a process of a test' },
   'plugins/plugin-registry.ts': { count: 2, why: 'the code of a plugin starts it' },
   'tasks/engine-tasks.ts': { count: 1, why: 'an engine that asks for its own approvals runs it' },
   'weft-execution-driver.ts': { count: 1, why: 'a run handed over by such an engine' },
   'workflow-runtime.ts': { count: 1, why: 'the test start passes its own request on' },
   'workflow-tools.ts': {
-    count: 2,
+    count: 5,
     why: 'an agent’s tool: the origin names its run, whose own record is read',
   },
 };
@@ -1340,6 +1348,20 @@ describe('a workflow that a hook or a workflow file starts', () => {
       expect(await automation.bureau.internals.runStarter(instance)).toBe(starter);
     });
 
+    it(`belongs to the key when the ${who} retries a run of a key’s file’s own schedule`, async () => {
+      const automation = await openAutomation();
+      await saveFile(automation, 'key', 'made', definitionOf(SCHEDULE, 'fail'));
+      const instance = await startedBy(automation, 'made', () => anHourLater(automation.bureau));
+
+      await call(automation.served, who, 'bureau.workflows.runs.retry', {
+        runId: instance,
+        step: 1,
+      });
+
+      await ended(automation, instance);
+      expect(await automation.bureau.internals.runStarter(instance)).toBe('api-key');
+    });
+
     it(`belongs to the ${who} who sends the delivery of a hook a key wrote again`, async () => {
       const automation = await openAutomation();
       const hookId = await createHook(automation, ['run.removed']);
@@ -1761,7 +1783,19 @@ describe('a workflow that a hook or a workflow file starts', () => {
       expect(automation.reported).toContainEqual(
         expect.stringContaining('Could not tell who last wrote workflow "made"'),
       );
+      await retryDoesNothing(automation, instance);
     });
+
+    /** A person's retry of an instance that did not run is no way to have it run as theirs. */
+    async function retryDoesNothing(automation: Automation, runId: string): Promise<void> {
+      const retried = await automation.served.rpc('administrator', 'bureau.workflows.runs.retry', {
+        runId,
+        step: 1,
+      });
+      expect(retried.error).toBeDefined();
+      expect(await ended(automation, runId)).toBe('failed');
+      expect(automation.ran).toEqual([]);
+    }
 
     it('cannot be saved with a run of a file’s schedule, the run does nothing', async () => {
       const automation = await openAutomation();
@@ -1772,6 +1806,8 @@ describe('a workflow that a hook or a workflow file starts', () => {
 
       expect(await ended(automation, instance)).toBe('failed');
       expect(automation.ran).toEqual([]);
+      automation.storage.refuses = undefined;
+      await retryDoesNothing(automation, instance);
     });
   });
 
